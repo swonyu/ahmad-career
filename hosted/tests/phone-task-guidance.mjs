@@ -62,8 +62,70 @@ test('the actual guest Apply route offers manual work before optional sign-in an
 test('guest guidance is localized, retains a real CV filename and does not label it as a submitted application',()=>{
   const ctx=fixture('ar');ctx.profile.resume={name:'Maya-CV-2026.pdf'};
   const html=renderToStaticMarkup(appView(ctx));
-  for(const text of ['التقديم على موقع جهة العمل','مراجعة الملف الشخصي والسيرة الذاتية','Maya-CV-2026.pdf','لا يُعد تأكيدًا من جهة العمل'])assert(html.includes(text),text);
+  for(const text of ['التقديم على موقع جهة العمل','مراجعة الملف الشخصي والسيرة الذاتية','Maya-CV-2026.pdf','لا يُعد تأكيدًا من جهة العمل','راجع خيارات الموافقة'])assert(html.includes(text),text);
   assert(!html.includes('Check your CV'));assert(!html.includes('Submission confirmed'));
+});
+
+test('the first-search language switch is reachable in the header and reports a failed preference save',()=>{
+  const header=nodes(tree,node=>ts.isJsxElement(node)&&node.openingElement.tagName.getText(tree)==='header')[0];assert(header);
+  for(const language of ['en','ar']){
+    const changes=[],notices=[];
+    const ctx={React,language,t:translate(language),account:null,tab:'search',BrandMark:icon,Settings2:icon,setDialog:()=>{},navigate:()=>{},setLanguagePreference:value=>{changes.push(value);return false;},setNotice:value=>notices.push(value)};
+    compile('globalThis.header=('+header.getText(tree)+');',ctx);
+    const button=descendants(ctx.header).find(node=>node.type==='button'&&node.props['aria-label']===translate(language)(language==='ar'?'Switch to English':'Switch to Arabic'));
+    assert(button);assert.equal(button.props.lang,language==='ar'?'en':'ar');assert.equal(button.props.type,'button');
+    button.props.onClick();assert.deepEqual(changes,[language==='ar'?'en':'ar']);assert.equal(notices.length,1);assert.equal(notices[0].error,true);
+  }
+});
+
+test('empty search results open employer-board choices and focus their summary in both languages',()=>{
+  const expression=nodes(tree,node=>ts.isVariableDeclaration(node)&&node.name.getText(tree)==='chooseEmployerBoards')[0].initializer.getText(tree);
+  for(const language of ['en','ar']){
+    let focused=false;
+    const details={open:false,querySelector(selector){assert.equal(selector,'summary');return{focus(){focused=true;}}}};
+    const ctx=fixture(language,{searchOptions:{current:details}});
+    compile('globalThis.chooseEmployerBoards='+expression+';'+declaration('app/phone/PhoneApp.tsx','DiscoveryEmptyState')+';globalThis.empty=DiscoveryEmptyState({status:"complete",busy:false,onChooseBoards:chooseEmployerBoards});',ctx);
+    const button=descendants(ctx.empty).find(node=>node.type==='button');assert(button);
+    assert.equal(button.props.children,translate(language)('Choose employer boards'));
+    button.props.onClick();assert.equal(details.open,true);assert.equal(focused,true);
+  }
+});
+
+test('Profile names browser-only, divergent and last-checked online states without hiding export settings',()=>{
+  const context=nodes(tree,node=>ts.isJsxElement(node)&&node.openingElement.attributes.properties.some(p=>ts.isJsxAttribute(p)&&p.name.text==='className'&&p.initializer?.text==='profile-context'))[0];assert(context);
+  const cases=[
+    {workspace:null,profilesDiffer:null,formChanged:false,text:'Phone draft only.'},
+    {workspace:{workspaceId:'synthetic'},profilesDiffer:true,formChanged:false,text:'not confirmed online'},
+    {workspace:{workspaceId:'synthetic'},profilesDiffer:false,formChanged:false,text:'last checked online profile'},
+  ];
+  for(const values of cases){
+    const destinations=[];
+    const ctx={React,t:translate('en'),ShieldCheck:icon,ChevronRight:icon,navigate:value=>destinations.push(value),...values};
+    compile('globalThis.context=('+context.getText(tree)+');',ctx);
+    const html=renderToStaticMarkup(ctx.context);assert(html.includes(values.text),values.text);
+    assert(html.includes('Data and recovery settings'));
+    descendants(ctx.context).find(node=>node.type==='button').props.onClick();assert.deepEqual(destinations,['settings']);
+  }
+});
+
+test('synthetic and uncertain receipt IDs are not presented as employer references',()=>{
+  const expression=nodes(tree,node=>ts.isJsxExpression(node)&&node.getText(tree).startsWith('{receipt.state === "confirmed" && receipt.applicationId && <p'))[0].expression.getText(tree);
+  const predicate=nodes(tree,node=>ts.isVariableDeclaration(node)&&node.name.getText(tree)==='isConfirmedLiveReceipt')[0].initializer.getText(tree);
+  for(const [receipt,label] of [
+    [{state:'confirmed',mode:'test',evidenceMode:'test',applicationId:'synthetic-123'},'Test reference (not sent):'],
+    [{state:'uncertain',mode:'local',evidenceMode:'live',applicationId:'unconfirmed-123'},null],
+    [{state:'confirmed',mode:'local',evidenceMode:'live',applicationId:'accepted-123'},'Employer reference:'],
+    [{state:'confirmed',mode:'local',evidenceMode:'live',applicationId:'   '},'Unconfirmed reference:'],
+  ]){
+    for(const language of ['en','ar']){
+      const ctx={React,receipt,t:translate(language),displayHistoricalText:productionRead.displayHistoricalText,hasUnpairedText:productionRead.hasUnpairedText};
+      compile('globalThis.isConfirmedLiveReceipt='+predicate+';globalThis.reference=('+expression+');',ctx);
+      const html=renderToStaticMarkup(ctx.reference);
+      if(label===null){assert.equal(html,'');continue;}
+      assert(html.includes(translate(language)(label)));assert(html.includes(receipt.applicationId));
+      if(label!=='Employer reference:')assert(!html.includes(translate(language)('Employer reference:')));
+    }
+  }
 });
 
 test('account revalidation and lock keep the complete Apply subtree, including CV metadata, hidden',()=>{

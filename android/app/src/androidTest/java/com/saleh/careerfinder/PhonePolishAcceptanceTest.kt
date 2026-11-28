@@ -105,6 +105,33 @@ class PhonePolishAcceptanceTest {
     }
     @After fun clearPhone() { compose.runOnIdle { owner.clear() } }
 
+    @Test fun firstSearchShowsLanguageAndEmptyBoardRecoveryKeepsSelection() {
+        compose.onNodeWithTag("discovery-language").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("language-en"))
+        compose.onNodeWithTag("language-en").assertIsDisplayed()
+        compose.onNodeWithTag("navigation-jobs").revealNavigationTab().performClick()
+
+        compose.runOnIdle {
+            discovery = discovery.copy(status = "complete", jobs = emptyList(), totalMatches = 0)
+            model.discovery.editFilters { it.copy(sources = listOf("greenhouse:example-board")) }
+        }
+        val search = hasText(strings("Search jobs")) and hasClickAction()
+        compose.onNodeWithTag("discovery-list").performScrollToNode(search)
+        compose.onNode(search).performClick()
+        compose.waitUntil(5_000) { model.discovery.state.value.status == "complete" && !model.discovery.state.value.loading }
+        val selectedBefore = model.discovery.state.value.filters.sources
+        assertEquals(listOf("greenhouse:example-board"), selectedBefore)
+        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("No matching jobs in these boards.")))
+        compose.onNodeWithTag("discovery-list").performScrollToNode(hasText(strings("Choose employer boards")) and hasClickAction())
+        compose.onNodeWithText(strings("Choose employer boards")).performClick()
+        compose.onNodeWithTag("discovery-sources").assertIsDisplayed()
+        compose.onNodeWithContentDescription(strings("Close ") + strings("Choose employer boards")).performClick()
+        assertEquals(selectedBefore, model.discovery.state.value.filters.sources)
+        compose.onNodeWithTag("discovery-list").performScrollToNode(hasTestTag("discovery-board-greenhouse:example-board"))
+        compose.onNodeWithTag("discovery-board-greenhouse:example-board").assertIsDisplayed()
+        assertEquals(0, service.requests)
+    }
+
     @Test fun profileEssentials_andCountrySelection_preserveSingleNamesAndCancelledChoices() {
         var ownedClip: android.content.ClipData? = null
         assertTrue(copyContactField("Name", "Exact chosen field", { ownedClip = it }, { ownedClip?.description }))

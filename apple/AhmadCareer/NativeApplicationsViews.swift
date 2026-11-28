@@ -352,6 +352,8 @@ struct NativeApplicationsScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(l10n("Save the job before opening the employer’s page. Check its requirements, location and deadline there."))
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(l10n("A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button(l10n("Connect application workspace")) { connectionSheet = true }
                 .font(.subheadline).frame(minHeight: 44).disabled(model.busy)
                 .accessibilityIdentifier("applications.connect")
@@ -375,6 +377,12 @@ struct NativeApplicationsScreen: View {
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }.contentShape(Rectangle())
           }.buttonStyle(.plain).disabled(model.busy).accessibilityIdentifier("applications.profile")
+          Text(l10n(!model.connected ? "Phone only · no online check" : model.hasFreshWorkspace ? "Online checked this session" : "Connected · online check pending"))
+              .font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("applications.workspaceStatus")
+          if model.historicalRecoveryNotice != nil {
+              Text(l10n("Recovery needs review before saving or applying"))
+                  .font(.caption).foregroundStyle(NativeDesign.danger)
+          }
           NativeProfileEssentials(profile: model.profile)
         }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 20))
     }
@@ -533,6 +541,8 @@ struct NativeApplicationsScreen: View {
             Text(l10n(model.liveSubmissionEnabled == false
                  ? "Your workspace is connected. Keep saving opportunities and preparing your profile. Automatic submission needs an activated employer integration; you can apply through employer links."
                  : "Your workspace is connected, but the service has not confirmed that live submission is available. Keep preparing your profile and checking employer links."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(l10n("A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))

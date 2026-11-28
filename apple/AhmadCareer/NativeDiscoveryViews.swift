@@ -311,7 +311,7 @@ struct NativeDiscoveryScreen: View {
     }
 }
 
-private struct NativeDiscoveryBoards: View {
+struct NativeDiscoveryBoards: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @Environment(\.dismiss) private var dismiss
@@ -379,6 +379,7 @@ private struct NativeDiscoveryBoards: View {
                     }
                 }
             }.navigationTitle(l10n("Employer boards")).navigationBarTitleDisplayMode(.inline)
+                .task { await discovery.loadCatalog() }
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(l10n("Done")) { dismiss() } } }
         }
     }

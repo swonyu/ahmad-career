@@ -215,7 +215,7 @@ fun CareerApp(model: CareerViewModel) {
                     else if (!state.loaded) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(l10n("Opening your private workspace…")) }
                     else if (state.storageBlocked) StorageRecoveryScreen(state, model)
                     else when (tab) {
-                        0 -> JobsScreen(state, model, { showAdd = true }, { tab = 1 }, { tab = 3 }, { showConnect = true }, jobsSection) { jobsSection = it }
+                        0 -> JobsScreen(state, model, { showAdd = true }, { tab = 1 }, { tab = 3 }, { showConnect = true }, { selectTab(4) }, jobsSection) { jobsSection = it }
                         1 -> ApplyScreen(state, model, { showConnect = true }, { tab = 2 }, { tab = 3 }, { tab = 0; jobsSection = 1 })
                         2 -> ReceiptsScreen(state, model, { tab = 0; jobsSection = 0 }) { receiptExportScope = state.privateScope; exporter.launch("Career-Finder-Receipts-" + LocalDate.now() + ".json") }
                         3 -> ProfileScreen(state, model) { pdfScope = state.privateScope; picker.launch(arrayOf("application/pdf")) }

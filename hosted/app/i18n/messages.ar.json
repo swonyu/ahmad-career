@@ -1439,5 +1439,17 @@
   "Job details copied.": "تم نسخ تفاصيل الوظيفة.",
   "Sharing is unavailable. Select and copy the preview instead.": "المشاركة غير متاحة. حدّد نص المعاينة وانسخه بدلًا من ذلك.",
   "Sharing is disabled for this link. Use a public job posting link without private access details.": "المشاركة غير متاحة لهذا الرابط. استخدم رابط إعلان وظيفة عام لا يحتوي على بيانات دخول خاصة.",
-  "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.": "راجع تفاصيل الوظيفة والرابط أدناه قبل المشاركة. شارك روابط إعلانات الوظائف العامة فقط، وليس الدعوات الشخصية. لا يتضمن النص سجل تقديمك أو سيرتك الذاتية."
+  "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.": "راجع تفاصيل الوظيفة والرابط أدناه قبل المشاركة. شارك روابط إعلانات الوظائف العامة فقط، وليس الدعوات الشخصية. لا يتضمن النص سجل تقديمك أو سيرتك الذاتية.",
+  "Switch to English": "التبديل إلى الإنجليزية",
+  "Switch to Arabic": "التبديل إلى العربية",
+  "Language changed for this visit, but this browser could not save it for next time.": "تغيّرت اللغة لهذه الزيارة، لكن المتصفح لم يتمكن من حفظها للزيارة القادمة.",
+  "Choose employer boards": "اختيار لوحات وظائف جهات العمل",
+  "Phone draft only. Saved drafts stay in this browser after closing the app. Clearing browser data can remove them; export a copy in Settings.": "مسودة على هذا الهاتف فقط. تبقى المسودات المحفوظة في هذا المتصفح بعد إغلاق التطبيق. قد يؤدي مسح بيانات المتصفح إلى حذفها؛ صدّر نسخة من الإعدادات.",
+  "This phone draft has changes that are not confirmed online. Compare it with the last checked online profile before saving. Export a copy in Settings before replacing either version.": "تحتوي مسودة هذا الهاتف على تغييرات غير مؤكدة عبر الإنترنت. قارنها بآخر ملف شخصي تم التحقق منه عبر الإنترنت قبل الحفظ. صدّر نسخة من الإعدادات قبل استبدال أي من النسختين.",
+  "The last checked online profile is saved in your workspace. New edits stay in this browser until Save profile online succeeds.": "آخر ملف شخصي تم التحقق منه عبر الإنترنت محفوظ في مساحة عملك. تبقى التعديلات الجديدة في هذا المتصفح حتى ينجح حفظ الملف الشخصي عبر الإنترنت.",
+  "Data and recovery settings": "إعدادات البيانات والاسترداد",
+  "You have a phone draft. Save it online when you want to use it for applications.": "لديك مسودة على هذا الهاتف. احفظها عبر الإنترنت عندما تريد استخدامها في طلبات التوظيف.",
+  "Automatic submission is unavailable on this page. Review any consent choices and submit on the employer’s site. A Saved mark is your own record; check with the employer for confirmation.": "الإرسال التلقائي غير متاح في هذه الصفحة. راجع خيارات الموافقة وقدّم الطلب على موقع جهة العمل. علامة «تم الحفظ» هي سجلّك الشخصي؛ تحقّق من جهة العمل لتأكيد الاستلام.",
+  "Test reference (not sent):": "مرجع اختباري (لم يُرسل):",
+  "Unconfirmed reference:": "مرجع غير مؤكّد:"
 }

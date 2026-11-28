@@ -115,6 +115,7 @@
 .phone-profile-cv>.phone-actions{margin:12px 0}
 .phone-profile-quick-save{display:grid;gap:8px;margin-top:12px;padding-top:12px}
 .phone-profile-quick-save>.phone-note{margin:0}
+.phone-empty .phone-actions{justify-content:center;margin-top:22px}.phone-empty .phone-actions>.button{margin-top:0}
 .phone-contact-fields{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
 .phone-contact-fields .phone-field-pair>label{margin-top:0!important}
 @media(max-width:979px){
