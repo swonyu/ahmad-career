@@ -534,14 +534,20 @@ jobs:
             career_safari_pid=$!
             career_hid_pid=
             trap 'if [[ -n "$career_hid_pid" ]]; then kill "$career_hid_pid" 2>/dev/null || true; fi; kill "$career_safari_pid" 2>/dev/null || true' EXIT
-            for _ in {1..60}; do
+            for _ in {1..150}; do
               if [[ -s "$career_safari_port" ]]; then break; fi
-              kill -0 "$career_safari_pid"
+              if ! kill -0 "$career_safari_pid"; then break; fi
               sleep 0.2
             done
-            test -s "$career_safari_port"
+            if [[ ! -s "$career_safari_port" ]]; then
+              echo "Synthetic PDF fixture server failed to publish its loopback port."
+              cat "$RUNNER_TEMP/career-safari-fixture.log"
+              exit 1
+            fi
             TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT=$(cat "$career_safari_port")
-            [[ "$TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT" =~ ^[0-9]{4,5}$ ]]
+            [[ "$TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT" =~ ^[0-9]{1,5}$ ]]
+            curl --noproxy '*' --fail --silent --show-error --head --max-time 5 \
+              "http://127.0.0.1:$TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT/CV-A.pdf"
             export TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT
             career_hid="$RUNNER_TEMP/career-picker-hid"
             "$career_hid/venv/bin/python" apple/Checks/drive-picker-hid.py "$CAREER_UI_DEVICE" \

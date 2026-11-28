@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Serve two synthetic PDFs to Safari on a disposable CI simulator."""
 
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 import os
 from pathlib import Path
+from socketserver import TCPServer
 import sys
 
 
@@ -57,16 +58,17 @@ def main() -> None:
         def do_HEAD(self) -> None:
             self.serve_fixture(body=False)
 
-    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+    with TCPServer(("127.0.0.1", 0), Handler) as server:
         staged = port_file.with_name(f".{port_file.name}.{os.getpid()}.tmp")
         try:
             with open(staged, "w", encoding="ascii") as file:
-                file.write(f"{server.server_port}\n")
+                file.write(f"{server.server_address[1]}\n")
                 file.flush()
                 os.fsync(file.fileno())
             os.replace(staged, port_file)
         finally:
             staged.unlink(missing_ok=True)
+        print(f"Fixture server ready on {server.server_address}.", flush=True)
         server.serve_forever()
 
 
