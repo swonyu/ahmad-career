@@ -183,13 +183,9 @@ class SearchHistoryUITestCase: XCTestCase {
             try require(whole(toggle, app: app), "The identified filter remains wholly visible and currently hittable", app: app)
             try reveal(nativeSwitch, app: app, forward: false)
             try require(whole(nativeSwitch, app: app), "The native switch thumb is wholly visible and currently hittable", app: app)
-            // A touch at the edge left the visible switch off in both locales.
-            // Slide between the thumb centers, mirrored in the Arabic layout.
+            // Tap the native thumb center; a short RTL drag left it off.
             let thumbOnLeft = (currentValue == "1") == (language == "ar")
-            let fromX: CGFloat = thumbOnLeft ? 0.3 : 0.7
-            let from = nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: fromX, dy: 0.5))
-            let to = nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: 1 - fromX, dy: 0.5))
-            from.press(forDuration: 0.05, thenDragTo: to)
+            nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: thumbOnLeft ? 0.3 : 0.7, dy: 0.5)).tap()
         }
         let expectedValue = on ? "1" : "0"
         try wait("The local New-only filter has the requested state", app: app) {

@@ -154,7 +154,18 @@ class ApplicationHistoryUITestCase: XCTestCase {
     }
     func nav(_ label: String, app: XCUIApplication) throws {
         let bars = modalNavigationTitle.map { navigationBars($0, app: app) } ?? app.navigationBars
-        try chromeTap(bars.buttons.matching(NSPredicate(format: "label == %@", label)).element, app: app)
+        let button = bars.buttons.matching(NSPredicate(format: "label == %@", label)).element
+        try wait("The unique navigation control is wholly visible and hittable", app: app) {
+            // Resolve the uniquely scoped button once for identity and geometry.
+            guard let snapshot = try? button.snapshot(),
+                  snapshot.elementType == .button, snapshot.label == label else { return false }
+            let frame = snapshot.frame, bounds = app.frame
+            guard [frame.minX, frame.minY, frame.width, frame.height, bounds.minX, bounds.minY,
+                   bounds.width, bounds.height].allSatisfy(\.isFinite),
+                  frame.width > 0, frame.height > 0, bounds.width > 0, bounds.height > 120 else { return false }
+            return bounds.contains(frame) && button.isHittable
+        }
+        button.tap()
     }
     func tab(_ en: String, _ ar: String, app: XCUIApplication) throws {
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized(en, ar))).element, app: app)
