@@ -9,6 +9,13 @@ import sys
 
 
 MAX_PDF_BYTES = 1024 * 1024
+DOWNLOAD_PAGE = b"""<!doctype html><html lang="en">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synthetic CV downloads</title>
+<h1>Synthetic CV downloads</h1>
+<p><a href="/CV-A.pdf" download="CV-A.pdf">Get CV-A PDF</a></p>
+<p><a href="/CV-B.pdf" download="CV-B.pdf">Get CV-B PDF</a></p>
+</html>"""
 
 
 def main() -> None:
@@ -31,6 +38,15 @@ def main() -> None:
             pass
 
         def serve_fixture(self, body: bool) -> None:
+            if self.path == "/":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(DOWNLOAD_PAGE)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                if body:
+                    self.wfile.write(DOWNLOAD_PAGE)
+                return
             fixture = fixtures.get(self.path)
             if fixture is None:
                 self.send_response(404)

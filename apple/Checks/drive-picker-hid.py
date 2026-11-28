@@ -38,10 +38,14 @@ def main() -> None:
 
     container = None
     while container is None:
-        result = subprocess.run(
-            ["xcrun", "simctl", "get_app_container", device, RUNNER_BUNDLE, "data"],
-            capture_output=True, text=True, timeout=min(15, remaining()), check=False,
-        )
+        try:
+            result = subprocess.run(
+                ["xcrun", "simctl", "get_app_container", device, RUNNER_BUNDLE, "data"],
+                capture_output=True, text=True, timeout=min(15, remaining()), check=False,
+            )
+        except subprocess.TimeoutExpired:
+            print("Waiting for the owned UI test runner data container.", flush=True)
+            continue
         if result.returncode == 0:
             candidate = Path(result.stdout.strip())
             if candidate.is_absolute() and candidate.is_dir():

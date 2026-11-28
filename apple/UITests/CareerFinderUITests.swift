@@ -1165,16 +1165,30 @@ final class CareerFinderUITests: XCTestCase {
         }
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        safari.open(URL(string: "http://127.0.0.1:\(port)/")!)
+        guard safari.wait(for: .runningForeground, timeout: 20) else {
+            XCTFail("Safari must open the isolated fixture page")
+            return
+        }
         for stem in ["CV-A", "CV-B"] {
-            let url = URL(string: "http://127.0.0.1:\(port)/\(stem).pdf")!
-            safari.open(url)
-            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20))
+            let link = safari.links["Get \(stem) PDF"]
+            guard link.waitForExistence(timeout: 30), link.isHittable else {
+                captureObservation("Safari fixture link missing", app: safari, details: stem)
+                XCTFail("Safari must show the real download link for \(stem)")
+                return
+            }
+            link.tap()
             let download = safari.buttons.matching(NSPredicate(format: "label == %@", "Download")).firstMatch
-            if download.waitForExistence(timeout: 12) {
-                XCTAssertTrue(download.isHittable)
-                capture("Safari download confirmation " + stem, app: safari)
-                download.tap()
-                XCTAssertTrue(download.waitForNonExistence(timeout: 10))
+            guard download.waitForExistence(timeout: 20), download.isHittable else {
+                captureObservation("Safari download confirmation missing", app: safari, details: stem)
+                XCTFail("Safari must ask to download \(stem)")
+                return
+            }
+            capture("Safari download confirmation " + stem, app: safari)
+            download.tap()
+            guard download.waitForNonExistence(timeout: 10) else {
+                XCTFail("Safari did not finish its download confirmation for \(stem)")
+                return
             }
         }
         let documentFolder = "Downloads"
