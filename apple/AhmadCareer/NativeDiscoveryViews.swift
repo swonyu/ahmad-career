@@ -187,6 +187,10 @@ struct NativeDiscoveryScreen: View {
             Section {
                 if discovery.jobs.isEmpty {
                     emptyState
+                    if displayedEmptyStatus != nil && !discovery.isSearching {
+                        Button(l10n("Choose employer boards")) { choosingBoards = true }
+                            .accessibilityIdentifier("discovery.empty.chooseBoards")
+                    }
                 } else {
                     if discovery.showNewOnly && discovery.visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
@@ -311,7 +315,7 @@ struct NativeDiscoveryScreen: View {
     }
 }
 
-private struct NativeDiscoveryBoards: View {
+struct NativeDiscoveryBoards: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @Environment(\.dismiss) private var dismiss
@@ -379,6 +383,7 @@ private struct NativeDiscoveryBoards: View {
                     }
                 }
             }.navigationTitle(l10n("Employer boards")).navigationBarTitleDisplayMode(.inline)
+                .task { await discovery.loadCatalog() }
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(l10n("Done")) { dismiss() } } }
         }
     }

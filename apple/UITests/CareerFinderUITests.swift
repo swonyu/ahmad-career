@@ -955,6 +955,16 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.discover"].exists)
         XCTAssertFalse(app.staticTexts["Ahmad Career"].exists)
         capture("01-fresh-start", app: app)
+        let language = app.descendants(matching: .any).matching(identifier: "home.language").firstMatch
+        reveal(language, in: app)
+        XCTAssertTrue(language.isHittable, "Language choice must be visible from Start")
+        let firstBoards = app.buttons["home.chooseBoards"]; reveal(firstBoards, in: app); firstBoards.tap()
+        let boardSheet = app.navigationBars["Employer boards"]
+        XCTAssertTrue(boardSheet.waitForExistence(timeout: 5), "Start must open the board picker")
+        XCTAssertTrue(app.buttons["Use suggested boards"].waitForExistence(timeout: 5))
+        boardSheet.buttons["Done"].tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) { !boardSheet.exists }, .completed,
+                       "Closing board setup must return to Start")
         tab("Search", in: app)
         XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["discovery.search"].exists)
@@ -1312,6 +1322,14 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(empty.label.contains("Try a broader job title, another location, or a different employer board."),
                       "A completed empty search must explain how to broaden the submitted search")
         capture("08a-completed-search-with-no-matches", app: app)
+        let changeBoards = app.buttons["discovery.empty.chooseBoards"]
+        reveal(changeBoards, in: app); changeBoards.tap()
+        let boardSheet = app.navigationBars["Employer boards"]
+        XCTAssertTrue(boardSheet.waitForExistence(timeout: 5), "An empty search must offer the board chooser")
+        boardSheet.buttons["Done"].tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) { !boardSheet.exists }, .completed)
+        reveal(empty, in: app)
+        XCTAssertTrue(empty.label.contains("No matching jobs in these boards."))
         top(app)
         replace(app.textFields["discovery.keywords"], with: "", in: app)
         searchFromKeyboard(in: app, usingReturnKey: true)

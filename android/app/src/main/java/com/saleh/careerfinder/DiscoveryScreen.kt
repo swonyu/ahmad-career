@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () -> Unit, review: () -> Unit,
-    profile: () -> Unit, connect: () -> Unit, section: Int, selectSection: (Int) -> Unit) {
+    profile: () -> Unit, connect: () -> Unit, settings: () -> Unit, section: Int, selectSection: (Int) -> Unit) {
     val l10n = rememberCareerStrings()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -45,14 +45,15 @@ internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () ->
             }
         }
         Box(Modifier.weight(1f)) {
-            if (section == 0) DiscoveryScreen(state, model, profile, connect) { selectSection(1) }
+            if (section == 0) DiscoveryScreen(state, model, profile, connect, settings) { selectSection(1) }
             else SavedJobsScreen(state, model, add, review) { selectSection(0) }
         }
     }
 }
 
 @Composable
-private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, profile: () -> Unit, connect: () -> Unit, saved: () -> Unit) {
+private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, profile: () -> Unit, connect: () -> Unit,
+    settings: () -> Unit, saved: () -> Unit) {
     val l10n = rememberCareerStrings()
     val state by model.discovery.state.collectAsStateWithLifecycle()
     val controller = model.discovery
@@ -85,6 +86,12 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
                 }
                 Text(l10n(if (state.generatedAt == null) "Your keywords and filters are ready." else "Search again for current openings."), style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(onClick = search, enabled = !state.loading && !state.restoringSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Search again")) }
+            }
+        }
+        if (showGettingStarted) item {
+            OutlinedButton(onClick = settings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("discovery-language")
+                .semantics { contentDescription = l10n("Language") + " · English / العربية" }) {
+                Text("English / العربية")
             }
         }
         item { Heading("Search jobs", "Search selected public employer boards. No account or résumé upload is needed.") }
@@ -126,7 +133,8 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
         }
         item {
             OutlinedButton(onClick = { chooseSources = true; controller.loadSources() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(l10n(if (state.filters.sources.isEmpty()) "Choose employer boards · recommended" else "Employer boards · ${state.filters.sources.size} selected"))
+                Text(if (state.filters.sources.isEmpty()) l10n("Choose employer boards · recommended")
+                    else l10n.format("Employer boards · {0} selected", listOf(state.filters.sources.size.toString())))
             }
             CheckLine("Remote listings only", state.filters.remoteOnly, { checked -> controller.editFilters { it.copy(remoteOnly = checked) } })
             Text(l10n("Remote labels describe the posting. Check the employer’s location and work-authorization requirements."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,7 +218,8 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
             if (state.limited) Text(l10n("Some boards have more openings than this search can include. Narrow your search or open the original board."), style = MaterialTheme.typography.bodySmall)
         }
         if (showEmpty) item {
-            EmptyState(DiscoveryPresentation.emptyTitle(outcomeStatus), DiscoveryPresentation.emptyDetail(outcomeStatus))
+            EmptyState(DiscoveryPresentation.emptyTitle(outcomeStatus), DiscoveryPresentation.emptyDetail(outcomeStatus),
+                action = "Choose employer boards", onClick = { chooseSources = true; controller.loadSources() })
         }
         if (state.showNewOnly && state.jobs.isNotEmpty() && state.visibleJobs.isEmpty()) item {
             Panel {
@@ -269,7 +278,9 @@ private fun DiscoveryInput(label: String, value: String, changed: (String) -> Un
 @Composable
 private fun DiscoverySourceSummary(state: DiscoveryUiState) {
     val l10n = rememberCareerStrings()
-    var expanded by remember(state.generatedAt, state.status) { mutableStateOf(state.status != "complete") }
+    var expanded by remember(state.generatedAt, state.status, state.jobs.isEmpty()) {
+        mutableStateOf(state.status != "complete" || state.jobs.isEmpty())
+    }
     Panel {
         Text(l10n(when (state.status) { "partial" -> "Partial results from selected boards"; "unavailable" -> "Employer boards are unavailable"; else -> "Sources checked for this search" }),
             style = MaterialTheme.typography.titleMedium)

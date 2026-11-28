@@ -99,6 +99,7 @@ final class NativeApplicationsStore: ObservableObject {
         return hasFreshApplicationHistory ? attempts : boundHistory?.entries.map(\.value) ?? recoveredDisplayAttempts
     }
     var showingSavedApplicationHistory: Bool { !hasFreshApplicationHistory && (boundHistory != nil || !recoveredDisplayAttempts.isEmpty) }
+    var hasFreshWorkspace: Bool { connected && hasFreshApplicationHistory }
     var canExportApplicationReceipts: Bool { hasFreshApplicationHistory && !attempts.isEmpty }
     var applicationHistorySavedAt: String? { showingSavedApplicationHistory ? boundHistory?.savedAt : nil }
     /// These counts describe the same display projection as Activity, never dispatch authority.

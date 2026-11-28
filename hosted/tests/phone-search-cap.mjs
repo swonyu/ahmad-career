@@ -93,7 +93,7 @@ function render(page, language, overrides = {}) {
   const t = (key, values) => i18n.translate(key, language, values);
   const scope = { searchPage: page, searchedFilters: filters, filters, searchSources: filters.sources,
     restored: false, busy: '', loading: false, locked: false, checkingIdentity: false, jobs: [], cannotSave: false,
-    searchResultsHeading: { current: null },
+    searchResultsHeading: { current: null }, chooseEmployerBoards() {},
     searchNewResult: null, showNewOnly: false, setShowNewOnly() { assert.fail('No filter change during rendering'); },
     language, t, formatNumber: i18n.formatNumber, displayTime: value => i18n.formatDateTime(value, language),
     same: (a, b) => JSON.stringify(a) === JSON.stringify(b), jobIdentity: model.jobIdentity,

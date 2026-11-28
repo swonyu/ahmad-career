@@ -194,7 +194,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, opportunity
+    case profile, opportunity, boards
     var id: String { rawValue }
 }
 
@@ -203,6 +203,7 @@ private struct NativeShortlistScreen: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var sheet: NativeStartSheet?
 
     var body: some View {
@@ -221,6 +222,12 @@ private struct NativeShortlistScreen: View {
                 }.buttonStyle(.plain).foregroundStyle(Color.careerAccent).accessibilityIdentifier("home.addOpportunity")
                 Text(l10n("Browse public employer boards without an account, or save a public job link from any country or profession."))
                     .font(.footnote).foregroundStyle(.secondary)
+                Picker(l10n("Language"), selection: $language) {
+                    ForEach(NativeLanguage.allCases) { option in Text(l10n(option.title)).tag(option.rawValue) }
+                }.pickerStyle(.menu).accessibilityIdentifier("home.language")
+                Button { sheet = .boards } label: {
+                    Label(l10n("Choose employer boards"), systemImage: "building.2")
+                }.accessibilityIdentifier("home.chooseBoards")
             }
             Section(l10n("Prepare your profile")) {
                 Button {
@@ -255,6 +262,7 @@ private struct NativeShortlistScreen: View {
             switch destination {
             case .profile: NativeApplicationProfileEditor(model: applications)
             case .opportunity: NativeOpportunityEditor(model: applications)
+            case .boards: NativeDiscoveryBoards()
             }
         }
     }

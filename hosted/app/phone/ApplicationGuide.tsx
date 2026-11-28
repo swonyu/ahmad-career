@@ -12,6 +12,7 @@ export function ApplicationGuide({ profile, hasJobs, onJobs, onProfile }: {
   return <section className="phone-card phone-application-guide" aria-labelledby="application-guide-title">
     <div className="phone-guide-heading"><ListChecks size={24} aria-hidden="true" /><h2 id="application-guide-title">{t("Apply on the employer’s website")}</h2></div>
     <p>{t("You can apply on an employer’s website and keep your own record here. No Career Finder account is required.")}</p>
+    <p className="phone-inline-note">{t("Review the consent choices and submit on the employer’s website. Marking a job as applied updates your private record. Check the employer’s confirmation to verify submission.")}</p>
     <div className="phone-apply-profile">{profile.resume && <span className="phone-selected-cv"><FileText size={16} aria-hidden="true" /><bdi>{profile.resume.name}</bdi></span>}<button className="text-button" onClick={onProfile}>{t("Review profile and CV")}<ArrowRight size={16} aria-hidden="true" /></button></div>
     <button className="button primary full" onClick={onJobs}>{t(hasJobs ? "Choose a saved job" : "Find a job")}<ArrowRight size={18} aria-hidden="true" /></button>
     <ol className="phone-application-steps">

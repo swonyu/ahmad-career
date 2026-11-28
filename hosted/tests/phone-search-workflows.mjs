@@ -481,7 +481,7 @@ function renderSearchSurface(node, searchPage, language, overrides = {}) {
   const calls = [], t = (key, values) => i18n.translate(key, language, values);
   const scope = { searchPage, searchedFilters: submitted(), filters: draft(), searchSources: draft().sources,
     restored: false, busy: '', loading: false, locked: false, checkingIdentity: false, jobs: [], cannotSave: false,
-    searchResultsHeading: { current: null },
+    searchResultsHeading: { current: null }, chooseEmployerBoards() {},
     searchNewResult: null, showNewOnly: false, setShowNewOnly() { assert.fail('A toggle must supply its local setter in the test'); },
     language, t, formatNumber: i18n.formatNumber, displayTime: value => i18n.formatDateTime(value, language),
     same: (a, b) => JSON.stringify(a) === JSON.stringify(b), jobIdentity: model.jobIdentity,
@@ -590,7 +590,8 @@ test('empty discovery output distinguishes unavailable, incomplete and healthy e
     ]) {
       const html = renderToStaticMarkup(React.createElement(Empty, { status, busy: false, onRetry() {} }));
       assert(html.includes(`<h2>${t(headline)}</h2>`));
-      assert.equal(html.includes('<button'), status !== 'complete');
+      assert(html.includes(t('Choose employer boards')));
+      assert.equal((html.match(/<button\b/g) || []).length, status === 'complete' ? 1 : 2);
       if (status !== 'complete') assert(!html.includes(t('No matching jobs in these boards.')));
       if (status === 'partial') assert(html.includes(t('This search is incomplete. Review the source details, or retry the same search.')));
       if (language === 'ar') assert(!/[A-Za-z]/.test(html.replace(/<[^>]*>/g, '').replaceAll('LinkedIn', '')));

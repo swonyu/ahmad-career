@@ -214,7 +214,7 @@ function renderPhoneFragment(fragment, language, additions = {}, setup = '') {
     phone: '+966500000000', city: 'الرياض (Riyadh)', country: 'SA', headline: 'Synthetic headline',
     skills: ['TypeScript', 'تحليل'], targetRoles: ['QA'], targetCountries: ['SA'], workModes: ['remote'], experienceLevel: 'mid' };
   const context = { t, language, job: mixedJob, identity: mixedJob.url, bookmarked: true, record: undefined,
-    busy: '', cannotSave: false, selected: [], applied: true, profile, workspace: { profile },
+    busy: '', cannotSave: false, selected: [], applied: true, profile, workspace: { profile }, searchOptions: { current: null },
     dialog: { job: mixedJob, record: { title: mixedJob.title, company: mixedJob.company } },
     draft: { id: 'synthetic-recovery', savedAt: '2026-11-17T15:00:00Z', record: { job: mixedJob } },
     receipt: { id: 'synthetic-receipt', state: 'uncertain', title: mixedJob.title, company: mixedJob.company,
@@ -224,7 +224,7 @@ function renderPhoneFragment(fragment, language, additions = {}, setup = '') {
     experienceLabel: value => value, receiptLabel: actualReceiptLabel,
     ...additions };
   for (const name of ['ArrowUpRight', 'ChevronRight', 'Check', 'RefreshCw', 'Download', 'MapPin']) context[name] = () => null;
-  const View = execute(`${setup}\nexports.View = () => (${fragment});`, context).View;
+  const View = execute(`${declarations(phoneSource, ['isConfirmedLiveReceipt'])}\n${setup}\nexports.View = () => (${fragment});`, context).View;
   return View();
 }
 

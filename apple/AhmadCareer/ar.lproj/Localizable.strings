@@ -1960,4 +1960,8 @@
 "{0} · your record" = "{0} · سجلك";
 "{0} · {1}" = "{0} · {1}";
 "{0}'s application profile" = "ملف التقديم الخاص بـ {0}";
+"Connected · online check pending" = "متصل · لم يُتحقق من الحالة عبر الإنترنت بعد";
+"Online checked this session" = "تم التحقق عبر الإنترنت في هذه الجلسة";
+"Phone only · no online check" = "على الهاتف فقط · لم يُتحقق عبر الإنترنت";
+"Recovery needs review before saving or applying" = "يلزم مراجعة الاسترداد قبل الحفظ أو التقديم";
 "العربية" = "العربية";
