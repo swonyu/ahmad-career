@@ -1192,8 +1192,10 @@ final class CareerFinderUITests: XCTestCase {
                 throw NSError(domain: "Safari did not expose Share", code: 3)
             }
             share.tap()
-            let saveToFiles = safari.buttons.matching(NSPredicate(format: "label == %@", "Save to Files")).firstMatch
-            if !saveToFiles.isHittable { safari.swipeUp() }
+            let shareSheet = safari.otherElements.matching(identifier: "ActivityListView").firstMatch
+            let viewMore = shareSheet.cells.matching(NSPredicate(format: "identifier == %@ AND label == %@", "actionGroupCell", "View More")).firstMatch
+            if viewMore.isHittable { viewMore.tap() }
+            let saveToFiles = shareSheet.cells.matching(NSPredicate(format: "identifier == %@ AND label == %@", "actionGroupCell", "Save to Files")).firstMatch
             guard saveToFiles.waitForExistence(timeout: 10), saveToFiles.isHittable else {
                 captureObservation("Safari Save to Files missing", app: safari, details: stem)
                 throw NSError(domain: "Safari did not expose Save to Files", code: 4)
