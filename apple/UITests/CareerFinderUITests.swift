@@ -1172,25 +1172,36 @@ final class CareerFinderUITests: XCTestCase {
         }
         for stem in ["CV-A", "CV-B"] {
             let link = safari.links["Get \(stem) PDF"]
-            guard link.waitForExistence(timeout: 30), link.isHittable else {
+            guard link.waitForExistence(timeout: 30) else {
                 captureObservation("Safari fixture link missing", app: safari, details: stem)
                 XCTFail("Safari must show the real download link for \(stem)")
                 return
             }
+            let tip = safari.otherElements.matching(identifier: "TipView").firstMatch
+            if tip.exists {
+                let dismissTip = tip.buttons["xmark.circle.fill"]
+                guard dismissTip.isHittable else {
+                    captureObservation("Safari tip could not be closed", app: safari, details: stem)
+                    XCTFail("Safari first-run tip must be dismissible")
+                    return
+                }
+                dismissTip.tap()
+                XCTAssertTrue(tip.waitForNonExistence(timeout: 10))
+            }
+            XCTAssertTrue(link.isHittable)
             link.tap()
             let download = safari.buttons.matching(NSPredicate(format: "label == %@", "Download")).firstMatch
-            guard download.waitForExistence(timeout: 20), download.isHittable else {
-                captureObservation("Safari download confirmation missing", app: safari, details: stem)
-                XCTFail("Safari must ask to download \(stem)")
-                return
-            }
-            capture("Safari download confirmation " + stem, app: safari)
-            download.tap()
-            guard download.waitForNonExistence(timeout: 10) else {
-                XCTFail("Safari did not finish its download confirmation for \(stem)")
-                return
+            if download.waitForExistence(timeout: 12) {
+                XCTAssertTrue(download.isHittable)
+                capture("Safari download confirmation " + stem, app: safari)
+                download.tap()
+                XCTAssertTrue(download.waitForNonExistence(timeout: 10))
+            } else {
+                captureObservation("Safari after download link", app: safari, details: stem)
             }
         }
+        // Some Safari sessions save directly. Accept the source only if the
+        // actual system picker shows the exact file and the app checks its hash.
         let documentFolder = "Downloads"
 #else
         let documentFolder = "Career Finder PDFs"
