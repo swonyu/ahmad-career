@@ -1165,43 +1165,61 @@ final class CareerFinderUITests: XCTestCase {
         }
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        safari.open(URL(string: "http://127.0.0.1:\(port)/")!)
-        guard safari.wait(for: .runningForeground, timeout: 20) else {
-            XCTFail("Safari must open the isolated fixture page")
-            return
-        }
-        for stem in ["CV-A", "CV-B"] {
-            let link = safari.links["Get \(stem) PDF"]
-            guard link.waitForExistence(timeout: 30) else {
-                captureObservation("Safari fixture link missing", app: safari, details: stem)
-                XCTFail("Safari must show the real download link for \(stem)")
-                return
+        func saveSafariPDF(_ stem: String) throws {
+            let url = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/\(stem).pdf"))
+            safari.open(url)
+            guard safari.wait(for: .runningForeground, timeout: 20) else {
+                throw NSError(domain: "Safari did not open the loopback PDF", code: 1)
+            }
+            let more = safari.buttons["MoreMenuButton"]
+            guard more.waitForExistence(timeout: 20) else {
+                captureObservation("Safari page actions missing", app: safari, details: stem)
+                throw NSError(domain: "Safari's page actions were not in the hierarchy", code: 2)
             }
             let tip = safari.otherElements.matching(identifier: "TipView").firstMatch
             if tip.exists {
-                let dismissTip = tip.buttons["xmark.circle.fill"]
-                guard dismissTip.isHittable else {
-                    captureObservation("Safari tip could not be closed", app: safari, details: stem)
-                    XCTFail("Safari first-run tip must be dismissible")
-                    return
-                }
-                dismissTip.tap()
+                let close = tip.buttons["xmark.circle.fill"]
+                XCTAssertTrue(close.isHittable)
+                close.tap()
                 XCTAssertTrue(tip.waitForNonExistence(timeout: 10))
             }
-            XCTAssertTrue(link.isHittable)
-            link.tap()
-            let download = safari.buttons.matching(NSPredicate(format: "label == %@", "Download")).firstMatch
-            if download.waitForExistence(timeout: 12) {
-                XCTAssertTrue(download.isHittable)
-                capture("Safari download confirmation " + stem, app: safari)
-                download.tap()
-                XCTAssertTrue(download.waitForNonExistence(timeout: 10))
-            } else {
-                captureObservation("Safari after download link", app: safari, details: stem)
+            let loading = safari.buttons["StopButton"]
+            XCTAssertTrue(loading.waitForNonExistence(timeout: 30), "Wait for the real PDF navigation to finish")
+            more.tap()
+            let share = safari.buttons.matching(NSPredicate(format: "label == %@", "Share")).firstMatch
+            guard share.waitForExistence(timeout: 10) && share.isHittable else {
+                captureObservation("Safari Share missing", app: safari, details: stem)
+                throw NSError(domain: "Safari did not expose Share", code: 3)
             }
+            share.tap()
+            let saveToFiles = safari.buttons.matching(NSPredicate(format: "label == %@", "Save to Files")).firstMatch
+            if !saveToFiles.isHittable { safari.swipeUp() }
+            guard saveToFiles.waitForExistence(timeout: 10), saveToFiles.isHittable else {
+                captureObservation("Safari Save to Files missing", app: safari, details: stem)
+                throw NSError(domain: "Safari did not expose Save to Files", code: 4)
+            }
+            saveToFiles.tap()
+            let save = safari.navigationBars.buttons.matching(NSPredicate(format: "label == %@", "Save")).firstMatch
+            guard save.waitForExistence(timeout: 15) else {
+                captureObservation("Files export controls missing", app: safari, details: stem)
+                throw NSError(domain: "The system did not expose Save for the PDF", code: 5)
+            }
+            let local = safari.staticTexts["On My iPhone"].firstMatch
+            if local.isHittable { local.tap() }
+            captureObservation("Safari system Save to Files", app: safari, details: stem)
+            guard save.isHittable, save.isEnabled else {
+                throw NSError(domain: "The PDF could not be saved on the simulator", code: 6)
+            }
+            save.tap()
+            XCTAssertTrue(save.waitForNonExistence(timeout: 15))
         }
-        // Some Safari sessions save directly. Accept the source only if the
-        // actual system picker shows the exact file and the app checks its hash.
+        do {
+            try saveSafariPDF("CV-A")
+            try saveSafariPDF("CV-B")
+        } catch {
+            XCTFail("Could not use Safari’s Save to Files action: \(error)")
+            return
+        }
         let documentFolder = "Downloads"
 #else
         let documentFolder = "Career Finder PDFs"
