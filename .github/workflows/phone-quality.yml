@@ -505,7 +505,7 @@ jobs:
               ;;
             iphone-local-files)
               cases=(CareerFinderUITests/testLocalFilesCVReplacementSurvivesRelaunch)
-              settings=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG CAREER_LOCAL_FILES_SMOKE CAREER_UI_PICKER_HOST_HID")
+              settings=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG CAREER_LOCAL_FILES_SMOKE CAREER_UI_PICKER_HOST_HID CAREER_UI_PICKER_SAFARI_DOWNLOADS")
               action="test-without-building"
               ;;
             *) echo 'Unsupported acceptance scope'; exit 1 ;;
@@ -523,35 +523,36 @@ jobs:
           if [[ "$action" == test-without-building ]]; then
             set -e
             "${build[@]}" build-for-testing 2>&1 | tee "$RUNNER_TEMP/career-iphone-local-files-build.log"
-            product="$RUNNER_TEMP/career-ui-derived/Build/Products/Debug-iphonesimulator/Career Finder.app"
-            # Stage files in a separate provider folder. The app under test
-            # retains its normal Info.plist and reads across the Files boundary.
-            fixture="$RUNNER_TEMP/Career Finder PDFs.app"
-            ditto "$product" "$fixture"
-            plutil -replace CFBundleIdentifier -string com.ahmadalayed.career.test-documents "$fixture/Info.plist"
-            plutil -replace CFBundleDisplayName -string 'Career Finder PDFs' "$fixture/Info.plist"
-            plutil -replace CFBundleName -string 'Career Finder PDFs' "$fixture/Info.plist"
-            /usr/libexec/PlistBuddy -c 'Add :UIFileSharingEnabled bool true' "$fixture/Info.plist"
-            /usr/libexec/PlistBuddy -c 'Add :LSSupportsOpeningDocumentsInPlace bool true' "$fixture/Info.plist"
-            xcrun simctl install "$CAREER_UI_DEVICE" "$fixture"
-            container="$(xcrun simctl get_app_container "$CAREER_UI_DEVICE" com.ahmadalayed.career.test-documents data)"
             printf '%s\n' \
               'fccbd3962e482d8b24bea10c69ec047e0879cc55cf3c3b3222909bd89108b86a  postman/fixtures/integration-resume.pdf' \
               '149f96a4dc6ed08b2adf0ae75c9d00f8fba75fcd777ea790d9a27e622fa38a61  hosted/tests/fixtures/readable-resume.pdf' |
               shasum -a 256 -c -
-            mkdir -p "$container/Documents"
-            cp postman/fixtures/integration-resume.pdf "$container/Documents/CV-A.pdf"
-            cp hosted/tests/fixtures/readable-resume.pdf "$container/Documents/CV-B.pdf"
+            career_safari_port="$RUNNER_TEMP/career-safari-fixture-port"
+            python apple/Checks/serve-safari-fixtures.py "$career_safari_port" \
+              postman/fixtures/integration-resume.pdf hosted/tests/fixtures/readable-resume.pdf \
+              > "$RUNNER_TEMP/career-safari-fixture.log" 2>&1 &
+            career_safari_pid=$!
+            career_hid_pid=
+            trap 'if [[ -n "$career_hid_pid" ]]; then kill "$career_hid_pid" 2>/dev/null || true; fi; kill "$career_safari_pid" 2>/dev/null || true' EXIT
+            for _ in {1..60}; do
+              if [[ -s "$career_safari_port" ]]; then break; fi
+              kill -0 "$career_safari_pid"
+              sleep 0.2
+            done
+            test -s "$career_safari_port"
+            TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT=$(cat "$career_safari_port")
+            [[ "$TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT" =~ ^[0-9]{4,5}$ ]]
+            export TEST_RUNNER_CAREER_SAFARI_FIXTURE_PORT
             career_hid="$RUNNER_TEMP/career-picker-hid"
             "$career_hid/venv/bin/python" apple/Checks/drive-picker-hid.py "$CAREER_UI_DEVICE" \
               "$career_hid/venv/bin/idb" "$career_hid/dist/idb_companion" > "$RUNNER_TEMP/career-picker-hid.log" 2>&1 &
             career_hid_pid=$!
-            trap 'kill "$career_hid_pid" 2>/dev/null || true' EXIT
           fi
           "${build[@]}" -resultBundlePath "$RUNNER_TEMP/CareerFinderUI.xcresult" \
             "${selection[@]}" "$action" 2>&1 | tee "$RUNNER_TEMP/career-iphone-ui.log"
           if [[ "$action" == test-without-building ]]; then
             wait "$career_hid_pid"
+            kill "$career_safari_pid"
             trap - EXIT
           fi
       - name: Verify every selected regression ran once
@@ -607,6 +608,7 @@ jobs:
             ${{ runner.temp }}/career-iphone-ui.log
             ${{ runner.temp }}/career-iphone-local-files-build.log
             ${{ runner.temp }}/career-picker-hid.log
+            ${{ runner.temp }}/career-safari-fixture.log
             ${{ runner.temp }}/career-document-journey.json
             ${{ runner.temp }}/career-browser-lifecycle
             ${{ runner.temp }}/career-focus-lifecycle

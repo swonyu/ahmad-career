@@ -1157,6 +1157,30 @@ final class CareerFinderUITests: XCTestCase {
         filesApp.launch()
         XCTAssertTrue(filesApp.tabBars.buttons["Browse"].waitForExistence(timeout: 20),
                       "The standalone Files app must finish starting before the picker test")
+#if CAREER_UI_PICKER_SAFARI_DOWNLOADS
+        guard let portString = ProcessInfo.processInfo.environment["CAREER_SAFARI_FIXTURE_PORT"],
+              let port = Int(portString), (1024...65535).contains(port) else {
+            XCTFail("The disposable Safari fixture server must supply a local port")
+            return
+        }
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        for stem in ["CV-A", "CV-B"] {
+            let url = URL(string: "http://127.0.0.1:\(port)/\(stem).pdf")!
+            safari.open(url)
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20))
+            let download = safari.buttons.matching(NSPredicate(format: "label == %@", "Download")).firstMatch
+            if download.waitForExistence(timeout: 12) {
+                XCTAssertTrue(download.isHittable)
+                capture("Safari download confirmation " + stem, app: safari)
+                download.tap()
+                XCTAssertTrue(download.waitForNonExistence(timeout: 10))
+            }
+        }
+        let documentFolder = "Downloads"
+#else
+        let documentFolder = "Career Finder PDFs"
+#endif
         let id = UUID().uuidString
         var app = launch(id: id)
         var title: XCUIElement { app.navigationBars["Application profile"] }
@@ -1226,7 +1250,7 @@ final class CareerFinderUITests: XCTestCase {
                 let local = app.staticTexts["On My iPhone"]
                 if local.isHittable { local.tap() }
                 if !document.exists {
-                    tapPickerItem(app.staticTexts["Career Finder PDFs"], named: "Career Finder PDFs folder")
+                    tapPickerItem(app.staticTexts[documentFolder], named: documentFolder)
                 }
             }
             if !document.waitForExistence(timeout: 10) {
