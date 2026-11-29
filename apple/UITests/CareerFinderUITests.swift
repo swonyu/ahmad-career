@@ -1216,6 +1216,13 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(fingerprint.label, hash)
         }
 
+        func thumbnail(in tile: XCUIElement) -> CGRect? {
+            guard tile.exists, tile.isHittable, tile.images.count == 1 else { return nil }
+            let image = tile.images.element.frame
+            guard !image.isEmpty, tile.frame.contains(image), app.frame.contains(image) else { return nil }
+            return image
+        }
+
         func replaceCV(_ current: String, with stem: String, hash: String) {
             openPicker(from: current)
             // Files may retain the last browsed directory within this app.
@@ -1226,7 +1233,15 @@ final class CareerFinderUITests: XCTestCase {
                 let local = app.staticTexts["On My iPhone"]
                 if local.isHittable { local.tap() }
                 if !document.exists {
-                    tapPickerItem(app.staticTexts["Career Finder PDFs"], named: "Career Finder PDFs folder")
+                    let folder = app.collectionViews["File View"].cells["Career Finder PDFs"]
+                    guard folder.waitForExistence(timeout: 10), let icon = thumbnail(in: folder) else {
+                        captureObservation("files-folder-thumbnail-missing", app: app, details: "Career Finder PDFs")
+                        XCTFail("Files must show the exact Career Finder PDFs folder thumbnail")
+                        return
+                    }
+                    let viewport = app.frame
+                    app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: icon.midX - viewport.minX, dy: icon.midY - viewport.minY)).tap()
                 }
             }
             if !document.waitForExistence(timeout: 10) {
@@ -1241,8 +1256,13 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(document.isHittable && !filename.isEmpty &&
                           document.frame.contains(filename) && app.collectionViews["File View"].frame.contains(filename) &&
                           viewport.contains(filename), "The exact Files filename must be visible within the document cell")
+            guard let icon = thumbnail(in: document) else {
+                captureObservation("files-PDF-thumbnail-missing", app: app, details: stem)
+                XCTFail("Files must show the exact PDF thumbnail for \(stem)")
+                return
+            }
             app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: filename.midX - viewport.minX, dy: filename.midY - viewport.minY)).tap()
+                .withOffset(CGVector(dx: icon.midX - viewport.minX, dy: icon.midY - viewport.minY)).tap()
             waitForPickerToClose(stem)
             XCTAssertTrue(title.waitForExistence(timeout: 10))
             XCTAssertTrue(app.buttons[stem + ".pdf"].waitForExistence(timeout: 10))
