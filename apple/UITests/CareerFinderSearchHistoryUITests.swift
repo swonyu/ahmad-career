@@ -169,43 +169,27 @@ class SearchHistoryUITestCase: XCTestCase {
         try require(!role(102, in: app).label.contains(badgeLabel), "The previously observed B card is not labeled new", app: app)
     }
     func newOnly(_ on: Bool, app: XCUIApplication) throws {
-        let toggle = app.switches.matching(NSPredicate(format: "identifier == %@", "discovery.newOnly")).element
-        try reveal(toggle, app: app, forward: false)
-        try require(normalized(toggle.label) == (language == "ar" ? "الجديد فقط" : "New only"), "The native local-filter control has localized copy", app: app)
-        // SwiftUI exposes a labeled wrapper and a native switch descendant.
-        // The wrapper center can be blank space, so act on its unique control.
-        let nativeSwitches = toggle.descendants(matching: .switch)
-        try require(nativeSwitches.count == 1, "The identified filter has exactly one native switch control", app: app)
-        let nativeSwitch = nativeSwitches.element
-        let currentValue = toggle.value as? String
-        try require(currentValue == "0" || currentValue == "1", "The native filter exposes an actual on/off state", app: app)
-        if currentValue != (on ? "1" : "0") {
-            try require(whole(toggle, app: app), "The identified filter remains wholly visible and currently hittable", app: app)
-            try reveal(nativeSwitch, app: app, forward: false)
-            try require(whole(nativeSwitch, app: app), "The native switch thumb is wholly visible and currently hittable", app: app)
-            // A touch at the edge left the visible switch off in both locales.
-            // Slide between the thumb centers, mirrored in the Arabic layout.
-            let thumbOnLeft = (currentValue == "1") == (language == "ar")
-            let fromX: CGFloat = thumbOnLeft ? 0.3 : 0.7
-            let from = nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: fromX, dy: 0.5))
-            let to = nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: 1 - fromX, dy: 0.5))
-            from.press(forDuration: 0.05, thenDragTo: to)
+        let buttons = app.buttons.matching(NSPredicate(format: "identifier == %@", "discovery.newOnly"))
+        try require(buttons.count == 1, "The local filter has one identified full-row button", app: app)
+        let filter = buttons.element
+        try reveal(filter, app: app, forward: false)
+        let label = language == "ar" ? "الجديد فقط" : "New only"
+        let selected = language == "ar" ? "محدد" : "Selected"
+        let unselected = language == "ar" ? "غير محدد" : "Not selected"
+        try require(normalized(filter.label) == label, "The full-row local-filter control has localized copy", app: app)
+        let currentValue = (filter.value as? String).map(normalized)
+        try require((currentValue == selected || currentValue == unselected)
+                    && filter.isSelected == (currentValue == selected), "The filter exposes its exact selected state", app: app)
+        if currentValue != (on ? selected : unselected) {
+            try require(whole(filter, app: app), "The full-row filter remains wholly visible and currently hittable", app: app)
+            filter.tap()
         }
-        let expectedValue = on ? "1" : "0"
+        let expectedValue = on ? selected : unselected
         try wait("The local New-only filter has the requested state", app: app) {
-            // Observe both values in one live control snapshot under the same deadline.
-            guard let snapshot = try? toggle.snapshot(), snapshot.elementType == .switch,
-                  snapshot.identifier == "discovery.newOnly", snapshot.value as? String == expectedValue else { return false }
-            var descendants = snapshot.children
-            var switchValue: String?
-            while let child = descendants.popLast() {
-                if child.elementType == .switch {
-                    guard switchValue == nil, let value = child.value as? String else { return false }
-                    switchValue = value
-                }
-                descendants.append(contentsOf: child.children)
-            }
-            return switchValue == expectedValue
+            guard let snapshot = try? filter.snapshot() else { return false }
+            return snapshot.elementType == .button && snapshot.identifier == "discovery.newOnly"
+                && normalized(snapshot.label) == label && (snapshot.value as? String).map(normalized) == expectedValue
+                && snapshot.isSelected == on
         }
     }
     func expectation(_ sequences: [String]) {

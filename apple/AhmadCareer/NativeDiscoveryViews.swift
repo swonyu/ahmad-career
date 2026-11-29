@@ -148,8 +148,21 @@ struct NativeDiscoveryScreen: View {
                                 .accessibilityIdentifier("discovery.newCount")
                             Text(l10n("First seen in this search, based on history saved on this phone."))
                                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Toggle(l10n("New only"), isOn: $discovery.showNewOnly)
-                                .accessibilityIdentifier("discovery.newOnly")
+                            Button { discovery.showNewOnly.toggle() } label: {
+                                HStack {
+                                    Text(l10n("New only"))
+                                    Spacer(minLength: 8)
+                                    Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(NativeDesign.accent)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(l10n("New only"))
+                            .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
+                            .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
+                            .accessibilityIdentifier("discovery.newOnly")
                             if discovery.searchNewResult?.coverageLimited == true {
                                 Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
