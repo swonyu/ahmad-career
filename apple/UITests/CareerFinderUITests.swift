@@ -1185,9 +1185,21 @@ final class CareerFinderUITests: XCTestCase {
             }
             let loading = safari.buttons["StopButton"]
             XCTAssertTrue(loading.waitForNonExistence(timeout: 30), "Wait for the real PDF navigation to finish")
-            more.tap()
-            let share = safari.buttons.matching(NSPredicate(format: "label == %@", "Share")).firstMatch
-            guard share.waitForExistence(timeout: 10) && share.isHittable else {
+            let share = safari.otherElements.matching(identifier: "TabBarMoreMenu")
+                .buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "ShareButton", "Share")).firstMatch
+            for _ in 0..<2 {
+                if share.isHittable { break }
+                if tip.exists, tip.buttons["xmark.circle.fill"].isHittable {
+                    tip.buttons["xmark.circle.fill"].tap()
+                    XCTAssertTrue(tip.waitForNonExistence(timeout: 10))
+                }
+                let frame = more.frame, viewport = safari.frame
+                guard more.isHittable, !frame.isEmpty, viewport.contains(frame) else { break }
+                safari.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: frame.midX - viewport.minX, dy: frame.midY - viewport.minY)).tap()
+                if waitForObservation(timeout: 10, { share.isHittable }) == .completed { break }
+            }
+            guard share.isHittable else {
                 captureObservation("Safari Share missing", app: safari, details: stem)
                 throw NSError(domain: "Safari did not expose Share", code: 3)
             }
