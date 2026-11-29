@@ -1290,6 +1290,88 @@ final class CareerFinderUITests: XCTestCase {
         checkFingerprint(hashB)
         capture("retained-CV-B-after-relaunch", app: app)
     }
+
+    #if CAREER_FILES_STANDALONE_CONTROL
+    @MainActor
+    func testStandaloneFileImporterReceivesSeededCV() {
+        let filesApp = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        filesApp.launch()
+        XCTAssertTrue(filesApp.tabBars.buttons["Browse"].waitForExistence(timeout: 20))
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let choose = app.buttons["files.control.choose"]
+        guard choose.waitForExistence(timeout: 10), choose.isHittable else {
+            XCTFail("The standalone importer must expose its Choose PDF button"); return
+        }
+        XCTAssertEqual(app.staticTexts["files.control.receipt"].label, "No PDF selected")
+        choose.tap()
+
+        let pickerID = "FullDocumentManagerViewControllerNavigationBar"
+        func filesVisible() -> Bool {
+            let hierarchy = app.debugDescription
+            return hierarchy.contains("identifier: 'DOC.browsingRoot Source:")
+                && hierarchy.contains("identifier: '\(pickerID)'")
+        }
+        guard waitForObservation(timeout: 20, filesVisible) == .completed else {
+            captureObservation("standalone-files-presentation-incomplete", app: app, details: "After Choose PDF")
+            XCTFail("The same system Files picker must finish presenting"); return
+        }
+
+        let fileView = app.collectionViews["File View"]
+        let document = fileView.cells["CV-A, pdf"]
+        if !document.exists {
+            let browse = app.tabBars.buttons["Browse"]
+            if browse.isHittable { browse.tap() }
+            let local = app.staticTexts["On My iPhone"]
+            if local.isHittable { local.tap() }
+            if !document.exists {
+                let folder = fileView.cells["Career Finder PDFs, Container"]
+                guard folder.waitForExistence(timeout: 10), folder.isHittable, folder.images.count == 1 else {
+                    captureObservation("standalone-folder-missing", app: app, details: "Career Finder PDFs")
+                    XCTFail("The seeded provider folder must be visible"); return
+                }
+                let icon = folder.images.element.frame, viewport = app.frame
+                guard !icon.isEmpty, folder.frame.contains(icon), viewport.contains(icon) else {
+                    XCTFail("The seeded provider folder thumbnail must be within Files"); return
+                }
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: icon.midX - viewport.minX, dy: icon.midY - viewport.minY)).tap()
+            }
+        }
+        guard document.waitForExistence(timeout: 10) else {
+            captureObservation("standalone-cv-a-missing", app: app, details: "CV-A")
+            XCTFail("Files must expose the seeded CV-A PDF"); return
+        }
+        let filenames = document.staticTexts.matching(NSPredicate(format: "label == %@", "CV-A"))
+        guard filenames.count == 1, document.images.count == 1 else {
+            captureObservation("standalone-cv-a-ambiguous", app: app, details: "CV-A")
+            XCTFail("CV-A must have one filename and one thumbnail"); return
+        }
+        let filename = filenames.element.frame, icon = document.images.element.frame, viewport = app.frame
+        guard document.isHittable, !filename.isEmpty, document.frame.contains(filename),
+              fileView.frame.contains(filename), viewport.contains(filename),
+              !icon.isEmpty, document.frame.contains(icon), viewport.contains(icon) else {
+            captureObservation("standalone-cv-a-clipped", app: app, details: "CV-A")
+            XCTFail("The exact CV-A filename and thumbnail must be visible in Files"); return
+        }
+        captureObservation("standalone-cv-a-before-tap", app: app, details: "CV-A provider thumbnail")
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: icon.midX - viewport.minX, dy: icon.midY - viewport.minY)).tap()
+        guard waitForObservation(timeout: 20, { !filesVisible() }) == .completed else {
+            captureObservation("standalone-files-still-open", app: app, details: "After CV-A thumbnail touch")
+            XCTFail("Files must dismiss after selecting CV-A"); return
+        }
+        let expected = "CV-A.pdf|fccbd3962e482d8b24bea10c69ec047e0879cc55cf3c3b3222909bd89108b86a"
+        let receipt = app.staticTexts["files.control.receipt"]
+        let received = waitForObservation(timeout: 10) { receipt.exists && receipt.label == expected }
+        if received != .completed {
+            captureObservation("standalone-callback-missing", app: app, details: "Expected \(expected)")
+        }
+        XCTAssertEqual(received, .completed, "Stock fileImporter must receive the exact CV-A name and raw bytes")
+    }
+    #endif
 #endif
 
     @MainActor

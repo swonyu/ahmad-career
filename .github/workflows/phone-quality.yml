@@ -318,7 +318,7 @@ jobs:
           retention-days: 7
 
   iphone-ui:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-search-history' && 'PARTIAL iPhone search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || inputs.acceptance_scope == 'iphone-local-files' && 'PARTIAL iPhone offline Files import and restart' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('PARTIAL iPhone document picker ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-search-history' && 'PARTIAL iPhone search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || inputs.acceptance_scope == 'iphone-local-files' && 'PARTIAL iPhone Files standalone importer control' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('PARTIAL iPhone document picker ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }}
     if: ${{ github.event_name != 'workflow_dispatch' || (!startsWith(inputs.acceptance_scope, 'android') && inputs.acceptance_scope != 'iphone-release-build') }}
     runs-on: ${{ inputs.acceptance_scope == 'iphone-local-files' && inputs.legacy_files_runtime && 'macos-15' || 'macos-26' }}
     # Allow the sequential suite to finish, with time left to export the result bundle.
@@ -496,8 +496,8 @@ jobs:
               cases=(CareerFinderUITests/testArabicLanguagePersistsAndKeepsSavedProfileValuesAtLargeText)
               ;;
             iphone-local-files)
-              cases=(CareerFinderUITests/testLocalFilesCVReplacementSurvivesRelaunch)
-              settings=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG CAREER_LOCAL_FILES_SMOKE")
+              cases=(CareerFinderUITests/testStandaloneFileImporterReceivesSeededCV)
+              settings=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG CAREER_LOCAL_FILES_SMOKE CAREER_FILES_STANDALONE_CONTROL")
               action="test-without-building"
               ;;
             *) echo 'Unsupported acceptance scope'; exit 1 ;;
