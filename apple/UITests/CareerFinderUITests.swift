@@ -1233,7 +1233,7 @@ final class CareerFinderUITests: XCTestCase {
                 let local = app.staticTexts["On My iPhone"]
                 if local.isHittable { local.tap() }
                 if !document.exists {
-                    let folder = app.collectionViews["File View"].cells["Career Finder PDFs"]
+                    let folder = app.collectionViews["File View"].cells["Career Finder PDFs, Container"]
                     guard folder.waitForExistence(timeout: 10), let icon = thumbnail(in: folder) else {
                         captureObservation("files-folder-thumbnail-missing", app: app, details: "Career Finder PDFs")
                         XCTFail("Files must show the exact Career Finder PDFs folder thumbnail")
