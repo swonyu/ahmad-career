@@ -56,14 +56,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             // openings must fit in the natural sheet opening at standard text.
             for (id, _, _, _, _, _) in cases {
                 for suffix in suffixes + ["company"] {
-                    let element = suffix == "employer"
-                        ? button("saved.comparison." + id + ".employer", app: app)
-                        : fact(id, suffix, app: app)
-                    if suffix == "employer" {
-                        try wait("Both employer links settle wholly inside the first comparison viewport", app: app) {
-                            whole(element, app: app)
-                        }
-                    }
+                    let element = fact(id, suffix, app: app)
                     try require(whole(element, app: app),
                         "Both openings keep their whole \(suffix) in the first comparison viewport", app: app)
                 }
@@ -71,8 +64,8 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
                     "Each column retains the actual employer", app: app)
             }
             for suffix in suffixes {
-                let left = (suffix == "employer" ? button("saved.comparison." + b + ".employer", app: app) : fact(b, suffix, app: app)).frame
-                let right = (suffix == "employer" ? button("saved.comparison." + a + ".employer", app: app) : fact(a, suffix, app: app)).frame
+                let left = fact(b, suffix, app: app).frame
+                let right = fact(a, suffix, app: app).frame
                 try require(language == "ar" ? left.minX >= right.maxX : left.maxX <= right.minX,
                     "The two \(suffix) cells are separate and follow the app's reading direction", app: app)
                 try require(abs(left.minY - right.minY) <= 2,
@@ -101,7 +94,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
                     try capture(id + "-checked", anchor: element, app: app)
                 }
             }
-            let link = button("saved.comparison." + id + ".employer", app: app)
+            let link = fact(id, "employer", app: app)
             if accessibilityText { try reveal(link, app: app) }
             try require(whole(link, app: app) && link.frame.height >= 44,
                 "Each opening retains a whole employer-link target at least44points high", app: app)
@@ -111,10 +104,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             if accessibilityText { try capture(id + "-link", anchor: link, app: app) }
         }
         if !accessibilityText {
-            let companions = [b, a].flatMap { id in suffixes.map { suffix in
-                suffix == "employer" ? button("saved.comparison." + id + ".employer", app: app)
-                    : fact(id, suffix, app: app)
-            } }
+            let companions = [b, a].flatMap { id in suffixes.map { suffix in fact(id, suffix, app: app) } }
             try capture("both-openings", anchor: fact(b, "title", app: app), app: app, companions: companions)
         }
         try chromeTap(button("saved.comparison.close", app: app), app: app)
