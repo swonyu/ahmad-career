@@ -354,8 +354,10 @@ struct NativeApplicationsScreen: View {
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(l10n("A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button(l10n("Connect application workspace")) { connectionSheet = true }
-                .font(.subheadline).frame(minHeight: 44).disabled(model.busy)
+            Button { connectionSheet = true } label: {
+                Text(l10n("Connect application workspace"))
+                    .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+            }.disabled(model.busy)
                 .accessibilityIdentifier("applications.connect")
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))

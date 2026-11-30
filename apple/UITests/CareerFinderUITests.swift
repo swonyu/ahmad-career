@@ -1656,7 +1656,9 @@ final class CareerFinderUITests: XCTestCase {
         let review = app.buttons["applications.connect"]
         revealInApplicationContent(review, app: app)
         XCTAssertTrue(review.waitForExistence(timeout: 5) && review.isEnabled && review.isHittable)
-        review.tap()
+        // At accessibility text sizes, Arabic wraps this button into two lines.
+        // Exercise the visible accessibility frame's center, including the line gap.
+        review.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let connection = app.navigationBars["اتصال التقديم"]
         XCTAssertTrue(connection.waitForExistence(timeout: 5))
         let code = app.secureTextFields["connection.code"]; reveal(code, in: app)
