@@ -4,12 +4,13 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
         if let availability { app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = availability }
         if orphanRecord { app.launchEnvironment["CAREER_UI_ORPHAN_RECORD"] = "1" }
+        if connectedBookmark { app.launchEnvironment["CAREER_UI_CONNECTED_BOOKMARK"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -1723,5 +1724,23 @@ final class CareerFinderUITests: XCTestCase {
         app.navigationBars.buttons["Cancel"].tap()
         XCTAssertFalse(app.buttons["saved.removeLink"].exists, "Opening the prefilled add form must not restore the bookmark")
         capture("23-retained-record-associated", app: app)
+    }
+
+    @MainActor
+    func testRetainedRecordWithConnectedBookmarkKeepsAdoptionWithoutDuplicateAdd() {
+        let app = launch(availability: "disabled", orphanRecord: true, connectedBookmark: true)
+        tab("Saved", in: app)
+        XCTAssertTrue(app.staticTexts["Connected bookmark for retained record"].waitForExistence(timeout: 5))
+        let role = app.staticTexts["Record without a bookmark"]; reveal(role, in: app); role.tap()
+        let associate = app.buttons["record.keepWithWorkspace"]; reveal(associate, in: app)
+        XCTAssertTrue(associate.exists, "The separate record can still be associated with the connected workspace")
+        XCTAssertFalse(app.buttons["record.addSavedLink"].exists, "The active bookmark already holds this canonical job URL")
+        associate.tap()
+        let confirm = app.buttons["Keep with this workspace"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
+        let note = app.staticTexts["My private retained note"]; reveal(note, in: app)
+        XCTAssertTrue(note.exists, "Adoption preserves the retained private record")
+        XCTAssertFalse(app.buttons["record.keepWithWorkspace"].exists)
+        XCTAssertFalse(app.buttons["record.addSavedLink"].exists)
     }
 }

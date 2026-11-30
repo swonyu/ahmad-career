@@ -9,6 +9,7 @@ class SavedComparisonUITestCase: XCTestCase {
     var language = "en"
     var phase = ""
     var comparisonMode = "two-openings"
+    var largeText = false
     var modalTitle: String?
     var failureCount = 0
     let a = "local-comparison-a"
@@ -16,6 +17,7 @@ class SavedComparisonUITestCase: XCTestCase {
     let c = "local-comparison-c"
     let role = "Service Designer"
     let employer = "Synthetic Harbor Studio"
+    let otherEmployer = "Synthetic Beacon Studio"
     override func setUpWithError() throws { continueAfterFailure = false }
     func localized(_ en: String, _ ar: String) -> String { language == "ar" ? ar : en }
     func normalized(_ text: String) -> String {
@@ -161,7 +163,7 @@ class SavedComparisonUITestCase: XCTestCase {
         modalTitle = nil
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+            "-UIPreferredContentSizeCategoryName", largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = comparisonMode
         app.launch()
@@ -337,8 +339,9 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testAfterEnglish() throws { try after(language: "en") }
     func testAfterArabic() throws { try after(language: "ar") }
 
-    private func sameCityLabels(_ language: String) throws {
+    private func sameCityLabels(_ language: String, largeText: Bool = false) throws {
         comparisonMode = "same-city"
+        self.largeText = largeText
         begin(language: language, phase: "same-city-labels")
         let app = try launch()
         try choose(b, selected: true, count: 1, app: app)
@@ -349,19 +352,31 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try wait("The same-city comparison opens", app: app) { item("saved.comparison.content", app: app).exists }
         let context = localized("Opportunity", "فرصة")
         let city = localized("Riyadh", "الرياض")
-        for (id, position) in [(b, 1), (a, 2)] {
-            let stage = fact(id, "stage", app: app)
-            try reveal(stage, app: app)
-            let number = position.formatted(.number.locale(Locale(identifier: language)))
-            let label = normalized(stage.label)
-            try require(label.contains(context + " " + number) && label.contains(role)
-                && label.contains(employer) && label.contains(city),
-                "Each same-city fact names its distinct opening, role, employer and location", app: app)
+        var linkLabels: [String] = []
+        for (id, position, company) in [(b, 1, otherEmployer), (a, 2, employer)] {
+            if !largeText {
+                let stage = fact(id, "stage", app: app)
+                try reveal(stage, app: app)
+                let number = position.formatted(.number.locale(Locale(identifier: language)))
+                let label = normalized(stage.label)
+                try require(label.contains(context + " " + number) && label.contains(role)
+                    && label.contains(company) && label.contains(city),
+                    "Each same-city fact names its distinct opening, role, employer and location", app: app)
+            }
+            let link = fact(id, "employer", app: app)
+            try reveal(link, app: app)
+            let label = normalized(link.label)
+            try require(label.contains(role) && label.contains(company) && label.contains(city),
+                "Each same-city employer link names the role, its own employer and location", app: app)
+            linkLabels.append(label)
         }
+        try require(linkLabels[0] != linkLabels[1], "Same-city employer links have distinct accessible names", app: app)
         app.terminate()
     }
     func testSameCityFactsEnglish() throws { try sameCityLabels("en") }
     func testSameCityFactsArabic() throws { try sameCityLabels("ar") }
+    func testSameCityEmployerLinksLargeTextEnglish() throws { try sameCityLabels("en", largeText: true) }
+    func testSameCityEmployerLinksLargeTextArabic() throws { try sameCityLabels("ar", largeText: true) }
 
     private func systemShareGeometry(_ hierarchy: String, in appFrame: CGRect) -> (popup: CGRect, dismissal: CGRect?)? {
         // Multiline AX labels can continue at column zero. Only real element

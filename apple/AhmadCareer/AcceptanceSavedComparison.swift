@@ -24,7 +24,8 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
         var a = job("local-comparison-a", city: "Riyadh")
         a["sourceName"] = .string("Synthetic Harbor board"); a["checkedAt"] = .string(recordedAt)
         let sameCity = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] == "same-city"
-        let b = job("local-comparison-b", city: sameCity ? "Riyadh" : "Jeddah", path: sameCity ? "second-riyadh" : nil)
+        var b = job("local-comparison-b", city: sameCity ? "Riyadh" : "Jeddah", path: sameCity ? "second-riyadh" : nil)
+        if sameCity { b["company"] = .string("Synthetic Beacon Studio") }
         let c = job("local-comparison-c", city: "Amman", title: "Support coordinator")
         var state = PhoneApplicationState()
         state.jobs = [a, b, c]

@@ -210,7 +210,8 @@ enum CareerAppEnvironment {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
                 do {
                     return try makeAvailabilityAcceptanceStore(folder: folder, liveEnabled: availability == "disabled" ? false : nil,
-                        includeOrphanRecord: ProcessInfo.processInfo.environment["CAREER_UI_ORPHAN_RECORD"] == "1")
+                        includeOrphanRecord: ProcessInfo.processInfo.environment["CAREER_UI_ORPHAN_RECORD"] == "1",
+                        includeConnectedBookmark: ProcessInfo.processInfo.environment["CAREER_UI_CONNECTED_BOOKMARK"] == "1")
                 } catch { preconditionFailure("The isolated availability fixture could not be prepared.") }
             }
             return NativeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true),
@@ -224,8 +225,9 @@ enum CareerAppEnvironment {
     #if DEBUG
     /// Seed a new isolated fixture once. Relaunch must exercise the saved draft,
     /// including the store's normal fail-closed handling of unreadable files.
-    static func makeAvailabilityAcceptanceStore(folder: URL, liveEnabled: Bool?, includeOrphanRecord: Bool = false) throws -> NativeApplicationsStore {
-        let service = AcceptanceApplicationAvailability(liveEnabled: liveEnabled)
+    static func makeAvailabilityAcceptanceStore(folder: URL, liveEnabled: Bool?, includeOrphanRecord: Bool = false,
+                                                includeConnectedBookmark: Bool = false) throws -> NativeApplicationsStore {
+        let service = AcceptanceApplicationAvailability(liveEnabled: liveEnabled, includeConnectedBookmark: includeConnectedBookmark)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let path = folder.appendingPathComponent("phone-draft.json")
         if !FileManager.default.fileExists(atPath: path.path) {
@@ -287,7 +289,10 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
     let workspaceID = "offline-availability-workspace"
     var token: String?
     let liveEnabled: Bool?
-    init(liveEnabled: Bool?) { self.liveEnabled = liveEnabled }
+    let includeConnectedBookmark: Bool
+    init(liveEnabled: Bool?, includeConnectedBookmark: Bool) {
+        self.liveEnabled = liveEnabled; self.includeConnectedBookmark = includeConnectedBookmark
+    }
     var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
         value["revision"] = .number(0); value["resume"] = .null
@@ -297,8 +302,12 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
         guard route == "workspace", method == "GET", body == nil else {
             throw MobileApplicationError(message: "UI acceptance is offline. No application was sent.")
         }
+        let bookmarks: [ApplicationValue] = includeConnectedBookmark ? [.object([
+            "id": .string("connected-retained-record"), "url": .string("https://jobs.example.com/retained-record"),
+            "title": .string("Connected bookmark for retained record"), "company": .string("Synthetic employer"),
+            "location": .string("Riyadh"), "country": .string("SA")])] : []
         var value: [String: ApplicationValue] = ["ok": .bool(true), "workspaceId": .string(workspaceID),
-            "profile": .object(profile), "jobs": .array([]), "attempts": .array([]),
+            "profile": .object(profile), "jobs": .array(bookmarks), "attempts": .array([]),
             "recoverablePlans": .array([]), "activePlanIds": .array([]), "mode": .string("local")]
         if let liveEnabled { value["capabilities"] = .object(["liveEnabled": .bool(liveEnabled)]) }
         return value

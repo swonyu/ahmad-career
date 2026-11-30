@@ -469,6 +469,12 @@ private struct NativeSavedComparisonSheet: View {
     }
 }
 
+private func savedComparisonEmployerLabel(_ item: PhoneSavedComparisonItem, location: String, l10n: NativeCopy) -> String {
+    let title = item.job.title.isEmpty ? l10n("Opportunity") : item.job.title
+    let company = item.job.company.isEmpty ? l10n("Not recorded") : item.job.company
+    return l10n.format("Open job: {0} in {1}", [l10n.format("{0} at {1}", [title, company]), location])
+}
+
 /// At standard text sizes, shared rows keep both openings visible together.
 /// Accessibility text keeps the existing full-width cards and natural reading order.
 private struct NativeSavedComparisonColumns: View {
@@ -561,7 +567,7 @@ private struct NativeSavedComparisonColumns: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(l10n.format("Open job: {0} in {1}", [item.job.title, item.job.location.isEmpty ? l10n("Location not specified") : item.job.location]))
+                        .accessibilityLabel(savedComparisonEmployerLabel(item, location: location(item), l10n: l10n))
                         .accessibilityIdentifier(identifier(item, "employer"))
                     }
                 }
@@ -593,7 +599,7 @@ private struct NativeSavedComparisonCard: View {
             if item.conflictingRecords { Text(l10n("Record versions need review.")).font(.footnote).foregroundStyle(.secondary) }
             if let url = MobileApplicationPolicy.jobURL(item.job.url) {
                 Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
-                    .accessibilityLabel(l10n.format("Open job: {0} in {1}", [item.job.title, item.job.location.isEmpty ? l10n("Location not specified") : item.job.location]))
+                    .accessibilityLabel(savedComparisonEmployerLabel(item, location: item.job.location.isEmpty ? l10n("Location not specified") : spokenListingLocation(item.job.location, l10n), l10n: l10n))
                     .accessibilityIdentifier("saved.comparison." + item.key.rowID + ".employer")
             }
         }
@@ -634,9 +640,11 @@ struct NativeSavedApplicationDetail: View {
                     if job["recordOnly"]?.bool == true {
                         Text(l10n("Application record · bookmark removed"))
                             .font(.footnote).foregroundStyle(.secondary)
-                        Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
-                            addingLink = true
-                        }.accessibilityIdentifier("record.addSavedLink")
+                        if let link = job["url"]?.string, !applications.containsOpportunity(url: link) {
+                            Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
+                                addingLink = true
+                            }.accessibilityIdentifier("record.addSavedLink")
+                        }
                     } else {
                         Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
                     }

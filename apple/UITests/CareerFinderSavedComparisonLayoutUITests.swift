@@ -98,8 +98,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             if accessibilityText { try reveal(link, app: app) }
             try require(whole(link, app: app) && link.frame.height >= 44,
                 "Each opening retains a whole employer-link target at least44points high", app: app)
-            let linkCity = id == a ? "Riyadh" : "Jeddah"
-            try require(normalized(link.label).contains(linkCity),
+            try require(normalized(link.label).contains(city),
                 "Each employer link identifies its own original location", app: app)
             if accessibilityText { try capture(id + "-link", anchor: link, app: app) }
         }
