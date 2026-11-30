@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.LocaleList
 import android.os.Build
 import android.app.LocaleManager
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -186,11 +187,13 @@ class NativeLocalizationAcceptanceTest {
         compose.onNodeWithTag("jobs-list").performScrollToNode(hasText("Add opportunity"))
         compose.onNodeWithText("Add opportunity").performClick()
         compose.onNodeWithTag("opportunity-editor").performScrollToNode(hasText("Role title") and hasSetTextAction())
-        compose.onNode(hasText("Role title") and hasSetTextAction()).performTextInput(rawTitle)
-        compose.runOnIdle {
-            val activity = compose.activity
-            (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        val titleField = compose.onNode(hasText("Role title") and hasSetTextAction())
+        titleField.performClick()
+        titleField.performTextInput(rawTitle)
+        PhoneWindowObservation().use { windows ->
+            compose.waitUntil(5_000) { runCatching { windows.imeVisible() }.getOrDefault(false) }
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(5_000) { runCatching { !windows.imeVisible() }.getOrDefault(false) }
         }
         compose.onNodeWithTag("opportunity-editor").performScrollToNode(hasText("Save opportunity"))
         compose.onNodeWithText("Save opportunity").assertIsDisplayed()
