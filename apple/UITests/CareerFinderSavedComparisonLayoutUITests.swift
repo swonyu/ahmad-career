@@ -107,7 +107,13 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             let companions = [b, a].flatMap { id in suffixes.map { suffix in fact(id, suffix, app: app) } }
             try capture("both-openings", anchor: fact(b, "title", app: app), app: app, companions: companions)
         }
-        try chromeTap(button("saved.comparison.close", app: app), app: app)
+        let close = button("saved.comparison.close", app: app)
+        let visibleClose = close.frame.intersection(viewport(app)), appFrame = app.frame
+        try require(whole(close, app: app, chrome: true) && finite(visibleClose) && appFrame.contains(visibleClose),
+            "Back to Saved has a visible touch area below the comparison title", app: app)
+        let touchX = language == "ar" ? visibleClose.maxX - visibleClose.width / 8 : visibleClose.minX + visibleClose.width / 8
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+            dx: touchX - appFrame.minX, dy: visibleClose.midY - appFrame.minY)).tap()
         let closedTitle = modalTitle!
         try wait("Closing comparison returns to the mounted Saved screen", app: app) {
             bars(closedTitle, app: app).count == 0 && !item("saved.comparison.content", app: app).exists
