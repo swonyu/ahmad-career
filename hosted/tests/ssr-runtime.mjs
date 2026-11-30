@@ -31,8 +31,26 @@ before(async () => {
   assert.equal(manifest.preview, false);
   assert.equal(digest(await readFile(new URL("../dist/server/index.js", import.meta.url))), manifest.server.sha256);
   for (const [name, hash] of Object.entries(manifest.sourceHashes)) assert.equal(digest(await readFile(path.join(root, name))), hash, "build source changed: " + name);
+  // Miniflare uses a loopback URL. Only the health probe needs its real service origin.
+  const healthOriginAdapter = `
+    import worker from "./dist/server/index.js";
+    export default {
+      fetch(request, env, ctx) {
+        const url = new URL(request.url);
+        if (url.pathname === "/api/health") {
+          const headers = new Headers(request.headers);
+          headers.set("host", new URL(${JSON.stringify(origin)}).host);
+          request = new Request(${JSON.stringify(origin)} + url.pathname + url.search, new Request(request, { headers }));
+        }
+        return worker.fetch(request, env, ctx);
+      },
+    };
+  `;
   mf = new Miniflare(convertV4MiniflareOptions({
-    modules: true, scriptPath: path.join(root, "dist/server/index.js"), cf: false,
+    modulesRoot: root, modules: [
+      { type: "ESModule", path: path.join(root, "ssr-origin-adapter.js"), contents: healthOriginAdapter },
+      { type: "ESModule", path: path.join(root, "dist/server/index.js") },
+    ], cf: false,
     compatibilityDate: "2026-05-15", compatibilityFlags: ["nodejs_compat"],
     d1Databases: ["DB"], r2Buckets: ["BUCKET"],
     outboundService: async () => { throw Error("SSR acceptance must make no outbound network request."); },
@@ -40,6 +58,19 @@ before(async () => {
   await mf.ready;
 });
 after(async () => { if (mf) await mf.dispose(); });
+
+test("health identifies the exact packaged Worker build", async () => {
+  const db = await mf.getD1Database("DB");
+  await db.exec("CREATE TABLE IF NOT EXISTS workspaces (id TEXT PRIMARY KEY)");
+  const response = await mf.dispatchFetch(origin + "/api/health", {
+    headers: { "X-Career-Build": "untrusted" },
+  });
+  const health = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(health));
+  assert.equal(health.storage, "ready");
+  assert.match(manifest.buildId, /^[a-f0-9]{64}$/);
+  assert.equal(health.buildId, manifest.buildId);
+});
 
 test("actual packaged Worker renders all six complete SSR documents in both languages", async () => {
   for (const language of ["en", "ar"]) for (const route of ["/", "/phone", "/connect", "/account", "/privacy", "/support"]) {

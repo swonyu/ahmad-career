@@ -158,8 +158,8 @@ internal fun SavedComparisonDialog(state: CareerUiState, keys: List<SavedCompari
                                     if (live.key == entry.key) openLink(context, live.job.url)
                                 }
                             }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("saved-comparison-link-" + index)) {
-                                Text(l10n.format("Open job: {0} in {1}", listOf(entry.job.title,
-                                    location.ifBlank { l10n("Location not recorded") })))
+                                val opening = listOf(entry.job.title, location).filter(String::isNotBlank).joinToString(" · ")
+                                Text(l10n.format("Open employer page for {0} at {1}", listOf(opening, entry.job.company)))
                             }
                         }
                     }

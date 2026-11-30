@@ -74,10 +74,10 @@
   .phone-header{flex-wrap:wrap}
   .phone-brand{min-width:0}
   .phone-brand .brand-icon{flex-shrink:0}
-  .phone-header-actions{flex-shrink:0}
+  .phone-header-actions{min-width:0;max-width:100%;flex-wrap:wrap}
   .phone-header-actions .header-settings{min-width:44px;min-height:44px;padding:9px}
   .phone-header-actions .header-settings>span{display:none}
-  .phone-header-actions .header-signin{white-space:nowrap}
+  .phone-header-actions .header-signin{min-width:0;max-width:100%;overflow-wrap:anywhere}
 }
 
 .phone-search-updates{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--soft);margin:12px 0}.phone-search-updates strong{font-size:.94rem;line-height:1.45}.phone-search-updates .phone-note{margin:4px 0 0}.phone-search-updates .phone-segmented{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:3px;border-radius:12px}.phone-search-updates .phone-segmented button{min-width:0;min-height:44px;padding:8px 6px;overflow-wrap:anywhere}.phone-new-opening{display:inline-flex;max-width:100%;align-items:center;padding:5px 10px;margin-bottom:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--accent);font-size:.75rem;font-weight:700;line-height:1.5;overflow-wrap:anywhere}

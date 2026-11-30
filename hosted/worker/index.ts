@@ -2,12 +2,17 @@ import { renderRequest, type RenderBuild } from "../renderer/server";
 
 declare const __CAREER_BUILD__: RenderBuild;
 declare const __CAREER_PREVIEW__: boolean;
+declare const __CAREER_BUILD_ID__: string;
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
-import { handleApplications } from "../server/applications.mjs";
+import { createHostedApplicationHandler } from "../server/applications.mjs";
 import { handleDiscovery } from "../server/discovery.mjs";
 import { handleOAuth } from "../server/oauth.mjs";
 import { resolveBrowserIdentity, stripInternalIdentityHeaders } from "../server/identity.mjs";
+
+const handleApplications = createHostedApplicationHandler({
+  buildId: typeof __CAREER_BUILD_ID__ === "undefined" ? undefined : __CAREER_BUILD_ID__,
+});
 
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {

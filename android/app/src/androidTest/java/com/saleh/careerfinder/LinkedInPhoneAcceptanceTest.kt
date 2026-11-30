@@ -118,6 +118,9 @@ class LinkedInPhoneAcceptanceTest {
             }
         }
         compose.onNodeWithText(exact).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(strings("Website or portfolio")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("review-employer-link-fixture-job").performScrollTo().assertTextEquals(item.url)
+        compose.onNodeWithText(strings("Open employer posting")).performScrollTo().assertIsDisplayed()
         capture("linkedin-exact-review")
         compose.onNodeWithText(strings("Search LinkedIn")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(strings("Search LinkedIn")).performClick()

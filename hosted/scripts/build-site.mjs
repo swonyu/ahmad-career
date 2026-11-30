@@ -77,18 +77,24 @@ export async function buildSite({ preview = false, outputDir = path.join(project
     const phoneStyles = await addAsset("/_career/phone-" + digest(phoneBytes).slice(0, 20) + ".css", phoneBytes);
     for (const name of publicFiles) await addAsset("/" + name, await sourceBytes("public/" + name));
     const rendering = { assets: catalog, document: { client, styles, phoneStyles } };
+    const buildIdPlaceholder = "__CAREER_UNSTAMPED_WORKER_SHA256__";
     const server = await build({
       ...common, platform: "neutral", conditions: ["workerd", "browser", "import", "default"],
       mainFields: ["module", "main"], entryPoints: ["worker/index.ts"], external: ["node:*", "cloudflare:*"],
       define: {
         "process.env.NODE_ENV": '"production"', __CAREER_BUILD__: JSON.stringify(rendering),
         __CAREER_PREVIEW__: JSON.stringify(preview), __CAREER_PDF_WORKER_URL__: JSON.stringify(pdfURL),
+        __CAREER_BUILD_ID__: JSON.stringify(buildIdPlaceholder),
       },
     });
     for (const output of Object.values(server.metafile.outputs)) for (const imported of output.imports) {
       if (imported.external && !/^(?:node|cloudflare):/.test(imported.path)) throw Error("Unbundled server import: " + imported.path);
     }
-    const serverBytes = Buffer.from(server.outputFiles[0].contents);
+    const unstampedWorker = server.outputFiles[0].text;
+    if (unstampedWorker.split(buildIdPlaceholder).length !== 2) throw Error("Worker build identifier placeholder is missing or ambiguous.");
+    // Hash the executable and its bundled assets before adding the identifier itself.
+    const buildId = digest(unstampedWorker);
+    const serverBytes = Buffer.from(unstampedWorker.replace(buildIdPlaceholder, buildId));
     if (serverBytes.length > 64 * 1024 * 1024) throw Error("Worker exceeds the reviewed packaging limit.");
     await writeFile(path.join(stage, "server/index.js"), serverBytes, { flag: "wx" });
     await mkdir(path.join(stage, ".openai"));
@@ -118,7 +124,7 @@ export async function buildSite({ preview = false, outputDir = path.join(project
     for (const input of ["package.json", "package-lock.json", "tsconfig.json", "scripts/build-site.mjs", "scripts/public-bundle-inputs.mjs"]) await sourceBytes(input);
     for (const [name, hash] of Object.entries(sourceHashes)) if (digest(await readFile(path.join(projectRoot, name))) !== hash) throw Error("Source changed during build: " + name);
     await writeFile(path.join(stage, "build-manifest.json"), JSON.stringify({
-      schema: 1, generatedAt: new Date().toISOString(), preview, entrypoint: "server/index.js",
+      schema: 1, generatedAt: new Date().toISOString(), preview, entrypoint: "server/index.js", buildId,
       contract: "default fetch(request, env, ctx); DB and BUCKET; self-contained explicit public assets",
       sourceHashes, assets: assetProof, document: rendering.document, pdfWorker: pdfURL,
       server: { bytes: serverBytes.length, sha256: digest(serverBytes) },
@@ -131,7 +137,7 @@ export async function buildSite({ preview = false, outputDir = path.join(project
     } catch (error) { if (error.code !== "ENOENT") throw error; }
     await mkdir(path.dirname(outputDir), { recursive: true });
     await rename(stage, outputDir);
-    return { outputDir, preview, assetCount: Object.keys(catalog).length, workerBytes: serverBytes.length, workerSHA256: digest(serverBytes), pdfWorker: pdfURL };
+    return { outputDir, preview, buildId, assetCount: Object.keys(catalog).length, workerBytes: serverBytes.length, workerSHA256: digest(serverBytes), pdfWorker: pdfURL };
   } finally {
     await lock.close();
     const { unlink } = await import("node:fs/promises");

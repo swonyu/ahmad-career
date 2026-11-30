@@ -291,6 +291,8 @@ class SavedComparisonPhoneTest {
                 strings.civilDate(if (index == 0) "2026-12-08" else "2026-12-10"))
             capture(language, "compare-" + city.lowercase(Locale.ROOT) + "-link", "saved-comparison-list",
                 hasTestTag("saved-comparison-link-" + index))
+            reveal("saved-comparison-list", hasTestTag("saved-comparison-link-" + index)).assertTextEquals(
+                strings.format("Open employer page for {0} at {1}", listOf("$title · $city · SA", employer)))
             reveal("saved-comparison-list", hasTestTag("saved-comparison-url-" + index)).assertTextEquals(if (index == 0) riyadh.url else jeddah.url)
         }
         back()

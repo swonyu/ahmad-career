@@ -812,7 +812,15 @@ internal fun ReviewCard(item: ReviewItem, profileRevision: Int? = null, evidence
         StatusPill(if (item.canSubmitNow()) "Ready for your approval" else "Not ready to send", !item.canSubmitNow())
         Text(item.title, style = MaterialTheme.typography.titleLarge)
         Text(item.company, color = MaterialTheme.colorScheme.primary)
-        listOf("name" to "Name", "email" to "Email", "phone" to "Phone", "website" to "Website", "linkedin" to "LinkedIn profile", "comments" to "Message").forEach { (key, label) ->
+        if (item.url.isNotBlank()) {
+            Text(l10n("Employer job link"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(item.url, Modifier.fillMaxWidth().testTag("review-employer-link-$evidenceKey"),
+                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+            TextButton(onClick = { openLink(context, item.url) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(l10n("Open employer posting"))
+            }
+        }
+        listOf("name" to "Name", "email" to "Email", "phone" to "Phone", "website" to "Website or portfolio", "linkedin" to "LinkedIn profile", "comments" to "Message").forEach { (key, label) ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(l10n(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(item.payload.safeString(key).ifBlank { l10n("Not shared") })

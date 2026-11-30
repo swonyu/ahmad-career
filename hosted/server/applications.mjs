@@ -36,8 +36,11 @@ async function bodyJSON(request,max=32768){
 }
 function pairingCode(value){if(typeof value!=='string'||value.length>40)return null;const code=value.toUpperCase().replace(/[- ]/g,'');return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{16}$/.test(code)?code:null}
 
-/** Dependency injection is only for isolated executable tests, never supplied by request or environment values. */
-export function createHostedApplicationHandler({clock=Date.now,adapterFactory=makeAdapter}={}) {
+/**
+ * Dependencies and build identity are assigned by the caller.
+ * @param {{ clock?: () => number, adapterFactory?: typeof makeAdapter, buildId?: string }} [options]
+ */
+export function createHostedApplicationHandler({clock=Date.now,adapterFactory=makeAdapter,buildId}={}) {
   return async function handleApplications(request,env,ctx={}) {
     const url=new URL(request.url);
     const browserPhone=/^\/api\/phone(?:\/|$)/.test(url.pathname);
@@ -61,7 +64,11 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
       const support=(job,at=now())=>job.provider==='lever'?configurationUnavailable?{supported:false,reason:'The employer connection is temporarily unavailable. Your records and account controls remain available.'}:connectorFor(config,job,env,at):{supported:false,reason:'This employer uses a manual application form. Open the employer site to apply.'};
       const jobView=(job,at=now())=>{const s=support(job,at);return {...job,submissionSupported:s.supported,reason:s.reason??''}};
       const capabilities=(at=now())=>({mode,liveEnabled:mode==='local'&&config.connectors.some(c=>env[c.apiKeyEnv]&&Object.keys(c.postings).some(postingId=>connectorFor(config,{...c,postingId},env,at).supported)),providers:config.connectors.map(c=>({provider:'lever',region:c.region,site:c.site,connected:Boolean(env[c.apiKeyEnv]),reviewedPostingCount:Object.keys(c.postings).filter(postingId=>connectorFor(config,{...c,postingId},env,at).supported).length})),coverage:'Only employer-authorized integrations with current reviewed requirements can submit automatically.',storage:'Private hosted workspace',hosting:'managed-https',dispatchContinuation:'client',linkedinProfile:true,applicantEmailPolicy:'signed-in-account',maxResumeBytes:LIMITS.maxResumeBytes,maxSelectedJobs:LIMITS.maxSelectedJobs});
-      if(url.pathname==='/api/health'&&request.method==='GET'){await first('SELECT 1 AS ready FROM workspaces LIMIT 1');await env.BUCKET.head('service-health-probe');return response(200,{ok:true,service:'Career Finder',storage:'ready',mode,liveEnabled:capabilities().liveEnabled})}
+      if(url.pathname==='/api/health'&&request.method==='GET'){
+        await first('SELECT 1 AS ready FROM workspaces LIMIT 1');
+        await env.BUCKET.head('service-health-probe');
+        return response(200,{ok:true,service:'Career Finder',storage:'ready',mode,liveEnabled:capabilities().liveEnabled,...(buildId?{buildId}:{})});
+      }
       const owner=async()=>{const identity=await resolveBrowserIdentity(request,env,{now:now()});if(!identity)fail('sign_in_required','Sign in to manage your Career Finder account.',401);return identity};
       const browserAuthority=(who,lifecycle)=>{const providerSession=who.method==='google'||who.method==='linkedin',sql=providerSession?"EXISTS(SELECT 1 FROM browser_sessions s JOIN auth_accounts a ON a.owner_id=s.owner_id AND a.generation=s.account_generation JOIN auth_identities i ON i.owner_id=s.owner_id AND i.provider=s.provider AND i.subject=s.subject WHERE s.token_hash=? AND s.owner_id=? AND s.provider=? AND s.expires_at>?)":'1';return{sql:sql+(lifecycle?' AND EXISTS(SELECT 1 FROM account_lifecycles WHERE owner_hash=? AND generation=? AND (deleted_at IS NULL OR deleted_at<?))':''),args:()=>[...(providerSession?[sha256(cookieValue(request,BROWSER_SESSION_COOKIE)),who.id,who.method,now()]:[]),...(lifecycle?[lifecycle.key,lifecycle.generation,startedAt]:[])]}};
       const requireBrowserWrite=()=>{if(origin!==SERVICE_ORIGIN)fail('origin_denied','Account changes require the exact Career Finder website origin.',403)};

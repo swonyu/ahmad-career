@@ -25,7 +25,7 @@ export const recoverPhoneFocus = (shell: Element | null, invoker: Element | null
   });
 };
 
-export function Modal({ title, children, onClose, busy = false, notice, checkingIdentity = false, onCheckIdentity }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; notice?: { text: string; error?: boolean } | null; checkingIdentity?: boolean; onCheckIdentity?: () => void }) {
+export function Modal({ title, children, onClose, busy = false, notice, checkingIdentity = false, onCheckIdentity }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; notice?: { text: string; values?: readonly string[]; error?: boolean } | null; checkingIdentity?: boolean; onCheckIdentity?: () => void }) {
   const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const recheck = useRef<HTMLButtonElement>(null);
@@ -40,7 +40,7 @@ export function Modal({ title, children, onClose, busy = false, notice, checking
   return <dialog className="phone-dialog" ref={dialog} onCancel={event => { event.preventDefault(); if (!busy && !checkingIdentity) onClose(); }} aria-labelledby="phone-dialog-title">
     <div className="phone-dialog-head"><h2 id="phone-dialog-title" dir="auto">{checkingIdentity ? t("Confirming your account") : title}</h2><button type="button" className="icon-button" aria-label={t("Close dialog")} disabled={busy || checkingIdentity} onClick={onClose}><X aria-hidden="true" size={22} /></button></div>
     {checkingIdentity && <div className="phone-warning" role="status"><p>{t("Your unfinished form is kept here. Confirm this account before viewing or changing its private details.")}</p>{notice?.error && <p role="alert">{t(notice.text)}</p>}<button className="button secondary full" ref={recheck} disabled={busy} onClick={onCheckIdentity}>{t("Check account again")}</button></div>}
-    {notice && !checkingIdentity && <div className={`phone-notice ${notice.error ? "is-error" : ""}`} role={notice.error ? "alert" : "status"}><p>{t(notice.text)}</p></div>}
+    {notice && !checkingIdentity && <div className={`phone-notice ${notice.error ? "is-error" : ""}`} role={notice.error ? "alert" : "status"}><p>{t(notice.text, notice.values)}</p></div>}
     {busy && <p className="phone-note" role="status">{t("Working… Your changes are being checked.")}</p>}
     <fieldset hidden={checkingIdentity} disabled={busy || checkingIdentity}>{children}</fieldset>
   </dialog>;
