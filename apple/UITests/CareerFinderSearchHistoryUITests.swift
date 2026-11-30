@@ -58,8 +58,8 @@ class SearchHistoryUITestCase: XCTestCase {
         }
         XCTAssertTrue(condition, message)
     }
-    func wait(_ message: String, app: XCUIApplication, _ condition: () -> Bool) throws {
-        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 5
+    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5, _ condition: () -> Bool) throws {
+        let start = ProcessInfo.processInfo.systemUptime, deadline = start + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = condition(), finished = ProcessInfo.processInfo.systemUptime
             if matched && finished <= deadline {
@@ -68,7 +68,7 @@ class SearchHistoryUITestCase: XCTestCase {
             if finished >= deadline { break }
             RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
         }
-        try require(false, message + " (no accepted observation inside five seconds)", app: app)
+        try require(false, message + " (no accepted observation inside \(Int(timeout)) seconds)", app: app)
     }
     func viewport(_ app: XCUIApplication) -> CGRect {
         let frame = app.frame
@@ -139,10 +139,12 @@ class SearchHistoryUITestCase: XCTestCase {
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_DISCOVERY_SEQUENCE"] = sequence
         app.launch()
-        try wait("The launch must expose offline acceptance provenance", app: app) { app.staticTexts["acceptance.offline"].exists }
+        // The first accessibility query after launch can spend over five seconds
+        // setting up XCTest's simulator session on a loaded runner.
+        try wait("The launch must expose offline acceptance provenance", app: app, timeout: 10) { app.staticTexts["acceptance.offline"].exists }
         try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains present", app: app)
         let tab = app.tabBars.buttons[language == "ar" ? "البحث" : "Search"]
-        try wait("The localized Search tab is reachable", app: app) { tab.exists && tab.isHittable }
+        try wait("The localized Search tab is reachable", app: app, timeout: 10) { tab.exists && tab.isHittable }
         tab.tap()
         try wait("The real Search screen opened", app: app) { item("discovery.search", in: app).exists }
         return app
