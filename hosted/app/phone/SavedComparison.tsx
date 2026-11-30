@@ -63,7 +63,8 @@ export function SavedComparison({ jobs, records, disabled, children }: {
     if (owned && window.history.state?.[historyKey] === owned.token) { setClosing(true); window.history.back(); }
     else { entry.current = null; setClosing(false); }
   };
-  const identify = (row: SavedComparisonRow) => displayHistoricalText(`${row.job.title} · ${displayHistoricalText(row.job.location) || t("Location not specified")}`);
+  const identify = ({ job }: SavedComparisonRow) =>
+    [displayHistoricalText(job.title), displayHistoricalText(job.company), displayHistoricalText(job.location) || t("Location not specified")].filter(Boolean).join(" · ");
   const fields = [
     { label: "Source", value: (row: SavedComparisonRow) => row.job.sourceName || t("Not recorded") },
     { label: "Last checked", value: (row: SavedComparisonRow) => row.job.checkedAt ? formatDateTime(row.job.checkedAt, language) : t("Not recorded") },
@@ -90,7 +91,7 @@ export function SavedComparison({ jobs, records, disabled, children }: {
             <div key={field.label}><dt>{t(field.label)}</dt><dd><bdi>{displayHistoricalText(field.value(row))}</bdi></dd></div>
           ))}</dl>
           <a className="text-button" href={row.job.url} target="_blank" rel="noopener noreferrer"
-            aria-label={t("Open job: {0} in {1}", [row.job.title, row.job.location || t("Location not specified")])}>
+            aria-label={t("Open job: {0}", [identify(row)])}>
             {t("Open job ")}<ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </section>

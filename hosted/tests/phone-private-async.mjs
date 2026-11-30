@@ -53,7 +53,7 @@ function recoveryHarness(stage='none') {
 function pdfHarness(check=checked) {
   const original={firstName:'SYNTHETIC PROFILE',resume:{name:'Earlier-valid.pdf',mime:'application/pdf',size:readable.length,sha256:createHash('sha256').update(readable).digest('hex'),dataBase64:readable.toString('base64')}};
   let profile=structuredClone(original),notice=null;
-  const context={run:(_label,action)=>action(context.epoch.current),epoch:{current:1},identityUnverified:{current:false},snapshotRef:{current:{scope:'account:synthetic-a:00000000-0000-4000-8000-000000000001'}},locked:false,pdfCheck:{current:null},AbortController,readCheckedPDF:check,formatNumber:String,language:"en",crypto:webcrypto,btoa,Uint8Array,TextDecoder,setProfile:update=>profile=update(profile),setFormChanged:()=>{},setNotice:value=>notice=value};
+  const context={run:(_label,action)=>action(context.epoch.current),epoch:{current:1},identityUnverified:{current:false},snapshotRef:{current:{scope:'account:synthetic-a:00000000-0000-4000-8000-000000000001'}},locked:false,pdfCheck:{current:null},AbortController,readCheckedPDF:check,crypto:webcrypto,btoa,Uint8Array,TextDecoder,setProfile:update=>profile=update(profile),setFormChanged:()=>{},setNotice:value=>notice=value};
   install('assertCurrent',context);const readPDF=install('readPDF',context);
   return{context,original,readPDF,profile:()=>profile,notice:()=>notice};
 }
@@ -89,7 +89,7 @@ test('actual browser-worker streaming inflation rejects expansion beyond the exi
 });
 test('actual PDF selection keeps the prior valid local draft on every invalid file and only reports success after validation',async()=>{
   for(const [name,bytes] of [['Malformed',malformed],['Encrypted',encrypted],['Truncated',readable.subarray(0,50)]]){const h=pdfHarness();await assert.rejects(h.readPDF(new File([bytes],name+'.pdf')));assert.deepEqual(h.profile(),h.original);assert.equal(h.notice(),null);}
-  const h=pdfHarness();await h.readPDF(new File([readable],'New-valid.pdf'));assert.equal(h.profile().resume.name,'New-valid.pdf');assert.match(h.notice().text,/PDF checked \(1 page\)/);
+  const h=pdfHarness();await h.readPDF(new File([readable],'New-valid.pdf'));assert.equal(h.profile().resume.name,'New-valid.pdf');assert.match(h.notice().text,/PDF checked \(1 page\)/);assert.equal(h.notice().values[0],1);
 });
 test('actual PDF selection refuses late success after cancellation, identity invalidation or page replacement',async t=>{
   for(const change of ['abort','identity','generation'])await t.test(change,async()=>{const gate=defer(),h=pdfHarness(()=>gate.promise),pending=h.readPDF(new File([readable],'Late.pdf'));if(change==='abort')h.context.pdfCheck.current.abort();else if(change==='identity')h.context.identityUnverified.current=true;else h.context.epoch.current++;gate.resolve({resume:{...h.original.resume,name:'Late.pdf'},pageCount:1});await assert.rejects(pending);assert.deepEqual(h.profile(),h.original);assert.equal(h.notice(),null);assert.equal(h.context.pdfCheck.current,null);});

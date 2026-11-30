@@ -247,6 +247,19 @@ test('actual Saved, Apply, details and recovery values retain separate bidi boun
   }
 });
 
+test('the current phone locale formats the stored PDF page count', () => {
+  const fragment = phoneFragment((node, text) => tagName(node) === 'p' && text.includes('t(notice.text'));
+  const notice = Object.freeze({
+    text: "PDF checked ({0} pages). Save on this phone to keep it, or Save profile online to upload it to your private workspace.",
+    values: Object.freeze([2]),
+  });
+  const english = renderToStaticMarkup(renderPhoneFragment(fragment, 'en', { notice }));
+  const arabic = renderToStaticMarkup(renderPhoneFragment(fragment, 'ar', { notice }));
+  assert.match(english, /PDF checked \(2 pages\)/);
+  assert(arabic.includes(formatNumber(2, 'ar')));
+  assert.doesNotMatch(arabic, /2 pages|عدد الصفحات[^)]*2/);
+});
+
 test('actual profile comparison and application review isolate names and CV filenames without changing them', () => {
   const versions = phoneFragment(node => hasClass(node, 'phone-version-grid'));
   const reviewSource = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails']);
