@@ -59,6 +59,11 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
                     let element = suffix == "employer"
                         ? button("saved.comparison." + id + ".employer", app: app)
                         : fact(id, suffix, app: app)
+                    if suffix == "employer" {
+                        try wait("Both employer links settle wholly inside the first comparison viewport", app: app) {
+                            whole(element, app: app)
+                        }
+                    }
                     try require(whole(element, app: app),
                         "Both openings keep their whole \(suffix) in the first comparison viewport", app: app)
                 }

@@ -8,6 +8,7 @@ class SavedComparisonUITestCase: XCTestCase {
     var fixtureID = ""
     var language = "en"
     var phase = ""
+    var comparisonMode = "two-openings"
     var modalTitle: String?
     var failureCount = 0
     let a = "local-comparison-a"
@@ -162,7 +163,7 @@ class SavedComparisonUITestCase: XCTestCase {
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
-        app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings"
+        app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = comparisonMode
         app.launch()
         try wait("The launched app identifies isolated offline acceptance", app: app) { item("acceptance.offline", app: app).exists }
         try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains intact", app: app)
@@ -335,6 +336,32 @@ final class CareerFinderSavedComparisonBeforeUITests: SavedComparisonUITestCase 
 final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testAfterEnglish() throws { try after(language: "en") }
     func testAfterArabic() throws { try after(language: "ar") }
+
+    private func sameCityLabels(_ language: String) throws {
+        comparisonMode = "same-city"
+        begin(language: language, phase: "same-city-labels")
+        let app = try launch()
+        try choose(b, selected: true, count: 1, app: app)
+        try choose(a, selected: true, count: 2, app: app)
+        try showApplied(app)
+        try tap(button("saved.comparison.open", app: app), app: app)
+        modalTitle = localized("Compare two openings", "مقارنة فرصتين")
+        try wait("The same-city comparison opens", app: app) { item("saved.comparison.content", app: app).exists }
+        let context = localized("Opportunity", "فرصة")
+        let city = localized("Riyadh", "الرياض")
+        for (id, position) in [(b, 1), (a, 2)] {
+            let stage = fact(id, "stage", app: app)
+            try reveal(stage, app: app)
+            let number = position.formatted(.number.locale(Locale(identifier: language)))
+            let label = normalized(stage.label)
+            try require(label.contains(context + " " + number) && label.contains(role)
+                && label.contains(employer) && label.contains(city),
+                "Each same-city fact names its distinct opening, role, employer and location", app: app)
+        }
+        app.terminate()
+    }
+    func testSameCityFactsEnglish() throws { try sameCityLabels("en") }
+    func testSameCityFactsArabic() throws { try sameCityLabels("ar") }
 
     private func systemShareGeometry(_ hierarchy: String, in appFrame: CGRect) -> (popup: CGRect, dismissal: CGRect?)? {
         // Multiline AX labels can continue at column zero. Only real element

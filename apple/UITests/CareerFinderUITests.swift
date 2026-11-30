@@ -1717,6 +1717,11 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(note.exists, "Confirmed association keeps the note on this phone")
         XCTAssertFalse(app.buttons["record.keepWithWorkspace"].exists, "The record is now associated with this workspace")
         XCTAssertFalse(app.buttons["saved.removeLink"].exists, "Association must not recreate a removed bookmark")
+        let addLink = app.buttons["record.addSavedLink"]; reveal(addLink, in: app); addLink.tap()
+        XCTAssertEqual(app.textFields["opportunity.url"].value as? String, "https://jobs.example.com/retained-record")
+        XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "Record without a bookmark")
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertFalse(app.buttons["saved.removeLink"].exists, "Opening the prefilled add form must not restore the bookmark")
         capture("23-retained-record-associated", app: app)
     }
 }

@@ -15,15 +15,16 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
 
     init(root: URL) { self.root = root }
 
-    private func job(_ id: String, city: String, title: String = "Service Designer") -> [String: ApplicationValue] {
-        ["id": .string(id), "url": .string("https://example.com/synthetic/saved-comparison/" + city.lowercased()),
+    private func job(_ id: String, city: String, title: String = "Service Designer", path: String? = nil) -> [String: ApplicationValue] {
+        ["id": .string(id), "url": .string("https://example.com/synthetic/saved-comparison/" + (path ?? city.lowercased())),
          "title": .string(title), "company": .string("Synthetic Harbor Studio"), "location": .string(city),
          "country": .string(city == "Amman" ? "JO" : "SA"), "localOnly": .bool(true)]
     }
     private func seedBytes() throws -> Data {
         var a = job("local-comparison-a", city: "Riyadh")
         a["sourceName"] = .string("Synthetic Harbor board"); a["checkedAt"] = .string(recordedAt)
-        let b = job("local-comparison-b", city: "Jeddah")
+        let sameCity = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] == "same-city"
+        let b = job("local-comparison-b", city: sameCity ? "Riyadh" : "Jeddah", path: sameCity ? "second-riyadh" : nil)
         let c = job("local-comparison-c", city: "Amman", title: "Support coordinator")
         var state = PhoneApplicationState()
         state.jobs = [a, b, c]

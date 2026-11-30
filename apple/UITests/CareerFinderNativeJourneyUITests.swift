@@ -875,6 +875,20 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try require(preparedA.attemptCount == 1 && preparedA.planID != nil && preparedA.jobID != nil && preparedA.attemptID != nil,
             "Prepare created one real synthetic unapproved attempt", app: app)
         prepared = preparedA
+        let choices = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", localized("Application choices", "خيارات التقديم"))).element
+        try tap(choices, app: app)
+        let reviewFields = [
+            ("message", localized("Message to this employer (optional)", "رسالة إلى جهة العمل هذه (اختياري)")),
+            ("consentStore", localized("Store and process this application", "تخزين هذا الطلب ومعالجته")),
+            ("consentMarketing", localized("Contact me about future roles", "تواصلوا معي بشأن وظائف مستقبلية"))
+        ]
+        for (field, caption) in reviewFields {
+            let control = item("application.review." + field + "." + preparedA.jobID!, app: app)
+            try reveal(control, app: app)
+            try require(normalized(control.label).contains(caption) && normalized(control.label).contains(titleA)
+                && normalized(control.label).contains("Synthetic Native Journey Studio"),
+                "Each review answer names the employer that receives it in both languages", app: app)
+        }
         let reviewContext = "review." + preparedA.planID! + "." + preparedA.jobID!
         try openDetails(reviewContext, filename: "CV-A.pdf", revision: revisionText(profileVersionA), app: app)
         try capture("unapproved-review-a", anchor: detail(reviewContext, suffix: ".resume", app: app), app: app,

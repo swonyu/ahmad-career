@@ -481,15 +481,23 @@ private struct NativeSavedComparisonColumns: View {
     private func identifier(_ item: PhoneSavedComparisonItem, _ suffix: String) -> String {
         "saved.comparison." + item.key.rowID + "." + suffix
     }
+    private func factContext(_ item: PhoneSavedComparisonItem, index: Int) -> String {
+        let number = (index + 1).formatted(.number.locale(l10n.locale))
+        let title = item.job.title.isEmpty ? l10n("Opportunity") : item.job.title
+        let company = item.job.company.isEmpty ? l10n("Not recorded") : item.job.company
+        return l10n("Opportunity") + " " + number + " · "
+            + l10n.format("{0} at {1}", [title, company]) + " · " + location(item)
+    }
     private func factRow(_ label: String, _ suffix: String,
                          value: @escaping (PhoneSavedComparisonItem) -> String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(l10n(label)).font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
             HStack(alignment: .top, spacing: 14) {
-                ForEach(items, id: \.key.rowID) { item in
+                ForEach(items.indices, id: \.self) { index in
+                    let item = items[index]
                     Text(value(item)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel(Text(l10n(label) + ", " + location(item)))
+                        .accessibilityLabel(Text(l10n(label) + ", " + factContext(item, index: index)))
                         .accessibilityValue(Text(value(item)))
                         .accessibilityIdentifier(identifier(item, suffix))
                 }
@@ -601,6 +609,7 @@ struct NativeSavedApplicationDetail: View {
     @State private var editingRecord = false
     @State private var reviewingVersions = false
     @State private var removing: PhoneLocalRemovalContext?
+    @State private var addingLink = false
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
     private var job: [String: ApplicationValue]? {
@@ -622,7 +631,15 @@ struct NativeSavedApplicationDetail: View {
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
                                        sourceName: job["sourceName"]?.string, link: link)
                     }
-                    Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
+                    if job["recordOnly"]?.bool == true {
+                        Text(l10n("Application record · bookmark removed"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
+                            addingLink = true
+                        }.accessibilityIdentifier("record.addSavedLink")
+                    } else {
+                        Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
+                    }
                 } footer: {
                     Text(l10n("Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."))
                 }
@@ -663,6 +680,14 @@ struct NativeSavedApplicationDetail: View {
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
             .sheet(item: $removing) { NativeSavedLinkRemoval(model: applications, context: $0) }
+            .sheet(isPresented: $addingLink) {
+                if let job {
+                    NativeOpportunityEditor(model: applications, initialDraft: PhoneOpportunityDraft(
+                        url: job["url"]?.string ?? "", title: job["title"]?.string ?? "",
+                        company: job["company"]?.string ?? "", location: job["location"]?.string ?? "",
+                        country: job["country"]?.string ?? ""))
+                }
+            }
             // An alert keeps both decisions visible; popover-style confirmation
             // dialogs can omit their cancel action on a phone.
             .alert(l10n("Keep this record with your connected workspace?"), isPresented: $confirmingAdoption) {

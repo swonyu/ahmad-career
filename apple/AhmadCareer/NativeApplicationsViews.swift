@@ -1023,10 +1023,11 @@ struct NativeOpportunityEditor: View {
     @State private var closingIntentionally = false
     @State private var issue: String?
     @FocusState private var focusedField: String?
-    init(model: NativeApplicationsStore) {
+    init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
         self.model = model
-        _draft = State(initialValue: model.opportunityDraft)
-        _original = State(initialValue: model.opportunityDraft)
+        let startingDraft = model.opportunityDraft.hasContent ? model.opportunityDraft : initialDraft ?? model.opportunityDraft
+        _draft = State(initialValue: startingDraft)
+        _original = State(initialValue: startingDraft)
     }
     private var changed: Bool { draft != original }
     var body: some View {
@@ -1521,8 +1522,11 @@ private struct NativeApplicationReview: View {
                     let item = row.value
                     let job = item["job"]?.object ?? [:]
                     let jobID = item["jobId"]?.string ?? ""
+                    let jobTitle = job["title"]?.string ?? l10n("Opportunity")
+                    let jobCompany = job["company"]?.string ?? l10n("Not recorded")
+                    let jobContext = l10n.format("{0} at {1}", [jobTitle, jobCompany])
                     Section {
-                        Text(job["title"]?.string ?? l10n("Opportunity")).font(.headline)
+                        Text(jobTitle).font(.headline).accessibilityAddTraits(.isHeader)
                         Text(job["company"]?.string ?? "").foregroundStyle(.secondary)
                         if eligible(item) {
                             Label(l10n("Ready for your approval"), systemImage: "checkmark.circle").foregroundStyle(ApplyDesign.accent)
@@ -1559,16 +1563,20 @@ private struct NativeApplicationReview: View {
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
                                 set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = false }
                             ), axis: .vertical)
+                                .accessibilityLabel(l10n("Message to this employer (optional)") + " · " + jobContext)
+                                .accessibilityIdentifier("application.review.message." + jobID)
                             Picker(l10n("Store and process this application"), selection: consentBinding(jobID, "consentStore")) {
                                 Text(l10n("Not answered")).tag("")
                                 Text(l10n("I agree")).tag("yes")
                                 Text(l10n("I do not agree")).tag("no")
-                            }
+                            }.accessibilityLabel(l10n("Store and process this application") + " · " + jobContext)
+                                .accessibilityIdentifier("application.review.consentStore." + jobID)
                             Picker(l10n("Contact me about future roles"), selection: consentBinding(jobID, "consentMarketing")) {
                                 Text(l10n("Not answered")).tag("")
                                 Text(l10n("Yes")).tag("yes")
                                 Text(l10n("No")).tag("no")
-                            }
+                            }.accessibilityLabel(l10n("Contact me about future roles") + " · " + jobContext)
+                                .accessibilityIdentifier("application.review.consentMarketing." + jobID)
                             Text(l10n("Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review."))
                                 .font(.caption).foregroundStyle(.secondary)
                         } }

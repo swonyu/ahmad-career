@@ -189,7 +189,7 @@ enum CareerAppEnvironment {
                 do { return try AcceptanceNativeJourney(root: root).makeApplicationsStore() }
                 catch { preconditionFailure("The isolated blank-profile journey could not be opened.") }
             }
-            if ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] == "two-openings" {
+            if ["two-openings", "same-city"].contains(ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] ?? "") {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
                 let service = AcceptanceSavedComparison(root: root)
                 do { try service.seedIfAbsent(folder: folder) }
