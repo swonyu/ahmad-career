@@ -1544,6 +1544,13 @@ private struct NativeApplicationReview: View {
                         } else {
                             Label(l10n.message(item["reason"]?.string ?? "Complete this application on the employer's website."), systemImage: "exclamationmark.circle")
                                 .font(.subheadline).foregroundStyle(.orange)
+                            if let raw = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
+                                Link(destination: url) {
+                                    Label(l10n("Apply on the employer’s website"), systemImage: "arrow.up.right")
+                                        .font(.subheadline.weight(.semibold))
+                                        .frame(minHeight: 44)
+                                }.accessibilityIdentifier("application.review.employerLink." + jobID)
+                            }
                         }
                         let summary = item["payloadSummary"]?.object ?? [:]
                         ForEach(summary.keys.sorted(), id: \.self) { key in
