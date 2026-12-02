@@ -1225,6 +1225,18 @@ private final class LifecycleSuite {
             let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             try check(restored.currentRecord(for: localJob)?.note == draft.note && restored.followUpDay(for: localJob) == "2026-11-20", "Private note and civil follow-up date survive a real disk reload")
             try check(restored.activeFollowUpDays == ["2026-11-20"], "A restored saved follow-up feeds the reminder schedule")
+            let deliveredIDs = ["career.followup.2026-11-20", "career.followup.2026-11-19", "career.followup.bad",
+                                "career.search.2026-11-19", "another.app.2026-11-19"]
+            let activeReminders = FollowUpSchedule(enabled: true, days: restored.activeFollowUpDays + restored.activeFollowUpDays,
+                                                   locale: Locale(identifier: "ar_SA"))
+            try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs, schedule: activeReminders, allowed: true)
+                == ["career.followup.2026-11-19", "career.followup.bad"],
+                "An overdue or shared active follow-up stays delivered; stale and malformed days leave, without touching other prefixes")
+            try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs,
+                schedule: FollowUpSchedule(enabled: false, days: activeReminders.days, locale: activeReminders.locale), allowed: true)
+                == Array(deliveredIDs.prefix(3)), "Opt-out clears only this app's delivered follow-ups")
+            try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs, schedule: activeReminders, allowed: false)
+                == Array(deliveredIDs.prefix(3)), "Denied permission clears only this app's delivered follow-ups")
             let zone = TimeZone(identifier: "America/New_York")!
             let beforeReminder = PhoneRecordDay.calendar(zone: zone).date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 8))!
             let dates = ["2026-03-07", "2026-03-08", "bad", "2026-03-08", "2026-03-09", "2026-03-10"]
@@ -1243,6 +1255,9 @@ private final class LifecycleSuite {
                 && store.hasPriorApplicationOrMarked(url: localJob["url"]!.string!),
                 "Current-search batching excludes an opportunity already marked applied, including after it closes")
             try check(store.followUpDay(for: localJob) == nil && store.activeFollowUpDays.isEmpty, "Closed records do not appear as active follow-ups")
+            try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs,
+                schedule: FollowUpSchedule(enabled: true, days: store.activeFollowUpDays, locale: activeReminders.locale), allowed: true)
+                == Array(deliveredIDs.prefix(3)), "A closed last owner removes its delivered day on reconciliation")
             var saved = closed; saved.stage = .saved
             let correctionContext = store.recordEditContext(for: localJob)!
             let beforeCorrection = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
