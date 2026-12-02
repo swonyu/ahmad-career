@@ -164,6 +164,38 @@ try{
     const company=await call({sources:['greenhouse:ios-lab'],q:'ios engineer'});
     assert.deepEqual(company.data.jobs.map(job=>job.id),['greenhouse:ios-lab:1']);
   });
+  await check('Search reports current employer support per posting without caching private connector details',async()=>{
+    const source='lever:global:synthetic';
+    const reviewed=lever(1),manual=lever(2);
+    records.set(source,[reviewed, manual]);
+    const requirement={revision:'private-fixture-revision',reviewedAt:new Date(time-1000).toISOString(),
+      expiresAt:new Date(time+60000).toISOString(),hasCustomQuestions:false,requiredFields:['name','email','resume']};
+    const connector={provider:'lever',region:'global',site:'synthetic',apiKeyEnv:'CAREER_TEST_FIXTURE',postings:{[reviewed.id]:requirement}};
+    const environment={DB:db,CAREER_TEST_FIXTURE:'synthetic-credential',CAREER_CONNECTORS_JSON:JSON.stringify({version:1,connectors:[connector]})};
+    const sources=[source,'greenhouse:synthetic','lever:eu:synthetic'];
+    const lookup=env=>call({sources,environment:env});
+    const supported=result=>result.data.jobs.filter(job=>job.autoApplySupported).map(job=>job.id);
+    const initial=await lookup(environment);
+    assert.deepEqual(supported(initial),[source+':'+reviewed.id]);
+    assert(initial.data.jobs.every(job=>typeof job.autoApplySupported==='boolean'));
+    const cachedReview=await lookup(environment);
+    assert.deepEqual(supported(cachedReview),supported(initial));
+    assert(cachedReview.data.sources.every(item=>item.status==='cached'));
+    assert.deepEqual(supported(await lookup({...environment,CAREER_TEST_FIXTURE:''})),[]);
+    const invalid=await lookup({...environment,CAREER_CONNECTORS_JSON:'{'});
+    assert.equal(invalid.status,200);assert.deepEqual(supported(invalid),[]);
+    assert.doesNotMatch(JSON.stringify(initial.data),/private-fixture-revision|synthetic-credential|CAREER_TEST_FIXTURE/);
+    assert.doesNotMatch((await cached(source)).jobs_json,/autoApplySupported|private-fixture-revision|synthetic-credential|CAREER_TEST_FIXTURE/);
+    time+=60000;
+    assert.deepEqual(supported(await lookup(environment)),[]);
+    time=base+DISCOVERY_LIMITS.freshMilliseconds+1;
+    requirement.expiresAt=new Date(time+60000).toISOString();
+    environment.CAREER_CONNECTORS_JSON=JSON.stringify({version:1,connectors:[connector]});
+    behavior=()=>new Response('temporarily unavailable',{status:503});
+    const stale=await lookup(environment);
+    assert(stale.data.jobs.some(job=>job.id===source+':'+reviewed.id&&job.stale));
+    assert.deepEqual(supported(stale),[]);
+  });
   await check('Shared board caching survives handler recreation and preserves original observation time',async()=>{
     const initial=await call();time+=120000;handler=createDiscoveryHandler({clock:()=>time,fetchImpl:fixture});const second=await call({q:'opportunity',headers:{'cf-connecting-ip':'192.0.2.8'}});
     assert.equal(calls.length,1);assert.equal(second.data.sources[0].status,'cached');assert.equal(second.data.jobs[0].checkedAt,initial.data.jobs[0].checkedAt);assert.equal(second.data.jobs[0].stale,false);
