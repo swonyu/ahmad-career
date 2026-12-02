@@ -1020,6 +1020,33 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testFirstRunHomeDarkEnglishArabicSearchAndCVPaths() {
+        for (language, searchTab, profileTitle, profileSection, setupTitle) in [
+            ("(en)", "Search", "Application profile", "Profile and résumé", "Set up my profile"),
+            ("(ar)", "البحث", "ملف التقديم", "الملف الشخصي والسيرة الذاتية", "إعداد ملفي الشخصي")
+        ] {
+            let app = launch(languages: language)
+            let suffix = language == "(ar)" ? "ar" : "en"
+            capture("home-dark-before-" + suffix, app: app)
+            XCTAssertTrue(app.staticTexts[profileSection].exists, "The first-run section names both the profile and CV")
+            let profile = app.buttons["home.applicationProfile"]
+            XCTAssertEqual(profile.label, setupTitle, "The first-run action describes the full editor rather than only one field")
+            reveal(profile, in: app); profile.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5))
+            let picker = app.buttons["application.resume.picker"]
+            reveal(picker, in: app)
+            XCTAssertTrue(picker.isHittable, "The first-run profile must lead to a reachable PDF CV action")
+            capture("home-dark-cv-action-" + suffix, app: app)
+            app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            let discover = app.buttons["home.discover"]
+            reveal(discover, in: app); discover.tap()
+            XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected, "The first-run search action opens the native Search tab")
+            XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testLinkedInSuggestionFillsOnlySelectedDraftFieldsOffline() {
         let id = UUID().uuidString
         var app = launch(id: id, availability: "disabled", linkedInSuggestion: true)

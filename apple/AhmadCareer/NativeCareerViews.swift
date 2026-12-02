@@ -260,9 +260,10 @@ private struct NativeShortlistScreen: View {
                 }.buttonStyle(.plain).accessibilityIdentifier("home.discover")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
-            Section(l10n("Your profile")) {
+            Section(l10n("Profile and résumé")) {
                 Button { sheet = .profile } label: {
-                    Label(l10n(applications.profileReadiness.nextAction), systemImage: "person.crop.rectangle")
+                    Label(l10n(applications.profile.hasContent ? applications.profileReadiness.nextAction : "Set up my profile"),
+                          systemImage: "person.crop.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
                 NativeProfileEssentials(profile: applications.profile)
