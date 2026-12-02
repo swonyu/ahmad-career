@@ -106,7 +106,7 @@ function render(page, language, overrides = {}) {
     .map(name => 'const ' + name + ' = ' + declaration(name) + ';').join('\n');
   // Optional new derived values let this same behavioral test render the
   // unpatched baseline and fail on the missing UI, not a fixture dependency.
-  const derived = ['newSearchIDs', 'shownSearchJobs', 'newSearchCount', 'hasSearchComparison', 'incompleteSearch', 'offerTamara', 'localResultLimitReached', 'searchSummary']
+  const derived = ['newSearchIDs', 'shownSearchJobs', 'newSearchCount', 'hasSearchComparison', 'incompleteSearch', 'offerSaudiEmployers', 'localResultLimitReached', 'searchSummary']
     .map(name => ({ name, value: declaration(name, true) }))
     .filter(entry => entry.value !== null)
     .map(entry => 'const ' + entry.name + ' = ' + entry.value + ';').join('\n');
