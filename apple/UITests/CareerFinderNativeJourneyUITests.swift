@@ -650,16 +650,23 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try require(exactSharedPDF() && saveToFiles.count == 1 && whole(saveToFiles.element, app: safari, chrome: true),
             "The same PDF and unique Save to Files action remain valid before their single touch", app: safari)
         saveToFiles.element.tap()
-        let localDestinations = safari.otherElements.matching(NSPredicate(format: "identifier == %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: Downloads"))
+        // Files can identify the same Downloads view by its local-storage
+        // parent after the first save. The live navigation title must still
+        // name Downloads before either synthetic PDF is saved.
+        let localDestinations = safari.otherElements.matching(NSPredicate(format: "identifier == %@ OR identifier == %@",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: Downloads",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: On My iPhone"))
         let destinationBars = localDestinations.navigationBars.matching(NSPredicate(format: "identifier == %@",
             "FullDocumentManagerViewControllerNavigationBar"))
+        let downloadsTitle = destinationBars.buttons.matching(NSPredicate(format: "label == %@", "Downloads, Actions Menu"))
         let filenames = safari.textFields.matching(NSPredicate(format: "identifier == %@", "DOCPicker.filenameTextField"))
         let saveButtons = destinationBars.buttons.matching(NSPredicate(format: "label == %@", "Save"))
         func exactLocalPDF() -> Bool {
-            localDestinations.count == 1 && destinationBars.count == 1 && filenames.count == 1 && saveButtons.count == 1
+            localDestinations.count == 1 && destinationBars.count == 1 && downloadsTitle.count == 1
+                && filenames.count == 1 && saveButtons.count == 1
                 && (filenames.element.value as? String) == String(name.dropLast(4))
                 && whole(destinationBars.element, app: safari, chrome: true)
+                && whole(downloadsTitle.element, app: safari, chrome: true)
                 && whole(filenames.element, app: safari, chrome: true) && whole(saveButtons.element, app: safari, chrome: true)
         }
         try wait("Save to Files names the real local destination and this exact PDF", app: safari) { exactLocalPDF() }
