@@ -705,6 +705,30 @@ private final class DiscoverySuite {
             try check(reopened.jobs == model.jobs, "Retained-row freshness survives the actual saved-search restart")
             scenarios += 1
         }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let unavailable = DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "unavailable",
+                jobs: [], sources: [source(a, "unavailable", 0), source(b, "unavailable", 0)],
+                nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic failed continuation")
+            service.handle = { _, _ in unavailable }
+            await model.search(more: true)
+            try check(model.jobs == [originalA, originalB] && model.restoredResults && model.needsNewSearch
+                && model.error != nil, "An empty unavailable continuation keeps the prior rows and marks the whole visible result historical")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let displayedQuery = model.lastQuery
+            model.query.keywords = "unrelated new search"
+            service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+            await model.search()
+            try check(model.jobs == [originalA, originalB] && model.lastQuery == displayedQuery
+                && model.error != nil && model.canRetrySubmittedSearch && !model.restoredResults,
+                "A failed unrelated search cannot apply stale markers or replace an earlier query's rows")
+            scenarios += 1
+        }
     }
     func run() async throws {
         try await runRetainedRowFreshnessChecks()

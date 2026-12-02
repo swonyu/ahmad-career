@@ -48,7 +48,7 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     let publishedAt: String?
     let updatedAt: String?
     let checkedAt: String
-    let stale: Bool
+    var stale: Bool
     var autoApplySupported: Bool? = nil
 }
 struct DiscoveryPage: Codable {
@@ -978,10 +978,9 @@ final class CareerDiscoveryStore: ObservableObject {
         var merged = existing.map { job in
             guard !job.stale, weakenedSources.contains(job.sourceId)
                     || repeatedStale.contains(Key(sourceId: job.sourceId, id: job.id)) else { return job }
-            return DiscoveryJob(id: job.id, sourceId: job.sourceId, sourceName: job.sourceName, provider: job.provider,
-                title: job.title, company: job.company, url: job.url, location: job.location, country: job.country,
-                remote: job.remote, summary: job.summary, publishedAt: job.publishedAt, updatedAt: job.updatedAt,
-                checkedAt: job.checkedAt, stale: true, autoApplySupported: job.autoApplySupported)
+            var retained = job
+            retained.stale = true
+            return retained
         }
         var ids = Set(merged.map(\.id))
         for job in page.jobs where ids.insert(job.id).inserted { merged.append(job) }
