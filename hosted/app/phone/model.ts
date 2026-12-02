@@ -182,12 +182,11 @@ export function saveEmployerAnswer(previous: SavedEmployerAnswers, profileKey: s
   const next = compactSavedAnswer({ ...(byIdentity[identity] ?? { comments: "" }), ...change });
   return { profileKey, byIdentity: { ...byIdentity, [identity]: next } };
 }
-export function manualEmployerAnswer(saved: SavedEmployerAnswers, identity: string, profileKey: string): EmployerAnswer {
-  return saved.profileKey === profileKey ? { ...blankEmployerAnswer(), ...compactSavedAnswer(saved.byIdentity[identity]) } : blankEmployerAnswer();
+export function savedEmployerAnswer(saved: SavedEmployerAnswers, identity: string, profileKey: string): SavedEmployerAnswer {
+  return compactSavedAnswer(saved.profileKey === profileKey ? saved.byIdentity[identity] : undefined);
 }
-export function currentSearchReviewRequest(workspaceId: string, jobs: { remoteId: string; url: string; company: string }[], saved: SavedEmployerAnswers, profileKey: string) {
-  const byIdentity = saved.profileKey === profileKey ? saved.byIdentity : {};
-  const answers = Object.fromEntries(jobs.map(job => [job.remoteId, currentSearchAnswerSchema.parse(compactSavedAnswer(byIdentity[employerAnswerIdentity(job)]))]));
+export function employerReviewRequest(workspaceId: string, jobs: { remoteId: string; url: string; company: string }[], saved: SavedEmployerAnswers, profileKey: string) {
+  const answers = Object.fromEntries(jobs.map(job => [job.remoteId, currentSearchAnswerSchema.parse(savedEmployerAnswer(saved, employerAnswerIdentity(job), profileKey))]));
   if (hasHistoricalText(answers)) throw Error("Some historical text needs repair before it can be sent. Your original information is still here.");
   const jobIds = jobs.map(job => job.remoteId);
   z.string().uuid().parse(workspaceId); z.array(z.string().uuid()).min(1).max(20).parse(jobIds);
@@ -196,6 +195,7 @@ export function currentSearchReviewRequest(workspaceId: string, jobs: { remoteId
   if (new TextEncoder().encode(JSON.stringify(body)).byteLength > 32 * 1024) throw Error(`Your message is too long for ${jobIds.length} selected jobs in one review. Shorten the message or select fewer jobs; nothing was submitted.`);
   return body;
 }
+export const currentSearchReviewRequest = employerReviewRequest;
 export function reviewRequest(workspaceId: string, jobIds: string[], comments: string, consentStore: boolean, consentMarketing: boolean, individualAnswers?: Record<string, EmployerAnswer>) {
   if (hasHistoricalText({ comments, individualAnswers })) throw Error("Some historical text needs repair before it can be sent. Your original information is still here.");
   z.string().uuid().parse(workspaceId); z.array(z.string().uuid()).min(1).max(20).parse(jobIds); boundedText(5000).parse(comments);

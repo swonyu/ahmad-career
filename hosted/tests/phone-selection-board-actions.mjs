@@ -89,7 +89,7 @@ function recordHarness({ applied = false } = {}) {
     account: { id: "synthetic-action-owner" }, epoch: { current: 4 }, identityUnverified: { current: false },
     identityCheckPending: { current: false }, identityCheckRef: { current() {} }, busyRef: { current: false },
     busy: "", locked: false, checkingIdentity: false, storageProblem: "", formChanged: false,
-    snapshotRef: { current: saved }, snapshot: saved, profile: saved.profile, selected: [identityA, identityB], employerAnswers: {},
+    snapshotRef: { current: saved }, snapshot: saved, profile: saved.profile, selected: [identityA, identityB], employerAnswers: model.emptyEmployerAnswers(),
     workspaceRef: { current: { accountId: "synthetic-action-owner", workspaceId: uuid(1), profile: saved.profile,
       activePlanIds: [], recoverablePlans: [], capabilities: { liveEnabled: true }, jobs: saved.jobs, deleting: false, emailUpdateRequired: false } },
     dialog: { kind: "record", editorId: uuid(20), record: plain(saved.records[0]), scope: owner, existed: true, job: saved.jobs[0] },
@@ -233,6 +233,27 @@ test("a stale selected applied job can be unchecked while ineligible new selecti
   assert.equal(h.network[0].options.body.url, job(2).url);
   assert.deepEqual(h.network[1].options.body.jobIds, [uuid(102)]);
   assert.deepEqual(h.network[1].options.body.manualAppliedJobIds, []);
+});
+
+test("manual Prepare keeps an unanswered permission distinct from an explicit No or Yes", async () => {
+  for (const [choice, expected] of [
+    [undefined, { comments: "" }],
+    [false, { comments: "Synthetic note", consentMarketing: false }],
+    [true, { comments: "Synthetic note", consentMarketing: true }],
+  ]) {
+    const h = recordHarness();
+    h.context.selected = [identityB];
+    if (choice !== undefined) {
+      const key = model.profileAnswerKey(h.context.workspaceRef.current.profile,
+        { accountId: h.context.account.id, workspaceId: h.context.workspaceRef.current.workspaceId });
+      h.context.employerAnswers = model.saveEmployerAnswer(model.emptyEmployerAnswers(), key,
+        model.employerAnswerIdentity(job(2)), { comments: "Synthetic note", consentMarketing: choice });
+    }
+    await h.context.prepare();
+    assert.deepEqual(h.network.map(call => call.route), ["/api/phone/jobs", "/api/phone/prepare"]);
+    assert.deepEqual(h.network[1].options.body.answers[uuid(102)], expected);
+    assert.equal(h.network.some(call => call.route === "/api/phone/submit"), false);
+  }
 });
 
 test("Enter in the employer-board field adds exactly one board through the real action and never searches", () => {

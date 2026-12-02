@@ -521,7 +521,7 @@ test('frozen current-search preparation keeps unanswered consent unanswered and 
       profileEssentials: model.profileEssentials,
       reviewRequest: model.reviewRequest,
       blankEmployerAnswer: model.blankEmployerAnswer,
-      currentSearchReviewRequest: model.currentSearchReviewRequest,
+      employerReviewRequest: model.employerReviewRequest,
       profileAnswerKey: model.profileAnswerKey
     };
     vm.createContext(context);
@@ -555,8 +555,8 @@ test('one employer’s saved Yes or No is not reused for another employer', () =
   assert.deepEqual(body.answers[jobs[0].remoteId], { comments: 'Note for the first employer', consentMarketing: false });
   assert.deepEqual(body.answers[jobs[1].remoteId], { comments: '', consentMarketing: true });
   assert.deepEqual(body.answers[jobs[2].remoteId], { comments: '' });
-  assert.equal(model.manualEmployerAnswer(saved, second, key).consentMarketing, true);
-  assert.equal(model.manualEmployerAnswer(saved, model.employerAnswerIdentity(job(2)), key).consentMarketing, false);
+  assert.equal(model.savedEmployerAnswer(saved, second, key).consentMarketing, true);
+  assert.equal(model.savedEmployerAnswer(saved, model.employerAnswerIdentity(job(2)), key).consentMarketing, undefined);
   assert.equal(Object.hasOwn(body.answers[jobs[2].remoteId], 'consentMarketing'), false);
   const switched = model.profileAnswerKey({ revision: 4, email: profile.email }, { accountId: 'synthetic-owner', workspaceId });
   const dropped = hostCopy(model.currentSearchReviewRequest(workspaceId, [jobs[1]], saved, switched));
@@ -564,11 +564,19 @@ test('one employer’s saved Yes or No is not reused for another employer', () =
   const anotherEmployer = { ...jobs[1], company: 'Different employer' };
   const employerChanged = hostCopy(model.currentSearchReviewRequest(workspaceId, [anotherEmployer], saved, key));
   assert.deepEqual(employerChanged.answers[jobs[1].remoteId], { comments: '' });
-  assert.deepEqual(model.manualEmployerAnswer(saved, model.employerAnswerIdentity(anotherEmployer), key), model.blankEmployerAnswer());
+  assert.deepEqual(hostCopy(model.savedEmployerAnswer(saved, model.employerAnswerIdentity(anotherEmployer), key)), { comments: '' });
   const anotherOwner = model.profileAnswerKey(profile, { accountId: 'different-owner', workspaceId });
   assert.deepEqual(hostCopy(model.currentSearchReviewRequest(workspaceId, [jobs[1]], saved, anotherOwner)).answers[jobs[1].remoteId], { comments: '' });
   assert.equal(marketingRequirement(body.answers[jobs[0].remoteId]), '');
   assert.match(marketingRequirement(body.answers[jobs[2].remoteId]), /consentMarketing/);
+  const many = Array.from({ length: 7 }, (_, index) => ({
+    remoteId: `00000000-0000-4000-8000-${String(index + 21).padStart(12, '0')}`,
+    url: job(index + 20).url, company: job(index + 20).company,
+  }));
+  let oversized = model.emptyEmployerAnswers();
+  for (const row of many) oversized = model.saveEmployerAnswer(oversized, key,
+    model.employerAnswerIdentity(row), { comments: 'x'.repeat(5000) });
+  assert.throws(() => model.employerReviewRequest(workspaceId, many, oversized, key), /message is too long/);
 });
 
 test('synthetic employer adapters send an explicit No and omit an unanswered permission', async () => {
