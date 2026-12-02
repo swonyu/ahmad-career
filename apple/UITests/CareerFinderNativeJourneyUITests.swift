@@ -343,7 +343,18 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         modalNavigationTitle = nil
     }
     private func choosePDFButton(_ app: XCUIApplication) -> XCUIElement {
-        exactButton(currentFilename ?? localized("Choose your PDF CV", "اختيار سيرتك الذاتية بصيغة PDF"), app: app)
+        identifiedButton("application.resume.picker", app: app)
+    }
+    private func verifyPDFPicker(_ app: XCUIApplication, currentName: String?) throws {
+        let picker = choosePDFButton(app)
+        let expected = currentName == nil
+            ? localized("Choose your PDF CV", "اختيار سيرتك الذاتية بصيغة PDF")
+            : localized("Replace PDF CV", "استبدال السيرة الذاتية بصيغة PDF")
+        let filename = app.staticTexts.matching(identifier: "application.resume.currentFilename").element
+        try require(picker.exists && picker.label == expected && picker.isEnabled,
+            "The CV picker exposes an exact choose or replace action in the selected language", app: app)
+        try require(currentName == nil ? !filename.exists : filename.exists && filename.label == currentName,
+            "The current selected PDF filename remains distinct from the replace action", app: app)
     }
     private func probeArabicFilesBrowseAfterCancelTimeout(_ app: XCUIApplication) {
         guard language == "ar" else { return }
@@ -404,8 +415,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try require(presented, "The exact OS Files Recent root and navigation appear inside twenty seconds", app: app)
     }
-    private func cancelPicker(_ app: XCUIApplication) throws {
+    private func cancelPicker(_ app: XCUIApplication, retaining currentName: String? = nil) throws {
         try openProfile(app)
+        try verifyPDFPicker(app, currentName: currentName)
         try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
         try waitForFilesPresentation(app)
@@ -427,12 +439,18 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             "The exact OS picker Cancel remains visible and hittable before its single touch", app: app)
         cancel.tap()
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
-        try wait("Picker cancellation returns without selecting a PDF", app: app) { choosePDFButton(app).exists }
-        try capture("picker-cancelled", anchor: choosePDFButton(app), app: app)
+        try wait("The OS picker closes and retains the previous PDF selection", app: app) {
+            app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").count == 0
+                && navigationBars(modalNavigationTitle!, app: app).count == 1 && choosePDFButton(app).exists
+        }
+        try verifyPDFPicker(app, currentName: currentName)
+        if currentName == nil { try capture("picker-cancelled", anchor: choosePDFButton(app), app: app) }
         try closeProfile(app, save: false)
-        let facts = try checkpoint(.pickerCancelled, app: app)
-        try require(facts.resumeName == nil && facts.pickerCancelUnchanged == true,
-            "OS picker cancellation changes neither the profile nor stored document bytes", app: app)
+        if currentName == nil {
+            let facts = try checkpoint(.pickerCancelled, app: app)
+            try require(facts.resumeName == nil && facts.pickerCancelUnchanged == true,
+                "OS picker cancellation changes neither the profile nor stored document bytes", app: app)
+        }
     }
     private func saveFromSafari(_ name: String, app: XCUIApplication) throws {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
@@ -624,7 +642,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     }
     private func importPDF(_ name: String, app: XCUIApplication) throws {
         try saveFromSafari(name, app: app)
-        try openProfile(app); try tap(choosePDFButton(app), app: app)
+        try openProfile(app)
+        try verifyPDFPicker(app, currentName: currentFilename)
+        try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
         let stem = String(name.dropLast(4))
         let pickerRoots = app.otherElements.matching(NSPredicate(format: "identifier == %@",
@@ -648,8 +668,11 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
         currentFilename = name
         try wait("The normal fileImporter and PDF validator accept the selected filename", app: app) {
-            navigationBars(modalNavigationTitle!, app: app).count == 1 && choosePDFButton(app).exists
+            navigationBars(modalNavigationTitle!, app: app).count == 1
+                && choosePDFButton(app).label == localized("Replace PDF CV", "استبدال السيرة الذاتية بصيغة PDF")
+                && app.staticTexts.matching(identifier: "application.resume.currentFilename").element.label == name
         }
+        try verifyPDFPicker(app, currentName: name)
         try capture("selected-" + name, anchor: choosePDFButton(app), app: app)
         try closeProfile(app, save: true)
     }
@@ -865,6 +888,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try require(a.resumeName == "CV-A.pdf" && a.resumeSHA256 == pdfSHA && a.profileRevision > contact.profileRevision,
             "The actual chooser A produces the exact uploaded bytes and a new profile revision", app: app)
         profileVersionA = a.profileRevision
+        try cancelPicker(app, retaining: "CV-A.pdf")
         let opportunity = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND value == %@",
             titleA, localized("Not selected", "غير محدد"))).element
         try tap(opportunity, app: app)

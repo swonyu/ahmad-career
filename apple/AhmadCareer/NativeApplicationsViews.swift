@@ -719,10 +719,14 @@ struct NativeApplicationProfileEditor: View {
                 }
                 if !contactReuseFields.isEmpty { contactReuseSection }
                 Section {
-                    Button { pickingPDF = true } label: {
-                        Label(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : draft.resumeName, systemImage: "doc.badge.plus")
-                            .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+                    if !draft.resumeName.isEmpty {
+                        Text(draft.resumeName).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("application.resume.currentFilename")
                     }
+                    Button { pickingPDF = true } label: {
+                        Label(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"), systemImage: "doc.badge.plus")
+                            .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+                    }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
                     if readingPDF { ProgressView(l10n("Reading your selected PDF")) }
                     if !draft.resumeName.isEmpty {
                         if let size = draft.resumeSize { Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary) }
@@ -733,7 +737,7 @@ struct NativeApplicationProfileEditor: View {
                                 Text(hash).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        Button(l10n("Remove CV"), role: .destructive) { draft.removeResume() }
+                        Button(l10n("Remove CV"), role: .destructive) { draft.removeResume() }.disabled(occupied)
                     }
                 } header: { Text(l10n("Your CV")) } footer: {
                     Text(l10n("PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection."))
