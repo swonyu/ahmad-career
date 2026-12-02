@@ -203,9 +203,11 @@ struct NativeApplicationsScreen: View {
                 if model.connected && model.mode != "test" && model.liveSubmissionEnabled != true {
                     submissionAvailability
                 }
-                if dynamicTypeSize.isAccessibilitySize {
-                    VStack(spacing: 10) { metrics }
-                } else { HStack(spacing: 10) { metrics } }
+                if !model.jobs.isEmpty || !model.attempts.isEmpty {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(spacing: 10) { metrics }
+                    } else { HStack(spacing: 10) { metrics } }
+                }
                 if let savedAt = model.applicationHistorySavedAt, let date = ApplicationReviewPolicy.date(savedAt) {
                     Text(l10n.format("Saved history from {0}. Connect and refresh to check the latest status.", [l10n.date(date, includeTime: true)]))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -342,11 +344,6 @@ struct NativeApplicationsScreen: View {
             Text(l10n("Applications"))
                 .font(.system(.title, design: .default, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
-            if !dynamicTypeSize.isAccessibilitySize {
-                Text(l10n("Prepare your details, choose a role and review your application options."))
-                    .font(.subheadline).foregroundStyle(.secondary).lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var manualApplicationGuide: some View {
