@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
+import {ANDROID_PREVIEW_URL,IPHONE_APP_STORE_URL} from '../app/install-links.ts';
 
 // Execute the actual initial-loading handler and render the actual Settings
 // subtree. Public child components/icons are reduced to placeholders so this
@@ -28,7 +29,7 @@ const renderCode=ts.transpileModule('globalThis.renderSettings=()=><>{'+identity
 const startCode=ts.transpileModule('globalThis.start='+initialLoad+';globalThis.watchIdentity='+identityCheck,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
 function context(overrides={}){
  const account={id:'synthetic-settings-a',email:'private-synthetic-a@example.com',name:'Synthetic A'};
- const values={...productionRead,React,identityUnverified:{current:false},controller:new AbortController(),notice:null,recoveryURL:null,identityCheckRef:{current(){}},t:(source,values=[])=>source.replace(/\{(\d+)\}/g,(_,index)=>String(values[Number(index)]??"")),account,workspace:null,snapshot:null,loading:false,checkingIdentity:false,locked:false,busy:'',formChanged:false,olderDrafts:[],installPrompt:null,tab:'settings',epoch:{current:1},generation:1,cancelled:false,workspaceRef:{current:null},workspaceSchema:{parse:value=>value},window:{location:{reload(){}}},message:error=>error.message,...overrides};
+ const values={...productionRead,React,ANDROID_PREVIEW_URL,IPHONE_APP_STORE_URL,identityUnverified:{current:false},controller:new AbortController(),notice:null,recoveryURL:null,identityCheckRef:{current(){}},t:(source,values=[])=>source.replace(/\{(\d+)\}/g,(_,index)=>String(values[Number(index)]??"")),account,workspace:null,snapshot:null,loading:false,checkingIdentity:false,locked:false,busy:'',formChanged:false,olderDrafts:[],installPrompt:null,tab:'settings',epoch:{current:1},generation:1,cancelled:false,workspaceRef:{current:null},workspaceSchema:{parse:value=>value},window:{location:{reload(){}}},message:error=>error.message,...overrides};
  for(const name of ['UserRound','ChevronRight','ArrowRight','Download','RefreshCw','Trash2','HelpCircle','ArrowUpRight'])values[name]=()=>null;
  values.LanguageSettings=function PublicLanguage(){return React.createElement('div',null,'Public language');};
  values.ThemeSettings=function PublicAppearance(){return React.createElement('div',null,'Public appearance');};
@@ -40,6 +41,14 @@ function context(overrides={}){
  return values;
 }
 function markup(values){return renderToStaticMarkup(values.renderSettings());}
+
+test('public Settings links to the released iPhone app and labeled Android preview',()=>{
+ const html=markup(context({account:null}));
+ assert(html.includes('href="'+IPHONE_APP_STORE_URL+'"'));
+ assert(html.includes('href="'+ANDROID_PREVIEW_URL+'"'));
+ assert(html.includes('Get the iPhone app'));
+ assert(html.includes('Get the Android preview'));
+});
 
 test('failed initial account check cannot reveal the earlier server-rendered email or account controls',async()=>{
  for(const status of [401,503]){
