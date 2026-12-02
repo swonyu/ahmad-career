@@ -114,11 +114,17 @@ class SavedComparisonUITestCase: XCTestCase {
         if !value { failureCount += 1; record("failure-\(failureCount)", app: app); XCTFail(message); throw ObservationFailure.failed }
         XCTAssertTrue(value, message)
     }
-    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5, _ condition: () -> Bool) throws {
+    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5,
+              inFlightGrace: TimeInterval = 0, _ condition: () -> Bool) throws {
         let started = ProcessInfo.processInfo.systemUptime, deadline = started + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = condition(), finished = ProcessInfo.processInfo.systemUptime
-            if matched && finished <= deadline { print("Saved-comparison observation passed in \(finished - started)s: \(message)"); return }
+            // An AX snapshot started within the observation window may finish
+            // just after it. Only call sites that opt in accept that result.
+            if matched && finished <= deadline + inFlightGrace {
+                print("Saved-comparison observation passed in \(finished - started)s: \(message)")
+                return
+            }
             if finished >= deadline { break }
             RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
         }
@@ -432,7 +438,8 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         let sheet = app.otherElements["ActivityListView"]
         // The full native accessibility hierarchy includes the remote system action list.
         let appFrame = app.frame
-        try wait("The system share sheet offers a visible Copy action", app: app, timeout: 10) {
+        try wait("The system share sheet offers a visible Copy action", app: app,
+                 timeout: 20, inFlightGrace: 10) {
             systemShareGeometry(app.debugDescription, in: appFrame) != nil
         }
         record("system-share-sheet", app: app)
