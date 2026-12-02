@@ -703,9 +703,17 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             formatter.dateFormat = "MMMM yyyy"
             return (days: [full, short], month: formatter.string(from: day))
         }
+        // On the observed Arabic iOS calendar, the month header uses generic
+        // Arabic with Latin year digits while the day cells use Jordanian
+        // month names and Arabic digits. Both still identify this exact date.
+        let arabicHeader = DateFormatter()
+        arabicHeader.calendar = Calendar(identifier: .gregorian)
+        arabicHeader.locale = Locale(identifier: "ar")
+        arabicHeader.dateFormat = "MMMM yyyy"
+        let monthLabels = calendarLabels.map(\.month) + (language == "ar" ? [arabicHeader.string(from: day)] : [])
         let monthHeader = app.buttons.matching(NSPredicate(format: "identifier == %@", "DatePicker.Show"))
         try waitForOS("The actual calendar month and year match the requested follow-up day", app: app) {
-            monthHeader.count == 1 && calendarLabels.map(\.month).contains(monthHeader.element.value as? String ?? "")
+            monthHeader.count == 1 && monthLabels.contains(monthHeader.element.value as? String ?? "")
         }
         let dayButton = app.buttons.matching(NSPredicate(format: "label IN %@", calendarLabels.flatMap(\.days))).element
         try osChromeTap(dayButton, app: app)
@@ -715,7 +723,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         // observed calendar frame. Other OS layouts may close automatically.
         let calendarPopover = app.datePickers.matching(NSPredicate(format: "identifier == %@", ""))
         let dismissRegions = app.buttons.matching(NSPredicate(format:
-            "identifier == %@ AND label == %@", "PopoverDismissRegion", "dismiss popup"))
+            "identifier == %@ AND label == %@", "PopoverDismissRegion",
+            localized("dismiss popup", "استبعاد القائمة المنبثقة")))
         let formDate = item("record.followUpDate", app: app)
         if calendarPopover.count == 1 {
             try waitForOS("The exact selected day remains inside the system calendar", app: app) {
@@ -786,10 +795,14 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try require(whole(header, app: app) && content.count == 1 && content.element.isHittable,
             "The same fresh UI target remains reachable after listener closure", app: app)
         try scroll(-170, app: app)
-        try wait("The real offline URLSession refresh reports a new visible failure", app: app) {
+        // The disconnected URLSession may use its 40-second resource timeout.
+        // This message was absent before the one real refresh gesture.
+        try waitForInFlightObservation("The real offline URLSession refresh reports a new failure",
+                                       app: app, timeout: 45, grace: 10) {
             message.exists && !normalized(message.label).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && whole(message, app: app)
         }
+        try reveal(message, app: app)
+        try require(whole(message, app: app), "The new offline failure is visibly readable", app: app)
         let failed = try checkpoint(.networkFailure, app: app)
         try require(failed.profileRevision == 3 && failed.resumeName == "CV-B.pdf" && failed.immutableAUnchanged == true,
             "A real transport failure leaves the hosted and private saved state unchanged", app: app)
