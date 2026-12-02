@@ -499,6 +499,23 @@ private final class DiscoverySuite {
         }
         do {
             let service = DiscoveryStub(first); let (model, _) = store(service)
+            var throttled = false
+            service.handle = { _, cursor in
+                if cursor == nil { return first }
+                if !throttled {
+                    throttled = true
+                    throw DiscoveryFailure(message: "Synthetic bounded wait", statusCode: 429, retryAfter: Date())
+                }
+                return second
+            }
+            await model.search()
+            let snapshot = try await model.currentSearchApplicationSnapshot()
+            try check(snapshot.jobs.count == 55 && service.calls.map(\.1) == [nil, "second-page", "second-page"],
+                      "A bounded Retry-After resumes the same cursor without silently dropping later results")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
             service.handle = { _, cursor in cursor == nil ? first : second }
             await model.search()
             let gate = DiscoveryGate()

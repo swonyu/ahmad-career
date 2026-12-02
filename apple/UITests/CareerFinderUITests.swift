@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -14,6 +14,7 @@ final class CareerFinderUITests: XCTestCase {
         if connectedBookmark { app.launchEnvironment["CAREER_UI_CONNECTED_BOOKMARK"] = "1" }
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
+        if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -1409,7 +1410,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
         for language in ["(en)", "(ar)"] {
-            let app = launch(availability: "disabled", languages: language)
+            let app = launch(availability: "disabled", languages: language, discoverySupport: true)
             tab(language == "(ar)" ? "البحث" : "Search", in: app)
             app.buttons["discovery.search"].tap()
             let entry = app.buttons["discovery.currentSearchApply"]
@@ -1419,10 +1420,10 @@ final class CareerFinderUITests: XCTestCase {
             let count = app.staticTexts["discovery.currentSearchApply.manual"]
             reveal(count, in: app)
             XCTAssertTrue(count.exists)
-            XCTAssertTrue(count.label.contains("2"), "Both synthetic current jobs need manual employer links when support is absent")
+            XCTAssertTrue(count.label.contains("2"), "Both supported postings need employer links when the connected provider is inactive")
             let supported = app.staticTexts["discovery.currentSearchApply.supported"]
             reveal(supported, in: app)
-            XCTAssertTrue(supported.exists && supported.label.contains("0"), "Missing support is never interpreted as permission to submit")
+            XCTAssertTrue(supported.exists && supported.label.contains("0"), "Posting support cannot override inactive workspace submission")
             let design = app.buttons["discovery.currentSearchApply.employer.fixture-design"]
             let engineer = app.buttons["discovery.currentSearchApply.employer.fixture-engineer"]
             reveal(design, in: app); XCTAssertTrue(design.exists && design.isHittable)

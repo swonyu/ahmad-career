@@ -809,6 +809,7 @@ final class CareerDiscoveryStore: ObservableObject {
         var identifiers = Set(collected.map(\.id))
         var cursors = Set<String>()
         var cursor = capturedPageCursor
+        var rateLimitWaits = 0
         func stillCurrent() -> Bool {
             scope == capturedScope && query == captured && lastQuery == captured && !isSearching
                 && !restoredResults && !needsNewSearch && page?.nextCursor == capturedPageCursor
@@ -819,21 +820,33 @@ final class CareerDiscoveryStore: ObservableObject {
         }
         while let next = cursor {
             try Task.checkCancellation()
-            guard stillCurrent(), cursors.insert(next).inserted else {
+            guard stillCurrent(), !cursors.contains(next), cursors.count < 40 else {
                 throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
             }
-            let result = try await service.search(DiscoveryPolicy.serviceQuery(captured), cursor: next)
+            let result: DiscoveryPage
+            do {
+                result = try await service.search(DiscoveryPolicy.serviceQuery(captured), cursor: next)
+            } catch let failure as DiscoveryFailure where failure.statusCode == 429 && rateLimitWaits < 3 {
+                guard let deadline = failure.retryAfter else { throw failure }
+                let seconds = deadline.timeIntervalSinceNow
+                guard seconds >= -1, seconds <= 61 else { throw failure }
+                rateLimitWaits += 1
+                try await Task.sleep(nanoseconds: UInt64((max(0, seconds) + 0.25) * 1_000_000_000))
+                continue // Retry this same cursor; never skip a page or re-run the query.
+            }
             try Task.checkCancellation()
             guard stillCurrent() else {
                 throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
             }
             try DiscoveryPolicy.validate(result)
             guard result.status == "complete", !result.limited, result.totalMatches == capturedTotal,
+                  !result.jobs.isEmpty,
                   result.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }),
                   result.jobs.allSatisfy({ identifiers.insert($0.id).inserted }),
                   collected.count + result.jobs.count <= DiscoveryPolicy.maximumStoredJobs else {
                 throw DiscoveryFailure(message: "The full current result set could not be verified. Search again before reviewing applications.")
             }
+            cursors.insert(next)
             collected.append(contentsOf: result.jobs)
             cursor = result.nextCursor
         }

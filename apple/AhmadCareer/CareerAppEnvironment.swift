@@ -354,7 +354,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             throw URLError(.notConnectedToInternet)
         }
         let checked = ISO8601DateFormatter().string(from: Date())
-        let all = [
+        var all = [
             DiscoveryJob(id: "fixture-design", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
                 location: "Remote · eligible locations to confirm", country: nil, remote: true,
@@ -366,6 +366,9 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 summary: "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
                 publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
         ]
+        if ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] == "1" {
+            all = all.map { job in var copy = job; copy.autoApplySupported = true; return copy }
+        }
         let jobs = all.filter {
             (query.keywords.isEmpty || ($0.title + " " + $0.company).localizedCaseInsensitiveContains(query.keywords))
                 && (query.location.isEmpty || $0.location.localizedCaseInsensitiveContains(query.location))

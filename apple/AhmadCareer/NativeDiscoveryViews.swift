@@ -650,6 +650,10 @@ private struct NativeCurrentSearchApply: View {
         guard let snapshot else { return 0 }
         return snapshot.supported.filter { applications.hasPriorApplicationOrMarked(url: $0.url) }.count
     }
+    private var effectiveSupportedCount: Int {
+        guard applications.submissionAvailable, applications.hasFreshWorkspace else { return 0 }
+        return snapshot?.supported.count ?? 0
+    }
     private var duplicateCount: Int {
         guard let snapshot else { return 0 }
         var seen = Set<String>()
@@ -703,7 +707,7 @@ private struct NativeCurrentSearchApply: View {
     }
     private var manualLinkJobs: [DiscoveryJob] {
         guard let snapshot else { return [] }
-        if !applications.submissionAvailable { return snapshot.jobs }
+        if !applications.submissionAvailable || !applications.hasFreshWorkspace { return snapshot.jobs }
         var slots = applications.currentSearchNewJobSlots
         let target = frozenTargets.isEmpty ? candidates : pending
         let capacityBlocked = Set(target.filter { job in
@@ -745,9 +749,9 @@ private struct NativeCurrentSearchApply: View {
                             .font(.subheadline).fixedSize(horizontal: false, vertical: true)
                         Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Text(l10n.format("{0} with verified Auto Apply support", [String(snapshot.supported.count)]))
+                        Text(l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]))
                             .accessibilityIdentifier("discovery.currentSearchApply.supported")
-                        Text(l10n.format("{0} need the employer website", [String(snapshot.manual.count)]))
+                        Text(l10n.format("{0} need the employer website", [String(snapshot.jobs.count - effectiveSupportedCount)]))
                             .accessibilityIdentifier("discovery.currentSearchApply.manual")
                         Text(l10n.format("{0} already applied or attempted", [String(priorCount)]))
                             .accessibilityIdentifier("discovery.currentSearchApply.prior")
