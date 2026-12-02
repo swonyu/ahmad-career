@@ -1585,6 +1585,64 @@ private final class LifecycleSuite {
                       "Leaving the session clears its transient warning and review")
             scenarios += 1
         }
+        // A lost approval response followed by an expired read must keep the warning until
+        // acknowledgement or an explicit account change, without granting a second send.
+        for recovery in ["acknowledge", "switch"] {
+            let ready = review("expired-approval-response")
+            let workspaceID = "123e4567-e89b-12d3-a456-426614174001"
+            let secondWorkspaceID = "123e4567-e89b-12d3-a456-426614174002"
+            let first = TestService(); first.journalMutations = true
+            var approvalAttempted = false
+            first.handle = { call in
+                if call.route == "submit" { approvalAttempted = true; throw URLError(.timedOut) }
+                if approvalAttempted { throw MobileApplicationError(message: "Synthetic session expired", statusCode: 401) }
+                return self.workspace(3, plans: [ready], workspace: workspaceID, liveEnabled: .bool(true))
+            }
+            let second = TestService("https://second.example")
+            second.handle = { call in
+                if call.route == "session" {
+                    return ["ok": .bool(true), "sessionToken": .string("synthetic-second-token"),
+                            "workspaceId": .string(secondWorkspaceID), "profile": .object(self.server(0, name: "Synthetic B"))]
+                }
+                return self.workspace(0, name: "Synthetic B", workspace: secondWorkspaceID)
+            }
+            var state = try initial(); state.workspaceID = workspaceID
+            let (store, folder, _) = try fixture(state, service: first,
+                factory: { origin, token in
+                    let chosen = origin.host == "second.example" ? second : first
+                    chosen.token = token
+                    return chosen
+                })
+            let refreshed = await store.refresh()
+            try check(refreshed && store.resumeReview(ready),
+                      "The expiring provider supplies a current ready review before approval")
+            let approved = await store.submitReviewed()
+            try check(!approved && !store.connected && store.plan == nil && store.approvalResultUnconfirmed,
+                      "An expired follow-up read leaves the uncertain approval warning visible on the closed review")
+            try check(store.message == "Synthetic session expired" && first.calls.map(\.route) == ["workspace", "submit", "workspace"],
+                      "The warning explains the expired read after exactly one approval POST")
+            let pending = PhoneOperationJournal(folder: folder, origin: first.origin.absoluteString, workspace: workspaceID)
+            let pendingIDs = try pending.pendingIDs()
+            try check(store.reconciliationRequired && !pendingIDs.isEmpty,
+                      "An expired read preserves the original scoped mutation intent")
+            let repeated = await store.submitReviewed()
+            try check(!repeated && first.calls.filter { $0.route == "submit" }.count == 1,
+                      "A disconnected uncertain approval cannot send a second POST")
+            if recovery == "acknowledge" {
+                store.acknowledgeUnconfirmedApproval()
+                try check(!store.approvalResultUnconfirmed && store.reconciliationRequired,
+                          "The user can acknowledge the warning without erasing the unresolved provider result")
+            } else {
+                let switched = await store.connect(address: second.origin.absoluteString, code: "SYNTHETIC")
+                try check(switched && store.connected && store.workspaceScope.workspaceID == secondWorkspaceID
+                          && !store.approvalResultUnconfirmed && store.plan == nil,
+                          "Explicit account switching clears the old session's transient warning")
+                let preservedIDs = try pending.pendingIDs()
+                try check(first.calls.filter { $0.route == "submit" }.count == 1 && !preservedIDs.isEmpty,
+                          "Switching accounts neither resends nor erases the previous account's approval intent")
+            }
+            scenarios += 1
+        }
         // Malformed truthy values must reject the entire snapshot before any draft, evidence, or known capability changes.
         for known in [false, true] {
             var state = try initial(); var draft = state.profile; draft.firstName = "Kept capability draft"

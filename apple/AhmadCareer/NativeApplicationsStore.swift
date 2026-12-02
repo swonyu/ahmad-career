@@ -763,8 +763,11 @@ final class NativeApplicationsStore: ObservableObject {
             acceptRecoveryFailure(recovery); message = recovery.localizedDescription; return
         }
         if (error as? MobileApplicationError)?.statusCode == 401 {
+            let uncertainApproval = approvalResultUnconfirmed
             let retired = detachLocally()
             retired?.invalidate()
+            // An expired session cannot establish the result of a prior approval.
+            approvalResultUnconfirmed = uncertainApproval
             message = error.localizedDescription
         } else if !(error is CancellationError) {
             if (error as? MobileApplicationError)?.code == "account_deleting" {
