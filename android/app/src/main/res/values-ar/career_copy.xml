@@ -645,6 +645,7 @@
     <string name="c_af75fea34b1c" formatted="false">"أوافق على إرسال هذه التفاصيل والسيرة الذاتية التي اخترتها إلى جهات العمل المؤهلة المدرجة."</string>
     <string name="c_3edb4b56d09c" formatted="false">"لا أوافق"</string>
     <string name="c_4202696d79bf" formatted="false">"راجعت هذه التفاصيل وأوافق على إرسال الطلبات الجاهزة إلى جهات العمل الموضحة أعلاه."</string>
+    <string name="c_00bd4ce07e82" formatted="false">"فهمت — العودة إلى التقديم"</string>
     <string name="c_0fb1f3ba4fcc" formatted="false">"إذا تعذّر فتح البيانات المحفوظة، يمكنك إنشاء مساحة عمل مشفرة جديدة. تبقى الملفات والمفاتيح السابقة على هذا الهاتف؛ ولا تُحذف أو تُستبدل."</string>
     <string name="c_3ce827706eb8" formatted="false">"استيراد نسخة احتياطية لمساحة هاتف"</string>
     <string name="c_7c1d1d1a6060" formatted="false">"هل تريد الاستيراد إلى مساحة الهاتف هذه؟"</string>
@@ -1574,6 +1575,7 @@
     <string name="c_fef73d5e9ab4" formatted="false">"لم تؤكد الخدمة نسخة الملف الشخصي المتوقعة. احتُفظ بمسودة هاتفك."</string>
     <string name="c_057c5ebe8d33" formatted="false">"لم تؤكد الخدمة هذه الفرصة."</string>
     <string name="c_f3e79d20658d" formatted="false">"لم تؤكد الخدمة مساحة العمل هذه. اطلب دعوة جديدة."</string>
+    <string name="c_5ffde7e9ff83" formatted="false">"لم تؤكد الخدمة ما إذا قُبلت موافقتك. أُغلقت المراجعة المعلّقة على هذا الهاتف، ولن يُعاد إرسال هذه الموافقة تلقائيًا. حدّث الطلبات وتحقق من حالتها قبل الموافقة مرة أخرى؛ وحده إيصال من مزوّد الخدمة يؤكد إرسال الطلب."</string>
     <string name="c_47564037253c" formatted="false">"لم تؤكد الخدمة تغيير رابط LinkedIn. احتُفظ بمسودة هاتفك؛ حدّث الحالة قبل التقديم."</string>
     <string name="c_e44cede9cf70" formatted="false">"لم تُرجع الخدمة جلسة خاصة صالحة."</string>
     <string name="c_d510d6ce222d" formatted="false">"لم تُرجع الخدمة معرّف الفرصة المحفوظة."</string>

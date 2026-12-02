@@ -645,6 +645,7 @@
     <string name="c_af75fea34b1c" formatted="false">"I approve sending these details and my selected CV to the listed eligible employers."</string>
     <string name="c_3edb4b56d09c" formatted="false">"I do not agree"</string>
     <string name="c_4202696d79bf" formatted="false">"I reviewed these details and authorize sending the ready applications to the employers shown above."</string>
+    <string name="c_00bd4ce07e82" formatted="false">"I understand — return to Apply"</string>
     <string name="c_0fb1f3ba4fcc" formatted="false">"If the saved data cannot be opened, you can create a new encrypted workspace. Earlier files and keys stay on this phone; they are not deleted or replaced."</string>
     <string name="c_3ce827706eb8" formatted="false">"Import a phone workspace backup"</string>
     <string name="c_7c1d1d1a6060" formatted="false">"Import into this phone workspace?"</string>
@@ -1574,6 +1575,7 @@
     <string name="c_fef73d5e9ab4" formatted="false">"The service did not confirm the expected profile version. Your phone draft is kept."</string>
     <string name="c_057c5ebe8d33" formatted="false">"The service did not confirm this opportunity."</string>
     <string name="c_f3e79d20658d" formatted="false">"The service did not confirm this workspace. Request a new invitation."</string>
+    <string name="c_5ffde7e9ff83" formatted="false">"The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."</string>
     <string name="c_47564037253c" formatted="false">"The service did not confirm your LinkedIn profile change. Your phone draft is kept; refresh before applying."</string>
     <string name="c_e44cede9cf70" formatted="false">"The service did not return a valid private session."</string>
     <string name="c_d510d6ce222d" formatted="false">"The service did not return the saved opportunity identity."</string>
