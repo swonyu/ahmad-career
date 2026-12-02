@@ -119,10 +119,17 @@ class SearchHistoryUITestCase: XCTestCase {
             // an arbitrary C-center target can lie beyond the scroll limit.
             let anchor = role(102, in: app)
             try reveal(anchor, app: app)
-            for _ in 0..<12 {
+            for _ in 0..<8 {
                 let difference = anchor.frame.maxY - (viewport(app).maxY - 12)
                 if abs(difference) <= 12 && whole(anchor, app: app) && whole(element, app: app) { break }
-                try scroll(difference, app: app)
+                let bounds = viewport(app), frame = app.frame
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let amount = min(100, max(-100, difference))
+                let from = origin.withOffset(CGVector(dx: bounds.midX - frame.minX,
+                                                      dy: bounds.midY - frame.minY + amount / 2))
+                let to = origin.withOffset(CGVector(dx: bounds.midX - frame.minX,
+                                                    dy: bounds.midY - frame.minY - amount / 2))
+                from.press(forDuration: 0.15, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
             }
             try require(abs(anchor.frame.maxY - (viewport(app).maxY - 12)) <= 12,
                         "The matched B-card lower edge must agree within 12 points", app: app)
@@ -238,6 +245,13 @@ class SearchHistoryUITestCase: XCTestCase {
         app = try launch(sequence: "bc")
         try search(app); try onlyCIsNew(app)
         try captureRole("bc-matched", number: 103, app: app, matchedAnchor: true)
+        try tap(role(103, in: app), app: app)
+        let detailTitle = language == "ar" ? "فرصة" : "Opportunity"
+        try wait("The newly found C result opens its real detail", app: app) {
+            app.navigationBars[detailTitle].exists && app.buttons["discovery.saveOpportunity"].exists
+        }
+        app.navigationBars[detailTitle].buttons.firstMatch.tap()
+        try wait("Returning from C restores the search results", app: app) { role(103, in: app).exists }
         try newOnly(true, app: app)
         try captureRole("bc-new-only", number: 103, app: app)
         try require(!role(102, in: app).exists, "The local New-only result list excludes B", app: app)
