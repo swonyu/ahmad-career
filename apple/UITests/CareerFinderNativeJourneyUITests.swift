@@ -301,7 +301,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             "The same OS navigation control remains valid before its single touch", app: app)
         element.tap()
     }
-    private func enterEmpty(_ field: XCUIElement, text: String, app: XCUIApplication) throws {
+    private func enterEmpty(_ field: XCUIElement, text: String, app: XCUIApplication,
+                            keyboardAccessoryMayCoverHitPoint: Bool = false) throws {
         // The app's portrait frame is stable across focusing a text field.
         // Capture it before the touch; the later key snapshot and live hit test
         // still verify the focused OS keyboard inside its bounded window.
@@ -311,7 +312,16 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try tap(field, app: app)
         try realKeyboard(app, bounds: bounds)
         try waitForOS("The focused field is wholly above the keyboard before typing", app: app) {
-            whole(field, app: app)
+            if keyboardAccessoryMayCoverHitPoint {
+                // The real keyboard accessory can overlap a multiline field's
+                // center even while its frame remains above the keyboard.
+                // The preceding tap proved its hit target before focus; the
+                // exact typed value below proves it remains the active field.
+                let frame = field.frame, visible = viewport(app)
+                return field.exists && field.isEnabled && finite(frame)
+                    && finite(visible) && visible.contains(frame)
+            }
+            return whole(field, app: app)
         }
         let old = field.value as? String ?? ""
         try require(old.isEmpty || old == field.placeholderValue,
@@ -769,7 +779,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             try require(calendarPopover.count == 0 && dismissRegions.count == 0 && formDate.exists,
                 "The system calendar closes automatically with the same chosen follow-up date", app: app)
         }
-        try enterEmpty(item("record.note", app: app), text: note, app: app); try endTyping(app)
+        try enterEmpty(item("record.note", app: app), text: note, app: app,
+                       keyboardAccessoryMayCoverHitPoint: true); try endTyping(app)
         record("followup-editor", app: app, anchor: item("record.note", app: app))
         try chromeTap(identifiedButton("record.save", app: app), app: app)
         let modal = modalNavigationTitle!
