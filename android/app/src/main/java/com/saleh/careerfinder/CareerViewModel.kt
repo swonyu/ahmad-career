@@ -372,8 +372,9 @@ class CareerViewModel internal constructor(application: Application, private val
         }
         polling?.cancel()
         discovery.stopPrivateSession(flush = true)
-        mutable.value = saved.copy(busy = true, continuationHolds = saved.continuationHolds + state.value.takeIf { it.privateScope == saved.privateScope }?.continuationHolds.orEmpty(),
-            notice = "Phone paired. Review your saved phone draft in Profile to copy it deliberately.")
+        val previous = state.value
+        mutable.value = saved.copy(busy = true, continuationHolds = saved.continuationHolds + previous.takeIf { it.privateScope == saved.privateScope }?.continuationHolds.orEmpty(),
+            notice = LinkedInProfileSuggestion.pairingNotice(previous, saved.privateScope))
         discovery.attachPrivateSession(vault, searchName(connection))
         done()
         refreshInternal()
@@ -412,6 +413,42 @@ class CareerViewModel internal constructor(application: Application, private val
     }
 
     fun editProfile(change: (ProfileDraft) -> ProfileDraft) = editReview { it.copy(profile = change(it.profile), profileDirty = true) }
+
+    /** Copies the reviewed fields into the phone draft. It does not upload the profile or contact LinkedIn. */
+    fun applyLinkedInSuggestion(reviewed: LinkedInProfileSuggestion, selected: Set<LinkedInProfileSuggestion.Field>,
+        reviewedDraft: ProfileDraft, expectedScope: String): Boolean {
+        val before = state.value
+        if (before.privateScope != expectedScope || !before.loaded || before.storageBlocked || before.busy ||
+            before.profileConflict != null || selected.isEmpty()) return false
+        fun authorized(value: CareerUiState) = value.reviewedLinkedInSuggestion(expectedScope, reviewed, selected)
+        fun unchanged(value: CareerUiState) = reviewed.selectedFieldsUnchanged(selected, reviewedDraft, value.profile)
+        if (authorized(before) == null) {
+            mutable.update { it.copy(notice = "The connected workspace changed. Refresh its LinkedIn details before using them.") }
+            return false
+        }
+        if (!unchanged(before)) {
+            mutable.update { it.copy(notice = "Your profile draft changed. Review the LinkedIn fields again.") }
+            return false
+        }
+        // A StateFlow.update lambda may run again after a failed CAS. Decide success only from our committed CAS.
+        while (true) {
+            val current = mutable.value
+            val offer = authorized(current)
+            if (offer == null || !unchanged(current) || !current.loaded || current.storageBlocked ||
+                current.busy || current.profileConflict != null) break
+            val next = current.copy(profile = offer.applying(selected, current.profile), profileDirty = true,
+                plan = null, reviewingRecoveredPlan = false, reviewGeneration = current.reviewGeneration + 1,
+                obsoleteReviews = current.obsoleteReviews + listOfNotNull(current.plan?.takeIf(ReviewPlan::unapproved)?.id))
+            if (mutable.compareAndSet(current, next)) {
+                queuePrivateSave()
+                return true
+            }
+        }
+        mutable.update { current -> if (current.privateScope != expectedScope) current else current.copy(
+            notice = if (authorized(current) == null) "The connected workspace changed. Refresh its LinkedIn details before using them."
+                else "Your profile draft changed. Review the LinkedIn fields again.") }
+        return false
+    }
 
     fun choosePDF(uri: Uri, expectedScope: String = state.value.privateScope) = action {
         require(state.value.privateScope == expectedScope) { "The workspace changed while choosing a PDF. Choose it again from the intended profile." }
@@ -1385,6 +1422,7 @@ class CareerViewModel internal constructor(application: Application, private val
         val capabilities = response.optJSONObject("capabilities")
         serviceData(capabilities?.opt("liveEnabled") is Boolean && response.opt("mode") in setOf("test", "local"))
         serviceData(!capabilities!!.has("linkedinProfile") || capabilities.opt("linkedinProfile") is Boolean)
+        val linkedInSuggestion = LinkedInProfileSuggestion.fromWorkspace(response, connection.origin)
         val document = (response as? CareerReadResponse)?.document
         val historical = document?.legacyStrings.orEmpty()
         val recovery = if (historical.isNotEmpty()) withContext(Dispatchers.IO) {
@@ -1408,6 +1446,8 @@ class CareerViewModel internal constructor(application: Application, private val
             liveEnabled = capabilities!!.getBoolean("liveEnabled"),
             clientContinuation = capabilities.opt("dispatchContinuation") == "client",
             linkedinProfile = capabilities.opt("linkedinProfile") == true,
+            linkedInSuggestion = linkedInSuggestion,
+            linkedInSuggestionWorkspaceId = if (linkedInSuggestion == null) null else connection.workspaceId,
             testService = response.safeString("mode") == "test",
             requiresPairing = false,
             historicalRecovery = recovery, historicalRawStrings = knownHistorical, readRecoveryRequest = null,

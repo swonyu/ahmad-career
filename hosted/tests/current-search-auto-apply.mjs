@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -15,7 +15,7 @@ function execute(file, loader = require) {
   const source = fs.readFileSync(path.join(project, file), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  const context = { exports: {}, require: loader, Date, Error, URL, URLSearchParams, Map, Set };
+  const context = { exports: {}, require: loader, Date, Error, URL, URLSearchParams, Map, Set, TextEncoder, TextDecoder };
   vm.runInNewContext(code, context, { filename: file });
   return context.exports;
 }
@@ -424,4 +424,156 @@ test('actual review UI blocks preparation when authenticated usage is unavailabl
     assert(html.includes(i18n.translate('Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.', language)));
     assert(!html.includes(i18n.translate('Prepare every eligible result for review', language)));
   }
+});
+
+const hostedValidation = await import(pathToFileURL(path.join(project, 'server/validation.mjs')));
+const hostedProvider = await import(pathToFileURL(path.join(project, 'server/provider.mjs')));
+const websiteRoot = path.resolve(project, '../website/applications');
+const websiteValidation = await import(pathToFileURL(path.join(websiteRoot, 'validation.mjs')));
+const websiteLever = await import(pathToFileURL(path.join(websiteRoot, 'lever.mjs')));
+
+function hostCopy(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function serverProfile() {
+  return { firstName: 'Synthetic', lastName: 'Applicant', email: 'synthetic@example.com', phone: '', website: '', linkedin: '', resume: { name: 'synthetic.pdf' } };
+}
+
+function marketingRequirement(answer) {
+  const requirements = { requiredFields: ['name', 'email', 'resume', 'consentMarketing'] };
+  const hosted = hostedProvider.requirementsError(serverProfile(), hostedValidation.answers(answer), requirements);
+  const website = websiteLever.requirementsError(serverProfile(), websiteValidation.answers(answer), requirements);
+  assert.equal(hosted, website);
+  return hosted;
+}
+
+test('frozen current-search preparation keeps unanswered consent unanswered and preserves an explicit No', async () => {
+  const workspaceId = '00000000-0000-4000-8000-000000000001';
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 1, sources: [source], jobs: [job(0)], duplicateResults: 0 };
+  const baseProfile = { ...model.blankProfile(), firstName: 'Synthetic', lastName: 'Applicant',
+    email: 'synthetic@example.com', resume: { name: 'synthetic.pdf', mime: 'application/pdf', size: 16, sha256: 'ab'.repeat(32) }, revision: 3 };
+  const workspace = { ...emptyWorkspace(), accountId: 'synthetic-owner', workspaceId,
+    confirmedEmail: 'synthetic@example.com', capabilities: { liveEnabled: true }, profile: baseProfile,
+    workspaceUsage: { jobs: 0, plans: 0, attempts: 0, remainingServiceAttempts: 100 } };
+  const selection = auto.selectCurrentSearchJobs(frozen, [], workspace);
+  const capture = { id: 'synthetic-consent', scope: 'synthetic-scope', accountId: 'synthetic-owner',
+    workspaceId, frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
+  const serviceId = '00000000-0000-4000-8000-000000000010';
+  const identity = model.employerAnswerIdentity(job(0));
+  const profileKey = model.profileAnswerKey(baseProfile, { accountId: 'synthetic-owner', workspaceId });
+  const empty = model.emptyEmployerAnswers();
+  const cases = [
+    { name: 'untouched', saved: { profileKey, byIdentity: {} }, revision: 3, expect: { comments: '' } },
+    { name: 'explicit yes', saved: model.saveEmployerAnswer(empty, profileKey, identity, { consentMarketing: true }), revision: 3, expect: { comments: '', consentMarketing: true } },
+    { name: 'explicit no', saved: model.saveEmployerAnswer(empty, profileKey, identity, { comments: 'Synthetic note', consentMarketing: false }), revision: 3, expect: { comments: 'Synthetic note', consentMarketing: false } },
+    { name: 'saved comment', saved: model.saveEmployerAnswer(empty, profileKey, identity, { comments: 'Synthetic note' }), revision: 3, expect: { comments: 'Synthetic note' } },
+    { name: 'profile switch', saved: model.saveEmployerAnswer(empty, profileKey, identity, { consentMarketing: false, consentStore: true }), revision: 4, expect: { comments: '' } }
+  ];
+  assert.equal(Object.hasOwn(cases[2].saved.byIdentity[identity], 'consentStore'), false);
+  assert.equal(Object.hasOwn(cases[3].saved.byIdentity[identity], 'consentMarketing'), false);
+  for (const item of cases) {
+    const active = { ...workspace, profile: { ...baseProfile, revision: item.revision } };
+    const posts = [];
+    let preparedPlan = null;
+    const context = {
+      run: async (_label, action) => action(1),
+      autoSearchRef: { current: capture },
+      local: () => ({ scope: 'synthetic-scope', records: [], profileDirty: false, profile: active.profile }),
+      online: () => active,
+      account: { id: 'synthetic-owner' },
+      workspaceRef: { current: active },
+      assertCurrent() {},
+      same: (left, right) => JSON.stringify(left) === JSON.stringify(right),
+      selectCurrentSearchJobs: auto.selectCurrentSearchJobs,
+      currentSearchCapacity: auto.currentSearchCapacity,
+      prepareCurrentSearchChunks: auto.prepareCurrentSearchChunks,
+      formChanged: false,
+      employerAnswers: item.saved,
+      phoneAPI: async (route, options = {}) => {
+        if (route === '/api/phone/jobs') return { job: { ...job(0), id: serviceId, country: 'SA' } };
+        if (route === '/api/phone/prepare') {
+          posts.push(hostCopy(options.body));
+          preparedPlan = hostCopy(model.planSchema.parse({
+            id: '00000000-0000-4000-8000-000000000099', digest: 'cd'.repeat(32), profileRevision: item.revision,
+            createdAt: stamp, expiresAt: '2099-01-01T00:00:00.000Z', stopped: false, approvedAt: null,
+            items: [{ jobId: serviceId, job: { id: serviceId, url: job(0).url, title: job(0).title, company: job(0).company, location: job(0).location, country: 'SA' },
+              title: job(0).title, company: job(0).company, state: 'blocked', reason: 'Synthetic employer requirements were not met.',
+              payloadSummary: { name: 'Synthetic Applicant', email: 'synthetic@example.com', phone: '', website: '', comments: '' },
+              resume: null, privacyPolicyUrl: null, requirementsRevision: null }]
+          }));
+          return { plan: preparedPlan };
+        }
+        if (route === '/api/phone/workspace') return { ...active, recoverablePlans: preparedPlan ? [preparedPlan] : [] };
+        throw new Error(`unexpected ${options.method ?? 'GET'} ${route}`);
+      },
+      workspaceFromResponse: value => value,
+      editAutoSearch() {},
+      setNotice() {},
+      putWorkspace: async () => {},
+      jobIdentity: model.jobIdentity,
+      hasHistoricalText: historical.hasHistoricalText,
+      jobSchema: model.jobSchema,
+      planSchema: model.planSchema,
+      checkReview: model.checkReview,
+      profileEssentials: model.profileEssentials,
+      reviewRequest: model.reviewRequest,
+      blankEmployerAnswer: model.blankEmployerAnswer,
+      employerReviewRequest: model.employerReviewRequest,
+      profileAnswerKey: model.profileAnswerKey
+    };
+    vm.createContext(context);
+    vm.runInContext(prepareCode, context);
+    await context.prepareAutoSearch();
+    const body = posts[0];
+    const answer = body.answers[serviceId];
+    assert.deepEqual(answer, item.expect, item.name);
+    assert.deepEqual(Object.keys(answer).sort(), Object.keys(item.expect).sort(), item.name);
+    const requirement = marketingRequirement(answer);
+    if (item.expect.consentMarketing === undefined) assert.match(requirement, /consentMarketing/, item.name);
+    else assert.equal(requirement, '', item.name);
+  }
+});
+
+test('one employer’s saved Yes or No is not reused for another employer', () => {
+  const workspaceId = '00000000-0000-4000-8000-000000000001';
+  const profile = { revision: 3, email: 'synthetic@example.com' };
+  const key = model.profileAnswerKey(profile, { accountId: 'synthetic-owner', workspaceId });
+  const first = model.employerAnswerIdentity(job(0));
+  const second = model.employerAnswerIdentity(job(1));
+  const saved = model.saveEmployerAnswer(
+    model.saveEmployerAnswer(model.emptyEmployerAnswers(), key, first, { comments: 'Note for the first employer', consentMarketing: false }),
+    key, second, { consentMarketing: true });
+  const jobs = [
+    { remoteId: '00000000-0000-4000-8000-000000000011', url: job(0).url, company: job(0).company },
+    { remoteId: '00000000-0000-4000-8000-000000000012', url: job(1).url, company: job(1).company },
+    { remoteId: '00000000-0000-4000-8000-000000000013', url: job(2).url, company: job(2).company },
+  ];
+  const body = hostCopy(model.currentSearchReviewRequest(workspaceId, jobs, saved, key));
+  assert.deepEqual(body.answers[jobs[0].remoteId], { comments: 'Note for the first employer', consentMarketing: false });
+  assert.deepEqual(body.answers[jobs[1].remoteId], { comments: '', consentMarketing: true });
+  assert.deepEqual(body.answers[jobs[2].remoteId], { comments: '' });
+  assert.equal(model.savedEmployerAnswer(saved, second, key).consentMarketing, true);
+  assert.equal(model.savedEmployerAnswer(saved, model.employerAnswerIdentity(job(2)), key).consentMarketing, undefined);
+  assert.equal(Object.hasOwn(body.answers[jobs[2].remoteId], 'consentMarketing'), false);
+  const switched = model.profileAnswerKey({ revision: 4, email: profile.email }, { accountId: 'synthetic-owner', workspaceId });
+  const dropped = hostCopy(model.currentSearchReviewRequest(workspaceId, [jobs[1]], saved, switched));
+  assert.deepEqual(dropped.answers[jobs[1].remoteId], { comments: '' });
+  const anotherEmployer = { ...jobs[1], company: 'Different employer' };
+  const employerChanged = hostCopy(model.currentSearchReviewRequest(workspaceId, [anotherEmployer], saved, key));
+  assert.deepEqual(employerChanged.answers[jobs[1].remoteId], { comments: '' });
+  assert.deepEqual(hostCopy(model.savedEmployerAnswer(saved, model.employerAnswerIdentity(anotherEmployer), key)), { comments: '' });
+  const anotherOwner = model.profileAnswerKey(profile, { accountId: 'different-owner', workspaceId });
+  assert.deepEqual(hostCopy(model.currentSearchReviewRequest(workspaceId, [jobs[1]], saved, anotherOwner)).answers[jobs[1].remoteId], { comments: '' });
+  assert.equal(marketingRequirement(body.answers[jobs[0].remoteId]), '');
+  assert.match(marketingRequirement(body.answers[jobs[2].remoteId]), /consentMarketing/);
+  const many = Array.from({ length: 7 }, (_, index) => ({
+    remoteId: `00000000-0000-4000-8000-${String(index + 21).padStart(12, '0')}`,
+    url: job(index + 20).url, company: job(index + 20).company,
+  }));
+  let oversized = model.emptyEmployerAnswers();
+  for (const row of many) oversized = model.saveEmployerAnswer(oversized, key,
+    model.employerAnswerIdentity(row), { comments: 'x'.repeat(5000) });
+  assert.throws(() => model.employerReviewRequest(workspaceId, many, oversized, key), /message is too long/);
 });

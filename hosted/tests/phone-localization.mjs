@@ -73,6 +73,31 @@ test('real review rendering localizes every state and preserves user and employe
   }
 });
 
+test('exact review displays unanswered, deliberate No and Yes permissions in both languages', () => {
+  const source = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails']);
+  for (const language of ['en', 'ar']) {
+    const ReviewDetails = execute(`${source}\nexports.ReviewDetails = ReviewDetails;`, {
+      useI18n: () => ({ language, t: translator(language) }), formatNumber,
+    }).ReviewDetails;
+    const choices = [undefined, false, true];
+    const plan = { profileRevision: 1, items: choices.map((choice, index) => ({
+      jobId: `synthetic-${index}`, state: 'ready', reason: '', title: `Role ${index}`, company: 'Synthetic employer',
+      job: { url: `https://example.org/role/${index}` },
+      payloadSummary: { name: 'Synthetic Applicant', email: 'synthetic@example.org', comments: '',
+        consentStore: choice, consentMarketing: choice }, resume: null, privacyPolicyUrl: null,
+    })) };
+    const html = renderToStaticMarkup(React.createElement(ReviewDetails, { plan }));
+    const cards = [...html.matchAll(/<article class="phone-card">(.*?)<\/article>/g)].map(match => match[1]);
+    assert.equal(cards.length, choices.length);
+    for (const [index, choice] of choices.entries()) {
+      const label = translator(language)(choice === undefined ? 'Unanswered' : choice ? 'Yes' : 'No');
+      for (const key of ['Employer data-processing consent', 'Future contact permission']) {
+        assert(cards[index].includes(`<dt>${translator(language)(key)}</dt><dd dir="auto">${label}</dd>`));
+      }
+    }
+  }
+});
+
 test('recovery notices render full sentences and locale-specific counts from the same stored data', () => {
   const source = declarations(read('app/account/AccountPanel.tsx'), ['accountNoticeText']);
   const format = execute(`${source}\nexports.format = accountNoticeText;`, { formatNumber }).format;
@@ -228,6 +253,32 @@ function renderPhoneFragment(fragment, language, additions = {}, setup = '') {
   const View = execute(`${declarations(phoneSource, ['isConfirmedLiveReceipt'])}\n${setup}\nexports.View = () => (${fragment});`, context).View;
   return View();
 }
+
+test('manual employer permissions render accessible Unanswered, Yes and No choices in both languages', () => {
+  for (const [question, field] of [
+    ['Allow this employer to process my application data when it asks for consent.', 'consentStore'],
+    ['Allow this employer to contact me about future opportunities when it asks for that permission.', 'consentMarketing'],
+  ]) {
+    const fragment = phoneFragment((node, text) => tagName(node) === 'label' && text.includes(question));
+    for (const language of ['en', 'ar']) for (const [stored, selected] of [
+      [undefined, ''], [{ [field]: true }, 'yes'], [{ [field]: false }, 'no'],
+    ]) {
+      const changes = [];
+      const label = renderPhoneFragment(fragment, language, { stored, editAnswer: change => changes.push(change) });
+      const select = label.props.children[1];
+      assert.equal(label.type, 'label');
+      assert.equal(select.type, 'select');
+      assert.equal(select.props.value, selected);
+      assert.deepEqual(Array.from(select.props.children, option => option.props.value), ['', 'yes', 'no']);
+      const html = renderToStaticMarkup(React.createElement('section', { lang: language, dir: language === 'ar' ? 'rtl' : 'ltr' }, label));
+      for (const key of [question, 'Unanswered', 'Yes', 'No']) assert(html.includes(translator(language)(key)));
+      for (const [value, expected] of [['', undefined], ['yes', true], ['no', false]]) {
+        select.props.onChange({ target: { value } });
+        assert.equal(changes.at(-1)[field], expected);
+      }
+    }
+  }
+});
 
 test('actual Saved, Apply, details and recovery values retain separate bidi boundaries in both languages', () => {
   const cases = [

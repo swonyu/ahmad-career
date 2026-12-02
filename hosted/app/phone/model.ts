@@ -161,6 +161,41 @@ export function linkedInSearch(filters: Filters): string {
 export const employerAnswerSchema = z.object({ comments: boundedText(5000), consentStore: z.boolean(), consentMarketing: z.boolean() });
 export type EmployerAnswer = z.infer<typeof employerAnswerSchema>;
 export const blankEmployerAnswer = (): EmployerAnswer => ({ comments: "", consentStore: false, consentMarketing: false });
+export type SavedEmployerAnswer = { comments: string; consentStore?: boolean; consentMarketing?: boolean };
+export type SavedEmployerAnswers = { profileKey: string; byIdentity: Record<string, SavedEmployerAnswer> };
+const currentSearchAnswerSchema = z.object({ comments: boundedText(5000), consentStore: z.boolean().optional(), consentMarketing: z.boolean().optional() });
+export function emptyEmployerAnswers(): SavedEmployerAnswers { return { profileKey: "", byIdentity: {} }; }
+export function employerAnswerIdentity(job: { url: string; company: string }): string {
+  return JSON.stringify([jobIdentity(job.url), job.company.trim().normalize("NFC").toLowerCase()]);
+}
+export function profileAnswerKey(profile: { revision: number; email: string }, scope: { accountId: string; workspaceId: string | null }): string {
+  return JSON.stringify([scope.accountId, scope.workspaceId ?? "", profile.revision, profile.email.trim().toLowerCase()]);
+}
+function compactSavedAnswer(value: { comments?: unknown; consentStore?: unknown; consentMarketing?: unknown } | undefined): SavedEmployerAnswer {
+  const answer: SavedEmployerAnswer = { comments: typeof value?.comments === "string" ? value.comments : "" };
+  if (typeof value?.consentStore === "boolean") answer.consentStore = value.consentStore;
+  if (typeof value?.consentMarketing === "boolean") answer.consentMarketing = value.consentMarketing;
+  return answer;
+}
+export function saveEmployerAnswer(previous: SavedEmployerAnswers, profileKey: string, identity: string, change: Partial<SavedEmployerAnswer>): SavedEmployerAnswers {
+  const byIdentity = previous.profileKey === profileKey ? previous.byIdentity : {};
+  const next = compactSavedAnswer({ ...(byIdentity[identity] ?? { comments: "" }), ...change });
+  return { profileKey, byIdentity: { ...byIdentity, [identity]: next } };
+}
+export function savedEmployerAnswer(saved: SavedEmployerAnswers, identity: string, profileKey: string): SavedEmployerAnswer {
+  return compactSavedAnswer(saved.profileKey === profileKey ? saved.byIdentity[identity] : undefined);
+}
+export function employerReviewRequest(workspaceId: string, jobs: { remoteId: string; url: string; company: string }[], saved: SavedEmployerAnswers, profileKey: string) {
+  const answers = Object.fromEntries(jobs.map(job => [job.remoteId, currentSearchAnswerSchema.parse(savedEmployerAnswer(saved, employerAnswerIdentity(job), profileKey))]));
+  if (hasHistoricalText(answers)) throw Error("Some historical text needs repair before it can be sent. Your original information is still here.");
+  const jobIds = jobs.map(job => job.remoteId);
+  z.string().uuid().parse(workspaceId); z.array(z.string().uuid()).min(1).max(20).parse(jobIds);
+  if (new Set(jobIds).size !== jobIds.length) throw Error("Choose distinct jobs and explicit permission answers.");
+  const body = { expectedWorkspaceId: workspaceId, jobIds, answers, manualAppliedJobIds: [] as string[], reviewSchema: 3 };
+  if (new TextEncoder().encode(JSON.stringify(body)).byteLength > 32 * 1024) throw Error(`Your message is too long for ${jobIds.length} selected jobs in one review. Shorten the message or select fewer jobs; nothing was submitted.`);
+  return body;
+}
+export const currentSearchReviewRequest = employerReviewRequest;
 export function reviewRequest(workspaceId: string, jobIds: string[], comments: string, consentStore: boolean, consentMarketing: boolean, individualAnswers?: Record<string, EmployerAnswer>) {
   if (hasHistoricalText({ comments, individualAnswers })) throw Error("Some historical text needs repair before it can be sent. Your original information is still here.");
   z.string().uuid().parse(workspaceId); z.array(z.string().uuid()).min(1).max(20).parse(jobIds); boundedText(5000).parse(comments);
