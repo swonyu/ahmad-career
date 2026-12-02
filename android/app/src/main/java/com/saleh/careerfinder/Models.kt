@@ -274,7 +274,10 @@ data class CareerUiState(
     // Transient ownership token: not encoded in a workspace or portable backup.
     val comparisonSession: String = java.util.UUID.randomUUID().toString(),
     val currentSearchRun: CurrentSearchRun? = null,
-    val workspaceUsage: WorkspaceUsage? = null
+    val workspaceUsage: WorkspaceUsage? = null,
+    // Memory only. A workspace file keeps the explicit draft and never this offer.
+    val linkedInSuggestion: LinkedInProfileSuggestion? = null,
+    val linkedInSuggestionWorkspaceId: String? = null
 ) {
     val profileConflict: ProfileDraft? get() = serverProfile?.takeIf { profileDirty && it.revision != profile.revision }
     val privateScope: String get() = connection?.let { "workspace-" + BoundaryPolicy.workspaceKey(it.origin, it.workspaceId) } ?: "workspace-unpaired"
