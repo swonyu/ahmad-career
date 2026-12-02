@@ -20,10 +20,20 @@ private final class TestService: MobileApplicationServing {
     var token: String?
     var calls: [Call] = []
     var invalidations = 0
+    var journalMutations = false
+    var expectedWorkspaceID: String?
+    var acknowledgementObserver: ((ApplicationMutationAcknowledgement) throws -> Void)?
+    var mutationIntentObserver: ((ApplicationMutationIntent) throws -> Void)?
+    var mutationFinishedObserver: ((String) -> Void)?
     var handle: (Call) async throws -> [String: ApplicationValue] = { _ in ["ok": .bool(true)] }
     init(_ origin: String = "https://first.example") { self.origin = URL(string: origin)! }
     func request(_ route: String, method: String, body: [String: ApplicationValue]?) async throws -> [String: ApplicationValue] {
         let call = Call(route: route, method: method, body: body); calls.append(call)
+        let journalID = journalMutations && method == "POST" ? UUID().uuidString : nil
+        if let journalID, let workspace = expectedWorkspaceID {
+            try mutationIntentObserver?(ApplicationMutationIntent(journalID: journalID, route: route, workspaceId: workspace))
+        }
+        defer { if let journalID { mutationFinishedObserver?(journalID) } }
         return try await handle(call)
     }
     func invalidate() { invalidations += 1 }
@@ -1123,11 +1133,23 @@ private final class LifecycleSuite {
             try check(store.isMarkedApplied(localJob) && store.attempts.isEmpty && service.calls.isEmpty, "A self-reported application creates no receipt or external request")
             let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             try check(restored.currentRecord(for: localJob)?.note == draft.note && restored.followUpDay(for: localJob) == "2026-11-20", "Private note and civil follow-up date survive a real disk reload")
+            try check(restored.activeFollowUpDays == ["2026-11-20"], "A restored saved follow-up feeds the reminder schedule")
+            let zone = TimeZone(identifier: "America/New_York")!
+            let beforeReminder = PhoneRecordDay.calendar(zone: zone).date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 8))!
+            let dates = ["2026-03-07", "2026-03-08", "bad", "2026-03-08", "2026-03-09", "2026-03-10"]
+            let plan = FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: 2)
+            try check(plan.map(\.id) == ["career.followup.2026-03-08", "career.followup.2026-03-09"]
+                && plan.allSatisfy { $0.time.hour == 9 && $0.time.minute == 0 },
+                "One 9 AM local reminder per due day, nearest first, across daylight saving")
+            let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
+            try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
+                && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
+                "Past due times and exhausted notification capacity never schedule")
             try check(restored.currentRecord(for: localJob)?.manualResumeName == "Manual-CV-A.pdf", "An applied record retains its self-entered filename on reload")
             try check(restored.opportunityDraft.title == "Unrelated draft", "Saving an application record preserves an unrelated opportunity draft")
             var closed = draft; closed.stage = .closed
             try check(store.saveRecord(closed, context: store.recordEditContext(for: localJob)!, now: now) && store.isMarkedApplied(localJob), "Closing an applied application retains duplicate protection")
-            try check(store.followUpDay(for: localJob) == nil, "Closed records do not appear as active follow-ups")
+            try check(store.followUpDay(for: localJob) == nil && store.activeFollowUpDays.isEmpty, "Closed records do not appear as active follow-ups")
             var saved = closed; saved.stage = .saved
             let correctionContext = store.recordEditContext(for: localJob)!
             let beforeCorrection = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
@@ -1506,6 +1528,118 @@ private final class LifecycleSuite {
                           "Unavailable approval keeps the exact ready review and performs no POST or other request")
                 let after = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
                 try check(after == before, "Unavailable approval does not change the persisted draft")
+            }
+            scenarios += 1
+        }
+        // A lost submit response leaves a durable intent, closes the review, and never retries the POST.
+        do {
+            let ready = review("lost-approval-response")
+            let workspaceID = "123e4567-e89b-12d3-a456-426614174000"
+            let service = TestService(); service.journalMutations = true
+            var approvalAttempted = false
+            service.handle = { call in
+                if call.route == "submit" {
+                    approvalAttempted = true
+                    throw URLError(.timedOut)
+                }
+                if approvalAttempted { throw URLError(.notConnectedToInternet) }
+                return self.workspace(3, plans: [ready], workspace: workspaceID, liveEnabled: .bool(true))
+            }
+            var state = try initial(); state.workspaceID = workspaceID
+            let (store, folder, tokens) = try fixture(state, service: service)
+            let refreshed = await store.refresh()
+            try check(refreshed && store.resumeReview(ready), "The test provider supplies a current review before its lost approval response")
+            let approved = await store.submitReviewed()
+            try check(!approved, "A lost approval response never reports success")
+            try check(store.approvalResultUnconfirmed && store.plan == nil,
+                      "A lost approval response leaves a visible uncertain outcome and no pending phone review")
+            try check(store.reconciliationRequired, "A lost approval response retains its durable journal hold")
+            let pending = PhoneOperationJournal(folder: folder, origin: service.origin.absoluteString, workspace: workspaceID)
+            let pendingIDs = try pending.pendingIDs()
+            try check(!pendingIDs.isEmpty, "The failed follow-up read preserves the original mutation intent")
+            let repeated = await store.submitReviewed()
+            try check(!repeated && service.calls.filter { $0.route == "submit" }.count == 1,
+                      "Repeated approval cannot send a second POST after a lost response")
+            let reopened = store.resumeReview(ready)
+            let reopenedApproval = await store.submitReviewed()
+            try check(reopened && !reopenedApproval && service.calls.filter { $0.route == "submit" }.count == 1,
+                      "Even reopening the cached plan cannot bypass the unresolved journal")
+            store.acknowledgeUnconfirmedApproval()
+            try check(!store.approvalResultUnconfirmed && store.plan == nil && store.reconciliationRequired,
+                      "Acknowledging the visible warning closes the reopened review without clearing the provider result")
+            let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(restored.reconciliationRequired && restored.plan == nil,
+                      "Relaunch retains the unresolved approval journal without restoring send authority")
+            let scopeService = TestService()
+            scopeService.handle = { call in
+                if call.route == "submit" { throw URLError(.timedOut) }
+                return self.workspace(3, plans: [ready], liveEnabled: .bool(true))
+            }
+            let (scopeStore, _, _) = try fixture(initial(), service: scopeService)
+            let scopeRefreshed = await scopeStore.refresh()
+            try check(scopeRefreshed && scopeStore.resumeReview(ready), "The separate session opens a test review")
+            _ = await scopeStore.submitReviewed()
+            try check(scopeStore.approvalResultUnconfirmed, "The separate session displays its lost-response warning")
+            await scopeStore.disconnect()
+            try check(!scopeStore.approvalResultUnconfirmed && scopeStore.plan == nil,
+                      "Leaving the session clears its transient warning and review")
+            scenarios += 1
+        }
+        // A lost approval response followed by an expired read must keep the warning until
+        // acknowledgement or an explicit account change, without granting a second send.
+        for recovery in ["acknowledge", "switch"] {
+            let ready = review("expired-approval-response")
+            let workspaceID = "123e4567-e89b-12d3-a456-426614174001"
+            let secondWorkspaceID = "123e4567-e89b-12d3-a456-426614174002"
+            let first = TestService(); first.journalMutations = true
+            var approvalAttempted = false
+            first.handle = { call in
+                if call.route == "submit" { approvalAttempted = true; throw URLError(.timedOut) }
+                if approvalAttempted { throw MobileApplicationError(message: "Synthetic session expired", statusCode: 401) }
+                return self.workspace(3, plans: [ready], workspace: workspaceID, liveEnabled: .bool(true))
+            }
+            let second = TestService("https://second.example")
+            second.handle = { call in
+                if call.route == "session" {
+                    return ["ok": .bool(true), "sessionToken": .string("synthetic-second-token"),
+                            "workspaceId": .string(secondWorkspaceID), "profile": .object(self.server(0, name: "Synthetic B"))]
+                }
+                return self.workspace(0, name: "Synthetic B", workspace: secondWorkspaceID)
+            }
+            var state = try initial(); state.workspaceID = workspaceID
+            let (store, folder, _) = try fixture(state, service: first,
+                factory: { origin, token in
+                    let chosen = origin.host == "second.example" ? second : first
+                    chosen.token = token
+                    return chosen
+                })
+            let refreshed = await store.refresh()
+            try check(refreshed && store.resumeReview(ready),
+                      "The expiring provider supplies a current ready review before approval")
+            let approved = await store.submitReviewed()
+            try check(!approved && !store.connected && store.plan == nil && store.approvalResultUnconfirmed,
+                      "An expired follow-up read leaves the uncertain approval warning visible on the closed review")
+            try check(store.message == "Synthetic session expired" && first.calls.map(\.route) == ["workspace", "submit", "workspace"],
+                      "The warning explains the expired read after exactly one approval POST")
+            let pending = PhoneOperationJournal(folder: folder, origin: first.origin.absoluteString, workspace: workspaceID)
+            let pendingIDs = try pending.pendingIDs()
+            try check(store.reconciliationRequired && !pendingIDs.isEmpty,
+                      "An expired read preserves the original scoped mutation intent")
+            let repeated = await store.submitReviewed()
+            try check(!repeated && first.calls.filter { $0.route == "submit" }.count == 1,
+                      "A disconnected uncertain approval cannot send a second POST")
+            if recovery == "acknowledge" {
+                store.acknowledgeUnconfirmedApproval()
+                try check(!store.approvalResultUnconfirmed && store.reconciliationRequired,
+                          "The user can acknowledge the warning without erasing the unresolved provider result")
+            } else {
+                let switched = await store.connect(address: second.origin.absoluteString, code: "SYNTHETIC")
+                try check(switched && store.connected && store.workspaceScope.workspaceID == secondWorkspaceID
+                          && !store.approvalResultUnconfirmed && store.plan == nil,
+                          "Explicit account switching clears the old session's transient warning")
+                let preservedIDs = try pending.pendingIDs()
+                try check(first.calls.filter { $0.route == "submit" }.count == 1 && !preservedIDs.isEmpty,
+                          "Switching accounts neither resends nor erases the previous account's approval intent")
             }
             scenarios += 1
         }

@@ -71,25 +71,27 @@ struct NativeScrollPalette: ViewModifier {
 
 struct NativeList<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     private let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         List {
             content.listRowBackground(colorScheme == .dark ? NativeDesign.surface : nil)
                 .listRowSeparatorTint(colorScheme == .dark ? NativeDesign.border : nil)
-        }.modifier(NativeScrollPalette())
+        }.id(layoutDirection).modifier(NativeScrollPalette())
     }
 }
 
 struct NativeForm<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     private let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         Form {
             content.listRowBackground(colorScheme == .dark ? NativeDesign.surface : nil)
                 .listRowSeparatorTint(colorScheme == .dark ? NativeDesign.border : nil)
-        }.modifier(NativeScrollPalette())
+        }.id(layoutDirection).modifier(NativeScrollPalette())
     }
 }
 
@@ -97,6 +99,8 @@ struct NativeForm<Content: View>: View {
 final class NativeCareerNavigation: ObservableObject {
     @Published var selectedTab = 0
     @Published var settingsNavigationID = UUID()
+    @Published var searchNavigationID = UUID()
+    @Published var savedNavigationID: UUID?
     func openSettings() {
         settingsNavigationID = UUID()
         selectedTab = 4
@@ -135,6 +139,13 @@ struct NativeCareerRoot: View {
     @StateObject private var applications = CareerAppEnvironment.makeApplicationsStore()
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
     @StateObject private var navigation = NativeCareerNavigation()
+    @StateObject private var reminders = FollowUpReminders()
+    @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
+    private var followUpSchedule: FollowUpSchedule {
+        let days = remind ? applications.activeFollowUpDays : []
+        return FollowUpSchedule(enabled: remind, days: days, locale: l10n.locale)
+    }
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     private var savedCount: Int {
@@ -147,10 +158,12 @@ struct NativeCareerRoot: View {
             NavigationStack { NativeShortlistScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Start"), systemImage: "square.stack") }.tag(0)
             NavigationStack { NativeDiscoveryScreen().settingsShortcut() }
+                .id(navigation.searchNavigationID)
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
-            NavigationStack { NativeSavedScreen().settingsShortcut() }
+            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil).settingsShortcut() }
+                .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
             NavigationStack { NativeSettingsScreen() }
@@ -162,6 +175,25 @@ struct NativeCareerRoot: View {
         .environmentObject(applications)
         .environmentObject(discovery)
         .environmentObject(navigation)
+        .environmentObject(reminders)
+        .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
+            if id.hasPrefix(FollowUpSchedule.prefix) {
+                navigation.savedNavigationID = UUID()
+                navigation.selectedTab = 3
+            } else if id.hasPrefix("career.search.") {
+                navigation.searchNavigationID = UUID()
+                navigation.selectedTab = 1
+                Task { await CareerSearchAlerts.shared.openWatchedSearch(in: discovery) }
+            }
+            notificationRoutes.identifier = nil
+        }
+        .onAppear { reminders.update(followUpSchedule) }
+        .onChange(of: followUpSchedule) { reminders.update($0) }
+        .onChange(of: reminders.permissionRevision) { _ in reminders.update(followUpSchedule) }
+        .onChange(of: scenePhase) { if $0 == .active { reminders.update(followUpSchedule) } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            reminders.update(followUpSchedule)
+        }
         .tint(.careerAccent)
         .preferredColorScheme(NativeAppearance(rawValue: appearance)?.colorScheme)
         .environment(\.locale, (NativeLanguage(rawValue: language) ?? .system).locale)
@@ -209,50 +241,46 @@ private struct NativeShortlistScreen: View {
     var body: some View {
         NativeList {
             Section {
-                NativeIntro(eyebrow: "YOUR CAREER WORKSPACE", title: "Search and save jobs",
-                            message: "Search selected employer boards, save jobs and prepare applications.")
-            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-            Section(l10n("Start with an opportunity")) {
                 Button { navigation.selectedTab = 1 } label: {
-                    Label(l10n("Find opportunities"), systemImage: "magnifyingglass")
-                }.accessibilityIdentifier("home.discover")
+                    HStack(spacing: 14) {
+                        Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
+                        Text(l10n("Find opportunities")).font(.title2.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                    }
+                    .padding(20).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+                    .foregroundStyle(NativeDesign.actionText)
+                    .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("home.discover")
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
+            Section(l10n("Your profile")) {
+                Button { sheet = .profile } label: {
+                    Label(l10n(applications.profileReadiness.nextAction), systemImage: "person.crop.rectangle")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }.accessibilityIdentifier("home.applicationProfile")
+                NativeProfileEssentials(profile: applications.profile)
+            }
+            Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
                     Label(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"), systemImage: "link")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(Color.careerAccent).accessibilityIdentifier("home.addOpportunity")
-                Text(l10n("Browse public employer boards without an account, or save a public job link from any country or profession."))
-                    .font(.footnote).foregroundStyle(.secondary)
-                Picker(l10n("Language"), selection: $language) {
-                    ForEach(NativeLanguage.allCases) { option in Text(l10n(option.title)).tag(option.rawValue) }
-                }.pickerStyle(.menu).accessibilityIdentifier("home.language")
+                }.accessibilityIdentifier("home.addOpportunity")
+                if !applications.availableReviews.isEmpty {
+                    Button { navigation.selectedTab = 2 } label: {
+                        Label(l10n("Continue application review"), systemImage: "paperplane")
+                    }
+                }
                 Button { sheet = .boards } label: {
                     Label(l10n("Choose employer boards"), systemImage: "building.2")
                 }.accessibilityIdentifier("home.chooseBoards")
             }
-            Section(l10n("Prepare your profile")) {
-                Button {
-                    sheet = .profile
-                    #if DEBUG
-                    if CareerAppEnvironment.isUIAcceptance { print("UI acceptance: Start requested application profile") }
-                    #endif
-                } label: {
-                    Label(l10n(applications.profileReadiness.nextAction), systemImage: "person.crop.rectangle")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(Color.careerAccent).accessibilityIdentifier("home.applicationProfile")
-                NativeProfileEssentials(profile: applications.profile)
-                Button { navigation.selectedTab = 3 } label: {
-                    Label(l10n("Open saved opportunities"), systemImage: "heart")
-                }
-                Button { navigation.selectedTab = 2 } label: {
-                    Label(l10n(applications.availableReviews.isEmpty ? "Open your application workspace" : "Continue application review"), systemImage: "paperplane")
-                }
+            Section {
+                Picker(l10n("Language"), selection: $language) {
+                    ForEach(NativeLanguage.allCases) { option in Text(l10n(option.title)).tag(option.rawValue) }
+                }.pickerStyle(.menu).accessibilityIdentifier("home.language")
                 NavigationLink(l10n("Application preparation checklist")) { NativePlanScreen() }
-            }
-            Section(l10n("You stay in control")) {
-                Text(l10n("Your new profile starts blank. Add your own details and CV when you are ready. An account is needed only for the connected application service."))
-                Text(l10n("Live automatic submissions are currently disabled on the hosted preview. Use employer links to apply manually. A custom service requires an activated employer integration and your approval of the reviewed application. Only a provider receipt confirms a submission."))
-                Text(l10n("Existing notes, saved roles and application history stay available. A search result or a saved link is not an application."))
-                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .nativeList()
@@ -295,7 +323,10 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @State private var query = ""
     @State private var adding = false
-    @State private var filter = NativeSavedFilter.all
+    @State private var filter: NativeSavedFilter
+    init(showFollowUps: Bool = false) {
+        _filter = State(initialValue: showFollowUps ? .followUps : .all)
+    }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
     private var jobs: [CareerJob] {
@@ -322,15 +353,10 @@ private struct NativeSavedScreen: View {
     }
     var body: some View {
         NativeList {
-            if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Section {
-                NativeIntro(eyebrow: "YOUR OWN SHORTLIST", title: "Saved jobs", message: "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below.")
-            }.listRowBackground(Color.clear)
-            }
             Section {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
-                if filter == .followUps { Text(l10n("Dates you set on this phone, with overdue follow-ups first. No message or notification is sent.")).font(.footnote).foregroundStyle(.secondary) }
+                if filter == .followUps { Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date.")).font(.footnote).foregroundStyle(.secondary) }
             }
             if !applications.savedOpportunities.isEmpty {
                 Section {
@@ -792,7 +818,7 @@ private struct NativeModernRecordEditor: View {
                             .accessibilityIdentifier("record.followUpDate")
                     }
                 } header: { Text(l10n("Optional dates")) } footer: {
-                    Text(l10n("Leave the application date blank if you do not know it. Dates keep the day you selected when your time zone changes. Follow-ups appear in Saved; no notification or message is sent."))
+                    Text(l10n("You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings."))
                 }
                 Section {
                     TextField(l10n("CV filename (optional)"), text: Binding(
@@ -1350,12 +1376,30 @@ private struct NativePlanScreen: View {
 
 @MainActor
 private struct NativeSettingsScreen: View {
+    @EnvironmentObject private var reminders: FollowUpReminders
+    @Environment(\.openURL) private var openURL
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
+    @State private var requestingReminderPermission = false
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var connectionSheet = false
     private var selectedAppearance: NativeAppearance { NativeAppearance(rawValue: appearance) ?? .system }
+    private var appearanceOptions: some View {
+        ForEach(NativeAppearance.allCases) { option in
+            Button { appearance = option.rawValue } label: {
+                Label(l10n(option.title), systemImage: option.symbol)
+                    .font(.subheadline.weight(selectedAppearance == option ? .semibold : .regular))
+                    .padding(.horizontal, 12).frame(minHeight: 44)
+                    .foregroundStyle(selectedAppearance == option ? NativeDesign.actionText : NativeDesign.text)
+                    .background(selectedAppearance == option ? NativeDesign.actionFill : NativeDesign.canvas, in: Capsule())
+            }.buttonStyle(.plain)
+                .accessibilityLabel(l10n(option.title))
+                .accessibilityAddTraits(selectedAppearance == option ? .isSelected : [])
+                .accessibilityIdentifier("settings.appearance." + option.rawValue)
+        }
+    }
     var body: some View {
         NativeList {
             Section {
@@ -1377,9 +1421,7 @@ private struct NativeSettingsScreen: View {
                     .accessibilityAddTraits(language == option.rawValue ? .isSelected : [])
                     .accessibilityIdentifier("settings.language." + option.rawValue)
                 }
-            } header: { Text(l10n("Language")) } footer: {
-                Text(l10n("Language changes only this app’s display. Your saved data and account stay the same."))
-            }
+            } header: { Text(l10n("Language")) }
             Section {
                 NavigationLink { NativeProfileScreen() } label: {
                     Label {
@@ -1392,23 +1434,32 @@ private struct NativeSettingsScreen: View {
                 }.accessibilityIdentifier("settings.profile")
             }
             Section {
-                ForEach(NativeAppearance.allCases) { option in
-                    Button { appearance = option.rawValue } label: {
-                        HStack(spacing: 12) {
-                            Label(l10n(option.title), systemImage: option.symbol)
-                            Spacer(minLength: 12)
-                            if selectedAppearance == option {
-                                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(NativeDesign.accent)
-                                    .accessibilityHidden(true)
-                            }
-                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(.primary)
-                        .accessibilityLabel(l10n(option.title))
-                        .accessibilityAddTraits(selectedAppearance == option ? .isSelected : [])
-                        .accessibilityIdentifier("settings.appearance." + option.rawValue)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { appearanceOptions }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) { appearanceOptions }
                 }
-            } header: { Text(l10n("Appearance")) } footer: {
-                Text(l10n("System follows your device appearance. This choice is saved only on this phone."))
+            } header: { Text(l10n("Appearance")) }
+            Section {
+                Toggle(l10n("Follow-up reminders"), isOn: Binding(get: { remind }, set: { enabled in
+                    remind = enabled
+                    if enabled {
+                        requestingReminderPermission = true
+                        Task {
+                            _ = await reminders.requestPermission()
+                            requestingReminderPermission = false
+                        }
+                    }
+                })).disabled(requestingReminderPermission).accessibilityIdentifier("settings.followUpReminders")
+                if remind && reminders.denied {
+                    Button(l10n("Allow notifications in iPhone Settings")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                }
+                if remind && reminders.schedulingFailed {
+                    Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
+                }
+            } header: { Text(l10n("Reminders")) } footer: {
+                Text(l10n("Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates."))
             }
             Section(l10n("Your workspace")) {
                 Button { connectionSheet = true } label: {

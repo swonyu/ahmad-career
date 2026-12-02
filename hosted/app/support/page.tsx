@@ -1,6 +1,7 @@
 import type { PageProps } from "../request-context";
 import { serverI18n } from "../i18n/server";
 import SiteFrame from "../components/SiteFrame";
+import { ANDROID_PREVIEW_URL, IPHONE_APP_STORE_URL } from "../install-links";
 
 export const metadata = { title: "Help and support" };
 
@@ -21,6 +22,7 @@ export default function SupportPage({ context }: PageProps) {
       <h2>{t("Sign in and connect your phone")}</h2>
       <p><strong>{t("Using the web app?")}</strong> {t(" Choose Sign in from the header or Settings, then create your private workspace from Profile. You do not need a connection code. Save on this phone keeps a draft locally; Save profile online uploads the details and CV you selected.")}</p>
       <p><strong>{t("Using the native iPhone or Android app?")}</strong> {t(" Follow these connection steps:")}</p>
+      <p><a href={IPHONE_APP_STORE_URL} target="_blank" rel="noopener noreferrer">{t("Get the iPhone app")}</a> · <a href={ANDROID_PREVIEW_URL} target="_blank" rel="noopener noreferrer">{t("Get the Android preview")}</a></p>
       <ol><li>{t("Open ")}<a href="/connect">{t("Connect")}</a>{t(" and choose an available sign-in method: Google, LinkedIn, or ChatGPT. A method becomes available only after its provider setup is complete.")}</li><li>{t("Create a connection code. Open the connection settings in the phone app and enter the code.")}</li><li>{t("Review your phone draft, then choose what to save online. Connecting alone does not upload your CV.")}</li></ol>
       <p>{t("A code works once and expires after five minutes. Use the same account when you connect another phone to recover your saved information.")}</p>
       <details><summary>{t("Can I sign in with Google or LinkedIn?")}</summary><p>{t("When enabled, the Google and LinkedIn buttons sign you into Career Finder directly through that provider. ChatGPT remains a separate sign-in option and may also offer Google on its own sign-in screen. To keep the same workspace, use your original sign-in method or sign in first and connect another method from Account. Matching email addresses never merge accounts automatically. Career Finder does not receive your provider passwords.")}</p></details>

@@ -1,0 +1,193 @@
+import XCTest
+
+/// Runs the real Search UI with an isolated public-search fixture, injected clock,
+/// and offline notification sink. The sink receipt is checked separately in the
+/// app container; no test request goes to an employer or iOS notification service.
+@MainActor
+final class CareerFinderSearchAlertsUITests: XCTestCase {
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
+                        denied: Bool = false, partial: Bool = false, parallel: Bool = false,
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
+        app.launchEnvironment["CAREER_UI_DISCOVERY_SEQUENCE"] = sequence
+        app.launchEnvironment["CAREER_UI_SEARCH_ALERT_NOW"] = String(Int(time))
+        if connected { app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = "disabled" }
+        if denied { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PERMISSION"] = "denied" }
+        if partial { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARTIAL"] = "1" }
+        if parallel { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARALLEL_CHECKS"] = "1" }
+        if failOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_FAIL_ONCE"] = "1" }
+        if acceptThenFailOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] = "1" }
+        app.launch()
+        XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
+        let search = app.tabBars.buttons["Search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        return app
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<16 {
+            if element.exists && element.isHittable { return }
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "Expected control must be reachable")
+    }
+
+    private func tap(_ identifier: String, in app: XCUIApplication) {
+        let element = app.buttons[identifier]
+        reveal(element, in: app)
+        element.tap()
+    }
+
+    private func waitFor(_ identifier: String, containing expected: String, in app: XCUIApplication) {
+        let element = app.staticTexts[identifier]
+        let deadline = Date().addingTimeInterval(18)
+        while Date() < deadline {
+            if element.exists && element.label.contains(expected) { return }
+            if !element.exists { app.swipeUp() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        XCTFail("Expected \(identifier) to contain \(expected); observed \(element.exists ? element.label : "missing")")
+    }
+
+    func testIncompleteCheckPreservesBaselineAndNewMatchNeverRepeats() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_000_000
+        print("SEARCH_ALERT_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        let firstRole = app.descendants(matching: .any)
+            .matching(identifier: "discovery.job.lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101").firstMatch
+        reveal(firstRole, in: app)
+        XCTAssertTrue(firstRole.isHittable, "The first result remains reachable before alert controls")
+        tap("discovery.alerts.shortcut", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "unavailable", time: start + 6 * 60 * 60)
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+        let newRole = app.descendants(matching: .any)
+            .matching(identifier: "discovery.job.lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103").firstMatch
+        XCTAssertFalse(newRole.exists, "The restored older Search page must not be mistaken for the watched recheck")
+        tap("discovery.alerts.view", in: app)
+        for _ in 0..<16 {
+            if newRole.exists { break }
+            app.swipeDown()
+        }
+        XCTAssertTrue(newRole.waitForExistence(timeout: 8), "View watched search must show the new matching role")
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "cb", time: start + 13 * 60 * 60)
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        tap("discovery.alerts.disable", in: app)
+        waitFor("discovery.alerts.status", containing: "Search alerts are off", in: app)
+    }
+
+    func testChangingWorkspaceClearsOldWatch() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_100_000
+        print("SEARCH_ALERT_SCOPE_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, connected: true)
+        waitFor("discovery.alerts.status", containing: "cleared after changing workspaces", in: app)
+        XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
+    }
+
+    func testDeniedPermissionDoesNotStartWatch() {
+        let fixture = UUID().uuidString
+        print("SEARCH_ALERT_DENIED_FIXTURE=\(fixture)")
+        let app = launch(fixture: fixture, sequence: "ab", time: 1_800_200_000, denied: true)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Notifications are off", in: app)
+        XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
+        XCTAssertTrue(app.buttons["discovery.alerts.settings"].exists)
+    }
+
+    func testPartialBoardWithNewLookingRoleDoesNotAlert() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_300_000
+        print("SEARCH_ALERT_PARTIAL_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "ab", time: start + 6 * 60 * 60, partial: true)
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+    }
+
+    func testConcurrentForegroundChecksPostOneSummary() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_400_000
+        print("SEARCH_ALERT_PARALLEL_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, parallel: true)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+    }
+
+    func testOneTimeNotificationFailureRetriesSameSummaryWithoutRepeating() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_500_000
+        print("SEARCH_ALERT_RETRY_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, failOnce: true)
+        waitFor("discovery.alerts.status", containing: "could not schedule the alert", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, failOnce: true)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "cb", time: start + 13 * 60 * 60, failOnce: true)
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+    }
+
+    func testAcceptedAlertWithReportedFailureIsReconciledOnRetry() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_600_000
+        print("SEARCH_ALERT_RECONCILE_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, acceptThenFailOnce: true)
+        waitFor("discovery.alerts.status", containing: "could not schedule the alert", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, acceptThenFailOnce: true)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+    }
+}

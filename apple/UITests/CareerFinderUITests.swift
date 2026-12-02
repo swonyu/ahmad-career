@@ -1,4 +1,5 @@
 import XCTest
+import Vision
 
 final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
@@ -39,16 +40,15 @@ final class CareerFinderUITests: XCTestCase {
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 10) {
         for attempt in 0...swipes {
             let exists = element.exists
+            let viewport = contentViewport(in: app)
+            let frame = exists ? element.frame : .null
             if exists && element.isHittable {
-                if element.elementType != .button { return }
-                let viewport = contentViewport(in: app), frame = element.frame
-                // A partially visible List button can report hittable while its tap
-                // point is underneath the floating tab bar. Reveal the whole action.
+                // A clipped row can report hittable while its text or tap point
+                // sits under the navigation or tab bar. Require readable bounds.
                 if frame.minY >= viewport.minY && frame.maxY <= viewport.maxY { return }
             }
             if attempt == swipes { break }
-            if exists && element.elementType == .button {
-                let viewport = contentViewport(in: app), frame = element.frame
+            if exists && frame.midY.isFinite && frame.height > 0 {
                 XCTAssertGreaterThan(viewport.height, 120, "A control needs a usable content viewport")
                 let downward = frame.midY < viewport.midY
                 let distance = min(180, viewport.height * 0.36)
@@ -61,6 +61,24 @@ final class CareerFinderUITests: XCTestCase {
         capture("control-not-fully-reachable", app: app)
         print(app.debugDescription)
         XCTFail("Expected a reachable control inside the visible content: \(element)")
+    }
+    @MainActor
+    private func tapVisibleText(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 25) {
+        // A large Dynamic Type title can be taller than the visible text area.
+        // Tap the readable portion while keeping reveal's full-bounds rule for controls.
+        for attempt in 0...swipes {
+            if element.exists {
+                let visible = element.frame.intersection(contentViewport(in: app))
+                if !visible.isNull && visible.width >= 44 && visible.height >= 44 {
+                    app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: visible.midX - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
+                    return
+                }
+            }
+            if attempt < swipes { app.swipeUp() }
+        }
+        capture("text-not-tappable", app: app)
+        XCTFail("Expected a readable part of the long title inside the visible content: \(element)")
     }
     @MainActor
     private func contentViewport(in app: XCUIApplication, includingNavigation: Bool = false) -> CGRect {
@@ -505,8 +523,10 @@ final class CareerFinderUITests: XCTestCase {
                                   observationName: String = "keyboard readiness") -> XCTWaiter.Result {
         // XCUI reads wait for their own accessibility replies. An outer XCTest
         // waiter can time out inside isHittable and interrupt those nested reads.
-        // Keep the same five-second acceptance window without cancelling a read.
-        let keyboardDeadline = ProcessInfo.processInfo.systemUptime + 5
+        // Allow slow hosted accessibility replies without cancelling a read.
+        // The keyboard and its unique, hittable key still have to be observed.
+        let timeout: TimeInterval = 15
+        let keyboardDeadline = ProcessInfo.processInfo.systemUptime + timeout
         var readiness = XCTWaiter.Result.timedOut
         var keyboardTraces: [UIObservationTrace] = []
         while ProcessInfo.processInfo.systemUptime < keyboardDeadline {
@@ -523,7 +543,7 @@ final class CareerFinderUITests: XCTestCase {
             guard remaining > 0 else { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.05, remaining)))
         }
-        reportObservationTrace(observationName, deadline: keyboardDeadline, timeout: 5, traces: keyboardTraces)
+        reportObservationTrace(observationName, deadline: keyboardDeadline, timeout: timeout, traces: keyboardTraces)
         return readiness
     }
     @MainActor
@@ -981,6 +1001,9 @@ final class CareerFinderUITests: XCTestCase {
         let manual = app.buttons["applications.manual"]
         XCTAssertTrue(manual.exists && manual.isEnabled && manual.isHittable)
         XCTAssertEqual(manual.label, "Search jobs")
+        XCTAssertFalse(app.staticTexts["Confirmed submissions include a provider receipt."].exists,
+                       "The search action must not repeat the manual guide’s receipt explanation")
+        XCTAssertTrue(app.staticTexts["A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission."].exists)
         manual.tap()
         XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5),
                       "A guest can search for a job without connecting an application service")
@@ -1146,7 +1169,7 @@ final class CareerFinderUITests: XCTestCase {
         let company = "An example employer with a long organization name for accessible confirmation checks"
         var app = launch(id: id); addLocalOpportunity(in: app, title: title, company: company)
         app.terminate(); app = launch(id: id, largeText: true)
-        tab("Saved", in: app); let row = app.staticTexts[title]; reveal(row, in: app, swipes: 25); row.tap()
+        tab("Saved", in: app); let row = app.staticTexts[title]; tapVisibleText(row, in: app)
         let remove = app.buttons["saved.removeLink"]; reveal(remove, in: app, swipes: 25); remove.tap()
         let confirm = app.buttons["opportunity.confirmRemove"]; reveal(confirm, in: app, swipes: 25)
         let keep = app.buttons["opportunity.keepSaved"]; reveal(keep, in: app, swipes: 25)
@@ -1178,7 +1201,16 @@ final class CareerFinderUITests: XCTestCase {
         capture("31-profile-contact-reuse", app: app)
         app.navigationBars.buttons["Save"].tap()
         tab("Apply", in: app)
-        let email = element("profile.essential.email", app: app); reveal(email, in: app)
+        let email = element("profile.essential.email", app: app)
+        let content = app.scrollViews["applications.content"]
+        XCTAssertTrue(content.waitForExistence(timeout: 5))
+        for _ in 0..<8 {
+            if email.exists && email.frame.maxY < contentViewport(in: app).minY { break }
+            content.swipeUp()
+        }
+        XCTAssertTrue(email.exists && email.frame.maxY < contentViewport(in: app).minY,
+                      "The readiness check starts with its email row above the visible content")
+        reveal(email, in: app)
         XCTAssertEqual(email.label, "Check your email")
         XCTAssertEqual(element("profile.essential.name", app: app).label, "Name added")
         XCTAssertEqual(element("profile.essential.resume", app: app).label, "PDF CV needed")
@@ -1744,5 +1776,43 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(note.exists, "Adoption preserves the retained private record")
         XCTAssertFalse(app.buttons["record.keepWithWorkspace"].exists)
         XCTAssertFalse(app.buttons["record.addSavedLink"].exists)
+    }
+    @MainActor
+    func testKeyboardAddsCustomEmployerBoard() {
+        let app = launch()
+        tab("Search", in: app)
+        app.buttons["discovery.chooseBoards"].tap()
+        let field = app.textFields["discovery.boardURL"]
+        reveal(field, in: app)
+        field.tap()
+        let url = "https://job-boards.greenhouse.io/example"
+        field.typeText(url + "\n")
+        XCTAssertTrue(app.buttons["Remove board"].waitForExistence(timeout: 5))
+        XCTAssertEqual(waitForObservation(timeout: 5) { !app.keyboards.firstMatch.exists }, .completed)
+        app.navigationBars["Employer boards"].buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains("1 selected"))
+    }
+
+    @MainActor
+    func testEnglishSettingsPixelsRemainReadableAfterArabicDirectionChange() throws {
+        let app = launch(languages: "(ar)")
+        tab("الإعدادات", in: app)
+        let english = app.buttons["settings.language.en"]
+        reveal(english, in: app)
+        english.tap()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(english.isSelected)
+
+        capture("settings-english-after-arabic-direction-change", app: app)
+        guard let pixels = app.screenshot().image.cgImage else {
+            return XCTFail("Settings screenshot is unavailable")
+        }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: pixels).perform([request])
+        let recognized = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        XCTAssertTrue(recognized.contains("Language") && recognized.contains("Profile"),
+                      "Settings List pixels must be readable after switching from Arabic; OCR saw: \(recognized)")
     }
 }

@@ -104,6 +104,7 @@
 "All roles" = "جميع الوظائف";
 "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied." = "جميع النسخ محفوظة. اختيار الملاحظات أو التواريخ لا يغيّر طلبًا سابقًا إلى «لم يتم التقديم».";
 "Allow contact about future opportunities (optional)" = "أسمح بالتواصل معي بشأن فرص مستقبلية (اختياري)";
+"Allow notifications in iPhone Settings" = "السماح بالإشعارات في إعدادات iPhone";
 "Allow this employer to store and process my application" = "أسمح لجهة العمل هذه بتخزين طلبي ومعالجته";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا.";
@@ -248,7 +249,9 @@
 "Checking employer boards…" = "جارٍ التحقق من صفحات وظائف جهات العمل…";
 "Checking the result before any further submission. " = "يجري التحقق من النتيجة قبل أي إرسال آخر. ";
 "Checking the result before any further submission. {0}" = "يجري التحقق من النتيجة قبل أي إرسال آخر. {0}";
+"Checking watched search for new matches…" = "جارٍ فحص البحث الذي تراقبه بحثاً عن وظائف مطابقة جديدة…";
 "Checking your employer boards…" = "جارٍ التحقق من صفحات وظائف جهات العمل…";
+"Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent." = "يمكن إعادة الفحص بعد نحو ست ساعات. قد يتيح iPhone التحديث في الخلفية، أو يفحص التطبيق عند فتحه مجدداً. لا يوجد موعد مضمون. تُرسل كلمات البحث ولوحات الوظائف العامة التي اخترتها فقط.";
 "Choose (optional)" = "اختر (اختياري)";
 "Choose PDF résumé" = "اختيار السيرة الذاتية بصيغة PDF";
 "Choose a PDF CV" = "اختر سيرة ذاتية بصيغة PDF";
@@ -319,6 +322,7 @@
 "Clear service address" = "مسح عنوان الخدمة";
 "Clear this phone workspace?" = "هل تريد مسح مساحة الهاتف هذه؟";
 "Clear this workspace from this phone" = "مسح مساحة العمل هذه من الهاتف";
+"Clear unreadable watch" = "مسح المراقبة غير المقروءة";
 "Clear {0}" = "مسح {0}";
 "Close" = "إغلاق";
 "Close " = "إغلاق ";
@@ -341,6 +345,7 @@
 "Compare your entered package" = "قارن إجمالي الأجر الذي أدخلته";
 "Compare your private records" = "مقارنة سجلاتك الخاصة";
 "Compare {0} at {1} in {2}" = "قارن {0} لدى {1} في {2}";
+"Complete a successful search before turning on job alerts." = "أكمل بحثاً ناجحاً قبل تفعيل تنبيهات الوظائف.";
 "Complete on employer site" = "الإكمال على موقع جهة العمل";
 "Complete this application on the employer's website." = "أكمل هذا الطلب على موقع جهة العمل.";
 "Confirm Mark as not applied before clearing your applied record." = "أكّد «إلغاء علامة التقديم» قبل إزالة العلامة من سجلّك.";
@@ -534,6 +539,7 @@
 "Entry" = "مبتدئ";
 "Entry level" = "مبتدئ";
 "Every attempt, accounted for." = "سجل واضح لكل محاولة.";
+"Every selected board needs a complete check before alerts can start. Try the search again later." = "يلزم فحص جميع لوحات الوظائف المختارة بالكامل قبل بدء التنبيهات. أعد المحاولة لاحقاً.";
 "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility." = "يجب أن تظهر كل كلمة مفصولة بمسافة في عنوان وظيفة أو عنوان فرعي تعيده النتائج. وهذا لا يُثبت استيفاء شروط الأهلية.";
 "Evidence and freshness" = "المصادر وحداثة المعلومات";
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات.";
@@ -585,6 +591,7 @@
 "Follow-up date · " = "تاريخ المتابعة · ";
 "Follow-up date · {0}" = "تاريخ المتابعة · {0}";
 "Follow-up due:" = "حان موعد المتابعة:";
+"Follow-up reminders" = "تذكيرات المتابعة";
 "Follow-up: " = "المتابعة: ";
 "Follow-up: {0}" = "المتابعة: {0}";
 "Follow-ups" = "المتابعات";
@@ -599,6 +606,7 @@
 "Future opportunities: {0}" = "الفرص المستقبلية: {0}";
 "Get application-service support" = "الحصول على دعم خدمة التقديم";
 "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." = "احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً.";
+"Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates." = "يصلك تذكير واحد الساعة ٩ صباحًا بالتوقيت المحلي في كل يوم لديك فيه متابعة. عند فتح التطبيق، تُجدول التذكيرات لما يصل إلى ٥٠ موعدًا قادمًا.";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "صفحة وظائف Greenhouse";
 "HTTPS service address" = "عنوان الخدمة ببروتوكول HTTPS";
@@ -635,6 +643,7 @@
 "I approve sending these details and my selected CV to the listed eligible employers." = "أوافق على إرسال هذه التفاصيل والسيرة الذاتية التي اخترتها إلى جهات العمل المؤهلة المدرجة.";
 "I do not agree" = "لا أوافق";
 "I reviewed these details and authorize sending the ready applications to the employers shown above." = "راجعت هذه التفاصيل وأوافق على إرسال الطلبات الجاهزة إلى جهات العمل الموضحة أعلاه.";
+"I understand — return to Apply" = "فهمت — العودة إلى التقديم";
 "If the saved data cannot be opened, you can create a new encrypted workspace. Earlier files and keys stay on this phone; they are not deleted or replaced." = "إذا تعذّر فتح البيانات المحفوظة، يمكنك إنشاء مساحة عمل مشفرة جديدة. تبقى الملفات والمفاتيح السابقة على هذا الهاتف؛ ولا تُحذف أو تُستبدل.";
 "Import a phone workspace backup" = "استيراد نسخة احتياطية لمساحة هاتف";
 "Import into this phone workspace?" = "هل تريد الاستيراد إلى مساحة الهاتف هذه؟";
@@ -652,6 +661,7 @@
 "Invalid historical text path." = "موضع النص السابق غير صالح.";
 "Invalid private record name." = "اسم السجل الخاص غير صالح.";
 "Invalid recovery area." = "منطقة الاسترجاع غير صالحة.";
+"Job follow-up" = "متابعة طلب توظيف";
 "Job link" = "رابط الوظيفة";
 "Job links and applications" = "روابط الوظائف وطلبات التوظيف";
 "Job preferences" = "تفضيلات الوظائف";
@@ -776,6 +786,9 @@
 "Needs review" = "تحتاج إلى مراجعة";
 "Needs verification" = "تحتاج إلى تحقق";
 "New employer listing. Review full requirements before applying." = "إعلان جديد من جهة عمل. راجع المتطلبات كاملة قبل التقديم.";
+"New job alerts" = "تنبيهات الوظائف الجديدة";
+"New matches were found, but iPhone could not schedule the alert." = "عُثر على وظائف مطابقة جديدة، لكن iPhone لم يتمكن من جدولة التنبيه.";
+"New matching jobs" = "وظائف مطابقة جديدة";
 "New only" = "الجديد فقط";
 "New since my last search" = "الجديد منذ بحثي السابق";
 "New to this search" = "جديدة في هذا البحث";
@@ -797,6 +810,7 @@
 "No matches in the results we could check." = "لا توجد مطابقات في النتائج التي أمكن التحقق منها.";
 "No matching jobs in these boards." = "لا توجد وظائف مطابقة في لوحات التوظيف هذه.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة.";
+"No new matches in the latest complete check." = "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل.";
 "No openings are new in the results compared." = "لا توجد فرص جديدة ضمن النتائج التي تمت مقارنتها.";
 "No pay floor" = "لا يوجد حد أدنى للراتب";
 "No private note" = "لا توجد ملاحظة خاصة";
@@ -828,6 +842,9 @@
 "Not stated" = "غير مذكور";
 "Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet." = "تتضمن الملاحظات ملفك الشخصي الذي أدخلته بنفسك وسجلات التقديم وملاحظات الإيصالات وأي مسودات سجلات غير محفوظة. راجعها قبل اختيار وجهة في قائمة المشاركة.";
 "Nothing is sent until you choose a destination and finish sharing. Edits here change only this export." = "لا يُرسَل شيء حتى تختار وجهة وتُكمل المشاركة. تغيّر التعديلات هنا هذا التصدير فقط.";
+"Notifications are off in iPhone Settings. This watch is paused." = "الإشعارات متوقفة في إعدادات iPhone. توقفت مراقبة هذا البحث مؤقتاً.";
+"Notifications are off. Enable them in iPhone Settings to watch a search." = "الإشعارات متوقفة. فعّلها في إعدادات iPhone لمراقبة بحث.";
+"Notify me about new matches" = "نبّهني بالوظائف المطابقة الجديدة";
 "Offer" = "عرض وظيفي";
 "Offer received" = "تم استلام عرض وظيفي";
 "Offers" = "العروض";
@@ -836,6 +853,8 @@
 "On site" = "في مقر العمل";
 "On this phone" = "على هذا الهاتف";
 "One final look." = "مراجعة أخيرة.";
+"One new match found in the latest complete check." = "عُثر على وظيفة مطابقة جديدة في آخر فحص مكتمل.";
+"One new role matches your watched search. Open Search to review." = "هناك وظيفة جديدة تطابق البحث الذي تراقبه. افتح البحث لمراجعتها.";
 "One-time code" = "رمز لمرة واحدة";
 "One-time connection code" = "رمز اتصال يُستخدم مرة واحدة";
 "Online checked this session" = "تم التحقق عبر الإنترنت في هذه الجلسة";
@@ -855,6 +874,7 @@
 "Open employer page" = "فتح صفحة جهة العمل";
 "Open employer page for {0} at {1}" = "فتح صفحة جهة العمل لوظيفة {0} لدى {1}";
 "Open employer posting" = "فتح إعلان جهة العمل";
+"Open iPhone Settings" = "فتح إعدادات iPhone";
 "Open job: {0} in {1}" = "افتح وظيفة {0} في {1}";
 "Open official application" = "فتح صفحة التقديم الرسمية";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
@@ -868,6 +888,7 @@
 "Open the employer board" = "فتح لوحة وظائف جهة العمل";
 "Open unpaired phone workspace" = "فتح مساحة الهاتف غير المرتبطة";
 "Open your application workspace" = "فتح مساحة عمل طلباتك";
+"Open your saved follow-ups for today." = "افتح المتابعات المحفوظة المستحقة اليوم.";
 "Open {0} at {1} on the employer’s site" = "فتح {0} لدى {1} على موقع جهة العمل";
 "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces." = "فُتحت مساحة العمل المحفوظة على الهاتف. أعد ربطها للوصول إلى خدمتها؛ لم تُنسخ بيانات بين مساحات العمل.";
 "Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider." = "ينقلك فتح رابط جهة عمل أو LinkedIn أو مصدر للرواتب إلى موقع خارجي تحكمه سياسة الخصوصية الخاصة به. ويتولى ذلك المزوّد إدارة أي طلب أو حساب تنشئه هناك.";
@@ -900,6 +921,7 @@
 "Outside current country coverage" = "خارج نطاق البلدان الحالي";
 "Overdue follow-up · " = "متابعة متأخرة · ";
 "Overdue follow-up · {0}" = "متابعة متأخرة · {0}";
+"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date." = "تظهر المتابعات المتأخرة أولًا. فعّل تذكيرات المتابعة في الإعدادات ليصلك إشعار في الموعد المحدد.";
 "PDF CV added" = "أُضيفت السيرة الذاتية بصيغة PDF";
 "PDF CV needed" = "السيرة الذاتية بصيغة PDF مطلوبة";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "تم الاحتفاظ بملف PDF في مسودتك الخاصة. احفظ الملف الشخصي المتصل عندما تكون مستعدًا لمشاركته.";
@@ -1068,6 +1090,7 @@
 "Reload the workspace?" = "هل تريد إعادة تحميل مساحة العمل؟";
 "Reload workspace" = "إعادة تحميل مساحة العمل";
 "Remaining work was stopped. Any earlier provider outcome is preserved." = "تم إيقاف العمل المتبقي. أي نتيجة سابقة من مزوّد الخدمة محفوظة.";
+"Reminders" = "التذكيرات";
 "Remote" = "عن بُعد";
 "Remote evidence" = "إشارة إلى العمل عن بُعد";
 "Remote label · check location limits" = "علامة العمل عن بُعد · تحقق من قيود الموقع";
@@ -1255,6 +1278,7 @@
 "Search a role from your saved profile" = "ابحث عن مسمى وظيفي من ملفك المحفوظ";
 "Search again" = "البحث مجددًا";
 "Search again for current openings." = "ابحث مجددًا عن الوظائف المتاحة حاليًا.";
+"Search alerts are off." = "تنبيهات البحث متوقفة.";
 "Search and save jobs" = "ابحث عن وظائف واحفظها";
 "Search could not finish. Check your connection and try again; previous results are kept." = "تعذر إكمال البحث. تحقق من اتصالك ثم أعد المحاولة؛ احتُفظ بالنتائج السابقة.";
 "Search countries" = "البحث عن بلدان";
@@ -1335,6 +1359,7 @@
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "تحتاج بعض النصوص القديمة إلى إصلاح قبل تضمينها في نسخة احتياطية قابلة للاستخدام. احتفظ بأرشيف استرداد كامل أو أصلح التفاصيل المتأثرة أولًا.";
+"Some reminders could not be scheduled. Reopen the app to retry." = "تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا.";
 "Some sources are unavailable, cached or limited. The details below explain the coverage." = "بعض المصادر غير متاحة أو محفوظة مؤقتًا أو محدودة. توضح التفاصيل أدناه نطاق التغطية.";
 "Source" = "المصدر";
 "Source and freshness" = "المصدر وحداثة المعلومات";
@@ -1368,6 +1393,7 @@
 "Stop this batch" = "إيقاف مجموعة الطلبات هذه";
 "Stop this review" = "إيقاف هذه المراجعة";
 "Stop was requested while preparing to send. Review receipts before approving again." = "طُلب الإيقاف أثناء التحضير للإرسال. راجع إيصالات الإرسال قبل الموافقة مجددًا.";
+"Stop watching" = "إيقاف المراقبة";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك.";
 "Stopped" = "متوقف";
 "Storage problem. {0}" = "مشكلة في التخزين. {0}";
@@ -1445,6 +1471,7 @@
 "The discovery service is unavailable. Your saved opportunities are still on this phone." = "خدمة البحث غير متاحة. لا تزال فرصك المحفوظة على هذا الهاتف.";
 "The discovery service returned an unreadable response. Try again later." = "أعادت خدمة البحث استجابة غير قابلة للقراءة. حاول لاحقًا.";
 "The earlier profile was saved. Your newer edits are still a draft." = "تم حفظ الملف الشخصي السابق. تعديلاتك الأحدث ما تزال مسودة.";
+"The earlier search alert watch was cleared after changing workspaces." = "مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل.";
 "The earlier search file is unreadable and was preserved. It was not replaced by the backup." = "تعذرت قراءة ملف البحث السابق، وقد احتُفظ به ولم تستبدله النسخة الاحتياطية.";
 "The employer directory was incomplete. Your saved boards are unchanged." = "دليل جهات العمل غير مكتمل. لم تتغير اللوحات المحفوظة.";
 "The employer no longer lists this posting. No application was sent." = "لم تعد جهة العمل تعرض هذه الوظيفة. لم يُرسل أي طلب تقديم.";
@@ -1513,10 +1540,13 @@
 "The saved record changed after this draft began. Compare the saved details before keeping your edits. No status change has been applied." = "تغير السجل المحفوظ بعد بدء هذه المسودة. قارن التفاصيل المحفوظة قبل الاحتفاظ بتعديلاتك. لم يُطبَّق أي تغيير على الحالة.";
 "The saved record identity could not be verified. Its file is preserved." = "تعذّر التحقق من هوية السجل المحفوظ. تم الاحتفاظ بملفه.";
 "The saved review remains available. Your unreviewed message and permission changes will be discarded." = "تبقى المراجعة المحفوظة متاحة. ستُتجاهل رسالتك وتغييرات الأذونات التي لم تُراجع بعد.";
+"The saved search alert watch could not be read. It was preserved." = "تعذرت قراءة مراقبة تنبيهات البحث المحفوظة. احتُفظ بها دون تغيير.";
 "The saved search in this backup is unreadable." = "تعذرت قراءة البحث المحفوظ في هذه النسخة الاحتياطية.";
 "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup." = "تعذرت قراءة البحث المحفوظ، وقد احتُفظ به. امسحه باختيار صريح أو استعد ملفه الأصلي قبل تصدير نسخة احتياطية جديدة لمساحة العمل.";
 "The saved workspace changed. Reopen its current details." = "تغيرت مساحة العمل المحفوظة. أعد فتح تفاصيلها الحالية.";
 "The saved workspace could not be read completely. Its encrypted file is preserved." = "تعذّرت قراءة مساحة العمل المحفوظة بالكامل. ملفها المشفر محفوظ دون تغيير.";
+"The search alert watch could not be cleared from this phone. Try again." = "تعذر مسح مراقبة تنبيهات البحث من هذا الهاتف. أعد المحاولة.";
+"The search alert watch could not start. Check your connection and try again." = "تعذر بدء مراقبة تنبيهات البحث. تحقق من الاتصال وأعد المحاولة.";
 "The search could not be completed. Earlier results are kept; check your connection and try again." = "تعذّر إكمال البحث. النتائج السابقة محفوظة؛ تحقق من اتصالك ثم حاول مجددًا.";
 "The search could not be completed. Try again later." = "تعذّر إكمال البحث. حاول مجددًا لاحقًا.";
 "The search response could not be read. Previous results are preserved." = "تعذّرت قراءة استجابة البحث. النتائج السابقة محفوظة.";
@@ -1543,6 +1573,7 @@
 "The service did not confirm the expected profile version. Your phone draft is kept." = "لم تؤكد الخدمة نسخة الملف الشخصي المتوقعة. احتُفظ بمسودة هاتفك.";
 "The service did not confirm this opportunity." = "لم تؤكد الخدمة هذه الفرصة.";
 "The service did not confirm this workspace. Request a new invitation." = "لم تؤكد الخدمة مساحة العمل هذه. اطلب دعوة جديدة.";
+"The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission." = "لم تؤكد الخدمة ما إذا قُبلت موافقتك. أُغلقت المراجعة المعلّقة على هذا الهاتف، ولن يُعاد إرسال هذه الموافقة تلقائيًا. حدّث الطلبات وتحقق من حالتها قبل الموافقة مرة أخرى؛ وحده إيصال من مزوّد الخدمة يؤكد إرسال الطلب.";
 "The service did not confirm your LinkedIn profile change. Your phone draft is kept; refresh before applying." = "لم تؤكد الخدمة تغيير رابط LinkedIn. احتُفظ بمسودة هاتفك؛ حدّث الحالة قبل التقديم.";
 "The service did not return a valid private session." = "لم تُرجع الخدمة جلسة خاصة صالحة.";
 "The service did not return the saved opportunity identity." = "لم تُرجع الخدمة معرّف الفرصة المحفوظة.";
@@ -1571,6 +1602,7 @@
 "The service returned incomplete CV metadata. Your current file choice is preserved." = "أعادت الخدمة بيانات وصفية غير مكتملة للسيرة الذاتية. احتُفظ بالملف الذي اخترته.";
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم.";
+"The watched boards could not be checked completely. No alert was sent." = "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه.";
 "The workspace changed during its read." = "تغيّرت مساحة العمل أثناء قراءتها.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "تغيرت مساحة العمل أثناء اختيار ملف PDF. اختره مجددًا من الملف الشخصي المقصود.";
 "The workspace changed while choosing a backup. Choose the file again from the destination workspace." = "تغيرت مساحة العمل أثناء اختيار نسخة احتياطية. اختر الملف مجددًا من مساحة العمل التي ستستقبله.";
@@ -1815,8 +1847,13 @@
 "View employer / existing application" = "عرض جهة العمل / الطلب الحالي";
 "View receipts" = "عرض إيصالات الإرسال";
 "View saved versions ({0})" = "عرض النسخ المحفوظة ({0})";
+"View watched search" = "عرض البحث الذي تراقبه";
 "Waiting for provider" = "بانتظار مزوّد الخدمة";
 "Waiting to retry" = "بانتظار إعادة المحاولة";
+"Watch these results instead" = "راقب هذه النتائج بدلاً منها";
+"Watching a previous search" = "تتم مراقبة بحث سابق";
+"Watching this search" = "تتم مراقبة هذا البحث";
+"Watching this search. Earlier matches will not trigger an alert." = "تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً.";
 "Website" = "الموقع الإلكتروني";
 "Website or portfolio" = "الموقع الإلكتروني أو ملف الأعمال";
 "Website or portfolio (optional)" = "الموقع الإلكتروني أو ملف الأعمال (اختياري)";
@@ -1833,6 +1870,7 @@
 "You can close this form and keep an unfinished draft on this phone, even if some fields are blank." = "يمكنك إغلاق هذا النموذج والاحتفاظ بمسودة غير مكتملة على هذا الهاتف، حتى لو كانت بعض الحقول فارغة.";
 "You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending." = "يمكنك استكشاف الوظائف وحفظها، ثم التقديم مباشرةً على موقع كل جهة عمل. تحتاج الخدمة المخصصة إلى تكامل مفعّل ومصرّح به مع جهة العمل، وإلى موافقتك على التفاصيل التي راجعتها. إعداد المراجعة لا يفعّل الإرسال التلقائي.";
 "You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search." = "يمكنك تعديل حقول الملف الشخصي أو مسحها، وإزالة الوظائف المحفوظة، وإعادة ضبط حالات المتابعة الفردية داخل التطبيق. وقد تبقى تفاصيل الوظائف المحفوظة أو التي تتبعها محليًا بعد اختفاء الوظيفة من نتائج البحث.";
+"You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings." = "يمكنك ترك تاريخ التقديم فارغًا. يبقى موعد المتابعة في اليوم الذي اخترته حتى عند السفر. تجد المواعيد في المحفوظات ويمكنك تفعيل التذكيرات من الإعدادات.";
 "You can leave this screen. Receipts are saved by the service." = "يمكنك مغادرة هذه الشاشة. تحفظ الخدمة إيصالات الإرسال.";
 "You can search without an account. Add your own profile when you’re ready to prepare applications." = "يمكنك البحث دون حساب. أضف ملفك الشخصي عندما تكون مستعدًا لإعداد طلبات التقديم.";
 "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying." = "عدد سنوات الخبرة ذات الصلة الذي أدخلته أقل من المطلوب ({0} سنوات فأكثر). راجع شروط الأهلية قبل التقديم.";
@@ -1939,6 +1977,8 @@
 "{0} invalid listings were excluded." = "تم استبعاد إعلانات غير صالحة، وعددها {0}.";
 "{0} listing checks failed; results may be incomplete." = "تعذر التحقق من إعلانات عددها {0}؛ قد تكون النتائج غير مكتملة.";
 "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept." = "يجب أن يكون {0} في سطر واحد وألا يتجاوز 500 حرف. مسودتك غير المكتملة محفوظة.";
+"{0} new matches found in the latest complete check." = "عُثر على {0} وظائف مطابقة جديدة في آخر فحص مكتمل.";
+"{0} new roles match your watched search. Open Search to review." = "هناك {0} وظائف جديدة تطابق البحث الذي تراقبه. افتح البحث لمراجعتها.";
 "{0} of 2 selected" = "الفرص المحددة: {0} من ٢";
 "{0} of 2,000 characters" = "{0} من 2,000 حرف";
 "{0} of 3 application essentials ready" = "{0} من 3 متطلبات أساسية للتقديم جاهزة";

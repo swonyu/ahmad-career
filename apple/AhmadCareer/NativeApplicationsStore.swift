@@ -52,6 +52,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var attempts: [[String: ApplicationValue]] = []
     @Published private var hasFreshApplicationHistory = false
     @Published private(set) var plan: [String: ApplicationValue]?
+    @Published private(set) var approvalResultUnconfirmed = false
     @Published private(set) var activePlanIDs: [String] = []
     @Published private(set) var recoverablePlans: [[String: ApplicationValue]] = []
     @Published private(set) var connected = false
@@ -161,8 +162,17 @@ final class NativeApplicationsStore: ObservableObject {
         recordVersions(for: job).contains { !$0.archived && $0.appliedElsewhere }
     }
     func followUpDay(for job: [String: ApplicationValue]) -> String? {
-        recordVersions(for: job).filter { !$0.archived && $0.stage != .closed && !$0.followUpOn.isEmpty }
-            .map(\.followUpOn).sorted().first
+        recordVersions(for: job).compactMap(\.activeFollowUp).min()
+    }
+    var activeFollowUpDays: [String] {
+        // Saved shows one row per job and workspace, with the earliest active follow-up in a conflict.
+        var earliest: [PhoneRecordScope: [String: String]] = [:]
+        for record in state.applicationRecords where record.scope.isLocal || record.scope == state.recordScope {
+            guard let day = record.activeFollowUp else { continue }
+            let previous = earliest[record.scope]?[record.identity] ?? day
+            earliest[record.scope, default: [:]][record.identity] = min(previous, day)
+        }
+        return Set(earliest.values.flatMap { $0.values }).sorted()
     }
     var savedOpportunities: [[String: ApplicationValue]] {
         var values = jobs
@@ -737,6 +747,7 @@ final class NativeApplicationsStore: ObservableObject {
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
         operationTicket = nil; busy = false
+        approvalResultUnconfirmed = false
         continuationTicket = nil; advancingApprovedApplication = false; nextContinuationTime = 0
         validatedAcknowledgements = []; pendingRecovery = nil; pendingRecoveryOrigin = nil; journalIntegrityFailed = false
         pendingRecoveryClient?.invalidate(); pendingRecoveryClient = nil
@@ -752,8 +763,11 @@ final class NativeApplicationsStore: ObservableObject {
             acceptRecoveryFailure(recovery); message = recovery.localizedDescription; return
         }
         if (error as? MobileApplicationError)?.statusCode == 401 {
+            let uncertainApproval = approvalResultUnconfirmed
             let retired = detachLocally()
             retired?.invalidate()
+            // An expired session cannot establish the result of a prior approval.
+            approvalResultUnconfirmed = uncertainApproval
             message = error.localizedDescription
         } else if !(error is CancellationError) {
             if (error as? MobileApplicationError)?.code == "account_deleting" {
@@ -1274,17 +1288,26 @@ final class NativeApplicationsStore: ObservableObject {
             if ApplicationReviewPolicy.includesLinkedIn(plan) { body["reviewSchema"] = .number(3) }
             let result = try await client.response("submit", method: "POST", body: body)
             guard generation == sessionGeneration else { return false }
+            guard result["ok"] == .bool(true) else { throw ApplicationReadWire.invalid() }
             try acceptMutationView(result); validated(result)
+            approvalResultUnconfirmed = false
             self.plan = nil
             message = "Your approved applications are processing. Confirmed receipts will appear here."
         } catch {
             guard generation == sessionGeneration else { return false }
             self.plan = nil
             acceptError(error, generation: generation)
+            approvalResultUnconfirmed = generation == sessionGeneration
             if connected { message = "Checking the result before any further submission. " + error.localizedDescription }
+            finishOperation(operation); await refresh()
+            return false
         }
         finishOperation(operation); await refresh()
         return true
+    }
+    func acknowledgeUnconfirmedApproval() {
+        plan = nil
+        approvalResultUnconfirmed = false
     }
     func stop() async {
         let ids = activePlanIDs

@@ -14,7 +14,7 @@ common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/m
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/Checks/SyntheticPDF.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
-  "$task_root/Checks/MobileLifecycleCheck.swift" -o "$check_dir/lifecycle-check"
+  "$task_root/AhmadCareer/FollowUpReminders.swift" "$task_root/Checks/MobileLifecycleCheck.swift" -o "$check_dir/lifecycle-check"
 "$check_dir/lifecycle-check" "$task_root/../android/app/src/androidTest/assets/phone-workspace-v1.json"
 # Saved receipt history must survive restart without becoming live dispatch authority.
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
@@ -55,6 +55,8 @@ bash "$task_root/Checks/check-native-recovery.sh"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
 # Execute the view's actual retry clock and all three retry modifiers on the host.
 python3 "$task_root/Checks/check-discovery-cooldown.py"
+# Exercise the editor's actual PDF completion and background checkpoint hooks.
+python3 "$task_root/Checks/check-profile-pdf-checkpoint.py"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/CareerFeed.swift" \
   "$task_root/AhmadCareer/NativeCareerStore.swift" "$task_root/Checks/NativeStoreCheck.swift" -o "$check_dir/legacy-store-check"
 "$check_dir/legacy-store-check" "$task_root/AhmadCareer/CareerResearch.json"

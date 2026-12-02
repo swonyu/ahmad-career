@@ -203,9 +203,11 @@ struct NativeApplicationsScreen: View {
                 if model.connected && model.mode != "test" && model.liveSubmissionEnabled != true {
                     submissionAvailability
                 }
-                if dynamicTypeSize.isAccessibilitySize {
-                    VStack(spacing: 10) { metrics }
-                } else { HStack(spacing: 10) { metrics } }
+                if !model.jobs.isEmpty || !model.attempts.isEmpty {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(spacing: 10) { metrics }
+                    } else { HStack(spacing: 10) { metrics } }
+                }
                 if let savedAt = model.applicationHistorySavedAt, let date = ApplicationReviewPolicy.date(savedAt) {
                     Text(l10n.format("Saved history from {0}. Connect and refresh to check the latest status.", [l10n.date(date, includeTime: true)]))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -242,7 +244,7 @@ struct NativeApplicationsScreen: View {
                                 }
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.caption)
+                            Image(systemName: "chevron.forward").font(.caption)
                         }.padding(16).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain).disabled(model.busy)
                         .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), String(describing: review.items.count)]))
@@ -292,8 +294,9 @@ struct NativeApplicationsScreen: View {
                                     if model.busy { ProgressView().tint(ApplyDesign.actionText) }
                                     Image(systemName: "paperplane.fill")
                                     Text(l10n(reviewActionTitle)).font(.subheadline.weight(.semibold))
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 4)
-                                    Image(systemName: "arrow.right")
+                                    Image(systemName: "arrow.forward")
                                 }
                             }
                         }.padding(16).frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -304,11 +307,12 @@ struct NativeApplicationsScreen: View {
                     .accessibilityLabel(l10n(reviewActionTitle))
                     .disabled(model.busy || model.connected && model.selected.isEmpty)
                     .opacity(model.busy || model.connected && model.selected.isEmpty ? 0.65 : 1)
-                    if !dynamicTypeSize.isAccessibilitySize {
+                    if model.connected && !dynamicTypeSize.isAccessibilitySize {
                         Text(l10n("Confirmed submissions include a provider receipt."))
-                            .font(.caption2).foregroundStyle(NativeDesign.muted).multilineTextAlignment(.center)
+                            .font(.caption).foregroundStyle(NativeDesign.muted).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).background(.regularMaterial)
+                }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).background(ApplyDesign.canvas)
             }
         }
         .sheet(isPresented: $profileSheet) { NativeApplicationProfileEditor(model: model) }
@@ -340,11 +344,6 @@ struct NativeApplicationsScreen: View {
             Text(l10n("Applications"))
                 .font(.system(.title, design: .default, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
-            if !dynamicTypeSize.isAccessibilitySize {
-                Text(l10n("Prepare your details, choose a role and review your application options."))
-                    .font(.subheadline).foregroundStyle(.secondary).lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var manualApplicationGuide: some View {
@@ -377,7 +376,7 @@ struct NativeApplicationsScreen: View {
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.forward").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }.contentShape(Rectangle())
           }.buttonStyle(.plain).disabled(model.busy).accessibilityIdentifier("applications.profile")
           Text(l10n(!model.connected ? "Phone only · no online check" : model.hasFreshWorkspace ? "Online checked this session" : "Connected · online check pending"))
@@ -522,9 +521,9 @@ struct NativeApplicationsScreen: View {
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
             Text(l10n("Live automatic submissions are currently disabled on the hosted preview. A custom application service requires an activated, authorized employer integration and your approval of the reviewed details."))
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
-            if dynamicTypeSize.isAccessibilitySize {
+            if model.connected && dynamicTypeSize.isAccessibilitySize {
                 Text(l10n("Confirmed submissions include a provider receipt."))
-                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !model.connected {
                 Text(l10n("Your phone workspace remains available while it is disconnected."))
@@ -621,6 +620,11 @@ struct NativeApplicationProfileEditor: View {
     // The store acknowledges this editor's new revision before refreshing the workspace.
     private var conflicts: Bool { !saving && model.hasConflict(for: context) }
     private var occupied: Bool { saving || model.busy || readingPDF }
+    private func checkpointBackgroundDraftIfReady() {
+        guard scenePhase != .active, changed, !occupied, !closingIntentionally else { return }
+        if model.keepProfileDraft(draft, context: context) { checkpointed = true }
+        else { issue = model.message }
+    }
     var body: some View {
         NavigationStack {
             NativeForm {
@@ -812,7 +816,11 @@ struct NativeApplicationProfileEditor: View {
                     Task {
                         readingPDF = true
                         let scoped = url.startAccessingSecurityScopedResource()
-                        defer { if scoped { url.stopAccessingSecurityScopedResource() }; readingPDF = false }
+                        defer {
+                            if scoped { url.stopAccessingSecurityScopedResource() }
+                            readingPDF = false
+                            checkpointBackgroundDraftIfReady()
+                        }
                         do {
                             let bytes = try await Task.detached(priority: .userInitiated) { try MobileApplicationPolicy.readResume(at: url) }.value
                             try draft.selectResume(bytes, filename: url.lastPathComponent); issue = nil
@@ -864,10 +872,7 @@ struct NativeApplicationProfileEditor: View {
             }
         }
         .onChange(of: scenePhase) { phase in
-            if phase != .active && changed && !occupied {
-                if model.keepProfileDraft(draft, context: context) { checkpointed = true }
-                else { issue = model.message }
-            }
+            if phase != .active { checkpointBackgroundDraftIfReady() }
         }
         .onChange(of: focusedField) { field in
             if emailFieldFocused, field != "email", ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
@@ -1512,6 +1517,25 @@ private struct NativeApplicationReview: View {
     var body: some View {
         NavigationStack {
             NativeList {
+                if model.approvalResultUnconfirmed {
+                    Section {
+                        Label(l10n("Outcome uncertain"), systemImage: "exclamationmark.triangle.fill")
+                            .font(.title2.weight(.bold)).foregroundStyle(NativeDesign.danger)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(l10n("The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."))
+                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        if let message = model.message {
+                            Text(l10n.message(message)).font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Button(l10n("Refresh applications")) { Task { await model.refresh() } }
+                            .accessibilityIdentifier("application.review.uncertain.refresh")
+                        Button(l10n("I understand — return to Apply")) {
+                            model.acknowledgeUnconfirmedApproval()
+                            dismiss()
+                        }.accessibilityIdentifier("application.review.uncertain.acknowledge")
+                    }.accessibilityIdentifier("application.review.uncertain")
+                } else {
                 Section {
                     Text(l10n("Review application details")).font(.largeTitle.weight(.bold))
                     Text(l10n("Review the exact details below. Only eligible applications in this review will be sent."))
@@ -1536,6 +1560,13 @@ private struct NativeApplicationReview: View {
                         } else {
                             Label(l10n.message(item["reason"]?.string ?? "Complete this application on the employer's website."), systemImage: "exclamationmark.circle")
                                 .font(.subheadline).foregroundStyle(.orange)
+                            if let raw = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
+                                Link(destination: url) {
+                                    Label(l10n("Apply on the employer’s website"), systemImage: "arrow.up.right")
+                                        .font(.subheadline.weight(.semibold))
+                                        .frame(minHeight: 44)
+                                }.accessibilityIdentifier("application.review.employerLink." + jobID)
+                            }
                         }
                         let summary = item["payloadSummary"]?.object ?? [:]
                         ForEach(summary.keys.sorted(), id: \.self) { key in
@@ -1637,10 +1668,19 @@ private struct NativeApplicationReview: View {
                         }.disabled(model.busy)
                     }
                 }
-            }.accessibilityIdentifier("application.review.content").disabled(model.busy).navigationTitle(l10n("Review applications")).navigationBarTitleDisplayMode(.inline)
+                }
+            }.accessibilityIdentifier("application.review.content").disabled(model.busy)
+                .navigationTitle(l10n(model.approvalResultUnconfirmed ? "Outcome uncertain" : "Review applications"))
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("Back")) { if changed { discardChoices = true } else { dismiss() } }.disabled(model.busy)
+                        Button(l10n(model.approvalResultUnconfirmed ? "I understand — return to Apply" : "Back")) {
+                            if model.approvalResultUnconfirmed {
+                                model.acknowledgeUnconfirmedApproval()
+                                dismiss()
+                            } else if changed { discardChoices = true }
+                            else { dismiss() }
+                        }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Refresh")) {
@@ -1657,10 +1697,16 @@ private struct NativeApplicationReview: View {
                 }
                 Button(l10n("Keep editing")) { discardChoices = false }
             } message: { Text(l10n("The saved review remains available. Your unreviewed message and permission changes will be discarded.")) }
-        }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
+        }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed || model.approvalResultUnconfirmed)
             .onChange(of: model.plan?["digest"]?.string) { _ in approved = false }
             .onChange(of: model.plan?["approvedAt"]?.string) { _ in approved = false; changed = false }
-            .onChange(of: model.plan?["id"]?.string) { id in if id == nil { dismiss() } }
+            .onChange(of: model.plan?["id"]?.string) { id in if id == nil && !model.approvalResultUnconfirmed { dismiss() } }
+            .onChange(of: model.approvalResultUnconfirmed) { uncertain in
+                if uncertain {
+                    UIAccessibility.post(notification: .announcement, argument: l10n("Outcome uncertain") + ". "
+                        + l10n("The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."))
+                }
+            }
             .onAppear {
                 if !model.submissionAvailable {
                     UIAccessibility.post(notification: .announcement, argument: l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))

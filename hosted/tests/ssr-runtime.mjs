@@ -9,6 +9,7 @@ import { build } from "esbuild";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { configureToolEnvironment } from "../scripts/tool-environment.mjs";
 import { assertPublicBundleInputs } from "../scripts/public-bundle-inputs.mjs";
+import { ANDROID_PREVIEW_URL, IPHONE_APP_STORE_URL } from "../app/install-links.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 configureToolEnvironment(root);
@@ -91,6 +92,21 @@ test("actual packaged Worker renders all six complete SSR documents in both lang
     assert.match(html, /<main\b/);
     assert.match(html, /<\/body><\/html>$/);
   }
+});
+test("released iPhone app and Android preview are linked from both localized setup routes and the phone bundle", async () => {
+  for (const language of ["en", "ar"]) for (const route of ["/connect", "/support"]) {
+    const { html } = await fetchPage(route, { "Accept-Language": language });
+    assert(html.includes('href="' + IPHONE_APP_STORE_URL + '"'), language + " " + route + " lacks App Store link");
+    assert(html.includes('href="' + ANDROID_PREVIEW_URL + '"'), language + " " + route + " lacks Android preview link");
+    assert(html.includes(language === "ar" ? "الحصول على تطبيق iPhone" : "Get the iPhone app"));
+    assert(!html.includes("iPhone distribution is still being prepared"));
+    assert(!html.includes("لا يزال توزيع إصدار iPhone قيد الإعداد"));
+  }
+  const clientAsset = Object.keys(manifest.assets).find(url => /^\/_career\/client-[a-f0-9]+\.js$/.test(url));
+  assert(clientAsset, "built phone client asset is missing");
+  const clientBundle = await readFile(path.join(root, "dist/client", clientAsset.slice(1)), "utf8");
+  assert(clientBundle.includes(IPHONE_APP_STORE_URL), "built phone client lacks App Store link");
+  assert(clientBundle.includes(ANDROID_PREVIEW_URL), "built phone client lacks Android preview link");
 });
 test("request-local language preference wins over headers without cross-request state", async () => {
   const responses = await Promise.all(Array.from({ length: 12 }, (_, index) => {
