@@ -361,7 +361,11 @@ private struct NativeSavedScreen: View {
             Section {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
-                if filter == .followUps { Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date.")).font(.footnote).foregroundStyle(.secondary) }
+                if filter == .followUps {
+                    Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if !applications.savedOpportunities.isEmpty {
                 Section {
@@ -395,19 +399,25 @@ private struct NativeSavedScreen: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(row.value["title"]?.string ?? l10n("Opportunity")).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(row.value["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 if let location = row.value["location"]?.string, !location.isEmpty {
                                     Text(spokenListingLocation(location, l10n)).font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Label(l10n(row.value["recordOnly"]?.bool == true ? "Your application record" : row.value["localOnly"]?.bool == true ? "Saved on this phone" : "Saved with application service"), systemImage: "bookmark")
                                     .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 if applications.recordVersions(for: row.value).filter({ !$0.archived }).count > 1 {
                                     Label(l10n("Compare your private records"), systemImage: "doc.on.doc").font(.caption)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 } else if let record = applications.currentRecord(for: row.value) {
                                     Text(l10n.format("You marked: {0}", [l10n(record.stage.title)])).font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 if let day = applications.followUpDay(for: row.value) {
                                     Text(l10n.format(day < PhoneRecordDay.string(Date()) ? "Overdue follow-up · {0}" : day == PhoneRecordDay.string(Date()) ? "Follow up today · {0}" : "Follow up · {0}", [l10n.civilDate(day)]))
                                         .font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }.padding(.vertical, 5)
                         }
@@ -757,7 +767,10 @@ private struct NativeModernRecordSummary: View {
             Text(l10n.format("You marked: {0}", [l10n(record.stage.title)])).font(.headline).accessibilityIdentifier("record.stageSummary")
             if record.appliedElsewhere { Label(l10n("You reported an application"), systemImage: "person.crop.circle.badge.checkmark").font(.subheadline) }
             if !record.appliedOn.isEmpty { Text(l10n.format("Application date · {0}", [l10n.civilDate(record.appliedOn)])).font(.subheadline) }
-            if !record.followUpOn.isEmpty { Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(record.followUpOn)])).font(.subheadline) }
+            if !record.followUpOn.isEmpty {
+                Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(record.followUpOn)]))
+                    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
             if !record.note.isEmpty { Text(record.note).font(.subheadline).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             NativeApplicationDetails(resumeName: record.manualResumeName, profileRevision: nil, contextID: "record." + record.id, manual: true)
             Text(l10n("On this phone")).font(.caption).foregroundStyle(.secondary)
