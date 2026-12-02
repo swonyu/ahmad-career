@@ -61,6 +61,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var mode = "local"
     @Published private(set) var liveSubmissionEnabled: Bool?
     @Published private(set) var linkedInProfileSupported: Bool?
+    @Published private(set) var linkedInProfileSuggestion: LinkedInProfileSuggestion?
     @Published private(set) var requiresClientContinuation = false
     @Published private(set) var advancingApprovedApplication = false
     @Published var selected = Set<String>()
@@ -69,6 +70,8 @@ final class NativeApplicationsStore: ObservableObject {
     private var client: (any MobileApplicationServing)?
     private var storageReadable = true
     private var sessionGeneration = UUID()
+    private var linkedInSuggestionSession: UUID?
+    private var linkedInSuggestionScope: PhoneRecordScope?
     private var contentGeneration = UUID()
     private var workspaceMutation = UUID()
     private var refreshTicket: UUID?
@@ -140,6 +143,13 @@ final class NativeApplicationsStore: ObservableObject {
         state.recoveredOpportunityDrafts.filter { $0.scope == state.recordScope }.map(\.draft)
     }
     var profileReadiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    func currentLinkedInSuggestion(for context: ApplicationProfileEditContext) -> LinkedInProfileSuggestion? {
+        guard connected, hasFreshWorkspace, MobileApplicationPolicy.isHostedService(state.serviceAddress),
+              !hasConflict(for: context),
+              context.matches(state), linkedInSuggestionSession == sessionGeneration,
+              linkedInSuggestionScope == state.recordScope else { return nil }
+        return linkedInProfileSuggestion
+    }
     private func recordScope(for job: [String: ApplicationValue]) -> PhoneRecordScope {
         if let id = job["id"]?.string, id.hasPrefix("record-"),
            let record = state.applicationRecords.first(where: { "record-" + $0.id == id }) { return record.scope }
@@ -743,6 +753,7 @@ final class NativeApplicationsStore: ObservableObject {
         requiresClientContinuation = false
         liveSubmissionEnabled = nil
         linkedInProfileSupported = nil
+        linkedInProfileSuggestion = nil; linkedInSuggestionSession = nil; linkedInSuggestionScope = nil
     }
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
@@ -914,6 +925,9 @@ final class NativeApplicationsStore: ObservableObject {
             requiresClientContinuation = snapshot.requiresClientContinuation
             liveSubmissionEnabled = snapshot.liveSubmissionEnabled
             linkedInProfileSupported = snapshot.linkedInProfileSupported
+            linkedInProfileSuggestion = snapshot.linkedInProfileSuggestion
+            linkedInSuggestionSession = snapshot.linkedInProfileSuggestion == nil ? nil : sessionGeneration
+            linkedInSuggestionScope = snapshot.linkedInProfileSuggestion == nil ? nil : state.recordScope
             mergeJobs()
             if let id = plan?["id"]?.string {
                 if !profileNeedsSync, let current = recoverablePlans.first(where: { $0["id"]?.string == id }),

@@ -5,13 +5,15 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
         if let availability { app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = availability }
         if orphanRecord { app.launchEnvironment["CAREER_UI_ORPHAN_RECORD"] = "1" }
         if connectedBookmark { app.launchEnvironment["CAREER_UI_CONNECTED_BOOKMARK"] = "1" }
+        if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
+        if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -989,6 +991,86 @@ final class CareerFinderUITests: XCTestCase {
                       "A guest can search for a job without connecting an application service")
         tab("Apply", in: app)
         capture("03-application-workspace-empty", app: app)
+    }
+
+    @MainActor
+    func testLinkedInSuggestionFillsOnlySelectedDraftFieldsOffline() {
+        let id = UUID().uuidString
+        var app = launch(id: id, availability: "disabled", linkedInSuggestion: true)
+        let profile = app.buttons["home.applicationProfile"]
+        reveal(profile, in: app); profile.tap()
+        let name = app.textFields["application.firstName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        replace(name, with: "My name", in: app)
+        finishTyping(in: app)
+        let review = app.buttons["profile.linkedinSuggestion.review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        reveal(review, in: app); review.tap()
+        let offeredName = app.switches["profile.linkedinSuggestion.givenName"]
+        let offeredFamily = app.switches["profile.linkedinSuggestion.familyName"]
+        XCTAssertTrue(offeredName.waitForExistence(timeout: 5))
+        XCTAssertTrue(offeredFamily.exists)
+        XCTAssertEqual(offeredName.value as? String, "0", "An existing name is not selected for replacement")
+        XCTAssertEqual(offeredFamily.value as? String, "1", "A blank family name is selected by default")
+        XCTAssertFalse(app.switches["profile.linkedinSuggestion.verifiedEmail"].exists,
+                       "A LinkedIn member without verified email can still review name suggestions")
+        let apply = app.buttons["profile.linkedinSuggestion.apply"]
+        reveal(apply, in: app); apply.tap()
+        XCTAssertEqual(app.textFields["application.firstName"].value as? String, "My name")
+        XCTAssertEqual(app.textFields["application.lastName"].value as? String, "Example")
+        XCTAssertTrue(["", "Email"].contains(app.textFields["application.email"].value as? String ?? ""))
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Save draft on this phone"].waitForExistence(timeout: 5))
+        app.buttons["Save draft on this phone"].tap()
+        app.terminate()
+        app = launch(id: id, availability: "disabled", linkedInSuggestion: true)
+        let reopened = app.buttons["home.applicationProfile"]
+        reveal(reopened, in: app); reopened.tap()
+        XCTAssertEqual(app.textFields["application.firstName"].value as? String, "My name")
+        XCTAssertEqual(app.textFields["application.lastName"].value as? String, "Example")
+    }
+
+    @MainActor
+    func testLinkedInNameOnlySuggestionArabicOffline() {
+        let app = launch(availability: "disabled", languages: "(ar)", linkedInSuggestion: true)
+        let profile = app.buttons["home.applicationProfile"]
+        reveal(profile, in: app); profile.tap()
+        let review = app.buttons["profile.linkedinSuggestion.review"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        XCTAssertEqual(review.label, "مراجعة اقتراحات لينكدإن")
+        reveal(review, in: app); review.tap()
+        XCTAssertEqual(app.switches["profile.linkedinSuggestion.givenName"].value as? String, "1")
+        XCTAssertEqual(app.switches["profile.linkedinSuggestion.familyName"].value as? String, "1")
+        XCTAssertFalse(app.switches["profile.linkedinSuggestion.verifiedEmail"].exists)
+        let apply = app.buttons["profile.linkedinSuggestion.apply"]
+        XCTAssertEqual(apply.label, "إضافة التفاصيل المحددة إلى مسودتي")
+        reveal(apply, in: app); apply.tap()
+        XCTAssertEqual(app.textFields["application.firstName"].value as? String, "LinkedIn name")
+        XCTAssertEqual(app.textFields["application.lastName"].value as? String, "Example")
+    }
+
+    @MainActor
+    func testLinkedInSignInEntryFollowsProviderStatusOffline() {
+        var app = launch(linkedInStatus: "available")
+        var profile = app.buttons["home.applicationProfile"]
+        reveal(profile, in: app); profile.tap()
+        XCTAssertTrue(app.buttons["profile.linkedinSuggestion.signIn"].waitForExistence(timeout: 5))
+        let connect = app.buttons["profile.linkedinSuggestion.connect"]
+        XCTAssertTrue(connect.exists)
+        reveal(connect, in: app); connect.tap()
+        XCTAssertTrue(app.secureTextFields["connection.code"].waitForExistence(timeout: 5),
+                      "The LinkedIn entry hands off to the ordinary one-time phone pairing flow")
+        XCTAssertTrue(app.buttons["connection.signIn"].exists)
+        app.navigationBars.buttons["Done"].tap()
+        app.terminate()
+
+        app = launch(linkedInStatus: "disabled")
+        profile = app.buttons["home.applicationProfile"]
+        reveal(profile, in: app); profile.tap()
+        XCTAssertFalse(app.buttons["profile.linkedinSuggestion.signIn"].exists,
+                       "A disabled hosted provider cannot offer a sign-in action")
+        XCTAssertFalse(app.buttons["profile.linkedinSuggestion.connect"].exists)
+        XCTAssertTrue(app.buttons["profile.linkedinSuggestion.checkAvailability"].exists)
     }
 
     @MainActor

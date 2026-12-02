@@ -211,7 +211,8 @@ enum CareerAppEnvironment {
                 do {
                     return try makeAvailabilityAcceptanceStore(folder: folder, liveEnabled: availability == "disabled" ? false : nil,
                         includeOrphanRecord: ProcessInfo.processInfo.environment["CAREER_UI_ORPHAN_RECORD"] == "1",
-                        includeConnectedBookmark: ProcessInfo.processInfo.environment["CAREER_UI_CONNECTED_BOOKMARK"] == "1")
+                        includeConnectedBookmark: ProcessInfo.processInfo.environment["CAREER_UI_CONNECTED_BOOKMARK"] == "1",
+                        includeLinkedInSuggestion: ProcessInfo.processInfo.environment["CAREER_UI_LINKEDIN_SUGGESTION"] == "1")
                 } catch { preconditionFailure("The isolated availability fixture could not be prepared.") }
             }
             return NativeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true),
@@ -226,8 +227,10 @@ enum CareerAppEnvironment {
     /// Seed a new isolated fixture once. Relaunch must exercise the saved draft,
     /// including the store's normal fail-closed handling of unreadable files.
     static func makeAvailabilityAcceptanceStore(folder: URL, liveEnabled: Bool?, includeOrphanRecord: Bool = false,
-                                                includeConnectedBookmark: Bool = false) throws -> NativeApplicationsStore {
-        let service = AcceptanceApplicationAvailability(liveEnabled: liveEnabled, includeConnectedBookmark: includeConnectedBookmark)
+                                                includeConnectedBookmark: Bool = false,
+                                                includeLinkedInSuggestion: Bool = false) throws -> NativeApplicationsStore {
+        let service = AcceptanceApplicationAvailability(liveEnabled: liveEnabled, includeConnectedBookmark: includeConnectedBookmark,
+                                                        includeLinkedInSuggestion: includeLinkedInSuggestion)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let path = folder.appendingPathComponent("phone-draft.json")
         if !FileManager.default.fileExists(atPath: path.path) {
@@ -285,13 +288,16 @@ private final class AcceptanceCredentials: ApplicationTokenStore {
 /// Offline visibility checks only. No request can leave this DEBUG-only fixture.
 @MainActor
 private final class AcceptanceApplicationAvailability: MobileApplicationServing {
-    let origin = URL(string: "https://career-ui.example")!
+    let origin: URL
     let workspaceID = "offline-availability-workspace"
     var token: String?
     let liveEnabled: Bool?
     let includeConnectedBookmark: Bool
-    init(liveEnabled: Bool?, includeConnectedBookmark: Bool) {
+    let includeLinkedInSuggestion: Bool
+    init(liveEnabled: Bool?, includeConnectedBookmark: Bool, includeLinkedInSuggestion: Bool) {
         self.liveEnabled = liveEnabled; self.includeConnectedBookmark = includeConnectedBookmark
+        self.includeLinkedInSuggestion = includeLinkedInSuggestion
+        origin = URL(string: includeLinkedInSuggestion ? MobileApplicationPolicy.hostedServiceOrigin : "https://career-ui.example")!
     }
     var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
@@ -310,6 +316,12 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
             "profile": .object(profile), "jobs": .array(bookmarks), "attempts": .array([]),
             "recoverablePlans": .array([]), "activePlanIds": .array([]), "mode": .string("local")]
         if let liveEnabled { value["capabilities"] = .object(["liveEnabled": .bool(liveEnabled)]) }
+        if includeLinkedInSuggestion {
+            value["profileSuggestion"] = .object([
+                "source": .string("linkedin"), "givenName": .string("LinkedIn name"),
+                "familyName": .string("Example"), "verifiedEmail": .null
+            ])
+        }
         return value
     }
     func invalidate() {}
