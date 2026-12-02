@@ -455,6 +455,66 @@ test('actual review UI blocks preparation when authenticated usage is unavailabl
   }
 });
 
+test('current-search capacity display keeps two of three supported results while preparation stays gated', () => {
+  const supported = [job(0), job(1)];
+  const manual = { ...job(2), autoApplySupported: false };
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 3, sources: [source], jobs: [...supported, manual], duplicateResults: 0 };
+  const fitting = { jobs: 0, plans: 0, attempts: 0, remainingServiceAttempts: 100 };
+  const states = [
+    { name: 'inactive', liveEnabled: false, usage: fitting, verified: 0, manual: 3, prepare: false, alert: null },
+    { name: 'unknown', liveEnabled: true, usage: undefined, verified: 2, manual: 1, prepare: false, alert: 'unknown' },
+    { name: 'insufficient', liveEnabled: true, usage: { jobs: 199, plans: 0, attempts: 0, remainingServiceAttempts: 1 }, verified: 2, manual: 1, prepare: false, alert: 'insufficient' },
+    { name: 'sufficient', liveEnabled: true, usage: fitting, verified: 2, manual: 1, prepare: true, alert: null },
+  ];
+  const unknownCopy = 'Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.';
+  const insufficientCopy = "The entire eligible set exceeds this workspace's capacity. Narrow the search deliberately; nothing was sent.";
+  const prepareCopy = 'Prepare every eligible result for review';
+  const submitCopy = 'Approve and submit these exact reviews';
+  function shownMetric(html, label) {
+    const token = `<dt>${label}</dt><dd>`;
+    const start = html.indexOf(token);
+    assert.notEqual(start, -1, label);
+    return html.slice(start + token.length, html.indexOf('</dd>', start));
+  }
+  for (const state of states) {
+    const workspace = { ...emptyWorkspace(), accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace',
+      capabilities: { liveEnabled: state.liveEnabled }, confirmedEmail: 'synthetic@example.test', emailUpdateRequired: false,
+      profile: { email: 'synthetic@example.test' }, workspaceUsage: state.usage };
+    const capacity = auto.currentSearchCapacity(supported, workspace);
+    if (state.name === 'unknown') assert.equal(capacity, null);
+    else assert.equal(capacity.enough, state.name !== 'insufficient', state.name);
+    const selection = auto.selectCurrentSearchJobs(frozen, [], workspace);
+    assert.equal(selection.eligible.length, state.verified, state.name);
+    assert.equal(selection.unavailable, state.manual, state.name);
+    assert.equal(selection.dispositions.length, 3, state.name);
+    const capture = { id: 'synthetic-capacity-display', scope: 'synthetic-scope', accountId: 'synthetic-owner',
+      workspaceId: 'synthetic-workspace', frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
+    for (const language of ['en', 'ar']) {
+      const html = renderPanel(capture, language, workspace).replaceAll('&#x27;', "'").replaceAll('&apos;', "'").replaceAll('&#39;', "'");
+      const number = value => i18n.formatNumber(value, language);
+      const label = key => i18n.translate(key, language);
+      assert.equal(shownMetric(html, label('Matched results reported by boards')), number(3));
+      assert.equal(shownMetric(html, label('Unique current results checked')), number(3));
+      assert.equal(shownMetric(html, label('Eligible for automatic review')), number(state.verified), `${state.name} ${language}`);
+      assert.equal(shownMetric(html, label('Need employer-site application')), number(state.manual), `${state.name} ${language}`);
+      assert.equal(html.split(label('Eligible for exact review')).length - 1, state.verified);
+      assert.equal(html.split(label('Employer-site application required')).length - 1, state.manual);
+      for (const posting of frozen.jobs) assert(html.includes(posting.title) && html.includes(posting.url));
+      assert.equal(html.includes(label(prepareCopy)), state.prepare, `${state.name} ${language}`);
+      assert(!html.includes(label(submitCopy)));
+      assert.equal(html.includes(label(unknownCopy)), state.alert === 'unknown');
+      assert.equal(html.includes(label(insufficientCopy)), state.alert === 'insufficient');
+      if (state.alert) assert(html.includes('role="alert"'));
+      if (state.name === 'insufficient') {
+        const slots = `${number(2)} / ${number(1)}`;
+        assert.equal(shownMetric(html, label('New online job slots needed / available')), slots);
+        assert.equal(shownMetric(html, label('Service attempt slots needed / available')), slots);
+      }
+    }
+  }
+});
+
 const hostedValidation = await import(pathToFileURL(path.join(project, 'server/validation.mjs')));
 const hostedProvider = await import(pathToFileURL(path.join(project, 'server/provider.mjs')));
 const websiteRoot = path.resolve(project, '../website/applications');
