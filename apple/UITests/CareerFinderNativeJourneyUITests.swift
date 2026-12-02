@@ -943,7 +943,15 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let contact = try checkpoint(.contactSaved, app: app)
         try require(contact.profileRevision > 0 && contact.resumeName == nil, "Actual contact save does not invent a CV", app: app)
         try search(app, first: true); try openDiscovery(primaryID, app: app)
-        try capture("opening-details", anchor: text(titleA, app: app), app: app)
+        // During the push, SwiftUI can expose both the selected result row and
+        // the new detail title. Observe the single detail title after the row
+        // leaves the accessibility tree before reading its frame for capture.
+        let detailTitle = app.staticTexts.matching(NSPredicate(format: "label == %@", titleA))
+        try wait("The selected result yields to one actual discovery detail title", app: app) {
+            navigationBars(localized("Opportunity", "فرصة"), app: app).count == 1
+                && detailTitle.count == 1 && identifiedButton("discovery.saveOpportunity", app: app).exists
+        }
+        try capture("opening-details", anchor: detailTitle.element, app: app)
         try tap(identifiedButton("discovery.saveOpportunity", app: app), app: app)
         try wait("The real saved state replaces Save with an honest status", app: app) { app.staticTexts.matching(identifier: "discovery.saved").element.exists }
         try require(!identifiedButton("discovery.saveOpportunity", app: app).exists,
