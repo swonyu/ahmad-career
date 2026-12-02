@@ -20,10 +20,20 @@ private final class TestService: MobileApplicationServing {
     var token: String?
     var calls: [Call] = []
     var invalidations = 0
+    var journalMutations = false
+    var expectedWorkspaceID: String?
+    var acknowledgementObserver: ((ApplicationMutationAcknowledgement) throws -> Void)?
+    var mutationIntentObserver: ((ApplicationMutationIntent) throws -> Void)?
+    var mutationFinishedObserver: ((String) -> Void)?
     var handle: (Call) async throws -> [String: ApplicationValue] = { _ in ["ok": .bool(true)] }
     init(_ origin: String = "https://first.example") { self.origin = URL(string: origin)! }
     func request(_ route: String, method: String, body: [String: ApplicationValue]?) async throws -> [String: ApplicationValue] {
         let call = Call(route: route, method: method, body: body); calls.append(call)
+        let journalID = journalMutations && method == "POST" ? UUID().uuidString : nil
+        if let journalID, let workspace = expectedWorkspaceID {
+            try mutationIntentObserver?(ApplicationMutationIntent(journalID: journalID, route: route, workspaceId: workspace))
+        }
+        defer { if let journalID { mutationFinishedObserver?(journalID) } }
         return try await handle(call)
     }
     func invalidate() { invalidations += 1 }
@@ -1519,6 +1529,60 @@ private final class LifecycleSuite {
                 let after = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
                 try check(after == before, "Unavailable approval does not change the persisted draft")
             }
+            scenarios += 1
+        }
+        // A lost submit response leaves a durable intent, closes the review, and never retries the POST.
+        do {
+            let ready = review("lost-approval-response")
+            let workspaceID = "123e4567-e89b-12d3-a456-426614174000"
+            let service = TestService(); service.journalMutations = true
+            var approvalAttempted = false
+            service.handle = { call in
+                if call.route == "submit" {
+                    approvalAttempted = true
+                    throw URLError(.timedOut)
+                }
+                if approvalAttempted { throw URLError(.notConnectedToInternet) }
+                return self.workspace(3, plans: [ready], workspace: workspaceID, liveEnabled: .bool(true))
+            }
+            var state = try initial(); state.workspaceID = workspaceID
+            let (store, folder, tokens) = try fixture(state, service: service)
+            let refreshed = await store.refresh()
+            try check(refreshed && store.resumeReview(ready), "The test provider supplies a current review before its lost approval response")
+            let approved = await store.submitReviewed()
+            try check(!approved, "A lost approval response never reports success")
+            try check(store.approvalResultUnconfirmed && store.plan == nil,
+                      "A lost approval response leaves a visible uncertain outcome and no pending phone review")
+            try check(store.reconciliationRequired, "A lost approval response retains its durable journal hold")
+            let pending = PhoneOperationJournal(folder: folder, origin: service.origin.absoluteString, workspace: workspaceID)
+            let pendingIDs = try pending.pendingIDs()
+            try check(!pendingIDs.isEmpty, "The failed follow-up read preserves the original mutation intent")
+            let repeated = await store.submitReviewed()
+            try check(!repeated && service.calls.filter { $0.route == "submit" }.count == 1,
+                      "Repeated approval cannot send a second POST after a lost response")
+            let reopened = store.resumeReview(ready)
+            let reopenedApproval = await store.submitReviewed()
+            try check(reopened && !reopenedApproval && service.calls.filter { $0.route == "submit" }.count == 1,
+                      "Even reopening the cached plan cannot bypass the unresolved journal")
+            store.acknowledgeUnconfirmedApproval()
+            try check(!store.approvalResultUnconfirmed && store.plan == nil && store.reconciliationRequired,
+                      "Acknowledging the visible warning closes the reopened review without clearing the provider result")
+            let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(restored.reconciliationRequired && restored.plan == nil,
+                      "Relaunch retains the unresolved approval journal without restoring send authority")
+            let scopeService = TestService()
+            scopeService.handle = { call in
+                if call.route == "submit" { throw URLError(.timedOut) }
+                return self.workspace(3, plans: [ready], liveEnabled: .bool(true))
+            }
+            let (scopeStore, _, _) = try fixture(initial(), service: scopeService)
+            let scopeRefreshed = await scopeStore.refresh()
+            try check(scopeRefreshed && scopeStore.resumeReview(ready), "The separate session opens a test review")
+            _ = await scopeStore.submitReviewed()
+            try check(scopeStore.approvalResultUnconfirmed, "The separate session displays its lost-response warning")
+            await scopeStore.disconnect()
+            try check(!scopeStore.approvalResultUnconfirmed && scopeStore.plan == nil,
+                      "Leaving the session clears its transient warning and review")
             scenarios += 1
         }
         // Malformed truthy values must reject the entire snapshot before any draft, evidence, or known capability changes.

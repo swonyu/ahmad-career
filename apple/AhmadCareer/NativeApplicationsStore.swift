@@ -52,6 +52,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var attempts: [[String: ApplicationValue]] = []
     @Published private var hasFreshApplicationHistory = false
     @Published private(set) var plan: [String: ApplicationValue]?
+    @Published private(set) var approvalResultUnconfirmed = false
     @Published private(set) var activePlanIDs: [String] = []
     @Published private(set) var recoverablePlans: [[String: ApplicationValue]] = []
     @Published private(set) var connected = false
@@ -746,6 +747,7 @@ final class NativeApplicationsStore: ObservableObject {
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
         operationTicket = nil; busy = false
+        approvalResultUnconfirmed = false
         continuationTicket = nil; advancingApprovedApplication = false; nextContinuationTime = 0
         validatedAcknowledgements = []; pendingRecovery = nil; pendingRecoveryOrigin = nil; journalIntegrityFailed = false
         pendingRecoveryClient?.invalidate(); pendingRecoveryClient = nil
@@ -1283,17 +1285,26 @@ final class NativeApplicationsStore: ObservableObject {
             if ApplicationReviewPolicy.includesLinkedIn(plan) { body["reviewSchema"] = .number(3) }
             let result = try await client.response("submit", method: "POST", body: body)
             guard generation == sessionGeneration else { return false }
+            guard result["ok"] == .bool(true) else { throw ApplicationReadWire.invalid() }
             try acceptMutationView(result); validated(result)
+            approvalResultUnconfirmed = false
             self.plan = nil
             message = "Your approved applications are processing. Confirmed receipts will appear here."
         } catch {
             guard generation == sessionGeneration else { return false }
             self.plan = nil
             acceptError(error, generation: generation)
+            approvalResultUnconfirmed = generation == sessionGeneration
             if connected { message = "Checking the result before any further submission. " + error.localizedDescription }
+            finishOperation(operation); await refresh()
+            return false
         }
         finishOperation(operation); await refresh()
         return true
+    }
+    func acknowledgeUnconfirmedApproval() {
+        plan = nil
+        approvalResultUnconfirmed = false
     }
     func stop() async {
         let ids = activePlanIDs

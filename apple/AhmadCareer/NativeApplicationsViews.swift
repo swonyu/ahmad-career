@@ -1517,6 +1517,25 @@ private struct NativeApplicationReview: View {
     var body: some View {
         NavigationStack {
             NativeList {
+                if model.approvalResultUnconfirmed {
+                    Section {
+                        Label(l10n("Outcome uncertain"), systemImage: "exclamationmark.triangle.fill")
+                            .font(.title2.weight(.bold)).foregroundStyle(NativeDesign.danger)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(l10n("The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."))
+                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        if let message = model.message {
+                            Text(l10n.message(message)).font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Button(l10n("Refresh applications")) { Task { await model.refresh() } }
+                            .accessibilityIdentifier("application.review.uncertain.refresh")
+                        Button(l10n("I understand — return to Apply")) {
+                            model.acknowledgeUnconfirmedApproval()
+                            dismiss()
+                        }.accessibilityIdentifier("application.review.uncertain.acknowledge")
+                    }.accessibilityIdentifier("application.review.uncertain")
+                } else {
                 Section {
                     Text(l10n("Review application details")).font(.largeTitle.weight(.bold))
                     Text(l10n("Review the exact details below. Only eligible applications in this review will be sent."))
@@ -1649,10 +1668,19 @@ private struct NativeApplicationReview: View {
                         }.disabled(model.busy)
                     }
                 }
-            }.accessibilityIdentifier("application.review.content").disabled(model.busy).navigationTitle(l10n("Review applications")).navigationBarTitleDisplayMode(.inline)
+                }
+            }.accessibilityIdentifier("application.review.content").disabled(model.busy)
+                .navigationTitle(l10n(model.approvalResultUnconfirmed ? "Outcome uncertain" : "Review applications"))
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("Back")) { if changed { discardChoices = true } else { dismiss() } }.disabled(model.busy)
+                        Button(l10n(model.approvalResultUnconfirmed ? "I understand — return to Apply" : "Back")) {
+                            if model.approvalResultUnconfirmed {
+                                model.acknowledgeUnconfirmedApproval()
+                                dismiss()
+                            } else if changed { discardChoices = true }
+                            else { dismiss() }
+                        }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Refresh")) {
@@ -1669,10 +1697,16 @@ private struct NativeApplicationReview: View {
                 }
                 Button(l10n("Keep editing")) { discardChoices = false }
             } message: { Text(l10n("The saved review remains available. Your unreviewed message and permission changes will be discarded.")) }
-        }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
+        }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed || model.approvalResultUnconfirmed)
             .onChange(of: model.plan?["digest"]?.string) { _ in approved = false }
             .onChange(of: model.plan?["approvedAt"]?.string) { _ in approved = false; changed = false }
-            .onChange(of: model.plan?["id"]?.string) { id in if id == nil { dismiss() } }
+            .onChange(of: model.plan?["id"]?.string) { id in if id == nil && !model.approvalResultUnconfirmed { dismiss() } }
+            .onChange(of: model.approvalResultUnconfirmed) { uncertain in
+                if uncertain {
+                    UIAccessibility.post(notification: .announcement, argument: l10n("Outcome uncertain") + ". "
+                        + l10n("The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."))
+                }
+            }
             .onAppear {
                 if !model.submissionAvailable {
                     UIAccessibility.post(notification: .announcement, argument: l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))

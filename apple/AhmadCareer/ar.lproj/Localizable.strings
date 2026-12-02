@@ -643,6 +643,7 @@
 "I approve sending these details and my selected CV to the listed eligible employers." = "أوافق على إرسال هذه التفاصيل والسيرة الذاتية التي اخترتها إلى جهات العمل المؤهلة المدرجة.";
 "I do not agree" = "لا أوافق";
 "I reviewed these details and authorize sending the ready applications to the employers shown above." = "راجعت هذه التفاصيل وأوافق على إرسال الطلبات الجاهزة إلى جهات العمل الموضحة أعلاه.";
+"I understand — return to Apply" = "فهمت — العودة إلى التقديم";
 "If the saved data cannot be opened, you can create a new encrypted workspace. Earlier files and keys stay on this phone; they are not deleted or replaced." = "إذا تعذّر فتح البيانات المحفوظة، يمكنك إنشاء مساحة عمل مشفرة جديدة. تبقى الملفات والمفاتيح السابقة على هذا الهاتف؛ ولا تُحذف أو تُستبدل.";
 "Import a phone workspace backup" = "استيراد نسخة احتياطية لمساحة هاتف";
 "Import into this phone workspace?" = "هل تريد الاستيراد إلى مساحة الهاتف هذه؟";
@@ -1572,6 +1573,7 @@
 "The service did not confirm the expected profile version. Your phone draft is kept." = "لم تؤكد الخدمة نسخة الملف الشخصي المتوقعة. احتُفظ بمسودة هاتفك.";
 "The service did not confirm this opportunity." = "لم تؤكد الخدمة هذه الفرصة.";
 "The service did not confirm this workspace. Request a new invitation." = "لم تؤكد الخدمة مساحة العمل هذه. اطلب دعوة جديدة.";
+"The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission." = "لم تؤكد الخدمة ما إذا قُبلت موافقتك. أُغلقت المراجعة المعلّقة على هذا الهاتف، ولن يُعاد إرسال هذه الموافقة تلقائيًا. حدّث الطلبات وتحقق من حالتها قبل الموافقة مرة أخرى؛ وحده إيصال من مزوّد الخدمة يؤكد إرسال الطلب.";
 "The service did not confirm your LinkedIn profile change. Your phone draft is kept; refresh before applying." = "لم تؤكد الخدمة تغيير رابط LinkedIn. احتُفظ بمسودة هاتفك؛ حدّث الحالة قبل التقديم.";
 "The service did not return a valid private session." = "لم تُرجع الخدمة جلسة خاصة صالحة.";
 "The service did not return the saved opportunity identity." = "لم تُرجع الخدمة معرّف الفرصة المحفوظة.";
