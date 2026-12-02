@@ -35,7 +35,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         case followUpSaved, closeSecondary, closedResult, outage, outageResult, networkDisconnected, networkFailure, restarted, finished
     }
     private var sequence = 0
-    private var documentURLs: [String: URL] = [:]
+    private var filesFolder = ""
     private var followUpDay = ""
     private var controlDirectory: URL!
     private var runnerContainerID = ""
@@ -127,19 +127,11 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             throw ObservationFailure.failed
         }
         fixtureID = id.uuidString; followUpDay = day
-        for name in ["CV-A.pdf", "CV-B.pdf"] {
-            let key = "CAREER_NATIVE_JOURNEY_" + (name == "CV-A.pdf" ? "PDF_A_" : "PDF_B_") + suffix
-            guard let raw = environment[key], let url = URL(string: raw),
-                  let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-                  parts.scheme == "https", parts.host == "127.0.0.1", parts.port != nil,
-                  parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
-                  parts.path.range(of: "^/__native-journey-documents/[a-f0-9]{48}/" + name.replacingOccurrences(of: ".", with: "\\.") + "$",
-                    options: .regularExpression) != nil else { throw ObservationFailure.failed }
-            documentURLs[name] = url
-        }
-        guard documentURLs["CV-A.pdf"]?.deletingLastPathComponent() == documentURLs["CV-B.pdf"]?.deletingLastPathComponent() else {
+        guard let folder = environment["CAREER_NATIVE_JOURNEY_FILES_FOLDER_" + suffix],
+              folder == "Career Finder QA " + String(fixtureID.prefix(8)) else {
             throw ObservationFailure.failed
         }
+        filesFolder = folder
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         runnerContainerID = UUID(uuidString: documents.deletingLastPathComponent().lastPathComponent)?.uuidString ?? "unavailable"
         controlDirectory = documents
@@ -478,274 +470,56 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
                 "OS picker cancellation changes neither the profile nor stored document bytes", app: app)
         }
     }
-    private func saveFromSafari(_ name: String, app: XCUIApplication) throws {
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        // This disposable-device Safari is explicitly English for both product
-        // locales. No app token or bridge capability accompanies a PDF request.
-        safari.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        safari.open(documentURLs[name]!)
-        // The observed compact Safari layout renders this PDF inline. Its
-        // unfocused address shows only the host, so verify the full current URL
-        // through the actual address editor before opening its Share menu.
-        let tips = safari.otherElements.matching(NSPredicate(format: "identifier == %@", "TipView"))
-        let tipClose = tips.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark.circle.fill", "Close"))
-        let lateTipTitle = "View Bookmarks, Share Menu, and Open Tabs"
-        var lateTipAlreadyTouched = false
-        // This distinct Safari first-use sheet can arrive before or after the
-        // address editor closes. Scope Continue to the observed sheet because
-        // Safari can expose other Continue controls at the same time.
-        let searchFirstUse = safari.scrollViews.matching(NSPredicate(
-            format: "identifier == %@", "UniversalSearchFirstTimeExperienceView"))
-        let searchFirstUseContinue = searchFirstUse.buttons.matching(NSPredicate(format: "label == %@", "Continue"))
-        var dismissedSearchFirstUse = false
-        func dismissSearchFirstUseIfVisible() -> Bool {
-            guard !dismissedSearchFirstUse, searchFirstUse.count == 1, searchFirstUseContinue.count == 1 else { return false }
-            let control = searchFirstUseContinue.element
-            guard whole(control, app: safari, chrome: true) else { return false }
-            control.tap()
-            dismissedSearchFirstUse = true
-            return true
-        }
-        let compactAddress = safari.textFields.matching(NSPredicate(format: "identifier == %@ AND label == %@", "TabBarItemTitle", "Address"))
-        let startPages = safari.collectionViews.matching(NSPredicate(format: "identifier == %@", "StartPageCollectionView"))
-        let onboardingCards = startPages.cells.matching(NSPredicate(format: "identifier == %@",
-            "onboardingItemIdentifierContent-CustomizeStartPage"))
-        let onboardingClose = onboardingCards.buttons.matching(NSPredicate(format: "label == %@", "close"))
-        enum FirstUse { case onboarding, tip, address }
-        var firstUse: FirstUse?
-        func touchIfStillLive(_ controls: XCUIElementQuery) -> Bool {
-            let deadline = ProcessInfo.processInfo.systemUptime + 20
-            guard controls.count == 1 && ProcessInfo.processInfo.systemUptime <= deadline else { return false }
-            let control = controls.element
-            guard whole(control, app: safari, chrome: true),
-                  ProcessInfo.processInfo.systemUptime <= deadline else { return false }
-            control.tap()
-            return true
-        }
-        try waitForOS("Safari exposes its observed first-use control or compact address", app: safari) {
-            if startPages.count == 1 && onboardingCards.count == 1 && onboardingClose.count == 1
-                && whole(onboardingClose.element, app: safari, chrome: true) {
-                firstUse = .onboarding; return true
-            }
-            if tips.count == 1 && tipClose.count == 1 && whole(tipClose.element, app: safari, chrome: true) {
-                firstUse = .tip; return true
-            }
-            if tips.count == 0 && compactAddress.count == 1 && whole(compactAddress.element, app: safari, chrome: true) {
-                firstUse = .address; return true
-            }
-            return false
-        }
-        if firstUse == .onboarding {
-            // Safari can replace this card with its separate TipView while an
-            // AX query is in flight. A disappeared card receives no touch.
-            _ = touchIfStillLive(onboardingClose)
-            try waitForOS("Safari exposes its observed tip or compact address after onboarding", app: safari) {
-                if tips.count == 1 && tipClose.count == 1 && whole(tipClose.element, app: safari, chrome: true) {
-                    firstUse = .tip; return true
-                }
-                if tips.count == 0 && compactAddress.count == 1 && whole(compactAddress.element, app: safari, chrome: true) {
-                    firstUse = .address; return true
-                }
-                return false
-            }
-        }
-        if firstUse == .tip {
-            let sameLateTip = tips.staticTexts.matching(NSPredicate(format: "label == %@", lateTipTitle)).count == 1
-            if touchIfStillLive(tipClose) && sameLateTip { lateTipAlreadyTouched = true }
-        }
-        _ = dismissSearchFirstUseIfVisible()
-        try osChromeTap(compactAddress.element, app: safari)
-        let address = safari.textFields.matching(NSPredicate(format: "identifier == %@ AND label == %@", "URL", "Address"))
-        let requestedURL = documentURLs[name]!.absoluteString
-        var addressDeadline = ProcessInfo.processInfo.systemUptime + 20
-        var exactAddress = false
-        while ProcessInfo.processInfo.systemUptime < addressDeadline {
-            if dismissSearchFirstUseIfVisible() {
-                addressDeadline = ProcessInfo.processInfo.systemUptime + 20
-                continue
-            }
-            let matched = address.count == 1 && address.element.value as? String == requestedURL
-                && whole(address.element, app: safari, chrome: true)
-            let finished = ProcessInfo.processInfo.systemUptime
-            if matched && finished <= addressDeadline { exactAddress = true; break }
-            let remaining = addressDeadline - finished
-            if remaining > 0 { RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, remaining))) }
-        }
-        try require(exactAddress, "Safari's current full address exactly identifies the requested PDF", app: safari)
-        try require(address.count == 1 && address.element.value as? String == requestedURL,
-            "The full PDF URL is unchanged before closing its address editor", app: safari)
-        _ = dismissSearchFirstUseIfVisible()
-        try osChromeTap(identifiedButton("CancelBarItemButton", app: safari), app: safari)
-        // Cold Safari can keep Start Page in front of a loaded PDF. Sharing
-        // there exports a link, so wait for the actual document surface.
-        var presentationDeadline = ProcessInfo.processInfo.systemUptime + 20
-        var pdfForeground = false
-        while ProcessInfo.processInfo.systemUptime < presentationDeadline {
-            if dismissSearchFirstUseIfVisible() {
-                presentationDeadline = ProcessInfo.processInfo.systemUptime + 20
-                continue
-            }
-            if let snapshot = try? safari.snapshot() {
-                let observedAt = ProcessInfo.processInfo.systemUptime
-                if observedAt > presentationDeadline { break }
-                var startPages = 0, documentTexts = 0
-                var pending: [(any XCUIElementSnapshot, Bool)] = [(snapshot, false)]
-                while let (element, inWebView) = pending.popLast() {
-                    let webView = inWebView || element.elementType == .webView
-                    if element.elementType == .collectionView && element.identifier == "StartPageCollectionView" {
-                        startPages += 1
-                    }
-                    if webView && element.elementType == .staticText
-                        && element.label == "Synthetic integration fixture only"
-                        && finite(element.frame) && snapshot.frame.contains(element.frame) {
-                        documentTexts += 1
-                    }
-                    pending.append(contentsOf: element.children.map { ($0, webView) })
-                }
-                if startPages == 0 && documentTexts == 1
-                    && ProcessInfo.processInfo.systemUptime <= presentationDeadline {
-                    pdfForeground = true; break
-                }
-            }
-            let remaining = presentationDeadline - ProcessInfo.processInfo.systemUptime
-            if remaining > 0 { RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, remaining))) }
-        }
-        try require(pdfForeground, "Safari presents the one requested PDF above Start Page within twenty seconds", app: safari)
-        let moreButtons = safari.buttons.matching(NSPredicate(format: "identifier == %@", "MoreMenuButton"))
-        let popovers = safari.descendants(matching: .popover)
-        let lateTips = popovers.otherElements.matching(NSPredicate(format: "identifier == %@", "TipView"))
-        let lateTitles = lateTips.staticTexts.matching(NSPredicate(format: "label == %@", lateTipTitle))
-        let lateCloses = popovers.buttons.matching(NSPredicate(
-            format: "identifier == %@ AND label == %@", "xmark.circle.fill", "Close"))
-        func exactLateTip() -> Bool {
-            !lateTipAlreadyTouched && popovers.count == 1 && lateTips.count == 1
-                && lateTitles.count == 1 && lateCloses.count == 1
-                && whole(lateCloses.element, app: safari, chrome: true)
-        }
-        func closeExactLateTipIfVisible() -> Bool {
-            guard exactLateTip() else { return false }
-            lateCloses.element.tap()
-            lateTipAlreadyTouched = true
-            return true
-        }
-        try waitForOS("The unique Safari More control is wholly visible and hittable", app: safari) {
-            if moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true) { return true }
-            _ = closeExactLateTipIfVisible()
-            return false
-        }
-        func physicalMoreFrames() -> (CGRect, CGRect)? {
-            guard moreButtons.count == 1 else { return nil }
-            let frame = safari.frame, button = moreButtons.element, buttonFrame = button.frame
-            guard finite(frame) && finite(buttonFrame) && frame.contains(buttonFrame) && button.isHittable else { return nil }
-            return (frame, buttonFrame)
-        }
-        var moreFrames = physicalMoreFrames()
-        if moreFrames == nil {
-            // Safari can introduce this specific first-use tip after More was
-            // hittable. The tip covers More; only its own live Close may be touched.
-            try waitForOS("The observed Safari Share-menu tip has one live Close", app: safari) { exactLateTip() }
-            try require(exactLateTip(), "Only the same exact Safari tip may be closed once", app: safari)
-            try require(closeExactLateTipIfVisible(), "Only the same exact Safari tip may be closed once", app: safari)
-            try waitForOS("The unique Safari More control is wholly visible and hittable", app: safari) {
-                moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true)
-            }
-            moreFrames = physicalMoreFrames()
-        }
-        try require(moreFrames != nil,
-            "The exact Safari More button has one fresh, wholly visible physical frame before its single touch", app: safari)
-        let (safariFrame, moreFrame) = moreFrames!
-        safari.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: moreFrame.midX - safariFrame.minX, dy: moreFrame.midY - safariFrame.minY)).tap()
-        let share = safari.otherElements.matching(NSPredicate(format: "identifier == %@", "TabBarMoreMenu"))
-            .buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "ShareButton", "Share"))
-        try osChromeTap(share.element, app: safari)
-        let shareSheets = safari.otherElements.matching(NSPredicate(format: "identifier == %@", "ActivityListView"))
-        let shareName = shareSheets.otherElements.matching(NSPredicate(format: "identifier == %@ AND label == %@",
-            "LP.CaptionBar.TopCaption", String(name.dropLast(4))))
-        let shareMetadata = shareSheets.otherElements.matching(NSPredicate(format: "identifier == %@ AND label == %@",
-            "LP.CaptionBar.BottomCaption", "PDF Document · 609 bytes"))
-        func exactSharedPDF() -> Bool {
-            shareSheets.count == 1 && shareName.count == 1 && shareMetadata.count == 1
-                && whole(shareName.element, app: safari, chrome: true) && whole(shareMetadata.element, app: safari, chrome: true)
-        }
-        try waitForOS("The actual Share sheet names this PDF and its 609-byte size", app: safari) { exactSharedPDF() }
-        let viewMore = shareSheets.cells.matching(NSPredicate(format: "identifier == %@ AND label == %@", "actionGroupCell", "View More"))
-        try osChromeTap(viewMore.element, app: safari)
-        let saveToFiles = shareSheets.cells.matching(NSPredicate(format: "identifier == %@ AND label == %@", "actionGroupCell", "Save to Files"))
-        try waitForOS("The exact named PDF exposes its observed Save to Files action", app: safari) {
-            exactSharedPDF() && saveToFiles.count == 1 && whole(saveToFiles.element, app: safari, chrome: true)
-        }
-        try require(exactSharedPDF() && saveToFiles.count == 1 && whole(saveToFiles.element, app: safari, chrome: true),
-            "The same PDF and unique Save to Files action remain valid before their single touch", app: safari)
-        saveToFiles.element.tap()
-        // A fresh Files installation can start in On My iPhone; a later save
-        // can open Downloads while its browsing root still names the parent.
-        // Both are real local destinations, and the subsequent importer must
-        // independently select this exact PDF from Recents.
-        let downloadsRootID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: Downloads"
-        let phoneRootID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: On My iPhone"
-        let localDestinations = safari.otherElements.matching(NSPredicate(format: "identifier == %@ OR identifier == %@",
-            downloadsRootID, phoneRootID))
-        let destinationBars = localDestinations.navigationBars.matching(NSPredicate(format: "identifier == %@",
-            "FullDocumentManagerViewControllerNavigationBar"))
-        let downloadsTitle = destinationBars.buttons.matching(NSPredicate(format: "label == %@", "Downloads, Actions Menu"))
-        let phoneTitle = destinationBars.staticTexts.matching(NSPredicate(format: "label == %@", "On My iPhone"))
-        let filenames = safari.textFields.matching(NSPredicate(format: "identifier == %@", "DOCPicker.filenameTextField"))
-        let saveButtons = destinationBars.buttons.matching(NSPredicate(format: "label == %@", "Save"))
-        func visibleHeader(_ element: XCUIElement) -> Bool {
-            guard element.exists else { return false }
-            let frame = element.frame, bounds = safari.frame
-            return finite(frame) && finite(bounds) && bounds.contains(frame)
-        }
-        func exactLocalPDF() -> Bool {
-            guard localDestinations.count == 1 && destinationBars.count == 1
-                && filenames.count == 1 && saveButtons.count == 1 else { return false }
-            let rootID = localDestinations.element.identifier
-            let liveDestination = (downloadsTitle.count == 1 && whole(downloadsTitle.element, app: safari, chrome: true))
-                || (rootID == phoneRootID && phoneTitle.count == 1 && visibleHeader(phoneTitle.element))
-            return (rootID == downloadsRootID || rootID == phoneRootID) && liveDestination
-                && visibleHeader(destinationBars.element)
-                && (filenames.element.value as? String) == String(name.dropLast(4))
-                && whole(filenames.element, app: safari, chrome: true)
-                && saveButtons.element.isEnabled && whole(saveButtons.element, app: safari, chrome: true)
-        }
-        try waitForOS("Save to Files names the real local destination and this exact PDF", app: safari) { exactLocalPDF() }
-        let destination = destinationBars.element
-        try require(exactLocalPDF(),
-            "The real local destination, exact filename and unique Save control are whole and currently reachable", app: safari)
-        record("safari-save-to-files-" + name, app: safari, anchor: destination)
-        try waitForOS("The same local PDF and Save control remain ready", app: safari) { exactLocalPDF() }
-        try require(exactLocalPDF(),
-            "The same local destination, exact filename and unique Save control remain valid before their single touch", app: safari)
-        saveButtons.element.tap()
-        try waitForOS("The OS Save to Files sheet closes", app: safari) {
-            safari.navigationBars.buttons.matching(NSPredicate(format: "label == %@", "Save")).count == 0
-        }
-        app.activate()
-        try waitForOS("The existing app resumes without a seed or profile change", app: app) { item("applications.profile", app: app).exists }
-    }
     private func importPDF(_ name: String, app: XCUIApplication) throws {
-        try saveFromSafari(name, app: app)
         try openProfile(app)
         try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: currentFilename)
         try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
+        let pickerNav = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
+        let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar")
+        let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح")))
+        try waitForOS("The actual Files importer and Browse control open", app: app) {
+            pickerNav.count == 1 && tabs.count == 1 && browse.count == 1
+                && whole(browse.element, app: app, chrome: true)
+        }
+        try osChromeTap(browse.element, app: app)
+        let phoneRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: On My iPhone"))
+        let folderRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: " + filesFolder))
+        try waitForOS("Files Browse opens this device's real local provider", app: app) {
+            pickerNav.count == 1 && (phoneRoot.count == 1 || folderRoot.count == 1)
+        }
+        if folderRoot.count == 0 {
+            let fileViews = phoneRoot.collectionViews.matching(identifier: "File View")
+            let folders = fileViews.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
+            let titles = folders.staticTexts.matching(NSPredicate(format: "label == %@", filesFolder))
+            func exactFolder() -> Bool {
+                phoneRoot.count == 1 && fileViews.count == 1 && folders.count == 1 && titles.count == 1
+                    && folders.element.isEnabled && whole(folders.element, app: app, chrome: true)
+                    && whole(titles.element, app: app, chrome: true)
+            }
+            try waitForOS("The owned local Files folder uniquely names both issued PDFs", app: app) { exactFolder() }
+            try require(exactFolder(), "Only the unique staged Files folder is opened", app: app)
+            folders.element.tap()
+        }
+        try waitForOS("The actual Files picker opens the exact owned folder", app: app) {
+            folderRoot.count == 1 && pickerNav.count == 1
+        }
         let stem = String(name.dropLast(4))
-        let pickerRoots = app.otherElements.matching(NSPredicate(format: "identifier == %@",
-            "DOC.browsingRoot Source: com.apple.DocumentManager.RecentDocuments, Title: "
-                + localized("Recents", "الحديثة")))
-        let fileViews = pickerRoots.collectionViews.matching(NSPredicate(format: "identifier == %@", "File View"))
+        let fileViews = folderRoot.collectionViews.matching(identifier: "File View")
         let documents = fileViews.cells.matching(NSPredicate(format: "identifier == %@", stem + ", pdf"))
         let filenames = documents.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@", name, stem))
         func exactDocument() -> Bool {
-            guard pickerRoots.count == 1, fileViews.count == 1, documents.count == 1, filenames.count == 1 else { return false }
+            guard folderRoot.count == 1, fileViews.count == 1, documents.count == 1, filenames.count == 1 else { return false }
             return documents.element.isEnabled
                 && whole(documents.element, app: app, chrome: true)
                 && whole(filenames.element, app: app, chrome: true)
         }
         try waitForOS("The actual OS picker exposes the uniquely named PDF", app: app) { exactDocument() }
         try require(exactDocument(), "The exact system document cell and filename are wholly visible and hittable", app: app)
+        record("files-local-source-" + name, app: app, anchor: documents.element)
         record("os-picker-" + name, app: app, anchor: documents.element)
         try require(exactDocument(),
             "The same unique system PDF cell and filename remain valid before their single touch", app: app)
