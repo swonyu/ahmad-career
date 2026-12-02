@@ -437,23 +437,17 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try verifyPDFPicker(app, currentName: currentName)
         try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
-        let recentRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
-            "DOC.browsingRoot Source: com.apple.DocumentManager.RecentDocuments, Title: "
-                + localized("Recents", "الحديثة")))
-        let localRoot = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "))
         let pickerNav = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
-        try waitForOS("The actual Files importer returns to Recents or the previously opened local folder", app: app) {
-            pickerNav.count == 1 && (recentRoot.count == 1 || localRoot.count == 1)
+        let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar")
+        let recents = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Recents", "الحديثة")))
+        // Files may reopen inside the previously selected folder. That deeper
+        // view has the real picker navigation and tabs but no browsingRoot AX
+        // node. Use its visible Recents tab before checking the exact root.
+        try waitForOS("The actual Files importer exposes its unique Recents tab", app: app) {
+            pickerNav.count == 1 && tabs.count == 1 && recents.count == 1
+                && whole(recents.element, app: app, chrome: true)
         }
-        if recentRoot.count == 0 {
-            let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar")
-            let recents = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Recents", "الحديثة")))
-            try waitForOS("The actual Files Recents tab is reachable from the owned folder", app: app) {
-                tabs.count == 1 && recents.count == 1 && whole(recents.element, app: app, chrome: true)
-            }
-            try osChromeTap(recents.element, app: app)
-        }
+        try osChromeTap(recents.element, app: app)
         try waitForFilesPresentation(app)
         let cancel = app.navigationBars.matching(NSPredicate(format: "identifier == %@", "FullDocumentManagerViewControllerNavigationBar")).buttons.matching(NSPredicate(format: "label == %@", localized("Cancel", "إلغاء"))).element
         let start = ProcessInfo.processInfo.systemUptime, deadline = start + 20
