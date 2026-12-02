@@ -981,6 +981,9 @@ final class CareerFinderUITests: XCTestCase {
         let manual = app.buttons["applications.manual"]
         XCTAssertTrue(manual.exists && manual.isEnabled && manual.isHittable)
         XCTAssertEqual(manual.label, "Search jobs")
+        XCTAssertFalse(app.staticTexts["Confirmed submissions include a provider receipt."].exists,
+                       "The search action must not repeat the manual guide’s receipt explanation")
+        XCTAssertTrue(app.staticTexts["A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission."].exists)
         manual.tap()
         XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5),
                       "A guest can search for a job without connecting an application service")

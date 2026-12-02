@@ -242,7 +242,7 @@ struct NativeApplicationsScreen: View {
                                 }
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.caption)
+                            Image(systemName: "chevron.forward").font(.caption)
                         }.padding(16).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain).disabled(model.busy)
                         .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), String(describing: review.items.count)]))
@@ -292,8 +292,9 @@ struct NativeApplicationsScreen: View {
                                     if model.busy { ProgressView().tint(ApplyDesign.actionText) }
                                     Image(systemName: "paperplane.fill")
                                     Text(l10n(reviewActionTitle)).font(.subheadline.weight(.semibold))
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 4)
-                                    Image(systemName: "arrow.right")
+                                    Image(systemName: "arrow.forward")
                                 }
                             }
                         }.padding(16).frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -304,11 +305,12 @@ struct NativeApplicationsScreen: View {
                     .accessibilityLabel(l10n(reviewActionTitle))
                     .disabled(model.busy || model.connected && model.selected.isEmpty)
                     .opacity(model.busy || model.connected && model.selected.isEmpty ? 0.65 : 1)
-                    if !dynamicTypeSize.isAccessibilitySize {
+                    if model.connected && !dynamicTypeSize.isAccessibilitySize {
                         Text(l10n("Confirmed submissions include a provider receipt."))
-                            .font(.caption2).foregroundStyle(NativeDesign.muted).multilineTextAlignment(.center)
+                            .font(.caption).foregroundStyle(NativeDesign.muted).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).background(.regularMaterial)
+                }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).background(ApplyDesign.canvas)
             }
         }
         .sheet(isPresented: $profileSheet) { NativeApplicationProfileEditor(model: model) }
@@ -377,7 +379,7 @@ struct NativeApplicationsScreen: View {
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.forward").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }.contentShape(Rectangle())
           }.buttonStyle(.plain).disabled(model.busy).accessibilityIdentifier("applications.profile")
           Text(l10n(!model.connected ? "Phone only · no online check" : model.hasFreshWorkspace ? "Online checked this session" : "Connected · online check pending"))
@@ -522,9 +524,9 @@ struct NativeApplicationsScreen: View {
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
             Text(l10n("Live automatic submissions are currently disabled on the hosted preview. A custom application service requires an activated, authorized employer integration and your approval of the reviewed details."))
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
-            if dynamicTypeSize.isAccessibilitySize {
+            if model.connected && dynamicTypeSize.isAccessibilitySize {
                 Text(l10n("Confirmed submissions include a provider receipt."))
-                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !model.connected {
                 Text(l10n("Your phone workspace remains available while it is disconnected."))
