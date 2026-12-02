@@ -1015,6 +1015,63 @@ internal fun GettingStartedPanel(state: CareerUiState, profile: () -> Unit, conn
 }
 
 @Composable
+internal fun LinkedInSuggestionPanel(state: CareerUiState,
+    onApply: (LinkedInProfileSuggestion, Set<LinkedInProfileSuggestion.Field>, ProfileDraft, String) -> Boolean) {
+    val l10n = rememberCareerStrings()
+    val suggestion = state.offeredLinkedInSuggestion() ?: return
+    val workspaceId = state.connection?.workspaceId
+    var reviewing by remember(workspaceId, suggestion) { mutableStateOf(false) }
+    var selected by remember(workspaceId, suggestion) { mutableStateOf(emptySet<LinkedInProfileSuggestion.Field>()) }
+    var reviewedDraft by remember(workspaceId, suggestion) { mutableStateOf<ProfileDraft?>(null) }
+    var reviewedScope by remember(workspaceId, suggestion) { mutableStateOf<String?>(null) }
+    val blocked = state.busy || state.profileConflict != null || state.storageBlocked
+    Panel(Modifier.testTag("profile.linkedinSuggestion")) {
+        Text(l10n("Fill from LinkedIn"), style = MaterialTheme.typography.titleMedium)
+        Text(l10n("LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft."),
+            style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = {
+            selected = suggestion.defaultFields(state.profile)
+            reviewedDraft = state.profile
+            reviewedScope = state.privateScope
+            reviewing = true
+        }, enabled = !blocked, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile.linkedinSuggestion.review")) {
+            Text(l10n("Review LinkedIn suggestions"))
+        }
+        if (reviewing) {
+            val baseline = reviewedDraft
+            val draftChanged = baseline == null || !suggestion.selectedFieldsUnchanged(selected, baseline, state.profile)
+            LinkedInProfileSuggestion.fields.forEach { field ->
+                val value = suggestion.value(field) ?: return@forEach
+                val current = suggestion.current(field, state.profile).trim()
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(value = field in selected, enabled = !blocked, role = Role.Checkbox, onValueChange = { checked ->
+                        selected = if (checked) selected + field else selected - field
+                    }).testTag("profile.linkedinSuggestion." + field.wire), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = field in selected, onCheckedChange = null, enabled = !blocked)
+                    Column(Modifier.padding(start = 8.dp).weight(1f)) {
+                        Text(l10n(field.label), style = MaterialTheme.typography.labelLarge)
+                        Text(l10n.format("LinkedIn suggests: {0}", listOf(value)))
+                        Text(l10n.format("Current draft: {0}", listOf(if (current.isEmpty()) l10n("Not provided") else current)),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Text(l10n("Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."),
+                style = MaterialTheme.typography.bodySmall)
+            if (draftChanged) Text(l10n("Your profile draft changed. Review the LinkedIn fields again."), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                val scope = reviewedScope
+                if (baseline != null && scope != null && onApply(suggestion, selected, baseline, scope)) reviewing = false
+            },
+                enabled = !blocked && selected.isNotEmpty() && !draftChanged,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("profile.linkedinSuggestion.apply")) {
+                Text(l10n("Use selected details in my draft"))
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePDF: () -> Unit) {
     val l10n = rememberCareerStrings()
     val profile = state.profile
@@ -1036,6 +1093,7 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
             }
         }
         if (state.profileConflict != null) item { ProfileConflictPanel(state, model) }
+        if (state.offeredLinkedInSuggestion() != null) item { LinkedInSuggestionPanel(state, model::applyLinkedInSuggestion) }
         val affectedFields = listOf("First or single name" to profile.firstName, "Last name (optional)" to profile.lastName,
             "Email" to profile.email, "Phone (optional)" to profile.phone, "City (optional)" to profile.city,
             "Professional headline (optional)" to profile.headline, "Skills (separate with commas)" to profile.skills,

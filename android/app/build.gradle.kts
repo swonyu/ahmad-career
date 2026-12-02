@@ -76,6 +76,12 @@ android {
 }
 
 tasks.matching { it.name == "preAcceptanceBuild" }.configureEach { dependsOn(prepareAcceptanceCa) }
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    doFirst {
+        val json = classpath.files.filter { it.name.startsWith("json-") }
+        if (json.isNotEmpty()) classpath = files(json) + classpath
+    }
+}
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
@@ -97,6 +103,8 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
+    // The Android unit-test stub of org.json throws. The real parser must win for synthetic response tests.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

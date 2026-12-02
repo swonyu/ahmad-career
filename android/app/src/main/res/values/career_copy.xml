@@ -2028,6 +2028,7 @@
     <string name="c_1cfb16747882" formatted="false">"Your private workspace"</string>
     <string name="c_528d89ad72cb" formatted="false">"Your profile"</string>
     <string name="c_a8872706ab42" formatted="false">"Your profile changed in another window"</string>
+    <string name="c_913910f91570" formatted="false">"Your profile draft changed. Review the LinkedIn fields again."</string>
     <string name="c_eabb02e5815d" formatted="false">"Your profile or workspace changed while saving jobs. Refresh before preparing another batch."</string>
     <string name="c_df79d030220d" formatted="false">"Your profile, CV, connection or search changed. Start this review again."</string>
     <string name="c_c77b0f966aa1" formatted="false">"Your profile, application records and appearance preference remain separate. Connecting never submits an application."</string>
