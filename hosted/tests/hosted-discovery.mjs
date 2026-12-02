@@ -74,7 +74,7 @@ try{
   await build({entryPoints:['app/phone/model.ts'],outfile:join(directory,'model.mjs'),bundle:true,platform:'node',format:'esm'});
   phoneModel=await import(pathToFileURL(join(directory,'model.mjs')).href);
   db=await mf.getD1Database('DB');await migrate(db);
-  await check('Public catalog has seven verified sources, four mixed defaults and no account dependency',async()=>{
+  await check('Public catalog includes Tamara and four default boards and works without an account',async()=>{
     const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);
     assert(result.data.defaultSources.includes('greenhouse:freenome'));assert(result.data.defaultSources.includes('lever:global:spotify'));assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
     assert.equal((await call({method:'HEAD'})).status,405);assert.equal((await call({method:'POST'})).status,405);assert.equal((await call({headers:{origin:'https://unrelated.example'}})).status,403);assert.equal((await call({headers:{host:'unrelated.example'}})).status,403);
@@ -116,6 +116,21 @@ try{
     records.set('greenhouse:synthetic',[gh(1,'Senior clinical coordinator','Remote - London'),gh(2,'Junior clinical coordinator','Remote - Paris'),gh(3,'Senior clinical coordinator','London'),gh(4,'Senior clinical director','Remote - London')]);
     const result=await call({q:'clinical coordinator',location:'London',remote:'remote'});assert.equal(result.data.jobs.length,1);assert.equal(result.data.jobs[0].id,'greenhouse:synthetic:1');assert.equal(result.data.sources[0].availableCount,4);assert.equal(result.data.sources[0].matchedCount,1);
     assert.equal((await call({location:'.*'})).data.jobs.length,0);
+  });
+  await check('Saudi location names find the same openings in Arabic and English',async()=>{
+    records.set('greenhouse:synthetic',[
+      gh(1,'Designer','Riyadh, Saudi Arabia'),gh(2,'Designer','الرِّياض، المملكة العربية السعودية'),
+      gh(3,'Engineer','Jeddah, Saudi Arabia'),gh(4,'Engineer','الدمام'),gh(5,'Analyst','Al Khobar'),
+      gh(6,'Analyst','Dubai, United Arab Emirates')
+    ]);
+    for(const [location,expected] of [
+      ['الرياض',[1,2]],['Riyadh',[1,2]],['الرياض، السعودية',[1,2]],['Riyadh, Saudi Arabia',[1,2]],
+      ['السعودية',[1,2,3]],['جدة',[3]],['Dammam',[4]],['الخبر',[5]],['Dubai',[6]],['jebeli',[]]
+    ]){
+      const {status,data}=await call({location});
+      assert.equal(status,200);
+      assert.deepEqual(data.jobs.map(job=>Number(job.id.split(':').at(-1))).sort((a,b)=>a-b),expected,location);
+    }
   });
   await check('Latin keywords start at a word boundary instead of matching inside unrelated titles',async()=>{
     records.set('greenhouse:synthetic',[
