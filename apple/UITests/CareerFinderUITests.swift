@@ -836,7 +836,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func assertHostedBrowserReturn(_ app: XCUIApplication, code: XCUIElement,
                                            connectionTitle: String, doneTitle: String,
-                                           browserDoneTitle: String = "Done", screenshot: String) {
+                                           screenshot: String) {
         let enteredCode = code.value as? String ?? ""
         captureObservation(screenshot + "-before-browser", app: app,
                            details: "Unsent code AX value: \(String(reflecting: enteredCode)); placeholder: \(String(reflecting: code.placeholderValue)); connect enabled: \(app.buttons["connection.connect"].isEnabled)")
@@ -847,9 +847,10 @@ final class CareerFinderUITests: XCTestCase {
         signIn.tap()
         let browser = app.otherElements["hostedService.browser"]
         let appeared = browser.waitForExistence(timeout: 10)
-        // App launch-language overrides do not change the separately hosted
-        // Safari service's system language. Keep its expected label explicit.
-        let doneQuery = app.buttons.matching(NSPredicate(format: "label == %@", browserDoneTitle))
+        // App launch-language overrides do not change Safari's system language.
+        // Find its own standard Done control in either supported device language,
+        // without confusing it with the Arabic connection form's Done button.
+        let doneQuery = browser.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "تم"]))
         // A cold Safari remote service took over 14 seconds to expose controls
         // in the retained runner recording. Keep checking the real unique,
         // localized Done action through service startup.
@@ -2178,8 +2179,8 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5), "Explicit English remains separate from device-language fallback")
 
         // Use a fresh isolated Arabic-app workspace at the largest text size.
-        // This launch override does not change the simulator's English system
-        // Safari service; verify its real label separately from the Arabic form.
+        // This launch override does not change the simulator's system Safari
+        // service; verify its actual localized control separately from the form.
         app.terminate()
         app = launch(largeText: true, languages: "(ar)")
         tab("التقديم", in: app)
@@ -2199,11 +2200,20 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(typingDone.waitForExistence(timeout: 5) && typingDone.isHittable)
         typingDone.tap()
         assertHostedBrowserReturn(app, code: code, connectionTitle: "اتصال التقديم",
-                                  doneTitle: "تم", browserDoneTitle: "Done",
+                                  doneTitle: "تم",
                                   screenshot: "29a-arabic-hosted-browser-accessibility-text")
         XCTAssertTrue(connection.buttons["تم"].isHittable)
         connection.buttons["تم"].tap()
         XCTAssertTrue(review.isHittable, "Arabic browser and connection dismissal must return to the application action")
+        tab("الإعدادات", in: app)
+        let arabicSystem = app.buttons["settings.language.system"]; reveal(arabicSystem, in: app)
+        XCTAssertTrue(arabicSystem.isSelected, "Returning from Safari must preserve the Arabic device-language choice")
+        capture("29b-arabic-settings-after-hosted-browser", app: app)
+        app.terminate()
+        app = launch(id: id, languages: "(fr, ar)")
+        tab("Settings", in: app)
+        let retainedEnglish = app.buttons["settings.language.en"]; reveal(retainedEnglish, in: app)
+        XCTAssertTrue(retainedEnglish.isSelected, "The explicit English preference must survive the separate Arabic Safari journey")
     }
 
     @MainActor
