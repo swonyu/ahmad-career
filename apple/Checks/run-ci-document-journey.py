@@ -142,6 +142,18 @@ def runtime_runner_container(parent, test_id):
     return matches[0] if matches else None
 
 
+def attachment_tag(name, prefix):
+    """Recover the exact attachment tag across Xcode's PDF-name suffix placement."""
+    assert name.startswith(prefix)
+    match = re.fullmatch(
+        r"(.+)_\d+_([A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})(\.[A-Za-z0-9-]+)?",
+        name[len(prefix):])
+    assert match is not None, "Unexpected XCTest attachment name"
+    suffix = match.group(3) or ""
+    assert suffix in (".png", ".json", ".txt", ".pdf", ".pdf-geometry", ".pdf-original-AX")
+    return match.group(1) + (suffix if suffix.startswith(".pdf") else "")
+
+
 def verify_attachments(output, control, device, language, test_id, method):
     groups = read_json(output / "manifest.json")
     expected = f"CareerFinderNativeJourneyUITests/{method}()"
@@ -151,7 +163,7 @@ def verify_attachments(output, control, device, language, test_id, method):
     for attachment in groups[0]["attachments"]:
         name = attachment["suggestedHumanReadableName"]
         if name.startswith(prefix):
-            tag = name[len(prefix):].split("_", 1)[0]
+            tag = attachment_tag(name, prefix)
             filename = attachment["exportedFileName"]
             assert filename == Path(filename).name and tag not in items
             assert attachment["deviceId"].upper() == device
