@@ -269,6 +269,10 @@ private final class LifecycleSuite {
             try await waitUntil { gate.started }
             try check(store.busy && store.plan == original && store.heldPlanIDs.contains("before-replacement"),
                       "During replacement the original review stays mounted, disabled and held from submission")
+            let addedWhileBusy = await store.addJob(url: "https://careers.example.com/jobs/another", title: "Designer",
+                                                   company: "", location: "", country: "")
+            try check(!addedWhileBusy && store.message == "Please wait before trying this action again.",
+                      "A busy workspace does not report a valid job link as invalid")
             try check(service.calls.first(where: { $0.route == "prepare" })?.body?["answers"]?.object["job-1"] == .object(choices),
                       "Replacement prepares exactly the edited message and explicit consent choices")
             if failReplacement { gate.fail(URLError(.notConnectedToInternet)) }

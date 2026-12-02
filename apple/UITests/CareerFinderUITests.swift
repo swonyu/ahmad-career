@@ -1498,6 +1498,27 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testInvalidJobLinkShowsItsCorrectionBesideTheField() {
+        for language in ["(en)", "(ar)"] {
+            let app = launch(languages: language)
+            app.buttons["home.addOpportunity"].tap()
+            let link = app.textFields["opportunity.url"]
+            replace(link, with: "invalid.example", in: app)
+            app.buttons["opportunity.save"].tap()
+            let correction = app.staticTexts["opportunity.error"]
+            XCTAssertTrue(correction.waitForExistence(timeout: 6))
+            XCTAssertTrue(correction.isHittable)
+            XCTAssertLessThanOrEqual(correction.frame.maxY, app.textFields["opportunity.title"].frame.minY,
+                                     "The link correction belongs with the field it describes")
+            XCTAssertEqual(link.value as? String, "invalid.example")
+            capture("manual-link-error-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            replace(link, with: "https://careers.example.com/jobs/qa", in: app)
+            XCTAssertFalse(correction.exists, "Editing the URL clears the earlier error")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testOpportunityDiscardRequiresExplicitChoice() {
         let app = launch()
         app.buttons["home.addOpportunity"].tap()
