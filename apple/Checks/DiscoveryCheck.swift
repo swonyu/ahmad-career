@@ -749,9 +749,76 @@ private final class DiscoverySuite {
             scenarios += 1
         }
     }
+    private func saudiSource(_ url: String, name: String, country: String? = nil, id: String? = nil) -> DiscoverySource {
+        guard let identity = DiscoveryPolicy.canonicalBoard(url) else { preconditionFailure("Invalid synthetic board URL") }
+        return DiscoverySource(id: id ?? identity.id, name: name, provider: identity.provider,
+            region: identity.region, board: identity.board, boardUrl: url, employerCountry: country)
+    }
+    private func runSaudiEmployerChoiceChecks() async throws {
+        let north = saudiSource("https://job-boards.greenhouse.io/synthetic-north", name: "North Studio", country: "SA")
+        let east = saudiSource("https://jobs.eu.lever.co/synthetic-east", name: "East Studio", country: "SA")
+        let south = saudiSource("https://job-boards.eu.greenhouse.io/synthetic-south", name: "South Studio", country: "SA")
+        let plain = saudiSource("https://jobs.lever.co/synthetic-plain", name: "Plain Studio")
+        let lowercase = saudiSource("https://jobs.lever.co/synthetic-lowercase", name: "Lowercase Studio", country: "sa")
+        let mismatched = saudiSource(plain.boardUrl, name: "Wrong identity", country: "SA", id: "greenhouse:wrong-identity")
+        let group = [north, east, south]
+        try check(group.map(\.id) == ["greenhouse:synthetic-north", "lever:eu:synthetic-east", "greenhouse:synthetic-south"],
+            "The synthetic URLs produce the same canonical source IDs as the hosted directory")
+        let legacy = try JSONDecoder().decode(DiscoverySource.self, from: Data(#"{"id":"lever:global:synthetic-plain","name":"Plain Studio","provider":"lever","region":"global","board":"synthetic-plain","boardUrl":"https://jobs.lever.co/synthetic-plain"}"#.utf8))
+        try check(legacy.employerCountry == nil, "Older directory entries still decode without optional country metadata")
+
+        for count in 0...3 {
+            let service = DiscoveryStub(fixture)
+            service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [plain.id],
+                sources: [plain, lowercase, mismatched] + Array(group.prefix(count)),
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic")
+            let (model, file) = store(service)
+            try check(model.saudiEmployerChoice() == nil, "The chooser waits for the directory")
+            await model.loadCatalog()
+            try check(model.catalog != nil, "An unrelated or malformed optional country mark does not disable the directory")
+            let choice = model.saudiEmployerChoice()
+            try check(choice?.sourceIDs == (count == 0 ? nil : Array(group.prefix(count)).map(\.id))
+                && choice?.names == (count == 0 ? nil : Array(group.prefix(count)).map(\.name)),
+                "The chooser offers exactly the zero to three valid Saudi entries in directory order")
+            model.query.keywords = "Designer"; model.query.location = "Riyadh"; model.query.remoteOnly = true
+            let previousDefaults = model.catalog?.defaultSources
+            try check(model.selectSaudiEmployers() == (count > 0), "Only a nonempty Saudi group can be selected")
+            try check(model.query.sources == Array(group.prefix(count)).map(\.id) && model.query.keywords == "Designer"
+                && model.query.location == "Riyadh" && model.query.remoteOnly && model.catalog?.defaultSources == previousDefaults
+                && service.calls.isEmpty && model.jobs.isEmpty && model.lastQuery == nil,
+                "Explicit selection keeps other filters and defaults and never starts Search")
+            let reopened = CareerDiscoveryStore(file: file, service: service)
+            try check(reopened.query.sources == model.query.sources, "The explicit source choice survives local restart")
+            scenarios += 1
+        }
+
+        let service = DiscoveryStub(fixture)
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [plain.id],
+            sources: [plain] + group, limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic")
+        let (model, _) = store(service)
+        await model.loadCatalog()
+        await model.search()
+        let priorJobs = model.jobs, priorQuery = model.lastQuery, priorHistory = model.searchHistory
+        let calls = service.calls.count
+        model.query.sources = [plain.id]
+        try check(model.selectSaudiEmployers() && model.query.sources == [plain.id] + group.map(\.id),
+            "A custom board stays selected and missing Saudi boards fill only available capacity")
+        try check(service.calls.count == calls && model.jobs == priorJobs && model.lastQuery == priorQuery
+            && model.searchHistory == priorHistory, "Selecting boards does not replace saved search results or history")
+        model.query.sources = [north.boardUrl, plain.id]
+        try check(model.selectSaudiEmployers() && model.query.sources == [north.boardUrl, plain.id, east.id, south.id],
+            "An already chosen public URL is not added again under its canonical ID")
+        model.query.sources = [plain.id, "greenhouse:a", "greenhouse:b"]
+        let full = model.query.sources
+        try check(!model.selectSaudiEmployers() && model.query.sources == full
+            && model.error == "Choose up to four employer boards per search." && service.calls.count == calls,
+            "An over-cap custom choice is preserved without a search")
+        scenarios += 1
+    }
     func run() async throws {
         try await runRetainedRowFreshnessChecks()
         try await runRiyadhSuggestionChecks()
+        try await runSaudiEmployerChoiceChecks()
         try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
         try await runPagingFailureChecks()
