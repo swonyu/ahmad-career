@@ -440,9 +440,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             "The exact OS picker Cancel remains visible and hittable before its single touch", app: app)
         cancel.tap()
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
-        try wait("The OS picker closes and retains the previous PDF selection", app: app) {
+        try wait("The OS picker closes and returns to the profile editor", app: app) {
             app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").count == 0
-                && navigationBars(modalNavigationTitle!, app: app).count == 1 && choosePDFButton(app).exists
+                && navigationBars(modalNavigationTitle!, app: app).count == 1
         }
         try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: currentName)
@@ -670,12 +670,16 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         documents.element.tap()
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
         currentFilename = name
+        try wait("The OS picker closes and returns to the profile editor", app: app) {
+            app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").count == 0
+                && navigationBars(modalNavigationTitle!, app: app).count == 1
+        }
+        try reveal(choosePDFButton(app), app: app)
         try wait("The normal fileImporter and PDF validator accept the selected filename", app: app) {
-            navigationBars(modalNavigationTitle!, app: app).count == 1
+            choosePDFButton(app).exists && choosePDFButton(app).isEnabled
                 && choosePDFButton(app).label == localized("Replace PDF CV", "استبدال السيرة الذاتية بصيغة PDF")
                 && app.staticTexts.matching(identifier: "application.resume.currentFilename").element.label == name
         }
-        try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: name)
         try capture("selected-" + name, anchor: choosePDFButton(app), app: app)
         try closeProfile(app, save: true)
