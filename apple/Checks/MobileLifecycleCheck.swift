@@ -1437,6 +1437,15 @@ private final class LifecycleSuite {
             try check(plan.map(\.id) == ["career.followup.2026-03-08", "career.followup.2026-03-09"]
                 && plan.allSatisfy { $0.time.hour == 9 && $0.time.minute == 0 },
                 "One 9 AM local reminder per due day, nearest first, across daylight saving")
+            let riyadh = TimeZone(identifier: "Asia/Riyadh")!
+            let saudiMorning = ISO8601DateFormatter().date(from: "2026-06-15T05:00:00Z")!
+            let saudiReminders = FollowUpSchedule.upcoming(["2026-06-15", "2026-06-15"], now: saudiMorning, zone: riyadh, limit: 2)
+            let time = saudiReminders.first?.time
+            try check(saudiReminders.count == 1 && time?.calendar?.identifier == .gregorian
+                && time?.year == 2026 && time?.month == 6 && time?.day == 15
+                && time?.hour == 9 && time?.minute == 0 && time?.timeZone == nil
+                && time?.calendar?.timeZone.identifier == TimeZone.autoupdatingCurrent.identifier,
+                "The stored Saudi follow-up remains a Gregorian civil day at 9 AM in the current time zone")
             let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
