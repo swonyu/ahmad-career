@@ -540,6 +540,7 @@
     <string name="c_9e9c3de4a588" formatted="false">"تاريخ التحقق من جهة العمل"</string>
     <string name="c_8b4d13805845" formatted="false">"نطاق جهات العمل وحداثة النتائج"</string>
     <string name="c_13b7f11559c2" formatted="false">"رابط الوظيفة لدى جهة العمل"</string>
+    <string name="c_504d15ae1d0b" formatted="false">"روابط جهات التوظيف"</string>
     <string name="c_0ae10b56bf3a" formatted="false">"تعذر الطلب إلى جهة العمل (HTTP {0})."</string>
     <string name="c_9467a070c309" formatted="false">"نسخة متطلبات جهة العمل"</string>
     <string name="c_d924d626acd9" formatted="false">"البحث لدى جهات العمل غير متاح. النتائج السابقة محفوظة.\n"</string>
@@ -1024,6 +1025,7 @@
     <string name="c_f6bcc7909eb7" formatted="false">"النتائج السابقة"</string>
     <string name="c_41fb96e5a3e5" formatted="false">"نتائج سابقة — ابحث مجددًا للتحقق من التوفر."</string>
     <string name="c_2135230bfaf0" formatted="false">"بحث سابق — حدّث البحث لاستخدام الحقول الحالية."</string>
+    <string name="c_11bb572f196b" formatted="false">"طلبات أو محاولات سابقة"</string>
     <string name="c_7531266b6af6" formatted="false">"الخصوصية والدعم"</string>
     <string name="c_edc41b71b29c" formatted="false">"الخصوصية واستخدام البيانات"</string>
     <string name="c_1de3864720bd" formatted="false">"الخصوصية والدعم"</string>
@@ -1160,6 +1162,7 @@
     <string name="c_a190f300e9b9" formatted="false">"يستبدل الإصلاح رموز النص الأصلية غير الصالحة برمز الاستبدال. راجع كل حقل قبل الحفظ. اختر ملف PDF جديدًا أو أزل الملف إذا تأثر اسمه."</string>
     <string name="c_b64478264304" formatted="false">"يستبدل الإصلاح الأحرف غير المقروءة بالرمز � في هذه المسودة. راجع كل حقل قبل الحفظ. اختر ملف PDF جديدًا أو أزل الملف الحالي إذا تأثر اسمه."</string>
     <string name="c_a1331a386935" formatted="false">"سجل النص الأصلي مكرر."</string>
+    <string name="c_9291bc2a0e06" formatted="false">"استبدال السيرة الذاتية بصيغة PDF"</string>
     <string name="c_7be2828217d6" formatted="false">"استبدال السيرة الذاتية بصيغة PDF"</string>
     <string name="c_c6bd366d1f00" formatted="false">"استبدال المسودة ودمج السجلات"</string>
     <string name="c_90cceaa557e3" formatted="false">"استبدال مسودة الهاتف بنسخة الخدمة"</string>
@@ -1175,6 +1178,7 @@
     <string name="c_be9001499d09" formatted="false">"عالج مقارنة الملف الشخصي المحفوظ قبل استيراد مسودة أخرى."</string>
     <string name="c_f0411f01b9f3" formatted="false">"استعادة الإضافات"</string>
     <string name="c_7e7304035602" formatted="false">"استعد سجل العمليات المعلقة لمساحة العمل قبل إجراء تغيير."</string>
+    <string name="c_219c4a6c86a7" formatted="false">"النتائج"</string>
     <string name="c_89dd272e712b" formatted="false">"استئناف تعديل السجل"</string>
     <string name="c_f9e860522911" formatted="false">"الاحتفاظ بالبيانات وإزالتها"</string>
     <string name="c_b2a8bf9c9108" formatted="false">"إعادة محاولة الإيقاف"</string>
@@ -1196,6 +1200,7 @@
     <string name="c_358a0f2643b2" formatted="false">"مراجعة الطلبات"</string>
     <string name="c_da9bc16950a3" formatted="false">"مراجعة الطلبات: {0}"</string>
     <string name="c_4cb99c8e482b" formatted="false">"مراجعة نسخ مسودتي غير المرتبطة إلى هنا"</string>
+    <string name="c_5cc8fa61493a" formatted="false">"مراجعة النتائج الحالية"</string>
     <string name="c_e438de8e71fa" formatted="false">"راجع كل طلب توظيف بنفسك"</string>
     <string name="c_1d306aea7692" formatted="false">"مراجعة السجلات السابقة والنسخ الاحتياطية"</string>
     <string name="c_e38f21d67be8" formatted="false">"مراجعة نسخة الاسترجاع السابقة"</string>
@@ -1224,6 +1229,7 @@
     <string name="c_1e84a7a8c62a" formatted="false">"مراجعة هذه الدفعة"</string>
     <string name="c_63a00fd05d29" formatted="false">"راجع سياسة جهة العمل قبل الاختيار. يمكنك رفض التواصل بشأن الوظائف المستقبلية صراحةً. لا تدخل اختياراتك المعدّلة ضمن الطلب إلا بعد تحديث المراجعة."</string>
     <string name="c_9542f4070757" formatted="false">"راجع هذه الدفعة كما هي. لم يُرسل أي طلب إلى جهة توظيف."</string>
+    <string name="c_10dd6748dc7f" formatted="false">"مراجعة نتائج هذا البحث"</string>
     <string name="c_fc39364b6714" formatted="false">"مراجعة هذه الخطوة"</string>
     <string name="c_1308c6069438" formatted="false">"راجع ما يصل إلى 20 فرصة في دفعة واحدة."</string>
     <string name="c_a0de7bb16481" formatted="false">"راجع ما ستتم مشاركته."</string>
@@ -1914,6 +1920,7 @@
     <string name="c_e9a5035bb0b4" formatted="false">"استخدم خبرتك الفعلية والسيرة الذاتية التي تريد إرسالها إلى جهات العمل. حفظ هذا الملف الشخصي لا يرسل طلب توظيف."</string>
     <string name="c_00a993bc2e78" formatted="false">"يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ."</string>
     <string name="c_4f7838402f37" formatted="false">"متحقق منه"</string>
+    <string name="c_5a7cee746e28" formatted="false">"دعم تقديم متحقق منه"</string>
     <string name="c_ed9f3cc11436" formatted="false">"تحقّق من كل حقل ومرفق ومعلومة تذكرها. التحضير وحده لا يرسل طلبًا؛ فالتقديم التلقائي يتطلب موافقتك الصريحة."</string>
     <string name="c_dd167905de0d" formatted="false">"الإصدار"</string>
     <string name="c_17efe3c4dec7" formatted="false">"تاريخ حفظ النسخة"</string>

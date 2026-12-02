@@ -540,6 +540,7 @@
     <string name="c_9e9c3de4a588" formatted="false">"Employer checked"</string>
     <string name="c_8b4d13805845" formatted="false">"Employer coverage and freshness"</string>
     <string name="c_13b7f11559c2" formatted="false">"Employer job link"</string>
+    <string name="c_504d15ae1d0b" formatted="false">"Employer links"</string>
     <string name="c_0ae10b56bf3a" formatted="false">"Employer request failed (HTTP {0})."</string>
     <string name="c_9467a070c309" formatted="false">"Employer requirements version"</string>
     <string name="c_d924d626acd9" formatted="false">"Employer search is unavailable. Previous results are preserved.\n"</string>
@@ -1024,6 +1025,7 @@
     <string name="c_f6bcc7909eb7" formatted="false">"Previous results"</string>
     <string name="c_41fb96e5a3e5" formatted="false">"Previous results — search again to check availability."</string>
     <string name="c_2135230bfaf0" formatted="false">"Previous search — update the search to use your current fields."</string>
+    <string name="c_11bb572f196b" formatted="false">"Prior attempts"</string>
     <string name="c_7531266b6af6" formatted="false">"Privacy &amp; support"</string>
     <string name="c_edc41b71b29c" formatted="false">"Privacy and data use"</string>
     <string name="c_1de3864720bd" formatted="false">"Privacy and support"</string>
@@ -1160,6 +1162,7 @@
     <string name="c_a190f300e9b9" formatted="false">"Repair replaces original invalid text units with the replacement character. Review each field before saving. Choose a new PDF or remove it if its filename is affected."</string>
     <string name="c_b64478264304" formatted="false">"Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected."</string>
     <string name="c_a1331a386935" formatted="false">"Repeated historical text evidence."</string>
+    <string name="c_9291bc2a0e06" formatted="false">"Replace PDF CV"</string>
     <string name="c_7be2828217d6" formatted="false">"Replace PDF résumé"</string>
     <string name="c_c6bd366d1f00" formatted="false">"Replace draft and merge records"</string>
     <string name="c_90cceaa557e3" formatted="false">"Replace phone draft with service version"</string>
@@ -1175,6 +1178,7 @@
     <string name="c_be9001499d09" formatted="false">"Resolve the saved profile comparison before importing another draft."</string>
     <string name="c_f0411f01b9f3" formatted="false">"Restore additions"</string>
     <string name="c_7e7304035602" formatted="false">"Restore this workspace\'s pending-operation journal before making a change."</string>
+    <string name="c_219c4a6c86a7" formatted="false">"Results"</string>
     <string name="c_89dd272e712b" formatted="false">"Resume record edit"</string>
     <string name="c_f9e860522911" formatted="false">"Retention and removal"</string>
     <string name="c_b2a8bf9c9108" formatted="false">"Retry Stop"</string>
@@ -1196,6 +1200,7 @@
     <string name="c_358a0f2643b2" formatted="false">"Review applications"</string>
     <string name="c_da9bc16950a3" formatted="false">"Review applications: {0}"</string>
     <string name="c_4cb99c8e482b" formatted="false">"Review copying my unpaired draft here"</string>
+    <string name="c_5cc8fa61493a" formatted="false">"Review current results"</string>
     <string name="c_e438de8e71fa" formatted="false">"Review each application yourself"</string>
     <string name="c_1d306aea7692" formatted="false">"Review earlier records and backups"</string>
     <string name="c_e38f21d67be8" formatted="false">"Review earlier recovery copy"</string>
@@ -1224,6 +1229,7 @@
     <string name="c_1e84a7a8c62a" formatted="false">"Review this batch"</string>
     <string name="c_63a00fd05d29" formatted="false">"Review this employer\'s policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review."</string>
     <string name="c_9542f4070757" formatted="false">"Review this exact batch. Nothing was sent to an employer."</string>
+    <string name="c_10dd6748dc7f" formatted="false">"Review this search"</string>
     <string name="c_fc39364b6714" formatted="false">"Review this step"</string>
     <string name="c_1308c6069438" formatted="false">"Review up to 20 opportunities in one batch."</string>
     <string name="c_a0de7bb16481" formatted="false">"Review what will be shared."</string>
@@ -1914,6 +1920,7 @@
     <string name="c_e9a5035bb0b4" formatted="false">"Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."</string>
     <string name="c_00a993bc2e78" formatted="false">"Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save."</string>
     <string name="c_4f7838402f37" formatted="false">"Verified"</string>
+    <string name="c_5a7cee746e28" formatted="false">"Verified support"</string>
     <string name="c_ed9f3cc11436" formatted="false">"Verify every field, attachment and claim. Preparation alone does not send an application; Auto Apply requires your explicit approval."</string>
     <string name="c_dd167905de0d" formatted="false">"Version"</string>
     <string name="c_17efe3c4dec7" formatted="false">"Version saved"</string>
