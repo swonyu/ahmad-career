@@ -55,9 +55,6 @@ struct NativeDiscoveryScreen: View {
                 }
                 Toggle(l10n("Remote roles only"), isOn: $discovery.query.remoteOnly)
                     .accessibilityIdentifier("discovery.remote")
-                Button { focusedField = nil; choosingBoards = true } label: {
-                    Label(l10n(boardLabel), systemImage: "building.2")
-                }.accessibilityIdentifier("discovery.chooseBoards")
                 if discovery.isSearching {
                     ProgressView(l10n("Checking your employer boards…"))
                     Button(l10n("Cancel search"), role: .cancel) { discovery.cancelSearch() }
@@ -67,6 +64,9 @@ struct NativeDiscoveryScreen: View {
                         Label(l10n("Search jobs"), systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
                     }.accessibilityIdentifier("discovery.search")
                 }
+                Button { focusedField = nil; choosingBoards = true } label: {
+                    Label(l10n(boardLabel), systemImage: "building.2")
+                }.accessibilityIdentifier("discovery.chooseBoards")
             } footer: {
                 Text(l10n("Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
             }

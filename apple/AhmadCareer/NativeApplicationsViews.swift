@@ -635,11 +635,6 @@ struct NativeApplicationProfileEditor: View {
     var body: some View {
         NavigationStack {
             NativeForm {
-                Section {
-                    Text(l10n("Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."))
-                        .font(.subheadline).foregroundStyle(.primary)
-                }
-                linkedInAssistSection
                 if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).accessibilityAddTraits(.updatesFrequently) } }
                 if model.hasHistoricalRecovery {
                     Section {
@@ -673,7 +668,9 @@ struct NativeApplicationProfileEditor: View {
                         Text(l10n("Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file."))
                     }
                 }
-                Section(l10n("About you")) {
+                let hasLinkedInSuggestion = model.currentLinkedInSuggestion(for: context) != nil
+                if hasLinkedInSuggestion { linkedInAssistSection }
+                Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(l10n("First or single name"))
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
@@ -716,7 +713,12 @@ struct NativeApplicationProfileEditor: View {
                             Text(l10n(countryName(code))).tag(code)
                         }
                     }
+                } header: {
+                    Text(l10n("About you"))
+                } footer: {
+                    Text(l10n("Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."))
                 }
+                if !hasLinkedInSuggestion { linkedInAssistSection }
                 if !contactReuseFields.isEmpty { contactReuseSection }
                 Section {
                     Button { pickingPDF = true } label: {
