@@ -708,7 +708,7 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
                                 else "The selected employer boards could not be reached. Your earlier results are still shown.") }
                         return@launch
                     }
-                    val all = ((if (more) state.value.jobs else emptyList()) + page.jobs).distinctBy(DiscoveredJob::id)
+                    val all = mergedJobs(if (more) state.value.jobs else emptyList(), page)
                     val reachedLimit = all.size > DiscoverySnapshotCodec.MAX_JOBS ||
                         all.size == DiscoverySnapshotCodec.MAX_JOBS && page.nextCursor != null
                     val visible = all.take(DiscoverySnapshotCodec.MAX_JOBS)
@@ -765,6 +765,20 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
                         System.currentTimeMillis() + error.retryAfterSeconds * 1000L else it.retryAtMillis) }
             } finally { if (request == generation) mutable.update { it.copy(loading = false, loadingMore = false) } }
         }
+    }
+
+    /** A later page may weaken a board that supplied a first-page row. Keep
+     * the original posting evidence and update only its freshness marker. */
+    private fun mergedJobs(existing: List<DiscoveredJob>, page: DiscoveryPage): List<DiscoveredJob> {
+        val weakened = page.sources.filter { it.status == "stale" || it.status == "unavailable" }
+        val repeatedStale = page.jobs.filter { it.stale }.map { it.sourceId to it.id }.toSet()
+        val marked = existing.map { job ->
+            val affected = (job.sourceId to job.id) in repeatedStale ||
+                weakened.any { PublicDiscoveryService.sameBoard(job.sourceId, it.id) }
+            if (job.stale || !affected) job else job.copy(stale = true)
+        }
+        val ids = marked.mapTo(HashSet()) { it.id }
+        return marked + page.jobs.filter { ids.add(it.id) }
     }
 
     /** Retries the submitted search and leaves a newer filter draft in place. */
