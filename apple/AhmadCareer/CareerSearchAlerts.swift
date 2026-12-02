@@ -251,6 +251,7 @@ final class CareerSearchAlerts: ObservableObject {
     private var delivery: any SearchAlertNotificationDelivering = SystemSearchAlertDelivery()
     private var now: () -> Date = Date.init
     private var generation = 0
+    private var writeRecoveryPending = false
 
     private init() { reload() }
 
@@ -292,7 +293,7 @@ final class CareerSearchAlerts: ObservableObject {
         UserDefaults.standard.string(forKey: scopePreferenceKey) == scopeTag(state.scope)
     }
     private func reload() {
-        watch = nil; storageProblem = false; statusKey = nil; newCount = nil
+        watch = nil; storageProblem = false; writeRecoveryPending = false; statusKey = nil; newCount = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         do {
             let bytes = try Data(contentsOf: file)
@@ -328,6 +329,7 @@ final class CareerSearchAlerts: ObservableObject {
     private func discardWatch(reason: String) {
         generation += 1
         self.watch = nil
+        writeRecoveryPending = false
         statusKey = reason
         newCount = nil
         do { try FileManager.default.removeItem(at: file) }
@@ -391,6 +393,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     func stopWatching() async {
         generation += 1
+        writeRecoveryPending = false
         do {
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         } catch {
@@ -517,11 +520,31 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     private func save(_ value: SearchAlertWatch) throws {
-        guard value.valid, !storageProblem else { throw CocoaError(.coderInvalidValue) }
+        guard value.valid else { throw CocoaError(.coderInvalidValue) }
+        if storageProblem, !recoverableStoredWatch(for: value) { throw CocoaError(.coderInvalidValue) }
         let bytes = try JSONEncoder().encode(value)
         guard bytes.count <= 2 * 1_024 * 1_024 else { throw CocoaError(.coderInvalidValue) }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            if watch != nil { writeRecoveryPending = true }
+            throw error
+        }
+        storageProblem = false
+        writeRecoveryPending = false
+    }
+
+    /// Retry only a failed write of this in-memory watch. A newer disk snapshot,
+    /// another workspace, or a failed removal must never be overwritten.
+    private func recoverableStoredWatch(for value: SearchAlertWatch) -> Bool {
+        guard writeRecoveryPending, let current = watch, current.valid,
+              current.id == value.id, current.scope == value.scope,
+              activeScopeMatches(current),
+              let bytes = try? Data(contentsOf: file), bytes.count <= 2 * 1_024 * 1_024,
+              let saved = try? JSONDecoder().decode(SearchAlertWatch.self, from: bytes),
+              saved.valid, saved == current else { return false }
+        return true
     }
 
     private func fetchComplete(query: DiscoveryQuery, expectedSources: [String]?) async throws -> SearchAlertSnapshot {
