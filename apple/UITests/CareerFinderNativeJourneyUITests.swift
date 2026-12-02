@@ -811,15 +811,24 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try tap(item("record.followUpDate", app: app), app: app)
         let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy-MM-dd"
         guard let day = format.date(from: followUpDay) else { throw ObservationFailure.failed }
-        let labels = ["en_US", "ar_JO"].map { locale -> String in
+        let calendarLabels = ["en_US", "ar_JO"].map { locale -> (days: [String], month: String) in
             let formatter = DateFormatter(); formatter.calendar = Calendar(identifier: .gregorian)
             formatter.locale = Locale(identifier: locale); formatter.dateStyle = .full
-            return formatter.string(from: day)
+            let full = formatter.string(from: day)
+            let separator = locale == "en_US" ? ", " : "، "
+            let parts = full.components(separatedBy: separator)
+            let short = parts.count >= 3 ? parts.dropLast().joined(separator: separator) : full
+            formatter.dateFormat = "MMMM yyyy"
+            return (days: [full, short], month: formatter.string(from: day))
         }
-        let dayButton = app.buttons.matching(NSPredicate(format: "label IN %@", labels)).element
+        let monthHeader = app.buttons.matching(NSPredicate(format: "identifier == %@", "DatePicker.Show"))
+        try wait("The actual calendar month and year match the requested follow-up day", app: app) {
+            monthHeader.count == 1 && calendarLabels.map(\.month).contains(monthHeader.element.value as? String ?? "")
+        }
+        let dayButton = app.buttons.matching(NSPredicate(format: "label IN %@", calendarLabels.flatMap(\.days))).element
         try chromeTap(dayButton, app: app)
-        // The system calendar's exact full-date label remains an explicit runtime
-        // prerequisite. No date binding, store mutation or guessed coordinate.
+        // The system calendar's exact day label and month/year remain explicit
+        // runtime prerequisites. No date binding, store mutation or guessed coordinate.
         let dismissCalendar = exactButton(localized("Done", "تم"), app: app)
         try chromeTap(dismissCalendar, app: app)
         try enterEmpty(item("record.note", app: app), text: note, app: app); try endTyping(app)
