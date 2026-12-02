@@ -623,6 +623,11 @@ struct NativeApplicationProfileEditor: View {
     // The store acknowledges this editor's new revision before refreshing the workspace.
     private var conflicts: Bool { !saving && model.hasConflict(for: context) }
     private var occupied: Bool { saving || model.busy || readingPDF }
+    private func checkpointBackgroundDraftIfReady() {
+        guard scenePhase != .active, changed, !occupied, !closingIntentionally else { return }
+        if model.keepProfileDraft(draft, context: context) { checkpointed = true }
+        else { issue = model.message }
+    }
     var body: some View {
         NavigationStack {
             NativeForm {
@@ -814,7 +819,11 @@ struct NativeApplicationProfileEditor: View {
                     Task {
                         readingPDF = true
                         let scoped = url.startAccessingSecurityScopedResource()
-                        defer { if scoped { url.stopAccessingSecurityScopedResource() }; readingPDF = false }
+                        defer {
+                            if scoped { url.stopAccessingSecurityScopedResource() }
+                            readingPDF = false
+                            checkpointBackgroundDraftIfReady()
+                        }
                         do {
                             let bytes = try await Task.detached(priority: .userInitiated) { try MobileApplicationPolicy.readResume(at: url) }.value
                             try draft.selectResume(bytes, filename: url.lastPathComponent); issue = nil
@@ -866,10 +875,7 @@ struct NativeApplicationProfileEditor: View {
             }
         }
         .onChange(of: scenePhase) { phase in
-            if phase != .active && changed && !occupied {
-                if model.keepProfileDraft(draft, context: context) { checkpointed = true }
-                else { issue = model.message }
-            }
+            if phase != .active { checkpointBackgroundDraftIfReady() }
         }
         .onChange(of: focusedField) { field in
             if emailFieldFocused, field != "email", ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
