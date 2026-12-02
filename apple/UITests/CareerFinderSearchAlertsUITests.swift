@@ -190,4 +190,33 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, acceptThenFailOnce: true)
         waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
     }
+
+    func testRestoringPermissionDoesNotReplayAnEarlierSummary() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_700_000
+        print("SEARCH_ALERT_PERMISSION_RESTORE_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 3600, acceptThenFailOnce: true)
+        waitFor("discovery.alerts.status", containing: "could not schedule the alert", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 3600, denied: true)
+        reveal(app.buttons["discovery.alerts.settings"], in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 8 * 3600)
+        tap("discovery.alerts.shortcut", in: app)
+        reveal(app.buttons["discovery.alerts.disable"], in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists, "A paused alert must not replay")
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 13 * 3600)
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+    }
 }

@@ -339,8 +339,7 @@ final class CareerSearchAlerts: ObservableObject {
     func refreshPermission() async {
         permission = await delivery.permission()
         if permission == .denied {
-            SearchAlertSchedule.cancel()
-            await clearOwnNotifications()
+            _ = await pauseForDeniedPermission()
         }
         else if permission == .allowed { scheduleBackgroundRefresh() }
     }
@@ -432,8 +431,8 @@ final class CareerSearchAlerts: ObservableObject {
         permission = await delivery.permission()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
         guard permission == .allowed else {
+            if permission == .denied { return await pauseForDeniedPermission() }
             SearchAlertSchedule.cancel()
-            await clearOwnNotifications()
             return true
         }
         let stamp = now()
@@ -588,17 +587,35 @@ final class CareerSearchAlerts: ObservableObject {
                 return false
             }
         }
+        try clearPendingSummary(saved)
+        return true
+    }
+
+    private func clearPendingSummary(_ saved: SearchAlertWatch) throws {
         var cleared = saved
         cleared.pendingSummary = nil
         cleared.nextEligibleAt = max(cleared.nextEligibleAt, cleared.lastCheckedAt.addingTimeInterval(SearchAlertSchedule.interval))
         try save(cleared)
         watch = cleared
+    }
+
+    private func pauseForDeniedPermission() async -> Bool {
+        generation += 1
+        SearchAlertSchedule.cancel()
+        if let watch, watch.pendingSummary != nil {
+            // Retire the retry before removing iOS's evidence that it may have already been delivered.
+            do { try clearPendingSummary(watch) }
+            catch { return false }
+        }
+        newCount = nil
+        await clearOwnNotifications(ifCurrentGeneration: generation)
         return true
     }
 
-    private func clearOwnNotifications() async {
+    private func clearOwnNotifications(ifCurrentGeneration ticket: Int? = nil) async {
         let pending = await delivery.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
         let delivered = await delivery.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
+        if let ticket, ticket != generation { return }
         if !pending.isEmpty { delivery.removePending(pending) }
         if !delivered.isEmpty { delivery.removeDelivered(delivered) }
     }
