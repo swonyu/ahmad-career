@@ -1,6 +1,6 @@
 "use client";
 import { useI18n } from "../i18n/LocaleProvider";
-import { formatDateTime, formatNumber } from "../i18n/core";
+import { formatDateTime, formatNumber, type Language } from "../i18n/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Bookmark, Check, FileText, X } from "lucide-react";
 import { countryCodes, friendlyDate, publicURL, linkedInURL, profileEssentials, stageNames, stages, type ApplicationRecord, type Job, type Plan, type Profile } from "./model";
@@ -234,6 +234,29 @@ export function RecordEditor({ record, initialDraft, onDraftChange, onSave, onCa
   </form>;
 }
 
+/** Display only. The saved reason stays the original server sentence. */
+export function presentEmployerRequirement(reason: string, t: (source: string, values?: readonly unknown[]) => string, language: Language): string {
+  const listed = (prefix: string, suffix: string, labels: Record<string, string>) => {
+    if (!reason.startsWith(prefix) || !reason.endsWith(suffix)) return "";
+    const fields = reason.slice(prefix.length, -suffix.length).split(", ");
+    if (!fields.length || fields.some(field => !field)) return "";
+    const arabic = language === "ar";
+    const piece = (field: string) => {
+      const known = Object.hasOwn(labels, field);
+      const text = known ? t(labels[field]) : field;
+      return arabic ? `\u2068${text}\u2069` : text;
+    };
+    const joined = fields.map(piece).join(", ");
+    return t(`${prefix}{0}${suffix}`, [arabic ? `\u200f${joined}` : joined]);
+  };
+  return listed("This employer requires: ", ". Review those fields before submitting.", {
+    name: "Name", email: "Email", resume: "CV", phone: "Phone", urls: "Professional links",
+    comments: "Additional information", consentStore: "Employer data-processing consent", consentMarketing: "Future contact permission",
+  }) || listed("Complete your ", " before automatic submission.", {
+    name: "Name", email: "Email", "PDF résumé": "PDF résumé",
+  }) || t(reason);
+}
+
 const reviewStateLabels: Record<Plan["items"][number]["state"], string> = {
   ready: "Ready for your review",
   blocked: "Submission blocked",
@@ -260,7 +283,7 @@ export function ApplicationDetails({ resumeName, profileRevision, manual = false
 
 export function ReviewDetails({ plan }: { plan: Plan }) {
   const { t, language } = useI18n();
-  return <div className="phone-review-items"><HistoricalTextNotice value={plan} />{plan.items.map(item => <article className="phone-card" key={item.jobId}><p className="phone-kicker">{t(reviewStateLabels[item.state])}</p><h3 dir="auto">{displayHistoricalText(item.title)}</h3><p className="phone-company" dir="auto">{displayHistoricalText(item.company)}</p>{item.job.location && <p className="phone-job-location"><bdi>{displayHistoricalText(item.job.location)}</bdi></p>}{item.reason && <p className="phone-inline-note">{displayHistoricalText(t(item.reason))}</p>}<dl className="phone-review-data"><dt>{t("Employer job page")}</dt><dd><a dir="ltr" href={item.job.url} target="_blank" rel="noopener noreferrer">{displayHistoricalText(item.job.url)}</a></dd><dt>{t("Name")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.name) || t("Not provided")}</dd><dt>{t("Email")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.email) || t("Not provided")}</dd>{item.payloadSummary.phone && <><dt>{t("Phone")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.phone)}</dd></>}{item.payloadSummary.website && <><dt>{t("Portfolio")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.website)}</dd></>}{item.payloadSummary.linkedin && <><dt>{t("LinkedIn profile")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.linkedin)}</dd></>}<dt>{t("CV")}</dt><dd dir="auto">{displayHistoricalText(item.resume?.name) || t("CV not recorded")}</dd><dt>{t("Profile version")}</dt><dd><bdi>{formatNumber(plan.profileRevision, language)}</bdi></dd><dt>{t("Additional information")}</dt><dd className="preserve-lines" dir="auto">{displayHistoricalText(item.payloadSummary.comments) || t("None")}</dd><dt>{t("Employer data-processing consent")}</dt><dd dir="auto">{item.payloadSummary.consentStore === undefined ? t("Unanswered") : item.payloadSummary.consentStore ? t("Yes") : t("No")}</dd><dt>{t("Future contact permission")}</dt><dd dir="auto">{item.payloadSummary.consentMarketing === undefined ? t("Unanswered") : item.payloadSummary.consentMarketing ? t("Yes") : t("No")}</dd></dl>{item.privacyPolicyUrl && <a href={item.privacyPolicyUrl} target="_blank" rel="noopener noreferrer">{t("Employer privacy policy")}</a>}</article>)}</div>;
+  return <div className="phone-review-items"><HistoricalTextNotice value={plan} />{plan.items.map(item => <article className="phone-card" key={item.jobId}><p className="phone-kicker">{t(reviewStateLabels[item.state])}</p><h3 dir="auto">{displayHistoricalText(item.title)}</h3><p className="phone-company" dir="auto">{displayHistoricalText(item.company)}</p>{item.job.location && <p className="phone-job-location"><bdi>{displayHistoricalText(item.job.location)}</bdi></p>}{item.reason && <p className="phone-inline-note">{displayHistoricalText(presentEmployerRequirement(item.reason, t, language))}</p>}<dl className="phone-review-data"><dt>{t("Employer job page")}</dt><dd><a dir="ltr" href={item.job.url} target="_blank" rel="noopener noreferrer">{displayHistoricalText(item.job.url)}</a></dd><dt>{t("Name")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.name) || t("Not provided")}</dd><dt>{t("Email")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.email) || t("Not provided")}</dd>{item.payloadSummary.phone && <><dt>{t("Phone")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.phone)}</dd></>}{item.payloadSummary.website && <><dt>{t("Portfolio")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.website)}</dd></>}{item.payloadSummary.linkedin && <><dt>{t("LinkedIn profile")}</dt><dd dir="auto">{displayHistoricalText(item.payloadSummary.linkedin)}</dd></>}<dt>{t("CV")}</dt><dd dir="auto">{displayHistoricalText(item.resume?.name) || t("CV not recorded")}</dd><dt>{t("Profile version")}</dt><dd><bdi>{formatNumber(plan.profileRevision, language)}</bdi></dd><dt>{t("Additional information")}</dt><dd className="preserve-lines" dir="auto">{displayHistoricalText(item.payloadSummary.comments) || t("None")}</dd><dt>{t("Employer data-processing consent")}</dt><dd dir="auto">{item.payloadSummary.consentStore === undefined ? t("Unanswered") : item.payloadSummary.consentStore ? t("Yes") : t("No")}</dd><dt>{t("Future contact permission")}</dt><dd dir="auto">{item.payloadSummary.consentMarketing === undefined ? t("Unanswered") : item.payloadSummary.consentMarketing ? t("Yes") : t("No")}</dd></dl>{item.privacyPolicyUrl && <a href={item.privacyPolicyUrl} target="_blank" rel="noopener noreferrer">{t("Employer privacy policy")}</a>}</article>)}</div>;
 }
 
 export function RecordSummary({ record }: { record?: ApplicationRecord }) {

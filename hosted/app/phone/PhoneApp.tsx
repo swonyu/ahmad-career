@@ -31,7 +31,7 @@ import { observeNavigationInset } from "./navigation-inset";
 import { continueApprovedPlan } from "./dispatch";
 import { currentSearchCapacity, freezeCurrentSearch, prepareCurrentSearchChunks, selectCurrentSearchJobs, type FrozenSearch, type SearchSelection } from "./current-search-auto-apply";
 import { stopBatchOnce as stopCapturedBatch, type BatchContext } from "./batch-stop";
-import { HistoricalTextNotice, ApplicationDetails, JobCard, JobShare, Modal, ProfileEditor, Readiness, RecordEditor, RecordSummary, ReviewDetails, recoverPhoneFocus } from "./components";
+import { HistoricalTextNotice, ApplicationDetails, JobCard, JobShare, Modal, ProfileEditor, Readiness, RecordEditor, RecordSummary, ReviewDetails, presentEmployerRequirement, recoverPhoneFocus } from "./components";
 import { blankJobLinkDraft, receiptLabel, blankProfile, blankRecord, retainRecordJobContext, blankSnapshot, catalogSchema, civilDate, stageNames, stages, checkReview, discoveryPageSchema, discoveryPath, draftProfileSchema, employerAnswerIdentity, employerReviewRequest, emptyEmployerAnswers, emptyFilters, jobIdentity, jobSchema, linkedInFillChanges, linkedInSearch, parseSnapshot, planSchema, profileAnswerKey, profileEssentials, profileRequest, profileSchema, publicURL, saveEmployerAnswer, today, updateRecord, type ApplicationRecord, type PhoneSafety, type RecoveryDraft, type SavedEmployerAnswer, type SavedEmployerAnswers, type Catalog, type DiscoveryPage, type Filters, type Job, type JobLinkDraft, type PhoneSnapshot, type Plan, type Profile, type ProfileSuggestion, type Receipt, type Workspace } from "./model";
 import { PhoneVaultError, exportPhoneSnapshot, listPhoneSnapshots, loadPhoneSnapshot, removePhoneSnapshot, savePhoneSnapshot } from "./vault";
 
@@ -1370,7 +1370,7 @@ export default function PhoneApp({ account }: { account: Account }) {
                       : reviewed && ["sending", "paused", "complete", "stopped"].includes(autoSearch.phase) ? "Reviewed; check current receipts"
                         : reviewed ? "Ready only after exact approval"
                           : kind === "expired" ? "Earlier review expired; new approval needed" : "Eligible for exact review";
-            return <li key={jobIdentity(job.url)}><a href={job.url} target="_blank" rel="noopener noreferrer"><bdi>{job.title}</bdi> · <bdi>{job.company}</bdi></a><span>{t(label)}</span>{reviewed?.state === "blocked" && reviewed.reason && <small>{t(reviewed.reason)}</small>}</li>;
+            return <li key={jobIdentity(job.url)}><a href={job.url} target="_blank" rel="noopener noreferrer"><bdi>{job.title}</bdi> · <bdi>{job.company}</bdi></a><span>{t(label)}</span>{reviewed?.state === "blocked" && reviewed.reason && <small>{presentEmployerRequirement(reviewed.reason, t, language)}</small>}</li>;
           })}</ul>}</details>
           {(autoSearch.frozen.status !== "complete" || autoSearch.frozen.limited) && <p className="phone-inline-note">{t("Some boards were incomplete or limited. These counts cover every result returned for this check, not unseen openings on employer sites.")}</p>}
           {autoSearch.selection.eligible.length === 0 && <p className="phone-inline-note">{t("No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.")}</p>}

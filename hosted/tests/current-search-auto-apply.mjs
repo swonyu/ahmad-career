@@ -290,11 +290,19 @@ findAutoPanel(phoneTree);
 assert(autoPanel, 'The production current-search review must be visible on Apply');
 const panelCode = ts.transpileModule(`globalThis.renderAutoPanel=()=>(${autoPanel.getText(phoneTree)});`,
   { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
-function renderPanel(capture, language, workspace = null) {
+const componentSource = fs.readFileSync(path.join(project, 'app/phone/components.tsx'), 'utf8');
+const componentTree = ts.createSourceFile('components.tsx', componentSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const requirement = componentTree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'presentEmployerRequirement');
+assert(requirement, 'Expected the production requirement presenter');
+const requirementCode = ts.transpileModule(`${requirement.getText(componentTree).replace(/^export /, '')}\nglobalThis.present = presentEmployerRequirement;`,
+  { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
+const requirementContext = {};
+vm.createContext(requirementContext); vm.runInContext(requirementCode, requirementContext);
+function renderPanel(capture, language, workspace = null, planItems = new Map()) {
   const t = (key, values) => i18n.translate(key, language, values);
-  const context = { React, t, language, formatNumber: i18n.formatNumber,
+  const context = { React, t, language, formatNumber: i18n.formatNumber, presentEmployerRequirement: requirementContext.present,
     displayTime: value => i18n.formatDateTime(value, language),
-    autoSearch: capture, autoPlanItems: new Map(), autoReadyCount: 0,
+    autoSearch: capture, autoPlanItems: planItems, autoReadyCount: 0,
     autoDispositionsOpen: true, autoOpenReviews: [], setAutoDispositionsOpen() {}, setAutoOpenReviews() {},
     autoCapacity: workspace && auto.currentSearchCapacity(capture.selection.eligible, workspace),
     snapshot: { scope: capture.scope, profileDirty: false }, account: workspace?.accountId ? { id: workspace.accountId } : null, workspace,
@@ -375,6 +383,27 @@ test('actual review UI reports all zero-support dispositions in English and Arab
     assert.match(html, new RegExp(i18n.translate('No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.', language).slice(0, 20)));
     assert(!html.includes(i18n.translate('Approve and submit these exact reviews', language)));
   }
+});
+
+test('current-search summary renders a blocked requirement in both languages without changing selection', () => {
+  const reason = 'This employer requires: consentMarketing. Review those fields before submitting.';
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 1, sources: [source], jobs: [job(0)], duplicateResults: 0 };
+  const selection = auto.selectCurrentSearchJobs(frozen, [], emptyWorkspace());
+  const capture = { id: 'synthetic', scope: 'guest', accountId: null, workspaceId: null,
+    frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'prepared' };
+  const planItems = new Map([[model.jobIdentity(job(0).url), { state: 'blocked', reason }]]);
+  for (const language of ['en', 'ar']) {
+    const t = key => i18n.translate(key, language);
+    const html = renderPanel(capture, language, null, planItems);
+    const note = html.match(/<small>(.*?)<\/small>/)?.[1] ?? '';
+    assert(note.includes(t('Future contact permission')));
+    assert(!note.includes('consentMarketing'));
+    assert(html.includes(t('Blocked by exact employer review')));
+    if (language === 'ar') assert.match(note, /[\u0600-\u06ff]/u);
+  }
+  assert.equal(planItems.get(model.jobIdentity(job(0).url)).reason, reason);
+  assert.deepEqual(Array.from(selection.eligible, item => item.url), [job(0).url]);
 });
 
 test('actual review UI offers original employer links when live support is disabled despite a flagged posting', () => {
