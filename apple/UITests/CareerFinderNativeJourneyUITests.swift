@@ -909,10 +909,13 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let unavailable = try checkpoint(.outageResult, app: app)
         try require(unavailable.jobCount == 1 && unavailable.resumeName == "CV-B.pdf"
             && unavailable.immutableAUnchanged == true, "A board outage cannot erase private career work", app: app)
-        try wait("The completed unavailable-board request reports retained or earlier results", app: app) {
-            !item("discovery.cancel", app: app).exists
-                && (item("discovery.error", app: app).exists || discoveryRow(primaryID, app: app).exists)
-        }
+        // The Form can keep its result rows outside the initial accessibility
+        // viewport after a search. Scroll to the exact retained opportunity.
+        let retained = discoveryRow(primaryID, app: app)
+        try reveal(retained, app: app)
+        try require(!item("discovery.cancel", app: app).exists && whole(retained, app: app)
+            && normalized(retained.label).contains(titleA),
+            "The completed unavailable-board request visibly retains the exact earlier result", app: app)
         record("board-outage-retained", app: app)
         try loseNetwork(app)
         app.terminate()
