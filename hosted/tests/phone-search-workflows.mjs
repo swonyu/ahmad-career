@@ -99,6 +99,7 @@ function harness({ initialPage, initialHistory, initialNewResult = null, restore
     parseSnapshot: model.parseSnapshot, ...searchHistory, searchNewResult: initialNewResult, showNewOnly: false, showNewOnlyRef: { current: false },
     fetch() { assert.fail('Search workflow tests must never contact a network'); },
     setBusy(value) { context.busy = value; }, setNotice(value) { context.notice = value; },
+    setFreshSearchPage(value) { context.freshSearchPage = value; }, setBoardsTouched(value) { context.boardsTouched = value; },
     setSearchPage(value) { context.searchPage = value; }, setSearchedFilters(value) { context.searchedFilters = value; },
     setRestored(value) { context.restored = value; }, setAutoSearch() {},
     setSearchNewResult(value) { context.searchNewResult = value; }, setShowNewOnlyState(value) { context.showNewOnly = value; },
@@ -131,7 +132,7 @@ function harness({ initialPage, initialHistory, initialNewResult = null, restore
   };
   Object.defineProperty(context, 'searchSources', { get: () => context.filters.sources });
   vm.createContext(context);
-  for (const name of ['same', 'message', 'setFilters', 'setShowNewOnly', 'assertCurrent', 'local', 'persist', 'run', 'searchJobs']) install(name, context);
+  for (const name of ['same', 'message', 'setFilters', 'editFilter', 'setShowNewOnly', 'assertCurrent', 'local', 'persist', 'run', 'searchJobs']) install(name, context);
   return { context, calls, writes, writeAttempts, writeHook, scope,
     readSaved() { return plain(model.parseSnapshot(JSON.parse(stored), scope)); },
     edit(value) { context.setFilters(plain(value)); },
@@ -479,7 +480,7 @@ findResults(tree); assert(resultsNode, 'The actual results subtree is required')
 assert(liveStatusNode, 'The actual search live region is required');
 function renderSearchSurface(node, searchPage, language, overrides = {}) {
   const calls = [], t = (key, values) => i18n.translate(key, language, values);
-  const scope = { searchPage, searchedFilters: submitted(), filters: draft(), searchSources: draft().sources,
+  const scope = { searchPage, freshSearchPage: searchPage, boardsTouched: false, catalog: null, discoverySourceKey: value => sourceIdentity.parseDiscoverySourceIdentity(value).id, searchedFilters: submitted(), filters: draft(), searchSources: draft().sources,
     restored: false, busy: '', loading: false, locked: false, checkingIdentity: false, jobs: [], cannotSave: false,
     snapshot: { scope: 'guest' }, captureCurrentSearch: () => { calls.push('capture'); },
     searchResultsHeading: { current: null }, chooseEmployerBoards() {},
@@ -490,7 +491,7 @@ function renderSearchSurface(node, searchPage, language, overrides = {}) {
     searchJobs: mode => { calls.push(mode); }, saveJob() {}, setDialog() {}, ...overrides };
   const top = ['discoveryCoverageNotice', 'discoveryLimitNotice'].map(name => `const ${name} = ${declaration(name)};`).join('\n');
   const newness = ['newSearchIDs', 'shownSearchJobs', 'newSearchCount', 'hasSearchComparison'].map(name => `const ${name} = ${declaration(name)};`).join('\n');
-  const { Results } = execute(`${top}\n${newness}\n${declaration('discoveryNoticeText')}\n${declaration('DiscoveryEmptyState')}\nconst incompleteSearch = ${declaration('incompleteSearch')};\nconst localResultLimitReached = ${declaration('localResultLimitReached')};\nconst searchSummary = ${declaration('searchSummary')};\nexports.Results = () => (${node.getText(tree)});`, {
+  const { Results } = execute(`${top}\n${newness}\n${declaration('discoveryNoticeText')}\n${declaration('DiscoveryEmptyState')}\nconst incompleteSearch = ${declaration('incompleteSearch')};\nconst offerTamara = ${declaration('offerTamara')};\nconst localResultLimitReached = ${declaration('localResultLimitReached')};\nconst searchSummary = ${declaration('searchSummary')};\nexports.Results = () => (${node.getText(tree)});`, {
     ...scope, useI18n: () => ({ t, language }),
   });
   const element = Results();
@@ -518,6 +519,36 @@ test('actual nonempty partial and stale results show a localized retry that targ
     assert.equal(buttons[0].props.disabled, false); buttons[0].props.onClick(); assert.deepEqual(r.calls, ['retry']);
     if (value.sources[0].status === 'stale') assert(r.html.includes(r.t('Showing an earlier check of this board.')));
     if (language === 'ar') assert.notEqual(r.t('Retry this search'), 'Retry this search');
+  }
+});
+
+test('a verified empty Riyadh search offers Tamara and keeps the exact language, role and remote filter', async () => {
+  const empty = page({ jobs: [] });
+  const defaults = empty.sources.map(source => source.id);
+  const board = 'greenhouse:tamara';
+  const directory = { defaults, sources: [{ id: board, boardUrl: 'https://job-boards.eu.greenhouse.io/tamara' }] };
+  for (const [language, location] of [['en', 'Riyadh'], ['ar', 'الرياض']]) {
+    const filters = { query: 'IT Manager', location, remoteOnly: true, sources: [] };
+    const scope = { filters, catalog: directory, searchedFilters: { ...filters, sources: defaults }, searchSources: defaults };
+    let chosen;
+    const render = (options = {}) => renderResults(empty, language, { ...scope, searchJobs: (...args) => { chosen = args; }, ...options });
+    const label = i18n.translate('Search Tamara’s board', language);
+    const action = findButtons(render().element, label);
+    assert.equal(action.length, 1);
+    action[0].props.onClick();
+    assert.deepEqual(chosen, ['new', true, board]);
+    for (const state of [{ restored: true }, { boardsTouched: true }, { freshSearchPage: null },
+      { filters: { ...filters, query: 'Analyst' } }, { catalog: { ...directory, defaults: [board] } },
+      { catalog: { ...directory, sources: [] } }, { catalog: { ...directory, sources: [{ id: board, boardUrl: 'https://job-boards.greenhouse.io/another' }] } }]) {
+      assert.equal(findButtons(render(state).element, label).length, 0);
+    }
+    const h = harness({ initialFilters: filters, savedFilters: filters });
+    const pending = h.context.searchJobs('new', false, board);
+    const request = await h.admitted();
+    assert.deepEqual(requestFilters(request), { ...filters, sources: [board] });
+    request.resolve(page()); await pending;
+    assert.deepEqual(plain(h.context.filterDraftRef.current), { ...filters, sources: [board] });
+    assert.equal(h.context.freshSearchPage, h.context.searchPage);
   }
 });
 

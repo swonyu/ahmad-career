@@ -56,7 +56,7 @@ function discoveryNoticeText(notice: string, t: (source: string) => string): str
     : t(notice);
 }
 
-function DiscoveryEmptyState({ status, busy, onRetry, onChooseBoards, retryComplete = false }: { status: DiscoveryPage["status"]; busy: boolean; onRetry?: () => void; onChooseBoards: () => void; retryComplete?: boolean }) {
+function DiscoveryEmptyState({ status, busy, onRetry, onChooseBoards, onSearchTamara, retryComplete = false }: { status: DiscoveryPage["status"]; busy: boolean; onRetry?: () => void; onChooseBoards: () => void; onSearchTamara?: () => void; retryComplete?: boolean }) {
   const { t } = useI18n();
   const title = status === "unavailable" ? "Current openings could not be checked."
     : status === "partial" ? "No matches in the results we could check."
@@ -64,7 +64,7 @@ function DiscoveryEmptyState({ status, busy, onRetry, onChooseBoards, retryCompl
   const detail = status === "unavailable" ? "The selected boards did not return results. Retry the same search, or review the source details."
     : status === "partial" ? "This search is incomplete. Review the source details, or retry the same search."
       : "Try a broader job title, another location, or a different employer board. You can also search LinkedIn above.";
-  return <div className="phone-empty compact"><h2>{t(title)}</h2><p>{t(detail)}</p><div className="phone-actions"><button type="button" className="button secondary" onClick={onChooseBoards}>{t("Choose employer boards")}</button>{(status !== "complete" || retryComplete) && onRetry && <button type="button" className="button secondary" disabled={busy} onClick={onRetry}>{t("Retry this search")}</button>}</div></div>;
+  return <div className="phone-empty compact"><h2>{t(title)}</h2><p>{t(detail)}</p><div className="phone-actions">{onSearchTamara && <button type="button" className="button" disabled={busy} onClick={onSearchTamara}>{t("Search Tamara’s board")}</button>}<button type="button" className="button secondary" onClick={onChooseBoards}>{t("Choose employer boards")}</button>{(status !== "complete" || retryComplete) && onRetry && <button type="button" className="button secondary" disabled={busy} onClick={onRetry}>{t("Retry this search")}</button>}</div></div>;
 }
 
 function message(error: unknown): string {
@@ -126,6 +126,7 @@ export default function PhoneApp({ account }: { account: Account }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null), [catalogError, setCatalogError] = useState("");
   const [boardsTouched, setBoardsTouched] = useState(false), [customBoard, setCustomBoard] = useState("");
   const [filters, setFiltersState] = useState<Filters>({ ...emptyFilters }), [searchPage, setSearchPage] = useState<DiscoveryPage | null>(null), [searchedFilters, setSearchedFilters] = useState<Filters | null>(null), [restored, setRestored] = useState(false);
+  const [freshSearchPage, setFreshSearchPage] = useState<DiscoveryPage | null>(null);
   const filterDraftRef = useRef<Filters>({ ...emptyFilters });
   const startupFilterEdits = useRef(new Set<keyof Filters>()), liveSearchShown = useRef(false);
   const searchForm = useRef<HTMLFormElement>(null), searchOptions = useRef<HTMLDetailsElement>(null), searchResultsHeading = useRef<HTMLHeadingElement>(null);
@@ -457,13 +458,19 @@ export default function PhoneApp({ account }: { account: Account }) {
     } catch (error) { setNotice({ text: message(error), error: true }); }
   };
 
-  const searchJobs = (mode: "new" | "more" | "retry" = "new", revealResults = false) => run(mode === "more" ? "Loading more jobs" : "Searching employer boards", async generation => {
+  const searchJobs = (mode: "new" | "more" | "retry" = "new", revealResults = false, suggestedBoard?: string) => run(mode === "more" ? "Loading more jobs" : "Searching employer boards", async generation => {
     // A new result page changes the user's current search. Earlier prepared
     // reviews remain available in Saved reviews, but cannot be relabelled as it.
     setAutoSearch(null);
+    setFreshSearchPage(null);
+    if (suggestedBoard) {
+      setBoardsTouched(true);
+      editFilter("sources", [suggestedBoard]);
+    }
     const more = mode === "more";
     if (mode !== "new" && !searchedFilters) throw Error("Search again to refresh these results.");
-    const source = mode !== "new" && searchedFilters ? searchedFilters : { ...filters, sources: searchSources };
+    const source = mode !== "new" && searchedFilters ? searchedFilters
+      : { ...filterDraftRef.current, sources: suggestedBoard ? [suggestedBoard] : searchSources };
     const requested = { ...source, sources: [...new Set(source.sources.map(value => value.trim()).filter(Boolean))] };
     if (!requested.sources.length) throw Error("Choose an employer board under Search options first.");
     const cursor = more && !restored ? searchPage?.nextCursor : null;
@@ -522,7 +529,7 @@ export default function PhoneApp({ account }: { account: Account }) {
       // The form remains an editable draft. A response must never replace
       // newer edits, including when retrying or paginating an earlier search.
       const keepNewOnly = more && showNewOnlyRef.current;
-      liveSearchShown.current = true; setSearchPage(result); setSearchedFilters(requested); setRestored(false); setSearchNewResult(null); setShowNewOnly(false);
+      liveSearchShown.current = true; setFreshSearchPage(result); setSearchPage(result); setSearchedFilters(requested); setRestored(false); setSearchNewResult(null); setShowNewOnly(false);
       if (snapshotRef.current && !storageProblem) {
         const data = local();
         const familiarity = evaluateSearchHistory({ history: data.searchHistory ?? emptySearchHistory(), filters: requested, page: result, now: Date.now(), previousResult: more ? searchNewResult ?? undefined : undefined });
@@ -1207,6 +1214,13 @@ export default function PhoneApp({ account }: { account: Account }) {
   const searchSourceNames = searchSources.map(id => catalog?.sources.find(source => source.id === discoverySourceKey(id))?.name ?? id);
   const savedRoleSuggestions = [...new Set((snapshot?.profile.targetRoles ?? []).map(role => role.trim()).filter(Boolean))].slice(0, 3);
   const incompleteSearch = Boolean(searchPage && (searchPage.status !== "complete" || searchPage.limited || searchPage.sources.some(source => source.limited || source.error || ["stale", "unavailable"].includes(source.status))));
+  const offerTamara = Boolean(searchPage && searchPage === freshSearchPage && !restored && !incompleteSearch
+    && !searchPage.jobs.length && !searchPage.totalMatches && !searchPage.nextCursor && !boardsTouched && !filters.sources.length
+    && ["riyadh", "الرياض"].includes(filters.location.trim().toLowerCase())
+    && searchedFilters && same({ ...filters, sources: searchSources }, searchedFilters)
+    && catalog?.defaults.length && !catalog.defaults.includes("greenhouse:tamara")
+    && same(searchPage.sources.map(source => source.id), catalog.defaults)
+    && catalog.sources.some(source => source.id === "greenhouse:tamara" && discoverySourceKey(source.boardUrl) === source.id));
   const localResultLimitReached = Boolean(searchPage?.nextCursor && searchPage.jobs.length >= 200);
   const newSearchIDs = new Set(searchNewResult?.newIds ?? []);
   const shownSearchJobs = (searchPage?.jobs ?? []).filter(job => !showNewOnly || newSearchIDs.has(job.id));
@@ -1285,7 +1299,7 @@ export default function PhoneApp({ account }: { account: Account }) {
           {searchNewResult?.baselineReset && <p className="phone-inline-note">{t("Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new.")}</p>}
           {incompleteSearch && searchPage.jobs.length > 0 && <div className="phone-inline-note" role="status"><p>{t("This search is incomplete. Review the source details, or retry the same search.")}</p>{searchedFilters && <button className="text-button" disabled={Boolean(busy) || loading || locked || checkingIdentity} onClick={() => void searchJobs("retry")}>{t("Retry this search")}</button>}</div>}
           {searchPage.sources.filter(source => source.error || ["stale", "unavailable"].includes(source.status)).map(source => <div className="phone-source-note" key={source.id}><strong><bdi>{source.name}</bdi></strong><a className="text-button" href={source.boardUrl} target="_blank" rel="noopener noreferrer">{t("Open employer page ")}<span className="visually-hidden"><bdi>{source.name}</bdi></span></a>{source.status === "stale" && <p>{t("Showing an earlier check of this board.")}</p>}{(source.error?.message || source.status !== "stale") && <p>{source.error?.message ? t(source.error.message) : t("This board could not provide current results.")}</p>}</div>)}
-          {!searchPage.jobs.length && <DiscoveryEmptyState status={searchPage.status === "complete" && incompleteSearch ? "partial" : searchPage.status} busy={Boolean(busy) || loading || locked || checkingIdentity} onRetry={searchedFilters ? () => void searchJobs("retry") : undefined} onChooseBoards={chooseEmployerBoards} retryComplete={restored} />}
+          {!searchPage.jobs.length && <DiscoveryEmptyState status={searchPage.status === "complete" && incompleteSearch ? "partial" : searchPage.status} busy={Boolean(busy) || loading || locked || checkingIdentity} onRetry={searchedFilters ? () => void searchJobs("retry") : undefined} onChooseBoards={chooseEmployerBoards} onSearchTamara={offerTamara ? () => void searchJobs("new", true, "greenhouse:tamara") : undefined} retryComplete={restored} />}
           {showNewOnly && !shownSearchJobs.length && searchPage.jobs.length > 0 && <div className="phone-empty compact"><h3>{t("No openings are new in the results compared.")}</h3><button type="button" className="text-button" onClick={() => setShowNewOnly(false)}>{t("Show all results")}</button></div>}
           {shownSearchJobs.map(job => <JobCard key={jobIdentity(job.url)} newToSearch={newSearchIDs.has(job.id)} job={{ ...job, country: job.country ?? "" }} saved={jobs.some(saved => jobIdentity(saved.url) === jobIdentity(job.url))} onSave={() => void saveJob({ ...job, country: job.country ?? "" })} onDetails={() => setDialog({ kind: "details", job: { ...job, country: job.country ?? "" } })} busy={cannotSave} />)}
           {localResultLimitReached && <p className="phone-inline-note">{t("You have viewed 200 results. Refine the job title, location, or employer boards to narrow your search.")}</p>}
