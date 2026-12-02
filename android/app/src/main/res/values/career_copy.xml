@@ -268,6 +268,7 @@
     <string name="c_ca69a8c603d2" formatted="false">"Choose (optional)"</string>
     <string name="c_31eb93d4c858" formatted="false">"Choose PDF résumé"</string>
     <string name="c_4e3a2809dd6b" formatted="false">"Choose a PDF CV"</string>
+    <string name="c_c125949debc0" formatted="false">"Choose a PDF document. Renaming another file does not make it a PDF."</string>
     <string name="c_4ed9921eccc2" formatted="false">"Choose a PDF no larger than 5 MB."</string>
     <string name="c_1078418fa9ce" formatted="false">"Choose a PDF with at least one readable page."</string>
     <string name="c_c07579615955" formatted="false">"Choose a complete JSON phone workspace backup."</string>

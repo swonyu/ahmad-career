@@ -266,6 +266,7 @@
 "Choose (optional)" = "Choose (optional)";
 "Choose PDF résumé" = "Choose PDF résumé";
 "Choose a PDF CV" = "Choose a PDF CV";
+"Choose a PDF document. Renaming another file does not make it a PDF." = "Choose a PDF document. Renaming another file does not make it a PDF.";
 "Choose a PDF no larger than 5 MB." = "Choose a PDF no larger than 5 MB.";
 "Choose a PDF with at least one readable page." = "Choose a PDF with at least one readable page.";
 "Choose a complete JSON phone workspace backup." = "Choose a complete JSON phone workspace backup.";

@@ -266,6 +266,7 @@
     "Choose (optional)": "اختر (اختياري)",
     "Choose PDF résumé": "اختيار السيرة الذاتية بصيغة PDF",
     "Choose a PDF CV": "اختر سيرة ذاتية بصيغة PDF",
+    "Choose a PDF document. Renaming another file does not make it a PDF.": "اختر مستند PDF. إعادة تسمية ملف آخر لا تجعله ملف PDF.",
     "Choose a PDF no larger than 5 MB.": "اختر ملف PDF لا يتجاوز 5 ميغابايت.",
     "Choose a PDF with at least one readable page.": "اختر ملف PDF يحتوي على صفحة واحدة قابلة للقراءة على الأقل.",
     "Choose a complete JSON phone workspace backup.": "اختر نسخة احتياطية كاملة لمساحة عمل الهاتف بصيغة JSON.",

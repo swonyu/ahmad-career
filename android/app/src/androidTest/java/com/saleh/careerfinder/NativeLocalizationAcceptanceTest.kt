@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.LocaleList
 import android.os.Build
 import android.app.LocaleManager
@@ -25,6 +26,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -116,6 +118,22 @@ class NativeLocalizationAcceptanceTest {
                 check(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         } finally { screenshot.recycle() }
+    }
+
+    @Test fun renamedPdfShowsArabicCorrectionOnProfile() {
+        display("ar")
+        compose.onNodeWithTag("navigation-profile").revealNavigationTab().performClick()
+        val file = File.createTempFile("synthetic-cv-", ".pdf", context.cacheDir)
+        try {
+            file.writeText("Synthetic text file")
+            compose.runOnUiThread { model.choosePDF(Uri.fromFile(file)) }
+            val correction = "اختر مستند PDF. إعادة تسمية ملف آخر لا تجعله ملف PDF."
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(correction).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(correction).assertIsDisplayed()
+            assertEquals(0, service.calls)
+        } finally {
+            file.delete()
+        }
     }
 
     @Test fun arabicDisplay_keepsProfileAndPrivateScope_andPersistsWithoutServiceCalls() {
