@@ -20,8 +20,8 @@ export function fixtureCertificates(runtimeDir) {
   if(!fs.existsSync(marker)) {
     if(Object.values(files).some(file=>fs.existsSync(file)))throw new Error('Incomplete fixture certificates exist. Use a new private runtime directory.');
     const caConfig=path.join(directory,'ca.cnf'),leafConfig=path.join(directory,'server.cnf'),csr=path.join(directory,'server.csr.pem');
-    fs.writeFileSync(caConfig,'[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ca\n[dn]\nCN=Career Finder Isolated Acceptance CA\n[ca]\nbasicConstraints=critical,CA:true,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n',{mode:0o600});
-    fs.writeFileSync(leafConfig,'[req]\nprompt=no\ndistinguished_name=dn\nreq_extensions=server\n[dn]\nCN=10.0.2.2\n[server]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:10.0.2.2,IP:127.0.0.1\n',{mode:0o600});
+    fs.writeFileSync(caConfig,'[req]\nprompt=no\ndistinguished_name=dn\nx509_extensions=ca\n[dn]\nCN=Career Finder Isolated Acceptance CA\n[ca]\nbasicConstraints=critical,CA:true,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always,issuer\n',{mode:0o600});
+    fs.writeFileSync(leafConfig,'[req]\nprompt=no\ndistinguished_name=dn\n[dn]\nCN=10.0.2.2\n[server]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:10.0.2.2,IP:127.0.0.1\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always,issuer\n',{mode:0o600});
     const run=args=>{
       const result=spawnSync('openssl',args,{cwd:directory,encoding:'utf8',timeout:30000});
       if(result.error||result.status!==0)throw new Error('OpenSSL could not generate the isolated acceptance certificate. Install OpenSSL and use a fresh private runtime directory.');
