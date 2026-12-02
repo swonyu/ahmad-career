@@ -57,14 +57,27 @@ export async function freezeCurrentSearch(
       displayed.status !== first.status || displayed.limited !== first.limited)) {
     throw Error("The current search changed while checking all results. Search again before reviewing applications.");
   }
+  const displayedById = new Map(displayed?.jobs.map(job => [job.id, job]));
+  const postingFields = ["url", "title", "company", "location", "country", "remote", "summary", "sourceName", "checkedAt", "stale"] as const;
   let duplicateResults = 0, rawCount = 0, cursor = first.nextCursor, pages = 0;
   const add = (page: DiscoveryPage) => {
     for (const job of page.jobs) {
       if (seenJobIds.has(job.id)) throw Error("The current search changed while checking all results. Search again before reviewing applications.");
       seenJobIds.add(job.id);
       const identity = jobIdentity(job.url);
-      if (jobs.has(identity)) duplicateResults++;
-      else jobs.set(identity, { ...job });
+      const shown = displayedById.get(job.id);
+      if (shown && postingFields.some(field => shown[field] !== job[field])) {
+        throw Error("The current search changed while checking all results. Search again before reviewing applications.");
+      }
+      displayedById.delete(job.id);
+      const saved = jobs.get(identity);
+      if (saved) {
+        duplicateResults++;
+        saved.stale ||= job.stale;
+        saved.autoApplySupported = saved.autoApplySupported === true && job.autoApplySupported === true
+          && saved.title === job.title && saved.company === job.company
+          && saved.location === job.location && saved.country === job.country;
+      } else jobs.set(identity, { ...job });
       rawCount++;
     }
   };
@@ -84,7 +97,7 @@ export async function freezeCurrentSearch(
     add(page); cursor = page.nextCursor; onProgress(jobs.size, first.totalMatches);
   }
   assertCurrent();
-  if (rawCount !== first.totalMatches || displayed?.jobs.some(job => !jobs.has(jobIdentity(job.url)))) {
+  if (rawCount !== first.totalMatches || displayedById.size > 0) {
     throw Error("The current search could not be completed safely. Search again before reviewing applications.");
   }
   return { filters: { ...filters, sources: [...filters.sources] }, generatedAt: first.generatedAt,
@@ -102,12 +115,17 @@ export function selectCurrentSearchJobs(
   const tracked = new Set(records.filter(record => record.appliedElsewhere).map(record => record.identity));
   const previous = new Map<string, "expired" | "tracked" | "uncertain">();
   const plans = new Map(workspace?.recoverablePlans.map(plan => [plan.id, plan]) ?? []);
+  const activePlanIds = new Set(workspace?.activePlanIds ?? []);
+  const reviewsMayBeOmitted = plans.size >= 20;
   const liveDisabled = workspace?.capabilities?.liveEnabled === false;
   const priority = { expired: 0, tracked: 1, uncertain: 2 };
   for (const attempt of workspace?.attempts ?? []) {
+    const plan = plans.get(attempt.planId);
+    const pendingReview = activePlanIds.has(attempt.planId)
+      || (plan ? !plan.stopped && Date.parse(plan.expiresAt) > now : reviewsMayBeOmitted);
     const kind = attempt.state === "uncertain" ? "uncertain"
       : ["confirmed", "dispatching", "rate_limited"].includes(attempt.state) ? "tracked"
-        : attempt.state === "ready" && (() => { const plan = plans.get(attempt.planId); return Boolean(plan && !plan.stopped && Date.parse(plan.expiresAt) > now); })() ? "tracked"
+        : attempt.state === "ready" && pendingReview ? "tracked"
           : attempt.state === "ready" ? "expired" : null;
     if (!kind) continue;
     const identity = jobIdentity(attempt.url), earlier = previous.get(identity);

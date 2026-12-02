@@ -96,6 +96,28 @@ test('only raw repeated links are counted as duplicates', async () => {
   assert.equal(frozen.duplicateResults, 1);
 });
 
+test('a contradictory duplicate stays manual in either page order', async () => {
+  const original = job(1);
+  for (const conflicting of [{ stale: true }, { autoApplySupported: false }, { title: 'Another role' }]) {
+    const duplicate = { ...original, id: 'other-board-id', ...conflicting };
+    for (const [first, last] of [[original, duplicate], [duplicate, original]]) {
+      const snapshot = await auto.freezeCurrentSearch(page([first], 'next', 2), filters, async () => page([last], null, 2));
+      const selection = auto.selectCurrentSearchJobs(snapshot, [], emptyWorkspace());
+      assert.equal(selection.eligible.length, 0);
+      assert.equal(selection.stale + selection.unavailable, 1);
+      assert.equal(snapshot.duplicateResults, 1);
+    }
+  }
+});
+
+test('the same URL cannot replace the opening or details shown before review', async () => {
+  const shown = page([job(1)], null, 1);
+  for (const replacement of [{ id: 'replacement' }, { company: 'Different employer' }]) {
+    await assert.rejects(auto.freezeCurrentSearch(page([{ ...job(1), ...replacement }], null, 1),
+      filters, async () => assert.fail('unexpected cursor'), () => {}, () => {}, shown), /changed|could not be completed/);
+  }
+});
+
 test('a truncated cursor chain never turns an unobserved row into a duplicate', async () => {
   await assert.rejects(auto.freezeCurrentSearch(page([job(0), job(1)], null, 3), filters,
     async () => assert.fail('No cursor was returned')), /could not be completed safely/);
@@ -126,6 +148,16 @@ test('dispositions separate stale, manual, uncertain, active and expired reviews
   assert.equal(selected.eligible.length, 2);
   assert.equal(selected.uncertain, 1);
   assert.equal(selected.expiredReviews, 1);
+});
+
+test('a ready item outside the capped review list cannot enter a second review', async () => {
+  const frozen = await auto.freezeCurrentSearch(page([job(3)], null, 1), filters, async () => assert.fail('unexpected cursor'));
+  const workspace = { ...emptyWorkspace(), activePlanIds: [], attempts: [{ url: job(3).url, state: 'ready', planId: 'hidden' }],
+    recoverablePlans: Array.from({ length: 20 }, (_, i) => ({ id: 'visible-' + i, stopped: false, expiresAt: '2026-12-03T00:00:00.000Z' })) };
+  assert.equal(auto.selectCurrentSearchJobs(frozen, [], workspace, Date.parse(stamp)).alreadyTracked, 1);
+  workspace.recoverablePlans = [];
+  workspace.activePlanIds = ['hidden'];
+  assert.equal(auto.selectCurrentSearchJobs(frozen, [], workspace, Date.parse(stamp)).eligible.length, 0);
 });
 
 test('disabled live integration makes a flagged posting manual until capability returns', () => {
