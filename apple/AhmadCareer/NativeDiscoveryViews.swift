@@ -6,6 +6,22 @@ func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String
      appCopy(query.remoteOnly ? "Remote evidence" : "Any work arrangement")].joined(separator: " · ")
 }
 
+/// Names the active watch without translating employer names. Empty names are omitted.
+func nativeWatchedBoardLine(_ boardNames: [String], boardsLabel: String, arabic: Bool) -> String? {
+    let names = boardNames.filter { !$0.isEmpty }
+    guard !names.isEmpty else { return nil }
+    let list = names.map { "\u{2068}\($0)\u{2069}" }.joined(separator: arabic ? "، " : ", ")
+    return boardsLabel + " · " + list
+}
+
+func nativeWatchedIdentityLine(state: String, summary: String, boardNames: [String], boardsLabel: String, arabic: Bool) -> String {
+    var parts = [state, summary]
+    if let boards = nativeWatchedBoardLine(boardNames, boardsLabel: boardsLabel, arabic: arabic) {
+        parts.append(boards)
+    }
+    return parts.joined(separator: ". ")
+}
+
 #if os(iOS)
 import SwiftUI
 import UIKit
@@ -264,22 +280,40 @@ struct NativeDiscoveryScreen: View {
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 Section {
                     if let watch = searchAlerts.watch {
-                        Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
-                            .font(.subheadline.weight(.semibold))
-                        Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
-                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("View watched search")) {
+                        let summary = nativeDiscoverySummary(watch.query, appCopy: { l10n($0) })
+                        let boards = nativeWatchedBoardLine(watchedBoardNames(watch.sources), boardsLabel: l10n("Employer boards"), arabic: l10n.locale.language.languageCode?.identifier == "ar")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
+                                .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                            Text(summary)
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("discovery.alerts.watchedSummary")
+                            if let boards {
+                                Text(boards)
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.alerts.boards")
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        Button {
                             Task { await searchAlerts.openWatchedSearch(in: discovery) }
+                        } label: {
+                            Text(l10n("View watched search")).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }
                         .accessibilityIdentifier("discovery.alerts.view")
-                        Button(l10n("Stop watching"), role: .destructive) {
+                        .accessibilityLabel([l10n("View watched search"), summary, boards].compactMap { $0 }.joined(separator: ". "))
+                        Button(role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
+                        } label: {
+                            Text(l10n("Stop watching")).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }
                         .disabled(searchAlerts.busy)
                         .accessibilityIdentifier("discovery.alerts.disable")
                         if discovery.watchableQuery != nil && !watchingCurrentSearch {
-                            Button(l10n("Watch these results instead")) {
+                            Button {
                                 Task { await searchAlerts.startWatching(discovery) }
+                            } label: {
+                                Text(l10n("Watch these results instead")).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }
                             .disabled(searchAlerts.busy)
                             .accessibilityIdentifier("discovery.alerts.replace")
@@ -344,8 +378,10 @@ struct NativeDiscoveryScreen: View {
                         focusedField = nil
                         withAnimation { scroll.scrollTo("discovery.alerts.section", anchor: .top) }
                     } label: {
-                        Label(l10n("New job alerts"), systemImage: "bell.badge")
-                    }.accessibilityIdentifier("discovery.alerts.shortcut")
+                        Label(l10n(searchAlerts.watch == nil ? "New job alerts" : (watchingCurrentSearch ? "Watching this search" : "Watching a previous search")), systemImage: "bell.badge")
+                    }
+                    .accessibilityIdentifier("discovery.alerts.shortcut")
+                    .accessibilityLabel(watchToolbarLabel)
                 }
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -385,6 +421,22 @@ struct NativeDiscoveryScreen: View {
             }
         }
       }
+    }
+    private var watchToolbarLabel: String {
+        guard let watch = searchAlerts.watch else { return l10n("New job alerts") }
+        return nativeWatchedIdentityLine(
+            state: l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"),
+            summary: nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }),
+            boardNames: watchedBoardNames(watch.sources),
+            boardsLabel: l10n("Employer boards"),
+            arabic: l10n.locale.language.languageCode?.identifier == "ar")
+    }
+    private func watchedBoardNames(_ sources: [String]) -> [String] {
+        sources.compactMap { id in
+            if let name = discovery.catalog?.sources.first(where: { $0.id == id })?.name, !name.isEmpty { return name }
+            if let board = DiscoveryPolicy.canonicalBoard(id)?.board, !board.isEmpty { return board }
+            return nil
+        }
     }
     private var watchingCurrentSearch: Bool {
         guard let watch = searchAlerts.watch, watch.scope == discovery.currentScope,

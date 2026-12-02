@@ -40,6 +40,17 @@ struct DiscoverySummaryCheck {
                 try check(render(explicit) == "  · " + translated("Any location") + " · " + translated("Any work arrangement"),
                           "\(language): display formatting does not trim a supplied search value")
                 try check(copied == ["Any location", "Any work arrangement"], "Only genuinely empty text takes a default label")
+                let boards = language == "ar" ? "صفحات وظائف جهات العمل" : "Employer boards"
+                let state = language == "ar" ? "تتم مراقبة بحث سابق" : "Watching a previous search"
+                let summary = render(explicit)
+                let arabic = language == "ar"
+                try check(nativeWatchedBoardLine([], boardsLabel: boards, arabic: arabic) == nil, "\(language): a watch with no board names adds no board line")
+                let line = nativeWatchedBoardLine(["Tamara", "Acme"], boardsLabel: boards, arabic: arabic)
+                let expectedList = ["Tamara", "Acme"].map { "\u{2068}\($0)\u{2069}" }.joined(separator: arabic ? "، " : ", ")
+                try check(line == boards + " · " + expectedList, "\(language): watched boards keep employer names in isolation and use the language's list separator")
+                try check(nativeWatchedIdentityLine(state: state, summary: summary, boardNames: ["Tamara"], boardsLabel: boards, arabic: arabic)
+                    == [state, summary, boards + " · " + "\u{2068}Tamara\u{2069}"].joined(separator: ". "),
+                    "\(language): the watch identity names the state, the saved search, then its boards")
             }
             print("PASS \(checks) actual discovery-summary assertions across English and Arabic")
         } catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }
