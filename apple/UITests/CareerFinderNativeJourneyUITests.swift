@@ -495,14 +495,23 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             let fileViews = phoneRoot.collectionViews.matching(identifier: "File View")
             let folders = fileViews.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
             let titles = folders.staticTexts.matching(NSPredicate(format: "label == %@", filesFolder))
+            let icons = folders.images
             func exactFolder() -> Bool {
-                phoneRoot.count == 1 && fileViews.count == 1 && folders.count == 1 && titles.count == 1
+                guard phoneRoot.count == 1 && fileViews.count == 1 && folders.count == 1
+                    && titles.count == 1 && icons.count == 1 else { return false }
+                let cellFrame = folders.element.frame, iconFrame = icons.element.frame
+                return finite(cellFrame) && finite(iconFrame) && cellFrame.contains(iconFrame)
+                    && iconFrame.maxY < titles.element.frame.minY
                     && folders.element.isEnabled && whole(folders.element, app: app, chrome: true)
                     && whole(titles.element, app: app, chrome: true)
             }
             try waitForOS("The owned local Files folder uniquely names both issued PDFs", app: app) { exactFolder() }
-            try require(exactFolder(), "Only the unique staged Files folder is opened", app: app)
-            folders.element.tap()
+            try require(exactFolder(), "Only the unique staged Files folder icon is opened", app: app)
+            let cellFrame = folders.element.frame, iconFrame = icons.element.frame
+            // The center of an icon-mode Files cell lands on its caption and
+            // starts inline Rename. Touch the verified icon above that caption.
+            folders.element.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: iconFrame.midX - cellFrame.minX, dy: iconFrame.midY - cellFrame.minY)).tap()
         }
         try waitForOS("The actual Files picker opens the exact owned folder", app: app) {
             folderRoot.count == 1 && pickerNav.count == 1
