@@ -501,23 +501,24 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
                 && whole(browse.element, app: app, chrome: true)
         }
         try osChromeTap(browse.element, app: app)
-        let phoneRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "
-                + localized("On My iPhone", "على الـ iPhone")))
-        let folderRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: " + filesFolder))
         let folderHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
         let phoneHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
             localized("On My iPhone", "على الـ iPhone") + ","))
+        let phoneTitle = pickerNav.staticTexts.matching(NSPredicate(format: "label == %@",
+            localized("On My iPhone", "على الـ iPhone")))
         let otherTestFolder = pickerNav.buttons.matching(NSPredicate(format:
             "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Career Finder QA ", filesFolder + ","))
         let backToPhone = pickerNav.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
             "BackButton", localized("On My iPhone", "على الـ iPhone")))
         let localRoots = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
             "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "))
+        func atPhoneRoot() -> Bool {
+            (phoneHeader.count == 1 && phoneTitle.count == 0)
+                || (phoneHeader.count == 0 && phoneTitle.count == 1)
+        }
         try waitForOS("Files Browse opens this device's real local provider", app: app) {
             pickerNav.count == 1 && localRoots.count == 1
-                && (folderHeader.count == 1 || phoneHeader.count == 1
+                && (folderHeader.count == 1 || atPhoneRoot()
                     || (otherTestFolder.count == 1 && backToPhone.count == 1))
         }
         if otherTestFolder.count == 1 && folderHeader.count == 0 {
@@ -525,16 +526,16 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             // out once, then open only this run's distinct test-ID folder.
             try osChromeTap(backToPhone.element, app: app)
             try waitForOS("Files returns to the local root before opening this run's folder", app: app) {
-                phoneRoot.count == 1 && phoneHeader.count == 1 && pickerNav.count == 1
+                localRoots.count == 1 && atPhoneRoot() && pickerNav.count == 1
             }
         }
-        if folderRoot.count == 0 && folderHeader.count == 0 {
-            let fileViews = phoneRoot.collectionViews.matching(identifier: "File View")
+        if folderHeader.count == 0 {
+            let fileViews = localRoots.collectionViews.matching(identifier: "File View")
             let folders = fileViews.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
             let titles = folders.staticTexts.matching(NSPredicate(format: "label == %@", filesFolder))
             let icons = folders.images
             func exactFolder() -> Bool {
-                guard phoneRoot.count == 1 && fileViews.count == 1 && folders.count == 1
+                guard localRoots.count == 1 && atPhoneRoot() && fileViews.count == 1 && folders.count == 1
                     && titles.count == 1 && icons.count == 1 else { return false }
                 let cellFrame = folders.element.frame, iconFrame = icons.element.frame
                 return finite(cellFrame) && finite(iconFrame) && cellFrame.contains(iconFrame)
@@ -551,21 +552,19 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
                 .withOffset(CGVector(dx: iconFrame.midX - cellFrame.minX, dy: iconFrame.midY - cellFrame.minY)).tap()
         }
         try waitForOS("The actual Files picker opens the exact owned folder", app: app) {
-            pickerNav.count == 1 && folderHeader.count == 1
-                && (folderRoot.count == 1 || phoneRoot.count == 1)
+            pickerNav.count == 1 && localRoots.count == 1 && folderHeader.count == 1
         }
         let stem = String(name.dropLast(4))
-        // Files can retain the parent root identifier when reopening a folder.
-        // The unique live folder header and both issued PDF cells bind its view.
-        let ownedRoot = folderRoot.count == 1 ? folderRoot : phoneRoot
-        let fileViews = ownedRoot.collectionViews.matching(identifier: "File View")
+        // Files can retain a prior root identifier after navigation. Its live
+        // owned-folder header and both issued PDF cells bind the current view.
+        let fileViews = localRoots.collectionViews.matching(identifier: "File View")
         let a = fileViews.cells.matching(identifier: "CV-A, pdf")
         let b = fileViews.cells.matching(identifier: "CV-B, pdf")
         let documents = fileViews.cells.matching(NSPredicate(format: "identifier == %@", stem + ", pdf"))
         let filenames = documents.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@", name, stem))
         func exactDocument() -> Bool {
             guard pickerNav.count == 1 && folderHeader.count == 1
-                && (folderRoot.count == 1 || phoneRoot.count == 1), fileViews.count == 1,
+                && localRoots.count == 1 && fileViews.count == 1,
                 a.count == 1 && b.count == 1, documents.count == 1, filenames.count == 1 else { return false }
             return documents.element.isEnabled
                 && whole(documents.element, app: app, chrome: true)
