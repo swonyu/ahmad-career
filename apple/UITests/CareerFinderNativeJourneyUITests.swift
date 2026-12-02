@@ -417,6 +417,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     }
     private func cancelPicker(_ app: XCUIApplication, retaining currentName: String? = nil) throws {
         try openProfile(app)
+        try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: currentName)
         try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
@@ -443,6 +444,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").count == 0
                 && navigationBars(modalNavigationTitle!, app: app).count == 1 && choosePDFButton(app).exists
         }
+        try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: currentName)
         if currentName == nil { try capture("picker-cancelled", anchor: choosePDFButton(app), app: app) }
         try closeProfile(app, save: false)
@@ -643,6 +645,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     private func importPDF(_ name: String, app: XCUIApplication) throws {
         try saveFromSafari(name, app: app)
         try openProfile(app)
+        try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: currentFilename)
         try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
@@ -672,6 +675,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
                 && choosePDFButton(app).label == localized("Replace PDF CV", "استبدال السيرة الذاتية بصيغة PDF")
                 && app.staticTexts.matching(identifier: "application.resume.currentFilename").element.label == name
         }
+        try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: name)
         try capture("selected-" + name, anchor: choosePDFButton(app), app: app)
         try closeProfile(app, save: true)
