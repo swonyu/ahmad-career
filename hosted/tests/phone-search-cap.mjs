@@ -91,7 +91,7 @@ function fixture({ count = 200, status = 'complete', sourceStatus = 'fresh', err
 function render(page, language, overrides = {}) {
   const calls = [];
   const t = (key, values) => i18n.translate(key, language, values);
-  const scope = { searchPage: page, searchedFilters: filters, filters, searchSources: filters.sources,
+  const scope = { searchPage: page, freshSearchPage: null, searchedFilters: filters, filters, searchSources: filters.sources,
     restored: false, busy: '', loading: false, locked: false, checkingIdentity: false, jobs: [], cannotSave: false,
     snapshot: { scope: 'guest' }, captureCurrentSearch: () => { calls.push('capture'); },
     searchResultsHeading: { current: null }, chooseEmployerBoards() {},
@@ -106,7 +106,7 @@ function render(page, language, overrides = {}) {
     .map(name => 'const ' + name + ' = ' + declaration(name) + ';').join('\n');
   // Optional new derived values let this same behavioral test render the
   // unpatched baseline and fail on the missing UI, not a fixture dependency.
-  const derived = ['newSearchIDs', 'shownSearchJobs', 'newSearchCount', 'hasSearchComparison', 'incompleteSearch', 'localResultLimitReached', 'searchSummary']
+  const derived = ['newSearchIDs', 'shownSearchJobs', 'newSearchCount', 'hasSearchComparison', 'incompleteSearch', 'offerTamara', 'localResultLimitReached', 'searchSummary']
     .map(name => ({ name, value: declaration(name, true) }))
     .filter(entry => entry.value !== null)
     .map(entry => 'const ' + entry.name + ' = ' + entry.value + ';').join('\n');
