@@ -39,6 +39,8 @@ class CareerViewModel internal constructor(application: Application, private val
     val state = mutable.asStateFlow()
     val discovery = DiscoveryController(viewModelScope, discoveryService)
     private var polling: Job? = null
+    private var linkedInStatusJob: Job? = null
+    private var linkedInCheckGeneration = 0L
     private var foreground = false
     private val diskMutex = Mutex()
     private var draftSave: Job? = null
@@ -358,6 +360,7 @@ class CareerViewModel internal constructor(application: Application, private val
     fun dismissMessage() { mutable.update { it.copy(error = null, notice = null) } }
 
     fun pair(origin: String, code: String, done: () -> Unit) = action {
+        clearLinkedInAvailability()
         draftSave?.cancel()
         persist()
         val connection = service.pair(origin, code)
@@ -382,6 +385,7 @@ class CareerViewModel internal constructor(application: Application, private val
 
     fun disconnect(expectedConnection: Connection? = state.value.connection) = action {
         require(state.value.connection == expectedConnection) { "The connection changed. Review the current phone connection before disconnecting." }
+        clearLinkedInAvailability()
         draftSave?.cancel()
         persist()
         polling?.cancel()
@@ -401,6 +405,7 @@ class CareerViewModel internal constructor(application: Application, private val
 
     fun removeConnectionLocally(expectedConnection: Connection? = state.value.connection) = action {
         require(state.value.connection == expectedConnection) { "The connection changed. Review the current phone connection before removing it." }
+        clearLinkedInAvailability()
         draftSave?.cancel()
         persist()
         polling?.cancel()
@@ -448,6 +453,32 @@ class CareerViewModel internal constructor(application: Application, private val
             notice = if (authorized(current) == null) "The connected workspace changed. Refresh its LinkedIn details before using them."
                 else "Your profile draft changed. Review the LinkedIn fields again.") }
         return false
+    }
+
+    /** Reads public availability from the fixed Career Finder origin, never a paired custom service. */
+    fun checkLinkedInAvailability() {
+        val current = state.value
+        if (!current.loaded || current.connection != null || current.linkedInAvailability == LinkedInAvailability.Checking) return
+        val token = ++linkedInCheckGeneration
+        val scope = current.privateScope
+        linkedInStatusJob?.cancel()
+        linkedInStatusJob = viewModelScope.launch {
+            mutable.update { if (it.connection == null && it.privateScope == scope) it.copy(linkedInAvailability = LinkedInAvailability.Checking) else it }
+            val result = try { LinkedInSignIn.fetch() }
+            catch (cancel: CancellationException) { throw cancel }
+            if (token != linkedInCheckGeneration) return@launch
+            mutable.update {
+                if (it.connection == null && it.privateScope == scope) it.copy(linkedInAvailability = result)
+                else it.copy(linkedInAvailability = LinkedInAvailability.Unchecked)
+            }
+        }
+    }
+
+    fun clearLinkedInAvailability() {
+        linkedInCheckGeneration++
+        linkedInStatusJob?.cancel()
+        linkedInStatusJob = null
+        mutable.update { it.copy(linkedInAvailability = LinkedInAvailability.Unchecked) }
     }
 
     fun choosePDF(uri: Uri, expectedScope: String = state.value.privateScope) = action {
@@ -1496,6 +1527,7 @@ class CareerViewModel internal constructor(application: Application, private val
         if (foreground != active) foregroundGeneration++
         foreground = active
         if (!active) {
+            clearLinkedInAvailability()
             polling?.cancel(); polling = null
             discovery.saveSearchBeforeBackground()
             if (state.value.loaded && !state.value.busy && !state.value.storageBlocked && draftSave?.isActive == true)

@@ -277,7 +277,9 @@ data class CareerUiState(
     val workspaceUsage: WorkspaceUsage? = null,
     // Memory only. A workspace file keeps the explicit draft and never this offer.
     val linkedInSuggestion: LinkedInProfileSuggestion? = null,
-    val linkedInSuggestionWorkspaceId: String? = null
+    val linkedInSuggestionWorkspaceId: String? = null,
+    // Public availability is memory only; no account or profile value enters the private draft.
+    val linkedInAvailability: LinkedInAvailability = LinkedInAvailability.Unchecked
 ) {
     val profileConflict: ProfileDraft? get() = serverProfile?.takeIf { profileDirty && it.revision != profile.revision }
     val privateScope: String get() = connection?.let { "workspace-" + BoundaryPolicy.workspaceKey(it.origin, it.workspaceId) } ?: "workspace-unpaired"
