@@ -541,11 +541,12 @@ export default function PhoneApp({ account }: { account: Account }) {
     if (!first || !requested || restored) throw Error("Search again to check current openings before preparing applications.");
     const scope = data.scope, controller = new AbortController();
     searchAbort.current = controller;
-    setAutoCaptureProgress({ checked: first.jobs.length, total: first.totalMatches, waiting: false });
+    setAutoCaptureProgress({ checked: 0, total: first.totalMatches, waiting: false });
     try {
       let requestedPages = 0;
-      const frozen = await freezeCurrentSearch(first, requested,
-        async cursor => {
+      // Search may have merged and deduplicated earlier visible pages. Fetch
+      // the raw first page again so the cursor and total row count are proven.
+      const fetchCapturedPage = async (cursor: string | null) => {
           if (requestedPages++ > 0) await waitForSearchBudget(3_500, controller.signal);
           assertCurrent(generation, scope);
           for (let retry = 0; ; retry++) {
@@ -558,9 +559,12 @@ export default function PhoneApp({ account }: { account: Account }) {
               setAutoCaptureProgress(previous => previous && { ...previous, waiting: false });
             }
           }
-        },
+        };
+      const rawFirst = await fetchCapturedPage(null);
+      const frozen = await freezeCurrentSearch(rawFirst, requested,
+        cursor => fetchCapturedPage(cursor),
         () => assertCurrent(generation, scope),
-        (checked, total) => setAutoCaptureProgress({ checked, total, waiting: false }));
+        (checked, total) => setAutoCaptureProgress({ checked, total, waiting: false }), first);
       const current = workspaceRef.current;
       if (account && current?.accountId !== account.id) throw Error("Confirm your account before reviewing applications.");
       const selection = selectCurrentSearchJobs(frozen, data.records, current);
@@ -585,6 +589,7 @@ export default function PhoneApp({ account }: { account: Account }) {
     };
     if (!same(selectCurrentSearchJobs(capture.frozen, data.records, current), capture.selection)) throw Error("Your application records changed. Check this search again before preparing reviews.");
     const capacity = currentSearchCapacity(capture.selection.eligible, current);
+    if (!capacity) throw Error("Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.");
     if (!capacity.enough) throw Error("This entire eligible set exceeds the workspace review capacity. Narrow this search deliberately and check it again; no applications were sent.");
     if (!capture.selection.eligible.length || !current.capabilities.liveEnabled) throw Error("No current result has an available automatic employer integration. Open an employer job page to apply yourself.");
     if (!current.confirmedEmail) throw Error("Automatic applications require a verified account email. Check Profile before preparing reviews.");
@@ -1323,7 +1328,8 @@ export default function PhoneApp({ account }: { account: Account }) {
           {(autoSearch.frozen.status !== "complete" || autoSearch.frozen.limited) && <p className="phone-inline-note">{t("Some boards were incomplete or limited. These counts cover every result returned for this check, not unseen openings on employer sites.")}</p>}
           {autoSearch.selection.eligible.length === 0 && <p className="phone-inline-note">{t("No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.")}</p>}
           {autoSearch.phase === "captured" && autoSearch.selection.eligible.length > 0 && <>
-            {autoCapacity && !autoCapacity.enough && <div className="phone-inline-note" role="alert"><p>{t("The entire eligible set exceeds this workspace's capacity. Narrow the search deliberately; nothing was sent.")}</p><dl className="phone-review-data"><dt>{t("New online job slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredJobs, language)} / {formatNumber(autoCapacity.availableJobs, language)}</dd><dt>{t("Reviews needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredPlans, language)} / {formatNumber(autoCapacity.availablePlans, language)}</dd><dt>{t("Possible attempt slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredAttempts, language)} / {formatNumber(autoCapacity.availableAttempts, language)}</dd></dl></div>}
+            {workspace?.workspaceId && workspace.accountId === autoSearch.accountId && workspace.workspaceId === autoSearch.workspaceId && !autoCapacity && <p className="phone-inline-note" role="alert">{t("Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.")}</p>}
+            {autoCapacity && !autoCapacity.enough && <div className="phone-inline-note" role="alert"><p>{t("The entire eligible set exceeds this workspace's capacity. Narrow the search deliberately; nothing was sent.")}</p><dl className="phone-review-data"><dt>{t("New online job slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredJobs, language)} / {formatNumber(autoCapacity.availableJobs, language)}</dd><dt>{t("Reviews needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredPlans, language)} / {formatNumber(autoCapacity.availablePlans, language)}</dd><dt>{t("Possible attempt slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredAttempts, language)} / {formatNumber(autoCapacity.availableAttempts, language)}</dd><dt>{t("Service attempt slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredAttempts, language)} / {formatNumber(autoCapacity.availableServiceAttempts, language)}</dd></dl></div>}
             {!workspace?.workspaceId || workspace.accountId !== autoSearch.accountId || workspace.workspaceId !== autoSearch.workspaceId ? <p className="phone-inline-note">{t("Sign in and open your private workspace before preparing these exact results.")}</p>
               : !workspace.capabilities.liveEnabled ? <p className="phone-inline-note">{t("No employer integration is active for automatic applications. Your original results remain available.")}</p>
                 : !workspace.confirmedEmail || workspace.emailUpdateRequired ? <p className="phone-inline-note">{t("Automatic applications require a verified account email. Check Profile before preparing reviews.")}</p>

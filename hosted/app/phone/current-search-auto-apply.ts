@@ -1,4 +1,4 @@
-import { discoveryPageSchema, jobIdentity, type ApplicationRecord, type DiscoveryPage, type Filters, type Job, type Plan, type Workspace } from "./model";
+import { discoveryPageSchema, jobIdentity, workspaceUsageSchema, type ApplicationRecord, type DiscoveryPage, type Filters, type Job, type Plan, type Workspace } from "./model";
 
 export type SearchJob = DiscoveryPage["jobs"][number];
 export type FrozenSearch = {
@@ -27,6 +27,7 @@ export type SearchCapacity = {
   availablePlans: number;
   requiredAttempts: number;
   availableAttempts: number;
+  availableServiceAttempts: number;
   enough: boolean;
 };
 
@@ -48,15 +49,23 @@ export async function freezeCurrentSearch(
   fetchPage: (cursor: string) => Promise<DiscoveryPage>,
   assertCurrent: () => void = () => {},
   onProgress: (checked: number, total: number) => void = () => {},
+  displayed: DiscoveryPage | null = null,
 ): Promise<FrozenSearch> {
-  first = discoveryPageSchema.extend({ jobs: discoveryPageSchema.shape.jobs.max(MAX_RESULTS) }).parse(first);
-  const version = sourceVersion(first), jobs = new Map<string, SearchJob>();
-  let duplicateResults = 0, cursor = first.nextCursor, pages = 0;
+  first = discoveryPageSchema.parse(first);
+  const version = sourceVersion(first), jobs = new Map<string, SearchJob>(), seenJobIds = new Set<string>();
+  if (displayed && (displayed.totalMatches !== first.totalMatches || sourceVersion(displayed) !== version ||
+      displayed.status !== first.status || displayed.limited !== first.limited)) {
+    throw Error("The current search changed while checking all results. Search again before reviewing applications.");
+  }
+  let duplicateResults = 0, rawCount = 0, cursor = first.nextCursor, pages = 0;
   const add = (page: DiscoveryPage) => {
     for (const job of page.jobs) {
+      if (seenJobIds.has(job.id)) throw Error("The current search changed while checking all results. Search again before reviewing applications.");
+      seenJobIds.add(job.id);
       const identity = jobIdentity(job.url);
       if (jobs.has(identity)) duplicateResults++;
       else jobs.set(identity, { ...job });
+      rawCount++;
     }
   };
   add(first);
@@ -69,16 +78,19 @@ export async function freezeCurrentSearch(
     const page = discoveryPageSchema.parse(await fetchPage(cursor));
     assertCurrent();
     if (page.totalMatches !== first.totalMatches || sourceVersion(page) !== version || page.status !== first.status || page.limited !== first.limited ||
-        !page.jobs.length || jobs.size + page.jobs.length > MAX_RESULTS) {
+        !page.jobs.length || rawCount + page.jobs.length > MAX_RESULTS) {
       throw Error("The current search changed while checking all results. Search again before reviewing applications.");
     }
     add(page); cursor = page.nextCursor; onProgress(jobs.size, first.totalMatches);
   }
   assertCurrent();
+  if (rawCount !== first.totalMatches || displayed?.jobs.some(job => !jobs.has(jobIdentity(job.url)))) {
+    throw Error("The current search could not be completed safely. Search again before reviewing applications.");
+  }
   return { filters: { ...filters, sources: [...filters.sources] }, generatedAt: first.generatedAt,
     status: first.status, limited: first.limited, totalMatches: first.totalMatches,
     sources: first.sources.map(source => ({ ...source })), jobs: [...jobs.values()],
-    duplicateResults: Math.max(duplicateResults, first.totalMatches - jobs.size) };
+    duplicateResults };
 }
 
 export function selectCurrentSearchJobs(
@@ -90,6 +102,7 @@ export function selectCurrentSearchJobs(
   const tracked = new Set(records.filter(record => record.appliedElsewhere).map(record => record.identity));
   const previous = new Map<string, "expired" | "tracked" | "uncertain">();
   const plans = new Map(workspace?.recoverablePlans.map(plan => [plan.id, plan]) ?? []);
+  const liveDisabled = workspace?.capabilities?.liveEnabled === false;
   const priority = { expired: 0, tracked: 1, uncertain: 2 };
   for (const attempt of workspace?.attempts ?? []) {
     const kind = attempt.state === "uncertain" ? "uncertain"
@@ -106,7 +119,7 @@ export function selectCurrentSearchJobs(
     const kind = prior === "uncertain" ? "uncertain"
       : tracked.has(identity) || prior === "tracked" ? "tracked"
         : job.stale ? "stale"
-          : job.autoApplySupported !== true ? "unavailable"
+          : liveDisabled || job.autoApplySupported !== true ? "unavailable"
             : prior === "expired" ? "expired" : "eligible";
     selection.dispositions.push({ job, kind });
     if (kind === "uncertain") selection.uncertain++;
@@ -118,16 +131,21 @@ export function selectCurrentSearchJobs(
   return selection;
 }
 
-export function currentSearchCapacity(eligible: SearchJob[], workspace: Workspace): SearchCapacity {
+export function currentSearchCapacity(eligible: SearchJob[], workspace: Workspace): SearchCapacity | null {
+  const parsed = workspaceUsageSchema.safeParse(workspace.workspaceUsage);
+  if (!parsed.success) return null;
+  const usage = parsed.data;
+  if (usage.jobs < workspace.jobs.length || usage.plans < workspace.recoverablePlans.length || usage.attempts < workspace.attempts.length) return null;
   const saved = new Set(workspace.jobs.map(job => jobIdentity(job.url)));
   const requiredJobs = eligible.filter(job => !saved.has(jobIdentity(job.url))).length;
-  const availableJobs = Math.max(0, MAX_JOBS - workspace.jobs.length);
+  const availableJobs = Math.max(0, MAX_JOBS - usage.jobs);
   const requiredPlans = Math.ceil(eligible.length / PLAN_SIZE);
-  const availablePlans = Math.max(0, MAX_PLANS - workspace.recoverablePlans.length);
+  const availablePlans = Math.max(0, MAX_PLANS - usage.plans);
   const requiredAttempts = eligible.length;
-  const availableAttempts = Math.max(0, MAX_ATTEMPTS - workspace.attempts.length);
-  return { requiredJobs, availableJobs, requiredPlans, availablePlans, requiredAttempts, availableAttempts,
-    enough: requiredJobs <= availableJobs && requiredPlans <= availablePlans && requiredAttempts <= availableAttempts };
+  const availableAttempts = Math.max(0, MAX_ATTEMPTS - usage.attempts);
+  const availableServiceAttempts = usage.remainingServiceAttempts;
+  return { requiredJobs, availableJobs, requiredPlans, availablePlans, requiredAttempts, availableAttempts, availableServiceAttempts,
+    enough: requiredJobs <= availableJobs && requiredPlans <= availablePlans && requiredAttempts <= availableAttempts && requiredAttempts <= availableServiceAttempts };
 }
 
 export function currentSearchChunks<T>(items: T[]): T[][] {

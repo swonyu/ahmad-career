@@ -36,7 +36,8 @@ const job = index => ({ id: `synthetic-${index}`, title: `Synthetic role ${index
   summary: 'Test only', checkedAt: stamp, stale: false, sourceName: source.name, autoApplySupported: true });
 const page = (jobs, cursor, total = 47) => ({ ok: true, version: 1, generatedAt: stamp, status: 'complete',
   jobs, sources: [{ ...source, matchedCount: total }], nextCursor: cursor, totalMatches: total, limited: false, notice: 'Synthetic search' });
-const emptyWorkspace = () => ({ jobs: [], recoverablePlans: [], attempts: [] });
+const emptyWorkspace = () => ({ jobs: [], recoverablePlans: [], attempts: [],
+  workspaceUsage: { jobs: 0, plans: 0, attempts: 0, remainingServiceAttempts: 10000 } });
 
 test('freezes every cursor page before splitting 47 eligible jobs into 20/20/7 exact reviews', async () => {
   const calls = [], first = page(Array.from({ length: 20 }, (_, i) => job(i)), 'page-2');
@@ -87,11 +88,23 @@ test('changed cursor snapshot aborts before a review can be prepared', async () 
     ({ ...page([job(1)], null, 2), sources: [{ ...source, checkedAt: '2026-12-02T12:01:00.000Z', matchedCount: 2 }] })), /changed/);
 });
 
-test('a previously loaded duplicate is counted from the completed search total', async () => {
-  const frozen = await auto.freezeCurrentSearch(page([job(0), job(1)], null, 3), filters,
-    async () => assert.fail('The current cursor is exhausted'));
+test('only raw repeated links are counted as duplicates', async () => {
+  const duplicate = { ...job(2), url: job(0).url };
+  const frozen = await auto.freezeCurrentSearch(page([job(0), job(1)], 'second', 3), filters,
+    async () => page([duplicate], null, 3), () => {}, () => {}, page([job(0), job(1)], null, 3));
   assert.equal(frozen.jobs.length, 2);
   assert.equal(frozen.duplicateResults, 1);
+});
+
+test('a truncated cursor chain never turns an unobserved row into a duplicate', async () => {
+  await assert.rejects(auto.freezeCurrentSearch(page([job(0), job(1)], null, 3), filters,
+    async () => assert.fail('No cursor was returned')), /could not be completed safely/);
+});
+
+test('a changed displayed search cannot be silently replaced by a new first page', async () => {
+  const shown = page([job(0)], null, 1);
+  await assert.rejects(auto.freezeCurrentSearch(page([job(1)], null, 1), filters,
+    async () => assert.fail('No cursor was returned'), () => {}, () => {}, shown), /could not be completed safely/);
 });
 
 test('dispositions separate stale, manual, uncertain, active and expired reviews', () => {
@@ -115,11 +128,21 @@ test('dispositions separate stale, manual, uncertain, active and expired reviews
   assert.equal(selected.expiredReviews, 1);
 });
 
+test('disabled live integration makes a flagged posting manual until capability returns', () => {
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 1, sources: [source], jobs: [job(0)], duplicateResults: 0 };
+  const selected = auto.selectCurrentSearchJobs(frozen, [], { ...emptyWorkspace(), capabilities: { liveEnabled: false } });
+  assert.equal(selected.eligible.length, 0);
+  assert.equal(selected.unavailable, 1);
+  assert.equal(selected.dispositions[0].kind, 'unavailable');
+});
+
 test('capacity blocks the whole eligible set instead of silently taking the first twenty', () => {
   const eligible = Array.from({ length: 47 }, (_, i) => job(i));
   const workspace = { ...emptyWorkspace(), jobs: Array.from({ length: 180 }, (_, i) => ({ url: job(i + 100).url })),
     recoverablePlans: Array.from({ length: 98 }, (_, i) => ({ id: String(i) })),
-    attempts: Array.from({ length: 480 }, (_, i) => ({ id: String(i) })) };
+    attempts: Array.from({ length: 480 }, (_, i) => ({ id: String(i) })),
+    workspaceUsage: { jobs: 180, plans: 98, attempts: 480, remainingServiceAttempts: 1000 } };
   const capacity = auto.currentSearchCapacity(eligible, workspace);
   assert.equal(capacity.enough, false);
   assert.equal(capacity.requiredJobs, 47);
@@ -128,12 +151,104 @@ test('capacity blocks the whole eligible set instead of silently taking the firs
   assert.equal(capacity.availablePlans, 2);
   assert.equal(capacity.requiredAttempts, 47);
   assert.equal(capacity.availableAttempts, 20);
+  assert.equal(capacity.availableServiceAttempts, 1000);
+});
+
+test('capacity uses total authenticated counts and service headroom, never recoverable lists', () => {
+  const eligible = [job(0), job(1)];
+  const hiddenPlans = { ...emptyWorkspace(), workspaceUsage: { jobs: 0, plans: 100, attempts: 0, remainingServiceAttempts: 10000 } };
+  assert.equal(auto.currentSearchCapacity(eligible, hiddenPlans).availablePlans, 0);
+  assert.equal(auto.currentSearchCapacity(eligible, hiddenPlans).enough, false);
+  const serviceFull = { ...emptyWorkspace(), workspaceUsage: { jobs: 0, plans: 0, attempts: 0, remainingServiceAttempts: 1 } };
+  assert.equal(auto.currentSearchCapacity(eligible, serviceFull).availableServiceAttempts, 1);
+  assert.equal(auto.currentSearchCapacity(eligible, serviceFull).enough, false);
+  assert.equal(auto.currentSearchCapacity(eligible, { ...emptyWorkspace(), workspaceUsage: undefined }), null);
+  assert.equal(auto.currentSearchCapacity(eligible, { ...emptyWorkspace(), workspaceUsage: { jobs: 0, plans: 0, attempts: 0 } }), null);
+  assert.equal(auto.currentSearchCapacity(eligible, { ...emptyWorkspace(), jobs: [{ url: job(3).url }] }), null);
+  assert.equal(model.workspaceUsageSchema.safeParse({ jobs: 0, plans: 1, attempts: 0, remainingServiceAttempts: 0 }).success, true);
+  assert.equal(model.workspaceUsageSchema.safeParse({ jobs: 0, plans: 1, attempts: 0 }).success, false);
 });
 
 const phoneSource = fs.readFileSync(path.join(project, 'app/phone/PhoneApp.tsx'), 'utf8');
 const phoneTree = ts.createSourceFile('PhoneApp.tsx', phoneSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const phoneComponent = phoneTree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'PhoneApp');
 assert(phoneComponent?.body);
+const captureHandler = phoneComponent.body.statements.filter(ts.isVariableStatement)
+  .flatMap(node => node.declarationList.declarations).find(node => node.name.getText(phoneTree) === 'captureCurrentSearch')?.initializer;
+assert(captureHandler, 'The production all-page capture handler must exist');
+const captureCode = ts.transpileModule(`globalThis.captureCurrentSearch=${captureHandler.getText(phoneTree)};`,
+  { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
+const prepareHandler = phoneComponent.body.statements.filter(ts.isVariableStatement)
+  .flatMap(node => node.declarationList.declarations).find(node => node.name.getText(phoneTree) === 'prepareAutoSearch')?.initializer;
+assert(prepareHandler, 'The production current-search preflight handler must exist');
+const prepareCode = ts.transpileModule(`globalThis.prepareAutoSearch=${prepareHandler.getText(phoneTree)};`,
+  { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
+
+test('actual preparation handler makes no mutation when total capacity is missing or full', async () => {
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 2, sources: [source], jobs: [job(0), job(1)], duplicateResults: 0 };
+  const selected = auto.selectCurrentSearchJobs(frozen, [], emptyWorkspace());
+  for (const usage of [undefined,
+    { jobs: 0, plans: 100, attempts: 0, remainingServiceAttempts: 10000 },
+    { jobs: 0, plans: 0, attempts: 0, remainingServiceAttempts: 1 }]) {
+    const workspace = { ...emptyWorkspace(), accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace', workspaceUsage: usage };
+    const capture = { id: 'capture', scope: 'synthetic-scope', accountId: 'synthetic-owner',
+      workspaceId: 'synthetic-workspace', phase: 'captured', frozen, selection: selected };
+    let mutations = 0;
+    const context = { run: async (_label, action) => action(1), autoSearchRef: { current: capture },
+      local: () => ({ scope: 'synthetic-scope', records: [] }), online: () => workspace,
+      account: { id: 'synthetic-owner' }, workspaceRef: { current: workspace },
+      assertCurrent() {}, same: (left, right) => JSON.stringify(left) === JSON.stringify(right),
+      selectCurrentSearchJobs: auto.selectCurrentSearchJobs, currentSearchCapacity: auto.currentSearchCapacity,
+      async phoneAPI() { mutations++; throw Error('No request is allowed before preflight'); },
+      editAutoSearch() { mutations++; },
+    };
+    vm.createContext(context); vm.runInContext(prepareCode, context);
+    await assert.rejects(context.prepareAutoSearch(), usage ? /exceeds the workspace review capacity/ : /capacity could not be verified/);
+    assert.equal(mutations, 0);
+  }
+});
+
+test('actual capture handler completes 2,000 jobs across 40 pages after one rate-limit retry', async () => {
+  const sources = Array.from({ length: 4 }, (_, index) => ({ ...source, id: `lever:global:synthetic-${index}`,
+    boardUrl: `https://jobs.lever.co/synthetic-${index}`, availableCount: 500, matchedCount: 500 }));
+  const largePage = index => ({ ...page(Array.from({ length: 50 }, (_, offset) => job(index * 50 + offset)),
+    index < 39 ? `page-${index + 2}` : null, 2000), sources });
+  const calls = [], waits = [], destinations = [];
+  let captured = null, progress = null, rateLimited = false;
+  const context = { run: async (_label, action) => action(1),
+    local: () => ({ scope: 'synthetic-scope', records: [] }), searchPage: { ...largePage(1),
+      jobs: [...largePage(0).jobs, ...largePage(1).jobs] }, searchedFilters: filters,
+    restored: false, searchAbort: { current: null }, AbortController,
+    setAutoCaptureProgress(next) { progress = typeof next === 'function' ? next(progress) : next; },
+    assertCurrent() {}, freezeCurrentSearch: auto.freezeCurrentSearch, discoveryPageSchema: model.discoveryPageSchema,
+    discoveryPath: model.discoveryPath, selectCurrentSearchJobs: auto.selectCurrentSearchJobs,
+    async waitForSearchBudget(delay) { waits.push(delay); },
+    async phoneAPI(route) {
+      const cursor = new URL(route, 'https://career-finder.invalid').searchParams.get('cursor');
+      const index = cursor ? Number(cursor.slice('page-'.length)) - 1 : 0;
+      calls.push(index);
+      if (index === 20 && !rateLimited) { rateLimited = true; throw new APIError('Wait briefly', 429); }
+      return largePage(index);
+    },
+    APIError, account: null, workspaceRef: { current: null }, crypto: { randomUUID: () => 'capture-2000' },
+    setAutoDispositionsOpen() {}, setAutoOpenReviews() {},
+    setAutoSearch(value) { captured = value; }, setPlan() {}, setReviewAccepted() {},
+    navigate(value) { destinations.push(value); }, setNotice() {},
+  };
+  vm.createContext(context); vm.runInContext(captureCode, context);
+  await context.captureCurrentSearch();
+  assert.equal(captured.frozen.jobs.length, 2000);
+  assert.equal(captured.selection.dispositions.length, 2000);
+  assert.equal(captured.selection.eligible.length, 2000);
+  assert.equal(new Set(calls).size, 40);
+  assert.equal(calls.length, 41);
+  assert.equal(waits.filter(delay => delay === 3500).length, 39);
+  assert.equal(waits.filter(delay => delay === 65000).length, 1);
+  assert.deepEqual(destinations, ['apply']);
+  assert.equal(progress, null);
+  assert.equal(auto.currentSearchCapacity(captured.selection.eligible, emptyWorkspace()).enough, false);
+});
 let autoPanel;
 function findAutoPanel(node) {
   if (ts.isJsxExpression(node) && node.expression?.getText(phoneTree).startsWith('autoSearch && autoSearch.scope === snapshot?.scope')) autoPanel = node.expression;
@@ -150,7 +265,7 @@ function renderPanel(capture, language, workspace = null) {
     autoSearch: capture, autoPlanItems: new Map(), autoReadyCount: 0,
     autoDispositionsOpen: true, autoOpenReviews: [], setAutoDispositionsOpen() {}, setAutoOpenReviews() {},
     autoCapacity: workspace && auto.currentSearchCapacity(capture.selection.eligible, workspace),
-    snapshot: { scope: capture.scope, profileDirty: false }, account: null, workspace,
+    snapshot: { scope: capture.scope, profileDirty: false }, account: workspace?.accountId ? { id: workspace.accountId } : null, workspace,
     busy: '', cannotSave: false, safetyError: '', formChanged: false,
     profileEssentials: () => ({ name: true, email: true, cv: true }),
     jobIdentity: model.jobIdentity, ReviewDetails: () => null,
@@ -230,6 +345,21 @@ test('actual review UI reports all zero-support dispositions in English and Arab
   }
 });
 
+test('actual review UI offers original employer links when live support is disabled despite a flagged posting', () => {
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 1, sources: [source], jobs: [job(0)], duplicateResults: 0 };
+  const workspace = { ...emptyWorkspace(), accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace',
+    capabilities: { liveEnabled: false } };
+  const selection = auto.selectCurrentSearchJobs(frozen, [], workspace);
+  const capture = { id: 'synthetic', scope: 'synthetic-scope', accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace',
+    frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
+  const html = renderPanel(capture, 'en', workspace);
+  assert.match(html, /No current result can be sent automatically/);
+  assert.match(html, /https:\/\/jobs\.lever\.co\/synthetic\/0/);
+  assert.match(html, /Employer-site application required/);
+  assert(!html.includes('Prepare every eligible result for review'));
+});
+
 test('actual review UI explains full capacity failure before offering approval', () => {
   const jobs = Array.from({ length: 47 }, (_, i) => job(i));
   const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
@@ -239,10 +369,27 @@ test('actual review UI explains full capacity failure before offering approval',
     frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
   const workspace = { ...emptyWorkspace(), accountId: null, workspaceId: null,
     jobs: Array.from({ length: 200 }, (_, i) => ({ url: job(i + 100).url })),
+    workspaceUsage: { jobs: 200, plans: 0, attempts: 0, remainingServiceAttempts: 10000 },
     capabilities: { liveEnabled: true } };
   const html = renderPanel(capture, 'en', workspace);
   assert.match(html, /47/);
   assert.match(html, /New online job slots needed \/ available/);
   assert(!html.includes('Prepare every eligible result for review'));
   assert(!html.includes('Approve and submit these exact reviews'));
+});
+
+test('actual review UI blocks preparation when authenticated usage is unavailable', () => {
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false,
+    totalMatches: 1, sources: [source], jobs: [job(0)], duplicateResults: 0 };
+  const selection = auto.selectCurrentSearchJobs(frozen, [], emptyWorkspace());
+  const capture = { id: 'synthetic', scope: 'synthetic-scope', accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace',
+    frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
+  const workspace = { ...emptyWorkspace(), accountId: 'synthetic-owner', workspaceId: 'synthetic-workspace',
+    workspaceUsage: undefined, capabilities: { liveEnabled: true }, confirmedEmail: 'synthetic@example.test',
+    profile: { email: 'synthetic@example.test' } };
+  for (const language of ['en', 'ar']) {
+    const html = renderPanel(capture, language, workspace);
+    assert(html.includes(i18n.translate('Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.', language)));
+    assert(!html.includes(i18n.translate('Prepare every eligible result for review', language)));
+  }
 });

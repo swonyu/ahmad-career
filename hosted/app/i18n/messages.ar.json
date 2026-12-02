@@ -1553,5 +1553,7 @@
   "Employer boards:": "لوحات الوظائف لدى جهات العمل:",
   "Matched results reported by boards": "النتائج المطابقة التي أبلغت بها لوحات الوظائف",
   "Possible attempt slots needed / available": "الحد الأقصى المحتمل لمواضع المحاولات المطلوبة / المتاحة",
+  "Service attempt slots needed / available": "مواضع محاولات الخدمة المطلوبة / المتاحة",
+  "Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.": "تعذّر التحقق من سعة مساحة العمل. حدّث السجلات المتصلة قبل إعداد المراجعات؛ لم تُرسل أي طلبات.",
   "Remote only": "عن بُعد فقط"
 }
