@@ -201,6 +201,7 @@
     <string name="c_9b58caa7e5ed" formatted="false">"تفاصيل محاولة التقديم"</string>
     <string name="c_cc8b822d4e24" formatted="false">"التقديم التلقائي غير مفعّل"</string>
     <string name="c_8d25a280d16f" formatted="false">"التقديم التلقائي متوقف مؤقتًا على هذا الهاتف لأن سجل تقديم يحتاج إلى مراجعة. أوقف العمل النشط وحدّث إيصالات الإرسال. لا يوقف هذا الخدمة أو هاتفًا آخر."</string>
+    <string name="c_17a1531280ba" formatted="false">"تدعم التقديم التلقائي"</string>
     <string name="c_fd470dd7845b" formatted="false">"التقديم التلقائي على نتائج البحث الحالي"</string>
     <string name="c_94eed269b3a4" formatted="false">"التقديم التلقائي · الوظائف: {0}"</string>
     <string name="c_a28571e1bf0a" formatted="false">"الإرسال التلقائي إلى جهات العمل غير مفعّل لهذه الخدمة. لا يزال بإمكانك التقديم مباشرةً على موقع جهة العمل."</string>
@@ -226,6 +227,7 @@
     <string name="c_0f5fed1791e0" formatted="false">"السيرة الذاتية"</string>
     <string name="c_a468d99ab09b" formatted="false">"اسم ملف السيرة الذاتية (اختياري)"</string>
     <string name="c_c55adff0356e" formatted="false">"بصمة السيرة الذاتية"</string>
+    <string name="c_c6bfdb73164d" formatted="false">"السيرة الذاتية في ملفك الشخصي"</string>
     <string name="c_02ec5f9a81c0" formatted="false">"لم يُسجّل ملف السيرة الذاتية"</string>
     <string name="c_923d88251c36" formatted="false">"السيرة الذاتية محفوظة في مساحة التقديم هذه."</string>
     <string name="c_19766ed6ccb2" formatted="false">"إلغاء"</string>
@@ -906,6 +908,7 @@
     <string name="c_26b16bd7a7a7" formatted="false">"لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة."</string>
     <string name="c_cbac18f78ee3" formatted="false">"تم تضمين جزء من هذه الصفحة فقط."</string>
     <string name="c_6c06962f3043" formatted="false">"تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة."</string>
+    <string name="c_ff850ef0a95f" formatted="false">"تشمل المراجعة نتائج هذا البحث فقط."</string>
     <string name="c_e008bacf674d" formatted="false">"يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة."</string>
     <string name="c_104913f7fa5c" formatted="false">"تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
