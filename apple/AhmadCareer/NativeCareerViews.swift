@@ -230,7 +230,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, opportunity, boards
+    case profile, resume, opportunity, boards
     var id: String { rawValue }
 }
 
@@ -266,7 +266,7 @@ private struct NativeShortlistScreen: View {
                           systemImage: "person.crop.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
-                NativeProfileEssentials(profile: applications.profile)
+                NativeProfileEssentials(profile: applications.profile) { sheet = .resume }
             }
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
@@ -294,6 +294,7 @@ private struct NativeShortlistScreen: View {
         .sheet(item: $sheet) { destination in
             switch destination {
             case .profile: NativeApplicationProfileEditor(model: applications)
+            case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
             case .boards: NativeDiscoveryBoards()
             }
