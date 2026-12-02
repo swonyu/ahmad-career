@@ -309,8 +309,19 @@ class NavigationPhoneAcceptanceTest {
         codeField.performTextInput("SYNTHETIC-123")
         hideKeyboard()
         compose.onNodeWithTag("phone-connection").performScrollToNode(hasText(strings("Connect this phone"), substring = false))
-        compose.onNodeWithText(strings("Connect this phone")).performClick()
-        compose.waitUntil(5_000) { !model.state.value.busy && model.state.value.connection != null }
+        val connect = compose.onNodeWithText(strings("Connect this phone"))
+        connect.assertIsEnabled()
+        connect.performClick()
+        try {
+            // Pairing also persists the new workspace and refreshes it from the
+            // synthetic service. Hosted emulator storage can exceed five seconds.
+            compose.waitUntil(15_000) { !model.state.value.busy && model.state.value.connection != null }
+        } catch (_: ComposeTimeoutException) {
+            val state = model.state.value
+            fail("Synthetic pairing did not settle: busy=${state.busy}, connected=${state.connection != null}, " +
+                "error=${state.error}, pairCalls=${service.pairs.size}, workspaceReads=${service.routes.count { it == "workspace" }}")
+        }
+        assertNull(model.state.value.error)
         assertEquals(listOf("https://custom.example.invalid" to "SYNTHETIC-123"), service.pairs.toList())
         assertTrue(service.routes.all { it == "workspace" })
         compose.onNodeWithTag("open-settings").performClick()
