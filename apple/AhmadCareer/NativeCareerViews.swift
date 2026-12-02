@@ -332,6 +332,8 @@ private struct NativeSavedScreen: View {
     init(showFollowUps: Bool = false) {
         _filter = State(initialValue: showFollowUps ? .followUps : .all)
     }
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var followUpDisplay = SavedFollowUpDisplay()
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
     private var jobs: [CareerJob] {
@@ -415,7 +417,7 @@ private struct NativeSavedScreen: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 if let day = applications.followUpDay(for: row.value) {
-                                    Text(l10n.format(day < PhoneRecordDay.string(Date()) ? "Overdue follow-up · {0}" : day == PhoneRecordDay.string(Date()) ? "Follow up today · {0}" : "Follow up · {0}", [l10n.civilDate(day)]))
+                                    Text(l10n.format(followUpDisplay.caption(for: day), [l10n.civilDate(day)]))
                                         .font(.caption).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -465,7 +467,12 @@ private struct NativeSavedScreen: View {
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
             .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
+            .onChange(of: scenePhase) { phase in if phase == .active { refreshFollowUpDisplay() } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                refreshFollowUpDisplay()
+            }
     }
+    private func refreshFollowUpDisplay() { followUpDisplay.refresh() }
 }
 
 private struct NativeSavedComparisonSelection: Identifiable {

@@ -1384,6 +1384,42 @@ private final class LifecycleSuite {
                 }
             }
             try check(MobileApplicationPolicy.jobIdentity("HTTPS://CAREERS.example.com:443/roles/designer/?utm_source=a#top") == MobileApplicationPolicy.jobIdentity(publicURL), "Existing URL identity unifies host/default-port/tracking variants for private records")
+            let riyadh = TimeZone(identifier: "Asia/Riyadh")!
+            var riyadhCalendar = Calendar(identifier: .gregorian)
+            riyadhCalendar.timeZone = riyadh
+            let beforeMidnight = riyadhCalendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 23, minute: 59, second: 59))!
+            let afterMidnight = riyadhCalendar.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 0, minute: 0, second: 0))!
+            let followUps = ["2026-06-15", "2026-06-16", "2026-06-17"]
+            var shown = SavedFollowUpDisplay(now: beforeMidnight, zone: riyadh)
+            try check(shown.renderedToday == "2026-06-15" && shown.overdueCount(followUps) == 0
+                && shown.caption(for: "2026-06-15") == "Follow up today · {0}"
+                && shown.caption(for: "2026-06-16") == "Follow up · {0}",
+                "Just before midnight in Riyadh, today's follow-up is not overdue")
+            try check(PhoneRecordDay.string(afterMidnight, zone: riyadh) == "2026-06-16"
+                && PhoneRecordDay.string(afterMidnight, zone: TimeZone(identifier: "America/New_York")!) == "2026-06-15",
+                "Riyadh midnight starts a new civil day while that same instant is still the previous day in New York")
+            try check(shown.overdueCount(followUps) == 0 && shown.caption(for: "2026-06-15") == "Follow up today · {0}",
+                "Without a refresh, the visible overdue count stays on the pre-midnight day")
+            shown.refresh(now: afterMidnight, zone: riyadh)
+            try check(shown.renderedToday == "2026-06-16" && shown.overdueCount(followUps) == 1 && followUps.count == 3
+                && shown.caption(for: "2026-06-15") == "Overdue follow-up · {0}"
+                && shown.caption(for: "2026-06-16") == "Follow up today · {0}"
+                && shown.caption(for: "2026-06-17") == "Follow up · {0}",
+                "Refreshing at Riyadh midnight marks the previous day overdue and keeps the same follow-up rows")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeCareerViews.swift")
+            let savedSource = try String(contentsOf: views, encoding: .utf8)
+            guard let savedStart = savedSource.range(of: "private struct NativeSavedScreen: View {"),
+                  let savedEnd = savedSource.range(of: "private struct NativeSavedComparisonSelection") else {
+                throw MobileApplicationError(message: "Saved screen source markers moved")
+            }
+            let savedScreen = String(savedSource[savedStart.lowerBound..<savedEnd.lowerBound])
+            try check(savedScreen.contains("SavedFollowUpDisplay")
+                && savedScreen.contains("followUpDisplay.caption(for: day)")
+                && savedScreen.contains("refreshFollowUpDisplay()")
+                && savedScreen.contains("UIApplication.significantTimeChangeNotification")
+                && savedScreen.contains("phase == .active"),
+                "Saved refreshes follow-up labels when the civil day changes in the foreground or on return")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.

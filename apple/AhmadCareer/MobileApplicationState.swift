@@ -215,6 +215,26 @@ enum PhoneRecordDay {
     }
 }
 
+/// The Saved list's last drawn civil day. Reading `Date()` inside the row does not
+/// redraw the list at midnight, so the overdue tally stays on this day until a refresh.
+struct SavedFollowUpDisplay: Equatable {
+    private(set) var renderedToday: String
+    init(now: Date = Date(), zone: TimeZone = .current) {
+        renderedToday = PhoneRecordDay.string(now, zone: zone)
+    }
+    mutating func refresh(now: Date = Date(), zone: TimeZone = .current) {
+        renderedToday = PhoneRecordDay.string(now, zone: zone)
+    }
+    func caption(for day: String) -> String {
+        if day < renderedToday { return "Overdue follow-up · {0}" }
+        if day == renderedToday { return "Follow up today · {0}" }
+        return "Follow up · {0}"
+    }
+    func overdueCount(_ days: [String]) -> Int {
+        days.filter { caption(for: $0) == "Overdue follow-up · {0}" }.count
+    }
+}
+
 struct PhoneRecordScope: Codable, Hashable {
     var origin = ""
     var workspaceID = ""
