@@ -610,7 +610,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             record("search-input-keyboard", app: app, anchor: item("discovery.location", app: app)); try endTyping(app)
         }
         try tap(identifiedButton("discovery.search", app: app), app: app, forward: false)
-        try wait("The actual search finishes", app: app) { !identifiedButton("discovery.cancel", app: app).exists }
+        try wait("The actual search finishes", app: app, inFlightGrace: 10) {
+            !identifiedButton("discovery.cancel", app: app).exists
+        }
     }
     private func discoveryRow(_ id: String, app: XCUIApplication) -> XCUIElement {
         identifiedButton("discovery.job." + sourceID + ":" + id, app: app)
