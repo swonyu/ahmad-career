@@ -656,9 +656,21 @@ final class CareerDiscoveryStore: ObservableObject {
             .appendingPathComponent("CareerFinder/discovery-v1.json")
         self.baseFile = self.file
         restore()
+        #if os(iOS)
+        #if DEBUG
+        let acceptanceRoot: URL? = CareerAppEnvironment.isUIAcceptance ? baseFile.deletingLastPathComponent() : nil
+        #else
+        let acceptanceRoot: URL? = nil
+        #endif
+        CareerSearchAlerts.shared.configure(file: baseFile.deletingLastPathComponent().appendingPathComponent("search-watch-v1.json"),
+            service: self.service, acceptanceRoot: acceptanceRoot)
+        #endif
     }
     /// The legacy unscoped file remains the unpaired search; connecting never adopts it implicitly.
     func attach(to target: PhoneRecordScope) {
+        #if os(iOS)
+        CareerSearchAlerts.shared.attach(to: target)
+        #endif
         guard target.valid, target != scope else { return }
         persist(); requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedQuery = nil
         scope = target
@@ -691,12 +703,18 @@ final class CareerDiscoveryStore: ObservableObject {
         guard storageReadable else { throw DiscoveryFailure(message: "The earlier search file is unreadable and was preserved. It was not replaced by the backup.") }
         try write(bytes); requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedQuery = nil; submittedSearchFailed = false
         restore(); needsNewSearch = true; retryAfter = nil
+        #if os(iOS)
+        CareerSearchAlerts.shared.clearForSearchReset()
+        #endif
     }
     func clearCurrentScope() throws {
         let bytes = try JSONEncoder().encode(DiscoverySavedState())
         try write(bytes); requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedQuery = nil; submittedSearchFailed = false
         storageReadable = true; storageNotice = nil; error = nil; needsNewSearch = false; retryAfter = nil
         restore()
+        #if os(iOS)
+        CareerSearchAlerts.shared.clearForSearchReset()
+        #endif
     }
     private func repaired(_ original: DiscoveryQuery) -> DiscoveryQuery {
         var copy = original
@@ -748,6 +766,18 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     var canLoadMore: Bool { page?.nextCursor != nil && lastQuery == query && !isSearching && !restoredResults && !needsNewSearch }
     var criteriaChanged: Bool { lastQuery != nil && lastQuery != query }
+    #if os(iOS)
+    var currentScope: PhoneRecordScope { scope }
+    var lastSearchSources: [String]? { lastSearchSourceIds }
+    var watchableQuery: DiscoveryQuery? {
+        guard storageReadable, !isSearching, !restoredResults, !needsNewSearch,
+              let lastQuery, lastQuery == query, let page, page.status == "complete", !page.limited,
+              let sources = lastSearchSourceIds, !sources.isEmpty,
+              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil })
+        else { return nil }
+        return lastQuery
+    }
+    #endif
     var newJobIDs: Set<String> { searchNewResult?.baselineReset == true ? [] : Set(searchNewResult?.newIds ?? []) }
     var newJobCount: Int { let ids = newJobIDs; return jobs.filter { ids.contains($0.id) }.count }
     var visibleJobs: [DiscoveryJob] { let ids = newJobIDs; return showNewOnly && hasSearchComparison ? jobs.filter { ids.contains($0.id) } : jobs }

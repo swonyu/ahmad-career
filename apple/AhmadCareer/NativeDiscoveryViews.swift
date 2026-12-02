@@ -8,11 +8,13 @@ func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String
 
 #if os(iOS)
 import SwiftUI
+import UIKit
 
 struct NativeDiscoveryScreen: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @State private var choosingBoards = false
     @State private var profileRolesExpanded = false
     @State private var searchClock = Date()
@@ -20,6 +22,7 @@ struct NativeDiscoveryScreen: View {
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
+      ScrollViewReader { scroll in
         NativeList {
             Section {
                 Text(l10n("Search jobs")).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
@@ -232,12 +235,90 @@ struct NativeDiscoveryScreen: View {
                     }
                 }
             }
+            if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
+                Section {
+                    if let watch = searchAlerts.watch {
+                        Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
+                            .font(.subheadline.weight(.semibold))
+                        Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Button(l10n("View watched search")) {
+                            Task { await searchAlerts.openWatchedSearch(in: discovery) }
+                        }
+                        .accessibilityIdentifier("discovery.alerts.view")
+                        Button(l10n("Stop watching"), role: .destructive) {
+                            Task { await searchAlerts.stopWatching() }
+                        }
+                        .disabled(searchAlerts.busy)
+                        .accessibilityIdentifier("discovery.alerts.disable")
+                        if discovery.watchableQuery != nil && !watchingCurrentSearch {
+                            Button(l10n("Watch these results instead")) {
+                                Task { await searchAlerts.startWatching(discovery) }
+                            }
+                            .disabled(searchAlerts.busy)
+                            .accessibilityIdentifier("discovery.alerts.replace")
+                        }
+                    } else if discovery.watchableQuery != nil && !searchAlerts.storageProblem {
+                        Button {
+                            Task { await searchAlerts.startWatching(discovery) }
+                        } label: {
+                            Label(l10n("Notify me about new matches"), systemImage: "bell.badge")
+                                .frame(minHeight: 44)
+                        }
+                        .disabled(searchAlerts.busy)
+                        .accessibilityIdentifier("discovery.alerts.enable")
+                    } else if !searchAlerts.storageProblem {
+                        Text(l10n("Complete a successful search before turning on job alerts."))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if searchAlerts.busy {
+                        ProgressView(l10n("Checking watched search for new matches…"))
+                    }
+                    if let count = searchAlerts.newCount, count > 0 {
+                        Text(count == 1 ? l10n("One new match found in the latest complete check.")
+                            : l10n.format("{0} new matches found in the latest complete check.", [String(count)]))
+                            .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.alerts.newCount")
+                    }
+                    if let status = searchAlerts.statusKey {
+                        Text(l10n(status)).font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.alerts.status")
+                    }
+                    if searchAlerts.storageProblem {
+                        Button(l10n("Clear unreadable watch"), role: .destructive) {
+                            Task { await searchAlerts.stopWatching() }
+                        }.accessibilityIdentifier("discovery.alerts.clear")
+                    }
+                    if searchAlerts.permission == .denied {
+                        Text(l10n("Notifications are off in iPhone Settings. This watch is paused."))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Button(l10n("Open iPhone Settings")) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }.accessibilityIdentifier("discovery.alerts.settings")
+                    }
+                } header: {
+                    Text(l10n("New job alerts"))
+                } footer: {
+                    Text(l10n("Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent."))
+                }.id("discovery.alerts.section")
+            }
         }
         .listStyle(.insetGrouped).scrollDismissesKeyboard(.interactively)
         .navigationTitle(l10n("Search jobs")).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
         .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
         .toolbar {
+            if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        focusedField = nil
+                        withAnimation { scroll.scrollTo("discovery.alerts.section", anchor: .top) }
+                    } label: {
+                        Label(l10n("New job alerts"), systemImage: "bell.badge")
+                    }.accessibilityIdentifier("discovery.alerts.shortcut")
+                }
+            }
             ToolbarItemGroup(placement: .keyboard) {
                 Button(l10n("Search jobs"), action: beginSearch)
                     .disabled(discovery.isSearching).accessibilityIdentifier("discovery.keyboardSearch")
@@ -274,6 +355,14 @@ struct NativeDiscoveryScreen: View {
                 searchClock = Date()
             }
         }
+      }
+    }
+    private var watchingCurrentSearch: Bool {
+        guard let watch = searchAlerts.watch, watch.scope == discovery.currentScope,
+              let lastQuery = discovery.lastQuery, let sources = discovery.lastSearchSources,
+              sources == watch.sources else { return false }
+        return DiscoveryHistoryPolicy.key(for: lastQuery, sourceIDs: sources)
+            == DiscoveryHistoryPolicy.key(for: watch.query, sourceIDs: watch.sources)
     }
     private var profileRoleShortcuts: [String] {
         applications.profile.targetRoleShortcuts
