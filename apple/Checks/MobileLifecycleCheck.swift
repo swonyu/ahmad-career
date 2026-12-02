@@ -1123,11 +1123,23 @@ private final class LifecycleSuite {
             try check(store.isMarkedApplied(localJob) && store.attempts.isEmpty && service.calls.isEmpty, "A self-reported application creates no receipt or external request")
             let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             try check(restored.currentRecord(for: localJob)?.note == draft.note && restored.followUpDay(for: localJob) == "2026-11-20", "Private note and civil follow-up date survive a real disk reload")
+            try check(restored.activeFollowUpDays == ["2026-11-20"], "A restored saved follow-up feeds the reminder schedule")
+            let zone = TimeZone(identifier: "America/New_York")!
+            let beforeReminder = PhoneRecordDay.calendar(zone: zone).date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 8))!
+            let dates = ["2026-03-07", "2026-03-08", "bad", "2026-03-08", "2026-03-09", "2026-03-10"]
+            let plan = FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: 2)
+            try check(plan.map(\.id) == ["career.followup.2026-03-08", "career.followup.2026-03-09"]
+                && plan.allSatisfy { $0.time.hour == 9 && $0.time.minute == 0 },
+                "One 9 AM local reminder per due day, nearest first, across daylight saving")
+            let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
+            try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
+                && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
+                "Past due times and exhausted notification capacity never schedule")
             try check(restored.currentRecord(for: localJob)?.manualResumeName == "Manual-CV-A.pdf", "An applied record retains its self-entered filename on reload")
             try check(restored.opportunityDraft.title == "Unrelated draft", "Saving an application record preserves an unrelated opportunity draft")
             var closed = draft; closed.stage = .closed
             try check(store.saveRecord(closed, context: store.recordEditContext(for: localJob)!, now: now) && store.isMarkedApplied(localJob), "Closing an applied application retains duplicate protection")
-            try check(store.followUpDay(for: localJob) == nil, "Closed records do not appear as active follow-ups")
+            try check(store.followUpDay(for: localJob) == nil && store.activeFollowUpDays.isEmpty, "Closed records do not appear as active follow-ups")
             var saved = closed; saved.stage = .saved
             let correctionContext = store.recordEditContext(for: localJob)!
             let beforeCorrection = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))

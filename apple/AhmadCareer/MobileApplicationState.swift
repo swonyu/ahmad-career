@@ -146,7 +146,7 @@ enum PhoneRecordDay {
     }
 }
 
-struct PhoneRecordScope: Codable, Equatable {
+struct PhoneRecordScope: Codable, Hashable {
     var origin = ""
     var workspaceID = ""
     var isLocal: Bool { origin.isEmpty && workspaceID.isEmpty }
@@ -266,6 +266,7 @@ struct PhoneOpportunityRecord: Codable, Equatable, Identifiable {
     var archived = false
     var updatedAt = ISO8601DateFormatter().string(from: Date())
     var identity: String { job.identity }
+    var activeFollowUp: String? { archived || stage == .closed || followUpOn.isEmpty ? nil : followUpOn }
     var meaningful: Bool {
         stage != .saved || appliedElsewhere || !appliedOn.isEmpty || !followUpOn.isEmpty
             || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

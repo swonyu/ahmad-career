@@ -248,6 +248,14 @@
     "arguments": 1
   },
   {
+    "key": "{0} new roles match your watched search. Open Search to review.",
+    "parts": [
+      "",
+      " new roles match your watched search. Open Search to review."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "The search service asked for a short wait. Try again after {0}",
     "parts": [
       "The search service asked for a short wait. Try again after ",
@@ -324,6 +332,14 @@
     "parts": [
       "Selected: ",
       " / 30 · Leave empty for no preference."
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} new matches found in the latest complete check.",
+    "parts": [
+      "",
+      " new matches found in the latest complete check."
     ],
     "arguments": 1
   },

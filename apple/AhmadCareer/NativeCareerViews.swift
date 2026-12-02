@@ -97,6 +97,8 @@ struct NativeForm<Content: View>: View {
 final class NativeCareerNavigation: ObservableObject {
     @Published var selectedTab = 0
     @Published var settingsNavigationID = UUID()
+    @Published var searchNavigationID = UUID()
+    @Published var savedNavigationID: UUID?
     func openSettings() {
         settingsNavigationID = UUID()
         selectedTab = 4
@@ -135,6 +137,13 @@ struct NativeCareerRoot: View {
     @StateObject private var applications = CareerAppEnvironment.makeApplicationsStore()
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
     @StateObject private var navigation = NativeCareerNavigation()
+    @StateObject private var reminders = FollowUpReminders()
+    @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
+    private var followUpSchedule: FollowUpSchedule {
+        let days = remind ? applications.activeFollowUpDays : []
+        return FollowUpSchedule(enabled: remind, days: days, locale: l10n.locale)
+    }
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     private var savedCount: Int {
@@ -147,10 +156,12 @@ struct NativeCareerRoot: View {
             NavigationStack { NativeShortlistScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Start"), systemImage: "square.stack") }.tag(0)
             NavigationStack { NativeDiscoveryScreen().settingsShortcut() }
+                .id(navigation.searchNavigationID)
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
-            NavigationStack { NativeSavedScreen().settingsShortcut() }
+            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil).settingsShortcut() }
+                .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
             NavigationStack { NativeSettingsScreen() }
@@ -162,6 +173,25 @@ struct NativeCareerRoot: View {
         .environmentObject(applications)
         .environmentObject(discovery)
         .environmentObject(navigation)
+        .environmentObject(reminders)
+        .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
+            if id.hasPrefix(FollowUpSchedule.prefix) {
+                navigation.savedNavigationID = UUID()
+                navigation.selectedTab = 3
+            } else if id.hasPrefix("career.search.") {
+                navigation.searchNavigationID = UUID()
+                navigation.selectedTab = 1
+                Task { await CareerSearchAlerts.shared.openWatchedSearch(in: discovery) }
+            }
+            notificationRoutes.identifier = nil
+        }
+        .onAppear { reminders.update(followUpSchedule) }
+        .onChange(of: followUpSchedule) { reminders.update($0) }
+        .onChange(of: reminders.permissionRevision) { _ in reminders.update(followUpSchedule) }
+        .onChange(of: scenePhase) { if $0 == .active { reminders.update(followUpSchedule) } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            reminders.update(followUpSchedule)
+        }
         .tint(.careerAccent)
         .preferredColorScheme(NativeAppearance(rawValue: appearance)?.colorScheme)
         .environment(\.locale, (NativeLanguage(rawValue: language) ?? .system).locale)
@@ -295,7 +325,10 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @State private var query = ""
     @State private var adding = false
-    @State private var filter = NativeSavedFilter.all
+    @State private var filter: NativeSavedFilter
+    init(showFollowUps: Bool = false) {
+        _filter = State(initialValue: showFollowUps ? .followUps : .all)
+    }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
     private var jobs: [CareerJob] {
@@ -330,7 +363,7 @@ private struct NativeSavedScreen: View {
             Section {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
-                if filter == .followUps { Text(l10n("Dates you set on this phone, with overdue follow-ups first. No message or notification is sent.")).font(.footnote).foregroundStyle(.secondary) }
+                if filter == .followUps { Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date.")).font(.footnote).foregroundStyle(.secondary) }
             }
             if !applications.savedOpportunities.isEmpty {
                 Section {
@@ -792,7 +825,7 @@ private struct NativeModernRecordEditor: View {
                             .accessibilityIdentifier("record.followUpDate")
                     }
                 } header: { Text(l10n("Optional dates")) } footer: {
-                    Text(l10n("Leave the application date blank if you do not know it. Dates keep the day you selected when your time zone changes. Follow-ups appear in Saved; no notification or message is sent."))
+                    Text(l10n("You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings."))
                 }
                 Section {
                     TextField(l10n("CV filename (optional)"), text: Binding(
@@ -1350,6 +1383,10 @@ private struct NativePlanScreen: View {
 
 @MainActor
 private struct NativeSettingsScreen: View {
+    @EnvironmentObject private var reminders: FollowUpReminders
+    @Environment(\.openURL) private var openURL
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
+    @State private var requestingReminderPermission = false
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
@@ -1409,6 +1446,28 @@ private struct NativeSettingsScreen: View {
                 }
             } header: { Text(l10n("Appearance")) } footer: {
                 Text(l10n("System follows your device appearance. This choice is saved only on this phone."))
+            }
+            Section {
+                Toggle(l10n("Follow-up reminders"), isOn: Binding(get: { remind }, set: { enabled in
+                    remind = enabled
+                    if enabled {
+                        requestingReminderPermission = true
+                        Task {
+                            _ = await reminders.requestPermission()
+                            requestingReminderPermission = false
+                        }
+                    }
+                })).disabled(requestingReminderPermission).accessibilityIdentifier("settings.followUpReminders")
+                if remind && reminders.denied {
+                    Button(l10n("Allow notifications in iPhone Settings")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                }
+                if remind && reminders.schedulingFailed {
+                    Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
+                }
+            } header: { Text(l10n("Reminders")) } footer: {
+                Text(l10n("Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates."))
             }
             Section(l10n("Your workspace")) {
                 Button { connectionSheet = true } label: {

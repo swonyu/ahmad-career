@@ -104,6 +104,7 @@
 "All roles" = "All roles";
 "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied." = "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied.";
 "Allow contact about future opportunities (optional)" = "Allow contact about future opportunities (optional)";
+"Allow notifications in iPhone Settings" = "Allow notifications in iPhone Settings";
 "Allow this employer to store and process my application" = "Allow this employer to store and process my application";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available.";
@@ -248,7 +249,9 @@
 "Checking employer boards…" = "Checking employer boards…";
 "Checking the result before any further submission. " = "Checking the result before any further submission. ";
 "Checking the result before any further submission. {0}" = "Checking the result before any further submission. {0}";
+"Checking watched search for new matches…" = "Checking watched search for new matches…";
 "Checking your employer boards…" = "Checking your employer boards…";
+"Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent." = "Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent.";
 "Choose (optional)" = "Choose (optional)";
 "Choose PDF résumé" = "Choose PDF résumé";
 "Choose a PDF CV" = "Choose a PDF CV";
@@ -319,6 +322,7 @@
 "Clear service address" = "Clear service address";
 "Clear this phone workspace?" = "Clear this phone workspace?";
 "Clear this workspace from this phone" = "Clear this workspace from this phone";
+"Clear unreadable watch" = "Clear unreadable watch";
 "Clear {0}" = "Clear {0}";
 "Close" = "Close";
 "Close " = "Close ";
@@ -341,6 +345,7 @@
 "Compare your entered package" = "Compare your entered package";
 "Compare your private records" = "Compare your private records";
 "Compare {0} at {1} in {2}" = "Compare {0} at {1} in {2}";
+"Complete a successful search before turning on job alerts." = "Complete a successful search before turning on job alerts.";
 "Complete on employer site" = "Complete on employer site";
 "Complete this application on the employer's website." = "Complete this application on the employer's website.";
 "Confirm Mark as not applied before clearing your applied record." = "Confirm Mark as not applied before clearing your applied record.";
@@ -534,6 +539,7 @@
 "Entry" = "Entry";
 "Entry level" = "Entry level";
 "Every attempt, accounted for." = "Every attempt, accounted for.";
+"Every selected board needs a complete check before alerts can start. Try the search again later." = "Every selected board needs a complete check before alerts can start. Try the search again later.";
 "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility." = "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility.";
 "Evidence and freshness" = "Evidence and freshness";
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "Exact degree, work dates, responsibilities, relevant years and certifications.";
@@ -585,6 +591,7 @@
 "Follow-up date · " = "Follow-up date · ";
 "Follow-up date · {0}" = "Follow-up date · {0}";
 "Follow-up due:" = "Follow-up due:";
+"Follow-up reminders" = "Follow-up reminders";
 "Follow-up: " = "Follow-up: ";
 "Follow-up: {0}" = "Follow-up: {0}";
 "Follow-ups" = "Follow-ups";
@@ -599,6 +606,7 @@
 "Future opportunities: {0}" = "Future opportunities: {0}";
 "Get application-service support" = "Get application-service support";
 "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." = "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing.";
+"Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates." = "Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates.";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "Greenhouse board";
 "HTTPS service address" = "HTTPS service address";
@@ -652,6 +660,7 @@
 "Invalid historical text path." = "Invalid historical text path.";
 "Invalid private record name." = "Invalid private record name.";
 "Invalid recovery area." = "Invalid recovery area.";
+"Job follow-up" = "Job follow-up";
 "Job link" = "Job link";
 "Job links and applications" = "Job links and applications";
 "Job preferences" = "Job preferences";
@@ -776,6 +785,9 @@
 "Needs review" = "Needs review";
 "Needs verification" = "Needs verification";
 "New employer listing. Review full requirements before applying." = "New employer listing. Review full requirements before applying.";
+"New job alerts" = "New job alerts";
+"New matches were found, but iPhone could not schedule the alert." = "New matches were found, but iPhone could not schedule the alert.";
+"New matching jobs" = "New matching jobs";
 "New only" = "New only";
 "New since my last search" = "New since my last search";
 "New to this search" = "New to this search";
@@ -797,6 +809,7 @@
 "No matches in the results we could check." = "No matches in the results we could check.";
 "No matching jobs in these boards." = "No matching jobs in these boards.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "No more recovery files can be saved on this phone. Your existing recovery files are kept.";
+"No new matches in the latest complete check." = "No new matches in the latest complete check.";
 "No openings are new in the results compared." = "No openings are new in the results compared.";
 "No pay floor" = "No pay floor";
 "No private note" = "No private note";
@@ -828,6 +841,9 @@
 "Not stated" = "Not stated";
 "Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet." = "Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet.";
 "Nothing is sent until you choose a destination and finish sharing. Edits here change only this export." = "Nothing is sent until you choose a destination and finish sharing. Edits here change only this export.";
+"Notifications are off in iPhone Settings. This watch is paused." = "Notifications are off in iPhone Settings. This watch is paused.";
+"Notifications are off. Enable them in iPhone Settings to watch a search." = "Notifications are off. Enable them in iPhone Settings to watch a search.";
+"Notify me about new matches" = "Notify me about new matches";
 "Offer" = "Offer";
 "Offer received" = "Offer received";
 "Offers" = "Offers";
@@ -836,6 +852,8 @@
 "On site" = "On site";
 "On this phone" = "On this phone";
 "One final look." = "One final look.";
+"One new match found in the latest complete check." = "One new match found in the latest complete check.";
+"One new role matches your watched search. Open Search to review." = "One new role matches your watched search. Open Search to review.";
 "One-time code" = "One-time code";
 "One-time connection code" = "One-time connection code";
 "Online checked this session" = "Online checked this session";
@@ -855,6 +873,7 @@
 "Open employer page" = "Open employer page";
 "Open employer page for {0} at {1}" = "Open employer page for {0} at {1}";
 "Open employer posting" = "Open employer posting";
+"Open iPhone Settings" = "Open iPhone Settings";
 "Open job: {0} in {1}" = "Open job: {0} in {1}";
 "Open official application" = "Open official application";
 "Open original employer board" = "Open original employer board";
@@ -868,6 +887,7 @@
 "Open the employer board" = "Open the employer board";
 "Open unpaired phone workspace" = "Open unpaired phone workspace";
 "Open your application workspace" = "Open your application workspace";
+"Open your saved follow-ups for today." = "Open your saved follow-ups for today.";
 "Open {0} at {1} on the employer’s site" = "Open {0} at {1} on the employer’s site";
 "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces." = "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces.";
 "Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider." = "Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider.";
@@ -900,6 +920,7 @@
 "Outside current country coverage" = "Outside current country coverage";
 "Overdue follow-up · " = "Overdue follow-up · ";
 "Overdue follow-up · {0}" = "Overdue follow-up · {0}";
+"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date." = "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date.";
 "PDF CV added" = "PDF CV added";
 "PDF CV needed" = "PDF CV needed";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "PDF kept in your private draft. Save the connected profile when you are ready to share it.";
@@ -1068,6 +1089,7 @@
 "Reload the workspace?" = "Reload the workspace?";
 "Reload workspace" = "Reload workspace";
 "Remaining work was stopped. Any earlier provider outcome is preserved." = "Remaining work was stopped. Any earlier provider outcome is preserved.";
+"Reminders" = "Reminders";
 "Remote" = "Remote";
 "Remote evidence" = "Remote evidence";
 "Remote label · check location limits" = "Remote label · check location limits";
@@ -1255,6 +1277,7 @@
 "Search a role from your saved profile" = "Search a role from your saved profile";
 "Search again" = "Search again";
 "Search again for current openings." = "Search again for current openings.";
+"Search alerts are off." = "Search alerts are off.";
 "Search and save jobs" = "Search and save jobs";
 "Search could not finish. Check your connection and try again; previous results are kept." = "Search could not finish. Check your connection and try again; previous results are kept.";
 "Search countries" = "Search countries";
@@ -1335,6 +1358,7 @@
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first.";
+"Some reminders could not be scheduled. Reopen the app to retry." = "Some reminders could not be scheduled. Reopen the app to retry.";
 "Some sources are unavailable, cached or limited. The details below explain the coverage." = "Some sources are unavailable, cached or limited. The details below explain the coverage.";
 "Source" = "Source";
 "Source and freshness" = "Source and freshness";
@@ -1368,6 +1392,7 @@
 "Stop this batch" = "Stop this batch";
 "Stop this review" = "Stop this review";
 "Stop was requested while preparing to send. Review receipts before approving again." = "Stop was requested while preparing to send. Review receipts before approving again.";
+"Stop watching" = "Stop watching";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept.";
 "Stopped" = "Stopped";
 "Storage problem. {0}" = "Storage problem. {0}";
@@ -1445,6 +1470,7 @@
 "The discovery service is unavailable. Your saved opportunities are still on this phone." = "The discovery service is unavailable. Your saved opportunities are still on this phone.";
 "The discovery service returned an unreadable response. Try again later." = "The discovery service returned an unreadable response. Try again later.";
 "The earlier profile was saved. Your newer edits are still a draft." = "The earlier profile was saved. Your newer edits are still a draft.";
+"The earlier search alert watch was cleared after changing workspaces." = "The earlier search alert watch was cleared after changing workspaces.";
 "The earlier search file is unreadable and was preserved. It was not replaced by the backup." = "The earlier search file is unreadable and was preserved. It was not replaced by the backup.";
 "The employer directory was incomplete. Your saved boards are unchanged." = "The employer directory was incomplete. Your saved boards are unchanged.";
 "The employer no longer lists this posting. No application was sent." = "The employer no longer lists this posting. No application was sent.";
@@ -1513,10 +1539,13 @@
 "The saved record changed after this draft began. Compare the saved details before keeping your edits. No status change has been applied." = "The saved record changed after this draft began. Compare the saved details before keeping your edits. No status change has been applied.";
 "The saved record identity could not be verified. Its file is preserved." = "The saved record identity could not be verified. Its file is preserved.";
 "The saved review remains available. Your unreviewed message and permission changes will be discarded." = "The saved review remains available. Your unreviewed message and permission changes will be discarded.";
+"The saved search alert watch could not be read. It was preserved." = "The saved search alert watch could not be read. It was preserved.";
 "The saved search in this backup is unreadable." = "The saved search in this backup is unreadable.";
 "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup." = "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup.";
 "The saved workspace changed. Reopen its current details." = "The saved workspace changed. Reopen its current details.";
 "The saved workspace could not be read completely. Its encrypted file is preserved." = "The saved workspace could not be read completely. Its encrypted file is preserved.";
+"The search alert watch could not be cleared from this phone. Try again." = "The search alert watch could not be cleared from this phone. Try again.";
+"The search alert watch could not start. Check your connection and try again." = "The search alert watch could not start. Check your connection and try again.";
 "The search could not be completed. Earlier results are kept; check your connection and try again." = "The search could not be completed. Earlier results are kept; check your connection and try again.";
 "The search could not be completed. Try again later." = "The search could not be completed. Try again later.";
 "The search response could not be read. Previous results are preserved." = "The search response could not be read. Previous results are preserved.";
@@ -1571,6 +1600,7 @@
 "The service returned incomplete CV metadata. Your current file choice is preserved." = "The service returned incomplete CV metadata. Your current file choice is preserved.";
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying.";
+"The watched boards could not be checked completely. No alert was sent." = "The watched boards could not be checked completely. No alert was sent.";
 "The workspace changed during its read." = "The workspace changed during its read.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "The workspace changed while choosing a PDF. Choose it again from the intended profile.";
 "The workspace changed while choosing a backup. Choose the file again from the destination workspace." = "The workspace changed while choosing a backup. Choose the file again from the destination workspace.";
@@ -1815,8 +1845,13 @@
 "View employer / existing application" = "View employer / existing application";
 "View receipts" = "View receipts";
 "View saved versions ({0})" = "View saved versions ({0})";
+"View watched search" = "View watched search";
 "Waiting for provider" = "Waiting for provider";
 "Waiting to retry" = "Waiting to retry";
+"Watch these results instead" = "Watch these results instead";
+"Watching a previous search" = "Watching a previous search";
+"Watching this search" = "Watching this search";
+"Watching this search. Earlier matches will not trigger an alert." = "Watching this search. Earlier matches will not trigger an alert.";
 "Website" = "Website";
 "Website or portfolio" = "Website or portfolio";
 "Website or portfolio (optional)" = "Website or portfolio (optional)";
@@ -1833,6 +1868,7 @@
 "You can close this form and keep an unfinished draft on this phone, even if some fields are blank." = "You can close this form and keep an unfinished draft on this phone, even if some fields are blank.";
 "You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending." = "You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending.";
 "You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search." = "You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search.";
+"You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings." = "You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings.";
 "You can leave this screen. Receipts are saved by the service." = "You can leave this screen. Receipts are saved by the service.";
 "You can search without an account. Add your own profile when you’re ready to prepare applications." = "You can search without an account. Add your own profile when you’re ready to prepare applications.";
 "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying." = "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying.";
@@ -1939,6 +1975,8 @@
 "{0} invalid listings were excluded." = "{0} invalid listings were excluded.";
 "{0} listing checks failed; results may be incomplete." = "{0} listing checks failed; results may be incomplete.";
 "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept." = "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept.";
+"{0} new matches found in the latest complete check." = "{0} new matches found in the latest complete check.";
+"{0} new roles match your watched search. Open Search to review." = "{0} new roles match your watched search. Open Search to review.";
 "{0} of 2 selected" = "{0} of 2 selected";
 "{0} of 2,000 characters" = "{0} of 2,000 characters";
 "{0} of 3 application essentials ready" = "{0} of 3 application essentials ready";

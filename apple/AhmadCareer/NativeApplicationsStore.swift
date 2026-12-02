@@ -161,8 +161,17 @@ final class NativeApplicationsStore: ObservableObject {
         recordVersions(for: job).contains { !$0.archived && $0.appliedElsewhere }
     }
     func followUpDay(for job: [String: ApplicationValue]) -> String? {
-        recordVersions(for: job).filter { !$0.archived && $0.stage != .closed && !$0.followUpOn.isEmpty }
-            .map(\.followUpOn).sorted().first
+        recordVersions(for: job).compactMap(\.activeFollowUp).min()
+    }
+    var activeFollowUpDays: [String] {
+        // Saved shows one row per job and workspace, with the earliest active follow-up in a conflict.
+        var earliest: [PhoneRecordScope: [String: String]] = [:]
+        for record in state.applicationRecords where record.scope.isLocal || record.scope == state.recordScope {
+            guard let day = record.activeFollowUp else { continue }
+            let previous = earliest[record.scope]?[record.identity] ?? day
+            earliest[record.scope, default: [:]][record.identity] = min(previous, day)
+        }
+        return Set(earliest.values.flatMap { $0.values }).sorted()
     }
     var savedOpportunities: [[String: ApplicationValue]] {
         var values = jobs
