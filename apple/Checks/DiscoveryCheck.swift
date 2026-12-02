@@ -645,7 +645,93 @@ private final class DiscoverySuite {
         try check(!model.canSuggestRiyadhBoard, "A catalog without a validated Tamara board offers no action")
         scenarios += 1
     }
+    private func runRetainedRowFreshnessChecks() async throws {
+        let firstChecked = "2026-12-02T08:00:00Z", laterChecked = "2026-12-02T09:00:00Z"
+        let a = "lever:global:synthetic-a", b = "lever:global:synthetic-b"
+        let aID = a + ":20000000-0000-4000-8000-000000000001"
+        let bID = b + ":20000000-0000-4000-8000-000000000002"
+        let bLaterID = b + ":20000000-0000-4000-8000-000000000003"
+        func job(_ source: String, _ id: String, _ title: String, _ checked: String, stale: Bool = false) -> DiscoveryJob {
+            let board = String(source.split(separator: ":").last!)
+            return DiscoveryJob(id: id, sourceId: source, sourceName: "Shared synthetic name", provider: "lever",
+                title: title, company: "Shared synthetic name", url: "https://jobs.lever.co/" + board + "/" + String(id.split(separator: ":").last!),
+                location: "Riyadh", country: "SA", remote: false, summary: "Original synthetic evidence", publishedAt: nil,
+                updatedAt: nil, checkedAt: checked, stale: stale, autoApplySupported: true)
+        }
+        func source(_ id: String, _ status: String, _ matched: Int) -> DiscoverySourceStatus {
+            let board = String(id.split(separator: ":").last!)
+            return DiscoverySourceStatus(id: id, name: "Shared synthetic name", provider: "lever",
+                boardUrl: "https://jobs.lever.co/" + board, status: status, checkedAt: laterChecked,
+                availableCount: matched, matchedCount: matched, limited: false,
+                error: status == "unavailable" ? DiscoveryProviderIssue(code: "synthetic_unavailable", message: "Synthetic board unavailable") : nil)
+        }
+        let originalA = job(a, aID, "Original A title", firstChecked)
+        let originalB = job(b, bID, "Original B title", firstChecked)
+        let laterB = job(b, bLaterID, "New B result", laterChecked)
+        let first = DiscoveryPage(ok: true, version: 1, generatedAt: firstChecked, status: "complete",
+            jobs: [originalA, originalB], sources: [source(a, "fresh", 1), source(b, "fresh", 2)],
+            nextCursor: "next", totalMatches: 3, limited: false, notice: "Synthetic first page")
+        for (status, repeated, collision, staleA) in [
+            ("fresh", false, false, false), ("stale", false, false, true),
+            ("unavailable", false, false, true), ("fresh", true, false, true),
+            ("fresh", false, true, false)
+        ] {
+            let service = DiscoveryStub(first)
+            let (model, file) = store(service)
+            model.query.sources = [a, b]
+            await model.search()
+            try check(model.jobs == [originalA, originalB] && model.canLoadMore,
+                "The first page keeps both same-named boards fresh before pagination")
+            var nextJobs = [laterB]
+            if repeated { nextJobs.insert(job(a, aID, "Changed A title", laterChecked, stale: true), at: 0) }
+            if collision { nextJobs.insert(job(b, aID, "Wrong-board collision", laterChecked, stale: true), at: 0) }
+            let next = DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked,
+                status: status == "fresh" && !repeated ? "complete" : "partial", jobs: nextJobs,
+                sources: [source(a, status, 1), source(b, "fresh", 2)], nextCursor: nil,
+                totalMatches: 3, limited: false, notice: "Synthetic later page")
+            service.handle = { _, cursor in
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                return next
+            }
+            await model.search(more: true)
+            try check(model.error == nil && model.jobs.count == 3 && model.jobs[2] == laterB,
+                "The later page appends its new result without replacing first-page rows")
+            try check(model.jobs[0].stale == staleA && model.jobs[0].title == originalA.title
+                && model.jobs[0].url == originalA.url && model.jobs[0].checkedAt == firstChecked,
+                "Only the matching retained board or repeated posting loses freshness; original evidence stays intact")
+            try check(model.jobs[1] == originalB && model.jobs[1].sourceName == model.jobs[0].sourceName,
+                "A different board with the same display name stays fresh")
+            let reopened = CareerDiscoveryStore(file: file, service: service)
+            try check(reopened.jobs == model.jobs, "Retained-row freshness survives the actual saved-search restart")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let unavailable = DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "unavailable",
+                jobs: [], sources: [source(a, "unavailable", 0), source(b, "unavailable", 0)],
+                nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic failed continuation")
+            service.handle = { _, _ in unavailable }
+            await model.search(more: true)
+            try check(model.jobs == [originalA, originalB] && model.restoredResults && model.needsNewSearch
+                && model.error != nil, "An empty unavailable continuation keeps the prior rows and marks the whole visible result historical")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let displayedQuery = model.lastQuery
+            model.query.keywords = "unrelated new search"
+            service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+            await model.search()
+            try check(model.jobs == [originalA, originalB] && model.lastQuery == displayedQuery
+                && model.error != nil && model.canRetrySubmittedSearch && !model.restoredResults,
+                "A failed unrelated search cannot apply stale markers or replace an earlier query's rows")
+            scenarios += 1
+        }
+    }
     func run() async throws {
+        try await runRetainedRowFreshnessChecks()
         try await runRiyadhSuggestionChecks()
         try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
