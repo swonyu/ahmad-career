@@ -302,7 +302,11 @@ class NavigationPhoneAcceptanceTest {
         compose.onNode(hasText(strings("HTTPS service address")) and hasSetTextAction()).performTextReplacement("https://custom.example.invalid")
         hideKeyboard()
         compose.onNodeWithTag("phone-connection").performScrollToNode(hasText(strings("One-time code")) and hasSetTextAction())
-        compose.onNode(hasText(strings("One-time code")) and hasSetTextAction()).performTextInput("SYNTHETIC-123")
+        val codeField = compose.onNode(hasText(strings("One-time code")) and hasSetTextAction())
+        // A semantics text action alone does not prove a tap reopens the real IME.
+        codeField.performClick()
+        codeField.assertIsFocused()
+        codeField.performTextInput("SYNTHETIC-123")
         hideKeyboard()
         compose.onNodeWithTag("phone-connection").performScrollToNode(hasText(strings("Connect this phone"), substring = false))
         compose.onNodeWithText(strings("Connect this phone")).performClick()
