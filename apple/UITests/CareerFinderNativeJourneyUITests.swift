@@ -273,16 +273,31 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try require(false, "A fresh exact real delete key must be visible and currently hittable inside twenty seconds", app: app)
     }
+    private func waitForOS(_ message: String, app: XCUIApplication, _ condition: () -> Bool) throws {
+        // Apple's Files, Safari and calendar AX queries can occupy most of a
+        // five-second poll under runner load. The same exact observation must
+        // complete within twenty seconds; hosted checkpoint replies retain
+        // their separate five-second contract.
+        try wait(message, app: app, timeout: 20) { condition() }
+    }
+    private func osChromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
+        try waitForOS("The unique OS navigation control is wholly visible and hittable", app: app) {
+            whole(element, app: app, chrome: true)
+        }
+        try require(whole(element, app: app, chrome: true),
+            "The same OS navigation control remains valid before its single touch", app: app)
+        element.tap()
+    }
     private func enterEmpty(_ field: XCUIElement, text: String, app: XCUIApplication) throws {
         // The app's portrait frame is stable across focusing a text field.
         // Capture it before the touch; the later key snapshot and live hit test
-        // still verify the focused OS keyboard inside the original five seconds.
+        // still verify the focused OS keyboard inside its bounded window.
         let bounds = app.frame
         try require(finite(bounds) && bounds.height > bounds.width,
             "The app has a finite portrait frame before keyboard focus", app: app)
         try tap(field, app: app)
         try realKeyboard(app, bounds: bounds)
-        try wait("The focused field is wholly above the keyboard before typing", app: app) {
+        try waitForOS("The focused field is wholly above the keyboard before typing", app: app) {
             whole(field, app: app)
         }
         let old = field.value as? String ?? ""
@@ -293,7 +308,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     }
     private func endTyping(_ app: XCUIApplication) throws {
         try chromeTap(exactButton(localized("Done typing", "انتهيت من الكتابة"), app: app), app: app)
-        try wait("The actual keyboard dismisses", app: app) { app.keyboards.count == 0 }
+        try waitForOS("The actual keyboard dismisses", app: app) { app.keyboards.count == 0 }
     }
     private func openProfile(_ app: XCUIApplication) throws {
         try tab("Apply", "التقديم", app: app)
@@ -429,7 +444,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         modalNavigationTitle = nil
         try waitForFilesPresentation(app)
         let cancel = app.navigationBars.matching(NSPredicate(format: "identifier == %@", "FullDocumentManagerViewControllerNavigationBar")).buttons.matching(NSPredicate(format: "label == %@", localized("Cancel", "إلغاء"))).element
-        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 5
+        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 20
         var cancelReady = false
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = whole(cancel, app: app, chrome: true)
@@ -440,13 +455,13 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         if !cancelReady {
             probeArabicFilesBrowseAfterCancelTimeout(app)
-            try require(false, "The exact OS picker Cancel is wholly visible and hittable (no accepted observation inside five seconds)", app: app)
+            try require(false, "The exact OS picker Cancel is wholly visible and hittable (no accepted observation inside twenty seconds)", app: app)
         }
         try require(whole(cancel, app: app, chrome: true),
             "The exact OS picker Cancel remains visible and hittable before its single touch", app: app)
         cancel.tap()
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
-        try wait("The OS picker closes and returns to the profile editor", app: app) {
+        try waitForOS("The OS picker closes and returns to the profile editor", app: app) {
             app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").count == 0
                 && navigationBars(modalNavigationTitle!, app: app).count == 1
         }
@@ -496,7 +511,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         enum FirstUse { case onboarding, tip, address }
         var firstUse: FirstUse?
         func touchIfStillLive(_ controls: XCUIElementQuery) -> Bool {
-            let deadline = ProcessInfo.processInfo.systemUptime + 5
+            let deadline = ProcessInfo.processInfo.systemUptime + 20
             guard controls.count == 1 && ProcessInfo.processInfo.systemUptime <= deadline else { return false }
             let control = controls.element
             guard whole(control, app: safari, chrome: true),
@@ -504,7 +519,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             control.tap()
             return true
         }
-        try wait("Safari exposes its observed first-use control or compact address", app: safari) {
+        try waitForOS("Safari exposes its observed first-use control or compact address", app: safari) {
             if startPages.count == 1 && onboardingCards.count == 1 && onboardingClose.count == 1
                 && whole(onboardingClose.element, app: safari, chrome: true) {
                 firstUse = .onboarding; return true
@@ -521,7 +536,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             // Safari can replace this card with its separate TipView while an
             // AX query is in flight. A disappeared card receives no touch.
             _ = touchIfStillLive(onboardingClose)
-            try wait("Safari exposes its observed tip or compact address after onboarding", app: safari) {
+            try waitForOS("Safari exposes its observed tip or compact address after onboarding", app: safari) {
                 if tips.count == 1 && tipClose.count == 1 && whole(tipClose.element, app: safari, chrome: true) {
                     firstUse = .tip; return true
                 }
@@ -536,14 +551,14 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             if touchIfStillLive(tipClose) && sameLateTip { lateTipAlreadyTouched = true }
         }
         _ = dismissSearchFirstUseIfVisible()
-        try chromeTap(compactAddress.element, app: safari)
+        try osChromeTap(compactAddress.element, app: safari)
         let address = safari.textFields.matching(NSPredicate(format: "identifier == %@ AND label == %@", "URL", "Address"))
         let requestedURL = documentURLs[name]!.absoluteString
-        var addressDeadline = ProcessInfo.processInfo.systemUptime + 5
+        var addressDeadline = ProcessInfo.processInfo.systemUptime + 20
         var exactAddress = false
         while ProcessInfo.processInfo.systemUptime < addressDeadline {
             if dismissSearchFirstUseIfVisible() {
-                addressDeadline = ProcessInfo.processInfo.systemUptime + 5
+                addressDeadline = ProcessInfo.processInfo.systemUptime + 20
                 continue
             }
             let matched = address.count == 1 && address.element.value as? String == requestedURL
@@ -557,14 +572,14 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try require(address.count == 1 && address.element.value as? String == requestedURL,
             "The full PDF URL is unchanged before closing its address editor", app: safari)
         _ = dismissSearchFirstUseIfVisible()
-        try chromeTap(identifiedButton("CancelBarItemButton", app: safari), app: safari)
+        try osChromeTap(identifiedButton("CancelBarItemButton", app: safari), app: safari)
         // Cold Safari can keep Start Page in front of a loaded PDF. Sharing
         // there exports a link, so wait for the actual document surface.
-        var presentationDeadline = ProcessInfo.processInfo.systemUptime + 10
+        var presentationDeadline = ProcessInfo.processInfo.systemUptime + 20
         var pdfForeground = false
         while ProcessInfo.processInfo.systemUptime < presentationDeadline {
             if dismissSearchFirstUseIfVisible() {
-                presentationDeadline = ProcessInfo.processInfo.systemUptime + 10
+                presentationDeadline = ProcessInfo.processInfo.systemUptime + 20
                 continue
             }
             if let snapshot = try? safari.snapshot() {
@@ -592,7 +607,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             let remaining = presentationDeadline - ProcessInfo.processInfo.systemUptime
             if remaining > 0 { RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, remaining))) }
         }
-        try require(pdfForeground, "Safari presents the one requested PDF above Start Page within ten seconds", app: safari)
+        try require(pdfForeground, "Safari presents the one requested PDF above Start Page within twenty seconds", app: safari)
         let moreButtons = safari.buttons.matching(NSPredicate(format: "identifier == %@", "MoreMenuButton"))
         let popovers = safari.descendants(matching: .popover)
         let lateTips = popovers.otherElements.matching(NSPredicate(format: "identifier == %@", "TipView"))
@@ -610,7 +625,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             lateTipAlreadyTouched = true
             return true
         }
-        try wait("The unique Safari More control is wholly visible and hittable", app: safari) {
+        try waitForOS("The unique Safari More control is wholly visible and hittable", app: safari) {
             if moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true) { return true }
             _ = closeExactLateTipIfVisible()
             return false
@@ -625,10 +640,10 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         if moreFrames == nil {
             // Safari can introduce this specific first-use tip after More was
             // hittable. The tip covers More; only its own live Close may be touched.
-            try wait("The observed Safari Share-menu tip has one live Close", app: safari) { exactLateTip() }
+            try waitForOS("The observed Safari Share-menu tip has one live Close", app: safari) { exactLateTip() }
             try require(exactLateTip(), "Only the same exact Safari tip may be closed once", app: safari)
             try require(closeExactLateTipIfVisible(), "Only the same exact Safari tip may be closed once", app: safari)
-            try wait("The unique Safari More control is wholly visible and hittable", app: safari) {
+            try waitForOS("The unique Safari More control is wholly visible and hittable", app: safari) {
                 moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true)
             }
             moreFrames = physicalMoreFrames()
@@ -640,7 +655,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             .withOffset(CGVector(dx: moreFrame.midX - safariFrame.minX, dy: moreFrame.midY - safariFrame.minY)).tap()
         let share = safari.otherElements.matching(NSPredicate(format: "identifier == %@", "TabBarMoreMenu"))
             .buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "ShareButton", "Share"))
-        try chromeTap(share.element, app: safari)
+        try osChromeTap(share.element, app: safari)
         let shareSheets = safari.otherElements.matching(NSPredicate(format: "identifier == %@", "ActivityListView"))
         let shareName = shareSheets.otherElements.matching(NSPredicate(format: "identifier == %@ AND label == %@",
             "LP.CaptionBar.TopCaption", String(name.dropLast(4))))
@@ -650,11 +665,11 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             shareSheets.count == 1 && shareName.count == 1 && shareMetadata.count == 1
                 && whole(shareName.element, app: safari, chrome: true) && whole(shareMetadata.element, app: safari, chrome: true)
         }
-        try wait("The actual Share sheet names this PDF and its 609-byte size", app: safari) { exactSharedPDF() }
+        try waitForOS("The actual Share sheet names this PDF and its 609-byte size", app: safari) { exactSharedPDF() }
         let viewMore = shareSheets.cells.matching(NSPredicate(format: "identifier == %@ AND label == %@", "actionGroupCell", "View More"))
-        try chromeTap(viewMore.element, app: safari)
+        try osChromeTap(viewMore.element, app: safari)
         let saveToFiles = shareSheets.cells.matching(NSPredicate(format: "identifier == %@ AND label == %@", "actionGroupCell", "Save to Files"))
-        try wait("The exact named PDF exposes its observed Save to Files action", app: safari) {
+        try waitForOS("The exact named PDF exposes its observed Save to Files action", app: safari) {
             exactSharedPDF() && saveToFiles.count == 1 && whole(saveToFiles.element, app: safari, chrome: true)
         }
         try require(exactSharedPDF() && saveToFiles.count == 1 && whole(saveToFiles.element, app: safari, chrome: true),
@@ -679,20 +694,20 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
                 && whole(downloadsTitle.element, app: safari, chrome: true)
                 && whole(filenames.element, app: safari, chrome: true) && whole(saveButtons.element, app: safari, chrome: true)
         }
-        try wait("Save to Files names the real local destination and this exact PDF", app: safari) { exactLocalPDF() }
+        try waitForOS("Save to Files names the real local destination and this exact PDF", app: safari) { exactLocalPDF() }
         let destination = destinationBars.element
         try require(exactLocalPDF(),
             "The real local destination, exact filename and unique Save control are whole and currently reachable", app: safari)
         record("safari-save-to-files-" + name, app: safari, anchor: destination)
-        try wait("The same local PDF and Save control remain ready", app: safari) { exactLocalPDF() }
+        try waitForOS("The same local PDF and Save control remain ready", app: safari) { exactLocalPDF() }
         try require(exactLocalPDF(),
             "The same local destination, exact filename and unique Save control remain valid before their single touch", app: safari)
         saveButtons.element.tap()
-        try wait("The OS Save to Files sheet closes", app: safari) {
+        try waitForOS("The OS Save to Files sheet closes", app: safari) {
             safari.navigationBars.buttons.matching(NSPredicate(format: "label == %@", "Save")).count == 0
         }
         app.activate()
-        try wait("The existing app resumes without a seed or profile change", app: app) { item("applications.profile", app: app).exists }
+        try waitForOS("The existing app resumes without a seed or profile change", app: app) { item("applications.profile", app: app).exists }
     }
     private func importPDF(_ name: String, app: XCUIApplication) throws {
         try saveFromSafari(name, app: app)
@@ -714,7 +729,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
                 && whole(documents.element, app: app, chrome: true)
                 && whole(filenames.element, app: app, chrome: true)
         }
-        try wait("The actual OS picker exposes the uniquely named PDF", app: app) { exactDocument() }
+        try waitForOS("The actual OS picker exposes the uniquely named PDF", app: app) { exactDocument() }
         try require(exactDocument(), "The exact system document cell and filename are wholly visible and hittable", app: app)
         record("os-picker-" + name, app: app, anchor: documents.element)
         try require(exactDocument(),
@@ -722,12 +737,12 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         documents.element.tap()
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
         currentFilename = name
-        try wait("The OS picker closes and returns to the profile editor", app: app) {
+        try waitForOS("The OS picker closes and returns to the profile editor", app: app) {
             app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").count == 0
                 && navigationBars(modalNavigationTitle!, app: app).count == 1
         }
         try reveal(choosePDFButton(app), app: app)
-        try wait("The normal fileImporter and PDF validator accept the selected filename", app: app) {
+        try waitForOS("The normal fileImporter and PDF validator accept the selected filename", app: app) {
             choosePDFButton(app).exists && choosePDFButton(app).isEnabled
                 && choosePDFButton(app).label == localized("Replace PDF CV", "استبدال السيرة الذاتية بصيغة PDF")
                 && app.staticTexts.matching(identifier: "application.resume.currentFilename").element.label == name
@@ -832,15 +847,15 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             return (days: [full, short], month: formatter.string(from: day))
         }
         let monthHeader = app.buttons.matching(NSPredicate(format: "identifier == %@", "DatePicker.Show"))
-        try wait("The actual calendar month and year match the requested follow-up day", app: app) {
+        try waitForOS("The actual calendar month and year match the requested follow-up day", app: app) {
             monthHeader.count == 1 && calendarLabels.map(\.month).contains(monthHeader.element.value as? String ?? "")
         }
         let dayButton = app.buttons.matching(NSPredicate(format: "label IN %@", calendarLabels.flatMap(\.days))).element
-        try chromeTap(dayButton, app: app)
+        try osChromeTap(dayButton, app: app)
         // The system calendar's exact day label and month/year remain explicit
         // runtime prerequisites. No date binding, store mutation or guessed coordinate.
         let dismissCalendar = exactButton(localized("Done", "تم"), app: app)
-        try chromeTap(dismissCalendar, app: app)
+        try osChromeTap(dismissCalendar, app: app)
         try enterEmpty(item("record.note", app: app), text: note, app: app); try endTyping(app)
         record("followup-editor", app: app, anchor: item("record.note", app: app))
         try chromeTap(identifiedButton("record.save", app: app), app: app)
