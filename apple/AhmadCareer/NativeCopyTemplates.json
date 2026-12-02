@@ -852,6 +852,14 @@
     "arguments": 1
   },
   {
+    "key": "LinkedIn suggests: {0}",
+    "parts": [
+      "LinkedIn suggests: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Provider cooldown: {0}",
     "parts": [
       "Provider cooldown: ",
@@ -1043,6 +1051,14 @@
     "parts": [
       "",
       " · self-reported"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Current draft: {0}",
+    "parts": [
+      "Current draft: ",
+      ""
     ],
     "arguments": 1
   },

@@ -229,6 +229,7 @@
     <string name="c_28f3b33baa2f" formatted="false">"Career Finder · {0}"</string>
     <string name="c_7f8776a66afd" formatted="false">"Career stage"</string>
     <string name="c_54fda8cab133" formatted="false">"Changing currency or period clears the calculator; amounts are never silently relabeled. No exchange rates, taxes or deductions are applied."</string>
+    <string name="c_b0135bb45037" formatted="false">"Check LinkedIn availability again"</string>
     <string name="c_f0750058f390" formatted="false">"Check application options"</string>
     <string name="c_8efb2035a282" formatted="false">"Check employer status"</string>
     <string name="c_5eae821ef729" formatted="false">"Check file fingerprint"</string>
@@ -248,6 +249,7 @@
     <string name="c_2c07070059c7" formatted="false">"Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application."</string>
     <string name="c_6397eac6f6b0" formatted="false">"Checked now"</string>
     <string name="c_2d5f61dd0708" formatted="false">"Checked {0}"</string>
+    <string name="c_1619b6d5fd2a" formatted="false">"Checking LinkedIn sign-in availability"</string>
     <string name="c_9b9010c87a0c" formatted="false">"Checking employer boards…"</string>
     <string name="c_90ce426fb395" formatted="false">"Checking the result before any further submission. "</string>
     <string name="c_354a4d1c7bef" formatted="false">"Checking the result before any further submission. {0}"</string>
@@ -367,6 +369,7 @@
     <string name="c_d70b4a7d1595" formatted="false">"Connect application service"</string>
     <string name="c_060f6ceddf98" formatted="false">"Connect application workspace"</string>
     <string name="c_7c4c793a8747" formatted="false">"Connect this phone"</string>
+    <string name="c_86be7e103e14" formatted="false">"Connect this phone with your code"</string>
     <string name="c_e9a2bf3edea4" formatted="false">"Connect to export the current service receipts."</string>
     <string name="c_ca40ee0a5e87" formatted="false">"Connect your application service to review automatic submissions."</string>
     <string name="c_1d3326aa87c2" formatted="false">"Connect your phone"</string>
@@ -422,6 +425,7 @@
     <string name="c_ea2655e46b8f" formatted="false">"Create a new private workspace?"</string>
     <string name="c_390e6e21b4e0" formatted="false">"Create new workspace"</string>
     <string name="c_3ac1a9ec4fa7" formatted="false">"Currency"</string>
+    <string name="c_4098500d6ad7" formatted="false">"Current draft: {0}"</string>
     <string name="c_051987cae744" formatted="false">"Current openings could not be checked."</string>
     <string name="c_e66387b2adbf" formatted="false">"Current phone workspace"</string>
     <string name="c_4d778bed34c7" formatted="false">"Current record"</string>
@@ -570,6 +574,7 @@
     <string name="c_031a8f0f659d" formatted="false">"Failed"</string>
     <string name="c_0b031f668758" formatted="false">"Fetched for this search"</string>
     <string name="c_7133f2de832e" formatted="false">"Filename you recorded"</string>
+    <string name="c_7691bc08dea7" formatted="false">"Fill from LinkedIn"</string>
     <string name="c_07545e91b899" formatted="false">"Filters changed · search to update results"</string>
     <string name="c_4f5af4200fcb" formatted="false">"Find an employer in the catalog"</string>
     <string name="c_4622feb5d8e0" formatted="false">"Find opportunities"</string>
@@ -734,10 +739,16 @@
     <string name="c_81a3b23f12b8" formatted="false">"Lever board"</string>
     <string name="c_0cc0c2fd6730" formatted="false">"Lever · eligibility checked at review"</string>
     <string name="c_dbcd5e7bb7a0" formatted="false">"Light"</string>
+    <string name="c_e20523224aaf" formatted="false">"Link LinkedIn in your browser"</string>
     <string name="c_dd84425b72da" formatted="false">"LinkedIn"</string>
+    <string name="c_b062479ba792" formatted="false">"LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft."</string>
     <string name="c_77c5521ee11b" formatted="false">"LinkedIn profile"</string>
     <string name="c_3b3fa8fc7cbf" formatted="false">"LinkedIn profile (optional)"</string>
     <string name="c_64ad3e377a03" formatted="false">"LinkedIn profile link"</string>
+    <string name="c_e887336fac82" formatted="false">"LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate."</string>
+    <string name="c_5a8fb7cfd652" formatted="false">"LinkedIn sign-in availability could not be checked. Enter your details manually or try again."</string>
+    <string name="c_be7e646c757c" formatted="false">"LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later."</string>
+    <string name="c_a020de1aad8f" formatted="false">"LinkedIn suggests: {0}"</string>
     <string name="c_fb4b04cbb64d" formatted="false">"Listed deadline: "</string>
     <string name="c_597aecba4ad9" formatted="false">"Listed deadline: {0}"</string>
     <string name="c_0f08b8bedf04" formatted="false">"Listing information to review"</string>
@@ -797,6 +808,7 @@
     <string name="c_47e062aefb36" formatted="false">"Next action due date, YYYY-MM-DD"</string>
     <string name="c_28e775e77fc6" formatted="false">"Next action saved on this phone."</string>
     <string name="c_1ea442a134b2" formatted="false">"No"</string>
+    <string name="c_b14903008340" formatted="false">"No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here."</string>
     <string name="c_b0fc9c1c1a36" formatted="false">"No PDF"</string>
     <string name="c_7c4dda77ce57" formatted="false">"No PDF selected"</string>
     <string name="c_b5b531e9dedd" formatted="false">"No applications marked yet."</string>
@@ -866,6 +878,7 @@
     <string name="c_7717b108c454" formatted="false">"Only change this if you use another Career Finder service. Get a new code from that service’s own setup page."</string>
     <string name="c_26b16bd7a7a7" formatted="false">"Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded."</string>
     <string name="c_cbac18f78ee3" formatted="false">"Only part of this board was included."</string>
+    <string name="c_6c06962f3043" formatted="false">"Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
@@ -1066,6 +1079,7 @@
     <string name="c_e48f5780c0bc" formatted="false">"Recovery download cancelled. Your saved information is unchanged."</string>
     <string name="c_88dd6ba132f0" formatted="false">"Recovery needs review before saving or applying"</string>
     <string name="c_0e9161011702" formatted="false">"Refresh"</string>
+    <string name="c_cfe8297f32cb" formatted="false">"Refresh LinkedIn details"</string>
     <string name="c_e94d1300b1e3" formatted="false">"Refresh applications"</string>
     <string name="c_edb63f99a219" formatted="false">"Refresh availability"</string>
     <string name="c_575b56c501fd" formatted="false">"Refresh cooldown availability"</string>
@@ -1147,6 +1161,7 @@
     <string name="c_de68d74c28a1" formatted="false">"Retry this search"</string>
     <string name="c_4551cb19614f" formatted="false">"Return to Saved to see your current opportunities."</string>
     <string name="c_8d783b004b32" formatted="false">"Reuse your contact details"</string>
+    <string name="c_dfe6018d2c7f" formatted="false">"Review LinkedIn suggestions"</string>
     <string name="c_2b259c4de0d2" formatted="false">"Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept."</string>
     <string name="c_ecdc48ba1b69" formatted="false">"Review all incoming details"</string>
     <string name="c_c97339974a49" formatted="false">"Review and rewrite every draft before using it. Recheck salary, deadlines and qualifications directly with the employer."</string>
@@ -1351,6 +1366,8 @@
     <string name="c_84d32dbb8997" formatted="false">"Showing {0} of {1} records"</string>
     <string name="c_837d4890ab42" formatted="false">"Sign in and get a code"</string>
     <string name="c_5a76cb5951ad" formatted="false">"Sign in using your browser, then enter the one-time code here."</string>
+    <string name="c_997fca9ed423" formatted="false">"Sign in with LinkedIn"</string>
+    <string name="c_cf8e02398081" formatted="false">"Signing in or connecting this phone does not copy profile details, upload your CV or submit an application."</string>
     <string name="c_66d0f523a379" formatted="false">"Skills"</string>
     <string name="c_f0bad40061c9" formatted="false">"Skills (separate with commas)"</string>
     <string name="c_5bc21d65de1f" formatted="false">"Skills, separated by commas"</string>
@@ -1452,6 +1469,7 @@
     <string name="c_337cf2438bfa" formatted="false">"The backup\'s CV does not match its recorded fingerprint. Existing phone data is unchanged."</string>
     <string name="c_9850ab782c5d" formatted="false">"The backup\'s common and Android record histories disagree."</string>
     <string name="c_a425bac8aefd" formatted="false">"The bounded native streaming transport is unavailable on this platform."</string>
+    <string name="c_b461aae9335b" formatted="false">"The connected workspace changed. Refresh its LinkedIn details before using them."</string>
     <string name="c_f51e4be1e239" formatted="false">"The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."</string>
     <string name="c_6f489d9351e4" formatted="false">"The connection changed while the records were loading. The original action was not repeated."</string>
     <string name="c_4ac34547fb7b" formatted="false">"The connection changed. It has been kept."</string>
@@ -1822,6 +1840,7 @@
     <string name="c_332623790ade" formatted="false">"Use recommended boards"</string>
     <string name="c_f5c515497c7b" formatted="false">"Use selected boards"</string>
     <string name="c_0c80e4ba52e7" formatted="false">"Use selected countries"</string>
+    <string name="c_c44d7d53882a" formatted="false">"Use selected details in my draft"</string>
     <string name="c_2427bf014e93" formatted="false">"Use service version"</string>
     <string name="c_75d33b5003fb" formatted="false">"Use suggested boards"</string>
     <string name="c_40463cb6bd2a" formatted="false">"Use the HTTPS address without a page path, query or sign-in details."</string>
@@ -1935,6 +1954,7 @@
     <string name="c_f8acf84b40b7" formatted="false">"Your phone profile and records were imported, but the previous search was preserved: {0}"</string>
     <string name="c_b7342fd0da0a" formatted="false">"Your phone workspace remains available while it is disconnected."</string>
     <string name="c_079a625ffa4a" formatted="false">"Your preparation checklist"</string>
+    <string name="c_4dd70e76124f" formatted="false">"Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery."</string>
     <string name="c_ab3adbd43684" formatted="false">"Your previous record says you applied. Clearing that mark allows a new application review; it does not withdraw an employer application."</string>
     <string name="c_c37c21b5a298" formatted="false">"Your previous search could not be opened. Its saved file is preserved. You can search now; new results stay in this session until saved-search recovery succeeds."</string>
     <string name="c_49946a90853b" formatted="false">"Your previously saved record will stay unchanged."</string>
