@@ -2100,6 +2100,9 @@
     "{0} · your record": "{0} · سجلك",
     "{0} · {1}": "{0} · {1}",
     "{0}'s application profile": "ملف التقديم الخاص بـ {0}",
-    "العربية": "العربية"
+    "العربية": "العربية",
+    "Select Saudi employers only": "اختيار جهات العمل السعودية فقط",
+    "Add Saudi employers": "إضافة جهات عمل سعودية",
+    "Uncheck other boards to add these employers.": "ألغِ اختيار بعض الصفحات الأخرى لإضافة جهات العمل هذه."
   }
 }

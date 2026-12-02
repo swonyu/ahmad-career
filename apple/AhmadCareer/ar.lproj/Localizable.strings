@@ -75,6 +75,7 @@
 "Action needed" = "يلزم إجراء";
 "Activity" = "النشاط";
 "Add" = "إضافة";
+"Add Saudi employers" = "إضافة جهات عمل سعودية";
 "Add a follow-up date in an application record to see it here." = "أضف تاريخ متابعة في سجل تقديم ليظهر هنا.";
 "Add a job link" = "إضافة رابط وظيفة";
 "Add an application date" = "إضافة تاريخ تقديم";
@@ -1354,6 +1355,7 @@
 "Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs." = "يستخدم البحث خدمة اكتشاف الوظائف العامة في Career Finder لجلب الإعلانات من لوحات جهات العمل المختارة على Greenhouse وLever. وتتلقى الخدمة كلمات الوظيفة ونص الموقع وخيارات اللوحات التي تدخلها، مع معلومات الاتصال المعتادة. ولا يُرسَل رمز تقديم أو ملف تعريف ارتباط للحساب أو بريد إلكتروني أو ملف متقدم أو سيرة ذاتية. تخزّن الخدمة البيانات الوصفية للوحات العامة مؤقتًا؛ ولا تُرسَل كلمات البحث إلى جهات العمل، لكنها قد تظهر في سجلات طلبات الاستضافة المعتادة.";
 "Searches titles, employers and available summaries." = "يشمل البحث المسميات وجهات العمل والملخصات المتاحة.";
 "Searching employer boards…" = "جارٍ البحث في صفحات وظائف جهات العمل…";
+"Select Saudi employers only" = "اختيار جهات العمل السعودية فقط";
 "Select at least one synced opportunity." = "اختر فرصة واحدة تمت مزامنتها على الأقل.";
 "Select for Auto Apply review" = "اختيار لمراجعة التقديم التلقائي";
 "Select for application review" = "اختيار لمراجعة التقديم";
@@ -1855,6 +1857,7 @@
 "Unavailable — this does not mean there are no openings" = "غير متاح — هذا لا يعني عدم وجود وظائف شاغرة";
 "Uncertain" = "غير مؤكّد";
 "Uncertain results · {0}" = "نتائج بانتظار التحقق · {0}";
+"Uncheck other boards to add these employers." = "ألغِ اختيار بعض الصفحات الأخرى لإضافة جهات العمل هذه.";
 "Unexpected mutation acknowledgment." = "ورد تأكيد غير متوقع لإجراء تغيير.";
 "Unfinished changes discarded. Saved notes, history and application status are kept." = "تم تجاهل التغييرات غير المكتملة. الملاحظات المحفوظة وسجل التغييرات وحالة الطلب محفوظة.";
 "Unfinished opportunity" = "فرصة غير مكتملة";

@@ -36,7 +36,8 @@ data class DiscoveryFilters(val query: String = "", val location: String = "", v
     fun cleaned() = copy(query = query.trim(), location = location.trim(), sources = PublicDiscoveryService.canonicalSources(sources))
 }
 data class DiscoveryBoardIdentity(val id: String, val provider: String, val region: String, val board: String, val boardUrl: String)
-data class DiscoverySource(val id: String, val name: String, val provider: String, val region: String, val board: String, val boardUrl: String)
+data class DiscoverySource(val id: String, val name: String, val provider: String, val region: String, val board: String, val boardUrl: String,
+    val employerCountry: String? = null)
 data class DiscoveryCatalog(val defaults: List<String>, val sources: List<DiscoverySource>, val maxSources: Int, val notice: String)
 data class DiscoverySourceStatus(val id: String, val name: String, val provider: String, val boardUrl: String,
     val status: String, val checkedAt: String?, val availableCount: Int, val matchedCount: Int, val limited: Boolean, val error: String?)
@@ -91,6 +92,42 @@ internal object RiyadhBoardSuggestion {
         return catalog.defaults.isNotEmpty() && SOURCE_ID !in catalog.defaults &&
             state.sources.map(DiscoverySourceStatus::id) == catalog.defaults &&
             catalog.sources.any { it.id == SOURCE_ID && PublicDiscoveryService.canonicalBoard(it.boardUrl)?.id == SOURCE_ID }
+    }
+}
+
+/** Directory tag only. Choosing these boards never starts a search. */
+internal object SaudiEmployerPreset {
+    const val LIMIT_MESSAGE = "Uncheck other boards to add these employers."
+
+    fun tagged(catalog: DiscoveryCatalog): List<DiscoverySource> = catalog.sources.filter { source ->
+        source.employerCountry == "SA" && PublicDiscoveryService.canonicalBoard(source.boardUrl)?.id == source.id
+    }
+
+    fun offered(catalog: DiscoveryCatalog): Boolean {
+        val count = tagged(catalog).size
+        return count > 0 && count <= catalog.maxSources
+    }
+
+    /** First spelling wins. A canonical alias occupies one board slot. */
+    fun distinctSpellings(values: List<String>): List<String> {
+        val seen = HashSet<String>()
+        val result = ArrayList<String>(values.size)
+        for (raw in values) {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) continue
+            val key = PublicDiscoveryService.canonicalBoard(trimmed)?.id ?: trimmed
+            if (seen.add(key)) result.add(trimmed)
+        }
+        return result
+    }
+
+    data class Selection(val sources: List<String>?, val error: String?)
+
+    fun select(catalog: DiscoveryCatalog, current: List<String>, usingSuggested: Boolean): Selection {
+        if (!offered(catalog)) return Selection(null, null)
+        val next = distinctSpellings(if (usingSuggested) tagged(catalog).map { it.id } else current + tagged(catalog).map { it.id })
+        if (next.size > catalog.maxSources) return Selection(null, LIMIT_MESSAGE)
+        return Selection(next, null)
     }
 }
 
@@ -379,12 +416,18 @@ object DiscoveryCodec {
     fun catalog(value: JSONObject): DiscoveryCatalog {
         header(value)
         val sources = value.objects("sources").map { DiscoverySource(it.text("id"), it.text("name"), it.text("provider"),
-            it.text("region", true), it.text("board"), https(it.text("boardUrl"))) }
+            it.text("region", true), it.text("board"), https(it.text("boardUrl")), employerCountry(it)) }
         val defaults = value.requiredStrings("defaultSources")
         val limits = value.optJSONObject("limits"); valid(limits != null)
         val max = limits!!.integer("maxSources"); valid(max in 1..4 && sources.size <= 100 && defaults.size <= max)
         valid(sources.map { it.id }.distinct().size == sources.size && defaults.all { id -> sources.any { it.id == id } })
         return DiscoveryCatalog(defaults, sources, max, value.text("notice", true))
+    }
+    private fun employerCountry(item: JSONObject): String? {
+        if (!item.has("employerCountry")) return null
+        val raw = item.opt("employerCountry")
+        if (raw !is String || raw.length != 2) valid(false)
+        return raw as String
     }
     fun page(value: JSONObject, maxJobs: Int = 50): DiscoveryPage {
         header(value)
@@ -658,6 +701,17 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
         generation++; searchJob?.cancel()
         mutable.update { it.copy(filters = next, loading = false, loadingMore = false, error = null) }
         scheduleSearchSave()
+    }
+
+    /** Replaces suggested boards, or appends to explicit ones. Other filters stay. Search stays manual. */
+    fun selectSaudiEmployers(selected: List<String>, usingSuggested: Boolean): String? {
+        val current = state.value
+        if (current.restoringSearch) return null
+        val catalog = current.catalog ?: return null
+        val selection = SaudiEmployerPreset.select(catalog, selected, usingSuggested)
+        val next = selection.sources ?: return selection.error
+        editFilters { filters -> if (filters != current.filters) filters else filters.copy(sources = next) }
+        return null
     }
     fun searchSuggestedRiyadhBoard() {
         val before = state.value

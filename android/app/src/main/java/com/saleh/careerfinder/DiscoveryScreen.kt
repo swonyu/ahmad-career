@@ -387,18 +387,45 @@ private fun DiscoveryJobCard(job: DiscoveredJob, saved: Boolean, busy: Boolean, 
 @Composable
 private fun DiscoverySourcesDialog(state: DiscoveryUiState, controller: DiscoveryController, close: () -> Unit) {
     val l10n = rememberCareerStrings()
-    var draft by remember { mutableStateOf(state.filters.sources.toSet()) }
+    var draft by remember { mutableStateOf(state.filters.sources) }
     var touched by remember { mutableStateOf(state.filters.sources.isNotEmpty()) }
     var query by remember { mutableStateOf("") }
     var custom by remember { mutableStateOf("") }
     var customError by remember { mutableStateOf<String?>(null) }
+    var presetError by remember { mutableStateOf<String?>(null) }
     val limit = state.catalog?.maxSources ?: 4
-    LaunchedEffect(state.catalog) { if (!touched) draft = state.catalog?.defaults?.toSet() ?: emptySet() }
+    LaunchedEffect(state.catalog) { if (!touched) draft = state.catalog?.defaults ?: emptyList() }
     FullScreenForm("Choose employer boards", close) {
         Column(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.weight(1f).testTag("discovery-sources"), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Text(l10n.format("Choose up to {0} public employer boards. This is a starting catalog, not a complete list of employers or professions.", listOf((limit).toString()))) }
                 item { Text(l10n.format("{0} of {1} selected", listOf((draft.size).toString(), (limit).toString())), style = MaterialTheme.typography.labelLarge) }
+                val directory = state.catalog
+                if (directory != null && SaudiEmployerPreset.offered(directory)) item {
+                    val saudi = SaudiEmployerPreset.tagged(directory)
+                    val usingSuggested = !touched
+                    val separator = if (l10n.locale.language == "ar") "، " else ", "
+                    val action = if (usingSuggested) l10n("Select Saudi employers only") else l10n("Add Saudi employers")
+                    OutlinedButton(onClick = {
+                        val current = if (usingSuggested) emptyList() else draft
+                        val selection = SaudiEmployerPreset.select(directory, current, usingSuggested)
+                        val chosen = selection.sources
+                        if (chosen == null) {
+                            presetError = selection.error
+                            return@OutlinedButton
+                        }
+                        presetError = null
+                        touched = true
+                        draft = chosen
+                        controller.selectSaudiEmployers(current, usingSuggested)
+                    }, enabled = !state.restoringSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("discovery.saudiEmployers")) {
+                        Text(action + " · " + saudi.joinToString(separator) { it.name })
+                    }
+                    presetError?.let { issue ->
+                        Text(l10n.message(issue), color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("discovery.saudiEmployers.error"))
+                    }
+                }
                 if (state.catalogLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 val catalogIssue = state.catalogError
                 if (catalogIssue != null) item {
@@ -408,23 +435,27 @@ private fun DiscoverySourcesDialog(state: DiscoveryUiState, controller: Discover
                 }
                 item { Field("Find an employer in the catalog", query, { query = it }) }
                 val catalog = state.catalog?.sources.orEmpty()
-                val filtered = catalog.filter { (it.name + " " + it.provider + " " + it.region).contains(query, true) }
+                val filtered = catalog.filter { source ->
+                    val country = if (source.employerCountry == "SA") "SA Saudi Arabia" else source.employerCountry.orEmpty()
+                    (source.name + " " + source.provider + " " + source.region + " " + country).contains(query, true)
+                }
                 if (catalog.isNotEmpty() && filtered.isEmpty()) item { Text(l10n("No catalog employers match. You can add a supported board link below.")) }
                 items(filtered, key = DiscoverySource::id) { source ->
                     val selected = draft.any { PublicDiscoveryService.sameBoard(it, source.id) }
                     Column {
                         CheckLine(source.name, selected, { checked ->
                             touched = true
-                            draft = if (checked) draft.filterNot { PublicDiscoveryService.sameBoard(it, source.id) }.toSet() + source.id
-                                else draft.filterNot { PublicDiscoveryService.sameBoard(it, source.id) }.toSet()
+                            draft = if (checked) draft.filterNot { PublicDiscoveryService.sameBoard(it, source.id) } + source.id
+                                else draft.filterNot { PublicDiscoveryService.sameBoard(it, source.id) }
                         }, selected || draft.size < limit, accessibilityLabel = "Search the public employer board for " + source.name)
                         Text(l10n.format("{0} · {1}", listOf((source.provider.replaceFirstChar(Char::uppercase)).toString(), (source.region).toString())), style = MaterialTheme.typography.bodySmall)
+                        if (source.employerCountry == "SA") Text(l10n("Saudi Arabia"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 items(draft.filter { id -> catalog.none { PublicDiscoveryService.sameBoard(it.id, id) } }.toList(), key = { "custom-" + it }) { source ->
                     CheckLine(PublicDiscoveryService.canonicalBoard(source)?.boardUrl ?: source, true, {
                         touched = true
-                        draft = draft.filterNot { PublicDiscoveryService.sameBoard(it, source) }.toSet()
+                        draft = draft.filterNot { PublicDiscoveryService.sameBoard(it, source) }
                     }, accessibilityLabel = "Remove selected employer source " + source)
                 }
                 item {
@@ -452,7 +483,7 @@ private fun DiscoverySourcesDialog(state: DiscoveryUiState, controller: Discover
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Action("Use selected boards", draft.isNotEmpty() && draft.size <= limit) {
-                    controller.editFilters { it.copy(sources = PublicDiscoveryService.canonicalSources(draft.toList())) }
+                    controller.editFilters { it.copy(sources = SaudiEmployerPreset.distinctSpellings(draft)) }
                     close()
                 }
                 TextButton(onClick = { controller.editFilters { it.copy(sources = emptyList()) }; close() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Use recommended boards")) }
