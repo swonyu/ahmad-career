@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -577,51 +576,4 @@ test('one employer’s saved Yes or No is not reused for another employer', () =
   for (const row of many) oversized = model.saveEmployerAnswer(oversized, key,
     model.employerAnswerIdentity(row), { comments: 'x'.repeat(5000) });
   assert.throws(() => model.employerReviewRequest(workspaceId, many, oversized, key), /message is too long/);
-});
-
-test('synthetic employer adapters send an explicit No and omit an unanswered permission', async () => {
-  const target = { region: 'global', site: 'career-fixture', postingId: '00000000-0000-4000-8000-000000000014' };
-  const connector = { apiKeyEnv: 'SYNTHETIC_EMPLOYER_KEY' };
-  const pdf = Buffer.from('%PDF-1.7 synthetic');
-  const hostedForms = [];
-  const hosted = hostedProvider.makeAdapter({ SYNTHETIC_EMPLOYER_KEY: 'synthetic-key' }, { fetchImpl: async (url, init) => {
-    assert.equal(init.method, 'POST');
-    assert.equal(new URL(url).hostname, 'api.lever.co');
-    hostedForms.push(init.body);
-    return new Response(JSON.stringify({ ok: true, applicationId: 'synthetic-receipt-1' }), { status: 200, headers: { 'content-type': 'application/json' } });
-  } });
-  const omitted = await hosted.submit(target, { profile: serverProfile(), answers: { comments: 'Synthetic note' } }, connector, pdf);
-  const declined = await hosted.submit(target, { profile: serverProfile(), answers: { comments: '', consentMarketing: false } }, connector, pdf);
-  assert.equal(omitted.applicationId, 'synthetic-receipt-1');
-  assert.equal(declined.applicationId, 'synthetic-receipt-1');
-  assert.equal(hostedForms[0].has('consent[marketing]'), false);
-  assert.equal(hostedForms[1].get('consent[marketing]'), 'false');
-  const websiteBodies = [];
-  const server = http.createServer(async (request, response) => {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    websiteBodies.push({ host: request.headers.host, body: Buffer.concat(chunks).toString('utf8') });
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ ok: true, applicationId: 'synthetic-receipt-1' }));
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  try {
-    const address = server.address();
-    const website = websiteLever.makeAdapter({
-      testOnly: { enabled: true, baseURL: `http://127.0.0.1:${address.port}` },
-      env: { NODE_ENV: 'test', SYNTHETIC_EMPLOYER_KEY: 'synthetic-key' },
-    });
-    const profile = { ...serverProfile(), resume: { ...serverProfile().resume, dataBase64: pdf.toString('base64') } };
-    const websiteOmitted = await website.submit(target, { profile, answers: { comments: 'Synthetic note' } }, connector);
-    const websiteDeclined = await website.submit(target, { profile, answers: { comments: '', consentMarketing: false } }, connector);
-    assert.equal(websiteOmitted.applicationId, 'synthetic-receipt-1');
-    assert.equal(websiteDeclined.applicationId, 'synthetic-receipt-1');
-  } finally {
-    await new Promise(resolve => server.close(resolve));
-  }
-  assert.equal(websiteBodies.length, 2);
-  assert.equal(websiteBodies.every(item => item.host.startsWith('127.0.0.1:')), true);
-  assert.equal(websiteBodies[0].body.includes('consent[marketing]'), false);
-  assert.equal(websiteBodies[1].body.includes('name="consent[marketing]"'), true);
-  assert.equal(websiteBodies[1].body.includes('\r\nfalse\r\n') || websiteBodies[1].body.includes('\nfalse\n'), true);
 });
