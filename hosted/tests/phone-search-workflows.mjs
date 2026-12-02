@@ -100,7 +100,7 @@ function harness({ initialPage, initialHistory, initialNewResult = null, restore
     fetch() { assert.fail('Search workflow tests must never contact a network'); },
     setBusy(value) { context.busy = value; }, setNotice(value) { context.notice = value; },
     setSearchPage(value) { context.searchPage = value; }, setSearchedFilters(value) { context.searchedFilters = value; },
-    setRestored(value) { context.restored = value; },
+    setRestored(value) { context.restored = value; }, setAutoSearch() {},
     setSearchNewResult(value) { context.searchNewResult = value; }, setShowNewOnlyState(value) { context.showNewOnly = value; },
     setFiltersState(value) { context.filters = value; },
     putSnapshot(value) { context.snapshotRef.current = value; },
@@ -481,6 +481,7 @@ function renderSearchSurface(node, searchPage, language, overrides = {}) {
   const calls = [], t = (key, values) => i18n.translate(key, language, values);
   const scope = { searchPage, searchedFilters: submitted(), filters: draft(), searchSources: draft().sources,
     restored: false, busy: '', loading: false, locked: false, checkingIdentity: false, jobs: [], cannotSave: false,
+    snapshot: { scope: 'guest' }, captureCurrentSearch: () => { calls.push('capture'); },
     searchResultsHeading: { current: null }, chooseEmployerBoards() {},
     searchNewResult: null, showNewOnly: false, setShowNewOnly() { assert.fail('A toggle must supply its local setter in the test'); },
     language, t, formatNumber: i18n.formatNumber, displayTime: value => i18n.formatDateTime(value, language),
