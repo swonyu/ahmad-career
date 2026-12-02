@@ -251,9 +251,16 @@ final class CareerSearchAlerts: ObservableObject {
     private var delivery: any SearchAlertNotificationDelivering = SystemSearchAlertDelivery()
     private var now: () -> Date = Date.init
     private var generation = 0
+    // Notification settings callbacks can arrive in a different order than the reads began.
+    private var permissionRead = 0
+    private var acceptedPermissionRead = 0
     private var writeRecoveryPending = false
 
     private init() { reload() }
+
+    #if DEBUG
+    func useTestDelivery(_ delivery: any SearchAlertNotificationDelivering) { self.delivery = delivery }
+    #endif
 
     static func registerBackgroundRefresh() { SearchAlertSchedule.register() }
 
@@ -267,6 +274,8 @@ final class CareerSearchAlerts: ObservableObject {
         }
         #endif
         guard self.file != file else { return }
+        generation += 1
+        invalidatePermissionReads()
         self.file = file
         if let acceptanceRoot {
             scopePreferenceKey = "career.search.activeScope." + acceptanceRoot.lastPathComponent
@@ -328,6 +337,8 @@ final class CareerSearchAlerts: ObservableObject {
 
     private func discardWatch(reason: String) {
         generation += 1
+        let ticket = generation
+        invalidatePermissionReads()
         self.watch = nil
         writeRecoveryPending = false
         statusKey = reason
@@ -335,15 +346,40 @@ final class CareerSearchAlerts: ObservableObject {
         do { try FileManager.default.removeItem(at: file) }
         catch { storageProblem = true }
         SearchAlertSchedule.cancel()
-        Task { await clearOwnNotifications() }
+        Task { await clearOwnNotifications(ifCurrentGeneration: ticket) }
+    }
+
+    private func invalidatePermissionReads() {
+        permissionRead += 1
+        acceptedPermissionRead = permissionRead
+    }
+
+    @discardableResult
+    private func readPermission(requestIfUnknown: Bool = false) async -> Bool {
+        permissionRead += 1
+        let sample = permissionRead, ticket = generation
+        var status = await delivery.permission()
+        guard !Task.isCancelled else { return false }
+        if requestIfUnknown && ticket == generation && status == .unknown
+            && (sample >= acceptedPermissionRead || permission == .unknown) {
+            status = await delivery.requestPermission()
+            guard !Task.isCancelled, ticket == generation else { return false }
+            // A foreground read can finish while the permission dialog is still open.
+            if sample < acceptedPermissionRead && permission == .unknown { return await readPermission() }
+        }
+        guard sample >= acceptedPermissionRead else { return false }
+        acceptedPermissionRead = sample
+        permission = status
+        return true
     }
 
     func refreshPermission() async {
-        permission = await delivery.permission()
-        if permission == .denied {
-            _ = await pauseForDeniedPermission()
+        guard await readPermission() else { return }
+        switch permission {
+        case .denied: _ = await pauseForDeniedPermission()
+        case .allowed: scheduleBackgroundRefresh()
+        case .unknown: break
         }
-        else if permission == .allowed { scheduleBackgroundRefresh() }
     }
 
     func startWatching(_ discovery: CareerDiscoveryStore) async {
@@ -355,9 +391,8 @@ final class CareerSearchAlerts: ObservableObject {
         defer { busy = false }
         let scope = discovery.currentScope
         let ticket = generation
-        permission = await delivery.permission()
-        if permission == .unknown { permission = await delivery.requestPermission() }
-        guard ticket == generation, discovery.currentScope == scope,
+        await readPermission(requestIfUnknown: true)
+        guard !Task.isCancelled, ticket == generation, discovery.currentScope == scope,
               discovery.watchableQuery == captured else { return }
         guard permission == .allowed else {
             statusKey = "Notifications are off. Enable them in iPhone Settings to watch a search."
@@ -382,7 +417,7 @@ final class CareerSearchAlerts: ObservableObject {
             try save(replacement)
             generation += 1; watch = replacement; storageProblem = false
             statusKey = "Watching this search. Earlier matches will not trigger an alert."
-            await clearOwnNotifications()
+            await clearOwnNotifications(ifCurrentGeneration: generation)
             scheduleBackgroundRefresh()
         } catch {
             statusKey = error is SearchAlertCheckFailure
@@ -393,6 +428,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     func stopWatching() async {
         generation += 1
+        invalidatePermissionReads()
         writeRecoveryPending = false
         do {
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
@@ -404,7 +440,7 @@ final class CareerSearchAlerts: ObservableObject {
         watch = nil; storageProblem = false; newCount = nil
         statusKey = "Search alerts are off."
         SearchAlertSchedule.cancel()
-        await clearOwnNotifications()
+        await clearOwnNotifications(ifCurrentGeneration: generation)
     }
 
     /// The notification route and the visible Search action both use the
@@ -431,8 +467,8 @@ final class CareerSearchAlerts: ObservableObject {
         busy = true
         let ticket = generation
         defer { busy = false }
-        permission = await delivery.permission()
-        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+        await readPermission()
+        guard !Task.isCancelled, ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
         guard permission == .allowed else {
             if permission == .denied { return await pauseForDeniedPermission() }
             SearchAlertSchedule.cancel()
@@ -631,14 +667,14 @@ final class CareerSearchAlerts: ObservableObject {
             catch { return false }
         }
         newCount = nil
-        await clearOwnNotifications(ifCurrentGeneration: generation)
-        return true
+        await clearOwnNotifications(ifCurrentGeneration: generation, whileDenied: true)
+        return permission == .denied
     }
 
-    private func clearOwnNotifications(ifCurrentGeneration ticket: Int? = nil) async {
+    private func clearOwnNotifications(ifCurrentGeneration ticket: Int, whileDenied: Bool = false) async {
         let pending = await delivery.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
         let delivered = await delivery.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        if let ticket, ticket != generation { return }
+        guard ticket == generation, !whileDenied || permission == .denied else { return }
         if !pending.isEmpty { delivery.removePending(pending) }
         if !delivered.isEmpty { delivery.removeDelivered(delivered) }
     }
