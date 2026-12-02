@@ -108,6 +108,7 @@
     <string name="c_26067fdb31c5" formatted="false">"أسمح بالتواصل معي بشأن فرص مستقبلية (اختياري)"</string>
     <string name="c_86da4b5fd4a5" formatted="false">"السماح بالإشعارات في إعدادات iPhone"</string>
     <string name="c_b681cd8da93f" formatted="false">"أسمح لجهة العمل هذه بتخزين طلبي ومعالجته"</string>
+    <string name="c_4a888abfb62c" formatted="false">"سبقت مراجعتها · {0}"</string>
     <string name="c_471bd6c7ef77" formatted="false">"ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا."</string>
     <string name="c_26a65fa8cb52" formatted="false">"ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا."</string>
     <string name="c_84d35df46ec4" formatted="false">"استخدم عنوان سابق مكافئ للخدمة اسم تخزين منفصلًا. راجع بياناته وادمجها؛ تبقى النسخة الأصلية محفوظة."</string>
@@ -194,6 +195,7 @@
     <string name="c_9b58caa7e5ed" formatted="false">"تفاصيل محاولة التقديم"</string>
     <string name="c_cc8b822d4e24" formatted="false">"التقديم التلقائي غير مفعّل"</string>
     <string name="c_8d25a280d16f" formatted="false">"التقديم التلقائي متوقف مؤقتًا على هذا الهاتف لأن سجل تقديم يحتاج إلى مراجعة. أوقف العمل النشط وحدّث إيصالات الإرسال. لا يوقف هذا الخدمة أو هاتفًا آخر."</string>
+    <string name="c_fd470dd7845b" formatted="false">"التقديم التلقائي على نتائج البحث الحالي"</string>
     <string name="c_94eed269b3a4" formatted="false">"التقديم التلقائي · الوظائف: {0}"</string>
     <string name="c_a28571e1bf0a" formatted="false">"الإرسال التلقائي إلى جهات العمل غير مفعّل لهذه الخدمة. لا يزال بإمكانك التقديم مباشرةً على موقع جهة العمل."</string>
     <string name="c_15780d63744d" formatted="false">"الإرسال التلقائي غير مفعّل"</string>
@@ -337,6 +339,7 @@
     <string name="c_d34f597093df" formatted="false">"آخر موعد للتقديم"</string>
     <string name="c_5dea0491e782" formatted="false">"يبقى تقديمك السابق مسجّلًا عند الإغلاق."</string>
     <string name="c_b322b65227bc" formatted="false">"مطوي"</string>
+    <string name="c_2826305af39c" formatted="false">"جارٍ جمع كل صفحات هذا البحث…"</string>
     <string name="c_e888155d8c7d" formatted="false">"قارن"</string>
     <string name="c_b6d1a98b4cd3" formatted="false">"قارن عرض عمل"</string>
     <string name="c_3e6d1349c68d" formatted="false">"مقارنة الملفين الشخصيين"</string>
@@ -351,6 +354,7 @@
     <string name="c_5a063a9c4678" formatted="false">"قارن {0} لدى {1} في {2}"</string>
     <string name="c_0aa045aade94" formatted="false">"أكمل بحثاً ناجحاً قبل تفعيل تنبيهات الوظائف."</string>
     <string name="c_89deb8e63004" formatted="false">"الإكمال على موقع جهة العمل"</string>
+    <string name="c_984685c5ce4f" formatted="false">"أكمل المراجعة الحالية أو أوقفها في تبويب التقديم قبل بدء دفعة أخرى."</string>
     <string name="c_b756da9bdf58" formatted="false">"أكمل هذا الطلب على موقع جهة العمل."</string>
     <string name="c_8f26f03b491f" formatted="false">"أكّد «إلغاء علامة التقديم» قبل إزالة العلامة من سجلّك."</string>
     <string name="c_4dd15a8c5280" formatted="false">"تأكد من أن مقر العمل في الرياض"</string>
@@ -430,6 +434,7 @@
     <string name="c_e66387b2adbf" formatted="false">"مساحة الهاتف الحالية"</string>
     <string name="c_4d778bed34c7" formatted="false">"السجل الحالي"</string>
     <string name="c_ca319a1dc3d3" formatted="false">"التفاصيل المحفوظة حاليًا"</string>
+    <string name="c_c0922e7b0284" formatted="false">"نتائج البحث الحالي · {0}"</string>
     <string name="c_b36c2611dcdf" formatted="false">"يومي"</string>
     <string name="c_60acc53f13a5" formatted="false">"داكن"</string>
     <string name="c_f2de41f5b8da" formatted="false">"لم يُحدَّد تاريخ"</string>
@@ -648,6 +653,7 @@
     <string name="c_99955b75e054" formatted="false">"أوافق"</string>
     <string name="c_c91fb343ab89" formatted="false">"قدّمت بالفعل خارج Career Finder"</string>
     <string name="c_af75fea34b1c" formatted="false">"أوافق على إرسال هذه التفاصيل والسيرة الذاتية التي اخترتها إلى جهات العمل المؤهلة المدرجة."</string>
+    <string name="c_b693befaee50" formatted="false">"أوافق على تجهيز هذه المجموعة للمراجعة. لن تُرسل أي دفعة قبل موافقتي عليها."</string>
     <string name="c_3edb4b56d09c" formatted="false">"لا أوافق"</string>
     <string name="c_4202696d79bf" formatted="false">"راجعت هذه التفاصيل وأوافق على إرسال الطلبات الجاهزة إلى جهات العمل الموضحة أعلاه."</string>
     <string name="c_00bd4ce07e82" formatted="false">"فهمت — العودة إلى التقديم"</string>
@@ -835,6 +841,7 @@
     <string name="c_8f1592f00857" formatted="false">"لا توجد وظائف محفوظة بعد"</string>
     <string name="c_978d53a3aa4a" formatted="false">"لا توجد فرص محفوظة مطابقة."</string>
     <string name="c_887350081840" formatted="false">"لا توجد أدوار محفوظة تطابق هذا العرض."</string>
+    <string name="c_2584ce818cae" formatted="false">"لا توجد جهة توظيف متصلة تتيح التقديم التلقائي حاليًا. استخدم روابط جهات التوظيف أدناه."</string>
     <string name="c_8ba391628be0" formatted="false">"لم يُقبل الإرسال"</string>
     <string name="c_1d4ffa2b3478" formatted="false">"لم تُحدَّد إجابة"</string>
     <string name="c_3de0546b8c29" formatted="false">"لم يتم التقديم"</string>
@@ -879,6 +886,7 @@
     <string name="c_26b16bd7a7a7" formatted="false">"لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة."</string>
     <string name="c_cbac18f78ee3" formatted="false">"تم تضمين جزء من هذه الصفحة فقط."</string>
     <string name="c_6c06962f3043" formatted="false">"تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة."</string>
+    <string name="c_e008bacf674d" formatted="false">"يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة."</string>
     <string name="c_104913f7fa5c" formatted="false">"تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
     <string name="c_0ce26f6691e3" formatted="false">"افتح وظيفة وحدّث حالتها بعد إكمال خطوة."</string>
@@ -984,6 +992,7 @@
     <string name="c_a212566e6237" formatted="false">"اسم المدينة المفضلة، اختياري"</string>
     <string name="c_2612d3d490bb" formatted="false">"أعدّ مراجعة جديدة قبل التقديم."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"إعداد مراجعة التقديم"</string>
+    <string name="c_d55b124323c0" formatted="false">"تجهيز الدفعة التالية · حتى 20 طلبًا"</string>
     <string name="c_f495d3c6a874" formatted="false">"جهّز ثلاثة أمثلة على إنجازاتك"</string>
     <string name="c_22faff3681e6" formatted="false">"إعداد مواد سيرتك الذاتية"</string>
     <string name="c_f83cdc9b9ace" formatted="false">"جهّز تفاصيلك، واختر وظيفة، وراجع خيارات التقديم."</string>
@@ -1080,6 +1089,7 @@
     <string name="c_88dd6ba132f0" formatted="false">"يلزم مراجعة الاسترداد قبل الحفظ أو التقديم"</string>
     <string name="c_0e9161011702" formatted="false">"تحديث"</string>
     <string name="c_cfe8297f32cb" formatted="false">"تحديث تفاصيل لينكدإن"</string>
+    <string name="c_45228a676fe5" formatted="false">"تحديث حالة الطلبات"</string>
     <string name="c_e94d1300b1e3" formatted="false">"تحديث الطلبات"</string>
     <string name="c_edb63f99a219" formatted="false">"تحديث حالة الإتاحة"</string>
     <string name="c_575b56c501fd" formatted="false">"تحديث حالة مهلة الانتظار"</string>
@@ -1195,6 +1205,7 @@
     <string name="c_f6ad3007e605" formatted="false">"راجع متطلبات الوظيفة"</string>
     <string name="c_c389beee24a2" formatted="false">"راجع مسودة الهاتف المحفوظة أولًا."</string>
     <string name="c_8ce3f9e00543" formatted="false">"راجع النسخ المحفوظة قبل تعديل هذا السجل."</string>
+    <string name="c_1e84a7a8c62a" formatted="false">"مراجعة هذه الدفعة"</string>
     <string name="c_63a00fd05d29" formatted="false">"راجع سياسة جهة العمل قبل الاختيار. يمكنك رفض التواصل بشأن الوظائف المستقبلية صراحةً. لا تدخل اختياراتك المعدّلة ضمن الطلب إلا بعد تحديث المراجعة."</string>
     <string name="c_fc39364b6714" formatted="false">"مراجعة هذه الخطوة"</string>
     <string name="c_1308c6069438" formatted="false">"راجع ما يصل إلى 20 فرصة في دفعة واحدة."</string>
@@ -1371,6 +1382,7 @@
     <string name="c_66d0f523a379" formatted="false">"المهارات"</string>
     <string name="c_f0bad40061c9" formatted="false">"المهارات (افصل بينها بفواصل)"</string>
     <string name="c_5bc21d65de1f" formatted="false">"المهارات، مفصولة بفواصل"</string>
+    <string name="c_1d46320bfa54" formatted="false">"تم تخطيها · {0}"</string>
     <string name="c_fc01531d66ba" formatted="false">"تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية."</string>
     <string name="c_84b2cc451e6c" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: "</string>
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
@@ -1402,6 +1414,7 @@
     <string name="c_f8f07f2aab27" formatted="false">"أوقف أعمال التقديم التلقائي النشطة وحدّث إيصالات الإرسال قبل حذف مساحة العمل هذه من الهاتف."</string>
     <string name="c_d8c07bd85c76" formatted="false">"أوقف أعمال التقديم التلقائي النشطة وحدّث إيصالات الإرسال قبل حذف مساحة العمل هذه من الهاتف."</string>
     <string name="c_e1e2fb964041" formatted="false">"أوقف الطلبات النشطة قبل استبدال ملف الهاتف الشخصي بنسخة احتياطية. لم تتغير البيانات الحالية."</string>
+    <string name="c_fd2c7b7ba7f2" formatted="false">"إيقاف جمع النتائج"</string>
     <string name="c_3d5aeefd1425" formatted="false">"تعذر حفظ طلب الإيقاف بأمان، لذا قطع الهاتف الاتصال ولم يرسل طلب الإيقاف. استخدم الحساب لإلغاء الاتصال، أو أعد المحاولة عندما يتاح التخزين. "</string>
     <string name="c_8a5b2d174b9b" formatted="false">"تعذر حفظ طلب الإيقاف بأمان، لذا قطع الهاتف الاتصال ولم يرسل طلب الإيقاف. استخدم الحساب لإلغاء الاتصال، أو أعد المحاولة عندما يتاح التخزين. {0}"</string>
     <string name="c_781eda3f0d99" formatted="false">"إيقاف المراجعة السابقة وإعداد التحديث"</string>
@@ -1411,6 +1424,7 @@
     <string name="c_30b4cb4c0764" formatted="false">"أوقف الطلب المعتمد من قسم التقديم قبل ربط سجل التقديم هذا. تبقى ملاحظاته وتواريخه ونسخه السابقة على هذا الهاتف."</string>
     <string name="c_13a2e1f6b8da" formatted="false">"إيقاف مجموعة الطلبات هذه"</string>
     <string name="c_73cf3990fb59" formatted="false">"إيقاف هذه المراجعة"</string>
+    <string name="c_7647f8995bd5" formatted="false">"إيقاف التقديم"</string>
     <string name="c_fb27d0aa3ef3" formatted="false">"طُلب الإيقاف أثناء التحضير للإرسال. راجع إيصالات الإرسال قبل الموافقة مجددًا."</string>
     <string name="c_84833b727bd3" formatted="false">"إيقاف المراقبة"</string>
     <string name="c_326dbf3e6756" formatted="false">"أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك."</string>
@@ -1676,6 +1690,7 @@
     <string name="c_38b1cd9cbdd9" formatted="false">"تتجاوز هذه النسخة الاحتياطية حد الاستيراد البالغ 64 MiB. لم تتغير بيانات الهاتف الحالية."</string>
     <string name="c_72ccc5ca5423" formatted="false">"تتجاوز هذه النسخة الاحتياطية الحجم المدعوم البالغ 64 MiB. لم تتغير بيانات الهاتف الحالية."</string>
     <string name="c_4fe58b75a3c4" formatted="false">"لا تحتوي هذه النسخة الاحتياطية على بحث محفوظ متوافق."</string>
+    <string name="c_582ed40de495" formatted="false">"تعذّر تجهيز هذه الدفعة. لم يُرسل أي طلب."</string>
     <string name="c_325f1000dd9b" formatted="false">"تعذّر حفظ هذا التغيير. سجلاتك السابقة سليمة. تحقق من مساحة تخزين الجهاز ثم حاول مجددًا."</string>
     <string name="c_95c02245fb17" formatted="false">"يتغيّر سجلك على هذا الهاتف فقط. تبقى الطلبات المرسلة وإيصالات الإرسال المؤكدة دون تغيير. قد تظهر الوظيفة في مراجعة جديدة للتقديم التلقائي. وتبقى النسخ السابقة من سجلك محفوظة."</string>
     <string name="c_eb3953fe306f" formatted="false">"يغيّر هذا سجلك الخاص ويتيح مراجعة تقديم جديدة. لا يسحب أي طلب لدى جهة العمل أو يغيّر شيئًا لديها. تبقى نسخك السابقة على هذا الهاتف."</string>
@@ -1774,6 +1789,7 @@
     <string name="c_f66ca0eac094" formatted="false">"يحتوي هذا الملف غير المشفّر على معلومات خاصة. اختر وجهة تثق بها. تتوفر المسودات غير المحفوظة في الملاحظات التي تراجعها، ولا تدخل في النسخة الاحتياطية للبيانات المحفوظة."</string>
     <string name="c_17ecbf2efdf1" formatted="false">"تغيرت هذه الفرصة غير المكتملة. أعد فتح قائمة المسودات."</string>
     <string name="c_a03933e59311" formatted="false">"تعذر حفظ هذا السجل غير المكتمل. اجعل الملاحظة في حدود 2,000 حرف واستخدم تواريخ صحيحة."</string>
+    <string name="c_e16778b0950b" formatted="false">"عدد الفرص الإضافية التي يمكن حفظها في مساحة العمل هو {0}. وتبقى الفرص الأخرى للمراجعة اليدوية."</string>
     <string name="c_4dece79ecbf9" formatted="false">"تحتوي مساحة العمل هذه على نص سابق لا تستطيع نسخة الهاتف الاحتياطية العادية حفظه. صدّر سجل الاسترداد. لم تتغير بيانات هاتفك."</string>
     <string name="c_46cd45309ef3" formatted="false">"مساحة العمل هذه كبيرة جدًا لحفظها على هذا الهاتف. بياناتك المحفوظة السابقة سليمة. صدّر نسخة احتياطية، وقلّل حجم المسودة أو اختر ملف PDF أصغر، ثم احفظ مجددًا."</string>
     <string name="c_f1c4431cc708" formatted="false">"تمت إزالة مساحة العمل هذه من الهاتف. لم تُحذف مساحات العمل الأخرى على الهاتف أو مناطق الاسترجاع السابقة المحتفظ بها أو الملفات المصدّرة أو السجلات السحابية أو طلباتك لدى جهات العمل."</string>
@@ -1869,6 +1885,7 @@
     <string name="c_9d172d0159c4" formatted="false">"عرض إيصالات الإرسال"</string>
     <string name="c_b1e26038a4a2" formatted="false">"عرض النسخ المحفوظة ({0})"</string>
     <string name="c_d895c99ca14a" formatted="false">"عرض البحث الذي تراقبه"</string>
+    <string name="c_f81b5d2fd6fa" formatted="false">"انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى."</string>
     <string name="c_d18eb49c1ba0" formatted="false">"بانتظار مزوّد الخدمة"</string>
     <string name="c_e8d51f7276c8" formatted="false">"بانتظار إعادة المحاولة"</string>
     <string name="c_f6fe4cf944f4" formatted="false">"راقب هذه النتائج بدلاً منها"</string>
@@ -1964,6 +1981,7 @@
     <string name="c_1cfb16747882" formatted="false">"مساحة عملك الخاصة"</string>
     <string name="c_528d89ad72cb" formatted="false">"ملفك الشخصي"</string>
     <string name="c_a8872706ab42" formatted="false">"تغيّر ملفك الشخصي في نافذة أخرى"</string>
+    <string name="c_df79d030220d" formatted="false">"تغيّر ملفك الشخصي أو سيرتك الذاتية أو اتصالك أو بحثك. ابدأ المراجعة من جديد."</string>
     <string name="c_c77b0f966aa1" formatted="false">"يبقى ملفك الشخصي وسجلات التقديم وتفضيل المظهر منفصلة. الاتصال لا يقدّم أي طلب."</string>
     <string name="c_433a720b7e1d" formatted="false">"تقدّمك"</string>
     <string name="c_f2719592360e" formatted="false">"يبقى سجلك على هذا الهاتف. حفظه لا يرسل طلبًا أو رسالة."</string>
@@ -1991,6 +2009,7 @@
     <string name="c_d87b30adbb5f" formatted="false">"{0} راجع وقدّم بنفسك على موقع جهة العمل."</string>
     <string name="c_bf75bd410504" formatted="false">"{0} تبقى السجلات المحفوظة متاحة؛ ولا يمكن استبدال محتوى مساحة العمل هذه."</string>
     <string name="c_32a5f73abad8" formatted="false">"الإضافات: {0}؛ القيم الحالية المحفوظة كما هي: {1}؛ حقول الملف أو قائمة التحقق التي تم تجاوزها: {2}."</string>
+    <string name="c_eec98a6823bf" formatted="false">"سبق التقديم عليها أو جرت محاولة للتقديم عليها · {0}"</string>
     <string name="c_f45b74c11909" formatted="false">"{0} وأي بيانات لملفات PDF محفوظة على هذا الهاتف"</string>
     <string name="c_f0a220c816cc" formatted="false">"{0} لدى {1}"</string>
     <string name="c_64031fdbf25a" formatted="false">"{0} قبل اختيار ما تريد الاحتفاظ به."</string>
@@ -1999,6 +2018,7 @@
     <string name="c_2588867f5e4e" formatted="false">"تم استبعاد إعلانات غير صالحة، وعددها {0}."</string>
     <string name="c_bb2ea2de0493" formatted="false">"تعذر التحقق من إعلانات عددها {0}؛ قد تكون النتائج غير مكتملة."</string>
     <string name="c_cf8ed2be7c64" formatted="false">"يجب أن يكون {0} في سطر واحد وألا يتجاوز 500 حرف. مسودتك غير المكتملة محفوظة."</string>
+    <string name="c_8b54c8664a49" formatted="false">"تتطلب التقديم عبر موقع جهة التوظيف · {0}"</string>
     <string name="c_994fb74acb4c" formatted="false">"عُثر على {0} وظائف مطابقة جديدة في آخر فحص مكتمل."</string>
     <string name="c_8b4801b25e95" formatted="false">"هناك {0} وظائف جديدة تطابق البحث الذي تراقبه. افتح البحث لمراجعتها."</string>
     <string name="c_1d80d9072e3d" formatted="false">"الفرص المحددة: {0} من ٢"</string>
@@ -2009,11 +2029,13 @@
     <string name="c_d06c59a5a557" formatted="false">"تم اختيار {0} من {1}"</string>
     <string name="c_126813912ddb" formatted="false">"المعروض: {0} من {1}"</string>
     <string name="c_5afa9d80a0d9" formatted="false">"{0} سجل خاص"</string>
+    <string name="c_588647c006cd" formatted="false">"المتبقي · {0}"</string>
     <string name="c_bb0eaaf4848f" formatted="false">"فرصة جديدة في هذا البحث: {0}"</string>
     <string name="c_35503b68cfb1" formatted="false">"فرص جديدة في هذا البحث: {0}"</string>
     <string name="c_b7db51a6bf1c" formatted="false">"الوظائف المحفوظة: {0} · سجلات التقديم: {1} · تعديلات السجلات غير المكتملة: {2}. لن يُقدَّم أي طلب إلى جهة عمل."</string>
     <string name="c_0f65d8b990e8" formatted="false">"الوظائف المحفوظة: {0} · سجلات التقديم الخاصة: {1} · تعديلات السجلات غير المكتملة: {2}"</string>
     <string name="c_fa312e6443ff" formatted="false">"{0} رابط محفوظ"</string>
+    <string name="c_3cdf28a07f8d" formatted="false">"تدعم التقديم التلقائي عبر جهة التوظيف · {0}"</string>
     <string name="c_3e4abd1e090b" formatted="false">"{0} دون بيانات ملفات PDF"</string>
     <string name="c_311f47543514" formatted="false">"{0} · PDF"</string>
     <string name="c_737ac7b6aece" formatted="false">"{0} · السيرة الذاتية بصيغة PDF"</string>

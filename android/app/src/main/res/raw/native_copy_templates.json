@@ -152,6 +152,14 @@
     "arguments": 1
   },
   {
+    "key": "This workspace can save {0} more new opportunities. The rest remain for manual review.",
+    "parts": [
+      "This workspace can save ",
+      " more new opportunities. The rest remain for manual review."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Retry becomes available after {0}. Refresh this review when the waiting period ends.",
     "parts": [
       "Retry becomes available after ",
@@ -526,6 +534,14 @@
     "arguments": 1
   },
   {
+    "key": "{0} with verified Auto Apply support",
+    "parts": [
+      "",
+      " with verified Auto Apply support"
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Continue review · applications: {0}",
     "parts": [
       "Continue review · applications: ",
@@ -608,6 +624,14 @@
     "arguments": 1
   },
   {
+    "key": "{0} already applied or attempted",
+    "parts": [
+      "",
+      " already applied or attempted"
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Application opportunities · {0}",
     "parts": [
       "Application opportunities · ",
@@ -665,6 +689,22 @@
       ""
     ],
     "arguments": 2
+  },
+  {
+    "key": "{0} need the employer website",
+    "parts": [
+      "",
+      " need the employer website"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Current search · {0} results",
+    "parts": [
+      "Current search · ",
+      " results"
+    ],
+    "arguments": 1
   },
   {
     "key": "Latest file fingerprint: {0}",
@@ -800,6 +840,14 @@
     "parts": [
       "",
       " · marked as applied"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Already reviewed · {0}",
+    "parts": [
+      "Already reviewed · ",
+      ""
     ],
     "arguments": 1
   },
@@ -1227,6 +1275,14 @@
     "arguments": 2
   },
   {
+    "key": "Skipped · {0}",
+    "parts": [
+      "Skipped · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} of {1} shown",
     "parts": [
       "",
@@ -1290,6 +1346,14 @@
     "parts": [
       "Choose ",
       ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} remain",
+    "parts": [
+      "",
+      " remain"
     ],
     "arguments": 1
   },

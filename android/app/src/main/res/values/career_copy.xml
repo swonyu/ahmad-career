@@ -108,6 +108,7 @@
     <string name="c_26067fdb31c5" formatted="false">"Allow contact about future opportunities (optional)"</string>
     <string name="c_86da4b5fd4a5" formatted="false">"Allow notifications in iPhone Settings"</string>
     <string name="c_b681cd8da93f" formatted="false">"Allow this employer to store and process my application"</string>
+    <string name="c_4a888abfb62c" formatted="false">"Already reviewed · {0}"</string>
     <string name="c_471bd6c7ef77" formatted="false">"An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available."</string>
     <string name="c_26a65fa8cb52" formatted="false">"An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available."</string>
     <string name="c_84d35df46ec4" formatted="false">"An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept."</string>
@@ -194,6 +195,7 @@
     <string name="c_9b58caa7e5ed" formatted="false">"Attempt details"</string>
     <string name="c_cc8b822d4e24" formatted="false">"Auto Apply is not activated"</string>
     <string name="c_8d25a280d16f" formatted="false">"Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone."</string>
+    <string name="c_fd470dd7845b" formatted="false">"Auto Apply to current results"</string>
     <string name="c_94eed269b3a4" formatted="false">"Auto Apply · jobs: {0}"</string>
     <string name="c_a28571e1bf0a" formatted="false">"Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site."</string>
     <string name="c_15780d63744d" formatted="false">"Automatic sending is not enabled"</string>
@@ -337,6 +339,7 @@
     <string name="c_d34f597093df" formatted="false">"Closing date"</string>
     <string name="c_5dea0491e782" formatted="false">"Closing keeps your earlier application on record."</string>
     <string name="c_b322b65227bc" formatted="false">"Collapsed"</string>
+    <string name="c_2826305af39c" formatted="false">"Collecting every page of this search…"</string>
     <string name="c_e888155d8c7d" formatted="false">"Compare"</string>
     <string name="c_b6d1a98b4cd3" formatted="false">"Compare a job offer"</string>
     <string name="c_3e6d1349c68d" formatted="false">"Compare both profiles"</string>
@@ -351,6 +354,7 @@
     <string name="c_5a063a9c4678" formatted="false">"Compare {0} at {1} in {2}"</string>
     <string name="c_0aa045aade94" formatted="false">"Complete a successful search before turning on job alerts."</string>
     <string name="c_89deb8e63004" formatted="false">"Complete on employer site"</string>
+    <string name="c_984685c5ce4f" formatted="false">"Complete or stop the existing review in Apply before starting another batch."</string>
     <string name="c_b756da9bdf58" formatted="false">"Complete this application on the employer\'s website."</string>
     <string name="c_8f26f03b491f" formatted="false">"Confirm Mark as not applied before clearing your applied record."</string>
     <string name="c_4dd15a8c5280" formatted="false">"Confirm Riyadh assignment"</string>
@@ -430,6 +434,7 @@
     <string name="c_e66387b2adbf" formatted="false">"Current phone workspace"</string>
     <string name="c_4d778bed34c7" formatted="false">"Current record"</string>
     <string name="c_ca319a1dc3d3" formatted="false">"Current saved details"</string>
+    <string name="c_c0922e7b0284" formatted="false">"Current search · {0} results"</string>
     <string name="c_b36c2611dcdf" formatted="false">"Daily"</string>
     <string name="c_60acc53f13a5" formatted="false">"Dark"</string>
     <string name="c_f2de41f5b8da" formatted="false">"Date not set"</string>
@@ -648,6 +653,7 @@
     <string name="c_99955b75e054" formatted="false">"I agree"</string>
     <string name="c_c91fb343ab89" formatted="false">"I already applied outside Career Finder"</string>
     <string name="c_af75fea34b1c" formatted="false">"I approve sending these details and my selected CV to the listed eligible employers."</string>
+    <string name="c_b693befaee50" formatted="false">"I consent to prepare this exact set for review. Nothing is sent until I approve each batch."</string>
     <string name="c_3edb4b56d09c" formatted="false">"I do not agree"</string>
     <string name="c_4202696d79bf" formatted="false">"I reviewed these details and authorize sending the ready applications to the employers shown above."</string>
     <string name="c_00bd4ce07e82" formatted="false">"I understand — return to Apply"</string>
@@ -835,6 +841,7 @@
     <string name="c_8f1592f00857" formatted="false">"No saved jobs yet"</string>
     <string name="c_978d53a3aa4a" formatted="false">"No saved opportunities match."</string>
     <string name="c_887350081840" formatted="false">"No saved roles match this view."</string>
+    <string name="c_2584ce818cae" formatted="false">"No verified Auto Apply connection is active. Use the employer links below."</string>
     <string name="c_8ba391628be0" formatted="false">"Not accepted"</string>
     <string name="c_1d4ffa2b3478" formatted="false">"Not answered"</string>
     <string name="c_3de0546b8c29" formatted="false">"Not applied"</string>
@@ -879,6 +886,7 @@
     <string name="c_26b16bd7a7a7" formatted="false">"Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded."</string>
     <string name="c_cbac18f78ee3" formatted="false">"Only part of this board was included."</string>
     <string name="c_6c06962f3043" formatted="false">"Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."</string>
+    <string name="c_e008bacf674d" formatted="false">"Only this frozen search is included. New alerts and later searches are excluded."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
@@ -984,6 +992,7 @@
     <string name="c_a212566e6237" formatted="false">"Preferred city text, optional"</string>
     <string name="c_2612d3d490bb" formatted="false">"Prepare a fresh review before applying."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"Prepare application review"</string>
+    <string name="c_d55b124323c0" formatted="false">"Prepare next batch · up to 20"</string>
     <string name="c_f495d3c6a874" formatted="false">"Prepare three achievement stories"</string>
     <string name="c_22faff3681e6" formatted="false">"Prepare your CV materials"</string>
     <string name="c_f83cdc9b9ace" formatted="false">"Prepare your details, choose a role and review your application options."</string>
@@ -1080,6 +1089,7 @@
     <string name="c_88dd6ba132f0" formatted="false">"Recovery needs review before saving or applying"</string>
     <string name="c_0e9161011702" formatted="false">"Refresh"</string>
     <string name="c_cfe8297f32cb" formatted="false">"Refresh LinkedIn details"</string>
+    <string name="c_45228a676fe5" formatted="false">"Refresh application status"</string>
     <string name="c_e94d1300b1e3" formatted="false">"Refresh applications"</string>
     <string name="c_edb63f99a219" formatted="false">"Refresh availability"</string>
     <string name="c_575b56c501fd" formatted="false">"Refresh cooldown availability"</string>
@@ -1195,6 +1205,7 @@
     <string name="c_f6ad3007e605" formatted="false">"Review the role requirements"</string>
     <string name="c_c389beee24a2" formatted="false">"Review the saved phone draft first."</string>
     <string name="c_8ce3f9e00543" formatted="false">"Review the saved versions before editing this record."</string>
+    <string name="c_1e84a7a8c62a" formatted="false">"Review this batch"</string>
     <string name="c_63a00fd05d29" formatted="false">"Review this employer\'s policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review."</string>
     <string name="c_fc39364b6714" formatted="false">"Review this step"</string>
     <string name="c_1308c6069438" formatted="false">"Review up to 20 opportunities in one batch."</string>
@@ -1371,6 +1382,7 @@
     <string name="c_66d0f523a379" formatted="false">"Skills"</string>
     <string name="c_f0bad40061c9" formatted="false">"Skills (separate with commas)"</string>
     <string name="c_5bc21d65de1f" formatted="false">"Skills, separated by commas"</string>
+    <string name="c_1d46320bfa54" formatted="false">"Skipped · {0}"</string>
     <string name="c_fc01531d66ba" formatted="false">"Some boards have more openings than this search can include. Narrow your search or open the original board."</string>
     <string name="c_84b2cc451e6c" formatted="false">"Some employer checks were incomplete: "</string>
     <string name="c_b2a61242bb56" formatted="false">"Some employer checks were incomplete: {0}"</string>
@@ -1402,6 +1414,7 @@
     <string name="c_f8f07f2aab27" formatted="false">"Stop active Auto Apply work and refresh receipts before deleting this phone workspace."</string>
     <string name="c_d8c07bd85c76" formatted="false">"Stop active Auto Apply work and refresh receipts before deleting this workspace from the phone."</string>
     <string name="c_e1e2fb964041" formatted="false">"Stop active applications before replacing this phone\'s profile with a backup. Existing data is unchanged."</string>
+    <string name="c_fd2c7b7ba7f2" formatted="false">"Stop collecting"</string>
     <string name="c_3d5aeefd1425" formatted="false">"Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. "</string>
     <string name="c_8a5b2d174b9b" formatted="false">"Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. {0}"</string>
     <string name="c_781eda3f0d99" formatted="false">"Stop earlier review and prepare update"</string>
@@ -1411,6 +1424,7 @@
     <string name="c_30b4cb4c0764" formatted="false">"Stop the approved application in Apply before associating this applied record. Its notes, dates and earlier versions stay on this phone."</string>
     <string name="c_13a2e1f6b8da" formatted="false">"Stop this batch"</string>
     <string name="c_73cf3990fb59" formatted="false">"Stop this review"</string>
+    <string name="c_7647f8995bd5" formatted="false">"Stop this run"</string>
     <string name="c_fb27d0aa3ef3" formatted="false">"Stop was requested while preparing to send. Review receipts before approving again."</string>
     <string name="c_84833b727bd3" formatted="false">"Stop watching"</string>
     <string name="c_326dbf3e6756" formatted="false">"Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."</string>
@@ -1676,6 +1690,7 @@
     <string name="c_38b1cd9cbdd9" formatted="false">"This backup exceeds the 64 MiB import limit. Existing phone data is unchanged."</string>
     <string name="c_72ccc5ca5423" formatted="false">"This backup exceeds the supported 64 MiB size. Existing phone data is unchanged."</string>
     <string name="c_4fe58b75a3c4" formatted="false">"This backup has no compatible saved search."</string>
+    <string name="c_582ed40de495" formatted="false">"This batch could not be prepared. No application was sent."</string>
     <string name="c_325f1000dd9b" formatted="false">"This change could not be saved. Your previous records are intact. Check device storage and try again."</string>
     <string name="c_95c02245fb17" formatted="false">"This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept."</string>
     <string name="c_eb3953fe306f" formatted="false">"This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone."</string>
@@ -1774,6 +1789,7 @@
     <string name="c_f66ca0eac094" formatted="false">"This unencrypted file contains private information. Choose a destination you trust. Unsaved drafts are available in reviewed notes, not the saved-data backup."</string>
     <string name="c_17ecbf2efdf1" formatted="false">"This unfinished opportunity changed. Reopen the draft list."</string>
     <string name="c_a03933e59311" formatted="false">"This unfinished record could not be saved. Keep the note within 2,000 characters and use valid dates."</string>
+    <string name="c_e16778b0950b" formatted="false">"This workspace can save {0} more new opportunities. The rest remain for manual review."</string>
     <string name="c_4dece79ecbf9" formatted="false">"This workspace contains historical text that an ordinary phone backup cannot preserve. Export the recovery record instead. Your phone data is unchanged."</string>
     <string name="c_46cd45309ef3" formatted="false">"This workspace is too large to save on this phone. Your earlier saved data is intact. Export a backup, reduce the draft or choose a smaller PDF, then save again."</string>
     <string name="c_f1c4431cc708" formatted="false">"This workspace was removed from the phone. Other phone workspaces, older preserved recovery areas, exported files, cloud records and employer applications were not deleted."</string>
@@ -1869,6 +1885,7 @@
     <string name="c_9d172d0159c4" formatted="false">"View receipts"</string>
     <string name="c_b1e26038a4a2" formatted="false">"View saved versions ({0})"</string>
     <string name="c_d895c99ca14a" formatted="false">"View watched search"</string>
+    <string name="c_f81b5d2fd6fa" formatted="false">"Wait for current application receipts before preparing another batch."</string>
     <string name="c_d18eb49c1ba0" formatted="false">"Waiting for provider"</string>
     <string name="c_e8d51f7276c8" formatted="false">"Waiting to retry"</string>
     <string name="c_f6fe4cf944f4" formatted="false">"Watch these results instead"</string>
@@ -1964,6 +1981,7 @@
     <string name="c_1cfb16747882" formatted="false">"Your private workspace"</string>
     <string name="c_528d89ad72cb" formatted="false">"Your profile"</string>
     <string name="c_a8872706ab42" formatted="false">"Your profile changed in another window"</string>
+    <string name="c_df79d030220d" formatted="false">"Your profile, CV, connection or search changed. Start this review again."</string>
     <string name="c_c77b0f966aa1" formatted="false">"Your profile, application records and appearance preference remain separate. Connecting never submits an application."</string>
     <string name="c_433a720b7e1d" formatted="false">"Your progress"</string>
     <string name="c_f2719592360e" formatted="false">"Your record stays on this phone. Saving it does not send an application or a message."</string>
@@ -1991,6 +2009,7 @@
     <string name="c_d87b30adbb5f" formatted="false">"{0} Review and submit personally on the employer website."</string>
     <string name="c_bf75bd410504" formatted="false">"{0} Saved records remain available; this workspace cannot be overwritten."</string>
     <string name="c_32a5f73abad8" formatted="false">"{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped."</string>
+    <string name="c_eec98a6823bf" formatted="false">"{0} already applied or attempted"</string>
     <string name="c_f45b74c11909" formatted="false">"{0} and any PDF bytes held on this phone"</string>
     <string name="c_f0a220c816cc" formatted="false">"{0} at {1}"</string>
     <string name="c_64031fdbf25a" formatted="false">"{0} before choosing what to keep."</string>
@@ -1999,6 +2018,7 @@
     <string name="c_2588867f5e4e" formatted="false">"{0} invalid listings were excluded."</string>
     <string name="c_bb2ea2de0493" formatted="false">"{0} listing checks failed; results may be incomplete."</string>
     <string name="c_cf8ed2be7c64" formatted="false">"{0} must be on one line with no more than 500 characters. Your unfinished draft is kept."</string>
+    <string name="c_8b54c8664a49" formatted="false">"{0} need the employer website"</string>
     <string name="c_994fb74acb4c" formatted="false">"{0} new matches found in the latest complete check."</string>
     <string name="c_8b4801b25e95" formatted="false">"{0} new roles match your watched search. Open Search to review."</string>
     <string name="c_1d80d9072e3d" formatted="false">"{0} of 2 selected"</string>
@@ -2009,11 +2029,13 @@
     <string name="c_d06c59a5a557" formatted="false">"{0} of {1} selected"</string>
     <string name="c_126813912ddb" formatted="false">"{0} of {1} shown"</string>
     <string name="c_5afa9d80a0d9" formatted="false">"{0} private records"</string>
+    <string name="c_588647c006cd" formatted="false">"{0} remain"</string>
     <string name="c_bb0eaaf4848f" formatted="false">"{0} role new to this search"</string>
     <string name="c_35503b68cfb1" formatted="false">"{0} roles new to this search"</string>
     <string name="c_b7db51a6bf1c" formatted="false">"{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted."</string>
     <string name="c_0f65d8b990e8" formatted="false">"{0} saved jobs · {1} private application records · {2} unfinished record edits"</string>
     <string name="c_fa312e6443ff" formatted="false">"{0} saved links"</string>
+    <string name="c_3cdf28a07f8d" formatted="false">"{0} with verified Auto Apply support"</string>
     <string name="c_3e4abd1e090b" formatted="false">"{0} without PDF bytes"</string>
     <string name="c_311f47543514" formatted="false">"{0} · PDF"</string>
     <string name="c_737ac7b6aece" formatted="false">"{0} · PDF résumé"</string>

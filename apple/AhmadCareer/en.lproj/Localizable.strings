@@ -106,6 +106,7 @@
 "Allow contact about future opportunities (optional)" = "Allow contact about future opportunities (optional)";
 "Allow notifications in iPhone Settings" = "Allow notifications in iPhone Settings";
 "Allow this employer to store and process my application" = "Allow this employer to store and process my application";
+"Already reviewed · {0}" = "Already reviewed · {0}";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available.";
 "An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept." = "An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept.";
@@ -192,6 +193,7 @@
 "Attempt details" = "Attempt details";
 "Auto Apply is not activated" = "Auto Apply is not activated";
 "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone." = "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone.";
+"Auto Apply to current results" = "Auto Apply to current results";
 "Auto Apply · jobs: {0}" = "Auto Apply · jobs: {0}";
 "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site." = "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site.";
 "Automatic sending is not enabled" = "Automatic sending is not enabled";
@@ -335,6 +337,7 @@
 "Closing date" = "Closing date";
 "Closing keeps your earlier application on record." = "Closing keeps your earlier application on record.";
 "Collapsed" = "Collapsed";
+"Collecting every page of this search…" = "Collecting every page of this search…";
 "Compare" = "Compare";
 "Compare a job offer" = "Compare a job offer";
 "Compare both profiles" = "Compare both profiles";
@@ -349,6 +352,7 @@
 "Compare {0} at {1} in {2}" = "Compare {0} at {1} in {2}";
 "Complete a successful search before turning on job alerts." = "Complete a successful search before turning on job alerts.";
 "Complete on employer site" = "Complete on employer site";
+"Complete or stop the existing review in Apply before starting another batch." = "Complete or stop the existing review in Apply before starting another batch.";
 "Complete this application on the employer's website." = "Complete this application on the employer's website.";
 "Confirm Mark as not applied before clearing your applied record." = "Confirm Mark as not applied before clearing your applied record.";
 "Confirm Riyadh assignment" = "Confirm Riyadh assignment";
@@ -428,6 +432,7 @@
 "Current phone workspace" = "Current phone workspace";
 "Current record" = "Current record";
 "Current saved details" = "Current saved details";
+"Current search · {0} results" = "Current search · {0} results";
 "Daily" = "Daily";
 "Dark" = "Dark";
 "Date not set" = "Date not set";
@@ -646,6 +651,7 @@
 "I agree" = "I agree";
 "I already applied outside Career Finder" = "I already applied outside Career Finder";
 "I approve sending these details and my selected CV to the listed eligible employers." = "I approve sending these details and my selected CV to the listed eligible employers.";
+"I consent to prepare this exact set for review. Nothing is sent until I approve each batch." = "I consent to prepare this exact set for review. Nothing is sent until I approve each batch.";
 "I do not agree" = "I do not agree";
 "I reviewed these details and authorize sending the ready applications to the employers shown above." = "I reviewed these details and authorize sending the ready applications to the employers shown above.";
 "I understand — return to Apply" = "I understand — return to Apply";
@@ -833,6 +839,7 @@
 "No saved jobs yet" = "No saved jobs yet";
 "No saved opportunities match." = "No saved opportunities match.";
 "No saved roles match this view." = "No saved roles match this view.";
+"No verified Auto Apply connection is active. Use the employer links below." = "No verified Auto Apply connection is active. Use the employer links below.";
 "Not accepted" = "Not accepted";
 "Not answered" = "Not answered";
 "Not applied" = "Not applied";
@@ -877,6 +884,7 @@
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded.";
 "Only part of this board was included." = "Only part of this board was included.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
+"Only this frozen search is included. New alerts and later searches are excluded." = "Only this frozen search is included. New alerts and later searches are excluded.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
 "Open a role and update its status after you complete a step." = "Open a role and update its status after you complete a step.";
@@ -982,6 +990,7 @@
 "Preferred city text, optional" = "Preferred city text, optional";
 "Prepare a fresh review before applying." = "Prepare a fresh review before applying.";
 "Prepare application review" = "Prepare application review";
+"Prepare next batch · up to 20" = "Prepare next batch · up to 20";
 "Prepare three achievement stories" = "Prepare three achievement stories";
 "Prepare your CV materials" = "Prepare your CV materials";
 "Prepare your details, choose a role and review your application options." = "Prepare your details, choose a role and review your application options.";
@@ -1078,6 +1087,7 @@
 "Recovery needs review before saving or applying" = "Recovery needs review before saving or applying";
 "Refresh" = "Refresh";
 "Refresh LinkedIn details" = "Refresh LinkedIn details";
+"Refresh application status" = "Refresh application status";
 "Refresh applications" = "Refresh applications";
 "Refresh availability" = "Refresh availability";
 "Refresh cooldown availability" = "Refresh cooldown availability";
@@ -1193,6 +1203,7 @@
 "Review the role requirements" = "Review the role requirements";
 "Review the saved phone draft first." = "Review the saved phone draft first.";
 "Review the saved versions before editing this record." = "Review the saved versions before editing this record.";
+"Review this batch" = "Review this batch";
 "Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review." = "Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review.";
 "Review this step" = "Review this step";
 "Review up to 20 opportunities in one batch." = "Review up to 20 opportunities in one batch.";
@@ -1369,6 +1380,7 @@
 "Skills" = "Skills";
 "Skills (separate with commas)" = "Skills (separate with commas)";
 "Skills, separated by commas" = "Skills, separated by commas";
+"Skipped · {0}" = "Skipped · {0}";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "Some boards have more openings than this search can include. Narrow your search or open the original board.";
 "Some employer checks were incomplete: " = "Some employer checks were incomplete: ";
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
@@ -1400,6 +1412,7 @@
 "Stop active Auto Apply work and refresh receipts before deleting this phone workspace." = "Stop active Auto Apply work and refresh receipts before deleting this phone workspace.";
 "Stop active Auto Apply work and refresh receipts before deleting this workspace from the phone." = "Stop active Auto Apply work and refresh receipts before deleting this workspace from the phone.";
 "Stop active applications before replacing this phone's profile with a backup. Existing data is unchanged." = "Stop active applications before replacing this phone's profile with a backup. Existing data is unchanged.";
+"Stop collecting" = "Stop collecting";
 "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. " = "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. ";
 "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. {0}" = "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. {0}";
 "Stop earlier review and prepare update" = "Stop earlier review and prepare update";
@@ -1409,6 +1422,7 @@
 "Stop the approved application in Apply before associating this applied record. Its notes, dates and earlier versions stay on this phone." = "Stop the approved application in Apply before associating this applied record. Its notes, dates and earlier versions stay on this phone.";
 "Stop this batch" = "Stop this batch";
 "Stop this review" = "Stop this review";
+"Stop this run" = "Stop this run";
 "Stop was requested while preparing to send. Review receipts before approving again." = "Stop was requested while preparing to send. Review receipts before approving again.";
 "Stop watching" = "Stop watching";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept.";
@@ -1674,6 +1688,7 @@
 "This backup exceeds the 64 MiB import limit. Existing phone data is unchanged." = "This backup exceeds the 64 MiB import limit. Existing phone data is unchanged.";
 "This backup exceeds the supported 64 MiB size. Existing phone data is unchanged." = "This backup exceeds the supported 64 MiB size. Existing phone data is unchanged.";
 "This backup has no compatible saved search." = "This backup has no compatible saved search.";
+"This batch could not be prepared. No application was sent." = "This batch could not be prepared. No application was sent.";
 "This change could not be saved. Your previous records are intact. Check device storage and try again." = "This change could not be saved. Your previous records are intact. Check device storage and try again.";
 "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept." = "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept.";
 "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone." = "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone.";
@@ -1772,6 +1787,7 @@
 "This unencrypted file contains private information. Choose a destination you trust. Unsaved drafts are available in reviewed notes, not the saved-data backup." = "This unencrypted file contains private information. Choose a destination you trust. Unsaved drafts are available in reviewed notes, not the saved-data backup.";
 "This unfinished opportunity changed. Reopen the draft list." = "This unfinished opportunity changed. Reopen the draft list.";
 "This unfinished record could not be saved. Keep the note within 2,000 characters and use valid dates." = "This unfinished record could not be saved. Keep the note within 2,000 characters and use valid dates.";
+"This workspace can save {0} more new opportunities. The rest remain for manual review." = "This workspace can save {0} more new opportunities. The rest remain for manual review.";
 "This workspace contains historical text that an ordinary phone backup cannot preserve. Export the recovery record instead. Your phone data is unchanged." = "This workspace contains historical text that an ordinary phone backup cannot preserve. Export the recovery record instead. Your phone data is unchanged.";
 "This workspace is too large to save on this phone. Your earlier saved data is intact. Export a backup, reduce the draft or choose a smaller PDF, then save again." = "This workspace is too large to save on this phone. Your earlier saved data is intact. Export a backup, reduce the draft or choose a smaller PDF, then save again.";
 "This workspace was removed from the phone. Other phone workspaces, older preserved recovery areas, exported files, cloud records and employer applications were not deleted." = "This workspace was removed from the phone. Other phone workspaces, older preserved recovery areas, exported files, cloud records and employer applications were not deleted.";
@@ -1867,6 +1883,7 @@
 "View receipts" = "View receipts";
 "View saved versions ({0})" = "View saved versions ({0})";
 "View watched search" = "View watched search";
+"Wait for current application receipts before preparing another batch." = "Wait for current application receipts before preparing another batch.";
 "Waiting for provider" = "Waiting for provider";
 "Waiting to retry" = "Waiting to retry";
 "Watch these results instead" = "Watch these results instead";
@@ -1962,6 +1979,7 @@
 "Your private workspace" = "Your private workspace";
 "Your profile" = "Your profile";
 "Your profile changed in another window" = "Your profile changed in another window";
+"Your profile, CV, connection or search changed. Start this review again." = "Your profile, CV, connection or search changed. Start this review again.";
 "Your profile, application records and appearance preference remain separate. Connecting never submits an application." = "Your profile, application records and appearance preference remain separate. Connecting never submits an application.";
 "Your progress" = "Your progress";
 "Your record stays on this phone. Saving it does not send an application or a message." = "Your record stays on this phone. Saving it does not send an application or a message.";
@@ -1989,6 +2007,7 @@
 "{0} Review and submit personally on the employer website." = "{0} Review and submit personally on the employer website.";
 "{0} Saved records remain available; this workspace cannot be overwritten." = "{0} Saved records remain available; this workspace cannot be overwritten.";
 "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped." = "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped.";
+"{0} already applied or attempted" = "{0} already applied or attempted";
 "{0} and any PDF bytes held on this phone" = "{0} and any PDF bytes held on this phone";
 "{0} at {1}" = "{0} at {1}";
 "{0} before choosing what to keep." = "{0} before choosing what to keep.";
@@ -1997,6 +2016,7 @@
 "{0} invalid listings were excluded." = "{0} invalid listings were excluded.";
 "{0} listing checks failed; results may be incomplete." = "{0} listing checks failed; results may be incomplete.";
 "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept." = "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept.";
+"{0} need the employer website" = "{0} need the employer website";
 "{0} new matches found in the latest complete check." = "{0} new matches found in the latest complete check.";
 "{0} new roles match your watched search. Open Search to review." = "{0} new roles match your watched search. Open Search to review.";
 "{0} of 2 selected" = "{0} of 2 selected";
@@ -2007,11 +2027,13 @@
 "{0} of {1} selected" = "{0} of {1} selected";
 "{0} of {1} shown" = "{0} of {1} shown";
 "{0} private records" = "{0} private records";
+"{0} remain" = "{0} remain";
 "{0} role new to this search" = "{0} role new to this search";
 "{0} roles new to this search" = "{0} roles new to this search";
 "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted." = "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted.";
 "{0} saved jobs · {1} private application records · {2} unfinished record edits" = "{0} saved jobs · {1} private application records · {2} unfinished record edits";
 "{0} saved links" = "{0} saved links";
+"{0} with verified Auto Apply support" = "{0} with verified Auto Apply support";
 "{0} without PDF bytes" = "{0} without PDF bytes";
 "{0} · PDF" = "{0} · PDF";
 "{0} · PDF résumé" = "{0} · PDF résumé";
