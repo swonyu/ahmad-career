@@ -1448,6 +1448,8 @@ final class CareerFinderUITests: XCTestCase {
         app.buttons["home.addOpportunity"].tap()
         XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "Product designer")
         XCTAssertEqual(app.textFields["opportunity.url"].value as? String, "https://careers.example.com/jobs/designer")
+        assertProfileLabel(app, fieldID: "opportunity.url", title: "Public HTTPS job link",
+                           value: "https://careers.example.com/jobs/designer", screenshot: "05a1-restored-opportunity-url-label")
         reveal(app.textFields["opportunity.title"], in: app)
         assertProfileLabel(app, fieldID: "opportunity.title", title: "Role title",
                            value: "Product designer", screenshot: "05b-restored-opportunity-title-label")

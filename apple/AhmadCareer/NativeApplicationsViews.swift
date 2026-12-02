@@ -1187,15 +1187,54 @@ struct NativeOpportunityEditor: View {
         _original = State(initialValue: startingDraft)
     }
     private var changed: Bool { draft != original }
+    private var trimmedLink: String { draft.url.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var acceptedLink: URL? { MobileApplicationPolicy.newJobURL(draft.url) }
+    /// Same gate as addJob: a non-empty link that cannot be saved still needs a public HTTPS posting.
+    private var linkNeedsCorrection: Bool { !trimmedLink.isEmpty && acceptedLink == nil }
+    /// Manual links need a role and employer unless a connected Lever posting can import them.
+    private var roleAndEmployerNeeded: Bool {
+        guard let host = acceptedLink?.host?.lowercased() else { return false }
+        let lever = ["jobs.lever.co", "jobs.eu.lever.co"].contains(host)
+        if model.connected && lever { return false }
+        return draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || draft.company.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    private var inlineValidation: String? {
+        if linkNeedsCorrection { return "Use a complete public HTTPS job link." }
+        if roleAndEmployerNeeded { return "Add the role and employer so you can recognize this opportunity offline." }
+        return nil
+    }
+    private func showIssue(_ message: String) {
+        focusedField = nil
+        issue = message
+    }
+    /// One correction stays next to the field that needs it. A different store message keeps the error identifier.
+    private func validationNote(_ key: String) -> some View {
+        Text(l10n(key))
+            .foregroundStyle(NativeDesign.danger)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(issue == nil || issue == key ? "opportunity.error" : "opportunity.inline")
+    }
     var body: some View {
         NavigationStack {
             NativeForm {
                 Section {
-                    TextField("https://…", text: $draft.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityLabel(l10n("Public HTTPS job link")).accessibilityIdentifier("opportunity.url")
-                        .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
+                    NativeLabeledInput(l10n("Public HTTPS job link"), fieldID: "opportunity.url") {
+                        TextField("https://…", text: $draft.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityIdentifier("opportunity.url")
+                            .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
+                    }
+                    if linkNeedsCorrection { validationNote("Use a complete public HTTPS job link.") }
                 } header: { Text(l10n("Job link")) } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let issue, issue != inlineValidation {
+                    Section {
+                        Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("opportunity.error")
+                    }
                 }
                 Section(l10n("Opportunity details")) {
                     NativeLabeledInput(l10n("Role title"), fieldID: "opportunity.title") {
@@ -1206,8 +1245,12 @@ struct NativeOpportunityEditor: View {
                         TextField(l10n("Employer"), text: $draft.company).accessibilityIdentifier("opportunity.company")
                             .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
                     }
+                    if roleAndEmployerNeeded {
+                        validationNote("Add the role and employer so you can recognize this opportunity offline.")
+                    }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
-                        TextField(l10n("Location or remote"), text: $draft.location).focused($focusedField, equals: "location")
+                        TextField(l10n("Location or remote"), text: $draft.location)
+                            .focused($focusedField, equals: "location").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("opportunity.location")
                     }
                     Picker(l10n("Country or region"), selection: $draft.country) {
@@ -1219,10 +1262,9 @@ struct NativeOpportunityEditor: View {
                         }
                     }
                 }
-                if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).accessibilityIdentifier("opportunity.error") } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }.disabled(model.busy).navigationTitle(l10n("Add opportunity")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -1235,12 +1277,13 @@ struct NativeOpportunityEditor: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Add")) { Task {
-                            guard model.keepOpportunityDraft(draft) else { issue = model.message; return }
+                            focusedField = nil
+                            guard model.keepOpportunityDraft(draft) else { showIssue(model.message); return }
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
                                 closingIntentionally = true; dismiss()
                             }
-                            else { issue = model.message }
-                        } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            else { showIssue(model.message) }
+                        } }.disabled(model.busy || trimmedLink.isEmpty)
                             .accessibilityIdentifier("opportunity.save")
                     }
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) {
@@ -1254,21 +1297,28 @@ struct NativeOpportunityEditor: View {
                 .confirmationDialog(l10n("Keep this opportunity draft?"), isPresented: $dismissalChoice, titleVisibility: .visible) {
                     Button(l10n("Save draft on this phone")) {
                         if model.keepOpportunityDraft(draft) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        else { showIssue(model.message) }
                     }
                     Button(l10n("Discard draft"), role: .destructive) {
                         if model.keepOpportunityDraft(PhoneOpportunityDraft()) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        else { showIssue(model.message) }
                     }
                     Button(l10n("Keep editing")) { dismissalChoice = false }
                         .accessibilityIdentifier("opportunity.keepEditing")
                 } message: { Text(l10n("Saving a draft does not add it to the service or submit an application.")) }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
             .onChange(of: scenePhase) { phase in
-                if phase != .active && changed { if !model.keepOpportunityDraft(draft) { issue = model.message } }
+                if phase != .active && changed { if !model.keepOpportunityDraft(draft) { showIssue(model.message) } }
             }
             .onDisappear {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
+            }
+            .onChange(of: draft) { _ in
+                guard let issue else { return }
+                if (issue == "Use a complete public HTTPS job link." && !linkNeedsCorrection)
+                    || (issue == "Add the role and employer so you can recognize this opportunity offline." && !roleAndEmployerNeeded) {
+                    self.issue = nil
+                }
             }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
