@@ -1186,7 +1186,9 @@ final class NativeApplicationsStore: ObservableObject {
     func removeLocalJob(_ id: String) {
         if let context = removalContext(id) { _ = removeLocalJob(context) }
     }
-    func prepare(manualAppliedURLs: Set<String> = [], replacingUnapprovedReview: Bool = false) async {
+    func prepare(manualAppliedURLs: Set<String> = [], replacingUnapprovedReview: Bool = false,
+                 searchStillCurrent: (@MainActor () -> Bool)? = nil) async {
+        guard searchStillCurrent?() ?? true else { return }
         guard let client else { message = "Connect your application service to review automatic submissions."; return }
         guard !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before preparing applications."; return }
         guard profile.linkedin.isEmpty || linkedInProfileSupported == true else {
@@ -1204,6 +1206,24 @@ final class NativeApplicationsStore: ObservableObject {
             generation == sessionGeneration && chosenAnswers == answers && chosenSelection == selected
                 && chosenProfile == profile && chosenRevision == revision && !profileNeedsSync && !profileEditing
                 && chosenAppliedIdentities == localAppliedIdentities
+        }
+        func retireStaleSearchReview(_ returned: [String: ApplicationValue]?) async {
+            guard generation == sessionGeneration else { return }
+            let obsoleteID = returned?["id"]?.string
+            if let returned, let obsoleteID,
+               !obsoleteID.isEmpty, obsoleteID.utf16.count <= 200,
+               returned["approvedAt"]?.string == nil,
+               ApplicationReviewPolicy.current(returned, revision: chosenRevision),
+               returned["items"]?.array.allSatisfy({ ["ready", "blocked"].contains($0.object["state"]?.string ?? "") }) == true,
+               !activePlanIDs.contains(obsoleteID),
+               !attempts.contains(where: { $0["planId"]?.string == obsoleteID }),
+               retainStopHolds([obsoleteID], clearReview: false) {
+                _ = try? await client.response("stop", method: "POST", body: ["planId": .string(obsoleteID), "onlyIfUnapproved": .bool(true)])
+            }
+            guard generation == sessionGeneration else { return }
+            if plan?["id"]?.string == obsoleteID { plan = nil }
+            message = "Your profile, CV, connection or search changed. Start this review again."
+            finishOperation(operation); await refresh()
         }
         do {
             try requireReconciledWrite()
@@ -1249,7 +1269,7 @@ final class NativeApplicationsStore: ObservableObject {
                 if manualIdentities.contains(MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")) { manualIDs.append(id) }
             }
             guard !ids.isEmpty, ids.count <= 20 else { throw MobileApplicationError(message: "Choose from one to twenty current opportunities.") }
-            guard inputsAreCurrent() else {
+            guard inputsAreCurrent(), searchStillCurrent?() ?? true else {
                 throw MobileApplicationError(message: "Your choices changed while this review was being prepared. Review the current selection again.")
             }
             var body: [String: ApplicationValue] = [
@@ -1259,6 +1279,10 @@ final class NativeApplicationsStore: ObservableObject {
             if !chosenProfile.linkedin.isEmpty { body["reviewSchema"] = .number(3) }
             let value = try await client.response("prepare", method: "POST", body: body)
             guard generation == sessionGeneration else { return }
+            if searchStillCurrent?() == false {
+                await retireStaleSearchReview(value["plan"]?.object)
+                return
+            }
             guard inputsAreCurrent() else {
                 if let obsoleteID = value["plan"]?.object["id"]?.string {
                     if retainStopHolds([obsoleteID]) {
@@ -1278,6 +1302,9 @@ final class NativeApplicationsStore: ObservableObject {
             try acceptMutationView(value); validated(value)
             plan = prepared; selected = Set(ids)
             finishOperation(operation); await refresh()
+            if searchStillCurrent != nil && (!inputsAreCurrent() || searchStillCurrent?() == false) {
+                await retireStaleSearchReview(prepared)
+            }
         } catch {
             // Once Stop was acknowledged, the old review is no longer current.
             // Return to Apply with the error and retained choices for an explicit retry.

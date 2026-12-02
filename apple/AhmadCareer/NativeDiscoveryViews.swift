@@ -619,6 +619,11 @@ struct NativeJobShare: View {
     }
 }
 
+@MainActor private final class CurrentSearchReviewOwner {
+    private(set) var token = UUID()
+    func invalidate() { token = UUID() }
+}
+
 /// The user's consent binds to one captured result set. Every batch still gets the
 /// existing immutable payload review and its own explicit approval.
 private struct NativeCurrentSearchApply: View {
@@ -630,6 +635,7 @@ private struct NativeCurrentSearchApply: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var snapshot: CurrentSearchApplicationSnapshot?
     @State private var collectionTask: Task<Void, Never>?
+    @State private var reviewOwner = CurrentSearchReviewOwner()
     @State private var collecting = false
     @State private var preparing = false
     @State private var issue: String?
@@ -740,6 +746,7 @@ private struct NativeCurrentSearchApply: View {
     private var frozenContextCurrent: Bool {
         guard let snapshot, let capturedProfile, let capturedContext else { return false }
         return discovery.currentScope == snapshot.scope && discovery.query == snapshot.query
+            && discovery.searchRevision == snapshot.searchRevision
             && applications.workspaceScope == snapshot.scope
             && applications.workspaceActionContext.connection == capturedContext.connection
             && applications.profile == capturedProfile && applications.revision == capturedRevision
@@ -967,7 +974,8 @@ private struct NativeCurrentSearchApply: View {
                                         || !applications.availableReviews.isEmpty || !applications.activePlanIDs.isEmpty
                                         || !applications.selected.isEmpty || applications.approvalResultUnconfirmed
                                         || applications.reconciliationRequired || applications.recoveryIntegrityFailed
-                                        || discovery.query != snapshot.query || discovery.currentScope != snapshot.scope)))
+                                        || discovery.query != snapshot.query || discovery.currentScope != snapshot.scope
+                                        || discovery.searchRevision != snapshot.searchRevision)))
                                 .accessibilityIdentifier("discovery.currentSearchApply.prepare")
                             }
                             if let issue, frozenContextCurrent {
@@ -1027,10 +1035,13 @@ private struct NativeCurrentSearchApply: View {
                 })
             }
             .onChange(of: applications.approvalResultUnconfirmed) { uncertain in
-                if uncertain { stopped = true }
+                if uncertain { stopped = true; reviewOwner.invalidate() }
             }
             .onAppear { beginCollection() }
-            .onDisappear { collectionTask?.cancel() }
+            .onDisappear {
+                collectionTask?.cancel()
+                if !reviewSheet { reviewOwner.invalidate() }
+            }
     }
 
     @MainActor private func beginCollection() {
@@ -1048,18 +1059,22 @@ private struct NativeCurrentSearchApply: View {
     }
 
     @MainActor private func prepareNext() async {
+        let owner = reviewOwner, ownerToken = reviewOwner.token
+        func stillOwned() -> Bool { owner.token == ownerToken && !Task.isCancelled }
         guard let snapshot, consent, !stopped, !preparing, !applications.busy,
               applications.hasFreshWorkspace, applications.workspaceScope == snapshot.scope,
-              discovery.currentScope == snapshot.scope, discovery.query == snapshot.query else { return }
+              discovery.currentScope == snapshot.scope, discovery.query == snapshot.query,
+              discovery.searchRevision == snapshot.searchRevision else { return }
         guard applications.selected.isEmpty, applications.plan == nil, applications.availableReviews.isEmpty,
               applications.activePlanIDs.isEmpty, !applications.approvalResultUnconfirmed,
               !applications.reconciliationRequired, !applications.recoveryIntegrityFailed else { return }
         preparing = true; issue = nil
         defer { preparing = false }
         let refreshed = await applications.refresh()
-        guard refreshed, !Task.isCancelled, applications.submissionAvailable, applications.hasFreshWorkspace,
+        guard refreshed, stillOwned(), applications.submissionAvailable, applications.hasFreshWorkspace,
               applications.workspaceScope == snapshot.scope,
-              discovery.currentScope == snapshot.scope, discovery.query == snapshot.query else {
+              discovery.currentScope == snapshot.scope, discovery.query == snapshot.query,
+              discovery.searchRevision == snapshot.searchRevision else {
             issue = "No verified Auto Apply connection is active. Use the employer links below."; return
         }
         if frozenTargets.isEmpty {
@@ -1068,7 +1083,7 @@ private struct NativeCurrentSearchApply: View {
             capturedRevision = applications.revision
             capturedContext = applications.workspaceActionContext
         }
-        guard frozenContextCurrent, applications.selected.isEmpty, applications.plan == nil,
+        guard stillOwned(), frozenContextCurrent, applications.selected.isEmpty, applications.plan == nil,
               applications.availableReviews.isEmpty, applications.activePlanIDs.isEmpty,
               !applications.approvalResultUnconfirmed, !applications.reconciliationRequired,
               !applications.recoveryIntegrityFailed else {
@@ -1088,16 +1103,16 @@ private struct NativeCurrentSearchApply: View {
         let batch = nextBatch
         guard !batch.isEmpty else { return }
         for job in batch where savedJob(job) == nil {
-            guard frozenContextCurrent, applications.hasFreshWorkspace, !Task.isCancelled else {
+            guard stillOwned(), frozenContextCurrent, applications.hasFreshWorkspace else {
                 issue = "Your profile, CV, connection or search changed. Start this review again."; return
             }
             let saved = await applications.addJob(url: job.url, title: job.title, company: job.company,
                 location: job.location, country: job.country ?? "", sourceName: job.sourceName, checkedAt: job.checkedAt)
-            guard saved, frozenContextCurrent, let row = savedJob(job), row["localOnly"]?.bool != true else {
+            guard saved, stillOwned(), frozenContextCurrent, let row = savedJob(job), row["localOnly"]?.bool != true else {
                 issue = applications.message ?? "This batch could not be prepared. No application was sent."; return
             }
         }
-        guard frozenContextCurrent, applications.hasFreshWorkspace, !Task.isCancelled else {
+        guard stillOwned(), frozenContextCurrent, applications.hasFreshWorkspace else {
             issue = "Your profile, CV, connection or search changed. Start this review again."; return
         }
         let ids = batch.compactMap { savedJob($0)?["id"]?.string }
@@ -1105,11 +1120,14 @@ private struct NativeCurrentSearchApply: View {
             issue = "This batch could not be prepared. No application was sent."; return
         }
         applications.selected = Set(ids)
-        await applications.prepare()
-        guard frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
+        await applications.prepare(searchStillCurrent: {
+            stillOwned() && discovery.searchRevision == snapshot.searchRevision
+                && discovery.currentScope == snapshot.scope && discovery.query == snapshot.query
+        })
+        guard stillOwned(), frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
               let items = plan["items"]?.array.map(\.object), items.count == batch.count,
               Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
-            if applications.plan == nil { applications.selected = [] }
+            if applications.plan == nil && applications.selected == Set(ids) { applications.selected = [] }
             issue = applications.message ?? "This batch could not be prepared. No application was sent."
             return
         }
@@ -1132,6 +1150,7 @@ private struct NativeCurrentSearchApply: View {
 
     @MainActor private func stopRun() async {
         stopped = true
+        reviewOwner.invalidate()
         collectionTask?.cancel()
         guard let capturedContext,
               applications.workspaceScope == capturedContext.scope,
