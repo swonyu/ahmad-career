@@ -360,15 +360,13 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         let city = localized("Riyadh", "الرياض")
         var linkLabels: [String] = []
         for (id, position, company) in [(b, 1, otherEmployer), (a, 2, employer)] {
-            if !largeText {
-                let stage = fact(id, "stage", app: app)
-                try reveal(stage, app: app)
-                let number = position.formatted(.number.locale(Locale(identifier: language)))
-                let label = normalized(stage.label)
-                try require(label.contains(context + " " + number) && label.contains(role)
-                    && label.contains(company) && label.contains(city),
-                    "Each same-city fact names its distinct opening, role, employer and location", app: app)
-            }
+            let stage = fact(id, "stage", app: app)
+            try reveal(stage, app: app)
+            let number = position.formatted(.number.locale(Locale(identifier: language)))
+            let stageLabel = normalized(stage.label)
+            try require(stageLabel.contains(context + " " + number) && stageLabel.contains(role)
+                && stageLabel.contains(company) && stageLabel.contains(city),
+                "Each same-city fact names its distinct opening, role, employer and location", app: app)
             let link = fact(id, "employer", app: app)
             try reveal(link, app: app)
             let label = normalized(link.label)
