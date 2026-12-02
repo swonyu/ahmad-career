@@ -256,6 +256,35 @@ test("manual Prepare keeps an unanswered permission distinct from an explicit No
   }
 });
 
+test("the Saudi preset preserves explicit boards and other filters and waits for Search", () => {
+  const button = findNode(node => ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === "button"
+    && node.getText(tree).includes('t("Select Saudi employers only")'));
+  const group = ["greenhouse:brkz", "lever:global:soum"];
+  const existing = "https://job-boards.eu.greenhouse.io/brkz";
+  const custom = "lever:global:custom";
+  for (const [sources, expected] of [
+    [[], group],
+    [[custom, existing], [custom, existing, "lever:global:soum"]],
+    [[custom, "greenhouse:a", "greenhouse:b"], null],
+  ]) {
+    const {context, searches, filterWrites} = boardHarness({sources});
+    const before = plain(context.filters);
+    context.catalog = {maxSources: 4, defaults: ["greenhouse:default"], sources: [
+      { id: group[0], boardUrl: existing, employerCountry: "SA" },
+      { id: group[1], boardUrl: "https://jobs.lever.co/soum", employerCountry: "SA" },
+      { id: "greenhouse:other", boardUrl: "https://job-boards.greenhouse.io/other" },
+    ]};
+    context.boardsTouched = false;
+    context.usingSuggestedBoards = vm.runInContext(declaration("usingSuggestedBoards"), context);
+    context.saudiEmployers = vm.runInContext(declaration("saudiEmployers"), context);
+    install(context, "selectEmployers", attribute(button, "onClick"))();
+    assert.equal(searches.length, 0);
+    assert.deepEqual(filterWrites, expected ? [{ ...before, sources: expected }] : []);
+    assert.equal(context.boardsTouched, Boolean(expected));
+    if (!expected) assert.equal(context.notice.error, true);
+  }
+});
+
 test("Enter in the employer-board field adds exactly one board through the real action and never searches", () => {
   for (const action of ["click", "enter"]) {
     const h = boardHarness({ sources: ["lever:global:a", "lever:global:b", "lever:global:c"] });

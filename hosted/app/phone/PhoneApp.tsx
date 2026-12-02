@@ -1239,6 +1239,8 @@ export default function PhoneApp({ account }: { account: Account }) {
   const originalRecoveryURL = originalRead?.accountId === account?.id ? readRecoveryURL(originalRead ?? null) : null;
   const profilesDiffer = workspace && (profile.revision !== workspace.profile.revision || snapshot?.profileDirty);
   const searchSources = distinctDiscoverySources(boardsTouched ? filters.sources : filters.sources.length ? filters.sources : catalog?.defaults ?? []);
+  const usingSuggestedBoards = !boardsTouched && !filters.sources.length;
+  const saudiEmployers = catalog?.sources.filter(source => source.employerCountry === "SA" && discoverySourceKey(source.boardUrl) === source.id) ?? [];
   const searchSourceNames = searchSources.map(id => catalog?.sources.find(source => source.id === discoverySourceKey(id))?.name ?? id);
   const savedRoleSuggestions = [...new Set((snapshot?.profile.targetRoles ?? []).map(role => role.trim()).filter(Boolean))].slice(0, 3);
   const incompleteSearch = Boolean(searchPage && (searchPage.status !== "complete" || searchPage.limited || searchPage.sources.some(source => source.limited || source.error || ["stale", "unavailable"].includes(source.status))));
@@ -1302,6 +1304,20 @@ export default function PhoneApp({ account }: { account: Account }) {
           <details ref={searchOptions} className="phone-search-options"><summary><span className="phone-search-options-heading"><SlidersHorizontal size={17} aria-hidden="true" /><span>{t(" Search options ")}</span><span className="phone-search-board-count">{t("Boards: {0}", [formatNumber(searchSources.length, language)])}</span></span>
             {searchSourceNames.length > 0 && <span className="phone-search-coverage"><span className="visually-hidden">{t("Selected employer boards:")} </span>{searchSourceNames.map((name, index) => <span key={searchSources[index]}>{index > 0 ? language === "ar" ? "، " : ", " : ""}<bdi>{displayHistoricalText(name)}</bdi></span>)}</span>}
           </summary><p className="phone-note">{t("Searches titles, employers and available summaries.")}</p><p className="phone-note">{t("Search up to four employer boards at a time. These results cover the boards you choose, not every job available.")}</p>
+            {catalog && saudiEmployers.length > 0 && saudiEmployers.length <= catalog.maxSources && (
+              <button type="button" className="text-button" onClick={() => {
+                const next = distinctDiscoverySources([...(usingSuggestedBoards ? [] : searchSources), ...saudiEmployers.map(source => source.id)]);
+                if (next.length > catalog.maxSources) {
+                  setNotice({ text: "Uncheck other boards to add these employers.", error: true });
+                  return;
+                }
+                setBoardsTouched(true);
+                editFilter("sources", next);
+                setNotice(null);
+              }}>
+                <span>{usingSuggestedBoards ? t("Select Saudi employers only") : t("Add Saudi employers")} · {saudiEmployers.map((source, index) => <span key={source.id}>{index > 0 && (language === "ar" ? "، " : ", ")}<bdi>{source.name}</bdi></span>)}</span>
+              </button>
+            )}
             {catalog?.sources.map(source => <label className="phone-check" key={source.id}><input type="checkbox" checked={searchSources.some(value => discoverySourceKey(value) === source.id)} onChange={event => { const next = event.target.checked ? [...searchSources, source.id] : searchSources.filter(id => discoverySourceKey(id) !== source.id); if (next.length <= 4) { setBoardsTouched(true); editFilter("sources", next); } else setNotice({ text: "Choose up to four employer boards at a time.", error: true }); }} /><span dir="auto">{source.name}</span></label>)}
             {searchSources.filter(source => !catalog?.sources.some(known => known.id === discoverySourceKey(source))).map(source => <label className="phone-check" key={source}><input type="checkbox" checked onChange={() => { setBoardsTouched(true); editFilter("sources", searchSources.filter(value => value !== source)); }} /><span dir="auto">{source}</span></label>)}
             <label>{t("Another employer’s board ")}<span className="optional">{t("optional")}</span><input type="url" dir="ltr" maxLength={2048} value={customBoard} onChange={event => setCustomBoard(event.target.value)} onKeyDown={event => { if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); addEmployerBoard(); }} placeholder="https://jobs.lever.co/employer" autoCapitalize="none" autoCorrect="off" /></label><button type="button" className="button secondary full" onClick={addEmployerBoard}>{t("Add employer board")}</button><p className="phone-note">{t("Use a public Lever or Greenhouse employer board link. Other job pages can be added directly in Saved.")}</p>

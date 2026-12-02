@@ -128,6 +128,7 @@ test('the server wrapper keeps all existing branded and frozen catalog records',
     'Canonical','DoorDash','Spotify','Freenome','Duolingo','Lyra Health','Zoox','Tamara','BRKZ','Soum',
   ]);
   assert.deepEqual(DEFAULT_DISCOVERY_SOURCES,['greenhouse:canonical','greenhouse:doordashusa','lever:global:spotify','greenhouse:freenome']);
+  assert.deepEqual(DISCOVERY_SOURCES.filter(source=>source.employerCountry==='SA').map(source=>source.name),['Tamara','BRKZ','Soum']);
   assert.equal(parseDiscoverySource('https://job-boards.eu.greenhouse.io/brkz').name,'BRKZ');
   assert.equal(parseDiscoverySource('https://jobs.lever.co/soum').name,'Soum');
   for(const catalog of DISCOVERY_SOURCES){
@@ -135,7 +136,9 @@ test('the server wrapper keeps all existing branded and frozen catalog records',
     assert.equal(parseDiscoverySource(catalog.id),catalog);
     assert.equal(parseDiscoverySource(catalog.boardUrl),catalog);
     const pure=parseDiscoverySourceIdentity(catalog.id);
-    assert.deepEqual({...pure,name:catalog.name},catalog);
+    const {employerCountry,...record}=catalog;
+    if(employerCountry) assert.match(employerCountry,/^[A-Z]{2}$/);
+    assert.deepEqual({...pure,name:catalog.name},record);
   }
   for(const value of [...greenhouseForms,...leverGlobalForms]){
     const canonical=parseDiscoverySourceIdentity(value);
