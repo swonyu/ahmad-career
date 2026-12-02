@@ -78,7 +78,8 @@ object CurrentSearchAutoApply {
             source.matchedCount.toString(), source.limited.toString(), source.error.orEmpty())
     }
 
-    suspend fun freeze(filters: DiscoveryFilters, fetch: suspend (String?) -> DiscoveryPage): FrozenCurrentSearch {
+    suspend fun freeze(filters: DiscoveryFilters, displayed: DiscoveryPage? = null,
+        fetch: suspend (String?) -> DiscoveryPage): FrozenCurrentSearch {
         suspend fun read(cursor: String?): DiscoveryPage {
             var retries = 0
             while (true) {
@@ -98,7 +99,12 @@ object CurrentSearchAutoApply {
             "This search exceeds the results that can be verified. Narrow it and search again."
         }
         val referenceVersion = sourceVersion(first)
+        require(displayed == null || displayed.totalMatches == first.totalMatches &&
+            displayed.status == first.status && sourceVersion(displayed) == referenceVersion) {
+            "These search results changed. Search again before reviewing applications."
+        }
         val ids = HashSet<String>()
+        val rowsByID = HashMap<String, DiscoveredJob>()
         val identities = LinkedHashMap<String, DiscoveredJob>()
         val cursors = HashSet<String>()
         var duplicateResults = 0
@@ -116,6 +122,7 @@ object CurrentSearchAutoApply {
                 require(ids.add(job.id)) {
                     "This search returned a repeated result. Search again before reviewing applications."
                 }
+                rowsByID[job.id] = job
                 val identity = BoundaryPolicy.jobIdentity(job.url)
                 if (identities.putIfAbsent(identity, job) != null) duplicateResults++
             }
@@ -132,6 +139,9 @@ object CurrentSearchAutoApply {
         require(rows == first.totalMatches) {
             "This search returned fewer results than reported. Search again before reviewing applications."
         }
+        require(displayed == null || displayed.jobs.all { shown ->
+            rowsByID[shown.id]?.copy(autoApplySupported = false) == shown.copy(autoApplySupported = false)
+        }) { "These search results changed. Search again before reviewing applications." }
         return FrozenCurrentSearch(filters.cleaned(), first.generatedAt, identities.values.toList(), rows, duplicateResults)
     }
 
@@ -166,7 +176,7 @@ object CurrentSearchAutoApply {
                 identity in uncertain -> uncertainCount++
                 identity in tracked -> trackedCount++
                 job.stale -> staleCount++
-                !job.autoApplySupported -> unsupportedCount++
+                !(state.liveEnabled || state.testService) || !job.autoApplySupported -> unsupportedCount++
                 else -> eligible.add(job)
             }
         }

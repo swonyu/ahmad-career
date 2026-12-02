@@ -48,6 +48,21 @@ class CurrentSearchAutoApplyTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun refetchMustMatchDisplayedSourceAndVisibleRowsWithoutUsingDisplayLimitAsSourceLimit() = runBlocking {
+        val first = page(listOf(job(1), job(2)), "next", 3)
+        val last = page(listOf(job(3)), null, 3)
+        val displayed = page(first.jobs + last.jobs, null, 3).copy(limited = true)
+        val valid = CurrentSearchAutoApply.freeze(filters, displayed) { cursor -> if (cursor == null) first else last }
+        assertEquals(3, valid.jobs.size)
+        for (changed in listOf(displayed.copy(sources = listOf(source.copy(checkedAt = "2026-12-02T12:01:00Z"))),
+            displayed.copy(jobs = displayed.jobs.map { if (it.id == job(1).id) it.copy(title = "Older visible role") else it }))) {
+            try {
+                CurrentSearchAutoApply.freeze(filters, changed) { cursor -> if (cursor == null) first else last }
+                fail("A different refetched search replaced the displayed results")
+            } catch (_: IllegalArgumentException) { }
+        }
+    }
+
     @Test fun explicitConnectorFlagAndUncertainReceiptControlSelectionAndCapacity() {
         val jobs = listOf(job(1), job(2), job(3).copy(autoApplySupported = false), job(4).copy(stale = true))
         val frozen = FrozenCurrentSearch(filters, "2026-12-02T12:00:00Z", jobs, 4, 0)
@@ -67,5 +82,14 @@ class CurrentSearchAutoApplyTest {
         assertEquals(2, capacity.requiredJobs)
         assertEquals(1, capacity.availableJobs)
         assertFalse(capacity.enough)
+    }
+
+    @Test fun disabledLiveServiceNeverCountsAFlaggedPostingAsSendable() {
+        val frozen = FrozenCurrentSearch(filters, "2026-12-02T12:00:00Z", listOf(job(1)), 1, 0)
+        val unavailable = CurrentSearchAutoApply.select(frozen, CareerUiState(liveEnabled = false))
+        assertTrue(unavailable.eligible.isEmpty())
+        assertEquals(1, unavailable.unsupported)
+        assertEquals(1, CurrentSearchAutoApply.select(frozen, CareerUiState(liveEnabled = true)).eligible.size)
+        assertEquals(1, CurrentSearchAutoApply.select(frozen, CareerUiState(testService = true)).eligible.size)
     }
 }

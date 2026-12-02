@@ -110,6 +110,24 @@ class DiscoveryRegressionTest {
         assertEquals(listOf(null, null, "50", "100", "150", "200", "250"), requests.toList())
     }
 
+    @Test fun currentSearchReviewRefusesAChangedFirstPageUnderTheSameFilters() {
+        val template = page()
+        val board = template.sources.first().copy(status = "fresh", error = null, limited = false)
+        val shown = DiscoveryPage("2026-12-02T12:00:00Z", "complete",
+            listOf(template.jobs.first().copy(stale = false, autoApplySupported = true)),
+            listOf(board), null, 1, false, "")
+        val service = Service(shown)
+        val controller = controller(service)
+        search(controller)
+        service.result = shown.copy(jobs = listOf(shown.jobs.single().copy(id = "new-role", title = "Different role")))
+        try {
+            runBlocking { controller.captureCurrentSearch() }
+            fail("A new result set silently replaced the search shown on screen")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(shown.jobs, controller.state.value.jobs)
+        assertEquals(listOf(null, null), service.searches.map { it.second })
+    }
+
     @Test fun searchIsExplicit_andUsesOnlyPublicFiltersAtTheFixedOrigin() {
         val service = Service(page()); val controller = controller(service)
         main { controller.loadSources(); controller.editFilters { it.copy(query = "clinic & care", location = "São Paulo", remoteOnly = true) } }

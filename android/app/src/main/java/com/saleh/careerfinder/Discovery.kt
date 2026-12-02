@@ -411,7 +411,12 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
         }
         val token = generation
         val filters = before.displayedFilters.cleaned()
-        val frozen = CurrentSearchAutoApply.freeze(filters) { cursor ->
+        val displayed = lastPage
+        require(displayed != null && displayed.jobs == before.jobs && displayed.sources == before.sources &&
+            displayed.status == before.status && displayed.totalMatches == before.totalMatches) {
+            "These search results changed. Search again before reviewing applications."
+        }
+        val frozen = CurrentSearchAutoApply.freeze(filters, displayed) { cursor ->
             require(generation == token && state.value.displayedFilters == before.displayedFilters &&
                 state.value.filters.cleaned() == filters && !state.value.loading) {
                 "This search changed. Search again before reviewing applications."
