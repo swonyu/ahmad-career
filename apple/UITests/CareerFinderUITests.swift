@@ -68,6 +68,24 @@ final class CareerFinderUITests: XCTestCase {
         XCTFail("Expected a reachable control inside the visible content: \(element)")
     }
     @MainActor
+    private func tapVisibleText(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 25) {
+        // A large Dynamic Type title can be taller than the visible text area.
+        // Tap the readable portion while keeping reveal's full-bounds rule for controls.
+        for attempt in 0...swipes {
+            if element.exists {
+                let visible = element.frame.intersection(contentViewport(in: app))
+                if !visible.isNull && visible.width >= 44 && visible.height >= 44 {
+                    app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: visible.midX - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
+                    return
+                }
+            }
+            if attempt < swipes { app.swipeUp() }
+        }
+        capture("text-not-tappable", app: app)
+        XCTFail("Expected a readable part of the long title inside the visible content: \(element)")
+    }
+    @MainActor
     private func contentViewport(in app: XCUIApplication, includingNavigation: Bool = false) -> CGRect {
         var top = app.frame.minY + 12, bottom = app.frame.maxY - 12
         let navigation = app.navigationBars.firstMatch, tabs = app.tabBars.firstMatch
@@ -1234,7 +1252,7 @@ final class CareerFinderUITests: XCTestCase {
         let company = "An example employer with a long organization name for accessible confirmation checks"
         var app = launch(id: id); addLocalOpportunity(in: app, title: title, company: company)
         app.terminate(); app = launch(id: id, largeText: true)
-        tab("Saved", in: app); let row = app.staticTexts[title]; reveal(row, in: app, swipes: 25); row.tap()
+        tab("Saved", in: app); let row = app.staticTexts[title]; tapVisibleText(row, in: app)
         let remove = app.buttons["saved.removeLink"]; reveal(remove, in: app, swipes: 25); remove.tap()
         let confirm = app.buttons["opportunity.confirmRemove"]; reveal(confirm, in: app, swipes: 25)
         let keep = app.buttons["opportunity.keepSaved"]; reveal(keep, in: app, swipes: 25)
