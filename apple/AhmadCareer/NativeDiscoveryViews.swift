@@ -1120,6 +1120,7 @@ private struct NativeCurrentSearchApply: View {
             issue = "This batch could not be prepared. No application was sent."; return
         }
         applications.selected = Set(ids)
+        let selectionRevision = applications.selectionRevision
         await applications.prepare(searchStillCurrent: {
             stillOwned() && discovery.searchRevision == snapshot.searchRevision
                 && discovery.currentScope == snapshot.scope && discovery.query == snapshot.query
@@ -1127,7 +1128,9 @@ private struct NativeCurrentSearchApply: View {
         guard stillOwned(), frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
               let items = plan["items"]?.array.map(\.object), items.count == batch.count,
               Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
-            if applications.plan == nil && applications.selected == Set(ids) { applications.selected = [] }
+            if applications.plan == nil {
+                applications.clearCurrentSearchSelection(Set(ids), revision: selectionRevision)
+            }
             issue = applications.message ?? "This batch could not be prepared. No application was sent."
             return
         }

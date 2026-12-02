@@ -1063,7 +1063,7 @@ private final class LifecycleSuite {
                 "Late Search cleanup keeps a newer Apply selection and the earlier confirmed receipt")
             scenarios += 1
         }
-        do {
+        for sameIDManualReselection in [false, true] {
             let service = TestService(), refreshGate = DelayedResponse()
             let jobs: [[String: ApplicationValue]] = [
                 ["id": .string("job-1"), "url": .string("https://jobs.example/one"), "title": .string("Role"), "company": .string("Fixture")],
@@ -1086,20 +1086,48 @@ private final class LifecycleSuite {
             let loaded = await store.refresh()
             try check(loaded, "The late-refresh fixture starts with the connected workspace")
             store.selected = ["job-1"]
+            let originalSelectionRevision = store.selectionRevision
             var searchDestinationOpen = true
             let preparing = Task { await store.prepare(searchStillCurrent: { searchDestinationOpen }) }
             try await waitUntil { refreshGate.started }
             searchDestinationOpen = false
-            store.selected = ["job-2"]
+            let submittedWhileUnowned = await store.submitReviewed()
+            let earlyPosts = service.calls.filter { $0.route == "submit" }.count
+            try check(!submittedWhileUnowned && earlyPosts == 0,
+                      "A Search plan awaiting its final owner check must reject explicit Submit (observed \(earlyPosts) POSTs)")
+            store.selected = sameIDManualReselection ? [] : ["job-2"]
+            if sameIDManualReselection { store.selected = ["job-1"] }
             refreshGate.finish(workspace(3, jobs: jobs, plans: plans))
             await preparing.value
-            try check(store.plan == nil && store.selected == ["job-2"],
+            store.clearCurrentSearchSelection(["job-1"], revision: originalSelectionRevision)
+            try check(store.plan == nil && store.selected == (sameIDManualReselection ? Set(["job-1"]) : Set(["job-2"])),
                       "Search closing during the post-prepare refresh cannot retain a review or erase newer Apply choices")
             try check(service.calls.filter { $0.route == "stop" }.count == 1
                 && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "late-refresh-review"
                     && $0.body?["onlyIfUnapproved"] == .bool(true) }
                 && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
                 "Post-refresh cleanup stops only its exact unapproved plan and sends nothing")
+            scenarios += 1
+        }
+        do {
+            let service = TestService()
+            let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
+                "title": .string("Role"), "company": .string("Fixture")]
+            let returned = review("current-search-review")
+            var plans: [[String: ApplicationValue]] = []
+            service.handle = { call in
+                if call.route == "prepare" { plans = [returned]; return ["ok": .bool(true), "plan": .object(returned)] }
+                return self.workspace(3, jobs: [job], plans: plans)
+            }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded, "A valid Search fixture starts with the connected workspace")
+            store.selected = ["job-1"]
+            await store.prepare(searchStillCurrent: { true })
+            try check(store.plan?["id"]?.string == "current-search-review" && store.selected == ["job-1"],
+                      "A current Search review opens only after its workspace read confirms the exact plan")
+            try check(!service.calls.contains { $0.route == "stop" || $0.route == "submit" },
+                      "Preparing a valid Search review does not stop it or submit an application")
             scenarios += 1
         }
         do {
