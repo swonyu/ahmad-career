@@ -1507,7 +1507,7 @@
   "Preparing exact reviews. Nothing has been sent to an employer.": "يجري إعداد مراجعات التفاصيل. لم يُرسل شيء إلى أي جهة عمل.",
   "This current-search sequence paused. No further application will be sent automatically. Check saved reviews and receipts before continuing any approved review.": "توقفت سلسلة هذا البحث الحالي مؤقتًا. لن يُرسل أي طلب آخر تلقائيًا. تحقق من المراجعات المحفوظة والإيصالات قبل متابعة أي مراجعة تمت الموافقة عليها.",
   "Exact employer reviews": "مراجعات تفاصيل جهات العمل",
-  "Open every review to check the employer job page, profile, CV, answers and permissions. Blank answers and optional consents remain blank or off.": "افتح كل مراجعة للتحقق من صفحة الوظيفة لدى جهة العمل والملف الشخصي والسيرة الذاتية والإجابات والأذونات. تبقى الإجابات الفارغة والموافقات الاختيارية فارغة أو غير مفعّلة.",
+  "Open every review to check the employer job page, profile, CV, answers and permissions. Unanswered permission questions stay unanswered. Only choices for the current profile are used, including a deliberate No.": "افتح كل مراجعة للتحقق من صفحة الوظيفة لدى جهة العمل والملف الشخصي والسيرة الذاتية والإجابات والأذونات. تبقى أسئلة الإذن التي لم تُجب بلا إجابة. تُستخدم الخيارات الخاصة بالملف الشخصي الحالي فقط، بما فيها الرفض المتعمد.",
   "Review {0}: {1} jobs": "المراجعة {0}: {1} وظائف",
   "{0} ready": "الجاهزة: {0}",
   "I checked this exact review, including every destination, profile detail, CV, answer and permission.": "تحققت من هذه المراجعة نفسها، بما فيها كل صفحة وظيفة وبيانات الملف الشخصي والسيرة الذاتية والإجابات والأذونات.",
