@@ -1750,6 +1750,22 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["record.addSavedLink"].exists)
     }
     @MainActor
+    func testKeyboardAddsCustomEmployerBoard() {
+        let app = launch()
+        tab("Search", in: app)
+        app.buttons["discovery.chooseBoards"].tap()
+        let field = app.textFields["discovery.boardURL"]
+        reveal(field, in: app)
+        field.tap()
+        let url = "https://job-boards.greenhouse.io/example"
+        field.typeText(url + "\n")
+        XCTAssertTrue(app.buttons["Remove board"].waitForExistence(timeout: 5))
+        XCTAssertEqual(waitForObservation(timeout: 5) { !app.keyboards.firstMatch.exists }, .completed)
+        app.navigationBars["Employer boards"].buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains("1 selected"))
+    }
+
+    @MainActor
     func testEnglishSettingsPixelsRemainReadableAfterArabicDirectionChange() throws {
         let app = launch(languages: "(ar)")
         tab("الإعدادات", in: app)

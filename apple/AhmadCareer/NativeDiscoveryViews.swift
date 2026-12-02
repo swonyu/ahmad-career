@@ -423,6 +423,15 @@ struct NativeDiscoveryBoards: View {
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @Environment(\.dismiss) private var dismiss
     @State private var boardURL = ""
+    @FocusState private var enteringBoard: Bool
+
+    private func addBoard() {
+        enteringBoard = false
+        if !boardURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, discovery.addBoard(boardURL) {
+            boardURL = ""
+        }
+    }
+
     var body: some View {
         NavigationStack {
             NativeForm {
@@ -463,8 +472,9 @@ struct NativeDiscoveryBoards: View {
                 }
                 Section {
                     TextField(l10n("Public employer board URL"), text: $boardURL).keyboardType(.URL)
+                        .focused($enteringBoard).submitLabel(.done).onSubmit(addBoard)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("discovery.boardURL")
-                    Button(l10n("Add this board")) { if discovery.addBoard(boardURL) { boardURL = "" } }
+                    Button(l10n("Add this board"), action: addBoard)
                         .disabled(boardURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } header: { Text(l10n("Add an employer board")) } footer: {
                     Text(l10n("Supports boards.greenhouse.io, job-boards.greenhouse.io, jobs.lever.co and jobs.eu.lever.co. You can paste a board or a posting on one of those hosts. Adding it does not search until you tap Search jobs."))
