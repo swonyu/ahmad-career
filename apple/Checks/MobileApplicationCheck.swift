@@ -250,12 +250,21 @@ struct MobileApplicationCheck {
         check(selected == pdf, "Selected PDF is an owned snapshot after original file changes")
         try profile.selectResume(selected, filename: "Exact.pdf")
         check(profile.resumeSize == selected.count && profile.resumeSHA256?.count == 64, "Selected bytes determine size and fingerprint")
-        do { try profile.selectResume(Data("invalid".utf8), filename: "Invalid.pdf") } catch {}
-        check(profile.resumeData == selected && profile.resumeName == "Exact.pdf", "Rejected selection leaves the previous PDF intact")
+        let previousPDF = profile
+        var invalidRejected = false
+        do { try profile.selectResume(Data("invalid".utf8), filename: "Invalid.pdf") } catch { invalidRejected = true }
+        check(invalidRejected && profile == previousPDF, "Rejected replacement keeps the previous PDF bytes, filename and fingerprint intact")
+        let replacementBytes = Data(String(decoding: pdf, as: UTF8.self)
+            .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+        var replacedPDF = profile
+        try replacedPDF.selectResume(replacementBytes, filename: "New.pdf")
+        check(replacedPDF.resumeName == "New.pdf" && replacedPDF.resumeData == replacementBytes
+            && replacedPDF.resumeSize == replacementBytes.count && replacedPDF.resumeSHA256 != previousPDF.resumeSHA256
+            && profile == previousPDF, "A distinct valid PDF replaces only the selected draft with its exact new identity")
         try Data(repeating: 1, count: MobileApplicationPolicy.maximumResumeBytes + 1).write(to: file)
         var oversizedRejected = false
         do { _ = try MobileApplicationPolicy.readResume(at: file) } catch { oversizedRejected = true }
-        check(oversizedRejected, "Bounded file reader rejects oversized files from actual bytes")
+        check(oversizedRejected && profile == previousPDF, "An unreadable replacement keeps the full previous PDF identity")
         check(MobileApplicationPolicy.isFileSelectionCancelled(CocoaError(.userCancelled)), "File-picker cancellation is distinct from an invalid PDF")
         var expired: MobileApplicationError?
         do { _ = try MobileApplicationResponse.decode(Data("gateway error".utf8), statusCode: 401) }

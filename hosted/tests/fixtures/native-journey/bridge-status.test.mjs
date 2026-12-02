@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, readFile, realpath, rm} from 'node:fs/promises';
 import https from 'node:https';
 import {createServer} from 'node:net';
+import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {startNativeJourneyBridge} from './bridge.mjs';
@@ -31,6 +32,10 @@ test('failure diagnostics expose bounded search, profile-write, workspace read a
         await new Promise(resolve => setTimeout(resolve, 30));
         return Response.json({ok:true});
       }}});
+    const strictCertificate = spawnSync('openssl', ['verify', '-x509_strict', '-verify_ip', '127.0.0.1',
+      '-purpose', 'sslserver', '-CAfile', bridge.caPath, path.join(path.dirname(bridge.caPath), 'server.pem')],
+    {encoding:'utf8', timeout:5000});
+    assert.equal(strictCertificate.status, 0, strictCertificate.stderr || strictCertificate.error?.message);
     const ca = await readFile(bridge.caPath);
     const url = `https://127.0.0.1:${port}/api/discovery/search?source=lever%3Aglobal%3Asynthetic-native-journey&q=Service%20Designer&location=Riyadh&remote=any`;
     const response = new Promise((resolve, reject) => {
