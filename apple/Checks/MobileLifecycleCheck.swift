@@ -355,7 +355,98 @@ private final class LifecycleSuite {
         }
     }
 
+    func linkedInSuggestionLifecycle() async throws {
+        let offered: ApplicationValue = .object([
+            "source": .string("linkedin"), "givenName": .string("LinkedIn name"),
+            "familyName": .string("نور"), "verifiedEmail": .string("verified@example.com")
+        ])
+        guard let suggestion = LinkedInProfileSuggestion(offered) else {
+            throw MobileApplicationError(message: "A valid LinkedIn profile suggestion did not parse")
+        }
+        var draft = PhoneApplicationProfile()
+        draft.firstName = "My own name"; draft.email = "mine@example.com"; draft.city = "Riyadh"
+        try draft.selectResume(pdf, filename: "My-CV.pdf")
+        let defaults = suggestion.defaultFields(in: draft)
+        try check(defaults == [.familyName], "Only a blank name field is selected when other profile fields already have user values")
+        let accepted = suggestion.applying(defaults, to: draft)
+        try check(accepted.firstName == draft.firstName && accepted.lastName == "نور" && accepted.email == draft.email,
+                  "Default suggestion applies only the missing family name")
+        try check(accepted.resumeData == pdf && accepted.resumeName == draft.resumeName && accepted.city == draft.city,
+                  "Adding LinkedIn contact details preserves the selected PDF and unrelated draft fields")
+        let explicitlySelected = suggestion.applying([.givenName, .verifiedEmail], to: draft)
+        try check(explicitlySelected.firstName == "LinkedIn name" && explicitlySelected.email == "verified@example.com"
+                  && explicitlySelected.lastName == draft.lastName && explicitlySelected.resumeData == pdf,
+                  "Explicit choices can replace only their named fields without touching the CV")
+        var missingEmail = offered.object
+        missingEmail["verifiedEmail"] = .null
+        try check(LinkedInProfileSuggestion(.object(missingEmail))?.verifiedEmail == nil,
+                  "A LinkedIn member can suggest names without a verified email")
+        missingEmail["givenName"] = .string("  untrimmed")
+        try check(LinkedInProfileSuggestion(.object(missingEmail)) == nil,
+                  "Malformed provider values cannot be copied into a phone draft")
+        missingEmail["givenName"] = .string("Name\u{200E}")
+        try check(LinkedInProfileSuggestion(.object(missingEmail)) == nil,
+                  "Invisible direction controls cannot be copied as a provider name")
+        let status: [String: ApplicationValue] = ["ok": .bool(true), "providers": .object([
+            "linkedin": .object(["configured": .bool(true), "signInSupported": .bool(true)])
+        ])]
+        try check(LinkedInSignInStatus.available(status) == true,
+                  "Only a configured, sign-in-capable hosted LinkedIn provider enables its browser entry")
+        var disabled = status; disabled["providers"] = .object([
+            "linkedin": .object(["configured": .bool(false), "signInSupported": .bool(true)])
+        ])
+        try check(LinkedInSignInStatus.available(disabled) == false && LinkedInSignInStatus.available([:]) == nil,
+                  "A disabled or unreadable provider status cannot enable the browser entry")
+        let incomplete: [String: ApplicationValue] = ["ok": .bool(true), "providers": .object([
+            "linkedin": .object(["configured": .bool(true)])
+        ])]
+        try check(LinkedInSignInStatus.available(incomplete) == nil,
+                  "Missing sign-in capability is unknown rather than a false claim that the provider is disabled")
+        try check(LinkedInSignInStatus.signInURL.absoluteString == MobileApplicationPolicy.hostedServiceOrigin
+                  + "/auth/linkedin/start?return_to=%2Fphone", "Browser sign-in returns to the existing phone pairing page")
+
+        var response = workspace(3)
+        response["profileSuggestion"] = offered
+        let hostedOrigin = MobileApplicationPolicy.hostedServiceOrigin
+        var state = try initial(); state.serviceAddress = hostedOrigin
+        let service = TestService(hostedOrigin); service.handle = { _ in response }
+        let (store, _, _) = try fixture(state, service: service)
+        let context = store.editContext
+        try check(store.currentLinkedInSuggestion(for: context) == nil,
+                  "A restored phone session cannot show a suggestion before a fresh authenticated workspace read")
+        let firstRead = await store.refresh()
+        try check(firstRead && store.currentLinkedInSuggestion(for: context) == suggestion,
+                  "A fresh hosted workspace exposes its scoped provider suggestion")
+        let otherContext = ApplicationProfileEditContext(serviceAddress: hostedOrigin,
+                                                         workspaceID: "another-workspace", revision: context.revision)
+        try check(store.currentLinkedInSuggestion(for: otherContext) == nil,
+                  "A suggestion cannot cross into a different editor workspace")
+        try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" },
+                  "Reading a suggestion does not upload a profile, CV or application")
+        var withoutSuggestion = workspace(3); withoutSuggestion["profileSuggestion"] = .null
+        service.handle = { _ in withoutSuggestion }
+        let clearedRead = await store.refresh()
+        try check(clearedRead && store.currentLinkedInSuggestion(for: context) == nil,
+                  "A subsequent null response clears the prior suggestion")
+        service.handle = { _ in response }
+        let restoredRead = await store.refresh()
+        try check(restoredRead && store.currentLinkedInSuggestion(for: context) == suggestion,
+                  "The same workspace may later offer a fresh suggestion again")
+        await store.disconnect()
+        try check(store.currentLinkedInSuggestion(for: context) == nil,
+                  "Disconnect discards suggestion authority even when the old editor remains open")
+
+        let custom = TestService("https://custom.example")
+        custom.handle = { _ in response }
+        let (customStore, _, _) = try fixture(try initial(), service: custom)
+        let customRead = await customStore.refresh()
+        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+                  "A custom service cannot impersonate the hosted LinkedIn suggestion source")
+        scenarios += 1
+    }
+
     func run() async throws {
+        try await linkedInSuggestionLifecycle()
         try await replacementReviewTransitions()
         try await savedComparisonLifecycle()
         // Both keyboard commas describe the same lists in sharing, shortcuts and portable backups.

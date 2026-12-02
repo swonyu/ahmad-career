@@ -31,6 +31,73 @@ struct ApplicationServerProfile {
     }
 }
 
+/// A fresh, authenticated workspace may offer a few provider-asserted contact
+/// details. This value is never stored as a phone profile or a CV source.
+struct LinkedInProfileSuggestion: Equatable {
+    enum Field: String, CaseIterable, Hashable {
+        case givenName, familyName, verifiedEmail
+        var label: String {
+            switch self {
+            case .givenName: return "First or single name"
+            case .familyName: return "Last name (optional)"
+            case .verifiedEmail: return "Email"
+            }
+        }
+    }
+    let givenName: String?
+    let familyName: String?
+    let verifiedEmail: String?
+
+    init?(_ value: ApplicationValue?) {
+        guard case .object(let fields)? = value, fields["source"]?.string == "linkedin" else { return nil }
+        func name(_ key: String) -> String? {
+            guard let value = fields[key], case .string(let text) = value,
+                  !text.isEmpty, text == text.trimmingCharacters(in: .whitespacesAndNewlines),
+                  text == text.precomposedStringWithCanonicalMapping, text.utf16.count <= 150,
+                  !text.unicodeScalars.contains(where: {
+                      $0.value < 0x20 || (0x7f...0x9f).contains($0.value) || $0.properties.generalCategory == .format
+                  }) else { return nil }
+            return text
+        }
+        func valid(_ key: String, value: String?) -> Bool {
+            fields[key] == .null || value != nil
+        }
+        let given = name("givenName"), family = name("familyName")
+        let email = fields["verifiedEmail"]?.string
+        var sample = PhoneApplicationProfile(); sample.email = email ?? ""
+        guard valid("givenName", value: given), valid("familyName", value: family),
+              valid("verifiedEmail", value: email),
+              email == nil || (email == email?.trimmingCharacters(in: .whitespacesAndNewlines)
+                               && ApplicationProfileReadiness(profile: sample).emailReady),
+              given != nil || family != nil || email != nil else { return nil }
+        givenName = given; familyName = family; verifiedEmail = email
+    }
+    func value(for field: Field) -> String? {
+        switch field {
+        case .givenName: return givenName
+        case .familyName: return familyName
+        case .verifiedEmail: return verifiedEmail
+        }
+    }
+    func current(_ field: Field, in draft: PhoneApplicationProfile) -> String {
+        switch field {
+        case .givenName: return draft.firstName
+        case .familyName: return draft.lastName
+        case .verifiedEmail: return draft.email
+        }
+    }
+    func defaultFields(in draft: PhoneApplicationProfile) -> Set<Field> {
+        Set(Field.allCases.filter { value(for: $0) != nil && current($0, in: draft).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+    }
+    func applying(_ selected: Set<Field>, to draft: PhoneApplicationProfile) -> PhoneApplicationProfile {
+        var next = draft
+        if selected.contains(.givenName), let givenName { next.firstName = givenName }
+        if selected.contains(.familyName), let familyName { next.lastName = familyName }
+        if selected.contains(.verifiedEmail), let verifiedEmail { next.email = verifiedEmail }
+        return next
+    }
+}
+
 struct ApplicationWorkspaceSnapshot {
     let profile: ApplicationServerProfile
     let jobs: [[String: ApplicationValue]]
@@ -40,6 +107,7 @@ struct ApplicationWorkspaceSnapshot {
     let mode: String
     let liveSubmissionEnabled: Bool?
     let linkedInProfileSupported: Bool?
+    let linkedInProfileSuggestion: LinkedInProfileSuggestion?
     let requiresClientContinuation: Bool
     init(_ value: [String: ApplicationValue], workspaceID: String) throws {
         func invalid() -> MobileApplicationError {
@@ -87,6 +155,7 @@ struct ApplicationWorkspaceSnapshot {
         recoverablePlans = plans; activePlanIDs = active.compactMap(\.string); self.mode = mode
         liveSubmissionEnabled = liveEnabled
         linkedInProfileSupported = linkedInSupported
+        linkedInProfileSuggestion = LinkedInProfileSuggestion(value["profileSuggestion"])
         requiresClientContinuation = continuation == "client"
     }
 }

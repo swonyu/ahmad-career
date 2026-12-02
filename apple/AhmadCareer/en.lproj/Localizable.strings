@@ -227,6 +227,7 @@
 "Career Finder · {0}" = "Career Finder · {0}";
 "Career stage" = "Career stage";
 "Changing currency or period clears the calculator; amounts are never silently relabeled. No exchange rates, taxes or deductions are applied." = "Changing currency or period clears the calculator; amounts are never silently relabeled. No exchange rates, taxes or deductions are applied.";
+"Check LinkedIn availability again" = "Check LinkedIn availability again";
 "Check application options" = "Check application options";
 "Check employer status" = "Check employer status";
 "Check file fingerprint" = "Check file fingerprint";
@@ -246,6 +247,7 @@
 "Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application." = "Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application.";
 "Checked now" = "Checked now";
 "Checked {0}" = "Checked {0}";
+"Checking LinkedIn sign-in availability" = "Checking LinkedIn sign-in availability";
 "Checking employer boards…" = "Checking employer boards…";
 "Checking the result before any further submission. " = "Checking the result before any further submission. ";
 "Checking the result before any further submission. {0}" = "Checking the result before any further submission. {0}";
@@ -365,6 +367,7 @@
 "Connect application service" = "Connect application service";
 "Connect application workspace" = "Connect application workspace";
 "Connect this phone" = "Connect this phone";
+"Connect this phone with your code" = "Connect this phone with your code";
 "Connect to export the current service receipts." = "Connect to export the current service receipts.";
 "Connect your application service to review automatic submissions." = "Connect your application service to review automatic submissions.";
 "Connect your phone" = "Connect your phone";
@@ -420,6 +423,7 @@
 "Create a new private workspace?" = "Create a new private workspace?";
 "Create new workspace" = "Create new workspace";
 "Currency" = "Currency";
+"Current draft: {0}" = "Current draft: {0}";
 "Current openings could not be checked." = "Current openings could not be checked.";
 "Current phone workspace" = "Current phone workspace";
 "Current record" = "Current record";
@@ -568,6 +572,7 @@
 "Failed" = "Failed";
 "Fetched for this search" = "Fetched for this search";
 "Filename you recorded" = "Filename you recorded";
+"Fill from LinkedIn" = "Fill from LinkedIn";
 "Filters changed · search to update results" = "Filters changed · search to update results";
 "Find an employer in the catalog" = "Find an employer in the catalog";
 "Find opportunities" = "Find opportunities";
@@ -732,10 +737,16 @@
 "Lever board" = "Lever board";
 "Lever · eligibility checked at review" = "Lever · eligibility checked at review";
 "Light" = "Light";
+"Link LinkedIn in your browser" = "Link LinkedIn in your browser";
 "LinkedIn" = "LinkedIn";
+"LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft." = "LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft.";
 "LinkedIn profile" = "LinkedIn profile";
 "LinkedIn profile (optional)" = "LinkedIn profile (optional)";
 "LinkedIn profile link" = "LinkedIn profile link";
+"LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate." = "LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate.";
+"LinkedIn sign-in availability could not be checked. Enter your details manually or try again." = "LinkedIn sign-in availability could not be checked. Enter your details manually or try again.";
+"LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later." = "LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later.";
+"LinkedIn suggests: {0}" = "LinkedIn suggests: {0}";
 "Listed deadline: " = "Listed deadline: ";
 "Listed deadline: {0}" = "Listed deadline: {0}";
 "Listing information to review" = "Listing information to review";
@@ -795,6 +806,7 @@
 "Next action due date, YYYY-MM-DD" = "Next action due date, YYYY-MM-DD";
 "Next action saved on this phone." = "Next action saved on this phone.";
 "No" = "No";
+"No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here.";
 "No PDF" = "No PDF";
 "No PDF selected" = "No PDF selected";
 "No applications marked yet." = "No applications marked yet.";
@@ -864,6 +876,7 @@
 "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page." = "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page.";
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded.";
 "Only part of this board was included." = "Only part of this board was included.";
+"Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
 "Open a role and update its status after you complete a step." = "Open a role and update its status after you complete a step.";
@@ -1064,6 +1077,7 @@
 "Recovery download cancelled. Your saved information is unchanged." = "Recovery download cancelled. Your saved information is unchanged.";
 "Recovery needs review before saving or applying" = "Recovery needs review before saving or applying";
 "Refresh" = "Refresh";
+"Refresh LinkedIn details" = "Refresh LinkedIn details";
 "Refresh applications" = "Refresh applications";
 "Refresh availability" = "Refresh availability";
 "Refresh cooldown availability" = "Refresh cooldown availability";
@@ -1145,6 +1159,7 @@
 "Retry this search" = "Retry this search";
 "Return to Saved to see your current opportunities." = "Return to Saved to see your current opportunities.";
 "Reuse your contact details" = "Reuse your contact details";
+"Review LinkedIn suggestions" = "Review LinkedIn suggestions";
 "Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept." = "Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept.";
 "Review all incoming details" = "Review all incoming details";
 "Review and rewrite every draft before using it. Recheck salary, deadlines and qualifications directly with the employer." = "Review and rewrite every draft before using it. Recheck salary, deadlines and qualifications directly with the employer.";
@@ -1349,6 +1364,8 @@
 "Showing {0} of {1} records" = "Showing {0} of {1} records";
 "Sign in and get a code" = "Sign in and get a code";
 "Sign in using your browser, then enter the one-time code here." = "Sign in using your browser, then enter the one-time code here.";
+"Sign in with LinkedIn" = "Sign in with LinkedIn";
+"Signing in or connecting this phone does not copy profile details, upload your CV or submit an application." = "Signing in or connecting this phone does not copy profile details, upload your CV or submit an application.";
 "Skills" = "Skills";
 "Skills (separate with commas)" = "Skills (separate with commas)";
 "Skills, separated by commas" = "Skills, separated by commas";
@@ -1450,6 +1467,7 @@
 "The backup's CV does not match its recorded fingerprint. Existing phone data is unchanged." = "The backup's CV does not match its recorded fingerprint. Existing phone data is unchanged.";
 "The backup's common and Android record histories disagree." = "The backup's common and Android record histories disagree.";
 "The bounded native streaming transport is unavailable on this platform." = "The bounded native streaming transport is unavailable on this platform.";
+"The connected workspace changed. Refresh its LinkedIn details before using them." = "The connected workspace changed. Refresh its LinkedIn details before using them.";
 "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving." = "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving.";
 "The connection changed while the records were loading. The original action was not repeated." = "The connection changed while the records were loading. The original action was not repeated.";
 "The connection changed. It has been kept." = "The connection changed. It has been kept.";
@@ -1820,6 +1838,7 @@
 "Use recommended boards" = "Use recommended boards";
 "Use selected boards" = "Use selected boards";
 "Use selected countries" = "Use selected countries";
+"Use selected details in my draft" = "Use selected details in my draft";
 "Use service version" = "Use service version";
 "Use suggested boards" = "Use suggested boards";
 "Use the HTTPS address without a page path, query or sign-in details." = "Use the HTTPS address without a page path, query or sign-in details.";
@@ -1933,6 +1952,7 @@
 "Your phone profile and records were imported, but the previous search was preserved: {0}" = "Your phone profile and records were imported, but the previous search was preserved: {0}";
 "Your phone workspace remains available while it is disconnected." = "Your phone workspace remains available while it is disconnected.";
 "Your preparation checklist" = "Your preparation checklist";
+"Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery." = "Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery.";
 "Your previous record says you applied. Clearing that mark allows a new application review; it does not withdraw an employer application." = "Your previous record says you applied. Clearing that mark allows a new application review; it does not withdraw an employer application.";
 "Your previous search could not be opened. Its saved file is preserved. You can search now; new results stay in this session until saved-search recovery succeeds." = "Your previous search could not be opened. Its saved file is preserved. You can search now; new results stay in this session until saved-search recovery succeeds.";
 "Your previously saved record will stay unchanged." = "Your previously saved record will stay unchanged.";

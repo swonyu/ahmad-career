@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-11-22T20:57:25.586Z",
+  "observedAt": "2026-12-02T14:06:58.680Z",
   "status": "passed",
   "groups": 52,
   "checks": [
@@ -62,18 +62,19 @@
   "applicationSubmissions": 0,
   "scope": "Actual local D1 SQL concurrency/quotas/cache with production discovery handler and synthetic bounded provider GETs; actual bundled workerd public API requests. Every successful response is parsed by the phone client model. Real public source availability is recorded separately.",
   "sourceHashes": {
-    "server/discovery.mjs": "d0ae4185ce47c34f8d5affa778589559e886f3a1010599707141675239c81b88",
+    "server/discovery.mjs": "77f63b1a56424772b4d56e15bec043941be5e9ff96a9a71c1a7277231dd98b17",
     "server/discovery-keywords.mjs": "5f17f4dc4d1a039216ba1dec390d1e01f0751f608e91f4e58b7d97132b2aee05",
     "server/discovery-contract.json": "b92075bc91feb0a677ccbe28101fc31245730318373e3974ed18dff408967b06",
-    "app/phone/model.ts": "1f7cbd1d1db7369c16b904a99f89a822b8c8fb219020a59d6bc356cd0d02b56b",
+    "app/phone/model.ts": "717579dffc61e280bac573fd044251a3463ed4649a7c6aef932e71c3f8dc305d",
     "tests/fixtures/discovery-search-v1.json": "1db518dfb2dfefdfa1c6bad2de9f7b6e27831eaadc3c60e7ae9184fb680b30a7",
-    "worker/index.ts": "f5d914ba412bbb604a73ef63cbb4519e41cd423c278cd3fed588509fa88a000f",
-    "db/schema.ts": "0bc620bceb7b8548d69d07c823c2bc20623ad4d0de7c28678163892f9ac0fa15",
+    "worker/index.ts": "4795705d3d17f1529f27d0934f48fe2839d320598f5ef1b116701b4c26243c79",
+    "db/schema.ts": "853562864d7d963d97ca60dee30010b97bd0b1ba5eed8a41ac9d465a8baa3946",
     "tests/hosted-discovery.mjs": "544c574184fc9f111e7febdeb4481393623be8247124bb71e6b6517deeb6c65c",
     "drizzle/0000_busy_plazm.sql": "5b1e4c5a7ddb05c71a53c112a57daaf9b4a15f58fa38e4b12df8d551bd9e7118",
     "drizzle/0001_smiling_maelstrom.sql": "d0e1b4cbea14b7dca1c1078911fa94c39db7960778bea637341d7bbee4ef9ef6",
     "drizzle/0002_concerned_inhumans.sql": "78823cf83e72da525ffd44e8ec76c524a813ff6eb278cbf6465e8a63fbc05fed",
     "drizzle/0003_provider_identity.sql": "6060ba69e1ca5fb418e79ae91f0d76b5e89e7e1d28740b2df15a74fe727b4930",
-    "drizzle/0004_provider_connection_generation.sql": "5e2d86cb79b44e8101f743836a7a7ec58b901b87b96a79159bf30bcbf77f9439"
+    "drizzle/0004_provider_connection_generation.sql": "5e2d86cb79b44e8101f743836a7a7ec58b901b87b96a79159bf30bcbf77f9439",
+    "drizzle/0005_naive_midnight.sql": "105e0f72ac47f9f956e5d0e55311b35b7226f812e99ec661a7ff8622de9438b6"
   }
 }

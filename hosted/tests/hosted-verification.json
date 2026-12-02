@@ -1,7 +1,7 @@
 {
-  "observedAt": "2026-11-22T20:57:06.725Z",
+  "observedAt": "2026-12-02T14:06:37.839Z",
   "status": "passed",
-  "checks": 68,
+  "checks": 70,
   "groups": [
     "Unconfigured production service exposes no live connector or fixture switch",
     "Identity, origin and unauthenticated boundaries; account GET is read-only",
@@ -63,7 +63,9 @@
     "Google pairing and browser-open requests already in flight cannot recreate a deleted owner or mint a phone code",
     "Opaque owner generations stop stale Sites pairing/open requests before or after lifecycle capture, while a deliberate later request can start fresh",
     "Full Google-owned workspace erasure removes identity and application state together and preserves the other browser account",
+    "Connected LinkedIn suggestions are owner scoped on browser and paired native reads, including v2; pairing carries no suggestion and mismatched email is withheld",
     "LinkedIn session identity owns its verified email, workspace, export and deletion without exposing another browser account",
+    "Email-free LinkedIn subject can open and pair a workspace without a fabricated email; Auto Apply stays blocked and a prior verified workspace email is not erased",
     "Revoked LinkedIn sessions cannot finish delayed pairing or workspace creation",
     "A replacement PDF preserves original reviewed filename/revision across fresh-handler reads and blocks stale approval",
     "Same PDF bytes with a new display filename retain CV-A/revision1 in old attempts and CV-B/revision2 in the next review",
@@ -77,19 +79,20 @@
   "mode": "Actual Miniflare D1 and R2 bindings; production handler and provider mapping with injected synthetic HTTP dependency.",
   "fiveMiBPDF": true,
   "sourceHashes": {
-    "server/applications.mjs": "13563c7ab349d7471286a9f6ec3b4f6951c71642cbb2377f4ef5ec2b24fcbf3c",
+    "server/applications.mjs": "d5e426d0ba4fded95b4c9bedfd7093446d15ba6f5f88702cf83e16aab25fa88f",
     "server/provider.mjs": "7b72125d9d02602c08e4dbcad059d369e8f67ede0bc248f3688728e2bfa7f97a",
     "server/validation.mjs": "63384f08660582be451a359d88b495cd0bd86dff5082526845923ff110072837",
-    "server/identity.mjs": "dc7b5843574d64be97829ce05840e515702e13df6f3652aa8d3cd8c058ff702f",
+    "server/identity.mjs": "a606bccc52b4ba9c16c6e0a912e4bd739b5deb2ebac880b8011dcfa796925df2",
     "server/pdf-readability.mjs": "f17bdb9db770a3663d067aa6c9ad1cee0fabfd2420bd96ed3e5ce60c960b61b2",
     "server/retry-after.mjs": "ad34cbec76b5096665c1ab8b126043ed6ad35cc13a52233b39bf3475b876a70d",
-    "db/schema.ts": "0bc620bceb7b8548d69d07c823c2bc20623ad4d0de7c28678163892f9ac0fa15",
-    "tests/hosted-applications.mjs": "3ceb54500c235e74fe0620f6f30e909264742dcd71ce0292d3aadad14be585ed",
+    "db/schema.ts": "853562864d7d963d97ca60dee30010b97bd0b1ba5eed8a41ac9d465a8baa3946",
+    "tests/hosted-applications.mjs": "68d78ee22aca92c81a15c908ea4621d891d2c2b4f57a7acc8745f3a6fb8b446c",
     "drizzle/0000_busy_plazm.sql": "5b1e4c5a7ddb05c71a53c112a57daaf9b4a15f58fa38e4b12df8d551bd9e7118",
     "drizzle/0001_smiling_maelstrom.sql": "d0e1b4cbea14b7dca1c1078911fa94c39db7960778bea637341d7bbee4ef9ef6",
     "drizzle/0002_concerned_inhumans.sql": "78823cf83e72da525ffd44e8ec76c524a813ff6eb278cbf6465e8a63fbc05fed",
     "drizzle/0003_provider_identity.sql": "6060ba69e1ca5fb418e79ae91f0d76b5e89e7e1d28740b2df15a74fe727b4930",
-    "drizzle/0004_provider_connection_generation.sql": "5e2d86cb79b44e8101f743836a7a7ec58b901b87b96a79159bf30bcbf77f9439"
+    "drizzle/0004_provider_connection_generation.sql": "5e2d86cb79b44e8101f743836a7a7ec58b901b87b96a79159bf30bcbf77f9439",
+    "drizzle/0005_naive_midnight.sql": "105e0f72ac47f9f956e5d0e55311b35b7226f812e99ec661a7ff8622de9438b6"
   },
   "limits": "Local workerd storage and Node handler execution; production HTTPS, Sites trusted identity headers and native phone interaction require separate deployment checks."
 }

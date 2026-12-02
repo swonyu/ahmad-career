@@ -51,11 +51,12 @@ async function call(path,{status=200,...options}={}){
   return {response,data:response.headers.get('content-type')?.includes('application/json')?await response.clone().json():null};
 }
 const jsonHeaders={Origin:AUTH_ORIGIN,'Content-Type':'application/json'};
-function identityMetadata(row) { const copy={...row}; delete copy.connection_id; return copy; }
+function identityMetadata(row) { const copy={...row}; delete copy.connection_id; delete copy.given_name; delete copy.family_name; return copy; }
 try{
   const db=await mf.getD1Database('DB');
   const legacyOwner='runtime-legacy-upgrade',legacyToken='b'.repeat(64),legacyNow=Date.now();let legacy;
   for(const file of(await readdir(new URL('../drizzle/',import.meta.url))).filter(file=>file.endsWith('.sql')).sort()){
+    const beforeNames=file==='0005_naive_midnight.sql'?(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results:null;
     if(file==='0004_provider_connection_generation.sql'){
       await db.prepare('INSERT INTO auth_accounts(owner_id,origin_method,generation,created_at) VALUES(?,?,?,?)').bind(legacyOwner,'chatgpt','runtime-legacy-generation',legacyNow).run();
       for(const provider of ['google','linkedin'])await db.prepare('INSERT INTO auth_identities(provider,subject,subject_hash,owner_id,email,display_name,connected_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(provider,'runtime-legacy-'+provider,sha256('runtime-legacy-'+provider),legacyOwner,provider==='google'?'legacy@example.com':null,'Synthetic legacy identity',new Date(legacyNow).toISOString(),new Date(legacyNow).toISOString()).run();
@@ -63,6 +64,7 @@ try{
       legacy={identities:(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results,sessions:(await db.prepare('SELECT * FROM browser_sessions').all()).results};
     }
     for(const statement of(await readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')).split('--> statement-breakpoint').map(value=>value.trim()).filter(Boolean))await db.prepare(statement).run();
+    if(beforeNames){const after=(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results;assert.deepEqual(after.map(identityMetadata),beforeNames.map(identityMetadata));assert(after.every(row=>row.given_name===null&&row.family_name===null));}
   }
   const unchanged=(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results;
   assert(unchanged.every(row=>row.connection_id===''));assert.deepEqual(unchanged.map(identityMetadata),legacy.identities);
@@ -121,8 +123,9 @@ try{
   const optionalStart=await call('/auth/linkedin/start',{status:303}),optionalAuthorization=new URL(optionalStart.response.headers.get('location'));
   codeFixtures.set('linkedin-no-email',{authorization:optionalAuthorization,subject:'runtime-email-absent',missingEmail:true});
   const optional=await call(`/auth/linkedin/callback?state=${optionalAuthorization.searchParams.get('state')}&code=linkedin-no-email`,{status:303,headers:{Cookie:cookie(optionalStart.response,OAUTH_BROWSER_COOKIE)}});
-  assert.equal(new URL(optional.response.headers.get('location'),AUTH_ORIGIN).searchParams.get('oauth_result'),'email_required');assert.equal(cookie(optional.response,BROWSER_SESSION_COOKIE),undefined);
-  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM auth_accounts').first()).n,accountCount);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM browser_sessions').first()).n,0);
+  assert.equal(new URL(optional.response.headers.get('location'),AUTH_ORIGIN).searchParams.get('oauth_result'),'signed_in');const optionalSession=cookie(optional.response,BROWSER_SESSION_COOKIE);assert(optionalSession);
+  const optionalStatus=await call('/api/auth/status',{headers:{Cookie:optionalSession,...sites}});assert.equal(optionalStatus.data.account.method,'linkedin');assert.equal(optionalStatus.data.account.email,'');assert.notEqual(optionalStatus.data.account.id,sites['oai-authenticated-user-id']);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM auth_accounts').first()).n,accountCount+1);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM browser_sessions').first()).n,1);
   assert.equal(providerRequests,12);
   console.log(JSON.stringify({result:'PASS',actualWorkerdAuthRequests:checks,syntheticProviderRequests:providerRequests,realProviderRequests:0,realEmployerRequests:0}));
 }finally{await mf.dispose()}

@@ -11,6 +11,42 @@ enum ApplicationServicePage: String, CaseIterable {
     case connect, privacy, support, account
 }
 
+/// The public hosted status is checked without a browser cookie or phone token.
+/// An unknown response never enables the provider button.
+enum LinkedInSignInStatus {
+    static let signInURL = URL(string: MobileApplicationPolicy.hostedServiceOrigin + "/auth/linkedin/start?return_to=%2Fphone")!
+    static func available(_ value: [String: ApplicationValue]) -> Bool? {
+        guard value["ok"] == .bool(true), case .object(let providers)? = value["providers"],
+              case .object(let linkedin)? = providers["linkedin"],
+              case .bool(let configured)? = linkedin["configured"],
+              case .bool(let signInSupported)? = linkedin["signInSupported"] else { return nil }
+        return configured && signInSupported
+    }
+    static func fetch() async -> Bool? {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil; configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 10; configuration.timeoutIntervalForResource = 15
+        let session = URLSession(configuration: configuration, delegate: ApplicationNoRedirect(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: URL(string: MobileApplicationPolicy.hostedServiceOrigin + "/api/auth/status")!)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (stream, response) = try await session.bytes(for: request)
+            defer { stream.task.cancel() }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  http.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("application/json") == true,
+                  response.expectedContentLength < 0 || response.expectedContentLength <= 16_384 else { return nil }
+            var data = Data(); data.reserveCapacity(2_048)
+            for try await byte in stream {
+                guard data.count < 16_384 else { return nil }
+                data.append(byte)
+            }
+            return available(try JSONDecoder().decode([String: ApplicationValue].self, from: data))
+        } catch { return nil }
+    }
+}
+
 /// Phone clients never infer submission from an HTTP status, a tap, or a local note.
 enum MobileApplicationPolicy {
     // JavaScript String.trim() is used by the service for uploaded filenames and search keys.

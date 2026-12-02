@@ -100,6 +100,12 @@ test('model schemas preserve serialized workspace, nullable review and blocked r
   const receipt={id:'00000000-0000-4000-8000-000000000123',planId:prepared.id,jobId:job.id,title:job.title,company:job.company,url:job.url,state:'blocked',createdAt:prepared.createdAt,mode:'test',evidenceMode:'test',error:{code:'requirements_changed',message:'This employer has not connected an authorized application integration.'}};
   const blocked={...prepared,items:prepared.items.map(item=>({...item,state:'blocked',reason:receipt.error.message}))};assert.equal(model.planSchema.parse(blocked).items[0].state,'blocked');assert.equal(model.receiptSchema.parse(receipt).state,'blocked');
   const workspace={...base,workspaceId:'00000000-0000-4000-8000-000000000456',profile,jobs:[job],attempts:[receipt]};assert.equal(model.workspaceSchema.parse(workspace).attempts[0].state,'blocked');assert.equal(model.workspaceSchema.parse({...workspace,deleting:true}).deleting,true);
+  const suggestion={source:'linkedin',givenName:'صالح',familyName:'العليّد',verifiedEmail:'a@example.com'};
+  assert.deepEqual(model.workspaceSchema.parse({...workspace,profileSuggestion:suggestion}).profileSuggestion,suggestion);
+  assert.deepEqual(model.linkedInFillChanges({...profile,firstName:'',lastName:'',email:''},suggestion),{firstName:'صالح',lastName:'العليّد',email:'a@example.com'});
+  assert.deepEqual(model.linkedInFillChanges(profile,suggestion),{lastName:'العليّد'});
+  assert.equal(model.linkedInFillChanges(profile,suggestion).resume,undefined,'LinkedIn cannot replace the existing CV');
+  assert.throws(()=>model.profileSuggestionSchema.parse({...suggestion,givenName:'X'.repeat(151)}));
   const retryAt=new Date(Date.now()+30000).toISOString(),retry={...prepared,items:prepared.items.map(item=>({...item,state:'rate_limited',retryAt}))};assert.equal(model.planSchema.parse(retry).items[0].retryAt,retryAt);
 });
 

@@ -182,7 +182,17 @@ export function receiptLabel(receipt: Receipt): string {
   if (receipt.state === "cancelled") return (receipt.dispatchCount ?? 0) > 0 || receipt.dispatchedAt ? "Retry stopped — earlier request recorded" : receipt.dispatchCount === 0 ? "Stopped before sending" : "Unsent work stopped — check earlier request details";
   return ({ ready: "Prepared draft", dispatching: "Checking submission", uncertain: "Outcome needs checking", rate_limited: "Waiting for employer cooldown", rejected: "Employer rejected the request", blocked: "Submission blocked" } as const)[receipt.state];
 }
-export const workspaceSchema = z.object({ ok: z.literal(true), accountId: z.string().min(1), accountEmail: z.string(), confirmedEmail: z.string(), emailUpdateRequired: z.boolean(), deleting: z.boolean().default(false), workspaceId: z.string().uuid().nullable(), mode: z.enum(["local", "test"]), profile: profileSchema, jobs: z.array(jobSchema).max(200), attempts: z.array(receiptSchema).max(500), capabilities: z.object({ liveEnabled: z.boolean(), linkedinProfile: z.boolean().optional(), mode: z.enum(["local", "test"]), coverage: z.string() }).passthrough(), recoverablePlans: z.array(planSchema).max(100), activePlanIds: z.array(z.string().uuid()).max(100) });
+export const profileSuggestionSchema = z.object({ source: z.literal("linkedin"), givenName: boundedText(150).nullable(), familyName: boundedText(150).nullable(), verifiedEmail: boundedText(254).refine(value => /^[^\s@<>]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,63}$/.test(value), "Invalid verified email").nullable() });
+export type ProfileSuggestion = z.infer<typeof profileSuggestionSchema>;
+/** Apply only to empty draft fields after the owner reviews the suggestion. */
+export function linkedInFillChanges(profile: Profile, suggestion: ProfileSuggestion): Partial<Profile> {
+  return {
+    ...(!profile.firstName.trim() && suggestion.givenName ? { firstName: suggestion.givenName } : {}),
+    ...(!profile.lastName.trim() && suggestion.familyName ? { lastName: suggestion.familyName } : {}),
+    ...(!profile.email.trim() && suggestion.verifiedEmail ? { email: suggestion.verifiedEmail } : {}),
+  };
+}
+export const workspaceSchema = z.object({ ok: z.literal(true), accountId: z.string().min(1), accountEmail: z.string(), confirmedEmail: z.string(), emailUpdateRequired: z.boolean(), deleting: z.boolean().default(false), workspaceId: z.string().uuid().nullable(), mode: z.enum(["local", "test"]), profile: profileSchema, profileSuggestion: profileSuggestionSchema.nullable().optional(), jobs: z.array(jobSchema).max(200), attempts: z.array(receiptSchema).max(500), capabilities: z.object({ liveEnabled: z.boolean(), linkedinProfile: z.boolean().optional(), mode: z.enum(["local", "test"]), coverage: z.string() }).passthrough(), recoverablePlans: z.array(planSchema).max(100), activePlanIds: z.array(z.string().uuid()).max(100) });
 export type Workspace = z.infer<typeof workspaceSchema>;
 export function checkReview(plan: Plan, profile: Profile, jobs: Job[], records: ApplicationRecord[]) {
   plan = planSchema.parse(plan); profile = profileSchema.parse(profile); records = z.array(recordSchema).max(500).parse(records);

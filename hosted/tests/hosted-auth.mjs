@@ -84,7 +84,7 @@ async function check(name,action) { await reset(); await action(); groups.push(n
 const count = async table => (await db.prepare('SELECT COUNT(*) AS n FROM '+table).first()).n;
 const tokenRequests = () => requests.filter(request => request.method === 'POST').length;
 const connectionId = async (ownerId,provider) => (await db.prepare('SELECT connection_id FROM auth_identities WHERE owner_id=? AND provider=?').bind(ownerId,provider).first())?.connection_id;
-function identityMetadata(row) { const copy={...row}; delete copy.connection_id; return copy; }
+function identityMetadata(row) { const copy={...row}; delete copy.connection_id; delete copy.given_name; delete copy.family_name; return copy; }
 async function retireOwner(ownerId) {
   const previous=await captureOwnerLifecycle(env,ownerId,{startedAt:time,now:time}),next={key:previous.key,generation:randomUUID()};
   await db.batch([
@@ -98,6 +98,7 @@ try {
   db=await mf.getD1Database('DB');
   for (const file of (await readdir(new URL('../drizzle/',import.meta.url))).filter(file => file.endsWith('.sql')).sort()) {
     let legacy;
+    const beforeNames=file==='0005_naive_midnight.sql'?(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results:null;
     if (file === '0004_provider_connection_generation.sql') {
       // Exercise the real upgrade against linked identities and an active
       // session, not only an empty fresh database.
@@ -112,7 +113,9 @@ try {
       assert.match(migration[0],/^ALTER TABLE/);
       assert.match(migration[1].replace(/^--[^\n]*(?:\n|$)/gm,''),/^\s*CREATE TRIGGER/);
     }
+    if(beforeNames){assert.equal(migration.length,2);assert(migration.every(statement=>/^ALTER TABLE `auth_identities` ADD `(?:given_name|family_name)` text/.test(statement)));}
     for (const statement of migration) await db.prepare(statement).run();
+    if(beforeNames){const after=(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results;assert.deepEqual(after.map(identityMetadata),beforeNames.map(identityMetadata));assert(after.every(row=>row.given_name===null&&row.family_name===null));groups.push('Nullable signed-name migration preserves existing provider identities without a data backfill');console.log('PASS',groups.at(-1));}
     if (legacy) {
       const current=(await db.prepare('SELECT * FROM auth_identities ORDER BY provider').all()).results;
       assert.deepEqual(current.map(identityMetadata),legacy.identities);
@@ -349,17 +352,18 @@ try {
   await check('Explicit LinkedIn linking retains basic openid/profile scopes without email collection or a new login session',async()=>{
     const user=sites('linkedin-owner'),flow=await begin('linkedin',{user});
     assert.equal(flow.authorization.searchParams.get('scope'),'openid profile'); assert.equal(flow.authorization.searchParams.has('code_challenge'),false); assert(flow.nonce);
-    const result=await finish(flow,{claims:{sub:'linkedin-person'}}); assert.equal(queryResult(result.response),'connected');
-    const stored=await db.prepare("SELECT * FROM auth_identities WHERE provider='linkedin'").first(); assert.equal(stored.email,null); assert.equal(stored.owner_id,'synthetic-linkedin-owner'); assert.equal(stored.display_name,'Synthetic Person');
+    const result=await finish(flow,{claims:{sub:'linkedin-person',given_name:' صالح ',family_name:'العليّد'}}); assert.equal(queryResult(result.response),'connected');
+    const stored=await db.prepare("SELECT * FROM auth_identities WHERE provider='linkedin'").first(); assert.equal(stored.email,null); assert.equal(stored.owner_id,'synthetic-linkedin-owner'); assert.equal(stored.display_name,'Synthetic Person');assert.equal(stored.given_name,'صالح');assert.equal(stored.family_name,'العليّد');
     assert.equal(await count('browser_sessions'),0); assert.equal(await count('workspaces'),0);
     const status=await call('/api/auth/status',{headers:user}); assert.equal(status.data.providers.linkedin.connected,true); assert.equal(status.data.account.method,'chatgpt');
     assert.equal(status.data.providers.linkedin.signInSupported,true);
   });
 
   await check('Direct LinkedIn sign-in requests email, validates a signed subject and creates its own private session',async()=>{
-    const signed=await login('linkedin-login-subject',{provider:'linkedin'});
+    const signed=await login('linkedin-login-subject',{provider:'linkedin',claims:{given_name:'  First  ',family_name:'Last'}});
     assert.equal(signed.flow.authorization.searchParams.get('scope'),'openid profile email'); assert.equal(signed.flow.authorization.searchParams.get('redirect_uri'),AUTH_ORIGIN+'/auth/linkedin/callback');
     assert(signed.flow.nonce); assert.equal(signed.identity.method,'linkedin'); assert.equal(signed.identity.email,'person@example.com');
+    const names=await db.prepare("SELECT given_name,family_name,email FROM auth_identities WHERE provider='linkedin'").first();assert.deepEqual(names,{given_name:'First',family_name:'Last',email:'person@example.com'});
     assert.equal((await db.prepare('SELECT origin_method FROM auth_accounts WHERE owner_id=?').bind(signed.identity.id).first()).origin_method,'linkedin');
     const status=await call('/api/auth/status',{cookie:signed.cookie,headers:sites('different')}); assert.equal(status.data.account.id,signed.identity.id); assert.equal(status.data.providers.linkedin.connected,true);
     assert.equal(requests.filter(row=>row.address===OAUTH_PROVIDERS.linkedin.userinfo).length,0,'Verified signed email needs no extra API request');
@@ -369,32 +373,43 @@ try {
     for(const table of ['auth_accounts','auth_identities','browser_sessions','oauth_transactions']) assert(!JSON.stringify((await db.prepare('SELECT * FROM '+table).all()).results).includes(secretFixture));
   });
 
+  await check('Malformed optional LinkedIn name claims are ignored without inventing names or blocking sign-in',async()=>{
+    const signed=await login('linkedin-invalid-names',{provider:'linkedin',claims:{name:'Display Only',given_name:'A'.repeat(151),family_name:'\ud800'}});
+    const row=await db.prepare("SELECT given_name,family_name FROM auth_identities WHERE provider='linkedin'").first();
+    assert.deepEqual(row,{given_name:null,family_name:null});assert.equal(signed.identity.displayName,'Display Only');
+  });
+
   await check('LinkedIn userinfo supplies optional verified email only when its subject matches the signed ID token',async()=>{
     const signed=await login('linkedin-userinfo',{provider:'linkedin',claims:{email:undefined,email_verified:undefined},userinfo:{sub:'linkedin-userinfo',email:'verified@example.com',email_verified:true}});
     assert.equal(signed.identity.email,'verified@example.com'); assert.equal(requests.filter(row=>row.address===OAUTH_PROVIDERS.linkedin.userinfo).length,1);
     const flow=await begin('linkedin'),before=await count('auth_accounts');
     const mismatch=await finish(flow,{claims:{sub:'signed-subject',email:undefined,email_verified:undefined},userinfo:{sub:'different-subject',email:'verified@example.com',email_verified:true}});
-    assert.equal(queryResult(mismatch.response),'failed'); assert.equal(cookieFrom(mismatch.response,BROWSER_SESSION_COOKIE),undefined); assert.equal(await count('auth_accounts'),before);
+    assert.equal(queryResult(mismatch.response),'signed_in');const cookie=cookieFrom(mismatch.response,BROWSER_SESSION_COOKIE);assert(cookie);const identity=await resolveBrowserIdentity(new Request(AUTH_ORIGIN,{headers:{cookie}}),env,{now:time});assert.equal(identity.email,'');assert.equal(await count('auth_accounts'),before+1);
   });
 
-  await check('Absent, unverified and invalid LinkedIn email fails with a safe fallback and no partial account or session',async()=>{
+  await check('Absent, unverified and invalid LinkedIn email still signs in the verified subject without inventing an address',async()=>{
+    let ownerId=null;
     for(const info of [{sub:'email-optional'},{sub:'email-optional',email:'x@example.com'},{sub:'email-optional',email:'x@example.com',email_verified:false},{sub:'email-optional',email:'x@example.com',email_verified:'true'},{sub:'email-optional',email:'not-an-email',email_verified:true}]) {
       time+=61000; const flow=await begin('linkedin');
       const result=await finish(flow,{claims:{sub:'email-optional',email:undefined,email_verified:undefined},userinfo:info});
-      assert.equal(queryResult(result.response),'email_required'); assert.equal(cookieFrom(result.response,BROWSER_SESSION_COOKIE),undefined);
-      for(const table of ['auth_accounts','auth_identities','browser_sessions','oauth_transactions'])assert.equal(await count(table),0,table);
+      assert.equal(queryResult(result.response),'signed_in');const cookie=cookieFrom(result.response,BROWSER_SESSION_COOKIE);assert(cookie);
+      const identity=await resolveBrowserIdentity(new Request(AUTH_ORIGIN,{headers:{cookie}}),env,{now:time});assert.equal(identity.email,'');ownerId??=identity.id;assert.equal(identity.id,ownerId);
+      assert.equal((await db.prepare("SELECT email FROM auth_identities WHERE provider='linkedin'").first()).email,null);
+      assert.equal(await count('auth_accounts'),1);assert.equal(await count('auth_identities'),1);
       assert(!result.response.headers.get('location').includes('x@example.com')); assert.equal(queryResult((await finish(flow)).response),'failed');
     }
   });
 
-  await check('LinkedIn userinfo rejects redirects, oversized bodies and invalid signed claims without identity writes',async()=>{
+  await check('Optional LinkedIn userinfo failures keep subject sign-in; invalid signed identity is denied',async()=>{
+    let ownerId=null;
     for(const behavior of [()=>new Response('',{status:302,headers:{Location:'https://evil.example'}}),()=>new Response('x'.repeat(16385),{headers:{'Content-Type':'application/json'}})]) {
       const flow=await begin('linkedin'); fetchBehavior=async address=>address===OAUTH_PROVIDERS.linkedin.userinfo?behavior():null;
-      assert.equal(queryResult((await finish(flow,{claims:{email:undefined,email_verified:undefined}})).response),'failed'); assert.equal(await count('auth_accounts'),0); fetchBehavior=null;
+      const signed=await finish(flow,{claims:{email:undefined,email_verified:undefined}});assert.equal(queryResult(signed.response),'signed_in');const cookie=cookieFrom(signed.response,BROWSER_SESSION_COOKIE);
+      const identity=await resolveBrowserIdentity(new Request(AUTH_ORIGIN,{headers:{cookie}}),env,{now:time});assert.equal(identity.email,'');ownerId??=identity.id;assert.equal(identity.id,ownerId);fetchBehavior=null;
     }
-    for(const claims of [{aud:'wrong-client'},{nonce:'wrong-nonce'},{wrongKey:true}]) {
+    for(const claims of [{aud:'wrong-client'},{nonce:'wrong-nonce'},{wrongKey:true},{sub:''},{sub:'invalid subject'}]) {
       const flow=await begin('linkedin'),before=requests.filter(row=>row.address===OAUTH_PROVIDERS.linkedin.userinfo).length;
-      assert.equal(queryResult((await finish(flow,{claims})).response),'failed'); assert.equal(await count('auth_accounts'),0);
+      assert.equal(queryResult((await finish(flow,{claims})).response),'failed'); assert.equal(await count('auth_accounts'),1);
       assert.equal(requests.filter(row=>row.address===OAUTH_PROVIDERS.linkedin.userinfo).length,before);
     }
   });
@@ -409,6 +424,19 @@ try {
     const repeat=await login('linkedin-a',{provider:'linkedin',claims:{email:'updated@example.com'}}); assert.equal(repeat.identity.id,a.identity.id);
     const relink=await begin('linkedin',{user:site}); await finish(relink,{claims:{sub:'sites-linkedin',email:undefined,email_verified:undefined}});
     assert.equal((await call('/api/auth/status',{cookie:siteLogin.cookie})).data.account.email,'person@example.com','Basic linking does not erase a previously verified sign-in address');
+  });
+
+  await check('Email-free LinkedIn sign-in recovers only the same explicitly linked owner',async()=>{
+    const site=sites('no-email-site'),siteFlow=await begin('linkedin',{user:site});await finish(siteFlow,{claims:{sub:'linked-no-email',email:undefined,email_verified:undefined}});
+    const google=await login('no-email-google'),googleFlow=await begin('linkedin',{intent:'link',cookie:google.cookie});await finish(googleFlow,{claims:{sub:'google-linked-no-email',email:undefined,email_verified:undefined}});
+    const sameSite=await login('linked-no-email',{provider:'linkedin',claims:{email:undefined,email_verified:undefined},userinfo:{sub:'linked-no-email'}});
+    const sameGoogle=await login('google-linked-no-email',{provider:'linkedin',claims:{email:undefined,email_verified:undefined},userinfo:{sub:'google-linked-no-email'}});
+    const unrelated=await login('unrelated-no-email',{provider:'linkedin',claims:{email:undefined,email_verified:undefined},userinfo:{sub:'unrelated-no-email'}});
+    assert.equal(sameSite.identity.id,site['oai-authenticated-user-id']);assert.equal(sameSite.identity.email,'');
+    assert.equal(sameGoogle.identity.id,google.identity.id);assert.equal(sameGoogle.identity.email,'');
+    assert.notEqual(unrelated.identity.id,sameSite.identity.id);assert.notEqual(unrelated.identity.id,sameGoogle.identity.id);
+    assert.equal((await db.prepare("SELECT origin_method FROM auth_accounts WHERE owner_id=?").bind(sameSite.identity.id).first()).origin_method,'chatgpt');
+    assert.equal((await db.prepare("SELECT origin_method FROM auth_accounts WHERE owner_id=?").bind(sameGoogle.identity.id).first()).origin_method,'google');
   });
 
   await check('LinkedIn original/current login cannot be removed and expired LinkedIn cookies never reveal a background Sites owner',async()=>{

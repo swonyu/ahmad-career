@@ -229,6 +229,7 @@
     <string name="c_28f3b33baa2f" formatted="false">"Career Finder · {0}"</string>
     <string name="c_7f8776a66afd" formatted="false">"المرحلة المهنية"</string>
     <string name="c_54fda8cab133" formatted="false">"يؤدي تغيير العملة أو الفترة إلى مسح الحاسبة؛ ولا تُغيَّر تسميات المبالغ تلقائيًا. لا تُطبّق أي أسعار صرف أو ضرائب أو استقطاعات."</string>
+    <string name="c_b0135bb45037" formatted="false">"إعادة التحقق من توفر تسجيل الدخول عبر لينكدإن"</string>
     <string name="c_f0750058f390" formatted="false">"التحقق من خيارات التقديم"</string>
     <string name="c_8efb2035a282" formatted="false">"التحقق من الحالة لدى جهة العمل"</string>
     <string name="c_5eae821ef729" formatted="false">"التحقق من بصمة الملف"</string>
@@ -248,6 +249,7 @@
     <string name="c_2c07070059c7" formatted="false">"تسجّل البنود المحددة تحضيراتك على هذا الجهاز. راجع المتطلبات والتواريخ والمواد مجددًا لكل طلب توظيف."</string>
     <string name="c_6397eac6f6b0" formatted="false">"تم التحقق الآن"</string>
     <string name="c_2d5f61dd0708" formatted="false">"تم التحقق {0}"</string>
+    <string name="c_1619b6d5fd2a" formatted="false">"جارٍ التحقق من توفر تسجيل الدخول عبر لينكدإن"</string>
     <string name="c_9b9010c87a0c" formatted="false">"جارٍ التحقق من صفحات وظائف جهات العمل…"</string>
     <string name="c_90ce426fb395" formatted="false">"يجري التحقق من النتيجة قبل أي إرسال آخر. "</string>
     <string name="c_354a4d1c7bef" formatted="false">"يجري التحقق من النتيجة قبل أي إرسال آخر. {0}"</string>
@@ -367,6 +369,7 @@
     <string name="c_d70b4a7d1595" formatted="false">"ربط خدمة التقديم"</string>
     <string name="c_060f6ceddf98" formatted="false">"ربط مساحة التقديم"</string>
     <string name="c_7c4c793a8747" formatted="false">"ربط هذا الهاتف"</string>
+    <string name="c_86be7e103e14" formatted="false">"ربط هذا الهاتف باستخدام الرمز"</string>
     <string name="c_e9a2bf3edea4" formatted="false">"اتصل لتصدير إيصالات الإرسال الحالية من الخدمة."</string>
     <string name="c_ca40ee0a5e87" formatted="false">"اربط خدمة التقديم لمراجعة الطلبات التلقائية."</string>
     <string name="c_1d3326aa87c2" formatted="false">"ربط هاتفك"</string>
@@ -422,6 +425,7 @@
     <string name="c_ea2655e46b8f" formatted="false">"هل تريد إنشاء مساحة عمل خاصة جديدة؟"</string>
     <string name="c_390e6e21b4e0" formatted="false">"إنشاء مساحة عمل جديدة"</string>
     <string name="c_3ac1a9ec4fa7" formatted="false">"العملة"</string>
+    <string name="c_4098500d6ad7" formatted="false">"المسودة الحالية: {0}"</string>
     <string name="c_051987cae744" formatted="false">"تعذر التحقق من الوظائف المتاحة حاليًا."</string>
     <string name="c_e66387b2adbf" formatted="false">"مساحة الهاتف الحالية"</string>
     <string name="c_4d778bed34c7" formatted="false">"السجل الحالي"</string>
@@ -570,6 +574,7 @@
     <string name="c_031a8f0f659d" formatted="false">"فشل"</string>
     <string name="c_0b031f668758" formatted="false">"تم جلبها لهذا البحث"</string>
     <string name="c_7133f2de832e" formatted="false">"اسم الملف الذي سجّلته"</string>
+    <string name="c_7691bc08dea7" formatted="false">"تعبئة الملف من لينكدإن"</string>
     <string name="c_07545e91b899" formatted="false">"تغيرت المرشحات · ابحث لتحديث النتائج"</string>
     <string name="c_4f5af4200fcb" formatted="false">"البحث عن جهة عمل في الدليل"</string>
     <string name="c_4622feb5d8e0" formatted="false">"البحث عن فرص"</string>
@@ -734,10 +739,16 @@
     <string name="c_81a3b23f12b8" formatted="false">"صفحة وظائف Lever"</string>
     <string name="c_0cc0c2fd6730" formatted="false">"Lever · تُفحص أهلية التقديم عند المراجعة"</string>
     <string name="c_dbcd5e7bb7a0" formatted="false">"فاتح"</string>
+    <string name="c_e20523224aaf" formatted="false">"ربط حساب لينكدإن في المتصفح"</string>
     <string name="c_dd84425b72da" formatted="false">"LinkedIn"</string>
+    <string name="c_b062479ba792" formatted="false">"بعد ربط مساحة عملك في Career Finder، يمكنك مراجعة الاسم والبريد الإلكتروني المؤكّد من لينكدإن وإضافتهما إلى مسودتك."</string>
     <string name="c_77c5521ee11b" formatted="false">"الملف الشخصي على LinkedIn"</string>
     <string name="c_3b3fa8fc7cbf" formatted="false">"ملف LinkedIn (اختياري)"</string>
     <string name="c_64ad3e377a03" formatted="false">"رابط الملف الشخصي على LinkedIn"</string>
+    <string name="c_e887336fac82" formatted="false">"لعرض اقتراحات لينكدإن، اربط الهاتف بمساحة عمل في Career Finder. تبقى خدمتك المخصصة وملفها الشخصي منفصلين."</string>
+    <string name="c_5a8fb7cfd652" formatted="false">"تعذر التحقق من توفر تسجيل الدخول عبر لينكدإن. أدخل بياناتك يدويًا أو حاول مجددًا."</string>
+    <string name="c_be7e646c757c" formatted="false">"لم يُفعّل تسجيل الدخول عبر لينكدإن في Career Finder بعد. أدخل بياناتك يدويًا أو تحقق مجددًا لاحقًا."</string>
+    <string name="c_a020de1aad8f" formatted="false">"اقتراح لينكدإن: {0}"</string>
     <string name="c_fb4b04cbb64d" formatted="false">"آخر موعد للتقديم المذكور: "</string>
     <string name="c_597aecba4ad9" formatted="false">"آخر موعد للتقديم المذكور: {0}"</string>
     <string name="c_0f08b8bedf04" formatted="false">"معلومات الإعلان للمراجعة"</string>
@@ -797,6 +808,7 @@
     <string name="c_47e062aefb36" formatted="false">"تاريخ الخطوة التالية بصيغة سنة-شهر-يوم"</string>
     <string name="c_28e775e77fc6" formatted="false">"حُفظت الخطوة التالية على هذا الهاتف."</string>
     <string name="c_1ea442a134b2" formatted="false">"لا"</string>
+    <string name="c_b14903008340" formatted="false">"لا تتوفر اقتراحات من لينكدإن لمساحة العمل هذه بعد. اربط حساب لينكدإن في المتصفح ثم حدّث التفاصيل هنا."</string>
     <string name="c_b0fc9c1c1a36" formatted="false">"لا يوجد ملف PDF"</string>
     <string name="c_7c4dda77ce57" formatted="false">"لم يُحدَّد ملف PDF"</string>
     <string name="c_b5b531e9dedd" formatted="false">"لم تُحدَّد أي طلبات توظيف بعد."</string>
@@ -866,6 +878,7 @@
     <string name="c_7717b108c454" formatted="false">"غيّر هذا فقط إذا كنت تستخدم خدمة Career Finder أخرى. احصل على رمز جديد من صفحة الإعداد الخاصة بتلك الخدمة."</string>
     <string name="c_26b16bd7a7a7" formatted="false">"لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة."</string>
     <string name="c_cbac18f78ee3" formatted="false">"تم تضمين جزء من هذه الصفحة فقط."</string>
+    <string name="c_6c06962f3043" formatted="false">"تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة."</string>
     <string name="c_104913f7fa5c" formatted="false">"تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
     <string name="c_0ce26f6691e3" formatted="false">"افتح وظيفة وحدّث حالتها بعد إكمال خطوة."</string>
@@ -1066,6 +1079,7 @@
     <string name="c_e48f5780c0bc" formatted="false">"أُلغي تنزيل ملف الاسترداد. معلوماتك المحفوظة لم تتغير."</string>
     <string name="c_88dd6ba132f0" formatted="false">"يلزم مراجعة الاسترداد قبل الحفظ أو التقديم"</string>
     <string name="c_0e9161011702" formatted="false">"تحديث"</string>
+    <string name="c_cfe8297f32cb" formatted="false">"تحديث تفاصيل لينكدإن"</string>
     <string name="c_e94d1300b1e3" formatted="false">"تحديث الطلبات"</string>
     <string name="c_edb63f99a219" formatted="false">"تحديث حالة الإتاحة"</string>
     <string name="c_575b56c501fd" formatted="false">"تحديث حالة مهلة الانتظار"</string>
@@ -1147,6 +1161,7 @@
     <string name="c_de68d74c28a1" formatted="false">"إعادة هذا البحث"</string>
     <string name="c_4551cb19614f" formatted="false">"ارجع إلى «المحفوظات» لرؤية فرصك الحالية."</string>
     <string name="c_8d783b004b32" formatted="false">"إعادة استخدام بيانات التواصل"</string>
+    <string name="c_dfe6018d2c7f" formatted="false">"مراجعة اقتراحات لينكدإن"</string>
     <string name="c_2b259c4de0d2" formatted="false">"راجع نسخة Career Finder الاحتياطية من iPhone أو Android قبل دمجها هنا. أنت تختار ما إذا كنت ستستبدل حقول الملف الشخصي أو البحث الأخير. الملاحظات الحالية ونسخ سجل التغييرات المتعارضة محفوظة."</string>
     <string name="c_ecdc48ba1b69" formatted="false">"مراجعة جميع التفاصيل الواردة"</string>
     <string name="c_c97339974a49" formatted="false">"راجع كل مسودة وأعِد صياغتها قبل استخدامها. تحقّق مجددًا من الراتب والمواعيد النهائية والمؤهلات مباشرةً لدى جهة العمل."</string>
@@ -1351,6 +1366,8 @@
     <string name="c_84d32dbb8997" formatted="false">"عرض {0} من {1} سجل"</string>
     <string name="c_837d4890ab42" formatted="false">"سجّل الدخول واحصل على رمز"</string>
     <string name="c_5a76cb5951ad" formatted="false">"سجّل الدخول عبر المتصفح، ثم أدخل رمز ربط الهاتف هنا."</string>
+    <string name="c_997fca9ed423" formatted="false">"تسجيل الدخول باستخدام لينكدإن"</string>
+    <string name="c_cf8e02398081" formatted="false">"تسجيل الدخول أو ربط هذا الهاتف لا ينسخ بيانات ملفك الشخصي ولا يرفع سيرتك الذاتية ولا يرسل طلب توظيف."</string>
     <string name="c_66d0f523a379" formatted="false">"المهارات"</string>
     <string name="c_f0bad40061c9" formatted="false">"المهارات (افصل بينها بفواصل)"</string>
     <string name="c_5bc21d65de1f" formatted="false">"المهارات، مفصولة بفواصل"</string>
@@ -1452,6 +1469,7 @@
     <string name="c_337cf2438bfa" formatted="false">"لا تطابق السيرة الذاتية في النسخة الاحتياطية بصمتها المسجلة. لم تتغير بيانات الهاتف الحالية."</string>
     <string name="c_9850ab782c5d" formatted="false">"يوجد تعارض بين سجل التغييرات المشترك وسجل Android في النسخة الاحتياطية."</string>
     <string name="c_a425bac8aefd" formatted="false">"القراءة الآمنة للبيانات غير متاحة على هذا النظام."</string>
+    <string name="c_b461aae9335b" formatted="false">"تغيرت مساحة العمل المتصلة. حدّث تفاصيل لينكدإن قبل استخدامها."</string>
     <string name="c_f51e4be1e239" formatted="false">"تغير الاتصال أو أنه مشغول. احتُفظ بمسودة سجلك؛ أعد فتح هذه الفرصة قبل الحفظ."</string>
     <string name="c_6f489d9351e4" formatted="false">"تغيّر الاتصال أثناء تحميل السجلات. لم يُكرَّر الإجراء الأصلي."</string>
     <string name="c_4ac34547fb7b" formatted="false">"تغير الاتصال. احتُفظ به."</string>
@@ -1822,6 +1840,7 @@
     <string name="c_332623790ade" formatted="false">"استخدام الصفحات المقترحة"</string>
     <string name="c_f5c515497c7b" formatted="false">"استخدام الصفحات المختارة"</string>
     <string name="c_0c80e4ba52e7" formatted="false">"استخدام البلدان المختارة"</string>
+    <string name="c_c44d7d53882a" formatted="false">"إضافة التفاصيل المحددة إلى مسودتي"</string>
     <string name="c_2427bf014e93" formatted="false">"استخدام نسخة الخدمة"</string>
     <string name="c_75d33b5003fb" formatted="false">"استخدام الصفحات المقترحة"</string>
     <string name="c_40463cb6bd2a" formatted="false">"استخدم عنوان HTTPS دون مسار صفحة أو استعلام أو تفاصيل تسجيل دخول."</string>
@@ -1935,6 +1954,7 @@
     <string name="c_f8acf84b40b7" formatted="false">"استُورد ملف هاتفك الشخصي وسجلاته، لكن احتُفظ بالبحث السابق: {0}"</string>
     <string name="c_b7342fd0da0a" formatted="false">"تبقى مساحة عمل هاتفك متاحة عند قطع الاتصال."</string>
     <string name="c_079a625ffa4a" formatted="false">"قائمة التحضير الخاصة بك"</string>
+    <string name="c_4dd70e76124f" formatted="false">"يبقى ملفك الشخصي السابق وملف PDF في مساحة عمل منفصلة على هذا الهاتف. لنسخهما إلى هذا الحساب، أغلق المحرر وافتح «بيانات الهاتف والاسترداد» في الإعدادات."</string>
     <string name="c_ab3adbd43684" formatted="false">"يشير سجلك السابق إلى أنك قدّمت. تتيح إزالة هذه العلامة مراجعة تقديم جديدة؛ ولا تسحب طلبًا من جهة العمل."</string>
     <string name="c_c37c21b5a298" formatted="false">"تعذّر فتح بحثك السابق. ملفه المحفوظ محفوظ دون تغيير. يمكنك البحث الآن؛ تبقى النتائج الجديدة في هذه الجلسة حتى ينجح استرجاع البحث المحفوظ."</string>
     <string name="c_49946a90853b" formatted="false">"يبقى سجلك المحفوظ سابقًا دون تغيير."</string>

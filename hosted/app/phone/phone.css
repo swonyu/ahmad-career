@@ -185,3 +185,19 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.phone-linkedin-review {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+.phone-linkedin-review > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.phone-linkedin-review dt { font-weight: 700; }
+.phone-linkedin-review dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.phone-linkedin-review dd span,.phone-linkedin-review small { color: var(--muted); }
