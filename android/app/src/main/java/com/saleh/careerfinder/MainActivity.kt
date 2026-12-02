@@ -836,7 +836,7 @@ private fun ApplyScreen(state: CareerUiState, model: CareerViewModel, connect: (
                 if (!reviewed?.privacyPolicyUrl.isNullOrBlank()) TextButton(onClick = { openLink(context, reviewed.privacyPolicyUrl) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(l10n("Read this employer’s privacy policy")) }
                 if (reviewed?.state == "blocked") {
                     StatusPill("Needs attention", true)
-                    Text(l10n(reviewed.reason), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(OfficialReceiptCopy.display(reviewed.reason, l10n.locale.language == "ar", { l10n(it) }, { key, args -> l10n.format(key, args) }, { l10n(it) }), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { openLink(context, job.url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Complete on employer site")) }
                 }
             }
