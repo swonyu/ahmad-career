@@ -107,6 +107,8 @@ private enum Phase { case active, inactive, background }
         precondition(success.model.saved?.resumeSHA256 == success.draft.resumeSHA256)
 
         let invalid = Editor()
+        try invalid.draft.selectResume(pdf, filename: "Previous.pdf")
+        invalid.original = invalid.draft
         invalid.draft.firstName = "Keep previous edits"
         invalid.readingPDF = true
         invalid.background()
@@ -117,17 +119,25 @@ private enum Phase { case active, inactive, background }
             invalid.issue = error.localizedDescription
         }
         invalid.finishPDFRead() // The validation failure path leaves the prior draft intact.
+        precondition(invalid.model.saved == invalid.draft && invalid.checkpointed)
         precondition(invalid.model.saved?.firstName == "Keep previous edits")
-        precondition(invalid.model.saved?.resumeData == nil && invalid.checkpointed)
+        precondition(invalid.model.saved?.resumeName == "Previous.pdf"
+            && invalid.model.saved?.resumeData == pdf
+            && invalid.model.saved?.resumeSHA256 == invalid.original.resumeSHA256)
         precondition(invalid.issue != nil)
 
         let cancelled = Editor()
+        try cancelled.draft.selectResume(pdf, filename: "Retained.pdf")
+        cancelled.original = cancelled.draft
         cancelled.draft.firstName = "Keep edits after cancellation"
         cancelled.readingPDF = true
         cancelled.background()
         cancelled.finishPDFRead() // No PDF was selected or accepted.
+        precondition(cancelled.model.saved == cancelled.draft)
         precondition(cancelled.model.saved?.firstName == "Keep edits after cancellation")
-        precondition(cancelled.model.saved?.resumeData == nil)
+        precondition(cancelled.model.saved?.resumeName == "Retained.pdf"
+            && cancelled.model.saved?.resumeData == pdf
+            && cancelled.model.saved?.resumeSHA256 == cancelled.original.resumeSHA256)
 
         let discarded = Editor()
         discarded.draft.firstName = "Discarded"

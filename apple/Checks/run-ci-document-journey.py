@@ -8,20 +8,70 @@ from pathlib import Path
 import plistlib
 import re
 import socket
+import ssl
 import stat
 import subprocess
 import time
+import urllib.request
 import uuid
 
 
 CAPTURES = """blank-profile search-input-keyboard opening-details saved-deduplicated picker-cancelled
-safari-save-to-files-CV-A.pdf os-picker-CV-A.pdf selected-CV-A.pdf unapproved-review-a prepared-a
-safari-save-to-files-CV-B.pdf os-picker-CV-B.pdf selected-CV-B.pdf history-a-current-b followup-editor
+files-local-source-CV-A.pdf os-picker-CV-A.pdf selected-CV-A.pdf unapproved-review-a prepared-a
+files-local-source-CV-B.pdf os-picker-CV-B.pdf selected-CV-B.pdf history-a-current-b followup-editor
 followup-saved connection-status closed-posting board-outage-retained network-loss-message
 network-loss-saved-history network-loss-prepared-a restart-current-b restart-saved-history
 restart-prepared-a restart-followup""".split()
 CHECKPOINTS = """blank contactSaved jobSaved pickerCancelled profileA preparedA profileB followUpSaved
 closeSecondary closedResult outage outageResult networkDisconnected networkFailure restarted finished""".split()
+PDF_SHA256 = "fccbd3962e482d8b24bea10c69ec047e0879cc55cf3c3b3222909bd89108b86a"
+PDF_BYTES = 609
+
+
+def stage_documents_in_files(device, test_id, documents, ca, simctl):
+    """Fetch issued PDFs and stage them only in this simulator's real local Files provider."""
+    groups = subprocess.check_output([*simctl, "get_app_container", device,
+                                      "com.apple.DocumentsApp", "groups"], text=True)
+    matches = [line.split("\t", 1)[1] for line in groups.splitlines()
+               if line.startswith("group.com.apple.FileProvider.LocalStorage\t")]
+    assert len(matches) == 1, "The selected simulator has one local Files provider"
+    group = Path(matches[0])
+    assert not group.is_symlink()
+    group = group.resolve(strict=True)
+    device_groups = Path.home() / "Library/Developer/CoreSimulator/Devices" / device \
+        / "data/Containers/Shared/AppGroup"
+    assert group.is_relative_to(device_groups.resolve(strict=True))
+    assert re.fullmatch(r"[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}", group.name)
+    context = ssl.create_default_context(cafile=str(ca))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         urllib.request.HTTPSHandler(context=context))
+    assert sorted(documents) == ["CV-A.pdf", "CV-B.pdf"]
+    verified = {}
+    for name in ("CV-A.pdf", "CV-B.pdf"):
+        with opener.open(documents[name], timeout=15) as response:
+            assert response.status == 200
+            assert response.headers.get_content_type() == "application/pdf"
+            assert response.headers.get("Content-Disposition") == f'attachment; filename="{name}"'
+            assert response.headers.get("Content-Length") == str(PDF_BYTES)
+            data = response.read(PDF_BYTES + 1)
+        assert len(data) == PDF_BYTES and hashlib.sha256(data).hexdigest() == PDF_SHA256
+        verified[name] = data
+    storage = group / "File Provider Storage"
+    storage.mkdir(mode=0o700, exist_ok=True)
+    assert storage.is_dir() and not storage.is_symlink() and storage.resolve(strict=True) == storage
+    assert storage.stat().st_uid == os.getuid()
+    folder_name = "Career Finder QA " + test_id.split("-", 1)[0]
+    folder = storage / folder_name
+    folder.mkdir(mode=0o700, exist_ok=False)
+    for name, data in verified.items():
+        destination = folder / name
+        descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        assert destination.stat().st_size == PDF_BYTES and hashlib.sha256(destination.read_bytes()).hexdigest() == PDF_SHA256
+    return folder_name
 
 
 def read_json(path):
@@ -92,6 +142,18 @@ def runtime_runner_container(parent, test_id):
     return matches[0] if matches else None
 
 
+def attachment_tag(name, prefix):
+    """Recover the exact attachment tag across Xcode's PDF-name suffix placement."""
+    assert name.startswith(prefix)
+    match = re.fullmatch(
+        r"(.+)_\d+_([A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})(\.[A-Za-z0-9-]+)?",
+        name[len(prefix):])
+    assert match is not None, "Unexpected XCTest attachment name"
+    suffix = match.group(3) or ""
+    assert suffix in (".png", ".json", ".txt", ".pdf", ".pdf-geometry", ".pdf-original-AX")
+    return match.group(1) + (suffix if suffix.startswith(".pdf") else "")
+
+
 def verify_attachments(output, control, device, language, test_id, method):
     groups = read_json(output / "manifest.json")
     expected = f"CareerFinderNativeJourneyUITests/{method}()"
@@ -101,7 +163,7 @@ def verify_attachments(output, control, device, language, test_id, method):
     for attachment in groups[0]["attachments"]:
         name = attachment["suggestedHumanReadableName"]
         if name.startswith(prefix):
-            tag = name[len(prefix):].split("_", 1)[0]
+            tag = attachment_tag(name, prefix)
             filename = attachment["exportedFileName"]
             assert filename == Path(filename).name and tag not in items
             assert attachment["deviceId"].upper() == device
@@ -178,10 +240,13 @@ def run(language):
             subprocess.run([*simctl, "keychain", device, "add-root-cert", ca], check=True)
             env = {**os.environ, "TEST_RUNNER_CAREER_NATIVE_JOURNEY_FOLLOWUP_DAY": tomorrow.isoformat(),
                    "TEST_RUNNER_CAREER_NATIVE_JOURNEY_ID_" + language.upper(): test_id}
+            documents = {}
             for letter in ("A", "B"):
                 url = ready["documents"][f"CV-{letter}.pdf"]
                 assert re.fullmatch(rf"https://127\.0\.0\.1:{port}/__native-journey-documents/[a-f0-9]{{48}}/CV-{letter}\.pdf", url)
-                env[f"TEST_RUNNER_CAREER_NATIVE_JOURNEY_PDF_{letter}_{language.upper()}"] = url
+                documents[f"CV-{letter}.pdf"] = url
+            folder_name = stage_documents_in_files(device, test_id, documents, ca, simctl)
+            env["TEST_RUNNER_CAREER_NATIVE_JOURNEY_FILES_FOLDER_" + language.upper()] = folder_name
             original_app = Path(containers[0])
             bootstrap = read_private(original_app / "Library" / "Application Support" / "CareerFinderUIAcceptance"
                                      / test_id / "native-journey-bootstrap.private.json")
@@ -260,6 +325,8 @@ def run(language):
             verify_attachments(exported, private / ("control-" + test_id), device, language, test_id, method)
             receipt = {"commit": selection["checkoutSHA"], "testID": test_id, "method": method, "language": language,
                        "device": device, "checkpoints": len(CHECKPOINTS), "screenshots": len(CAPTURES), "zeroDispatch": True,
+                       "filesFolder": folder_name, "pdfNames": sorted(documents), "pdfBytes": PDF_BYTES,
+                       "pdfSHA256": PDF_SHA256,
                        "runtimeRunnerContainerID": runtime_runner_id, "runtimeAppContainerID": runtime_app_id,
                        "bootstrapCopiedAtUTC": bootstrap_copied_at, "seedReceiptObservedAtUTC": seed_seen_at}
             (temp / "career-document-journey.json").write_text(json.dumps(receipt, indent=2) + "\n")

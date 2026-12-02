@@ -108,15 +108,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
         if !value { failureCount += 1; record("failure-\(failureCount)", app: app); XCTFail(message); throw ObservationFailure.failed }
         XCTAssertTrue(value, message)
     }
-    func wait(_ message: String, app: XCUIApplication, _ condition: () -> Bool) throws {
-        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 5
+    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5, _ condition: () -> Bool) throws {
+        let start = ProcessInfo.processInfo.systemUptime, deadline = start + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = condition(), finished = ProcessInfo.processInfo.systemUptime
             if matched && finished <= deadline { print("CV-history observation passed in \(finished - start)s: \(message)"); return }
             if finished >= deadline { break }
             RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
         }
-        try require(false, message + " (no accepted observation inside five seconds)", app: app)
+        try require(false, message + " (no accepted observation inside \(Int(timeout)) seconds)", app: app)
     }
     func scroll(_ distance: CGFloat, app: XCUIApplication, precise: Bool = false) throws {
         let bounds = viewport(app), frame = app.frame
