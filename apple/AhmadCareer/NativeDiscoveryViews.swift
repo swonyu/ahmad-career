@@ -205,6 +205,20 @@ struct NativeDiscoveryScreen: View {
             Section {
                 if discovery.jobs.isEmpty {
                     emptyState
+                    if discovery.canSuggestRiyadhBoard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(l10n("The suggested boards found no matches. Search Tamara's public board with these filters."))
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Button {
+                                focusedField = nil
+                                Task { await discovery.searchSuggestedRiyadhBoard() }
+                            } label: {
+                                Label(l10n("Search Tamara's board"), systemImage: "building.2")
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityIdentifier("discovery.riyadhBoardSuggestion")
+                        }
+                    }
                     if displayedEmptyStatus != nil && !discovery.isSearching {
                         Button(l10n("Choose employer boards")) { choosingBoards = true }
                             .accessibilityIdentifier("discovery.empty.chooseBoards")

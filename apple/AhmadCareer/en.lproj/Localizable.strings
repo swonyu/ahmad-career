@@ -1327,6 +1327,7 @@
 "Search" = "Search";
 "Search LinkedIn" = "Search LinkedIn";
 "Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt." = "Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt.";
+"Search Tamara's board" = "Search Tamara's board";
 "Search a role from your saved profile" = "Search a role from your saved profile";
 "Search again" = "Search again";
 "Search again for current openings." = "Search again for current openings.";
@@ -1664,6 +1665,7 @@
 "The service returned incomplete CV metadata. Your current file choice is preserved." = "The service returned incomplete CV metadata. Your current file choice is preserved.";
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying.";
+"The suggested boards found no matches. Search Tamara's public board with these filters." = "The suggested boards found no matches. Search Tamara's public board with these filters.";
 "The watched boards could not be checked completely. No alert was sent." = "The watched boards could not be checked completely. No alert was sent.";
 "The workspace changed during its read." = "The workspace changed during its read.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "The workspace changed while choosing a PDF. Choose it again from the intended profile.";

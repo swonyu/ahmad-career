@@ -1327,6 +1327,7 @@
 "Search" = "البحث";
 "Search LinkedIn" = "البحث في LinkedIn";
 "Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt." = "يفتح «البحث في LinkedIn» البحث العام عن الوظائف فيه مستخدمًا فقط الكلمة المفتاحية ونص الموقع اللذين أدخلتهما. ولا يُضمَّن في الرابط ملف تقديم أو سيرة ذاتية أو رمز اتصال Career Finder. تبقى الطلبات المكتملة على LinkedIn سجلات يدوية في Career Finder ما لم يُعِد مزوّد مدعوم لجهة العمل إيصالًا بشكل مستقل.";
+"Search Tamara's board" = "ابحث في لوحة تمارا";
 "Search a role from your saved profile" = "ابحث عن مسمى وظيفي من ملفك المحفوظ";
 "Search again" = "البحث مجددًا";
 "Search again for current openings." = "ابحث مجددًا عن الوظائف المتاحة حاليًا.";
@@ -1664,6 +1665,7 @@
 "The service returned incomplete CV metadata. Your current file choice is preserved." = "أعادت الخدمة بيانات وصفية غير مكتملة للسيرة الذاتية. احتُفظ بالملف الذي اخترته.";
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم.";
+"The suggested boards found no matches. Search Tamara's public board with these filters." = "لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات.";
 "The watched boards could not be checked completely. No alert was sent." = "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه.";
 "The workspace changed during its read." = "تغيّرت مساحة العمل أثناء قراءتها.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "تغيرت مساحة العمل أثناء اختيار ملف PDF. اختره مجددًا من الملف الشخصي المقصود.";

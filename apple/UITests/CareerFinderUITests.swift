@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -15,6 +15,7 @@ final class CareerFinderUITests: XCTestCase {
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
+        if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -1710,6 +1711,40 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(appeared, "A changed scope or profile must halt before review")
             XCTAssertFalse(app.buttons["application.review.submit"].exists,
                            "No stale profile or workspace may produce an approval action")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testRiyadhBoardSuggestionChecksAnotherBoardOnlyAfterZeroDefaultResults() {
+        for (language, city, keywords, searchTab, buttonText) in [
+            ("(en)", "Riyadh", "", "Search", "Search Tamara's board"),
+            ("(ar)", "الرياض", "", "البحث", "ابحث في لوحة تمارا"),
+            ("(en)", "Riyadh", "IT Manager", "Search", "Search Tamara's board"),
+            ("(ar)", "الرياض", "IT Manager", "البحث", "ابحث في لوحة تمارا")
+        ] {
+            let app = launch(languages: language, riyadhBoardSuggestion: true)
+            tab(searchTab, in: app)
+            let suggestion = app.buttons["discovery.riyadhBoardSuggestion"]
+            XCTAssertFalse(suggestion.exists, "No board is selected before a completed search")
+            if !keywords.isEmpty { replace(app.textFields["discovery.keywords"], with: keywords, in: app) }
+            replace(app.textFields["discovery.location"], with: city, in: app)
+            searchFromKeyboard(in: app)
+            let empty = element("discovery.empty", app: app)
+            reveal(empty, in: app)
+            XCTAssertTrue(empty.exists, "The four suggested boards should report a completed zero-result search")
+            XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
+            reveal(suggestion, in: app)
+            XCTAssertEqual(suggestion.label, buttonText)
+            capture("riyadh-board-suggestion-\(language == "(ar)" ? "ar" : "en")-\(keywords.isEmpty ? "blank" : "typed")", app: app)
+            suggestion.tap()
+            let role = element("discovery.job.fixture-tamara-riyadh", app: app)
+            reveal(role, in: app)
+            XCTAssertTrue(role.exists, "The existing Search action should show the synthetic Tamara result")
+            top(app)
+            XCTAssertTrue(app.textFields["discovery.location"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.textFields["discovery.location"].value as? String, city)
+            if !keywords.isEmpty { XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, keywords) }
             app.terminate()
         }
     }

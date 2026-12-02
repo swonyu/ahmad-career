@@ -39,7 +39,7 @@ private final class DiscoveryStatusProtocol: URLProtocol {
 
 @MainActor
 private final class DiscoveryStub: CareerDiscoveryServing {
-    let directory: DiscoveryCatalog
+    var directory: DiscoveryCatalog
     var catalogCalls = 0
     var catalogFailure = false
     var calls: [(DiscoveryQuery, String?)] = []
@@ -582,7 +582,71 @@ private final class DiscoverySuite {
             scenarios += 1
         }
     }
+    private func runRiyadhSuggestionChecks() async throws {
+        let defaults = ["greenhouse:synthetic-a", "greenhouse:synthetic-b", "lever:global:synthetic-c", "greenhouse:synthetic-d"]
+        let checked = fixture.generatedAt
+        let boards = defaults.map { id in
+            DiscoverySource(id: id, name: "Synthetic default board", provider: id.hasPrefix("lever:") ? "lever" : "greenhouse",
+                region: "global", board: String(id.split(separator: ":").last!),
+                boardUrl: id.hasPrefix("lever:") ? "https://jobs.lever.co/synthetic-c" :
+                    "https://job-boards.greenhouse.io/\(id.split(separator: ":").last!)")
+        }
+        let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse", region: "global",
+            board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+        let statuses = boards.map { board in
+            DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider, boardUrl: board.boardUrl,
+                status: "fresh", checkedAt: checked, availableCount: 1, matchedCount: 0, limited: false, error: nil)
+        }
+        let empty = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [],
+            sources: statuses, nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic empty default search")
+        let tamaraJob = DiscoveryJob(id: "greenhouse:tamara:1111111111", sourceId: tamara.id, sourceName: tamara.name,
+            provider: "greenhouse", title: "Synthetic Riyadh role", company: tamara.name,
+            url: tamara.boardUrl + "/jobs/1111111111", location: "Riyadh", country: "SA", remote: true,
+            summary: "Synthetic data only", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
+        let tamaraPage = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [tamaraJob],
+            sources: [DiscoverySourceStatus(id: tamara.id, name: tamara.name, provider: tamara.provider,
+                boardUrl: tamara.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
+                matchedCount: 1, limited: false, error: nil)], nextCursor: nil, totalMatches: 1,
+            limited: false, notice: "Synthetic Tamara search")
+        for (city, keywords) in [("Riyadh", ""), ("الرياض", ""),
+                                 ("Riyadh", "IT Manager"), ("الرياض", "IT Manager")] {
+            let service = DiscoveryStub(empty)
+            service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + [tamara],
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic catalog")
+            service.handle = { query, _ in query.sources == [tamara.id] ? tamaraPage : empty }
+            let (model, file) = store(service)
+            model.query = DiscoveryQuery(keywords: keywords, location: city, remoteOnly: true)
+            await model.loadCatalog(); await model.search()
+            try check(model.canSuggestRiyadhBoard, "Only a completed zero-result default search offers the separate Riyadh board")
+            let restored = CareerDiscoveryStore(file: file, service: service)
+            await restored.loadCatalog()
+            try check(!restored.canSuggestRiyadhBoard, "A restored saved search never starts a board change")
+            let oldQuery = model.query
+            model.query.sources = [defaults[0]]
+            try check(!model.canSuggestRiyadhBoard, "An explicit board choice suppresses the suggestion")
+            model.query = oldQuery
+            model.query.keywords = keywords + " changed"
+            try check(!model.canSuggestRiyadhBoard, "A changed search draft suppresses the old zero-result suggestion")
+            model.query = oldQuery
+            await model.searchSuggestedRiyadhBoard()
+            try check(service.calls.last?.0.sources == [tamara.id] && service.calls.last?.0.location == city &&
+                service.calls.last?.0.keywords == keywords && service.calls.last?.0.remoteOnly == true,
+                "Opt-in reuses Search with only the board changed and preserves keywords, city and remote filter")
+            try check(model.query.sources == [tamara.id] && model.query.keywords == keywords &&
+                model.jobs.map(\.id) == [tamaraJob.id] &&
+                !model.canSuggestRiyadhBoard, "The new board is explicit and the previous zero result is replaced only after the action")
+            scenarios += 1
+        }
+        let service = DiscoveryStub(empty)
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards,
+            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "No Tamara")
+        let (model, _) = store(service)
+        model.query.location = "Riyadh"; await model.loadCatalog(); await model.search()
+        try check(!model.canSuggestRiyadhBoard, "A catalog without a validated Tamara board offers no action")
+        scenarios += 1
+    }
     func run() async throws {
+        try await runRiyadhSuggestionChecks()
         try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
         try await runPagingFailureChecks()

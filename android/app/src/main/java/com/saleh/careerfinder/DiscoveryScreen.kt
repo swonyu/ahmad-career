@@ -69,6 +69,10 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
         else -> null
     }
     val showEmpty = !state.loading && state.jobs.isEmpty() && outcomeStatus != null
+    val riyadhDefaultSearchWasEmpty = RiyadhBoardSuggestion.completedDefaultSearchWithoutMatches(state)
+    LaunchedEffect(riyadhDefaultSearchWasEmpty) {
+        if (riyadhDefaultSearchWasEmpty && state.catalog == null) controller.loadSources()
+    }
     val showGettingStarted = state.status == null && !state.loading && state.lastAttemptedFilters == null
     val fallbackBoards = if (state.sources.isEmpty() && state.error != null && state.status == null)
         recoveryBoards(state.lastAttemptedFilters?.sources.orEmpty()) else emptyList()
@@ -237,6 +241,16 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
         if (showEmpty) item {
             EmptyState(DiscoveryPresentation.emptyTitle(outcomeStatus), DiscoveryPresentation.emptyDetail(outcomeStatus),
                 action = "Choose employer boards", onClick = { chooseSources = true; controller.loadSources() })
+        }
+        if (RiyadhBoardSuggestion.available(state)) item {
+            Panel(Modifier.testTag("discovery.riyadhBoardSuggestion")) {
+                Text(l10n("The suggested boards found no matches. Search Tamara's public board with these filters."),
+                    style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { keyboard?.hide(); controller.searchSuggestedRiyadhBoard() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("discovery.riyadhBoardSuggestion.search")) {
+                    Text(l10n("Search Tamara's board"))
+                }
+            }
         }
         if (state.showNewOnly && state.jobs.isNotEmpty() && state.visibleJobs.isEmpty()) item {
             Panel {

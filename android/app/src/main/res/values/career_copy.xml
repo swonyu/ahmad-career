@@ -1329,6 +1329,7 @@
     <string name="c_49c266baaaa7" formatted="false">"Search"</string>
     <string name="c_64610fc16682" formatted="false">"Search LinkedIn"</string>
     <string name="c_7a625c43920c" formatted="false">"Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."</string>
+    <string name="c_b23fab975b11" formatted="false">"Search Tamara\'s board"</string>
     <string name="c_88a15ea6c267" formatted="false">"Search a role from your saved profile"</string>
     <string name="c_998195e4aaa2" formatted="false">"Search again"</string>
     <string name="c_2b35472d0b02" formatted="false">"Search again for current openings."</string>
@@ -1666,6 +1667,7 @@
     <string name="c_b5088b67be90" formatted="false">"The service returned incomplete CV metadata. Your current file choice is preserved."</string>
     <string name="c_094deee4c2f5" formatted="false">"The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again."</string>
     <string name="c_fc0bc6aaf902" formatted="false">"The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying."</string>
+    <string name="c_d2f236ac3a37" formatted="false">"The suggested boards found no matches. Search Tamara\'s public board with these filters."</string>
     <string name="c_7107257f5281" formatted="false">"The watched boards could not be checked completely. No alert was sent."</string>
     <string name="c_37716ef92b1a" formatted="false">"The workspace changed during its read."</string>
     <string name="c_3db20a5e7e11" formatted="false">"The workspace changed while choosing a PDF. Choose it again from the intended profile."</string>

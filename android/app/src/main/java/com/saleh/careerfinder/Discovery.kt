@@ -71,6 +71,29 @@ data class DiscoveryUiState(val catalog: DiscoveryCatalog? = null, val catalogLo
     }
 }
 
+internal object RiyadhBoardSuggestion {
+    const val SOURCE_ID = "greenhouse:tamara"
+
+    fun completedDefaultSearchWithoutMatches(state: DiscoveryUiState): Boolean {
+        val city = state.filters.location.trim().lowercase(Locale.ROOT)
+        return (city == "riyadh" || city == "الرياض") &&
+            state.filters.sources.isEmpty() && state.displayedFilters == state.filters.cleaned() &&
+            state.status == "complete" && !state.loading && !state.restoringSearch && !state.restoredSearch &&
+            !state.filtersChanged && !state.submittedSearchFailed && !state.limited && state.error == null &&
+            state.searchStorageError == null && !state.searchRestoreBlocked && state.jobs.isEmpty() &&
+            state.totalMatches == 0 && state.nextCursor == null && state.sources.isNotEmpty() &&
+            state.sources.all { it.status in setOf("fresh", "cached") && !it.limited && it.error == null }
+    }
+
+    fun available(state: DiscoveryUiState): Boolean {
+        if (!completedDefaultSearchWithoutMatches(state)) return false
+        val catalog = state.catalog ?: return false
+        return catalog.defaults.isNotEmpty() && SOURCE_ID !in catalog.defaults &&
+            state.sources.map(DiscoverySourceStatus::id) == catalog.defaults &&
+            catalog.sources.any { it.id == SOURCE_ID && PublicDiscoveryService.canonicalBoard(it.boardUrl)?.id == SOURCE_ID }
+    }
+}
+
 /** Catalog keys only. The view localizes each one once. */
 object DiscoveryPresentation {
     fun sourceAvailabilityKey(status: String, restored: Boolean) = when (status) {
@@ -635,6 +658,13 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
         generation++; searchJob?.cancel()
         mutable.update { it.copy(filters = next, loading = false, loadingMore = false, error = null) }
         scheduleSearchSave()
+    }
+    fun searchSuggestedRiyadhBoard() {
+        val before = state.value
+        if (!RiyadhBoardSuggestion.available(before)) return
+        val next = before.filters.copy(sources = listOf(RiyadhBoardSuggestion.SOURCE_ID))
+        editFilters { if (it == before.filters) next else it }
+        if (state.value.filters == next) search()
     }
     fun cancelSearch() {
         generation++; searchJob?.cancel()
