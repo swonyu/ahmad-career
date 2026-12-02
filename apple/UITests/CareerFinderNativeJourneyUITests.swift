@@ -235,14 +235,17 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         return app
     }
     private func realKeyboard(_ app: XCUIApplication, bounds: CGRect) throws {
-        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 5
+        // An in-flight OS keyboard snapshot can take longer than five seconds
+        // on a hosted simulator. Keep the exact key/frame/live hit test, with a
+        // bounded window that allows that snapshot to finish.
+        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 20
         let label = localized("delete", "حذف")
         let keyboard = app.keyboards.firstMatch
         let keys = keyboard.keys.matching(NSPredicate(
             format: "identifier == %@ AND label == %@", "delete", label))
         while ProcessInfo.processInfo.systemUptime < deadline {
             // One snapshot and one live query use the same OS keyboard. A
-            // separate key snapshot can exhaust the strict five-second gate.
+            // separate key snapshot can consume most of the observation window.
             let observed = try? keyboard.snapshot()
             let keyboardSnapshotEnd = ProcessInfo.processInfo.systemUptime
             guard keyboardSnapshotEnd < deadline else { break }
@@ -268,7 +271,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             let remaining = deadline - ProcessInfo.processInfo.systemUptime
             if remaining > 0 { RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, remaining))) }
         }
-        try require(false, "A fresh exact real delete key must be visible and currently hittable inside five seconds", app: app)
+        try require(false, "A fresh exact real delete key must be visible and currently hittable inside twenty seconds", app: app)
     }
     private func enterEmpty(_ field: XCUIElement, text: String, app: XCUIApplication) throws {
         // The app's portrait frame is stable across focusing a text field.
@@ -591,8 +594,26 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try require(pdfForeground, "Safari presents the one requested PDF above Start Page within ten seconds", app: safari)
         let moreButtons = safari.buttons.matching(NSPredicate(format: "identifier == %@", "MoreMenuButton"))
+        let popovers = safari.descendants(matching: .popover)
+        let lateTips = popovers.otherElements.matching(NSPredicate(format: "identifier == %@", "TipView"))
+        let lateTitles = lateTips.staticTexts.matching(NSPredicate(format: "label == %@", lateTipTitle))
+        let lateCloses = popovers.buttons.matching(NSPredicate(
+            format: "identifier == %@ AND label == %@", "xmark.circle.fill", "Close"))
+        func exactLateTip() -> Bool {
+            !lateTipAlreadyTouched && popovers.count == 1 && lateTips.count == 1
+                && lateTitles.count == 1 && lateCloses.count == 1
+                && whole(lateCloses.element, app: safari, chrome: true)
+        }
+        func closeExactLateTipIfVisible() -> Bool {
+            guard exactLateTip() else { return false }
+            lateCloses.element.tap()
+            lateTipAlreadyTouched = true
+            return true
+        }
         try wait("The unique Safari More control is wholly visible and hittable", app: safari) {
-            moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true)
+            if moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true) { return true }
+            _ = closeExactLateTipIfVisible()
+            return false
         }
         func physicalMoreFrames() -> (CGRect, CGRect)? {
             guard moreButtons.count == 1 else { return nil }
@@ -604,20 +625,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         if moreFrames == nil {
             // Safari can introduce this specific first-use tip after More was
             // hittable. The tip covers More; only its own live Close may be touched.
-            let popovers = safari.descendants(matching: .popover)
-            let lateTips = popovers.otherElements.matching(NSPredicate(format: "identifier == %@", "TipView"))
-            let lateTitles = lateTips.staticTexts.matching(NSPredicate(format: "label == %@", lateTipTitle))
-            let lateCloses = popovers.buttons.matching(NSPredicate(
-                format: "identifier == %@ AND label == %@", "xmark.circle.fill", "Close"))
-            func exactLateTip() -> Bool {
-                !lateTipAlreadyTouched && popovers.count == 1 && lateTips.count == 1
-                    && lateTitles.count == 1 && lateCloses.count == 1
-                    && whole(lateCloses.element, app: safari, chrome: true)
-            }
             try wait("The observed Safari Share-menu tip has one live Close", app: safari) { exactLateTip() }
             try require(exactLateTip(), "Only the same exact Safari tip may be closed once", app: safari)
-            lateCloses.element.tap()
-            lateTipAlreadyTouched = true
+            try require(closeExactLateTipIfVisible(), "Only the same exact Safari tip may be closed once", app: safari)
             try wait("The unique Safari More control is wholly visible and hittable", app: safari) {
                 moreButtons.count == 1 && whole(moreButtons.element, app: safari, chrome: true)
             }
