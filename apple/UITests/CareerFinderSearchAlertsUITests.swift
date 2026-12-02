@@ -8,7 +8,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
-                        denied: Bool = false, partial: Bool = false, parallel: Bool = false) -> XCUIApplication {
+                        denied: Bool = false, partial: Bool = false, parallel: Bool = false,
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
@@ -18,6 +19,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         if denied { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PERMISSION"] = "denied" }
         if partial { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARTIAL"] = "1" }
         if parallel { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARALLEL_CHECKS"] = "1" }
+        if failOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_FAIL_ONCE"] = "1" }
+        if acceptThenFailOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] = "1" }
         app.launch()
         XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
         let search = app.tabBars.buttons["Search"]
@@ -145,6 +148,46 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         app.terminate()
 
         app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, parallel: true)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+    }
+
+    func testOneTimeNotificationFailureRetriesSameSummaryWithoutRepeating() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_500_000
+        print("SEARCH_ALERT_RETRY_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, failOnce: true)
+        waitFor("discovery.alerts.status", containing: "could not schedule the alert", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, failOnce: true)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "cb", time: start + 13 * 60 * 60, failOnce: true)
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+    }
+
+    func testAcceptedAlertWithReportedFailureIsReconciledOnRetry() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_800_600_000
+        print("SEARCH_ALERT_RECONCILE_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, acceptThenFailOnce: true)
+        waitFor("discovery.alerts.status", containing: "could not schedule the alert", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, acceptThenFailOnce: true)
         waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
     }
 }

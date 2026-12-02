@@ -94,25 +94,54 @@ private final class SystemSearchAlertDelivery: SearchAlertNotificationDelivering
 private final class AcceptanceSearchAlertDelivery: SearchAlertNotificationDelivering {
     private struct Event: Codable { let kind: String; let id: String; let title: String; let body: String }
     private let file: URL
-    init(root: URL) { file = root.appendingPathComponent("search-alert-notifications.json") }
+    private let failedOnceFile: URL
+    private let acceptedThenFailedFile: URL
+    init(root: URL) {
+        file = root.appendingPathComponent("search-alert-notifications.json")
+        failedOnceFile = root.appendingPathComponent("search-alert-failed-once")
+        acceptedThenFailedFile = root.appendingPathComponent("search-alert-accepted-then-failed-once")
+    }
     func permission() async -> SearchAlertPermission {
         ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PERMISSION"] == "denied" ? .denied : .allowed
     }
     func requestPermission() async -> SearchAlertPermission { await permission() }
     func pendingIDs() async -> [String] { [] }
-    func deliveredIDs() async -> [String] { [] }
+    func deliveredIDs() async -> [String] {
+        let events = (try? recordedEvents()) ?? []
+        var delivered = Set<String>()
+        for event in events {
+            if event.kind == "post" { delivered.insert(event.id) }
+            if event.kind == "removeDelivered" { delivered.remove(event.id) }
+        }
+        return Array(delivered)
+    }
     func removePending(_ ids: [String]) { for id in ids { try? record(Event(kind: "removePending", id: id, title: "", body: "")) } }
     func removeDelivered(_ ids: [String]) { for id in ids { try? record(Event(kind: "removeDelivered", id: id, title: "", body: "")) } }
     func post(id: String, title: String, body: String) async throws {
+        if ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_FAIL_ONCE"] == "1",
+           !FileManager.default.fileExists(atPath: failedOnceFile.path) {
+            try FileManager.default.createDirectory(at: failedOnceFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: failedOnceFile, options: .atomic)
+            throw CocoaError(.fileWriteUnknown)
+        }
+        if ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] == "1",
+           !FileManager.default.fileExists(atPath: acceptedThenFailedFile.path) {
+            try record(Event(kind: "post", id: id, title: title, body: body))
+            try Data().write(to: acceptedThenFailedFile, options: .atomic)
+            throw CocoaError(.fileWriteUnknown)
+        }
         try record(Event(kind: "post", id: id, title: title, body: body))
     }
-    private func record(_ event: Event) throws {
-        var events: [Event] = []
+    private func recordedEvents() throws -> [Event] {
         if FileManager.default.fileExists(atPath: file.path) {
             let bytes = try Data(contentsOf: file)
             guard bytes.count < 64 * 1_024 else { throw CocoaError(.coderInvalidValue) }
-            events = try JSONDecoder().decode([Event].self, from: bytes)
+            return try JSONDecoder().decode([Event].self, from: bytes)
         }
+        return []
+    }
+    private func record(_ event: Event) throws {
+        var events = try recordedEvents()
         guard events.count < 64 else { throw CocoaError(.coderInvalidValue) }
         events.append(event)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -162,6 +191,11 @@ private final class AcceptanceSearchAlertDelayedService: CareerDiscoveryServing 
 }
 #endif
 
+struct SearchAlertPendingSummary: Codable, Equatable {
+    let count: Int
+    let checkedAt: Date
+}
+
 struct SearchAlertWatch: Codable, Equatable {
     var schemaVersion = 1
     var id: UUID
@@ -171,6 +205,7 @@ struct SearchAlertWatch: Codable, Equatable {
     var history: DiscoverySearchHistory
     var lastCheckedAt: Date
     var nextEligibleAt: Date
+    var pendingSummary: SearchAlertPendingSummary? = nil
 
     var valid: Bool {
         guard schemaVersion == 1, scope.valid, query.validationError == nil,
@@ -182,6 +217,10 @@ struct SearchAlertWatch: Codable, Equatable {
               Set(search.boards.map(\.sourceId)) == Set(sources), search.boards.allSatisfy(\.ready),
               lastCheckedAt.timeIntervalSince1970.isFinite, nextEligibleAt.timeIntervalSince1970.isFinite,
               lastCheckedAt.timeIntervalSince1970 >= 0, nextEligibleAt >= lastCheckedAt else { return false }
+        if let pendingSummary {
+            guard pendingSummary.count > 0, pendingSummary.count <= DiscoveryPolicy.maximumStoredJobs,
+                  pendingSummary.checkedAt == lastCheckedAt else { return false }
+        }
         return true
     }
 }
@@ -386,7 +425,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     @discardableResult
     func checkIfDue() async -> Bool {
-        guard !busy, let saved = watch, activeScopeMatches(saved) else { return true }
+        guard !busy, var saved = watch, activeScopeMatches(saved) else { return true }
         busy = true
         let ticket = generation
         defer { busy = false }
@@ -399,6 +438,20 @@ final class CareerSearchAlerts: ObservableObject {
         }
         let stamp = now()
         guard stamp >= saved.nextEligibleAt else { scheduleBackgroundRefresh(); return true }
+        if let pending = saved.pendingSummary {
+            do {
+                guard try await postPendingSummary(saved, ticket: ticket), let current = watch,
+                      current.id == saved.id else { return false }
+                saved = current
+                newCount = pending.count
+                statusKey = nil
+            } catch {
+                guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+                delayPendingDelivery(saved, at: stamp)
+                return false
+            }
+            guard stamp >= saved.nextEligibleAt else { scheduleBackgroundRefresh(); return true }
+        }
         statusKey = "Checking watched search for new matches…"; newCount = nil
         do {
             let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
@@ -413,15 +466,23 @@ final class CareerSearchAlerts: ObservableObject {
             updated.history = comparison.history
             updated.lastCheckedAt = stamp
             updated.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.interval)
+            if !result.newIds.isEmpty {
+                updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
+            }
             guard updated.valid else { throw SearchAlertCheckFailure.incomplete }
-            // Commit seen IDs before scheduling; a retry must not alert on the same jobs again.
+            // Commit seen IDs and the retryable summary together before scheduling.
             try save(updated)
             watch = updated; storageProblem = false
             newCount = result.newIds.count
             statusKey = result.newIds.isEmpty ? "No new matches in the latest complete check." : nil
-            if !result.newIds.isEmpty {
-                do { try await postSummary(count: result.newIds.count, watch: updated, at: stamp, ticket: ticket) }
-                catch { statusKey = "New matches were found, but iPhone could not schedule the alert." }
+            if updated.pendingSummary != nil {
+                do {
+                    guard try await postPendingSummary(updated, ticket: ticket) else { return false }
+                } catch {
+                    guard ticket == generation, watch?.id == updated.id, activeScopeMatches(updated) else { return false }
+                    delayPendingDelivery(updated, at: stamp)
+                    return false
+                }
             }
             scheduleBackgroundRefresh()
             return true
@@ -437,6 +498,15 @@ final class CareerSearchAlerts: ObservableObject {
             scheduleBackgroundRefresh()
             return false
         }
+    }
+
+    private func delayPendingDelivery(_ saved: SearchAlertWatch, at stamp: Date) {
+        var retry = saved
+        retry.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.failedRetry)
+        do { try save(retry); watch = retry }
+        catch { storageProblem = true }
+        statusKey = "New matches were found, but iPhone could not schedule the alert."
+        scheduleBackgroundRefresh()
     }
 
     func scheduleBackgroundRefresh() {
@@ -494,24 +564,36 @@ final class CareerSearchAlerts: ObservableObject {
         return SearchAlertSnapshot(page: page, jobs: jobs, sources: sources)
     }
 
-    private func postSummary(count: Int, watch: SearchAlertWatch, at time: Date, ticket: Int) async throws {
+    private func postPendingSummary(_ saved: SearchAlertWatch, ticket: Int) async throws -> Bool {
+        guard let summary = saved.pendingSummary else { return true }
+        let identifier = SearchAlertSchedule.notificationPrefix + saved.id.uuidString + "."
+            + String(format: "%013lld", Int64(summary.checkedAt.timeIntervalSince1970 * 1_000))
         let pending = await delivery.pendingIDs()
             .filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }.sorted()
-        guard ticket == generation, self.watch?.id == watch.id, activeScopeMatches(watch) else { return }
-        if pending.count >= SearchAlertSchedule.maximumPending {
-            delivery.removePending(Array(pending.prefix(pending.count - SearchAlertSchedule.maximumPending + 1)))
+        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+        let delivered = await delivery.deliveredIDs()
+        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+        if !pending.contains(identifier) && !delivered.contains(identifier) {
+            if pending.count >= SearchAlertSchedule.maximumPending {
+                delivery.removePending(Array(pending.prefix(pending.count - SearchAlertSchedule.maximumPending + 1)))
+            }
+            let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
+            let copy = NativeCopy(locale: locale)
+            let body = summary.count == 1 ? copy("One new role matches your watched search. Open Search to review.")
+                : copy.format("{0} new roles match your watched search. Open Search to review.", [String(summary.count)])
+            try await delivery.post(id: identifier, title: copy("New matching jobs"), body: body)
+            if ticket != generation || watch?.id != saved.id || !activeScopeMatches(saved) {
+                delivery.removePending([identifier])
+                delivery.removeDelivered([identifier])
+                return false
+            }
         }
-        let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
-        let copy = NativeCopy(locale: locale)
-        let identifier = SearchAlertSchedule.notificationPrefix + watch.id.uuidString + "."
-            + String(format: "%013lld", Int64(time.timeIntervalSince1970 * 1_000))
-        let body = count == 1 ? copy("One new role matches your watched search. Open Search to review.")
-            : copy.format("{0} new roles match your watched search. Open Search to review.", [String(count)])
-        try await delivery.post(id: identifier, title: copy("New matching jobs"), body: body)
-        if ticket != generation || self.watch?.id != watch.id || !activeScopeMatches(watch) {
-            delivery.removePending([identifier])
-            delivery.removeDelivered([identifier])
-        }
+        var cleared = saved
+        cleared.pendingSummary = nil
+        cleared.nextEligibleAt = max(cleared.nextEligibleAt, cleared.lastCheckedAt.addingTimeInterval(SearchAlertSchedule.interval))
+        try save(cleared)
+        watch = cleared
+        return true
     }
 
     private func clearOwnNotifications() async {
