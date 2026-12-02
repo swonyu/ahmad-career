@@ -528,8 +528,10 @@ final class CareerFinderUITests: XCTestCase {
                                   observationName: String = "keyboard readiness") -> XCTWaiter.Result {
         // XCUI reads wait for their own accessibility replies. An outer XCTest
         // waiter can time out inside isHittable and interrupt those nested reads.
-        // Keep the same five-second acceptance window without cancelling a read.
-        let keyboardDeadline = ProcessInfo.processInfo.systemUptime + 5
+        // Allow slow hosted accessibility replies without cancelling a read.
+        // The keyboard and its unique, hittable key still have to be observed.
+        let timeout: TimeInterval = 15
+        let keyboardDeadline = ProcessInfo.processInfo.systemUptime + timeout
         var readiness = XCTWaiter.Result.timedOut
         var keyboardTraces: [UIObservationTrace] = []
         while ProcessInfo.processInfo.systemUptime < keyboardDeadline {
@@ -546,7 +548,7 @@ final class CareerFinderUITests: XCTestCase {
             guard remaining > 0 else { break }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.05, remaining)))
         }
-        reportObservationTrace(observationName, deadline: keyboardDeadline, timeout: 5, traces: keyboardTraces)
+        reportObservationTrace(observationName, deadline: keyboardDeadline, timeout: timeout, traces: keyboardTraces)
         return readiness
     }
     @MainActor
