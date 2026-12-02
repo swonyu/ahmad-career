@@ -58,9 +58,9 @@ data class LinkedInProfileSuggestion(
         const val PAIRED_NOTICE = "Phone paired. Review your saved phone draft in Profile to copy it deliberately."
         const val RETAINED_DRAFT_NOTICE = "Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery."
 
-        /** A dirty draft from another connected workspace stays in that workspace file. */
+        /** A dirty draft from another phone workspace stays in its own file. */
         fun pairingNotice(previous: CareerUiState, nextScope: String): String =
-            if (previous.connection != null && previous.profileDirty && previous.privateScope != nextScope) RETAINED_DRAFT_NOTICE
+            if (previous.profileDirty && previous.privateScope != nextScope) RETAINED_DRAFT_NOTICE
             else PAIRED_NOTICE
 
         fun offered(origin: String?, workspaceId: String?, boundWorkspaceId: String?, suggestion: LinkedInProfileSuggestion?): LinkedInProfileSuggestion? {
@@ -135,3 +135,9 @@ data class LinkedInProfileSuggestion(
 
 fun CareerUiState.offeredLinkedInSuggestion(): LinkedInProfileSuggestion? = if (requiresPairing) null else LinkedInProfileSuggestion.offered(
     connection?.origin, connection?.workspaceId, linkedInSuggestionWorkspaceId, linkedInSuggestion)
+
+/** The review may outlive its screen. Equal offers in two accounts do not share consent. */
+fun CareerUiState.reviewedLinkedInSuggestion(expectedScope: String, reviewed: LinkedInProfileSuggestion,
+    selected: Set<LinkedInProfileSuggestion.Field>): LinkedInProfileSuggestion? =
+    if (privateScope != expectedScope || requiresPairing) null else LinkedInProfileSuggestion.consent(
+        connection?.origin, connection?.workspaceId, linkedInSuggestionWorkspaceId, linkedInSuggestion, reviewed, selected)

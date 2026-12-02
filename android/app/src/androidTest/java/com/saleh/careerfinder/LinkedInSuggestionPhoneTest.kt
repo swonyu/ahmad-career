@@ -37,7 +37,8 @@ class LinkedInSuggestionPhoneTest {
             activity.setContent {
                 CareerLanguage { CareerTheme {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        LinkedInSuggestionPanel(state.value) { _, selected, reviewed ->
+                        LinkedInSuggestionPanel(state.value) { _, selected, reviewed, scope ->
+                            assertEquals(state.value.privateScope, scope)
                             applied = selected; reviewedDraft = reviewed; true
                         }
                     }

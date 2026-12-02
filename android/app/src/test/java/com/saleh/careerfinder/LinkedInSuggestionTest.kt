@@ -124,6 +124,22 @@ class LinkedInSuggestionTest {
         assertTrue(suggestion.selectedFieldsUnchanged(emptySet(), reviewed, reviewed.copy(firstName = "Own name")))
     }
 
+    @Test fun identicalOffersInDifferentAccountsCannotReuseTheFirstReview() {
+        val accountA = Connection(hosted, workspace, "a".repeat(64), "2099-01-01T00:00:00.000Z")
+        val accountB = Connection(hosted, "00000000-0000-4000-8000-0000000000bb", "b".repeat(64), "2099-01-01T00:00:00.000Z")
+        val sameDraft = ProfileDraft(firstName = "", lastName = "", email = "")
+        val stateA = CareerUiState(connection = accountA, profile = sameDraft,
+            linkedInSuggestion = suggestion, linkedInSuggestionWorkspaceId = accountA.workspaceId)
+        val stateB = CareerUiState(connection = accountB, profile = sameDraft,
+            linkedInSuggestion = suggestion, linkedInSuggestionWorkspaceId = accountB.workspaceId)
+        val selected = setOf(LinkedInProfileSuggestion.Field.GivenName)
+        assertEquals(suggestion, stateA.reviewedLinkedInSuggestion(stateA.privateScope, suggestion, selected))
+        assertEquals(suggestion, stateB.offeredLinkedInSuggestion())
+        assertEquals(sameDraft, stateB.profile)
+        assertNull(stateB.reviewedLinkedInSuggestion(stateA.privateScope, suggestion, selected))
+        assertEquals(suggestion, stateB.reviewedLinkedInSuggestion(stateB.privateScope, suggestion, selected))
+    }
+
     @Test fun filledDraftsAreNotPreselectedAndTheOfferIsAbsentFromLocalStorage() {
         val filled = ProfileDraft(firstName = "Ada", lastName = "Lovelace", email = "ada@example.com")
         assertTrue(suggestion.defaultFields(filled).isEmpty())
@@ -196,7 +212,7 @@ class LinkedInSuggestionTest {
         assertEquals("Unsubmitted", WorkspaceStorage.decode(encodedA, accountA).profile.firstName)
         assertEquals(LinkedInProfileSuggestion.RETAINED_DRAFT_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA, stateB.privateScope))
         assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA.copy(profileDirty = false), stateB.privateScope))
-        assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA.copy(connection = null), stateB.privateScope))
+        assertEquals(LinkedInProfileSuggestion.RETAINED_DRAFT_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA.copy(connection = null), stateB.privateScope))
         assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA, stateA.privateScope))
     }
 

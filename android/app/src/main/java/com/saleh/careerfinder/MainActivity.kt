@@ -1016,13 +1016,14 @@ internal fun GettingStartedPanel(state: CareerUiState, profile: () -> Unit, conn
 
 @Composable
 internal fun LinkedInSuggestionPanel(state: CareerUiState,
-    onApply: (LinkedInProfileSuggestion, Set<LinkedInProfileSuggestion.Field>, ProfileDraft) -> Boolean) {
+    onApply: (LinkedInProfileSuggestion, Set<LinkedInProfileSuggestion.Field>, ProfileDraft, String) -> Boolean) {
     val l10n = rememberCareerStrings()
     val suggestion = state.offeredLinkedInSuggestion() ?: return
     val workspaceId = state.connection?.workspaceId
     var reviewing by remember(workspaceId, suggestion) { mutableStateOf(false) }
     var selected by remember(workspaceId, suggestion) { mutableStateOf(emptySet<LinkedInProfileSuggestion.Field>()) }
     var reviewedDraft by remember(workspaceId, suggestion) { mutableStateOf<ProfileDraft?>(null) }
+    var reviewedScope by remember(workspaceId, suggestion) { mutableStateOf<String?>(null) }
     val blocked = state.busy || state.profileConflict != null || state.storageBlocked
     Panel(Modifier.testTag("profile.linkedinSuggestion")) {
         Text(l10n("Fill from LinkedIn"), style = MaterialTheme.typography.titleMedium)
@@ -1031,6 +1032,7 @@ internal fun LinkedInSuggestionPanel(state: CareerUiState,
         TextButton(onClick = {
             selected = suggestion.defaultFields(state.profile)
             reviewedDraft = state.profile
+            reviewedScope = state.privateScope
             reviewing = true
         }, enabled = !blocked, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile.linkedinSuggestion.review")) {
             Text(l10n("Review LinkedIn suggestions"))
@@ -1058,7 +1060,8 @@ internal fun LinkedInSuggestionPanel(state: CareerUiState,
                 style = MaterialTheme.typography.bodySmall)
             if (draftChanged) Text(l10n("Your profile draft changed. Review the LinkedIn fields again."), style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
-                if (baseline != null && onApply(suggestion, selected, baseline)) reviewing = false
+                val scope = reviewedScope
+                if (baseline != null && scope != null && onApply(suggestion, selected, baseline, scope)) reviewing = false
             },
                 enabled = !blocked && selected.isNotEmpty() && !draftChanged,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("profile.linkedinSuggestion.apply")) {
