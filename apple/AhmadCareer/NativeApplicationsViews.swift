@@ -1708,7 +1708,7 @@ struct NativeApplicationReview: View {
                         if eligible(item) {
                             Label(l10n("Ready for your approval"), systemImage: "checkmark.circle").foregroundStyle(ApplyDesign.accent)
                         } else {
-                            Label(l10n.message(item["reason"]?.string ?? "Complete this application on the employer's website."), systemImage: "exclamationmark.circle")
+                            Label(OfficialReceiptCopy.display(item["reason"]?.string ?? "Complete this application on the employer's website.", arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) }), systemImage: "exclamationmark.circle")
                                 .font(.subheadline).foregroundStyle(.orange)
                             if let raw = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
                                 Link(destination: url) {
@@ -1972,7 +1972,7 @@ private struct NativeApplicationReceipt: View {
                 Button(l10n("Stop")) { onStop(planID, attemptID) }.frame(minHeight: 44)
             }
             if let message = attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string, !message.isEmpty {
-                Text(l10n(message)).font(.caption).foregroundStyle(.secondary)
+                Text(OfficialReceiptCopy.display(message, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })).font(.caption).foregroundStyle(.secondary)
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)

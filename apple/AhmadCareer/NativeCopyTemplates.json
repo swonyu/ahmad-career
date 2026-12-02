@@ -267,6 +267,14 @@
     "arguments": 1
   },
   {
+    "key": "This employer requires: {0}. Review those fields before submitting.",
+    "parts": [
+      "This employer requires: ",
+      ". Review those fields before submitting."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
     "parts": [
       "This search needs ",

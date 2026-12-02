@@ -98,6 +98,7 @@
     <string name="c_cf9cefb16ffb" formatted="false">"أضف اسمك"</string>
     <string name="c_65749c2c9ede" formatted="false">"أضف ملفك الشخصي"</string>
     <string name="c_00fcfc375119" formatted="false">"تفاصيل إضافية"</string>
+    <string name="c_a42f24143514" formatted="false">"معلومات إضافية"</string>
     <string name="c_c1fb60d86eca" formatted="false">"استُعيدت الإضافات محليًا. لم يُرسَل شيء."</string>
     <string name="c_fa9891726fe6" formatted="false">"متقدم · استخدام خدمة أخرى"</string>
     <string name="c_8cfdbe12d3b8" formatted="false">"إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه."</string>
@@ -112,6 +113,7 @@
     <string name="c_4a888abfb62c" formatted="false">"سبقت مراجعتها · {0}"</string>
     <string name="c_471bd6c7ef77" formatted="false">"ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا."</string>
     <string name="c_26a65fa8cb52" formatted="false">"ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا."</string>
+    <string name="c_077d176eeec2" formatted="false">"لم يُسجَّل لإرسال سابق نتيجة ثابتة. تحقّق من نتيجته قبل التقديم مجددًا."</string>
     <string name="c_84d35df46ec4" formatted="false">"استخدم عنوان سابق مكافئ للخدمة اسم تخزين منفصلًا. راجع بياناته وادمجها؛ تبقى النسخة الأصلية محفوظة."</string>
     <string name="c_7b4313c44869" formatted="false">"تعذّرت إزالة ملف محلي سابق. حاول مجددًا."</string>
     <string name="c_3e30fa9cf6ac" formatted="false">"تمت الموافقة على مراجعة سابقة في مكان آخر. راجع نتيجتها الأصلية قبل بدء مجموعة جديدة من الطلبات."</string>
@@ -217,6 +219,7 @@
     <string name="c_6a2a48b9350b" formatted="false">"قبل مراجعة طلبك"</string>
     <string name="c_e9ae78f0a515" formatted="false">"ملف شخصي فردي فارغ"</string>
     <string name="c_50327f25fd5b" formatted="false">"اتركه فارغًا لعدم تحديد حد أدنى"</string>
+    <string name="c_18f2a0947f9d" formatted="false">"محظور"</string>
     <string name="c_62a9dba4ddff" formatted="false">"تصفح صفحات وظائف عامة لجهات العمل دون حساب، أو احفظ رابط وظيفة عامًا من أي بلد أو مهنة."</string>
     <string name="c_d9ddb46fcac2" formatted="false">"CAREER FINDER — ملاحظات التقديم\nالتاريخ المرجعي للبحث السابق (للسجلات المحتفظ بها فقط): {0}\n\n"</string>
     <string name="c_0f5fed1791e0" formatted="false">"السيرة الذاتية"</string>
@@ -539,6 +542,7 @@
     <string name="c_1f8a97be38fb" formatted="false">"صفحات وظائف جهات العمل · تم اختيار {0}"</string>
     <string name="c_9e9c3de4a588" formatted="false">"تاريخ التحقق من جهة العمل"</string>
     <string name="c_8b4d13805845" formatted="false">"نطاق جهات العمل وحداثة النتائج"</string>
+    <string name="c_a5f47a07f036" formatted="false">"الموافقة على معالجة جهة العمل للبيانات"</string>
     <string name="c_13b7f11559c2" formatted="false">"رابط الوظيفة لدى جهة العمل"</string>
     <string name="c_504d15ae1d0b" formatted="false">"روابط جهات التوظيف"</string>
     <string name="c_0ae10b56bf3a" formatted="false">"تعذر الطلب إلى جهة العمل (HTTP {0})."</string>
@@ -625,6 +629,7 @@
     <string name="c_5b838eacee97" formatted="false">"وفّر مساحة إضافية على الهاتف قبل تصدير ملف الاسترداد التاريخي الكامل."</string>
     <string name="c_7a602673817a" formatted="false">"من إعلان جهة العمل"</string>
     <string name="c_29d63f65adca" formatted="false">"من {0} · {1}"</string>
+    <string name="c_22b1f0b71453" formatted="false">"الإذن بالتواصل مستقبلًا"</string>
     <string name="c_9c5a56630255" formatted="false">"فرص مستقبلية"</string>
     <string name="c_5c75b0d307df" formatted="false">"الفرص المستقبلية: "</string>
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
@@ -1040,6 +1045,7 @@
     <string name="c_d69efe8b7ee4" formatted="false">"التخزين الخاص غير متاح؛ والملفات الأصلية محفوظة."</string>
     <string name="c_a7534aee9381" formatted="false">"مدير المشتريات"</string>
     <string name="c_f711e3cb713f" formatted="false">"العنوان المهني (اختياري)"</string>
+    <string name="c_0e902739ef1a" formatted="false">"الروابط المهنية"</string>
     <string name="c_488d091fa9db" formatted="false">"السجل المهني"</string>
     <string name="c_d696a35bdd18" formatted="false">"الملف الشخصي"</string>
     <string name="c_555ed88a4625" formatted="false">"الملف الشخصي والسيرة الذاتية"</string>
@@ -1458,6 +1464,7 @@
     <string name="c_84833b727bd3" formatted="false">"إيقاف المراقبة"</string>
     <string name="c_326dbf3e6756" formatted="false">"أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك."</string>
     <string name="c_1a4f630ac1b6" formatted="false">"متوقف"</string>
+    <string name="c_31d99cdedadd" formatted="false">"توقف قبل إرسال طلب التقديم هذا."</string>
     <string name="c_dd31815d797a" formatted="false">"يمنع إيقاف هذا البحث تجهيز دفعات جديدة. وقد تكتمل الطلبات التي وافقت عليها سابقًا."</string>
     <string name="c_24bd3ce20295" formatted="false">"مشكلة في التخزين. {0}"</string>
     <string name="c_e3c8d8691c70" formatted="false">"تخزين هذا الطلب ومعالجته"</string>
@@ -1533,11 +1540,13 @@
     <string name="c_9f46322500c2" formatted="false">"تعذرت قراءة استجابة البحث. احتُفظ بالنتائج السابقة."</string>
     <string name="c_94f2dda7d450" formatted="false">"خدمة البحث غير متاحة. لا تزال فرصك المحفوظة على هذا الهاتف."</string>
     <string name="c_9769543d0cec" formatted="false">"أعادت خدمة البحث استجابة غير قابلة للقراءة. حاول لاحقًا."</string>
+    <string name="c_47adecbf48ef" formatted="false">"انتهت مهلة الإرسال دون نتيجة ثابتة من المزوّد. لم تحدث إعادة إرسال تلقائية."</string>
     <string name="c_d5d06613a2ed" formatted="false">"تم حفظ الملف الشخصي السابق. تعديلاتك الأحدث ما تزال مسودة."</string>
     <string name="c_53f2b0c42de9" formatted="false">"مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل."</string>
     <string name="c_5a8f0838e3b8" formatted="false">"تعذرت قراءة ملف البحث السابق، وقد احتُفظ به ولم تستبدله النسخة الاحتياطية."</string>
     <string name="c_8ffacb178f65" formatted="false">"دليل جهات العمل غير مكتمل. لم تتغير اللوحات المحفوظة."</string>
     <string name="c_291efa1bcc2f" formatted="false">"لم تعد جهة العمل تعرض هذه الوظيفة. لم يُرسل أي طلب تقديم."</string>
+    <string name="c_90df3502130c" formatted="false">"انتهت صلاحية متطلبات جهة العمل قبل الإرسال. لم يُرسل شيء."</string>
     <string name="c_3df87cde8712" formatted="false">"لم تتضمن استجابة جهة العمل إعلانات سعودية صالحة. النتائج السابقة محفوظة."</string>
     <string name="c_c723c73426e5" formatted="false">"أعادت جهة العمل استجابة غير قابلة للقراءة."</string>
     <string name="c_8ace4c2a07d7" formatted="false">"الأساسيات"</string>
@@ -1574,7 +1583,10 @@
     <string name="c_f2dc08d4df4e" formatted="false">"مُسح الملف الشخصي والسجلات، لكن تعذر مسح ملف البحث: {0}"</string>
     <string name="c_b632e2bc3ca8" formatted="false">"قَبِل مزوّد الخدمة طلب التقديم هذا. إيصال الإرسال: "</string>
     <string name="c_4d46285b9294" formatted="false">"قَبِل مزوّد الخدمة طلب التقديم هذا. إيصال الإرسال: {0}"</string>
+    <string name="c_e5be71786d92" formatted="false">"رفض المزوّد الطلب السابق بسبب الحد الأقصى للمعدل. أُوقفت إعادة المحاولة التي كانت في الانتظار، وما زالت فترة الانتظار سارية."</string>
     <string name="c_305a7ac77e3d" formatted="false">"طلب مزوّد الخدمة الانتظار. لا يمكن متابعة مراجعة جديدة إلا عندما تسمح مهلة انتظار الخدمة بذلك."</string>
+    <string name="c_d49d79338879" formatted="false">"تعذّر تسجيل نتيجة المزوّد بشكل ثابت. تحقّق من نتيجة هذه المحاولة قبل التقديم مجددًا."</string>
+    <string name="c_3ed849224019" formatted="false">"أُوقفت إعادة المحاولة التي كانت في الانتظار. ما زالت مدة انتظار المزوّد غير معروفة؛ تحقّق من النتيجة مع جهة العمل قبل أي محاولة جديدة."</string>
     <string name="c_215ce4a573b7" formatted="false">"تعذّر التحقق من إصدار استجابة القراءة."</string>
     <string name="c_3049f2d496d5" formatted="false">"تعذّرت قراءة السجل أو حفظه. البيانات الأصلية ومسودة جلستك محفوظتان."</string>
     <string name="c_fea4c71baaea" formatted="false">"سيصبح السجل تابعًا لمساحة العمل المتصلة حاليًا على هذا الهاتف. تبقى الملاحظات والنسخ السابقة خاصة، ويُحتفظ بأي نسخة أخرى للمقارنة. لا يعيد هذا رابطًا محفوظًا أُزيل، ولا يرفع الملاحظات، ولا يتواصل مع جهة عمل."</string>
@@ -1585,6 +1597,7 @@
     <string name="c_c96707a1ba96" formatted="false">"تجاوز تنزيل الاسترداد حجمه المحدد."</string>
     <string name="c_b86812435c6e" formatted="false">"لا يمكن فهرسة ملف الاسترداد بأمان على هذا الهاتف."</string>
     <string name="c_31185258a245" formatted="false">"نسخة الاسترداد غير متاحة أو انتهت صلاحيتها. حدّث السجلات وافتح تصدير الاسترداد مجددًا."</string>
+    <string name="c_f7905d5029ff" formatted="false">"انتهت فترة الانتظار بعد رفض الطلب، وأُلغيت مراجعة لم تعد صالحة. لم تحدث إعادة إرسال تلقائية."</string>
     <string name="c_ecbfe9aad8f4" formatted="false">"تعذّر إكمال الطلب. تبقى سجلاتك المحفوظة متاحة. إذا كان الأمر يتعلق بالتقديم، فحدّث إيصالات الإرسال قبل إعادة المحاولة."</string>
     <string name="c_0774fbf223fe" formatted="false">"حزمة المعلومات البحثية مفقودة أو غير قابلة للقراءة."</string>
     <string name="c_d3b9a1187c15" formatted="false">"تخص الاستجابة حسابًا آخر."</string>
@@ -1737,6 +1750,7 @@
     <string name="c_c455126216ae" formatted="false">"لا تحتوي هذه النسخة السابقة على سجل استرداد أصلي. اختر مراجعة نسخة الاسترداد السابقة لاستعادة بياناتها المحفوظة."</string>
     <string name="c_a1adeacd20ed" formatted="false">"تغيرت هذه المراجعة السابقة. أعدّ الخيارات المحدّثة بدلًا منها."</string>
     <string name="c_ddfbada7d63f" formatted="false">"لم تعد مساحة العمل السابقة هذه متاحة."</string>
+    <string name="c_9f0a881eb9ab" formatted="false">"تطلب جهة العمل: {0}. راجع هذه الحقول قبل الإرسال."</string>
     <string name="c_eebe65eac6d5" formatted="false">"تتجاوز كل النتائج المؤهلة سعة مساحة العمل. ضيّق البحث ثم تحقّق منها مجددًا."</string>
     <string name="c_2e06707686bd" formatted="false">"هذا التصدير كبير جدًا. صدّر دون بيانات ملفات PDF، ثم احفظ ملف PDF منفصلًا."</string>
     <string name="c_fa8f81d806d9" formatted="false">"يحتوي هذا الملف على نصوص قديمة تحتاج إلى إصلاح، لكن سجلاتها الأصلية مفقودة. احتفظ بأرشيف الاسترداد الكامل أو أصلح التفاصيل المتأثرة قبل الاستيراد."</string>

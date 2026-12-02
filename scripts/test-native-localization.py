@@ -48,4 +48,24 @@ class NativeResourceContract(unittest.TestCase):
             self.assertEqual(len(t['parts']),t['arguments']+1)
             self.assertTrue(all(t['parts'][1:-1]))
 
+    def test_official_receipt_copy_matches_hosted_arabic(self):
+        native=json.loads((g.ROOT/'localization/native-copy.json').read_text())['strings']
+        hosted=json.loads((g.ROOT/'hosted/app/i18n/messages.ar.json').read_text())
+        keys=[
+            'Name','Email','CV','Phone','Professional links','Additional information',
+            'Employer data-processing consent','Future contact permission',
+            'This employer requires: {0}. Review those fields before submitting.',
+            'The employer requirements expired before dispatch. Nothing was sent.',
+            'The dispatch lease expired without a durable provider result. No automatic resend occurred.',
+            'An earlier dispatch did not record a durable result. Reconcile it before applying again.',
+            'The provider result could not be recorded durably. Reconcile this attempt before applying again.',
+            'The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt.',
+            'The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies.',
+            'Stopped before this application was sent.',
+            'The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred.',
+        ]
+        for key in keys:self.assertEqual(native[key],hosted[key],key)
+        self.assertNotIn('consentStore',native)
+        self.assertNotIn('consentMarketing',native)
+
 if __name__=='__main__':unittest.main()
