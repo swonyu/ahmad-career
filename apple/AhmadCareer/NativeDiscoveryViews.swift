@@ -658,9 +658,11 @@ private struct NativeCurrentSearchApply: View {
     }
     private var preflightTargets: [DiscoveryJob] { frozenTargets.isEmpty ? candidates : pending }
     private var preflightNewJobs: Int { preflightTargets.filter(needsHostedSave).count }
+    private var newPhoneJobs: Int { preflightTargets.filter { savedJob($0) == nil }.count }
     private var capacityReady: Bool {
         guard applications.hasFreshWorkspace, let usage = applications.currentSearchWorkspaceUsage else { return false }
-        return usage.fits(newJobs: preflightNewJobs, candidates: preflightTargets.count)
+        return newPhoneJobs <= applications.remainingPhoneJobSlots
+            && usage.fits(newJobs: preflightNewJobs, candidates: preflightTargets.count)
     }
     private var effectiveSupportedCount: Int {
         guard applications.submissionAvailable,
@@ -791,6 +793,12 @@ private struct NativeCurrentSearchApply: View {
                                      String(usage.remainingServiceAttempts)]))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.capacityRefused")
+                                if newPhoneJobs > applications.remainingPhoneJobSlots {
+                                    Text(l10n.format("New links needed on this iPhone: {0}. Available spaces: {1}.",
+                                        [String(newPhoneJobs), String(applications.remainingPhoneJobSlots)]))
+                                        .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("discovery.currentSearchApply.phoneCapacity")
+                                }
                                 Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
                                     .disabled(applications.busy)
                             }

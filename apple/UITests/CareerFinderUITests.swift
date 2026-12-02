@@ -1522,7 +1522,8 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testCurrentSearchAutoApplyBlocksUnknownAndInsufficientCapacityBeforeDispatch() {
         for (mode, identifier) in [("missing", "discovery.currentSearchApply.capacityUnknown"),
-                                   ("insufficient", "discovery.currentSearchApply.capacityRefused")] {
+                                   ("insufficient", "discovery.currentSearchApply.capacityRefused"),
+                                   ("phone-capacity", "discovery.currentSearchApply.phoneCapacity")] {
             let app = openSyntheticCurrentSearchApply(mode)
             let warning = app.staticTexts[identifier]
             reveal(warning, in: app)

@@ -293,6 +293,15 @@
     "arguments": 1
   },
   {
+    "key": "New links needed on this iPhone: {0}. Available spaces: {1}.",
+    "parts": [
+      "New links needed on this iPhone: ",
+      ". Available spaces: ",
+      "."
+    ],
+    "arguments": 2
+  },
+  {
     "key": "{0} Review and submit personally on the employer website.",
     "parts": [
       "",

@@ -426,6 +426,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             var state = PhoneApplicationState()
             state.connect(address: origin.absoluteString, workspace: workspaceID, account: "offline-current-search",
                           server: try ApplicationServerProfile(profile))
+            if mode == "phone-capacity" {
+                state.jobs = (1...199).map { index in
+                    ["id": .string("local-\(index)"), "url": .string("https://example.org/jobs/\(index)"),
+                     "title": .string("Saved role"), "company": .string("Fixture"), "localOnly": .bool(true)]
+                }
+            }
             try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting)
         }
         return NativeApplicationsStore(folder: folder, credentials: AcceptanceCredentials(connected: true),

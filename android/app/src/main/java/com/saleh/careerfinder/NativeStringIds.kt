@@ -852,6 +852,7 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
     "Needs verification" to R.string.c_3dddf7d417a7,
     "New employer listing. Review full requirements before applying." to R.string.c_3dd7e482ff01,
     "New job alerts" to R.string.c_8a9e4a256770,
+    "New links needed on this iPhone: {0}. Available spaces: {1}." to R.string.c_047832f7864d,
     "New matches were found, but iPhone could not schedule the alert." to R.string.c_f5b9e08b7900,
     "New matching jobs" to R.string.c_be383109c9a1,
     "New only" to R.string.c_096ced4bd35d,
@@ -935,10 +936,10 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
     "Only this frozen search is included. New alerts and later searches are excluded." to R.string.c_e008bacf674d,
     "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." to R.string.c_104913f7fa5c,
     "Open LinkedIn profile" to R.string.c_20ada6493009,
-    "Open a role and update its status after you complete a step." to R.string.c_0ce26f6691e3,
 )
 
 private fun nativeCopyIds6(): Map<String, Int> = mapOf(
+    "Open a role and update its status after you complete a step." to R.string.c_0ce26f6691e3,
     "Open an opportunity and add a follow-up date to Your record." to R.string.c_616b10d89509,
     "Open application workspace" to R.string.c_45b1342a244b,
     "Open employer board for " to R.string.c_602b09a6495b,
@@ -1088,10 +1089,10 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "Provider cooldown: " to R.string.c_fdd7d901f853,
     "Provider cooldown: {0}" to R.string.c_22120c6d2866,
     "Public HTTPS job link" to R.string.c_505ad88d8e57,
-    "Public Lever or Greenhouse board link" to R.string.c_92b7853caea7,
 )
 
 private fun nativeCopyIds7(): Map<String, Int> = mapOf(
+    "Public Lever or Greenhouse board link" to R.string.c_92b7853caea7,
     "Public employer board URL" to R.string.c_4aab9aedfb1b,
     "Published" to R.string.c_2ef42ec21d93,
     "Qualifications exceed 300 characters. Shorten this field before saving." to R.string.c_ba1f564e184e,
@@ -1241,10 +1242,10 @@ private fun nativeCopyIds7(): Map<String, Int> = mapOf(
     "Review earlier recovery copy" to R.string.c_e38f21d67be8,
     "Review my application notes" to R.string.c_ecd9ca9c3138,
     "Review notes" to R.string.c_2d75d34e5262,
-    "Review phone backup" to R.string.c_c110a4f55363,
 )
 
 private fun nativeCopyIds8(): Map<String, Int> = mapOf(
+    "Review phone backup" to R.string.c_c110a4f55363,
     "Review phone draft" to R.string.c_f5da3d3781c5,
     "Review preparation note" to R.string.c_07315c691866,
     "Review prepared. Nothing has been submitted." to R.string.c_65e7745fbf85,
@@ -1394,10 +1395,10 @@ private fun nativeCopyIds8(): Map<String, Int> = mapOf(
     "Select at least one synced opportunity." to R.string.c_3449dd46da72,
     "Select for Auto Apply review" to R.string.c_294d95d1eefc,
     "Select for application review" to R.string.c_2e678908ed05,
-    "Select opportunities to apply" to R.string.c_a6160f1270af,
 )
 
 private fun nativeCopyIds9(): Map<String, Int> = mapOf(
+    "Select opportunities to apply" to R.string.c_a6160f1270af,
     "Select opportunities to check" to R.string.c_ff2d93f8c587,
     "Select synced roles in Saved to review the details for each employer." to R.string.c_3ed03110b6f3,
     "Select the opportunities you want to review." to R.string.c_6616240ca67d,
@@ -1547,10 +1548,10 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "The backup contains repeated record version identifiers." to R.string.c_afbab06255f8,
     "The backup could not be opened. Choose it again from Files." to R.string.c_a2e32e430518,
     "The backup has résumé metadata only. Choose the actual PDF again if needed." to R.string.c_76c13c203e3f,
-    "The backup profile is outside supported limits. Existing phone data is unchanged." to R.string.c_eeb9878918a5,
 )
 
 private fun nativeCopyIds10(): Map<String, Int> = mapOf(
+    "The backup profile is outside supported limits. Existing phone data is unchanged." to R.string.c_eeb9878918a5,
     "The backup's CV does not match its recorded fingerprint. Existing phone data is unchanged." to R.string.c_337cf2438bfa,
     "The backup's common and Android record histories disagree." to R.string.c_9850ab782c5d,
     "The bounded native streaming transport is unavailable on this platform." to R.string.c_a425bac8aefd,
@@ -1700,10 +1701,10 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "The service returned an empty response. Check receipts before retrying." to R.string.c_343b40dc3540,
     "The service returned an incomplete profile. Your phone draft is preserved." to R.string.c_cefda7af1196,
     "The service returned an incomplete response. Refresh to check the result before trying again." to R.string.c_bc07d2024e6f,
-    "The service returned an incomplete workspace. Your current draft and application activity are preserved." to R.string.c_d26990f7aa53,
 )
 
 private fun nativeCopyIds11(): Map<String, Int> = mapOf(
+    "The service returned an incomplete workspace. Your current draft and application activity are preserved." to R.string.c_d26990f7aa53,
     "The service returned an invalid LinkedIn profile link. Your phone draft is preserved." to R.string.c_5d636bae3a51,
     "The service returned an invalid recovery snapshot. Your previous workspace is kept." to R.string.c_042146cd6a2a,
     "The service returned an older profile. Your current draft and review are preserved." to R.string.c_798f3096852f,
@@ -1853,10 +1854,10 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync." to R.string.c_dbcb4576347c,
     "This saved opportunity changed. Reopen its record." to R.string.c_cca5d4dede77,
     "This saved record changed. Your draft is preserved. Export it before reloading the saved version." to R.string.c_207b7bb8c81e,
-    "This saved record is no longer available." to R.string.c_4b1b3ad2f801,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
+    "This saved record is no longer available." to R.string.c_4b1b3ad2f801,
     "This saved search needs a newer app. Its file is preserved." to R.string.c_ff69d14867db,
     "This search action is unavailable." to R.string.c_e24b3b6b2426,
     "This search changed while checking all results. Search again before reviewing applications." to R.string.c_5dc1e35360e7,
@@ -2006,10 +2007,10 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "You can leave this screen. Receipts are saved by the service." to R.string.c_b24900e771b5,
     "You can search without an account. Add your own profile when you’re ready to prepare applications." to R.string.c_8a3896630080,
     "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying." to R.string.c_c09386038125,
-    "You marked a job in this review as already applied. Prepare a new review before continuing." to R.string.c_0de10b4fa43c,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
+    "You marked a job in this review as already applied. Prepare a new review before continuing." to R.string.c_0de10b4fa43c,
     "You marked this as applied" to R.string.c_90752ecb63d6,
     "You marked: " to R.string.c_68a465de84a9,
     "You marked: {0}" to R.string.c_5fb19eb9ee8c,

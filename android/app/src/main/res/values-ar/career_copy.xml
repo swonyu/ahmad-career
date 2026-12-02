@@ -817,6 +817,7 @@
     <string name="c_3dddf7d417a7" formatted="false">"تحتاج إلى تحقق"</string>
     <string name="c_3dd7e482ff01" formatted="false">"إعلان جديد من جهة عمل. راجع المتطلبات كاملة قبل التقديم."</string>
     <string name="c_8a9e4a256770" formatted="false">"تنبيهات الوظائف الجديدة"</string>
+    <string name="c_047832f7864d" formatted="false">"عدد الروابط الجديدة المطلوب حفظها على هذا الـ iPhone: {0}. المساحة المتاحة تكفي لحفظ {1}."</string>
     <string name="c_f5b9e08b7900" formatted="false">"عُثر على وظائف مطابقة جديدة، لكن iPhone لم يتمكن من جدولة التنبيه."</string>
     <string name="c_be383109c9a1" formatted="false">"وظائف مطابقة جديدة"</string>
     <string name="c_096ced4bd35d" formatted="false">"الجديد فقط"</string>

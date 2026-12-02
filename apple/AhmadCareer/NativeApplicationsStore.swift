@@ -48,6 +48,7 @@ private final class ApplicationKeychain: ApplicationTokenStore {
 final class NativeApplicationsStore: ObservableObject {
     typealias ClientFactory = (URL, String?) throws -> any MobileApplicationServing
     @Published private var state = PhoneApplicationState()
+    var remainingPhoneJobSlots: Int { max(0, 200 - state.jobs.count) }
     @Published private(set) var jobs: [[String: ApplicationValue]] = []
     @Published private(set) var attempts: [[String: ApplicationValue]] = []
     @Published private var hasFreshApplicationHistory = false
@@ -1151,7 +1152,7 @@ final class NativeApplicationsStore: ObservableObject {
                 }
             }
             // Service jobs in the merged list are not part of this phone's backup. Count the draft.
-            guard state.jobs.count < 200 else {
+            guard remainingPhoneJobSlots > 0 else {
                 throw MobileApplicationError(message: "The merged shortlist exceeds 200 links. Nothing was replaced.")
             }
             let localID = "local-" + UUID().uuidString

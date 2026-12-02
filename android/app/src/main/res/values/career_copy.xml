@@ -817,6 +817,7 @@
     <string name="c_3dddf7d417a7" formatted="false">"Needs verification"</string>
     <string name="c_3dd7e482ff01" formatted="false">"New employer listing. Review full requirements before applying."</string>
     <string name="c_8a9e4a256770" formatted="false">"New job alerts"</string>
+    <string name="c_047832f7864d" formatted="false">"New links needed on this iPhone: {0}. Available spaces: {1}."</string>
     <string name="c_f5b9e08b7900" formatted="false">"New matches were found, but iPhone could not schedule the alert."</string>
     <string name="c_be383109c9a1" formatted="false">"New matching jobs"</string>
     <string name="c_096ced4bd35d" formatted="false">"New only"</string>
