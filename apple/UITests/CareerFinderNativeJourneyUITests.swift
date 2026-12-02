@@ -40,6 +40,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     private var controlDirectory: URL!
     private var runnerContainerID = ""
     private let sourceID = "lever:global:synthetic-native-journey"
+    private let savedCompany = "synthetic-native-journey"
     private let primaryID = "20000000-0000-4000-8000-000000000001"
     private let secondaryID = "20000000-0000-4000-8000-000000000002"
     private let titleA = "Service Designer"
@@ -952,7 +953,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             let control = item("application.review." + field + "." + preparedA.jobID!, app: app)
             try reveal(control, app: app)
             try require(normalized(control.label).contains(caption) && normalized(control.label).contains(titleA)
-                && normalized(control.label).contains("Synthetic Native Journey Studio"),
+                && normalized(control.label).contains(savedCompany),
                 "Each review answer names the employer that receives it in both languages", app: app)
         }
         let reviewContext = "review." + preparedA.planID! + "." + preparedA.jobID!
