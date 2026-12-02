@@ -1165,10 +1165,12 @@ final class CareerFinderUITests: XCTestCase {
         app = launch(linkedInStatus: "disabled")
         profile = app.buttons["home.applicationProfile"]
         reveal(profile, in: app); profile.tap()
+        let checkAvailability = app.buttons["profile.linkedinSuggestion.checkAvailability"]
+        reveal(checkAvailability, in: app)
         XCTAssertFalse(app.buttons["profile.linkedinSuggestion.signIn"].exists,
                        "A disabled hosted provider cannot offer a sign-in action")
         XCTAssertFalse(app.buttons["profile.linkedinSuggestion.connect"].exists)
-        XCTAssertTrue(app.buttons["profile.linkedinSuggestion.checkAvailability"].exists)
+        XCTAssertTrue(checkAvailability.isHittable)
     }
 
     @MainActor
@@ -1779,6 +1781,21 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(b.label.contains("Original B title") && !b.label.contains("Previous result · check employer"),
                       "A different board with the same name remains fresh")
         app.terminate()
+    }
+
+    @MainActor
+    func testSearchButtonIsAboveTabsAtLargestTextOnArrival() {
+        for language in ["(en)", "(ar)"] {
+            let app = launch(largeText: true, languages: language)
+            tab(language == "(ar)" ? "البحث" : "Search", in: app)
+            let search = app.buttons["discovery.search"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            XCTAssertTrue(search.isHittable)
+            XCTAssertLessThanOrEqual(search.frame.maxY, app.tabBars.firstMatch.frame.minY)
+            search.tap()
+            reveal(element("discovery.summary", app: app), in: app)
+            app.terminate()
+        }
     }
 
     @MainActor
