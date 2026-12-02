@@ -334,6 +334,34 @@ enum ApplicationValue: Codable, Equatable {
     }
 }
 
+/// Optional authenticated usage is advisory for a complete-search preflight.
+/// Missing or malformed values disable bulk preparation without affecting the
+/// ordinary one-to-twenty-job review path.
+struct CurrentSearchWorkspaceUsage: Equatable {
+    let jobs: Int
+    let plans: Int
+    let attempts: Int
+    let remainingServiceAttempts: Int
+
+    init?(_ raw: ApplicationValue?) {
+        guard case .object(let fields)? = raw,
+              let jobs = fields["jobs"]?.integer, (0...200).contains(jobs),
+              let plans = fields["plans"]?.integer, (0...100).contains(plans),
+              let attempts = fields["attempts"]?.integer, (0...500).contains(attempts),
+              let remaining = fields["remainingServiceAttempts"]?.integer, (0...10_000).contains(remaining) else { return nil }
+        self.jobs = jobs; self.plans = plans; self.attempts = attempts; remainingServiceAttempts = remaining
+    }
+    var remainingJobs: Int { 200 - jobs }
+    var remainingPlans: Int { 100 - plans }
+    var remainingAttempts: Int { 500 - attempts }
+    func fits(newJobs: Int, candidates: Int) -> Bool {
+        guard newJobs >= 0, candidates > 0, newJobs <= candidates else { return false }
+        let reviews = (candidates + 19) / 20
+        return newJobs <= remainingJobs && reviews <= remainingPlans
+            && candidates <= remainingAttempts && candidates <= remainingServiceAttempts
+    }
+}
+
 /// Historical details come only from the attempt or review being displayed.
 /// In particular, there is no current-profile or document-hash lookup fallback.
 struct ApplicationCVDetails: Equatable {

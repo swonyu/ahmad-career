@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -15,9 +15,11 @@ final class CareerFinderUITests: XCTestCase {
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
+        if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        else if currentSearchApply != nil { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"] }
         app.launch()
         XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 10), "Acceptance must use an isolated offline workspace")
         return app
@@ -1430,6 +1432,105 @@ final class CareerFinderUITests: XCTestCase {
             reveal(engineer, in: app); XCTAssertTrue(engineer.exists && engineer.isHittable)
             XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
                            "An inactive provider cannot present a submit or prepare action")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func openSyntheticCurrentSearchApply(_ mode: String) -> XCUIApplication {
+        let app = launch(currentSearchApply: mode)
+        tab("Search", in: app)
+        let search = app.buttons["discovery.search"]
+        reveal(search, in: app); search.tap()
+        let entry = app.buttons["discovery.currentSearchApply"]
+        reveal(entry, in: app)
+        XCTAssertTrue(entry.waitForExistence(timeout: 10) && entry.isHittable)
+        entry.tap()
+        let count = app.staticTexts["discovery.currentSearchApply.manual"]
+        XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
+        XCTAssertTrue(app.staticTexts["Current search · 25 results"].exists,
+                      "The frozen search must include all 25 postings, not just the first 20")
+        return app
+    }
+
+    @MainActor
+    private func enableSyntheticApproval(_ control: XCUIElement, in app: XCUIApplication, swipes: Int = 10) {
+        reveal(control, in: app, swipes: swipes)
+        XCTAssertTrue(control.isHittable)
+        // A SwiftUI Toggle's accessibility frame includes its long label. Tap
+        // the visible switch itself, rather than the label's center point.
+        control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(control.value as? String, "1")
+    }
+
+    @MainActor
+    func testCurrentSearchAutoApplyReviewsAll25InTwoExplicitOfflineBatches() {
+        let app = openSyntheticCurrentSearchApply("full")
+        let consent = app.switches["discovery.currentSearchApply.consent"]
+        enableSyntheticApproval(consent, in: app)
+        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        for expected in [20, 5] {
+            reveal(prepare, in: app)
+            XCTAssertTrue(prepare.isEnabled && prepare.isHittable)
+            prepare.tap()
+            XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 20),
+                          "Each batch must create its own review")
+            let submit = app.buttons["application.review.submit"]
+            // The review uses a lazy List: its approval section has no AX node
+            // until the actual 20-item first batch has been scrolled into view.
+            for _ in 0..<60 where !submit.exists { app.swipeUp(velocity: .fast) }
+            reveal(submit, in: app, swipes: 20)
+            XCTAssertTrue(submit.exists, "The full review must have a reachable approval action")
+            XCTAssertTrue(submit.label.contains(String(expected)), "Only the current batch may be in this review")
+            XCTAssertFalse(submit.isEnabled, "A new exact-digest review requires explicit approval")
+            let approval = app.switches["application.review.approval"]
+            enableSyntheticApproval(approval, in: app, swipes: 30)
+            reveal(submit, in: app, swipes: 20)
+            XCTAssertTrue(submit.isEnabled && submit.isHittable)
+            submit.tap()
+            let remaining = app.staticTexts["discovery.currentSearchApply.remaining"]
+            XCTAssertTrue(remaining.waitForExistence(timeout: 20), "The review sheet must return to the frozen run")
+            XCTAssertTrue(remaining.label.contains(expected == 20 ? "5" : "0"))
+        }
+        let approved = app.staticTexts["discovery.currentSearchApply.approved"]
+        XCTAssertTrue(approved.exists && approved.label.contains("25"),
+                      "Both batches must account for all 25 approved test attempts")
+        XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
+                       "A completed frozen set cannot be submitted again")
+        XCTAssertFalse(app.buttons["discovery.currentSearchApply.employer.fixture-bulk-25"].exists,
+                       "Completed test attempts must not reappear as manual work")
+    }
+
+    @MainActor
+    func testCurrentSearchAutoApplyBlocksUnknownAndInsufficientCapacityBeforeDispatch() {
+        for (mode, identifier) in [("missing", "discovery.currentSearchApply.capacityUnknown"),
+                                   ("insufficient", "discovery.currentSearchApply.capacityRefused")] {
+            let app = openSyntheticCurrentSearchApply(mode)
+            let warning = app.staticTexts[identifier]
+            reveal(warning, in: app)
+            XCTAssertTrue(warning.exists, "The full-set capacity result must be visible")
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            enableSyntheticApproval(consent, in: app)
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            XCTAssertFalse(prepare.isEnabled, "Unknown or inadequate full-set capacity forbids the first save request")
+            XCTAssertFalse(app.buttons["application.review.submit"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testCurrentSearchAutoApplyStopsWhenProfileOrWorkspaceChangesDuringSaving() {
+        for mode in ["stale-profile", "stale-workspace"] {
+            let app = openSyntheticCurrentSearchApply(mode)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            enableSyntheticApproval(consent, in: app)
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app); XCTAssertTrue(prepare.isEnabled); prepare.tap()
+            let issue = app.staticTexts["discovery.currentSearchApply.issue"]
+            XCTAssertTrue(issue.waitForExistence(timeout: 20), "A changed scope or profile must halt before review")
+            XCTAssertFalse(app.buttons["application.review.submit"].exists,
+                           "No stale profile or workspace may produce an approval action")
             app.terminate()
         }
     }

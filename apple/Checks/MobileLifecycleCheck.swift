@@ -1589,6 +1589,32 @@ private final class LifecycleSuite {
             try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" }, "Capability checks perform workspace reads only")
             scenarios += 1
         }
+        // Bulk-only usage is an optional, fresh workspace projection. Old or
+        // malformed services remain usable for the ordinary reviewed 1–20 flow.
+        do {
+            let service = TestService(); let (store, _, _) = try fixture(initial(), service: service)
+            service.handle = { _ in self.workspace(3) }
+            let missing = await store.refresh()
+            try check(missing && store.currentSearchWorkspaceUsage == nil && store.submissionAvailable,
+                      "Missing bulk usage stays unknown without disabling an ordinary test-mode review")
+            service.handle = { _ in
+                var value = self.workspace(3)
+                value["workspaceUsage"] = .object(["jobs": .number(175), "plans": .number(98),
+                    "attempts": .number(475), "remainingServiceAttempts": .number(25)])
+                return value
+            }
+            let present = await store.refresh()
+            try check(present && store.currentSearchWorkspaceUsage?.fits(newJobs: 25, candidates: 25) == true,
+                      "A fresh authenticated usage view can authorize a complete two-plan batch run")
+            service.handle = { _ in
+                var value = self.workspace(3); value["workspaceUsage"] = .object(["jobs": .string("unknown")])
+                return value
+            }
+            let malformed = await store.refresh()
+            try check(malformed && store.currentSearchWorkspaceUsage == nil && store.submissionAvailable,
+                      "Malformed usage clears old bulk authority but preserves ordinary review availability")
+            scenarios += 1
+        }
         // A current ready plan is insufficient when live submission is false or unknown outside explicit test mode.
         let submissionCases: [(String, ApplicationValue?, Bool)] = [
             ("local", .bool(false), false), ("local", nil, false),

@@ -633,6 +633,16 @@ private struct NativeCurrentSearchApply: View {
     @State private var reviewSheet = false
 
     private func identity(_ job: DiscoveryJob) -> String { MobileApplicationPolicy.jobIdentity(job.url) }
+    private func unique(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
+        var seen = Set<String>()
+        return jobs.filter { seen.insert(identity($0)).inserted }
+    }
+    private var uniqueSupported: [DiscoveryJob] { unique(snapshot?.supported ?? []) }
+    private var uniqueJobs: [DiscoveryJob] {
+        let supported = uniqueSupported
+        let supportedIDs = Set(supported.map(identity))
+        return supported + unique((snapshot?.jobs ?? []).filter { !supportedIDs.contains(identity($0)) })
+    }
     private func savedJob(_ job: DiscoveryJob) -> [String: ApplicationValue]? {
         applications.jobs.first { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity(job) }
     }
@@ -641,40 +651,30 @@ private struct NativeCurrentSearchApply: View {
         return saved["localOnly"]?.bool == true
     }
     private var candidates: [DiscoveryJob] {
-        guard let snapshot else { return [] }
-        var seen = Set<String>()
-        return snapshot.supported.filter { seen.insert(identity($0)).inserted
-            && !applications.hasPriorApplicationOrMarked(url: $0.url) }
+        uniqueSupported.filter { !applications.hasPriorApplicationOrMarked(url: $0.url) }
     }
     private var priorCount: Int {
-        guard let snapshot else { return 0 }
-        return snapshot.supported.filter { applications.hasPriorApplicationOrMarked(url: $0.url) }.count
+        uniqueSupported.filter { applications.hasPriorApplicationOrMarked(url: $0.url) }.count
+    }
+    private var preflightTargets: [DiscoveryJob] { frozenTargets.isEmpty ? candidates : pending }
+    private var preflightNewJobs: Int { preflightTargets.filter(needsHostedSave).count }
+    private var capacityReady: Bool {
+        guard applications.hasFreshWorkspace, let usage = applications.currentSearchWorkspaceUsage else { return false }
+        return usage.fits(newJobs: preflightNewJobs, candidates: preflightTargets.count)
     }
     private var effectiveSupportedCount: Int {
-        guard applications.submissionAvailable, applications.hasFreshWorkspace else { return 0 }
-        return snapshot?.supported.count ?? 0
+        guard applications.submissionAvailable,
+              (frozenTargets.isEmpty ? capacityReady : applications.hasFreshWorkspace) else { return 0 }
+        return uniqueSupported.count
     }
     private var duplicateCount: Int {
         guard let snapshot else { return 0 }
-        var seen = Set<String>()
-        return snapshot.supported.filter { !seen.insert(identity($0)).inserted }.count
+        return snapshot.jobs.count - uniqueJobs.count
     }
     private var pending: [DiscoveryJob] {
         frozenTargets.filter { !completedIdentities.contains(identity($0)) }
     }
-    private var newJobsBeyondCapacity: Int {
-        let target = frozenTargets.isEmpty ? candidates : pending
-        return max(0, target.filter(needsHostedSave).count - applications.currentSearchNewJobSlots)
-    }
-    private func availableBatch(_ target: [DiscoveryJob]) -> [DiscoveryJob] {
-        var slots = applications.currentSearchNewJobSlots
-        return Array(target.filter { job in
-            if !needsHostedSave(job) { return true }
-            guard slots > 0 else { return false }
-            slots -= 1; return true
-        }.prefix(20))
-    }
-    private var nextBatch: [DiscoveryJob] { availableBatch(pending) }
+    private var nextBatch: [DiscoveryJob] { Array(pending.prefix(20)) }
     private var frozenContextCurrent: Bool {
         guard let snapshot, let capturedProfile, let capturedContext else { return false }
         return discovery.currentScope == snapshot.scope && discovery.query == snapshot.query
@@ -702,21 +702,18 @@ private struct NativeCurrentSearchApply: View {
         consent && !stopped && !preparing && !applications.busy && frozenContextCurrent
             && applications.hasFreshWorkspace && applications.submissionAvailable
             && applications.plan == nil && applications.availableReviews.isEmpty
-            && applications.selected.isEmpty && !unresolvedSubmission && !nextBatch.isEmpty
+            && applications.selected.isEmpty && !unresolvedSubmission && capacityReady && !nextBatch.isEmpty
             && !applications.reconciliationRequired && !applications.recoveryIntegrityFailed
     }
     private var manualLinkJobs: [DiscoveryJob] {
-        guard let snapshot else { return [] }
-        if !applications.submissionAvailable || !applications.hasFreshWorkspace { return snapshot.jobs }
-        var slots = applications.currentSearchNewJobSlots
-        let target = frozenTargets.isEmpty ? candidates : pending
-        let capacityBlocked = Set(target.filter { job in
-            guard needsHostedSave(job) else { return false }
-            if slots > 0 { slots -= 1; return false }
-            return true
-        }.map(identity))
-        return snapshot.jobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0)
-            || skippedIdentities.contains(identity($0)) || capacityBlocked.contains(identity($0)) }
+        guard snapshot != nil else { return [] }
+        if !frozenTargets.isEmpty && pending.isEmpty {
+            return uniqueJobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0)
+                || skippedIdentities.contains(identity($0)) }
+        }
+        if !applications.submissionAvailable || !capacityReady { return uniqueJobs }
+        return uniqueJobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0)
+            || skippedIdentities.contains(identity($0)) }
     }
 
     var body: some View {
@@ -751,7 +748,7 @@ private struct NativeCurrentSearchApply: View {
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Text(l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]))
                             .accessibilityIdentifier("discovery.currentSearchApply.supported")
-                        Text(l10n.format("{0} need the employer website", [String(snapshot.jobs.count - effectiveSupportedCount)]))
+                        Text(l10n.format("{0} need the employer website", [String(uniqueJobs.count - effectiveSupportedCount)]))
                             .accessibilityIdentifier("discovery.currentSearchApply.manual")
                         Text(l10n.format("{0} already applied or attempted", [String(priorCount)]))
                             .accessibilityIdentifier("discovery.currentSearchApply.prior")
@@ -775,13 +772,27 @@ private struct NativeCurrentSearchApply: View {
                                 Text(l10n.format("{0} remain", [String(pending.count)]))
                                     .accessibilityIdentifier("discovery.currentSearchApply.remaining")
                                 Text(l10n.format("Approved for processing · {0}", [String(submittedIdentities.count)]))
+                                    .accessibilityIdentifier("discovery.currentSearchApply.approved")
                                 Text(l10n.format("Skipped · {0}", [String(skippedIdentities.count)]))
                             }
-                            if newJobsBeyondCapacity > 0 {
-                                Text(l10n.format("This workspace can save {0} more new opportunities. The rest remain for manual review.",
-                                                 [String(applications.currentSearchNewJobSlots)]))
+                            if !preflightTargets.isEmpty && applications.currentSearchWorkspaceUsage == nil {
+                                Text(l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("discovery.currentSearchApply.capacity")
+                                    .accessibilityIdentifier("discovery.currentSearchApply.capacityUnknown")
+                                Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
+                                    .disabled(applications.busy)
+                            } else if !preflightTargets.isEmpty && !capacityReady,
+                                      let usage = applications.currentSearchWorkspaceUsage {
+                                Text(l10n.format("This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
+                                    [String(preflightNewJobs), String((preflightTargets.count + 19) / 20), String(preflightTargets.count)]))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                Text(l10n.format("Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
+                                    [String(usage.remainingJobs), String(usage.remainingPlans), String(usage.remainingAttempts),
+                                     String(usage.remainingServiceAttempts)]))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.capacityRefused")
+                                Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
+                                    .disabled(applications.busy)
                             }
                             if !frozenTargets.isEmpty && !frozenContextCurrent {
                                 Text(l10n("Your profile, CV, connection or search changed. Start this review again."))
@@ -807,13 +818,12 @@ private struct NativeCurrentSearchApply: View {
                                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 }
                                 .disabled(preparing || !applications.submissionAvailable || !applications.hasFreshWorkspace
-                                    || !consent || stopped || (!frozenTargets.isEmpty && !canPrepare)
+                                    || !consent || stopped || !capacityReady || (!frozenTargets.isEmpty && !canPrepare)
                                     || (frozenTargets.isEmpty && (applications.busy || applications.plan != nil
                                         || !applications.availableReviews.isEmpty || !applications.activePlanIDs.isEmpty
                                         || !applications.selected.isEmpty || applications.approvalResultUnconfirmed
                                         || applications.reconciliationRequired || applications.recoveryIntegrityFailed
-                                        || discovery.query != snapshot.query || discovery.currentScope != snapshot.scope
-                                        || availableBatch(candidates).isEmpty)))
+                                        || discovery.query != snapshot.query || discovery.currentScope != snapshot.scope)))
                                 .accessibilityIdentifier("discovery.currentSearchApply.prepare")
                             }
                             if !frozenTargets.isEmpty && !stopped {
@@ -898,8 +908,8 @@ private struct NativeCurrentSearchApply: View {
               !applications.reconciliationRequired, !applications.recoveryIntegrityFailed else { return }
         preparing = true; issue = nil
         defer { preparing = false }
-        await applications.refresh()
-        guard !Task.isCancelled, applications.submissionAvailable, applications.hasFreshWorkspace,
+        let refreshed = await applications.refresh()
+        guard refreshed, !Task.isCancelled, applications.submissionAvailable, applications.hasFreshWorkspace,
               applications.workspaceScope == snapshot.scope,
               discovery.currentScope == snapshot.scope, discovery.query == snapshot.query else {
             issue = "No verified Auto Apply connection is active. Use the employer links below."; return
@@ -920,17 +930,28 @@ private struct NativeCurrentSearchApply: View {
             completedIdentities.insert(identity(job))
             skippedIdentities.insert(identity(job))
         }
+        guard !pending.isEmpty else { return }
+        guard capacityReady else {
+            issue = applications.currentSearchWorkspaceUsage == nil
+                ? "Workspace capacity is unavailable. Refresh before preparing this complete search."
+                : "This batch could not be prepared. No application was sent."
+            return
+        }
         let batch = nextBatch
         guard !batch.isEmpty else { return }
         for job in batch where savedJob(job) == nil {
-            guard frozenContextCurrent, !Task.isCancelled else { issue = "Your profile, CV, connection or search changed. Start this review again."; return }
+            guard frozenContextCurrent, applications.hasFreshWorkspace, !Task.isCancelled else {
+                issue = "Your profile, CV, connection or search changed. Start this review again."; return
+            }
             let saved = await applications.addJob(url: job.url, title: job.title, company: job.company,
                 location: job.location, country: job.country ?? "", sourceName: job.sourceName, checkedAt: job.checkedAt)
             guard saved, frozenContextCurrent, let row = savedJob(job), row["localOnly"]?.bool != true else {
                 issue = applications.message ?? "This batch could not be prepared. No application was sent."; return
             }
         }
-        guard frozenContextCurrent, !Task.isCancelled else { issue = "Your profile, CV, connection or search changed. Start this review again."; return }
+        guard frozenContextCurrent, applications.hasFreshWorkspace, !Task.isCancelled else {
+            issue = "Your profile, CV, connection or search changed. Start this review again."; return
+        }
         let ids = batch.compactMap { savedJob($0)?["id"]?.string }
         guard ids.count == batch.count, Set(ids).count == ids.count else {
             issue = "This batch could not be prepared. No application was sent."; return

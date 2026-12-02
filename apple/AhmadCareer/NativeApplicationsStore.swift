@@ -62,6 +62,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var liveSubmissionEnabled: Bool?
     @Published private(set) var linkedInProfileSupported: Bool?
     @Published private(set) var linkedInProfileSuggestion: LinkedInProfileSuggestion?
+    @Published private(set) var currentSearchWorkspaceUsage: CurrentSearchWorkspaceUsage?
     @Published private(set) var requiresClientContinuation = false
     @Published private(set) var advancingApprovedApplication = false
     @Published var selected = Set<String>()
@@ -123,8 +124,6 @@ final class NativeApplicationsStore: ObservableObject {
     var serviceAddress: String { state.serviceAddress }
     var connectionSetupAddress: String { MobileApplicationPolicy.connectionSetupAddress(state.serviceAddress) }
     var submissionAvailable: Bool { connected && (mode == "test" || liveSubmissionEnabled == true) }
-    /// The hosted workspace returns at most 200 saved jobs and enforces the same write cap.
-    var currentSearchNewJobSlots: Int { hasFreshWorkspace ? max(0, 200 - remoteJobs.count) : 0 }
     var workspaceScope: PhoneRecordScope { state.recordScope }
     var heldPlanIDs: [String] { state.submissionHolds.filter { $0.scope == state.recordScope }.map(\.planID) }
     var hasSubmissionHold: Bool { activePlanIDs.contains(where: state.holdsSubmission) }
@@ -756,6 +755,7 @@ final class NativeApplicationsStore: ObservableObject {
         liveSubmissionEnabled = nil
         linkedInProfileSupported = nil
         linkedInProfileSuggestion = nil; linkedInSuggestionSession = nil; linkedInSuggestionScope = nil
+        currentSearchWorkspaceUsage = nil
     }
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
@@ -928,6 +928,7 @@ final class NativeApplicationsStore: ObservableObject {
             liveSubmissionEnabled = snapshot.liveSubmissionEnabled
             linkedInProfileSupported = snapshot.linkedInProfileSupported
             linkedInProfileSuggestion = snapshot.linkedInProfileSuggestion
+            currentSearchWorkspaceUsage = CurrentSearchWorkspaceUsage(value.value["workspaceUsage"])
             linkedInSuggestionSession = snapshot.linkedInProfileSuggestion == nil ? nil : sessionGeneration
             linkedInSuggestionScope = snapshot.linkedInProfileSuggestion == nil ? nil : state.recordScope
             mergeJobs()
@@ -942,6 +943,7 @@ final class NativeApplicationsStore: ObservableObject {
         } catch {
             if content == contentGeneration && generation == sessionGeneration {
                 hasFreshApplicationHistory = false
+                currentSearchWorkspaceUsage = nil
                 acceptError(error, generation: generation)
             }
             return false

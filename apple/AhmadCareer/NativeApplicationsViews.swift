@@ -1788,6 +1788,7 @@ struct NativeApplicationReview: View {
                     Toggle(l10n("I approve sending these details and my selected CV to the listed eligible employers."), isOn: $approved)
                         .font(.subheadline)
                         .disabled(!model.submissionAvailable)
+                        .accessibilityIdentifier("application.review.approval")
                     if model.profileNeedsSync {
                         Text(l10n("Save your current application details before approving this review."))
                             .font(.caption).foregroundStyle(.orange)
@@ -1825,6 +1826,7 @@ struct NativeApplicationReview: View {
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
                         .disabled(!approved || changed || ready == 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
+                        .accessibilityIdentifier("application.review.submit")
                 }
                 if let id = model.plan?["id"]?.string {
                     Section {

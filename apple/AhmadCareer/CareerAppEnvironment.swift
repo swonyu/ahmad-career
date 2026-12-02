@@ -17,6 +17,13 @@ enum CareerAppEnvironment {
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
 
     #if DEBUG
+    private static var currentSearchFixtures: [URL: AcceptanceCurrentSearchApply] = [:]
+    private static func currentSearchFixture(_ root: URL) -> AcceptanceCurrentSearchApply {
+        if let existing = currentSearchFixtures[root] { return existing }
+        let fixture = AcceptanceCurrentSearchApply(mode: ProcessInfo.processInfo.environment["CAREER_UI_CURRENT_SEARCH_APPLY"] ?? "full")
+        currentSearchFixtures[root] = fixture
+        return fixture
+    }
     enum BrowserLifecycleEvent: String {
         case bindingUpdate = "binding_update"
         case presenterDidAppear = "presenter_did_appear"
@@ -185,6 +192,11 @@ enum CareerAppEnvironment {
     static func makeApplicationsStore() -> NativeApplicationsStore {
         #if DEBUG
         if let root = acceptanceRoot {
+            if ProcessInfo.processInfo.environment["CAREER_UI_CURRENT_SEARCH_APPLY"] != nil {
+                let fixture = currentSearchFixture(root)
+                do { return try fixture.makeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true)) }
+                catch { preconditionFailure("The isolated current-search fixture could not be prepared.") }
+            }
             if ProcessInfo.processInfo.environment["CAREER_UI_NATIVE_JOURNEY"] == "blank-profile" {
                 do { return try AcceptanceNativeJourney(root: root).makeApplicationsStore() }
                 catch { preconditionFailure("The isolated blank-profile journey could not be opened.") }
@@ -259,6 +271,9 @@ enum CareerAppEnvironment {
     static func makeDiscoveryStore() -> CareerDiscoveryStore {
         #if DEBUG
         if let root = acceptanceRoot {
+            if ProcessInfo.processInfo.environment["CAREER_UI_CURRENT_SEARCH_APPLY"] != nil {
+                return CareerDiscoveryStore(file: root.appendingPathComponent("discovery.json"), service: currentSearchFixture(root))
+            }
             if ProcessInfo.processInfo.environment["CAREER_UI_NATIVE_JOURNEY"] == "blank-profile" {
                 do { return try AcceptanceNativeJourney(root: root).makeDiscoveryStore() }
                 catch { preconditionFailure("The isolated blank-profile discovery transport could not be opened.") }
@@ -379,5 +394,144 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 status: "fresh", checkedAt: checked, availableCount: all.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
     }
+}
+
+/// An isolated two-page search and test-mode application service. The fixture
+/// never opens a URL or sends to an employer; every mutation stays in memory.
+@MainActor
+private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, MobileApplicationServing {
+    let origin = URL(string: "https://career-ui.example")!
+    let workspaceID = "offline-current-search-workspace"
+    var token: String?
+    private let mode: String
+    private var savedJobs: [[String: ApplicationValue]] = []
+    private var attempts: [[String: ApplicationValue]] = []
+    private var plans: [[String: ApplicationValue]] = []
+    private var planCount = 0
+    private var profileRevision = 0
+    private var wrongWorkspace = false
+    private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
+        region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
+
+    init(mode: String) { self.mode = mode }
+    private var profile: [String: ApplicationValue] {
+        var value = PhoneApplicationProfile().payload()
+        value["revision"] = .number(Double(profileRevision)); value["resume"] = .null
+        return value
+    }
+    func makeApplicationsStore(folder: URL) throws -> NativeApplicationsStore {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let path = folder.appendingPathComponent("phone-draft.json")
+        if !FileManager.default.fileExists(atPath: path.path) {
+            var state = PhoneApplicationState()
+            state.connect(address: origin.absoluteString, workspace: workspaceID, account: "offline-current-search",
+                          server: try ApplicationServerProfile(profile))
+            try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting)
+        }
+        return NativeApplicationsStore(folder: folder, credentials: AcceptanceCredentials(connected: true),
+            clientFactory: { _, _ in self })
+    }
+    func catalog() async throws -> DiscoveryCatalog {
+        DiscoveryCatalog(ok: true, version: 1, defaultSources: [source.id], sources: [source],
+            limits: DiscoveryLimits(maxSources: 4, pageSize: 20, maxJobsPerSource: 50),
+            notice: "Offline synthetic UI acceptance. No employer requests.")
+    }
+    func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        let checked = ISO8601DateFormatter().string(from: Date())
+        let all = (1...25).map { number in
+            DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
+                title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
+                url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
+                location: "Riyadh", country: "SA", remote: false,
+                summary: "Offline test posting. No real application is sent.", publishedAt: nil, updatedAt: nil,
+                checkedAt: checked, stale: false, autoApplySupported: true)
+        }.filter { (query.keywords.isEmpty || $0.title.localizedCaseInsensitiveContains(query.keywords))
+            && (query.location.isEmpty || $0.location.localizedCaseInsensitiveContains(query.location))
+            && (!query.remoteOnly || $0.remote == true) }
+        guard cursor == nil || cursor == "page-2" else { throw DiscoveryFailure(message: "Invalid synthetic cursor.") }
+        let page = cursor == nil ? Array(all.prefix(20)) : Array(all.dropFirst(20))
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: page,
+            sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: "fresh", checkedAt: checked, availableCount: all.count,
+                matchedCount: all.count, limited: false, error: nil)],
+            nextCursor: cursor == nil && all.count > 20 ? "page-2" : nil,
+            totalMatches: all.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+    func request(_ route: String, method: String, body: [String: ApplicationValue]?) async throws -> [String: ApplicationValue] {
+        switch (route, method) {
+        case ("workspace", "GET"):
+            var result: [String: ApplicationValue] = [
+                "ok": .bool(true), "workspaceId": .string(wrongWorkspace ? "wrong-workspace" : workspaceID),
+                "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
+                "attempts": .array(attempts.map(ApplicationValue.object)),
+                "recoverablePlans": .array(plans.map(ApplicationValue.object)),
+                "activePlanIds": .array([]), "mode": .string("test"),
+                "capabilities": .object(["liveEnabled": .bool(false)])
+            ]
+            if mode != "missing" {
+                result["workspaceUsage"] = .object([
+                    "jobs": .number(Double(mode == "insufficient" ? 199 : savedJobs.count)),
+                    "plans": .number(Double(planCount)), "attempts": .number(Double(attempts.count)),
+                    "remainingServiceAttempts": .number(Double(500 - attempts.count))
+                ])
+            }
+            return result
+        case ("jobs", "POST"):
+            guard let body, let url = body["url"]?.string, savedJobs.count < 200,
+                  !savedJobs.contains(where: { $0["url"]?.string == url }) else { throw MobileApplicationError(message: "Synthetic duplicate or job limit.") }
+            var row = body; row["id"] = .string("synthetic-job-\(savedJobs.count + 1)")
+            savedJobs.append(row)
+            if savedJobs.count == 1 {
+                if mode == "stale-profile" { profileRevision += 1 }
+                if mode == "stale-workspace" { wrongWorkspace = true }
+            }
+            return ["ok": .bool(true), "job": .object(row)]
+        case ("prepare", "POST"):
+            guard let ids = body?["jobIds"]?.array.compactMap(\.string), !ids.isEmpty, ids.count <= 20,
+                  Set(ids).count == ids.count, ids.allSatisfy({ id in savedJobs.contains { $0["id"]?.string == id } }) else {
+                throw MobileApplicationError(message: "Synthetic preparation needs distinct saved jobs.")
+            }
+            planCount += 1
+            let id = "synthetic-plan-\(planCount)"
+            let items: [[String: ApplicationValue]] = ids.compactMap { jobID in
+                guard let job = savedJobs.first(where: { $0["id"]?.string == jobID }) else { return nil }
+                return ["jobId": .string(jobID), "state": .string("ready"), "job": .object(job),
+                        "payloadSummary": .object(["name": .string("Synthetic candidate")])]
+            }
+            let plan: [String: ApplicationValue] = ["id": .string(id), "digest": .string("synthetic-digest-\(planCount)"),
+                "profileRevision": .number(Double(profileRevision)),
+                "expiresAt": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))),
+                "items": .array(items.map(ApplicationValue.object))]
+            plans.append(plan)
+            attempts += items.enumerated().map { index, item in
+                ["id": .string("synthetic-attempt-\(planCount)-\(index)"), "state": .string("ready"),
+                 "url": item["job"]?.object["url"] ?? .null, "planId": .string(id)]
+            }
+            return ["ok": .bool(true), "plan": .object(plan)]
+        case ("submit", "POST"):
+            guard body?["approved"]?.bool == true,
+                  let id = body?["planId"]?.string, let digest = body?["digest"]?.string,
+                  let plan = plans.first(where: { $0["id"]?.string == id && $0["digest"]?.string == digest }) else {
+                throw MobileApplicationError(message: "Synthetic approval requires the exact reviewed digest.")
+            }
+            attempts = attempts.map { row in
+                guard row["planId"]?.string == id else { return row }
+                var accepted = row; accepted["state"] = .string("confirmed"); return accepted
+            }
+            plans.removeAll { $0["id"]?.string == id }
+            return ["ok": .bool(true), "plan": .object(plan),
+                    "attempts": .array(attempts.map(ApplicationValue.object)), "activePlanIds": .array([])]
+        case ("stop", "POST"):
+            guard let id = body?["planId"]?.string, let plan = plans.first(where: { $0["id"]?.string == id }) else {
+                throw MobileApplicationError(message: "Synthetic review already stopped.")
+            }
+            plans.removeAll { $0["id"]?.string == id }
+            return ["ok": .bool(true), "plan": .object(plan),
+                    "attempts": .array(attempts.map(ApplicationValue.object)), "activePlanIds": .array([])]
+        default:
+            throw MobileApplicationError(message: "Synthetic current-search fixture cannot use this route.")
+        }
+    }
+    func invalidate() {}
 }
 #endif
