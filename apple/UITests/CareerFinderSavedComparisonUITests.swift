@@ -382,6 +382,23 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testSameCityEmployerLinksLargeTextEnglish() throws { try sameCityLabels("en", largeText: true) }
     func testSameCityEmployerLinksLargeTextArabic() throws { try sameCityLabels("ar", largeText: true) }
 
+    private func spokenCompareLabels(_ language: String) throws {
+        begin(language: language, phase: "spoken-compare-labels")
+        let app = try launch()
+        for (id, title, city) in [(a, role, localized("Riyadh", "الرياض")),
+                                  (b, role, "Jeddah"), (c, "Support coordinator", "Amman")] {
+            let control = button("saved.comparison.select." + id, app: app)
+            try reveal(control, app: app)
+            let expected = localized("Compare \(title) at \(employer) in \(city)",
+                                     "قارن \(title) لدى \(employer) في \(city)")
+            try require(normalized(control.label) == expected,
+                        "The Compare action speaks this row's exact role, employer and localized built-in place", app: app)
+        }
+        app.terminate()
+    }
+    func testSpokenCompareLabelsEnglish() throws { try spokenCompareLabels("en") }
+    func testSpokenCompareLabelsArabic() throws { try spokenCompareLabels("ar") }
+
     private func systemShareGeometry(_ hierarchy: String, in appFrame: CGRect) -> (popup: CGRect, dismissal: CGRect?)? {
         // Multiline AX labels can continue at column zero. Only real element
         // headers can end the popup's indented subtree.
