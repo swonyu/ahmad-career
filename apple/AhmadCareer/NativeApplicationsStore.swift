@@ -48,6 +48,7 @@ private final class ApplicationKeychain: ApplicationTokenStore {
 final class NativeApplicationsStore: ObservableObject {
     typealias ClientFactory = (URL, String?) throws -> any MobileApplicationServing
     @Published private var state = PhoneApplicationState()
+    var remainingPhoneJobSlots: Int { max(0, 200 - state.jobs.count) }
     @Published private(set) var jobs: [[String: ApplicationValue]] = []
     @Published private(set) var attempts: [[String: ApplicationValue]] = []
     @Published private var hasFreshApplicationHistory = false
@@ -62,6 +63,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var liveSubmissionEnabled: Bool?
     @Published private(set) var linkedInProfileSupported: Bool?
     @Published private(set) var linkedInProfileSuggestion: LinkedInProfileSuggestion?
+    @Published private(set) var currentSearchWorkspaceUsage: CurrentSearchWorkspaceUsage?
     @Published private(set) var requiresClientContinuation = false
     @Published private(set) var advancingApprovedApplication = false
     @Published var selected = Set<String>()
@@ -754,6 +756,7 @@ final class NativeApplicationsStore: ObservableObject {
         liveSubmissionEnabled = nil
         linkedInProfileSupported = nil
         linkedInProfileSuggestion = nil; linkedInSuggestionSession = nil; linkedInSuggestionScope = nil
+        currentSearchWorkspaceUsage = nil
     }
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
@@ -926,6 +929,7 @@ final class NativeApplicationsStore: ObservableObject {
             liveSubmissionEnabled = snapshot.liveSubmissionEnabled
             linkedInProfileSupported = snapshot.linkedInProfileSupported
             linkedInProfileSuggestion = snapshot.linkedInProfileSuggestion
+            currentSearchWorkspaceUsage = CurrentSearchWorkspaceUsage(value.value["workspaceUsage"])
             linkedInSuggestionSession = snapshot.linkedInProfileSuggestion == nil ? nil : sessionGeneration
             linkedInSuggestionScope = snapshot.linkedInProfileSuggestion == nil ? nil : state.recordScope
             mergeJobs()
@@ -940,6 +944,7 @@ final class NativeApplicationsStore: ObservableObject {
         } catch {
             if content == contentGeneration && generation == sessionGeneration {
                 hasFreshApplicationHistory = false
+                currentSearchWorkspaceUsage = nil
                 acceptError(error, generation: generation)
             }
             return false
@@ -1115,6 +1120,12 @@ final class NativeApplicationsStore: ObservableObject {
         let identity = MobileApplicationPolicy.jobIdentity(url)
         return jobs.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
     }
+    func hasPriorApplicationOrMarked(url: String) -> Bool {
+        let identity = MobileApplicationPolicy.jobIdentity(url)
+        return attempts.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+            || state.applicationRecords.contains { ($0.scope == state.recordScope || $0.scope.isLocal)
+                && $0.identity == identity && !$0.archived && $0.appliedElsewhere }
+    }
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
         guard let valid = MobileApplicationPolicy.newJobURL(url), let operation = beginOperation() else {
@@ -1141,7 +1152,7 @@ final class NativeApplicationsStore: ObservableObject {
                 }
             }
             // Service jobs in the merged list are not part of this phone's backup. Count the draft.
-            guard state.jobs.count < 200 else {
+            guard remainingPhoneJobSlots > 0 else {
                 throw MobileApplicationError(message: "The merged shortlist exceeds 200 links. Nothing was replaced.")
             }
             let localID = "local-" + UUID().uuidString

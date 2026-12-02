@@ -37,6 +37,7 @@
       "publishedAt": "Provider-supplied publication timestamp or null.",
       "updatedAt": "Provider-supplied update timestamp or null; never relabeled as publication time.",
       "checkedAt": "ISO timestamp of the last successful source response, unchanged for stale fallback.",
+      "autoApplySupported": "Boolean. True for a fresh or cached posting with a current employer-authorized integration. Members still review eligibility and approve the exact application before dispatch. Older services may omit this field.",
       "stale": "Boolean. True when showing retained results after refresh failure or a refresh already in progress."
     },
     "sourceFields": ["id", "name", "provider", "boardUrl", "status", "checkedAt", "availableCount", "matchedCount", "limited", "error"],

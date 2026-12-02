@@ -31,6 +31,24 @@ struct MobileApplicationCheck {
             check(MobileApplicationPolicy.jobURL(value) == nil, "Unsafe job link rejected")
         }
         check(MobileApplicationPolicy.jobURL("https://jobs.example.com/opportunities/1") != nil, "Public HTTPS opportunity accepted")
+        func workspaceUsage(jobs: Int, plans: Int, attempts: Int, service: Int) -> ApplicationValue {
+            .object(["jobs": .number(Double(jobs)), "plans": .number(Double(plans)),
+                     "attempts": .number(Double(attempts)), "remainingServiceAttempts": .number(Double(service))])
+        }
+        check(CurrentSearchWorkspaceUsage(nil) == nil, "An older workspace without usage cannot authorize a bulk run")
+        check(CurrentSearchWorkspaceUsage(.object(["jobs": .number(1.5)])) == nil,
+              "Malformed or partial usage cannot authorize bulk preparation")
+        let fitting = CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 98, attempts: 475, service: 25))!
+        check(fitting.fits(newJobs: 25, candidates: 25) && !fitting.fits(newJobs: 26, candidates: 26),
+              "The full 25-job set needs two plans and must fit all four budgets before dispatch")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 176, plans: 98, attempts: 475, service: 25))!.fits(newJobs: 25, candidates: 25),
+              "The complete run rejects a saved-job shortage")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 99, attempts: 475, service: 25))!.fits(newJobs: 25, candidates: 25),
+              "The complete run rejects a review-plan shortage")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 98, attempts: 476, service: 25))!.fits(newJobs: 25, candidates: 25),
+              "The complete run rejects a workspace-attempt shortage")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 98, attempts: 475, service: 24))!.fits(newJobs: 25, candidates: 25),
+              "The complete run rejects a service-attempt shortage")
         func sharedJob(_ link: String, sourceName: String? = "Synthetic board") -> String? {
             MobileApplicationPolicy.jobShareText(title: "مهندس برمجيات", company: "Synthetic\r\nStudio", sourceName: sourceName, link: link)
         }

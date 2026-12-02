@@ -19,6 +19,7 @@ struct NativeDiscoveryScreen: View {
     @State private var profileRolesExpanded = false
     @State private var searchClock = Date()
     @State private var linkedInOpenable = true
+    @State private var showingCurrentSearchApply = false
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
@@ -209,6 +210,15 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.empty.chooseBoards")
                     }
                 } else {
+                    Button {
+                        focusedField = nil
+                        showingCurrentSearchApply = true
+                    } label: {
+                        Label(l10n("Auto Apply to current results"), systemImage: "paperplane")
+                            .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .disabled(discovery.isSearching)
+                    .accessibilityIdentifier("discovery.currentSearchApply")
                     if discovery.showNewOnly && discovery.visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
@@ -309,6 +319,9 @@ struct NativeDiscoveryScreen: View {
         .navigationTitle(l10n("Search jobs")).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
         .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
+        .sheet(isPresented: $showingCurrentSearchApply) {
+            NativeCurrentSearchApply(discovery: discovery, applications: applications)
+        }
         .toolbar {
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -587,6 +600,405 @@ struct NativeJobShare: View {
         } else {
             Text(l10n("Sharing is disabled for this link. Use a public job posting link without private access details."))
                 .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The user's consent binds to one captured result set. Every batch still gets the
+/// existing immutable payload review and its own explicit approval.
+private struct NativeCurrentSearchApply: View {
+    @NativeLocalization private var l10n
+    @ObservedObject var discovery: CareerDiscoveryStore
+    @ObservedObject var applications: NativeApplicationsStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var snapshot: CurrentSearchApplicationSnapshot?
+    @State private var collectionTask: Task<Void, Never>?
+    @State private var collecting = false
+    @State private var preparing = false
+    @State private var issue: String?
+    @State private var consent = false
+    @State private var stopped = false
+    @State private var frozenTargets: [DiscoveryJob] = []
+    @State private var capturedProfile: PhoneApplicationProfile?
+    @State private var capturedRevision: Int?
+    @State private var capturedContext: PhoneWorkspaceActionContext?
+    @State private var completedIdentities = Set<String>()
+    @State private var skippedIdentities = Set<String>()
+    @State private var blockedReasons: [String: String] = [:]
+    @State private var submittedIdentities = Set<String>()
+    @State private var submittedPlanIDs = Set<String>()
+    @State private var submittedPlanExpected: [String: Int] = [:]
+    @State private var activeBatch: [DiscoveryJob] = []
+    @State private var readyInBatch = 0
+    @State private var reviewSheet = false
+
+    private func identity(_ job: DiscoveryJob) -> String { MobileApplicationPolicy.jobIdentity(job.url) }
+    private func unique(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
+        var seen = Set<String>()
+        return jobs.filter { seen.insert(identity($0)).inserted }
+    }
+    private var uniqueSupported: [DiscoveryJob] { unique(snapshot?.supported ?? []) }
+    private var uniqueJobs: [DiscoveryJob] {
+        let supported = uniqueSupported
+        let supportedIDs = Set(supported.map(identity))
+        return supported + unique((snapshot?.jobs ?? []).filter { !supportedIDs.contains(identity($0)) })
+    }
+    private func savedJob(_ job: DiscoveryJob) -> [String: ApplicationValue]? {
+        applications.jobs.first { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity(job) }
+    }
+    private func needsHostedSave(_ job: DiscoveryJob) -> Bool {
+        guard let saved = savedJob(job) else { return true }
+        return saved["localOnly"]?.bool == true
+    }
+    private var candidates: [DiscoveryJob] {
+        uniqueSupported.filter { !applications.hasPriorApplicationOrMarked(url: $0.url) }
+    }
+    private var priorCount: Int {
+        uniqueSupported.filter { applications.hasPriorApplicationOrMarked(url: $0.url) }.count
+    }
+    private var preflightTargets: [DiscoveryJob] { frozenTargets.isEmpty ? candidates : pending }
+    private var preflightNewJobs: Int { preflightTargets.filter(needsHostedSave).count }
+    private var newPhoneJobs: Int { preflightTargets.filter { savedJob($0) == nil }.count }
+    private var capacityReady: Bool {
+        guard applications.hasFreshWorkspace, let usage = applications.currentSearchWorkspaceUsage else { return false }
+        return newPhoneJobs <= applications.remainingPhoneJobSlots
+            && usage.fits(newJobs: preflightNewJobs, candidates: preflightTargets.count)
+    }
+    private var effectiveSupportedCount: Int {
+        guard applications.submissionAvailable,
+              (frozenTargets.isEmpty ? capacityReady : applications.hasFreshWorkspace) else { return 0 }
+        return uniqueSupported.count
+    }
+    private var duplicateCount: Int {
+        guard let snapshot else { return 0 }
+        return snapshot.jobs.count - uniqueJobs.count
+    }
+    private var pending: [DiscoveryJob] {
+        frozenTargets.filter { !completedIdentities.contains(identity($0)) }
+    }
+    private var nextBatch: [DiscoveryJob] { Array(pending.prefix(20)) }
+    private var frozenContextCurrent: Bool {
+        guard let snapshot, let capturedProfile, let capturedContext else { return false }
+        return discovery.currentScope == snapshot.scope && discovery.query == snapshot.query
+            && applications.workspaceScope == snapshot.scope
+            && applications.workspaceActionContext.connection == capturedContext.connection
+            && applications.profile == capturedProfile && applications.revision == capturedRevision
+            && !applications.profileNeedsSync && !applications.profileEditing
+    }
+    private var unresolvedSubmission: Bool {
+        if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
+        for planID in submittedPlanIDs {
+            let rows = applications.attempts.filter { $0["planId"]?.string == planID }
+            if rows.count < (submittedPlanExpected[planID] ?? 1)
+                || rows.contains(where: { !["confirmed", "rejected", "cancelled"].contains($0["state"]?.string ?? "") }) {
+                return true
+            }
+        }
+        return applications.attempts.contains { row in
+            guard let url = row["url"]?.string,
+                  submittedIdentities.contains(MobileApplicationPolicy.jobIdentity(url)) else { return false }
+            return ["ready", "dispatching", "uncertain", "rate_limited"].contains(row["state"]?.string ?? "")
+        }
+    }
+    private var canPrepare: Bool {
+        consent && !stopped && !preparing && !applications.busy && frozenContextCurrent
+            && applications.hasFreshWorkspace && applications.submissionAvailable
+            && applications.plan == nil && applications.availableReviews.isEmpty
+            && applications.selected.isEmpty && !unresolvedSubmission && capacityReady && !nextBatch.isEmpty
+            && !applications.reconciliationRequired && !applications.recoveryIntegrityFailed
+    }
+    private var manualLinkJobs: [DiscoveryJob] {
+        guard snapshot != nil else { return [] }
+        if !frozenTargets.isEmpty && pending.isEmpty {
+            return uniqueJobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0)
+                || skippedIdentities.contains(identity($0)) }
+        }
+        if !applications.submissionAvailable || !capacityReady { return uniqueJobs }
+        return uniqueJobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0)
+            || skippedIdentities.contains(identity($0)) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            NativeList {
+                if collecting {
+                    Section {
+                        ProgressView(l10n("Collecting every page of this search…"))
+                        Button(l10n("Stop collecting"), role: .cancel) { collectionTask?.cancel() }
+                            .accessibilityIdentifier("discovery.currentSearchApply.cancelCollect")
+                    }
+                } else if snapshot == nil {
+                    Section {
+                        Button(l10n("Collect results again")) { beginCollection() }
+                            .accessibilityIdentifier("discovery.currentSearchApply.retryCollect")
+                    }
+                }
+                if let issue {
+                    Section {
+                        Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.currentSearchApply.issue")
+                    }
+                }
+                if let snapshot {
+                    Section {
+                        Text(l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]))
+                            .font(.headline).accessibilityAddTraits(.isHeader)
+                        Text(nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) }))
+                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]))
+                            .accessibilityIdentifier("discovery.currentSearchApply.supported")
+                        Text(l10n.format("{0} need the employer website", [String(uniqueJobs.count - effectiveSupportedCount)]))
+                            .accessibilityIdentifier("discovery.currentSearchApply.manual")
+                        Text(l10n.format("{0} already applied or attempted", [String(priorCount)]))
+                            .accessibilityIdentifier("discovery.currentSearchApply.prior")
+                        if duplicateCount > 0 {
+                            Text(l10n.format("Duplicate postings in this search · {0}", [String(duplicateCount)]))
+                        }
+                    }
+                    if !applications.submissionAvailable || !applications.hasFreshWorkspace {
+                        Section {
+                            Label(l10n("No verified Auto Apply connection is active. Use the employer links below."), systemImage: "info.circle")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
+                        Section {
+                            if frozenTargets.isEmpty && !stopped {
+                                Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."), isOn: $consent)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.consent")
+                            }
+                            if !frozenTargets.isEmpty {
+                                Text(l10n.format("{0} remain", [String(pending.count)]))
+                                    .accessibilityIdentifier("discovery.currentSearchApply.remaining")
+                                Text(l10n.format("Approved for processing · {0}", [String(submittedIdentities.count)]))
+                                    .accessibilityIdentifier("discovery.currentSearchApply.approved")
+                                Text(l10n.format("Skipped · {0}", [String(skippedIdentities.count)]))
+                            }
+                            if !preflightTargets.isEmpty && applications.currentSearchWorkspaceUsage == nil {
+                                Text(l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.capacityUnknown")
+                                Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
+                                    .disabled(applications.busy)
+                            } else if !preflightTargets.isEmpty && !capacityReady,
+                                      let usage = applications.currentSearchWorkspaceUsage {
+                                Text(l10n.format("This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
+                                    [String(preflightNewJobs), String((preflightTargets.count + 19) / 20), String(preflightTargets.count)]))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                Text(l10n.format("Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
+                                    [String(usage.remainingJobs), String(usage.remainingPlans), String(usage.remainingAttempts),
+                                     String(usage.remainingServiceAttempts)]))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.capacityRefused")
+                                if newPhoneJobs > applications.remainingPhoneJobSlots {
+                                    Text(l10n.format("New links needed on this iPhone: {0}. Available spaces: {1}.",
+                                        [String(newPhoneJobs), String(applications.remainingPhoneJobSlots)]))
+                                        .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("discovery.currentSearchApply.phoneCapacity")
+                                }
+                                Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
+                                    .disabled(applications.busy)
+                            }
+                            if !frozenTargets.isEmpty && !frozenContextCurrent {
+                                Text(l10n("Your profile, CV, connection or search changed. Start this review again."))
+                                    .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                            } else if unresolvedSubmission {
+                                Text(l10n("Wait for current application receipts before preparing another batch."))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
+                                    .disabled(applications.busy)
+                            } else if applications.plan != nil || !applications.availableReviews.isEmpty || !applications.selected.isEmpty {
+                                Text(l10n("Complete or stop the existing review in Apply before starting another batch."))
+                                    .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                            }
+                            if !activeBatch.isEmpty && applications.plan != nil {
+                                Button(l10n("Review this batch")) { reviewSheet = true }
+                                    .disabled(applications.busy).accessibilityIdentifier("discovery.currentSearchApply.review")
+                            } else if !stopped && (frozenTargets.isEmpty ? !candidates.isEmpty : !pending.isEmpty) {
+                                Button {
+                                    Task { await prepareNext() }
+                                } label: {
+                                    if preparing { ProgressView() }
+                                    Label(l10n("Prepare next batch · up to 20"), systemImage: "doc.text.magnifyingglass")
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
+                                .disabled(preparing || !applications.submissionAvailable || !applications.hasFreshWorkspace
+                                    || !consent || stopped || !capacityReady || (!frozenTargets.isEmpty && !canPrepare)
+                                    || (frozenTargets.isEmpty && (applications.busy || applications.plan != nil
+                                        || !applications.availableReviews.isEmpty || !applications.activePlanIDs.isEmpty
+                                        || !applications.selected.isEmpty || applications.approvalResultUnconfirmed
+                                        || applications.reconciliationRequired || applications.recoveryIntegrityFailed
+                                        || discovery.query != snapshot.query || discovery.currentScope != snapshot.scope)))
+                                .accessibilityIdentifier("discovery.currentSearchApply.prepare")
+                            }
+                            if !frozenTargets.isEmpty && !stopped {
+                                Button(l10n("Stop this run"), role: .destructive) { Task { await stopRun() } }
+                                    .disabled(preparing || applications.busy)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.stop")
+                            }
+                        }
+                    }
+                    if !manualLinkJobs.isEmpty {
+                        Section {
+                            ForEach(manualLinkJobs) { job in
+                                if let url = MobileApplicationPolicy.jobURL(job.url) {
+                                    Link(destination: url) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(job.title).font(.subheadline.weight(.semibold))
+                                            Text(job.company).font(.caption).foregroundStyle(.secondary)
+                                            if let reason = blockedReasons[identity(job)] {
+                                                Text(l10n.message(reason)).font(.caption).foregroundStyle(.secondary)
+                                                    .fixedSize(horizontal: false, vertical: true)
+                                            }
+                                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    }.accessibilityIdentifier("discovery.currentSearchApply.employer.\(job.id)")
+                                }
+                            }
+                        } header: { Text(l10n("Open employer posting")) }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(l10n("Auto Apply to current results"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) {
+                Button(l10n("Done")) { dismiss() }.disabled(preparing || applications.busy)
+            } }
+            .sheet(isPresented: $reviewSheet, onDismiss: {
+                if !activeBatch.isEmpty && applications.plan == nil { stopped = true }
+            }) {
+                NativeApplicationReview(model: applications, manualAppliedURLs: [], onSubmitted: { planID, reviewedReady, reviewedBlocked in
+                    submittedPlanIDs.insert(planID)
+                    // The reviewed plan can disappear after the acknowledged POST; the
+                    // prepared batch remains available independently.
+                    let preparedIdentities = Set(activeBatch.map(identity))
+                    let acceptedReady = reviewedReady.intersection(preparedIdentities)
+                    submittedPlanExpected[planID] = acceptedReady.count
+                    submittedIdentities.formUnion(acceptedReady)
+                    completedIdentities.formUnion(activeBatch.map(identity))
+                    skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
+                    blockedReasons.merge(reviewedBlocked) { _, new in new }
+                    activeBatch = []; readyInBatch = 0
+                    applications.selected = []
+                })
+            }
+            .onChange(of: applications.approvalResultUnconfirmed) { uncertain in
+                if uncertain { stopped = true }
+            }
+            .onAppear { beginCollection() }
+            .onDisappear { collectionTask?.cancel() }
+        }
+    }
+
+    @MainActor private func beginCollection() {
+        guard snapshot == nil && !collecting else { return }
+        collecting = true; issue = nil
+        collectionTask = Task {
+            do {
+                let result = try await discovery.currentSearchApplicationSnapshot()
+                if !Task.isCancelled { snapshot = result }
+            } catch {
+                if !Task.isCancelled { issue = error.localizedDescription }
+            }
+            collecting = false; collectionTask = nil
+        }
+    }
+
+    @MainActor private func prepareNext() async {
+        guard let snapshot, consent, !stopped, !preparing, !applications.busy,
+              applications.hasFreshWorkspace, applications.workspaceScope == snapshot.scope,
+              discovery.currentScope == snapshot.scope, discovery.query == snapshot.query else { return }
+        guard applications.selected.isEmpty, applications.plan == nil, applications.availableReviews.isEmpty,
+              applications.activePlanIDs.isEmpty, !applications.approvalResultUnconfirmed,
+              !applications.reconciliationRequired, !applications.recoveryIntegrityFailed else { return }
+        preparing = true; issue = nil
+        defer { preparing = false }
+        let refreshed = await applications.refresh()
+        guard refreshed, !Task.isCancelled, applications.submissionAvailable, applications.hasFreshWorkspace,
+              applications.workspaceScope == snapshot.scope,
+              discovery.currentScope == snapshot.scope, discovery.query == snapshot.query else {
+            issue = "No verified Auto Apply connection is active. Use the employer links below."; return
+        }
+        if frozenTargets.isEmpty {
+            frozenTargets = candidates
+            capturedProfile = applications.profile
+            capturedRevision = applications.revision
+            capturedContext = applications.workspaceActionContext
+        }
+        guard frozenContextCurrent, applications.selected.isEmpty, applications.plan == nil,
+              applications.availableReviews.isEmpty, applications.activePlanIDs.isEmpty,
+              !applications.approvalResultUnconfirmed, !applications.reconciliationRequired,
+              !applications.recoveryIntegrityFailed else {
+            issue = "Your profile, CV, connection or search changed. Start this review again."; return
+        }
+        for job in pending where applications.hasPriorApplicationOrMarked(url: job.url) {
+            completedIdentities.insert(identity(job))
+            skippedIdentities.insert(identity(job))
+        }
+        guard !pending.isEmpty else { return }
+        guard capacityReady else {
+            issue = applications.currentSearchWorkspaceUsage == nil
+                ? "Workspace capacity is unavailable. Refresh before preparing this complete search."
+                : "This batch could not be prepared. No application was sent."
+            return
+        }
+        let batch = nextBatch
+        guard !batch.isEmpty else { return }
+        for job in batch where savedJob(job) == nil {
+            guard frozenContextCurrent, applications.hasFreshWorkspace, !Task.isCancelled else {
+                issue = "Your profile, CV, connection or search changed. Start this review again."; return
+            }
+            let saved = await applications.addJob(url: job.url, title: job.title, company: job.company,
+                location: job.location, country: job.country ?? "", sourceName: job.sourceName, checkedAt: job.checkedAt)
+            guard saved, frozenContextCurrent, let row = savedJob(job), row["localOnly"]?.bool != true else {
+                issue = applications.message ?? "This batch could not be prepared. No application was sent."; return
+            }
+        }
+        guard frozenContextCurrent, applications.hasFreshWorkspace, !Task.isCancelled else {
+            issue = "Your profile, CV, connection or search changed. Start this review again."; return
+        }
+        let ids = batch.compactMap { savedJob($0)?["id"]?.string }
+        guard ids.count == batch.count, Set(ids).count == ids.count else {
+            issue = "This batch could not be prepared. No application was sent."; return
+        }
+        applications.selected = Set(ids)
+        await applications.prepare()
+        guard frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
+              let items = plan["items"]?.array.map(\.object), items.count == batch.count,
+              Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
+            if applications.plan == nil { applications.selected = [] }
+            issue = applications.message ?? "This batch could not be prepared. No application was sent."
+            return
+        }
+        activeBatch = batch
+        readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
+        if readyInBatch == 0 {
+            for item in items {
+                if let url = item["job"]?.object["url"]?.string {
+                    blockedReasons[MobileApplicationPolicy.jobIdentity(url)] =
+                        item["reason"]?.string ?? "Complete this application on the employer's website."
+                }
+            }
+            await applications.stopReview(planID)
+            guard applications.plan == nil else { issue = applications.message; stopped = true; return }
+            completedIdentities.formUnion(batch.map(identity))
+            skippedIdentities.formUnion(batch.map(identity))
+            activeBatch = []; applications.selected = []
+        } else { reviewSheet = true }
+    }
+
+    @MainActor private func stopRun() async {
+        stopped = true
+        collectionTask?.cancel()
+        guard let capturedContext,
+              applications.workspaceScope == capturedContext.scope,
+              applications.workspaceActionContext.connection == capturedContext.connection else { return }
+        if let id = applications.plan?["id"]?.string, !activeBatch.isEmpty { await applications.stopReview(id) }
+        for id in submittedPlanIDs where applications.activePlanIDs.contains(id) {
+            await applications.stopReview(id)
         }
     }
 }

@@ -1020,6 +1020,143 @@ class CareerViewModel internal constructor(application: Application, private val
     }
 
     fun toggleJob(id: String) = editReview { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
+
+    fun captureCurrentSearch(done: () -> Unit) = action {
+        require(refreshInternal()) { "Refresh the connected workspace before checking this search." }
+        val current = state.value
+        val connection = current.connection ?: throw IllegalArgumentException("Connect your phone before preparing application reviews.")
+        require(!current.requiresPairing && current.plan == null && current.currentSearchRun?.batchPlanId == null &&
+            current.recoverablePlans.none { it.unapproved && !it.expired() }) {
+            "Complete or stop the existing review in Apply before starting another batch."
+        }
+        val frozen = discovery.captureCurrentSearch()
+        require(state.value.connection == connection && state.value.privateScope == current.privateScope &&
+            state.value.profile == current.profile && state.value.reviewGeneration == current.reviewGeneration) {
+            "Your profile, CV, connection or search changed. Start this review again."
+        }
+        val selected = CurrentSearchAutoApply.select(frozen, state.value)
+        mutable.update { it.copy(currentSearchRun = CurrentSearchRun(frozen = frozen, selection = selected,
+            privateScope = current.privateScope, connection = connection, profile = current.profile,
+            reviewGeneration = current.reviewGeneration),
+            notice = "Every page of the current search was checked. Review the exact counts before preparing a batch.") }
+        done()
+    }
+
+    fun currentSearchRunCurrent(run: CurrentSearchRun): Boolean {
+        val current = state.value
+        return current.currentSearchRun == run && current.connection == run.connection && current.privateScope == run.privateScope &&
+            current.profile == run.profile && current.reviewGeneration == run.reviewGeneration &&
+            discovery.captureGeneration() == run.frozen.searchGeneration &&
+            discovery.state.value.displayedFilters == run.frozen.filters &&
+            !discovery.state.value.filtersChanged
+    }
+
+    private fun requireCurrentSearchRun(): CurrentSearchRun {
+        val run = state.value.currentSearchRun ?: throw IllegalArgumentException("Check all current search results again.")
+        require(currentSearchRunCurrent(run)) {
+            "Your profile, CV, connection or search changed. Start this review again."
+        }
+        return run
+    }
+
+    fun prepareNextCurrentSearchBatch() = action {
+        require(refreshInternal()) { "Refresh the connected workspace before preparing a batch." }
+        val run = requireCurrentSearchRun()
+        val current = state.value
+        require(!current.requiresPairing && !current.profileDirty && current.profile.essentialsComplete) {
+            "Save a complete profile and PDF CV before preparing an application review."
+        }
+        require(current.liveEnabled || current.testService) {
+            "No verified Auto Apply connection is active. Use the employer links below."
+        }
+        require(!run.paused && run.batchPlanId == null && current.plan == null && current.activePlans.isEmpty()) {
+            "Complete or stop the existing review in Apply before starting another batch."
+        }
+        require(current.receipts.none { it.state in setOf("uncertain", "ready", "dispatching", "rate_limited") &&
+            it.planId in run.preparedPlanIds }) {
+            "Wait for current application receipts before preparing another batch."
+        }
+        val remaining = run.selection.eligible.drop(run.nextIndex)
+        require(remaining.isNotEmpty()) { "Every eligible result in this search has been reviewed." }
+        val reselected = CurrentSearchAutoApply.select(run.frozen.copy(jobs = remaining), current)
+        require(reselected.eligible == remaining) {
+            "Your application status changed. Check the current search again before preparing a batch."
+        }
+        val usage = current.workspaceUsage ?: throw IllegalArgumentException(
+            "Workspace capacity could not be verified. Refresh before preparing reviews.")
+        val capacity = CurrentSearchAutoApply.capacity(remaining, current, usage)
+        require(capacity.enough) {
+            "This entire eligible set exceeds workspace capacity. Narrow the search and check again."
+        }
+        val batch = remaining.take(20)
+        val saved = ArrayList<Opportunity>(batch.size)
+        try {
+            for (job in batch) {
+                requireCurrentSearchRun()
+                val response = serviceRequest(run.connection, "POST", "jobs", JSONObject().put("url", job.url)
+                    .put("title", job.title).put("company", job.company).put("location", job.location)
+                    .put("country", job.country.orEmpty()))
+                val synced = Opportunity.fromServer(response.getJSONObject("job"))
+                require(BoundaryPolicy.jobIdentity(synced.url) == BoundaryPolicy.jobIdentity(job.url) &&
+                    synced.title == job.title && synced.company == job.company && synced.location == job.location &&
+                    synced.country.equals(job.country.orEmpty(), ignoreCase = true)) {
+                    "An employer changed a job while this search was being reviewed. Search again before preparing applications."
+                }
+                saved.add(synced)
+            }
+            // The write-intent journal is bounded. Reconcile saved jobs before preparing the review.
+            refreshInternal()
+            requireCurrentSearchRun()
+            require(state.value.profile == run.profile && state.value.workspaceUsage != null) {
+                "Your profile or workspace changed while saving jobs. Refresh before preparing another batch."
+            }
+            val ids = saved.map(Opportunity::id)
+            val answers = JSONObject()
+            ids.forEach { answers.put(it, (state.value.answers[it] ?: JobAnswers()).json()) }
+            val request = JSONObject().put("jobIds", JSONArray(ids)).put("answers", answers)
+                .put("manualAppliedJobIds", JSONArray())
+                .apply { if (run.profile.linkedin.isNotEmpty()) put("reviewSchema", 3) }
+            val response = serviceRequest(run.connection, "POST", "prepare", request)
+            val plan = ReviewPlan.fromJson(response.getJSONObject("plan"))
+            require(plan.profileRevision == run.profile.revision && plan.items.map(ReviewItem::jobId) == ids &&
+                linkedReviewMatchesProfile(plan, run.profile) && !reviewIncludesTrackedApplication(state.value, plan)) {
+                "The service returned a different application review. Refresh before approving anything."
+            }
+            mutable.update { currentState ->
+                if (currentState.currentSearchRun != run) currentState else currentState.copy(plan = plan,
+                    reviewingRecoveredPlan = true,
+                    currentSearchRun = run.copy(batchPlanId = plan.id, batchEnd = run.nextIndex + batch.size,
+                        preparedPlanIds = run.preparedPlanIds + plan.id),
+                    notice = "Review this exact batch. Nothing was sent to an employer.")
+            }
+            refreshInternal()
+            require(state.value.recoverablePlans.any { it.id == plan.id && it.digest == plan.digest }) {
+                "The prepared review could not be verified. Refresh before approving anything."
+            }
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (error: Exception) {
+            mutable.update { if (it.currentSearchRun?.privateScope == run.privateScope) it.copy(
+                currentSearchRun = it.currentSearchRun?.copy(paused = true)) else it }
+            runCatching { refreshInternal() }
+            throw error
+        }
+    }
+
+    fun stopCurrentSearchRun() {
+        val planId = state.value.currentSearchRun?.batchPlanId
+        mutable.update { it.copy(currentSearchRun = null) }
+        if (planId != null) stop(planId)
+    }
+
+    fun finishBlockedCurrentSearchBatch() {
+        val run = state.value.currentSearchRun ?: return
+        val plan = state.value.plan ?: return
+        if (!currentSearchRunCurrent(run) || run.batchPlanId != plan.id ||
+            plan.items.any { it.state != "blocked" } || state.value.busy) return
+        mutable.update { it.copy(plan = null, reviewingRecoveredPlan = false,
+            currentSearchRun = run.copy(nextIndex = run.batchEnd, batchPlanId = null, batchEnd = 0),
+            notice = "This batch had no ready applications. No employer was contacted.") }
+    }
     fun editAnswers(id: String, change: (JobAnswers) -> JobAnswers) = editReview {
         it.copy(answers = it.answers + (id to change(it.answers[id] ?: JobAnswers())))
     }
@@ -1138,12 +1275,16 @@ class CareerViewModel internal constructor(application: Application, private val
                 .apply { if (plan.items.any { it.payload.safeString("linkedin").isNotEmpty() }) put("reviewSchema", 3) })
                 .requiredObjects("attempts").map(ApplicationReceipt::fromServer)
         } catch (error: Exception) {
-            mutable.update { it.copy(plan = null, activePlans = (it.activePlans + plan.id).distinct()) }
+            mutable.update { it.copy(plan = null, activePlans = (it.activePlans + plan.id).distinct(),
+                currentSearchRun = it.currentSearchRun?.let { run ->
+                    if (run.batchPlanId == plan.id) run.copy(paused = true) else run }) }
             persist()
             startPolling()
             throw error
         }
         mutable.update { it.copy(plan = null, activePlans = (it.activePlans + plan.id).distinct(),
+            currentSearchRun = it.currentSearchRun?.let { run ->
+                if (run.batchPlanId == plan.id) run.copy(nextIndex = run.batchEnd, batchPlanId = null, batchEnd = 0) else run },
             receipts = (incoming + it.receipts).distinctBy(ApplicationReceipt::id),
             notice = "The service is processing your approved applications. Receipts show each actual outcome.") }
         persist()
@@ -1237,8 +1378,10 @@ class CareerViewModel internal constructor(application: Application, private val
         val receipts = response.requiredObjects("attempts").map(ApplicationReceipt::fromServer)
         val activePlans = response.requiredStrings("activePlanIds")
         val recovered = response.requiredObjects("recoverablePlans").map(ReviewPlan::fromJson)
+        val usage = response.optJSONObject("workspaceUsage")?.let(WorkspaceUsage::fromJson)
         serviceData(serverJobs.map(Opportunity::id).distinct().size == serverJobs.size &&
             receipts.map(ApplicationReceipt::id).distinct().size == receipts.size)
+        serviceData(usage == null || usage.jobs == serverJobs.size && usage.attempts == receipts.size)
         val capabilities = response.optJSONObject("capabilities")
         serviceData(capabilities?.opt("liveEnabled") is Boolean && response.opt("mode") in setOf("test", "local"))
         serviceData(!capabilities!!.has("linkedinProfile") || capabilities.opt("linkedinProfile") is Boolean)
@@ -1261,6 +1404,7 @@ class CareerViewModel internal constructor(application: Application, private val
             receipts = receipts,
             activePlans = activePlans,
             recoverablePlans = recovered,
+            workspaceUsage = usage,
             liveEnabled = capabilities!!.getBoolean("liveEnabled"),
             clientContinuation = capabilities.opt("dispatchContinuation") == "client",
             linkedinProfile = capabilities.opt("linkedinProfile") == true,

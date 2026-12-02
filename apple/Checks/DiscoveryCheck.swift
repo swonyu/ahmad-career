@@ -462,7 +462,128 @@ private final class DiscoverySuite {
             scenarios += 1
         }
     }
+    private func runCurrentSearchApplicationChecks() async throws {
+        try check(fixture.jobs.allSatisfy { $0.autoApplySupported == nil },
+                  "A legacy discovery response has no verified automatic application support")
+        func supported(_ number: Int) -> DiscoveryJob {
+            var job = historyJob(number)
+            job.autoApplySupported = true
+            return job
+        }
+        let all = (1...55).map(supported)
+        let first = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "complete",
+            jobs: Array(all.prefix(50)), sources: [historyStatus(55)], nextCursor: "second-page",
+            totalMatches: 55, limited: false, notice: "Synthetic complete coverage")
+        let second = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "complete",
+            jobs: Array(all.dropFirst(50)), sources: [historyStatus(55)], nextCursor: nil,
+            totalMatches: 55, limited: false, notice: "Synthetic complete coverage")
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            service.handle = { _, cursor in cursor == nil ? first : second }
+            await model.search()
+            let snapshot = try await model.currentSearchApplicationSnapshot()
+            try check(snapshot.totalMatches == 55 && snapshot.jobs == all && snapshot.supported.count == 55,
+                      "The frozen current search includes all 55 verified jobs, not just the first page")
+            try check(service.calls.count == 2 && service.calls[0].1 == nil && service.calls[1].1 == "second-page",
+                      "The exact submitted query and cursor fetch the missing page")
+            try check(service.calls[0].0 == service.calls[1].0 && model.jobs.count == 50 && model.page?.nextCursor == "second-page",
+                      "Collecting a frozen set does not mutate the search or its visible pagination")
+            let firstBatch = CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: [])
+            let firstKeys = Set(firstBatch.map { MobileApplicationPolicy.jobIdentity($0.url) })
+            let secondBatch = CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: firstKeys)
+            let fortyKeys = firstKeys.union(secondBatch.map { MobileApplicationPolicy.jobIdentity($0.url) })
+            try check(firstBatch.count == 20 && secondBatch.count == 20
+                && CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: fortyKeys).count == 15,
+                "More than twenty results advance through bounded, non-overlapping review batches")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            var throttled = false
+            service.handle = { _, cursor in
+                if cursor == nil { return first }
+                if !throttled {
+                    throttled = true
+                    throw DiscoveryFailure(message: "Synthetic bounded wait", statusCode: 429, retryAfter: Date())
+                }
+                return second
+            }
+            await model.search()
+            let snapshot = try await model.currentSearchApplicationSnapshot()
+            try check(snapshot.jobs.count == 55 && service.calls.map(\.1) == [nil, "second-page", "second-page"],
+                      "A bounded Retry-After resumes the same cursor without silently dropping later results")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            service.handle = { _, cursor in cursor == nil ? first : second }
+            await model.search()
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let pending = Task { try await model.currentSearchApplicationSnapshot() }
+            try await waitUntil { gate.started }
+            model.query.keywords = "changed before the next page"
+            gate.finish(second)
+            var rejected = false
+            do { _ = try await pending.value } catch { rejected = true }
+            try check(rejected && model.jobs.count == 50 && model.page?.nextCursor == "second-page",
+                      "An edit while a missing page loads rejects the snapshot without mutating search state")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            service.handle = { _, cursor in
+                if cursor == nil { return first }
+                var repeated = second; repeated.nextCursor = "second-page"; return repeated
+            }
+            await model.search()
+            var rejected = false
+            do { _ = try await model.currentSearchApplicationSnapshot() } catch { rejected = true }
+            try check(rejected && service.calls.count == 2, "A repeated cursor cannot create a partial or unbounded application set")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            service.handle = { _, cursor in
+                if cursor == nil { return first }
+                var partial = second
+                partial = DiscoveryPage(ok: true, version: 1, generatedAt: partial.generatedAt, status: "partial",
+                    jobs: partial.jobs, sources: partial.sources, nextCursor: nil, totalMatches: partial.totalMatches,
+                    limited: false, notice: partial.notice)
+                return partial
+            }
+            await model.search()
+            var rejected = false
+            do { _ = try await model.currentSearchApplicationSnapshot() } catch { rejected = true }
+            try check(rejected, "A partial later page is never treated as the full verified result set")
+            scenarios += 1
+        }
+        do {
+            var supported = all[0], unknown = all[1], stale = all[2]
+            unknown.autoApplySupported = nil
+            stale.autoApplySupported = true
+            stale = DiscoveryJob(id: stale.id, sourceId: stale.sourceId, sourceName: stale.sourceName,
+                provider: stale.provider, title: stale.title, company: stale.company, url: stale.url,
+                location: stale.location, country: stale.country, remote: stale.remote, summary: stale.summary,
+                publishedAt: stale.publishedAt, updatedAt: stale.updatedAt, checkedAt: stale.checkedAt,
+                stale: true, autoApplySupported: true)
+            supported.autoApplySupported = true
+            try check(CurrentSearchApplicationPolicy.supported([supported, unknown, stale]) == [supported],
+                      "Unknown support and stale jobs remain employer-link work, even with a verified neighbor")
+            let duplicate = DiscoveryJob(id: "different-source:same-posting", sourceId: supported.sourceId,
+                sourceName: supported.sourceName, provider: supported.provider, title: supported.title,
+                company: supported.company, url: supported.url + "/apply?utm_source=search",
+                location: supported.location, country: supported.country, remote: supported.remote,
+                summary: supported.summary, publishedAt: supported.publishedAt, updatedAt: supported.updatedAt,
+                checkedAt: supported.checkedAt, stale: false, autoApplySupported: true)
+            let unique = CurrentSearchApplicationPolicy.nextBatch([supported, duplicate, all[3]], excluding: [])
+            try check(unique.map(\.id) == [supported.id, all[3].id],
+                      "A duplicated canonical posting appears in only one review batch")
+            scenarios += 1
+        }
+    }
     func run() async throws {
+        try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
         try await runPagingFailureChecks()
         do {

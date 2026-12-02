@@ -1239,7 +1239,9 @@ private final class LifecycleSuite {
             try check(restored.currentRecord(for: localJob)?.manualResumeName == "Manual-CV-A.pdf", "An applied record retains its self-entered filename on reload")
             try check(restored.opportunityDraft.title == "Unrelated draft", "Saving an application record preserves an unrelated opportunity draft")
             var closed = draft; closed.stage = .closed
-            try check(store.saveRecord(closed, context: store.recordEditContext(for: localJob)!, now: now) && store.isMarkedApplied(localJob), "Closing an applied application retains duplicate protection")
+            try check(store.saveRecord(closed, context: store.recordEditContext(for: localJob)!, now: now) && store.isMarkedApplied(localJob)
+                && store.hasPriorApplicationOrMarked(url: localJob["url"]!.string!),
+                "Current-search batching excludes an opportunity already marked applied, including after it closes")
             try check(store.followUpDay(for: localJob) == nil && store.activeFollowUpDays.isEmpty, "Closed records do not appear as active follow-ups")
             var saved = closed; saved.stage = .saved
             let correctionContext = store.recordEditContext(for: localJob)!
@@ -1247,7 +1249,9 @@ private final class LifecycleSuite {
             try check(!store.saveRecord(saved, context: correctionContext, now: now), "Saved cannot clear an applied mark without explicit confirmation")
             let afterCanceledCorrection = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
             try check(beforeCorrection == afterCanceledCorrection, "Canceling the not-applied correction keeps every persisted field unchanged")
-            try check(store.saveRecord(saved, context: correctionContext, confirmNotApplied: true, now: now) && !store.isMarkedApplied(localJob), "Explicit not-applied confirmation clears only the local duplicate mark")
+            try check(store.saveRecord(saved, context: correctionContext, confirmNotApplied: true, now: now) && !store.isMarkedApplied(localJob)
+                && !store.hasPriorApplicationOrMarked(url: localJob["url"]!.string!),
+                "An explicit not-applied correction clears the current-search local duplicate mark")
             try check(!store.saveRecord(draft, context: context, now: now), "An earlier editor revision cannot overwrite a newer saved record")
             scenarios += 1
         }
@@ -1583,6 +1587,32 @@ private final class LifecycleSuite {
             let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             try check(restored.connected && restored.liveSubmissionEnabled == nil, "Relaunch requires a fresh capability read despite a previously enabled session")
             try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" }, "Capability checks perform workspace reads only")
+            scenarios += 1
+        }
+        // Bulk-only usage is an optional, fresh workspace projection. Old or
+        // malformed services remain usable for the ordinary reviewed 1–20 flow.
+        do {
+            let service = TestService(); let (store, _, _) = try fixture(initial(), service: service)
+            service.handle = { _ in self.workspace(3) }
+            let missing = await store.refresh()
+            try check(missing && store.currentSearchWorkspaceUsage == nil && store.submissionAvailable,
+                      "Missing bulk usage stays unknown without disabling an ordinary test-mode review")
+            service.handle = { _ in
+                var value = self.workspace(3)
+                value["workspaceUsage"] = .object(["jobs": .number(175), "plans": .number(98),
+                    "attempts": .number(475), "remainingServiceAttempts": .number(25)])
+                return value
+            }
+            let present = await store.refresh()
+            try check(present && store.currentSearchWorkspaceUsage?.fits(newJobs: 25, candidates: 25) == true,
+                      "A fresh authenticated usage view can authorize a complete two-plan batch run")
+            service.handle = { _ in
+                var value = self.workspace(3); value["workspaceUsage"] = .object(["jobs": .string("unknown")])
+                return value
+            }
+            let malformed = await store.refresh()
+            try check(malformed && store.currentSearchWorkspaceUsage == nil && store.submissionAvailable,
+                      "Malformed usage clears old bulk authority but preserves ordinary review availability")
             scenarios += 1
         }
         // A current ready plan is insufficient when live submission is false or unknown outside explicit test mode.

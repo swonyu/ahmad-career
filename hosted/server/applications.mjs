@@ -88,13 +88,21 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
       function attemptView(row){const s=JSON.parse(row.snapshot_json);return{id:row.id,attemptId:row.id,planId:row.plan_id,jobId:row.job_id,provider:s.job.provider,region:s.job.region,employerSite:s.job.site,site:s.job.site,postingId:s.job.postingId,company:s.job.company,title:s.job.title,url:s.job.url,state:row.state,createdAt:row.created_at,dispatchedAt:row.dispatched_at,confirmedAt:row.confirmed_at,...(row.state==='confirmed'?{applicationId:row.application_id}:{}),profileRevision:s.profileRevision,resumeName:recordedResumeName(s.profile.resume),resumeSHA256:s.profile.resume?.sha256??null,payloadSHA256:s.payloadSHA256,requirementsRevision:s.requirements?.revision??null,responseSHA256:row.response_hash,mode:row.mode,evidenceMode:row.mode==='test'?'test':'live',...(row.retry_at?{retryAt:row.retry_at}:{}),dispatchCount:row.dispatch_count,error:row.error_code?{code:row.error_code,message:row.error_message}:null}}
       async function attemptsFor(workspace,planId){const rows=planId?await all('SELECT * FROM attempts WHERE workspace_id=? AND plan_id=? ORDER BY created_at,id LIMIT 500',workspace,planId):await all('SELECT * FROM attempts WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 500',workspace);return rows.map(attemptView)}
       async function planView(row,existingRows=null){const rows=existingRows??await all('SELECT * FROM attempts WHERE plan_id=? ORDER BY created_at,id LIMIT 20',row.id),mapped=new Map(rows.map(a=>[a.id,a]));return{id:row.id,digest:row.digest,profileRevision:row.profile_revision,createdAt:row.created_at,expiresAt:row.expires_at,stopped:Boolean(row.stopped),approvedAt:row.approved_at,items:JSON.parse(row.items_json).map(item=>{const a=mapped.get(item.attemptId);return a?{...item,state:a.state,reason:a.error_message??item.reason,applicationId:a.state==='confirmed'?a.application_id:undefined,retryAt:a.retry_at}:item})}}
+      // The review list is paginated. Quotas include every historical plan and attempt.
+      const workspaceUsageSQL=`SELECT
+        (SELECT COUNT(*) FROM jobs WHERE workspace_id=?) AS jobs,
+        (SELECT COUNT(*) FROM plans WHERE workspace_id=?) AS plans,
+        (SELECT COUNT(*) FROM attempts WHERE workspace_id=?) AS attempts,
+        MIN(?, MAX(0, ? - (SELECT COUNT(*) FROM attempts))) AS remainingServiceAttempts`;
+      const usageArgs=id=>[id,id,id,LIMITS.maxAttempts,LIMITS.maxGlobalAttempts];
+      const workspaceUsage=id=>first(workspaceUsageSQL,...usageArgs(id));
       async function workspaceView(ws){
         const plans=await all("SELECT p.* FROM plans p WHERE p.workspace_id=? AND p.stopped=0 AND p.expires_at>? AND p.profile_revision=? AND EXISTS(SELECT 1 FROM attempts a WHERE a.plan_id=p.id AND a.state IN ('ready','rate_limited')) ORDER BY p.created_at DESC,p.id LIMIT 20",ws.id,iso(),ws.revision);
         const attemptRows=await all('SELECT * FROM attempts WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 500',ws.id);
-        return{ok:true,mode,workspaceId:ws.id,profile:publicProfile(JSON.parse(ws.profile_json),ws.revision),profileSuggestion:await linkedInSuggestion(ws.owner_id,ws.owner_email),jobs:(await all('SELECT * FROM jobs WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 200',ws.id)).map(r=>jobView({...JSON.parse(r.data_json),id:r.id})),attempts:attemptRows.map(attemptView),capabilities:capabilities(),recoverablePlans:await Promise.all(plans.map(p=>planView(p,attemptRows))),activePlanIds:await activeIDs(ws.id)};
+        return{ok:true,mode,workspaceId:ws.id,workspaceUsage:await workspaceUsage(ws.id),profile:publicProfile(JSON.parse(ws.profile_json),ws.revision),profileSuggestion:await linkedInSuggestion(ws.owner_id,ws.owner_email),jobs:(await all('SELECT * FROM jobs WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 200',ws.id)).map(r=>jobView({...JSON.parse(r.data_json),id:r.id})),attempts:attemptRows.map(attemptView),capabilities:capabilities(),recoverablePlans:await Promise.all(plans.map(p=>planView(p,attemptRows))),activePlanIds:await activeIDs(ws.id)};
       }
       async function browserWorkspaceView(who,ws){
-        const view=ws?await workspaceView(ws):{ok:true,mode,workspaceId:null,profile:publicProfile(BLANK,0),profileSuggestion:await linkedInSuggestion(who.id,who.email),jobs:[],attempts:[],capabilities:capabilities(),recoverablePlans:[],activePlanIds:[]};
+        const view=ws?await workspaceView(ws):{ok:true,mode,workspaceId:null,workspaceUsage:await workspaceUsage(null),profile:publicProfile(BLANK,0),profileSuggestion:await linkedInSuggestion(who.id,who.email),jobs:[],attempts:[],capabilities:capabilities(),recoverablePlans:[],activePlanIds:[]};
         return{...view,accountId:who.id,accountEmail:who.email,confirmedEmail:ws?.owner_email??who.email,emailUpdateRequired:Boolean(who.email&&ws&&ws.owner_email!==who.email),deleting:Boolean(ws?.deleting_at)};
       }
       async function nativeSession(){const match=(request.headers.get('authorization')??'').match(/^Bearer ([a-f0-9]{64})$/),row=match?await first('SELECT w.* FROM native_sessions s JOIN workspaces w ON w.id=s.workspace_id WHERE s.token_hash=? AND s.expires_at>?',sha256(match[1]),iso()):null;if(!row)fail('session_required','Your phone session expired or is invalid. Pair this phone again.',401);if(row.deleting_at)fail('account_deleting','This account is being deleted. No new applications can be started.',409);return row}
@@ -241,7 +249,10 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
         } else {
           add('workspace','SELECT w.* FROM native_sessions s JOIN workspaces w ON w.id=s.workspace_id WHERE s.token_hash=? AND s.expires_at>?',sha256(request.headers.get('authorization').slice(7)),iso());
         }
-        if(spec.kind==='workspace')add('linkedinSuggestion',linkedInSuggestionSQL,browserPhone?browserIdentity.id:ws.owner_id);
+        if(spec.kind==='workspace'){
+          add('linkedinSuggestion',linkedInSuggestionSQL,browserPhone?browserIdentity.id:ws.owner_id);
+          add('workspaceUsage',workspaceUsageSQL,...usageArgs(ws?.id??null));
+        }
         if(ws) {
           if(spec.kind==='workspace') {
             add('jobs','SELECT * FROM jobs WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 200',ws.id);
@@ -265,7 +276,7 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
         let data;
         if(spec.kind==='workspace') {
           const attempts=rows('attempts');
-          data={ok:true,mode,workspaceId:current?.id??null,profile:publicProfile(current?JSON.parse(current.profile_json):BLANK,current?.revision??0),profileSuggestion:profileSuggestion(rows('linkedinSuggestion')[0],current?.owner_email??rows('authority')[0]?.email),jobs:rows('jobs').map(r=>jobView({...JSON.parse(r.data_json),id:r.id},at)),attempts:attempts.map(attemptView),capabilities:capabilities(at),recoverablePlans:await Promise.all(rows('plans').map(p=>planView(p,attempts))),activePlanIds:rows('active').map(r=>r.id)};
+          data={ok:true,mode,workspaceId:current?.id??null,workspaceUsage:rows('workspaceUsage')[0],profile:publicProfile(current?JSON.parse(current.profile_json):BLANK,current?.revision??0),profileSuggestion:profileSuggestion(rows('linkedinSuggestion')[0],current?.owner_email??rows('authority')[0]?.email),jobs:rows('jobs').map(r=>jobView({...JSON.parse(r.data_json),id:r.id},at)),attempts:attempts.map(attemptView),capabilities:capabilities(at),recoverablePlans:await Promise.all(rows('plans').map(p=>planView(p,attempts))),activePlanIds:rows('active').map(r=>r.id)};
           if(browserPhone){const email=rows('authority')[0].email??'';data={...data,accountId:browserIdentity.id,accountEmail:email,confirmedEmail:current?.owner_email??email,emailUpdateRequired:Boolean(email&&current&&current.owner_email!==email),deleting:false};}
         } else if(spec.kind==='profile')data={ok:true,profile:publicProfile(JSON.parse(current.profile_json),current.revision)};
         else if(spec.kind==='job') {

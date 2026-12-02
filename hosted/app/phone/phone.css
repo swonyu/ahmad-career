@@ -201,3 +201,11 @@
 .phone-linkedin-review dt { font-weight: 700; }
 .phone-linkedin-review dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 .phone-linkedin-review dd span,.phone-linkedin-review small { color: var(--muted); }
+
+.phone-auto-search { display: grid; gap: 14px; }
+.phone-auto-search .phone-section-heading { margin-bottom: 0; }
+.phone-auto-reviews { display: grid; gap: 12px; }
+.phone-auto-reviews > .phone-disclosure { min-width: 0; }
+.phone-auto-dispositions { display: grid; gap: 10px; max-height: 26rem; overflow: auto; margin: 12px 0 0; padding-inline-start: 22px; }
+.phone-auto-dispositions li { padding: 0 0 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.phone-auto-dispositions li span,.phone-auto-dispositions li small { display: block; color: var(--muted); line-height: 1.5; }

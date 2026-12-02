@@ -101,16 +101,19 @@
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم.";
 "All" = "الكل";
+"All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "عولجت جميع النتائج المؤهلة ضمن دفعات راجعتها. تحقّق من الإيصالات لمعرفة النتائج الفعلية.";
 "All roles" = "جميع الوظائف";
 "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied." = "جميع النسخ محفوظة. اختيار الملاحظات أو التواريخ لا يغيّر طلبًا سابقًا إلى «لم يتم التقديم».";
 "Allow contact about future opportunities (optional)" = "أسمح بالتواصل معي بشأن فرص مستقبلية (اختياري)";
 "Allow notifications in iPhone Settings" = "السماح بالإشعارات في إعدادات iPhone";
 "Allow this employer to store and process my application" = "أسمح لجهة العمل هذه بتخزين طلبي ومعالجته";
+"Already reviewed · {0}" = "سبقت مراجعتها · {0}";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا.";
 "An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept." = "استخدم عنوان سابق مكافئ للخدمة اسم تخزين منفصلًا. راجع بياناته وادمجها؛ تبقى النسخة الأصلية محفوظة.";
 "An earlier local file could not be removed. Try again." = "تعذّرت إزالة ملف محلي سابق. حاول مجددًا.";
 "An earlier review was approved elsewhere. Review its original outcome before starting another batch." = "تمت الموافقة على مراجعة سابقة في مكان آخر. راجع نتيجتها الأصلية قبل بدء مجموعة جديدة من الطلبات.";
+"An employer changed a job while this search was being reviewed. Search again before preparing applications." = "غيّرت جهة التوظيف تفاصيل وظيفة أثناء مراجعة هذا البحث. ابحث مجددًا قبل تجهيز الطلبات.";
 "An older employer response was ignored. Previous results are preserved." = "تم تجاهل استجابة أقدم من جهة العمل. النتائج السابقة محفوظة.";
 "An opportunity could not be synchronized. No application was sent." = "تعذرت مزامنة إحدى الفرص. لم يُرسل أي طلب توظيف.";
 "An uncertain result will stay paused for verification. Opening an employer link does not count as a submission." = "ستبقى النتيجة غير المؤكدة معلّقة للتحقق. فتح رابط جهة العمل لا يُعد إرسالًا لطلب.";
@@ -182,6 +185,7 @@
 "Approve and Auto Apply" = "الموافقة والتقديم التلقائي";
 "Approved" = "موافق عليه";
 "Approved applications are processing" = "تجري معالجة الطلبات المعتمدة";
+"Approved for processing · {0}" = "تمت الموافقة على معالجتها · {0}";
 "Approving an eligible application permits the service to send the reviewed fields and PDF to that employer's application provider. Provider acceptance is recorded only when the provider returns a valid receipt. Employer copies remain subject to the employer's own privacy policy." = "تسمح الموافقة على طلب مؤهل للخدمة بإرسال الحقول وملف PDF اللذين راجعتهما إلى مزوّد التقديم لدى جهة العمل تلك. لا يُسجَّل قبول المزوّد للطلب إلا عندما يعيد إيصالًا صالحًا. وتظل النسخ التي تحتفظ بها جهة العمل خاضعة لسياسة الخصوصية الخاصة بها.";
 "Arabic" = "العربية";
 "Archived research" = "بحث مؤرشف";
@@ -192,6 +196,7 @@
 "Attempt details" = "تفاصيل محاولة التقديم";
 "Auto Apply is not activated" = "التقديم التلقائي غير مفعّل";
 "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone." = "التقديم التلقائي متوقف مؤقتًا على هذا الهاتف لأن سجل تقديم يحتاج إلى مراجعة. أوقف العمل النشط وحدّث إيصالات الإرسال. لا يوقف هذا الخدمة أو هاتفًا آخر.";
+"Auto Apply to current results" = "التقديم التلقائي على نتائج البحث الحالي";
 "Auto Apply · jobs: {0}" = "التقديم التلقائي · الوظائف: {0}";
 "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site." = "الإرسال التلقائي إلى جهات العمل غير مفعّل لهذه الخدمة. لا يزال بإمكانك التقديم مباشرةً على موقع جهة العمل.";
 "Automatic sending is not enabled" = "الإرسال التلقائي غير مفعّل";
@@ -228,6 +233,7 @@
 "Career stage" = "المرحلة المهنية";
 "Changing currency or period clears the calculator; amounts are never silently relabeled. No exchange rates, taxes or deductions are applied." = "يؤدي تغيير العملة أو الفترة إلى مسح الحاسبة؛ ولا تُغيَّر تسميات المبالغ تلقائيًا. لا تُطبّق أي أسعار صرف أو ضرائب أو استقطاعات.";
 "Check LinkedIn availability again" = "إعادة التحقق من توفر تسجيل الدخول عبر لينكدإن";
+"Check all current search results again." = "تحقّق مجددًا من جميع نتائج البحث الحالي.";
 "Check application options" = "التحقق من خيارات التقديم";
 "Check employer status" = "التحقق من الحالة لدى جهة العمل";
 "Check file fingerprint" = "التحقق من بصمة الملف";
@@ -335,6 +341,8 @@
 "Closing date" = "آخر موعد للتقديم";
 "Closing keeps your earlier application on record." = "يبقى تقديمك السابق مسجّلًا عند الإغلاق.";
 "Collapsed" = "مطوي";
+"Collect results again" = "جمع النتائج مرة أخرى";
+"Collecting every page of this search…" = "جارٍ جمع كل صفحات هذا البحث…";
 "Compare" = "قارن";
 "Compare a job offer" = "قارن عرض عمل";
 "Compare both profiles" = "مقارنة الملفين الشخصيين";
@@ -349,6 +357,7 @@
 "Compare {0} at {1} in {2}" = "قارن {0} لدى {1} في {2}";
 "Complete a successful search before turning on job alerts." = "أكمل بحثاً ناجحاً قبل تفعيل تنبيهات الوظائف.";
 "Complete on employer site" = "الإكمال على موقع جهة العمل";
+"Complete or stop the existing review in Apply before starting another batch." = "أكمل المراجعة الحالية أو أوقفها في تبويب التقديم قبل بدء دفعة أخرى.";
 "Complete this application on the employer's website." = "أكمل هذا الطلب على موقع جهة العمل.";
 "Confirm Mark as not applied before clearing your applied record." = "أكّد «إلغاء علامة التقديم» قبل إزالة العلامة من سجلّك.";
 "Confirm Riyadh assignment" = "تأكد من أن مقر العمل في الرياض";
@@ -371,6 +380,7 @@
 "Connect to export the current service receipts." = "اتصل لتصدير إيصالات الإرسال الحالية من الخدمة.";
 "Connect your application service to review automatic submissions." = "اربط خدمة التقديم لمراجعة الطلبات التلقائية.";
 "Connect your phone" = "ربط هاتفك";
+"Connect your phone before preparing application reviews." = "اربط هاتفك قبل تجهيز مراجعات الطلبات.";
 "Connect your phone in two steps." = "اربط هاتفك بخطوتين.";
 "Connect your phone to sync this opportunity." = "صِل هاتفك لمزامنة هذه الفرصة.";
 "Connected" = "مرتبط";
@@ -391,6 +401,7 @@
 "Connection tokens, account passwords and application approval authority are excluded. Only PDF bytes already held by this phone can be included." = "تُستثنى رموز الاتصال وكلمات مرور الحسابات وصلاحية الموافقة على الطلبات. لا يمكن تضمين سوى بيانات ملفات PDF الموجودة بالفعل على هذا الهاتف.";
 "Contact me about future roles" = "تواصلوا معي بشأن وظائف مستقبلية";
 "Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed." = "المتابعة متوقفة مؤقتًا على هذا الهاتف بسبب طلب إيقاف. حدّث إيصالات الإرسال للتحقق من نتيجة الخدمة، أو اطلب الإيقاف مجددًا إن لزم.";
+"Continue after blocked batch" = "المتابعة بعد الدفعة غير الجاهزة";
 "Continue an earlier review" = "متابعة مراجعة سابقة";
 "Continue application review" = "متابعة مراجعة التقديم";
 "Continue job draft" = "متابعة مسودة الوظيفة";
@@ -428,6 +439,7 @@
 "Current phone workspace" = "مساحة الهاتف الحالية";
 "Current record" = "السجل الحالي";
 "Current saved details" = "التفاصيل المحفوظة حاليًا";
+"Current search · {0} results" = "نتائج البحث الحالي · {0}";
 "Daily" = "يومي";
 "Dark" = "داكن";
 "Date not set" = "لم يُحدَّد تاريخ";
@@ -483,6 +495,8 @@
 "Download the complete recovery file to keep these older records. Your saved phone data is unchanged. The file is an archive and cannot be imported or used to apply." = "نزّل ملف الاسترداد الكامل للاحتفاظ بهذه السجلات القديمة. بياناتك المحفوظة على الهاتف لم تتغير. الملف للأرشفة ولا يمكن استيراده أو استخدامه للتقديم.";
 "Draft" = "مسودة";
 "Draft details" = "تفاصيل المسودة";
+"Duplicate postings in this search · {0}" = "إعلانات مكررة في هذا البحث · {0}";
+"Duplicate results · {0}" = "نتائج مكررة · {0}";
 "During beta testing, open this app in TestFlight and choose Send Beta Feedback to contact the developer. Include the screen and steps that caused the problem. Review screenshots and diagnostics before sending." = "أثناء اختبار النسخة التجريبية، افتح هذا التطبيق في TestFlight واختر «Send Beta Feedback» للتواصل مع المطوّر. اذكر الشاشة والخطوات التي سببت المشكلة. راجع لقطات الشاشة وبيانات التشخيص قبل الإرسال.";
 "Earlier assessment: " = "التقييم السابق: ";
 "Earlier assessment: {0}" = "التقييم السابق: {0}";
@@ -543,6 +557,8 @@
 "Entry" = "مبتدئ";
 "Entry level" = "مبتدئ";
 "Every attempt, accounted for." = "سجل واضح لكل محاولة.";
+"Every eligible result in this search has been reviewed." = "تمت مراجعة جميع النتائج المؤهلة في هذا البحث.";
+"Every page of the current search was checked. Review the exact counts before preparing a batch." = "تم التحقق من جميع صفحات البحث الحالي. راجع الأعداد الدقيقة قبل تجهيز أي دفعة.";
 "Every selected board needs a complete check before alerts can start. Try the search again later." = "يلزم فحص جميع لوحات الوظائف المختارة بالكامل قبل بدء التنبيهات. أعد المحاولة لاحقاً.";
 "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility." = "يجب أن تظهر كل كلمة مفصولة بمسافة في عنوان وظيفة أو عنوان فرعي تعيده النتائج. وهذا لا يُثبت استيفاء شروط الأهلية.";
 "Evidence and freshness" = "المصادر وحداثة المعلومات";
@@ -646,6 +662,7 @@
 "I agree" = "أوافق";
 "I already applied outside Career Finder" = "قدّمت بالفعل خارج Career Finder";
 "I approve sending these details and my selected CV to the listed eligible employers." = "أوافق على إرسال هذه التفاصيل والسيرة الذاتية التي اخترتها إلى جهات العمل المؤهلة المدرجة.";
+"I consent to prepare this exact set for review. Nothing is sent until I approve each batch." = "أوافق على تجهيز هذه المجموعة للمراجعة. لن تُرسل أي دفعة قبل موافقتي عليها.";
 "I do not agree" = "لا أوافق";
 "I reviewed these details and authorize sending the ready applications to the employers shown above." = "راجعت هذه التفاصيل وأوافق على إرسال الطلبات الجاهزة إلى جهات العمل الموضحة أعلاه.";
 "I understand — return to Apply" = "فهمت — العودة إلى التقديم";
@@ -798,6 +815,7 @@
 "Needs verification" = "تحتاج إلى تحقق";
 "New employer listing. Review full requirements before applying." = "إعلان جديد من جهة عمل. راجع المتطلبات كاملة قبل التقديم.";
 "New job alerts" = "تنبيهات الوظائف الجديدة";
+"New links needed on this iPhone: {0}. Available spaces: {1}." = "عدد الروابط الجديدة المطلوب حفظها على هذا الـ iPhone: {0}. المساحة المتاحة تكفي لحفظ {1}.";
 "New matches were found, but iPhone could not schedule the alert." = "عُثر على وظائف مطابقة جديدة، لكن iPhone لم يتمكن من جدولة التنبيه.";
 "New matching jobs" = "وظائف مطابقة جديدة";
 "New only" = "الجديد فقط";
@@ -833,6 +851,7 @@
 "No saved jobs yet" = "لا توجد وظائف محفوظة بعد";
 "No saved opportunities match." = "لا توجد فرص محفوظة مطابقة.";
 "No saved roles match this view." = "لا توجد أدوار محفوظة تطابق هذا العرض.";
+"No verified Auto Apply connection is active. Use the employer links below." = "لا توجد جهة توظيف متصلة تتيح التقديم التلقائي حاليًا. استخدم روابط جهات التوظيف أدناه.";
 "Not accepted" = "لم يُقبل الإرسال";
 "Not answered" = "لم تُحدَّد إجابة";
 "Not applied" = "لم يتم التقديم";
@@ -877,6 +896,7 @@
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة.";
 "Only part of this board was included." = "تم تضمين جزء من هذه الصفحة فقط.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة.";
+"Only this frozen search is included. New alerts and later searches are excluded." = "يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
 "Open a role and update its status after you complete a step." = "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.";
@@ -982,6 +1002,7 @@
 "Preferred city text, optional" = "اسم المدينة المفضلة، اختياري";
 "Prepare a fresh review before applying." = "أعدّ مراجعة جديدة قبل التقديم.";
 "Prepare application review" = "إعداد مراجعة التقديم";
+"Prepare next batch · up to 20" = "تجهيز الدفعة التالية · حتى 20 طلبًا";
 "Prepare three achievement stories" = "جهّز ثلاثة أمثلة على إنجازاتك";
 "Prepare your CV materials" = "إعداد مواد سيرتك الذاتية";
 "Prepare your details, choose a role and review your application options." = "جهّز تفاصيلك، واختر وظيفة، وراجع خيارات التقديم.";
@@ -1078,6 +1099,8 @@
 "Recovery needs review before saving or applying" = "يلزم مراجعة الاسترداد قبل الحفظ أو التقديم";
 "Refresh" = "تحديث";
 "Refresh LinkedIn details" = "تحديث تفاصيل لينكدإن";
+"Refresh application receipts before checking this search." = "حدّث إيصالات الطلبات قبل التحقق من هذا البحث.";
+"Refresh application status" = "تحديث حالة الطلبات";
 "Refresh applications" = "تحديث الطلبات";
 "Refresh availability" = "تحديث حالة الإتاحة";
 "Refresh cooldown availability" = "تحديث حالة مهلة الانتظار";
@@ -1085,6 +1108,8 @@
 "Refresh outcomes" = "تحديث النتائج";
 "Refresh saved opportunities" = "تحديث الفرص المحفوظة";
 "Refresh service profile" = "تحديث الملف الشخصي لدى الخدمة";
+"Refresh the connected workspace before checking this search." = "حدّث مساحة العمل المتصلة قبل التحقق من هذا البحث.";
+"Refresh the connected workspace before preparing a batch." = "حدّث مساحة العمل المتصلة قبل تجهيز الدفعة.";
 "Refresh the service before making another change. The pending operation journal is full." = "حدّث بيانات الخدمة قبل إجراء تغيير آخر. امتلأ سجل العمليات المعلقة.";
 "Refresh the service connection before preparing an application with a LinkedIn profile link." = "حدّث الاتصال بالخدمة قبل إعداد طلب يتضمن رابط ملف LinkedIn.";
 "Refresh the service profile before replacing your draft." = "حدّث الملف الشخصي لدى الخدمة قبل استبدال مسودتك.";
@@ -1103,6 +1128,7 @@
 "Reload the saved profile?" = "هل تريد إعادة تحميل الملف الشخصي المحفوظ؟";
 "Reload the workspace?" = "هل تريد إعادة تحميل مساحة العمل؟";
 "Reload workspace" = "إعادة تحميل مساحة العمل";
+"Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts." = "السعة المتبقية: {0} وظيفة و{1} مراجعة و{2} محاولة في مساحة العمل و{3} محاولة في الخدمة.";
 "Remaining work was stopped. Any earlier provider outcome is preserved." = "تم إيقاف العمل المتبقي. أي نتيجة سابقة من مزوّد الخدمة محفوظة.";
 "Reminders" = "التذكيرات";
 "Remote" = "عن بُعد";
@@ -1193,7 +1219,9 @@
 "Review the role requirements" = "راجع متطلبات الوظيفة";
 "Review the saved phone draft first." = "راجع مسودة الهاتف المحفوظة أولًا.";
 "Review the saved versions before editing this record." = "راجع النسخ المحفوظة قبل تعديل هذا السجل.";
+"Review this batch" = "مراجعة هذه الدفعة";
 "Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review." = "راجع سياسة جهة العمل قبل الاختيار. يمكنك رفض التواصل بشأن الوظائف المستقبلية صراحةً. لا تدخل اختياراتك المعدّلة ضمن الطلب إلا بعد تحديث المراجعة.";
+"Review this exact batch. Nothing was sent to an employer." = "راجع هذه الدفعة كما هي. لم يُرسل أي طلب إلى جهة توظيف.";
 "Review this step" = "مراجعة هذه الخطوة";
 "Review up to 20 opportunities in one batch." = "راجع ما يصل إلى 20 فرصة في دفعة واحدة.";
 "Review what will be shared." = "راجع ما ستتم مشاركته.";
@@ -1209,6 +1237,7 @@
 "Role, skill or keyword" = "دور أو مهارة أو كلمة مفتاحية";
 "Roles" = "الأدوار";
 "Roles you want (separate with commas)" = "الأدوار التي ترغب بها (افصل بينها بفواصل)";
+"Run a complete current search before reviewing all results." = "أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج.";
 "Run approved test applications" = "تشغيل طلبات الاختبار الموافق عليها";
 "Résumé: " = "السيرة الذاتية: ";
 "Résumé: {0}" = "السيرة الذاتية: {0}";
@@ -1223,6 +1252,7 @@
 "Salary was not disclosed in the research checked {0}." = "لم يُكشف عن الراتب في البحث الذي جرت مراجعته في {0}.";
 "Saudi Arabia" = "المملكة العربية السعودية";
 "Save" = "حفظ";
+"Save a complete profile and PDF CV before preparing an application review." = "احفظ ملفًا شخصيًا مكتملًا وسيرة ذاتية بصيغة PDF قبل تجهيز مراجعة الطلب.";
 "Save a job link" = "حفظ رابط وظيفة";
 "Save a job link from any industry or country to review it later." = "احفظ رابط وظيفة من أي قطاع أو بلد للرجوع إليه لاحقًا.";
 "Save a role from Discover, or add an employer link from anywhere. Saving never sends an application." = "احفظ وظيفة من «استكشاف»، أو أضف رابط جهة عمل من أي مكان. الحفظ لا يرسل أي طلب تقديم.";
@@ -1293,6 +1323,7 @@
 "Search a role from your saved profile" = "ابحث عن مسمى وظيفي من ملفك المحفوظ";
 "Search again" = "البحث مجددًا";
 "Search again for current openings." = "ابحث مجددًا عن الوظائف المتاحة حاليًا.";
+"Search again for current, complete results before reviewing applications." = "ابحث مجددًا للحصول على نتائج حالية ومكتملة قبل مراجعة الطلبات.";
 "Search alerts are off." = "تنبيهات البحث متوقفة.";
 "Search and save jobs" = "ابحث عن وظائف واحفظها";
 "Search could not finish. Check your connection and try again; previous results are kept." = "تعذر إكمال البحث. تحقق من اتصالك ثم أعد المحاولة؛ احتُفظ بالنتائج السابقة.";
@@ -1369,6 +1400,7 @@
 "Skills" = "المهارات";
 "Skills (separate with commas)" = "المهارات (افصل بينها بفواصل)";
 "Skills, separated by commas" = "المهارات، مفصولة بفواصل";
+"Skipped · {0}" = "تم تخطيها · {0}";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية.";
 "Some employer checks were incomplete: " = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: ";
 "Some employer checks were incomplete: {0}" = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}";
@@ -1386,6 +1418,7 @@
 "Sources checked for this search" = "المصادر التي تم التحقق منها لهذا البحث";
 "Stage" = "المرحلة";
 "Stages and follow-up dates are your own records." = "المراحل وتواريخ المتابعة من سجلاتك الشخصية.";
+"Stale results · {0}" = "نتائج قديمة · {0}";
 "Start" = "البداية";
 "Start a fresh search" = "بدء بحث جديد";
 "Start a fresh search to continue." = "ابدأ بحثًا جديدًا للمتابعة.";
@@ -1400,6 +1433,7 @@
 "Stop active Auto Apply work and refresh receipts before deleting this phone workspace." = "أوقف أعمال التقديم التلقائي النشطة وحدّث إيصالات الإرسال قبل حذف مساحة العمل هذه من الهاتف.";
 "Stop active Auto Apply work and refresh receipts before deleting this workspace from the phone." = "أوقف أعمال التقديم التلقائي النشطة وحدّث إيصالات الإرسال قبل حذف مساحة العمل هذه من الهاتف.";
 "Stop active applications before replacing this phone's profile with a backup. Existing data is unchanged." = "أوقف الطلبات النشطة قبل استبدال ملف الهاتف الشخصي بنسخة احتياطية. لم تتغير البيانات الحالية.";
+"Stop collecting" = "إيقاف جمع النتائج";
 "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. " = "تعذر حفظ طلب الإيقاف بأمان، لذا قطع الهاتف الاتصال ولم يرسل طلب الإيقاف. استخدم الحساب لإلغاء الاتصال، أو أعد المحاولة عندما يتاح التخزين. ";
 "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. {0}" = "تعذر حفظ طلب الإيقاف بأمان، لذا قطع الهاتف الاتصال ولم يرسل طلب الإيقاف. استخدم الحساب لإلغاء الاتصال، أو أعد المحاولة عندما يتاح التخزين. {0}";
 "Stop earlier review and prepare update" = "إيقاف المراجعة السابقة وإعداد التحديث";
@@ -1409,10 +1443,12 @@
 "Stop the approved application in Apply before associating this applied record. Its notes, dates and earlier versions stay on this phone." = "أوقف الطلب المعتمد من قسم التقديم قبل ربط سجل التقديم هذا. تبقى ملاحظاته وتواريخه ونسخه السابقة على هذا الهاتف.";
 "Stop this batch" = "إيقاف مجموعة الطلبات هذه";
 "Stop this review" = "إيقاف هذه المراجعة";
+"Stop this run" = "إيقاف التقديم";
 "Stop was requested while preparing to send. Review receipts before approving again." = "طُلب الإيقاف أثناء التحضير للإرسال. راجع إيصالات الإرسال قبل الموافقة مجددًا.";
 "Stop watching" = "إيقاف المراقبة";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك.";
 "Stopped" = "متوقف";
+"Stopping this search prevents future batches. Previously approved applications may still finish." = "يمنع إيقاف هذا البحث تجهيز دفعات جديدة. وقد تكتمل الطلبات التي وافقت عليها سابقًا.";
 "Storage problem. {0}" = "مشكلة في التخزين. {0}";
 "Store and process this application" = "تخزين هذا الطلب ومعالجته";
 "Stored application metadata could not be read. Original data is preserved; record saving is blocked." = "تعذّرت قراءة البيانات الوصفية المخزنة للتقديم. البيانات الأصلية محفوظة؛ وحفظ السجلات محظور.";
@@ -1500,6 +1536,7 @@
 "The export destination could not be opened. Your phone data is unchanged." = "تعذّر فتح وجهة التصدير. بيانات هاتفك لم تتغير.";
 "The first PDF page could not be read." = "تعذّرت قراءة الصفحة الأولى من ملف PDF.";
 "The fit assessment and requirement summary reflect that research date." = "يعكس تقييم الملاءمة وملخص المتطلبات المعلومات المتاحة في تاريخ البحث هذا.";
+"The full current result set could not be verified. Search again before reviewing applications." = "تعذّر التحقق من مجموعة النتائج الحالية كاملةً. أعد البحث قبل مراجعة الطلبات.";
 "The historical recovery file could not be verified. Your existing data is kept. Reconnect and refresh before changing these details." = "تعذر التحقق من ملف الاسترداد التاريخي. تم الاحتفاظ ببياناتك الحالية. أعد الاتصال وحدّث قبل تغيير هذه التفاصيل.";
 "The historical recovery index is full. Existing evidence is kept." = "امتلأ فهرس الاسترداد التاريخي. تم الاحتفاظ بالأدلة الموجودة.";
 "The historical workspace checksum did not match." = "تعذّر التحقق من سلامة مساحة العمل السابقة.";
@@ -1605,6 +1642,7 @@
 "The service response could not be verified. Check receipts before trying an application again." = "تعذّر التحقق من استجابة الخدمة. تحقق من إيصالات الإرسال قبل محاولة التقديم مجددًا.";
 "The service response exceeds its allowed size." = "تجاوزت استجابة الخدمة الحجم المسموح.";
 "The service response exceeds this read's byte limit. Your previous workspace is kept." = "تجاوز رد الخدمة الحد المسموح لهذه القراءة. تم الاحتفاظ بمساحة عملك السابقة.";
+"The service returned a different application review. Refresh before approving anything." = "أعادت الخدمة مراجعة طلب مختلفة. حدّث البيانات قبل الموافقة على أي شيء.";
 "The service returned a different kind of record." = "أعادت الخدمة نوعًا مختلفًا من السجلات.";
 "The service returned a different opportunity. Your saved link and private record are kept." = "أعادت الخدمة فرصة مختلفة. احتُفظ بالرابط المحفوظ والسجل الخاص.";
 "The service returned a different workspace. The connection was not saved." = "أعادت الخدمة مساحة عمل مختلفة. لم يُحفظ الاتصال.";
@@ -1658,6 +1696,7 @@
 "These saved application records need a compatible app version. The original phone data has been preserved." = "تحتاج سجلات الطلبات المحفوظة هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية.";
 "These search fields exceed the supported limits. Earlier saved search data is kept." = "تتجاوز حقول البحث الحدود المدعومة. احتُفظ ببيانات البحث المحفوظة سابقًا.";
 "These search results are available now, but could not be saved on this phone." = "نتائج البحث متاحة الآن، لكن تعذر حفظها على هذا الهاتف.";
+"These search results changed. Search again before reviewing applications." = "تغيّرت نتائج البحث هذه. أعد البحث قبل مراجعة الطلبات.";
 "These separate planning notes stay on this device. They do not replace your application profile or go to employers." = "تبقى ملاحظات التخطيط المنفصلة هذه على جهازك. ولا تحل محل ملف التقديم الخاص بك ولا تُرسَل إلى جهات العمل.";
 "These workspace drafts need a compatible app version. The original phone data has been preserved." = "تحتاج مسودات مساحة العمل هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية.";
 "This HTTPS link could not be opened." = "تعذّر فتح رابط HTTPS هذا.";
@@ -1674,6 +1713,8 @@
 "This backup exceeds the 64 MiB import limit. Existing phone data is unchanged." = "تتجاوز هذه النسخة الاحتياطية حد الاستيراد البالغ 64 MiB. لم تتغير بيانات الهاتف الحالية.";
 "This backup exceeds the supported 64 MiB size. Existing phone data is unchanged." = "تتجاوز هذه النسخة الاحتياطية الحجم المدعوم البالغ 64 MiB. لم تتغير بيانات الهاتف الحالية.";
 "This backup has no compatible saved search." = "لا تحتوي هذه النسخة الاحتياطية على بحث محفوظ متوافق.";
+"This batch could not be prepared. No application was sent." = "تعذّر تجهيز هذه الدفعة. لم يُرسل أي طلب.";
+"This batch had no ready applications. No employer was contacted." = "لم تتضمن هذه الدفعة أي طلب جاهز. لم يتم التواصل مع أي جهة توظيف.";
 "This change could not be saved. Your previous records are intact. Check device storage and try again." = "تعذّر حفظ هذا التغيير. سجلاتك السابقة سليمة. تحقق من مساحة تخزين الجهاز ثم حاول مجددًا.";
 "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept." = "يتغيّر سجلك على هذا الهاتف فقط. تبقى الطلبات المرسلة وإيصالات الإرسال المؤكدة دون تغيير. قد تظهر الوظيفة في مراجعة جديدة للتقديم التلقائي. وتبقى النسخ السابقة من سجلك محفوظة.";
 "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone." = "يغيّر هذا سجلك الخاص ويتيح مراجعة تقديم جديدة. لا يسحب أي طلب لدى جهة العمل أو يغيّر شيئًا لديها. تبقى نسخك السابقة على هذا الهاتف.";
@@ -1686,6 +1727,7 @@
 "This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data." = "لا تحتوي هذه النسخة السابقة على سجل استرداد أصلي. اختر مراجعة نسخة الاسترداد السابقة لاستعادة بياناتها المحفوظة.";
 "This earlier review was changed. Prepare the updated choices instead." = "تغيرت هذه المراجعة السابقة. أعدّ الخيارات المحدّثة بدلًا منها.";
 "This earlier workspace is no longer available." = "لم تعد مساحة العمل السابقة هذه متاحة.";
+"This entire eligible set exceeds workspace capacity. Narrow the search and check again." = "تتجاوز كل النتائج المؤهلة سعة مساحة العمل. ضيّق البحث ثم تحقّق منها مجددًا.";
 "This export is too large. Export without PDF bytes, then save the PDF separately." = "هذا التصدير كبير جدًا. صدّر دون بيانات ملفات PDF، ثم احفظ ملف PDF منفصلًا.";
 "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing." = "يحتوي هذا الملف على نصوص قديمة تحتاج إلى إصلاح، لكن سجلاتها الأصلية مفقودة. احتفظ بأرشيف الاسترداد الكامل أو أصلح التفاصيل المتأثرة قبل الاستيراد.";
 "This file is damaged or uses an unsupported backup version. Existing phone data is unchanged." = "هذا الملف تالف أو يستخدم إصدار نسخ احتياطي غير مدعوم. لم تتغير بيانات الهاتف الحالية.";
@@ -1760,10 +1802,19 @@
 "This saved record is no longer available." = "لم يعد هذا السجل المحفوظ متاحًا.";
 "This saved search needs a newer app. Its file is preserved." = "يحتاج هذا البحث المحفوظ إلى إصدار أحدث من التطبيق. ملفه محفوظ دون تغيير.";
 "This search action is unavailable." = "إجراء البحث هذا غير متاح.";
+"This search changed while checking all results. Search again before reviewing applications." = "تغيّرت نتائج البحث أثناء التحقق من جميع الصفحات. ابحث مجددًا قبل مراجعة الطلبات.";
+"This search changed. Search again before reviewing applications." = "تغيّر هذا البحث. ابحث مجددًا قبل مراجعة الطلبات.";
+"This search could not be completed safely. Search again before reviewing applications." = "تعذّر إكمال البحث بأمان. ابحث مجددًا قبل مراجعة الطلبات.";
+"This search exceeds the results that can be verified. Narrow it and search again." = "يتجاوز هذا البحث عدد النتائج التي يمكن التحقق منها. ضيّقه ثم ابحث مجددًا.";
 "This search is available in this session but could not be saved. The earlier saved search is preserved. Retry saving when private storage is available." = "هذا البحث متاح في هذه الجلسة لكن تعذّر حفظه. البحث المحفوظ السابق محفوظ دون تغيير. أعد محاولة الحفظ عندما يصبح التخزين الخاص متاحًا.";
+"This search is incomplete. Retry it before reviewing applications." = "نتائج هذا البحث غير مكتملة. أعد البحث قبل مراجعة الطلبات.";
 "This search is incomplete. Review the source details, or retry the same search." = "هذا البحث غير مكتمل. راجع تفاصيل المصدر، أو أعد البحث نفسه.";
 "This search is too large to keep on the phone. Narrow the search to save it." = "هذا البحث كبير جدًا للاحتفاظ به على الهاتف. ضيّق البحث لحفظه.";
+"This search needs {0} new saved jobs, {1} reviews and up to {2} attempts." = "يحتاج هذا البحث إلى حفظ {0} وظيفة جديدة و{1} مراجعة وما يصل إلى {2} محاولة.";
 "This search reached its result limit. Narrow the role or location and search again." = "بلغ هذا البحث الحد الأقصى للنتائج. ضيّق نطاق الوظيفة أو الموقع وابحث مجددًا.";
+"This search returned a repeated result. Search again before reviewing applications." = "أعاد البحث نتيجة مكررة. ابحث مجددًا قبل مراجعة الطلبات.";
+"This search returned fewer results than reported. Search again before reviewing applications." = "أعاد البحث نتائج أقل من العدد المعلن. ابحث مجددًا قبل مراجعة الطلبات.";
+"This search returned too many results. Narrow it and search again." = "أعاد البحث نتائج أكثر من الحد المسموح. ضيّقه ثم ابحث مجددًا.";
 "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." = "يحفظ هذا الملف المنفصل البيانات القديمة الأصلية. وهو دليل فقط، ولا يمكن استيراده كملف شخصي أو موافقة أو إيصال تقديم.";
 "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." = "لم تؤكد هذه الخدمة دعم روابط ملفات LinkedIn. احتُفظ بتعديلاتك على هذا الهاتف. حدّث الاتصال أو اطلب من مشغّل الخدمة تحديثها.";
 "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only." = "تحتاج هذه النسخة إلى تنزيل ملف استرداد كامل. تبقى بيانات الهاتف الحالية محفوظة، وملف الاسترداد دليل فقط.";
@@ -1772,6 +1823,7 @@
 "This unencrypted file contains private information. Choose a destination you trust. Unsaved drafts are available in reviewed notes, not the saved-data backup." = "يحتوي هذا الملف غير المشفّر على معلومات خاصة. اختر وجهة تثق بها. تتوفر المسودات غير المحفوظة في الملاحظات التي تراجعها، ولا تدخل في النسخة الاحتياطية للبيانات المحفوظة.";
 "This unfinished opportunity changed. Reopen the draft list." = "تغيرت هذه الفرصة غير المكتملة. أعد فتح قائمة المسودات.";
 "This unfinished record could not be saved. Keep the note within 2,000 characters and use valid dates." = "تعذر حفظ هذا السجل غير المكتمل. اجعل الملاحظة في حدود 2,000 حرف واستخدم تواريخ صحيحة.";
+"This workspace can save {0} more new opportunities. The rest remain for manual review." = "عدد الفرص الإضافية التي يمكن حفظها في مساحة العمل هو {0}. وتبقى الفرص الأخرى للمراجعة اليدوية.";
 "This workspace contains historical text that an ordinary phone backup cannot preserve. Export the recovery record instead. Your phone data is unchanged." = "تحتوي مساحة العمل هذه على نص سابق لا تستطيع نسخة الهاتف الاحتياطية العادية حفظه. صدّر سجل الاسترداد. لم تتغير بيانات هاتفك.";
 "This workspace is too large to save on this phone. Your earlier saved data is intact. Export a backup, reduce the draft or choose a smaller PDF, then save again." = "مساحة العمل هذه كبيرة جدًا لحفظها على هذا الهاتف. بياناتك المحفوظة السابقة سليمة. صدّر نسخة احتياطية، وقلّل حجم المسودة أو اختر ملف PDF أصغر، ثم احفظ مجددًا.";
 "This workspace was removed from the phone. Other phone workspaces, older preserved recovery areas, exported files, cloud records and employer applications were not deleted." = "تمت إزالة مساحة العمل هذه من الهاتف. لم تُحذف مساحات العمل الأخرى على الهاتف أو مناطق الاسترجاع السابقة المحتفظ بها أو الملفات المصدّرة أو السجلات السحابية أو طلباتك لدى جهات العمل.";
@@ -1794,6 +1846,7 @@
 "Unavailable" = "غير متاح";
 "Unavailable — this does not mean there are no openings" = "غير متاح — هذا لا يعني عدم وجود وظائف شاغرة";
 "Uncertain" = "غير مؤكّد";
+"Uncertain results · {0}" = "نتائج بانتظار التحقق · {0}";
 "Unexpected mutation acknowledgment." = "ورد تأكيد غير متوقع لإجراء تغيير.";
 "Unfinished changes discarded. Saved notes, history and application status are kept." = "تم تجاهل التغييرات غير المكتملة. الملاحظات المحفوظة وسجل التغييرات وحالة الطلب محفوظة.";
 "Unfinished opportunity" = "فرصة غير مكتملة";
@@ -1867,6 +1920,7 @@
 "View receipts" = "عرض إيصالات الإرسال";
 "View saved versions ({0})" = "عرض النسخ المحفوظة ({0})";
 "View watched search" = "عرض البحث الذي تراقبه";
+"Wait for current application receipts before preparing another batch." = "انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى.";
 "Waiting for provider" = "بانتظار مزوّد الخدمة";
 "Waiting to retry" = "بانتظار إعادة المحاولة";
 "Watch these results instead" = "راقب هذه النتائج بدلاً منها";
@@ -1881,6 +1935,8 @@
 "Work arrangement" = "نظام العمل";
 "Work preferences" = "تفضيلات العمل";
 "Workspace" = "مساحة العمل";
+"Workspace capacity could not be verified. Refresh before preparing reviews." = "تعذّر التحقق من سعة مساحة العمل. حدّثها قبل تجهيز المراجعات.";
+"Workspace capacity is unavailable. Refresh before preparing this complete search." = "سعة مساحة العمل غير متاحة. حدّث الحالة قبل تجهيز هذا البحث الكامل.";
 "YOUR CAREER WORKSPACE" = "مساحة عملك المهنية";
 "YOUR OWN SHORTLIST" = "قائمتك المختصرة الخاصة";
 "YOUR PROFILE" = "ملفك الشخصي";
@@ -1907,6 +1963,7 @@
 "Your application draft is saved on this phone." = "حُفظت مسودة التقديم على هذا الهاتف.";
 "Your application record" = "سجل تقديمك";
 "Your application record is saved on this phone. No employer was contacted." = "حُفظ سجل التقديم على هذا الهاتف. لم يُتواصل مع أي جهة عمل.";
+"Your application status changed. Check the current search again before preparing a batch." = "تغيّرت حالة أحد طلباتك. تحقّق من البحث الحالي مجددًا قبل تجهيز دفعة.";
 "Your application workspace is connected." = "مساحة التقديم متصلة.";
 "Your application workspace keeps a phone draft and your selected PDF. The same application profile is reachable from Start, Apply and Profile in Settings. Connecting does not upload that draft. Saving to a connected service sends the applicant fields and selected CV; adding opportunities and preparing reviews sends the links and choices you provide. The phone connection token is stored in Keychain." = "تحتفظ مساحة عمل التقديم بمسودة على الهاتف وملف PDF الذي اخترته. يمكنك الوصول إلى ملف التقديم نفسه من «البداية» و«التقديم» و«الملف الشخصي» في «الإعدادات». الاتصال لا يرفع تلك المسودة. يرسل الحفظ إلى خدمة متصلة حقول المتقدم والسيرة الذاتية المختارة؛ كما ترسل إضافة الفرص وإعداد المراجعات الروابط والخيارات التي تقدمها. يُحفَظ رمز اتصال الهاتف في Keychain.";
 "Your application, step by step" = "طلب توظيفك، خطوة بخطوة";
@@ -1962,6 +2019,8 @@
 "Your private workspace" = "مساحة عملك الخاصة";
 "Your profile" = "ملفك الشخصي";
 "Your profile changed in another window" = "تغيّر ملفك الشخصي في نافذة أخرى";
+"Your profile or workspace changed while saving jobs. Refresh before preparing another batch." = "تغيّر ملفك الشخصي أو مساحة العمل أثناء حفظ الوظائف. حدّث البيانات قبل تجهيز دفعة أخرى.";
+"Your profile, CV, connection or search changed. Start this review again." = "تغيّر ملفك الشخصي أو سيرتك الذاتية أو اتصالك أو بحثك. ابدأ المراجعة من جديد.";
 "Your profile, application records and appearance preference remain separate. Connecting never submits an application." = "يبقى ملفك الشخصي وسجلات التقديم وتفضيل المظهر منفصلة. الاتصال لا يقدّم أي طلب.";
 "Your progress" = "تقدّمك";
 "Your record stays on this phone. Saving it does not send an application or a message." = "يبقى سجلك على هذا الهاتف. حفظه لا يرسل طلبًا أو رسالة.";
@@ -1989,6 +2048,7 @@
 "{0} Review and submit personally on the employer website." = "{0} راجع وقدّم بنفسك على موقع جهة العمل.";
 "{0} Saved records remain available; this workspace cannot be overwritten." = "{0} تبقى السجلات المحفوظة متاحة؛ ولا يمكن استبدال محتوى مساحة العمل هذه.";
 "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped." = "الإضافات: {0}؛ القيم الحالية المحفوظة كما هي: {1}؛ حقول الملف أو قائمة التحقق التي تم تجاوزها: {2}.";
+"{0} already applied or attempted" = "سبق التقديم عليها أو جرت محاولة للتقديم عليها · {0}";
 "{0} and any PDF bytes held on this phone" = "{0} وأي بيانات لملفات PDF محفوظة على هذا الهاتف";
 "{0} at {1}" = "{0} لدى {1}";
 "{0} before choosing what to keep." = "{0} قبل اختيار ما تريد الاحتفاظ به.";
@@ -1997,6 +2057,7 @@
 "{0} invalid listings were excluded." = "تم استبعاد إعلانات غير صالحة، وعددها {0}.";
 "{0} listing checks failed; results may be incomplete." = "تعذر التحقق من إعلانات عددها {0}؛ قد تكون النتائج غير مكتملة.";
 "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept." = "يجب أن يكون {0} في سطر واحد وألا يتجاوز 500 حرف. مسودتك غير المكتملة محفوظة.";
+"{0} need the employer website" = "تتطلب التقديم عبر موقع جهة التوظيف · {0}";
 "{0} new matches found in the latest complete check." = "عُثر على {0} وظائف مطابقة جديدة في آخر فحص مكتمل.";
 "{0} new roles match your watched search. Open Search to review." = "هناك {0} وظائف جديدة تطابق البحث الذي تراقبه. افتح البحث لمراجعتها.";
 "{0} of 2 selected" = "الفرص المحددة: {0} من ٢";
@@ -2007,11 +2068,13 @@
 "{0} of {1} selected" = "تم اختيار {0} من {1}";
 "{0} of {1} shown" = "المعروض: {0} من {1}";
 "{0} private records" = "{0} سجل خاص";
+"{0} remain" = "المتبقي · {0}";
 "{0} role new to this search" = "فرصة جديدة في هذا البحث: {0}";
 "{0} roles new to this search" = "فرص جديدة في هذا البحث: {0}";
 "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted." = "الوظائف المحفوظة: {0} · سجلات التقديم: {1} · تعديلات السجلات غير المكتملة: {2}. لن يُقدَّم أي طلب إلى جهة عمل.";
 "{0} saved jobs · {1} private application records · {2} unfinished record edits" = "الوظائف المحفوظة: {0} · سجلات التقديم الخاصة: {1} · تعديلات السجلات غير المكتملة: {2}";
 "{0} saved links" = "{0} رابط محفوظ";
+"{0} with verified Auto Apply support" = "تدعم التقديم التلقائي عبر جهة التوظيف · {0}";
 "{0} without PDF bytes" = "{0} دون بيانات ملفات PDF";
 "{0} · PDF" = "{0} · PDF";
 "{0} · PDF résumé" = "{0} · السيرة الذاتية بصيغة PDF";

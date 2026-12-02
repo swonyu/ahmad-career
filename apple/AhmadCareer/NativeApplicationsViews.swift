@@ -1645,10 +1645,11 @@ private struct NativeHostedServicePresenter: UIViewControllerRepresentable {
     }
 }
 
-private struct NativeApplicationReview: View {
+struct NativeApplicationReview: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
     let manualAppliedURLs: Set<String>
+    var onSubmitted: ((String, Set<String>, [String: String]) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var approved = false
     @State private var changed = false
@@ -1787,6 +1788,7 @@ private struct NativeApplicationReview: View {
                     Toggle(l10n("I approve sending these details and my selected CV to the listed eligible employers."), isOn: $approved)
                         .font(.subheadline)
                         .disabled(!model.submissionAvailable)
+                        .accessibilityIdentifier("application.review.approval")
                     if model.profileNeedsSync {
                         Text(l10n("Save your current application details before approving this review."))
                             .font(.caption).foregroundStyle(.orange)
@@ -1800,13 +1802,31 @@ private struct NativeApplicationReview: View {
                 }
                 Section {
                     Button {
-                        Task { if await model.submitReviewed() { dismiss() } }
+                        Task {
+                            let reviewedID = model.plan?["id"]?.string
+                            let reviewedItems = model.plan?["items"]?.array.map(\.object) ?? []
+                            let reviewedReady = Set(reviewedItems
+                                .filter { ApplicationReviewPolicy.eligible($0) }
+                                .compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) })
+                            var reviewedBlocked: [String: String] = [:]
+                            for item in reviewedItems where !ApplicationReviewPolicy.eligible(item) {
+                                if let url = item["job"]?.object["url"]?.string {
+                                    reviewedBlocked[MobileApplicationPolicy.jobIdentity(url)] =
+                                        item["reason"]?.string ?? "Complete this application on the employer's website."
+                                }
+                            }
+                            if await model.submitReviewed() {
+                                if let reviewedID { onSubmitted?(reviewedID, reviewedReady, reviewedBlocked) }
+                                dismiss()
+                            }
+                        }
                     } label: {
                         Label(l10n.format("Auto Apply · jobs: {0}", [String(describing: ready)]), systemImage: "paperplane.fill")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
                         .disabled(!approved || changed || ready == 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
+                        .accessibilityIdentifier("application.review.submit")
                 }
                 if let id = model.plan?["id"]?.string {
                     Section {

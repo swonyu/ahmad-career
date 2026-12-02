@@ -1,5 +1,6 @@
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
-import {sha256,countryCodes} from './validation.mjs';
+import {sha256,countryCodes,leverTarget} from './validation.mjs';
+import {loadConfiguration,connectorFor} from './provider.mjs';
 import {SERVICE_ORIGIN} from './applications.mjs';
 import {createDiscoveryKeywordMatcher,DISCOVERY_KEYWORD_MATCHING_VERSION} from './discovery-keywords.mjs';
 import {sourceRecord,parseDiscoverySourceIdentity} from '../shared/discovery-source-identity.mjs';
@@ -89,6 +90,24 @@ export function normalizeDiscoveryJob(raw,source,now=Date.now()){
   }
   if(!title)return null;
   return {id:source.id+':'+id,sourceId:source.id,sourceName:source.name,provider:source.provider,title,company:source.name,url,location,country,remote:remoteValue(raw,source.provider,location),summary,publishedAt,updatedAt};
+}
+
+// Capability is evaluated when a page is read, outside the shared board cache.
+// A single boolean is public. Application preparation revalidates the posting
+// and the member's private profile before it can create a dispatchable attempt.
+function withApplicationSupport(jobs, env, now) {
+  let config;
+  try { config = loadConfiguration(env); } catch { /* Keep public search usable. */ }
+  return jobs.map(job => {
+    let autoApplySupported = false;
+    if (job.provider === 'lever' && !job.stale && config?.connectors.length) {
+      try {
+        const target = leverTarget(job.url);
+        autoApplySupported = target?.key === job.id && connectorFor(config, target, env, now).supported;
+      } catch { /* A malformed historical posting is still manual. */ }
+    }
+    return {...job, autoApplySupported};
+  });
 }
 
 function sourceError(code,message,retrySeconds=60){return new DiscoveryError(code,message,503,retrySeconds)}
@@ -248,7 +267,7 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       const offset=query.page?.o??0,next=offset+DISCOVERY_LIMITS.pageSize,nextCursor=next<jobs.length?Buffer.from(JSON.stringify({v:1,o:next,q:query.queryHash,s:snapshot})).toString('base64url'):null;
       const sources=results.map(result=>result.source),status=sources.every(s=>s.status==='unavailable')?'unavailable':sources.some(s=>['stale','unavailable'].includes(s.status)||s.limited||s.error)?'partial':'complete';
       const limited=sources.some(s=>s.limited),notice=DISCOVERY_NOTICE+(limited?' One or more boards reached a job or data-size limit. Filters apply to the retained subset.':'');
-      return json(200,{ok:true,version:1,generatedAt:new Date(now()).toISOString(),status,jobs:jobs.slice(offset,next),sources,nextCursor,totalMatches:jobs.length,limited,notice});
+      return json(200,{ok:true,version:1,generatedAt:new Date(now()).toISOString(),status,jobs:withApplicationSupport(jobs.slice(offset,next),env,now()),sources,nextCursor,totalMatches:jobs.length,limited,notice});
     }catch(error){
       const known=error instanceof DiscoveryError?error:new DiscoveryError('discovery_unavailable','Public job discovery is temporarily unavailable. Your saved applications are unchanged.',503);
       return json(known.status,{ok:false,error:{code:known.code,message:known.message}},known.status===429?{'Retry-After':String(known.retrySeconds||60)}:{});

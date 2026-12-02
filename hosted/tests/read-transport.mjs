@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
-import {createHostedApplicationHandler,SERVICE_ORIGIN} from '../server/applications.mjs';
+import {createHostedApplicationHandler,SERVICE_ORIGIN,LIMITS} from '../server/applications.mjs';
 import {sha256,canonical} from '../server/validation.mjs';
 import {MAX_FRAGMENT_BYTES,MAX_FRAME_BYTES,SNAPSHOT_LIFETIME_MS,makeReadDocument,canonicalReadChunks,createReadFrame,createReadExport,verifyReadCursor,signReadCursor,restoreReadDocument,hasMalformedText,legacyTextPathAllowed} from '../server/read-transport.mjs';
 
@@ -64,6 +64,35 @@ function fixture() {
   }
   return{db,env,state,request,call,workspaceId,accountId,owner,profile,job,plan,close:()=>db.close()};
 }
+
+test('both workspace protocols count historical plans and report only usable service headroom',async t=>{
+  const f=fixture();t.after(f.close);
+  const first=f.plan();
+  const makePlans=f.db.prepare(`INSERT INTO plans(id,workspace_id,digest,profile_revision,created_at,expires_at,items_json,stopped)
+    VALUES(?,?,?,0,?,?,'[]',1)`);
+  for(let i=0;i<24;i++)makePlans.run(randomUUID(),f.workspaceId,first.digest,iso(START),iso(START));
+  async function checkViews(remainingServiceAttempts){
+    for(const browser of [true,false])for(const v2 of [true,false]){
+      const path=browser?'/api/phone/workspace':'/api/apply/workspace';
+      const {body,status}=await f.call(path,{browser,v2});
+      assert.equal(status,200);
+      const view=v2?parseFrame(body).data:body;
+      assert.equal(view.recoverablePlans.length,1);
+      assert.deepEqual(view.workspaceUsage,{jobs:1,plans:25,attempts:1,remainingServiceAttempts});
+    }
+  }
+  await checkViews(LIMITS.maxAttempts);
+  const other=randomUUID(),otherPlan=randomUUID();
+  f.db.prepare('INSERT INTO workspaces(id,owner_id,owner_email,created_at,profile_json) VALUES(?,?,?,?,?)')
+    .run(other,'another-owner','other@example.com',iso(START),JSON.stringify(blank()));
+  makePlans.run(otherPlan,other,first.digest,iso(START),iso(START));
+  f.db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<?)
+    INSERT INTO attempts(id,plan_id,workspace_id,applicant_hash,job_key,job_id,state,snapshot_json,created_at)
+    SELECT 'other-attempt-'||i,?,?,'synthetic','posting-'||i,'job-'||i,'blocked','{}',? FROM n`)
+    .run(LIMITS.maxGlobalAttempts-4,otherPlan,other,iso(START));
+  await checkViews(3);
+  assert.equal(f.state.submissions,0);
+});
 
 test('exact malformed UTF-16, Arabic, emoji and literal escapes round-trip without rewriting digests',()=>{
   const data={ok:true,profile:{...blank(),firstName:'ع😀\uD800\\uD800�',lastName:'\uDC00',resume:{name:'a\uD800.pdf'}},recoverablePlans:[{id:randomUUID(),digest:'a'.repeat(64),items:[{payloadSummary:{comments:'x\uD800y'},requirementsRevision:'r\uDC00'}]}]};

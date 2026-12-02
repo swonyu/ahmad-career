@@ -42,7 +42,8 @@ data class DiscoverySourceStatus(val id: String, val name: String, val provider:
     val status: String, val checkedAt: String?, val availableCount: Int, val matchedCount: Int, val limited: Boolean, val error: String?)
 data class DiscoveredJob(val id: String, val sourceId: String, val sourceName: String, val provider: String,
     val title: String, val company: String, val url: String, val location: String, val country: String?, val remote: Boolean?,
-    val summary: String, val publishedAt: String?, val updatedAt: String?, val checkedAt: String, val stale: Boolean)
+    val summary: String, val publishedAt: String?, val updatedAt: String?, val checkedAt: String, val stale: Boolean,
+    val autoApplySupported: Boolean = false)
 data class DiscoveryPage(val generatedAt: String, val status: String, val jobs: List<DiscoveredJob>,
     val sources: List<DiscoverySourceStatus>, val nextCursor: String?, val totalMatches: Int, val limited: Boolean, val notice: String)
 data class DiscoveryUiState(val catalog: DiscoveryCatalog? = null, val catalogLoading: Boolean = false, val catalogError: String? = null,
@@ -368,10 +369,12 @@ object DiscoveryCodec {
         val jobs = value.objects("jobs").map { item ->
             val country = item.nullableText("country"); valid(country == null || country.matches(Regex("[A-Za-z]{2}")))
             valid(item.has("remote") && (item.isNull("remote") || item.opt("remote") is Boolean))
+            valid(!item.has("autoApplySupported") || item.opt("autoApplySupported") is Boolean)
             DiscoveredJob(item.text("id"), item.text("sourceId"), item.text("sourceName"), item.text("provider"),
                 item.text("title"), item.text("company"), https(item.text("url")), item.text("location", true), country,
                 if (item.isNull("remote")) null else item.getBoolean("remote"), item.text("summary", true),
-                instant(item.nullableText("publishedAt")), instant(item.nullableText("updatedAt")), instant(item.text("checkedAt"))!!, item.flag("stale"))
+                instant(item.nullableText("publishedAt")), instant(item.nullableText("updatedAt")), instant(item.text("checkedAt"))!!,
+                item.flag("stale"), item.opt("autoApplySupported") == true)
         }
         valid(maxJobs in 1..DiscoverySnapshotCodec.MAX_JOBS && jobs.size <= maxJobs && jobs.map { it.id }.distinct().size == jobs.size)
         val sources = value.objects("sources").map { item ->
@@ -397,6 +400,35 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
     private var catalogJob: Job? = null
     private var searchJob: Job? = null
     private var generation = 0L
+    internal fun captureGeneration() = generation
+
+    /** A fresh public query traverses beyond the 200 rows retained for the display. */
+    internal suspend fun captureCurrentSearch(): FrozenCurrentSearch {
+        val before = state.value
+        require(before.status == "complete" && !before.restoredSearch && !before.loading && !before.restoringSearch &&
+            before.displayedFilters != null && !before.filtersChanged) {
+            "Search again for current, complete results before reviewing applications."
+        }
+        val token = generation
+        val filters = before.displayedFilters.cleaned()
+        val displayed = lastPage
+        require(displayed != null && displayed.jobs == before.jobs && displayed.sources == before.sources &&
+            displayed.status == before.status && displayed.totalMatches == before.totalMatches) {
+            "These search results changed. Search again before reviewing applications."
+        }
+        val frozen = CurrentSearchAutoApply.freeze(filters, displayed) { cursor ->
+            require(generation == token && state.value.displayedFilters == before.displayedFilters &&
+                state.value.filters.cleaned() == filters && !state.value.loading) {
+                "This search changed. Search again before reviewing applications."
+            }
+            service.search(filters, cursor)
+        }
+        require(generation == token && state.value.displayedFilters == before.displayedFilters &&
+            state.value.filters.cleaned() == filters && !state.value.loading) {
+            "This search changed. Search again before reviewing applications."
+        }
+        return frozen.copy(searchGeneration = token)
+    }
     private var privateStore: PrivateStore? = null
     private var privateKey: String? = null
     private var storageGeneration = 0L

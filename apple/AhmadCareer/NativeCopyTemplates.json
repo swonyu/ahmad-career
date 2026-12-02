@@ -152,6 +152,14 @@
     "arguments": 1
   },
   {
+    "key": "This workspace can save {0} more new opportunities. The rest remain for manual review.",
+    "parts": [
+      "This workspace can save ",
+      " more new opportunities. The rest remain for manual review."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Retry becomes available after {0}. Refresh this review when the waiting period ends.",
     "parts": [
       "Retry becomes available after ",
@@ -174,6 +182,17 @@
       ""
     ],
     "arguments": 1
+  },
+  {
+    "key": "Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
+    "parts": [
+      "Remaining capacity: ",
+      " jobs, ",
+      " reviews, ",
+      " workspace attempts and ",
+      " service attempts."
+    ],
+    "arguments": 4
   },
   {
     "key": "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped.",
@@ -248,6 +267,16 @@
     "arguments": 1
   },
   {
+    "key": "This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
+    "parts": [
+      "This search needs ",
+      " new saved jobs, ",
+      " reviews and up to ",
+      " attempts."
+    ],
+    "arguments": 3
+  },
+  {
     "key": "{0} new roles match your watched search. Open Search to review.",
     "parts": [
       "",
@@ -262,6 +291,15 @@
       ""
     ],
     "arguments": 1
+  },
+  {
+    "key": "New links needed on this iPhone: {0}. Available spaces: {1}.",
+    "parts": [
+      "New links needed on this iPhone: ",
+      ". Available spaces: ",
+      "."
+    ],
+    "arguments": 2
   },
   {
     "key": "{0} Review and submit personally on the employer website.",
@@ -452,6 +490,14 @@
     "arguments": 1
   },
   {
+    "key": "Duplicate postings in this search · {0}",
+    "parts": [
+      "Duplicate postings in this search · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Fixed allowances for chosen period, {0}",
     "parts": [
       "Fixed allowances for chosen period, ",
@@ -522,6 +568,14 @@
     "parts": [
       "Your newly selected PDF is kept: ",
       ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} with verified Auto Apply support",
+    "parts": [
+      "",
+      " with verified Auto Apply support"
     ],
     "arguments": 1
   },
@@ -608,6 +662,14 @@
     "arguments": 1
   },
   {
+    "key": "{0} already applied or attempted",
+    "parts": [
+      "",
+      " already applied or attempted"
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Application opportunities · {0}",
     "parts": [
       "Application opportunities · ",
@@ -650,6 +712,14 @@
     "arguments": 2
   },
   {
+    "key": "Approved for processing · {0}",
+    "parts": [
+      "Approved for processing · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Opportunities to review · {0}",
     "parts": [
       "Opportunities to review · ",
@@ -665,6 +735,22 @@
       ""
     ],
     "arguments": 2
+  },
+  {
+    "key": "{0} need the employer website",
+    "parts": [
+      "",
+      " need the employer website"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Current search · {0} results",
+    "parts": [
+      "Current search · ",
+      " results"
+    ],
+    "arguments": 1
   },
   {
     "key": "Latest file fingerprint: {0}",
@@ -747,6 +833,14 @@
     "arguments": 1
   },
   {
+    "key": "Duplicate results · {0}",
+    "parts": [
+      "Duplicate results · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Earlier assessment: {0}",
     "parts": [
       "Earlier assessment: ",
@@ -788,6 +882,14 @@
     "arguments": 2
   },
   {
+    "key": "Uncertain results · {0}",
+    "parts": [
+      "Uncertain results · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} of 2,000 characters",
     "parts": [
       "",
@@ -800,6 +902,14 @@
     "parts": [
       "",
       " · marked as applied"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Already reviewed · {0}",
+    "parts": [
+      "Already reviewed · ",
+      ""
     ],
     "arguments": 1
   },
@@ -1031,6 +1141,14 @@
     "arguments": 1
   },
   {
+    "key": "Stale results · {0}",
+    "parts": [
+      "Stale results · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Try again after {0}",
     "parts": [
       "Try again after ",
@@ -1227,6 +1345,14 @@
     "arguments": 2
   },
   {
+    "key": "Skipped · {0}",
+    "parts": [
+      "Skipped · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} of {1} shown",
     "parts": [
       "",
@@ -1290,6 +1416,14 @@
     "parts": [
       "Choose ",
       ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "{0} remain",
+    "parts": [
+      "",
+      " remain"
     ],
     "arguments": 1
   },

@@ -29,6 +29,7 @@ import { readCheckedPDF } from "./pdf";
 import { applicationRecordsCSV, followUpCalendar, matchesSavedList, savedListEmptyMessage, type SavedStage } from "./record-tools";
 import { observeNavigationInset } from "./navigation-inset";
 import { continueApprovedPlan } from "./dispatch";
+import { currentSearchCapacity, freezeCurrentSearch, prepareCurrentSearchChunks, selectCurrentSearchJobs, type FrozenSearch, type SearchSelection } from "./current-search-auto-apply";
 import { stopBatchOnce as stopCapturedBatch, type BatchContext } from "./batch-stop";
 import { HistoricalTextNotice, ApplicationDetails, JobCard, JobShare, Modal, ProfileEditor, Readiness, RecordEditor, RecordSummary, ReviewDetails, recoverPhoneFocus } from "./components";
 import { blankEmployerAnswer, blankJobLinkDraft, receiptLabel, blankProfile, blankRecord, retainRecordJobContext, blankSnapshot, catalogSchema, civilDate, stageNames, stages, checkReview, discoveryPageSchema, discoveryPath, draftProfileSchema, emptyFilters, jobIdentity, jobSchema, linkedInFillChanges, linkedInSearch, parseSnapshot, planSchema, profileEssentials, profileRequest, profileSchema, publicURL, reviewRequest, today, updateRecord, type ApplicationRecord, type EmployerAnswer, type PhoneSafety, type RecoveryDraft, type Catalog, type DiscoveryPage, type Filters, type Job, type JobLinkDraft, type PhoneSnapshot, type Plan, type Profile, type ProfileSuggestion, type Receipt, type Workspace } from "./model";
@@ -39,6 +40,7 @@ type Tab = "search" | "saved" | "apply" | "profile" | "settings";
 type Dialog = { kind: "details"; job: Job } | { kind: "record"; job: Job; record: ApplicationRecord; existed: boolean; scope: string; editorId: string; initialDraft?: ApplicationRecord } | { kind: "remove"; job: Job; scope: string } | { kind: "add"; draft: JobLinkDraft; scope: string; editorId: string } | { kind: "delete-record"; record: ApplicationRecord; scope: string } | { kind: "clear"; scope: string; generation: number } | { kind: "clear-old"; scope: string; updatedAt: string } | { kind: "recover"; draft: RecoveryDraft } | { kind: "versions" } | { kind: "linkedin-suggestion"; accountId: string; workspaceId: string; scope: string; suggestion: ProfileSuggestion; confirmedEmail: string } | { kind: "signin" } | null;
 type Notice = { text: string; values?: readonly number[]; error?: boolean } | null;
 type InstallPrompt = Event & { prompt: () => Promise<{ outcome: "accepted" | "dismissed" }>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+type AutoSearch = { id: string; scope: string; accountId: string | null; workspaceId: string | null; frozen: FrozenSearch; selection: SearchSelection; plans: Plan[]; confirmedPlanIds: string[]; preparedJobs: number; phase: "captured" | "preparing" | "prepared" | "sending" | "paused" | "complete" | "stopped" };
 const tabs = [{ id: "search", label: "Search", icon: Search }, { id: "saved", label: "Saved", icon: Bookmark }, { id: "apply", label: "Apply", icon: Send }, { id: "profile", label: "Profile", icon: UserRound }, { id: "settings", label: "Settings", icon: Settings2 }] as const;
 const titles = { search: "Search jobs", saved: "Saved jobs", apply: "Applications", profile: "Profile", settings: "Settings" };
 const subtitles = { search: "Search selected employer boards and save jobs to review later.", saved: "View saved jobs, application records and follow-up dates.", apply: "Review every detail you share and keep track of the outcome.", profile: "Edit your contact details, CV and job preferences.", settings: "Manage appearance, language, account connections and saved data." };
@@ -68,6 +70,14 @@ function DiscoveryEmptyState({ status, busy, onRetry, onChooseBoards, retryCompl
 function message(error: unknown): string {
   if (error instanceof z.ZodError) return "Some information could not be verified. Check your details and try again.";
   return error instanceof Error ? error.message : "This could not be completed. Your earlier information is still here.";
+}
+function waitForSearchBudget(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(new DOMException("Cancelled", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { signal.removeEventListener("abort", cancel); resolve(); }, milliseconds);
+    const cancel = () => { clearTimeout(timer); reject(new DOMException("Cancelled", "AbortError")); };
+    signal.addEventListener("abort", cancel, { once: true });
+  });
 }
 function withPDF(online: Profile, local?: Profile): Profile {
   return online.resume && local?.resume?.sha256 === online.resume.sha256 && local.resume.dataBase64 ? { ...online, resume: { ...online.resume, dataBase64: local.resume.dataBase64 } } : online;
@@ -127,6 +137,10 @@ export default function PhoneApp({ account }: { account: Account }) {
   const [employerAnswers, setEmployerAnswers] = useState<Record<string, EmployerAnswer>>({}), [reviewAccepted, setReviewAccepted] = useState(false);
   const [batchPlanId, setBatchPlanId] = useState<string | null>(null), [stopRequested, setStopRequested] = useState(false);
   const stopRequestedRef = useRef(false);
+  const [autoSearch, setAutoSearchState] = useState<AutoSearch | null>(null), autoSearchRef = useRef<AutoSearch | null>(null);
+  const [autoSending, setAutoSending] = useState(false);
+  const [autoCaptureProgress, setAutoCaptureProgress] = useState<{ checked: number; total: number; waiting: boolean } | null>(null);
+  const [autoDispositionsOpen, setAutoDispositionsOpen] = useState(false), [autoOpenReviews, setAutoOpenReviews] = useState<string[]>([]);
   const [editorDraft, setEditorDraft] = useState<ApplicationRecord | null>(null);
   const [safetyState, setSafetyState] = useState<PhoneSafety>({ holds: [], recovery: [] });
   const [safetyError, setSafetyError] = useState(""), [storageCode, setStorageCode] = useState(""), [recoveryStatus, setRecoveryStatus] = useState("");
@@ -149,6 +163,11 @@ export default function PhoneApp({ account }: { account: Account }) {
   const [readIssue, setReadIssue] = useState<PhoneReadError | null>(null);
   const readIssueRef = useRef<PhoneReadError | null>(null);
   const rememberReadIssue = (value: PhoneReadError | null) => { readIssueRef.current = value; setReadIssue(value); };
+  const setAutoSearch = (value: AutoSearch | null) => { autoSearchRef.current = value; setAutoSearchState(value); };
+  const editAutoSearch = (id: string, change: (value: AutoSearch) => AutoSearch) => {
+    const current = autoSearchRef.current;
+    if (current?.id === id) setAutoSearch(change(current));
+  };
 
   function setFilters(value: Filters) {
     // Update on the actual edit/restore event so a pending request can save the
@@ -262,7 +281,7 @@ export default function PhoneApp({ account }: { account: Account }) {
       quarantine.current = { snapshot: current, profile, formChanged, dialog: recoverableDialog, dialogDirty: Boolean(recoverableDialog && dialogDirty), editorDraft: recoverableDialog?.kind === "record" ? editorDraft : null }; setHasQuarantinedEdits(true);
       if (drafts.length) { setRecoveryStatus("Keeping unfinished edits private for the original account…"); void preserveUnfinished(current.scope, drafts).then(() => setRecoveryStatus("Unfinished edits were saved privately for the original account. Sign in with that account to recover them.")).catch(() => setRecoveryStatus("Unfinished edits are kept on this page. Sign in with the original account and recover or export them before reloading.")); }
     }
-    setSafetyState({ holds: [], recovery: [] }); setSafetyError(""); setEditorDraft(null); setStorageCode(""); epoch.current++; identityUnverified.current = false; snapshotRef.current = null; workspaceRef.current = null; startupFilterEdits.current.clear(); liveSearchShown.current = false; setSnapshot(null); setWorkspace(null); setProfile(blankProfile()); setFormChanged(false); setPlan(null); setSelected([]); setDialog(null); setDialogDirty(false); setConfirmDialogDiscard(false); setOlderDrafts([]); setStorageProblem(""); setSearchPage(null); setSearchedFilters(null); setSearchNewResult(null); setShowNewOnly(false); setFilters({ ...emptyFilters }); setEmployerAnswers({}); setReviewAccepted(false); setCheckingIdentity(false); setLocked(true); };
+    setSafetyState({ holds: [], recovery: [] }); setSafetyError(""); setEditorDraft(null); setStorageCode(""); epoch.current++; identityUnverified.current = false; snapshotRef.current = null; workspaceRef.current = null; startupFilterEdits.current.clear(); liveSearchShown.current = false; setSnapshot(null); setWorkspace(null); setProfile(blankProfile()); setFormChanged(false); setPlan(null); setSelected([]); setAutoSearch(null); setAutoSending(false); setAutoDispositionsOpen(false); setAutoOpenReviews([]); setDialog(null); setDialogDirty(false); setConfirmDialogDiscard(false); setOlderDrafts([]); setStorageProblem(""); setSearchPage(null); setSearchedFilters(null); setSearchNewResult(null); setShowNewOnly(false); setFilters({ ...emptyFilters }); setEmployerAnswers({}); setReviewAccepted(false); setCheckingIdentity(false); setLocked(true); };
   const lockFromEffect = useEffectEvent(() => lock());
 
   useEffect(() => {
@@ -392,7 +411,7 @@ export default function PhoneApp({ account }: { account: Account }) {
         rememberReadIssue(error);
         if (error.operation || error.intent) { identityUnverified.current = true; setCheckingIdentity(true); identityCheckPending.current = true; }
       }
-      if (error instanceof DOMException && error.name === "AbortError") setNotice({ text: "Search cancelled. Your earlier results are still here." });
+      if (error instanceof DOMException && error.name === "AbortError") setNotice({ text: label === "Checking all current search results" ? "Current-search check cancelled. Nothing was sent." : "Search cancelled. Your earlier results are still here." });
       else {
         if (error instanceof APIError && (error.status === 401 || ["account_changed", "workspace_changed", "sign_in_required"].includes(error.code))) lock();
         setNotice({ text: message(error), error: true });
@@ -438,6 +457,9 @@ export default function PhoneApp({ account }: { account: Account }) {
   };
 
   const searchJobs = (mode: "new" | "more" | "retry" = "new", revealResults = false) => run(mode === "more" ? "Loading more jobs" : "Searching employer boards", async generation => {
+    // A new result page changes the user's current search. Earlier prepared
+    // reviews remain available in Saved reviews, but cannot be relabelled as it.
+    setAutoSearch(null);
     const more = mode === "more";
     if (mode !== "new" && !searchedFilters) throw Error("Search again to refresh these results.");
     const source = mode !== "new" && searchedFilters ? searchedFilters : { ...filters, sources: searchSources };
@@ -511,6 +533,113 @@ export default function PhoneApp({ account }: { account: Account }) {
     } finally {
       reveal?.(searchCompleted);
       if (searchAbort.current === controller) searchAbort.current = null;
+    }
+  });
+
+  const captureCurrentSearch = () => run("Checking all current search results", async generation => {
+    const data = local(), first = searchPage, requested = searchedFilters;
+    if (!first || !requested || restored) throw Error("Search again to check current openings before preparing applications.");
+    const scope = data.scope, controller = new AbortController();
+    searchAbort.current = controller;
+    setAutoCaptureProgress({ checked: 0, total: first.totalMatches, waiting: false });
+    try {
+      let requestedPages = 0;
+      // Search may have merged and deduplicated earlier visible pages. Fetch
+      // the raw first page again so the cursor and total row count are proven.
+      const fetchCapturedPage = async (cursor: string | null) => {
+          if (requestedPages++ > 0) await waitForSearchBudget(3_500, controller.signal);
+          assertCurrent(generation, scope);
+          for (let retry = 0; ; retry++) {
+            try { return discoveryPageSchema.parse(await phoneAPI(discoveryPath(requested, cursor), { signal: controller.signal })); }
+            catch (error) {
+              if (!(error instanceof APIError && error.status === 429 && retry === 0)) throw error;
+              setAutoCaptureProgress(previous => previous && { ...previous, waiting: true });
+              await waitForSearchBudget(65_000, controller.signal);
+              assertCurrent(generation, scope);
+              setAutoCaptureProgress(previous => previous && { ...previous, waiting: false });
+            }
+          }
+        };
+      const rawFirst = await fetchCapturedPage(null);
+      const frozen = await freezeCurrentSearch(rawFirst, requested,
+        cursor => fetchCapturedPage(cursor),
+        () => assertCurrent(generation, scope),
+        (checked, total) => setAutoCaptureProgress({ checked, total, waiting: false }), first);
+      const current = workspaceRef.current;
+      if (account && current?.accountId !== account.id) throw Error("Confirm your account before reviewing applications.");
+      const selection = selectCurrentSearchJobs(frozen, data.records, current);
+      setAutoDispositionsOpen(false); setAutoOpenReviews([]);
+      setAutoSearch({ id: crypto.randomUUID(), scope, accountId: account?.id ?? null, workspaceId: current?.workspaceId ?? null,
+        frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: "captured" });
+      setPlan(null); setReviewAccepted(false); navigate("apply");
+      setNotice({ text: "Every returned page of this search was checked. Review the exact counts before preparing applications." });
+    } finally { if (searchAbort.current === controller) searchAbort.current = null; setAutoCaptureProgress(null); }
+  });
+
+  const prepareAutoSearch = () => run("Preparing all current-search reviews", async generation => {
+    const capture = autoSearchRef.current, data = local(), current = online();
+    if (!capture || capture.phase !== "captured" || capture.scope !== data.scope || capture.accountId !== account?.id || capture.workspaceId !== current.workspaceId) {
+      throw Error("This search belongs to another account or workspace. Search again before reviewing applications.");
+    }
+    const assertCapture = () => {
+      assertCurrent(generation, capture.scope);
+      if (autoSearchRef.current?.id !== capture.id || workspaceRef.current?.accountId !== capture.accountId || workspaceRef.current.workspaceId !== capture.workspaceId) {
+        throw Error("This search or workspace changed. Search again before reviewing applications.");
+      }
+    };
+    if (!same(selectCurrentSearchJobs(capture.frozen, data.records, current), capture.selection)) throw Error("Your application records changed. Check this search again before preparing reviews.");
+    const capacity = currentSearchCapacity(capture.selection.eligible, current);
+    if (!capacity) throw Error("Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.");
+    if (!capacity.enough) throw Error("This entire eligible set exceeds the workspace review capacity. Narrow this search deliberately and check it again; no applications were sent.");
+    if (!capture.selection.eligible.length || !current.capabilities.liveEnabled) throw Error("No current result has an available automatic employer integration. Open an employer job page to apply yourself.");
+    if (!current.confirmedEmail) throw Error("Automatic applications require a verified account email. Check Profile before preparing reviews.");
+    if (current.profile.email.trim().toLowerCase() !== current.confirmedEmail.trim().toLowerCase()) throw Error("The application email must match your signed-in account.");
+    if (formChanged || data.profileDirty || data.profile.revision !== current.profile.revision) throw Error("Save or compare your profile online in Profile before preparing an application.");
+    if (hasHistoricalText(current.profile)) throw Error("Some historical text needs repair before it can be sent. Your original information is still here.");
+    const essentials = profileEssentials(current.profile);
+    if (!Object.values(essentials).every(Boolean)) throw Error("Add your name, a valid email, and a PDF CV in Profile first.");
+    editAutoSearch(capture.id, value => ({ ...value, phase: "preparing" }));
+    try {
+      let savedCount = 0;
+      const prepared = await prepareCurrentSearchChunks(capture.selection.eligible, {
+        assertCurrent: assertCapture,
+        saveJob: async job => {
+          // The workspace permits 120 writes per minute. Pace the sequence so
+          // a large eligible set does not exhaust that budget mid-review.
+          if (savedCount++ > 0) { await new Promise(resolve => setTimeout(resolve, 700)); assertCapture(); }
+          if (hasHistoricalText(job)) throw Error("A job contains historical text that needs repair before review.");
+          const result = await phoneAPI("/api/phone/jobs", { method: "POST", body: { expectedWorkspaceId: current.workspaceId,
+            url: job.url, title: job.title, company: job.company, location: job.location, country: job.country ?? "" } });
+          const saved = jobSchema.parse(result.job);
+          if (jobIdentity(saved.url) !== jobIdentity(job.url) || saved.title !== job.title || saved.company !== job.company || saved.location !== job.location || job.country && saved.country !== job.country) {
+            throw Error("An employer changed a job while this search was being reviewed. Search again before preparing applications.");
+          }
+          return { ...job, country: job.country ?? "", remoteId: saved.id };
+        },
+        onSaved: count => editAutoSearch(capture.id, value => ({ ...value, preparedJobs: count })),
+        prepareChunk: async jobs => {
+          const ids = jobs.map(job => job.remoteId!);
+          const answers = Object.fromEntries(ids.map(id => [id, blankEmployerAnswer()]));
+          const result = await phoneAPI("/api/phone/prepare", { method: "POST", body: reviewRequest(current.workspaceId, ids, "", false, false, answers) });
+          const review = planSchema.parse(result.plan);
+          if (!same(review.items.map(item => item.jobId), ids)) throw Error("The service returned a different application review. Refresh before continuing.");
+          checkReview(review, current.profile, jobs, data.records);
+          return review;
+        },
+        onPrepared: review => editAutoSearch(capture.id, value => ({ ...value, plans: [...value.plans, review] })),
+      });
+      assertCapture();
+      const refreshed = workspaceFromResponse(await phoneAPI("/api/phone/workspace")); assertCapture();
+      if (refreshed.accountId !== current.accountId || refreshed.workspaceId !== current.workspaceId || refreshed.profile.revision !== current.profile.revision ||
+          prepared.plans.some(review => !refreshed.recoverablePlans.some(row => row.id === review.id && row.digest === review.digest))) {
+        throw Error("Your workspace or prepared reviews changed. Refresh before approving anything.");
+      }
+      await putWorkspace(refreshed); assertCapture();
+      editAutoSearch(capture.id, value => ({ ...value, plans: prepared.plans, phase: "prepared" }));
+      setNotice({ text: "All eligible results now have exact reviews. Nothing was sent. Open each review and approve only the details you checked." });
+    } catch (error) {
+      editAutoSearch(capture.id, value => ({ ...value, phase: "paused" }));
+      throw error;
     }
   });
 
@@ -808,10 +937,11 @@ export default function PhoneApp({ account }: { account: Account }) {
     if (refreshed.accountId !== current.accountId || refreshed.workspaceId !== current.workspaceId) { lock(); throw Error("Your workspace changed. Reload to continue."); }
     await putWorkspace(refreshed); assertCurrent(generation); return refreshed;
   }
-  async function beginBatch(current: Workspace & { workspaceId: string }, planId: string, generation: number, scope: string): Promise<BatchContext> {
+  async function beginBatch(current: Workspace & { workspaceId: string }, planId: string, generation: number, scope: string, resetStop = true): Promise<BatchContext> {
     const safety = await phoneSafety.checkWritable(scope); assertCurrent(generation, scope); adoptSafety(scope, safety);
     if (heldPlan(safety.holds, planId) || stopHoldsInMemory.current.has(`${scope}:${planId}`)) throw Error("You requested Stop for this review. Confirm Stop with the service, then prepare a new review. Its earlier approval cannot be resumed.");
-    stopRequestedRef.current = false; setStopRequested(false); setBatchPlanId(planId);
+    if (resetStop) { stopRequestedRef.current = false; setStopRequested(false); }
+    setBatchPlanId(planId);
     return { generation, scope, accountId: current.accountId, workspaceId: current.workspaceId, planId, stopAttempted: false };
   }
   async function stopBatchOnce(batch: BatchContext, current: Workspace): Promise<Workspace> {
@@ -855,6 +985,7 @@ export default function PhoneApp({ account }: { account: Account }) {
       limit: "This processing pass is finished. Check the receipts and choose Continue if approved work remains.",
     };
     setNotice({ text: explanations[result.reason] });
+    return result;
   }
   const approve = () => run("Submitting approved applications", async generation => {
     const data = local(), current = online();
@@ -871,6 +1002,67 @@ export default function PhoneApp({ account }: { account: Account }) {
       if (error instanceof APIError && (error.status === 401 || ["account_changed", "workspace_changed", "sign_in_required"].includes(error.code))) lock();
       throw error;
     } finally { await finishBatch(batch, current); }
+  });
+  const approveAutoSearch = () => run("Submitting reviewed current-search applications", async generation => {
+    const capture = autoSearchRef.current, data = local(), initial = online();
+    if (!capture || capture.phase !== "prepared" || capture.scope !== data.scope || capture.accountId !== initial.accountId || capture.workspaceId !== initial.workspaceId ||
+        capture.plans.length === 0 || capture.plans.some(review => !capture.confirmedPlanIds.includes(review.id))) {
+      throw Error("Open and confirm every exact current-search review before approving applications.");
+    }
+    if (formChanged || data.profileDirty || !initial.capabilities.liveEnabled) throw Error("Review the saved profile and exact application details before approving.");
+    for (const review of capture.plans) {
+      const latest = initial.recoverablePlans.find(row => row.id === review.id);
+      if (!latest || latest.digest !== review.digest || latest.profileRevision !== review.profileRevision) throw Error("A prepared review changed. Refresh before approving anything.");
+      checkReview(review, initial.profile, [...data.jobs, ...initial.jobs], data.records);
+    }
+    stopRequestedRef.current = false; setStopRequested(false); setAutoSending(true);
+    editAutoSearch(capture.id, value => ({ ...value, phase: "sending" }));
+    const submitted = new Set<string>(), stopped = new Set<string>();
+    let outcome: "complete" | "paused" | "waiting" | "stopped" | "limit" = "complete";
+    try {
+      for (const review of capture.plans) {
+        assertCurrent(generation, capture.scope);
+        if (autoSearchRef.current?.id !== capture.id || stopRequestedRef.current) { outcome = "stopped"; break; }
+        if (document.visibilityState !== "visible") { outcome = "paused"; break; }
+        if (!review.items.some(item => item.state === "ready")) continue;
+        const current = online();
+        if (current.accountId !== capture.accountId || current.workspaceId !== capture.workspaceId) throw Error("Your workspace changed. Reload before continuing.");
+        const batch = await beginBatch(current, review.id, generation, capture.scope, false);
+        try {
+          if (stopRequestedRef.current) { outcome = "stopped"; break; }
+          const result = await phoneAPI("/api/phone/submit", { method: "POST", body: { expectedWorkspaceId: current.workspaceId,
+            planId: review.id, digest: review.digest, approved: true, reviewSchema: 3 } });
+          submitted.add(review.id);
+          assertCurrent(generation, capture.scope);
+          const refreshed = await acceptPlanResult(result, current, generation, review.id);
+          const progress = await runApprovedBatch(refreshed, batch);
+          outcome = progress.reason;
+          if (outcome !== "complete") break;
+        } finally { await finishBatch(batch, current); if (batch.stopAttempted) stopped.add(review.id); }
+      }
+      if (stopRequestedRef.current) {
+        outcome = "stopped";
+        for (const review of capture.plans.filter(value => !submitted.has(value.id) && !stopped.has(value.id))) {
+          assertCurrent(generation, capture.scope);
+          await holdStop(capture.scope, review.id);
+          const current = online();
+          const stopped = await phoneAPI("/api/phone/stop", { method: "POST", body: { expectedWorkspaceId: current.workspaceId,
+            planId: review.id, onlyIfUnapproved: false } });
+          await confirmStopped(stopped, capture.scope, review.id);
+        }
+        const refreshed = workspaceFromResponse(await phoneAPI("/api/phone/workspace"));
+        assertCurrent(generation, capture.scope);
+        if (refreshed.accountId !== capture.accountId || refreshed.workspaceId !== capture.workspaceId) throw Error("Your workspace changed. Reload before continuing.");
+        await putWorkspace(refreshed);
+      }
+      editAutoSearch(capture.id, value => ({ ...value, phase: outcome === "complete" ? "complete" : outcome === "stopped" ? "stopped" : "paused" }));
+      setNotice({ text: outcome === "complete" ? "Current-search processing finished. Check each receipt; blocked or uncertain outcomes were not confirmed applications."
+        : outcome === "stopped" ? "Remaining unsent current-search applications were stopped. Check receipts for any request already in flight."
+          : "Current-search processing paused. Check receipts and continue any approved review in Applications before trying again." });
+    } catch (error) {
+      editAutoSearch(capture.id, value => ({ ...value, phase: "paused" }));
+      throw error;
+    } finally { setAutoSending(false); setBatchPlanId(null); }
   });
   const continuePlan = (review: Plan) => run("Continuing approved applications", async generation => {
     const data = local(), current = online(); checkReview(review, current.profile, [...data.jobs, ...current.jobs], data.records);
@@ -997,6 +1189,10 @@ export default function PhoneApp({ account }: { account: Account }) {
   const due = records.filter(record => record.followUpDate && record.followUpDate <= today() && record.stage !== "closed").length;
   const ready = Object.values(profileEssentials(profile)).every(Boolean);
   const cannotSave = Boolean(busy || loading || locked || checkingIdentity || storageProblem || !snapshot);
+  const autoCapacity = autoSearch && workspace?.accountId === autoSearch.accountId && workspace.workspaceId === autoSearch.workspaceId
+    ? currentSearchCapacity(autoSearch.selection.eligible, workspace) : null;
+  const autoReadyCount = autoSearch?.plans.reduce((count, review) => count + review.items.filter(item => item.state === "ready").length, 0) ?? 0;
+  const autoPlanItems = new Map(autoSearch?.plans.flatMap(review => review.items.map(item => [jobIdentity(item.job.url), item] as const)) ?? []);
   const hasLegacyText = useMemo(() => hasHistoricalText({ workspace, profile, snapshot }), [workspace, profile, snapshot]);
   const recoveryURL = readIssue?.recovery?.accountId === account?.id ? readRecoveryURL(readIssue?.recovery ?? null) : null;
   const originalRead = workspace ? readEvidence(workspace)?.read : null;
@@ -1031,7 +1227,7 @@ export default function PhoneApp({ account }: { account: Account }) {
         </div> : tab !== "apply" && <p>{t(subtitles[tab])}</p>}
       </div>
       {notice && !checkingIdentity && !locked && <div className={`phone-notice ${notice.error ? "is-error" : ""}`} role={notice.error ? "alert" : "status"}><p>{t(notice.text, notice.values?.map(value => formatNumber(value, language)))}</p><button className="icon-button" onClick={() => setNotice(null)} aria-label={t("Dismiss message")}><X size={18} aria-hidden="true" /></button></div>}
-      {busy && <div className="phone-progress" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /><span>{t(busy)}…</span>{batchPlanId ? <button className="text-button danger-text" disabled={stopRequested} onClick={() => { stopRequestedRef.current = true; setStopRequested(true); const scope = snapshotRef.current?.scope; if (scope && batchPlanId) void holdStop(scope, batchPlanId).catch(() => undefined); }}>{stopRequested ? t("Stopping after this request…") : t("Stop after current request")}</button> : busy.includes("Searching") || busy.includes("Loading more") ? <button className="text-button" onClick={() => searchAbort.current?.abort()}>{t("Cancel")}</button> : null}</div>}
+      {busy && <div className="phone-progress" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /><span>{t(busy)}…{autoCaptureProgress && <> {t("{0} of {1} results checked", [formatNumber(autoCaptureProgress.checked, language), formatNumber(autoCaptureProgress.total, language)])}{autoCaptureProgress.waiting && <> · {t("Waiting for the public search limit")}</>}</>}</span>{batchPlanId || autoSending ? <button className="text-button danger-text" disabled={stopRequested} onClick={() => { stopRequestedRef.current = true; setStopRequested(true); const scope = snapshotRef.current?.scope; if (scope && batchPlanId) void holdStop(scope, batchPlanId).catch(() => undefined); }}>{stopRequested ? t("Stopping after this request…") : t("Stop after current request")}</button> : busy.includes("Searching") || busy.includes("Loading more") || busy === "Checking all current search results" ? <button className="text-button" onClick={() => searchAbort.current?.abort()}>{t("Cancel")}</button> : null}</div>}
       {checkingIdentity && <section className="phone-warning" role="status"><h2>{t("Confirming your account")}</h2><p>{t("Your private details stay hidden while we check this page’s connection. Any unfinished edits remain here.")}</p>{notice?.error && <p role="alert">{t(notice.text)}</p>}<button className="button secondary full" disabled={Boolean(busy)} onClick={() => identityCheckRef.current()}>{t("Check account again")}</button>{recoveryURL && <a className="button secondary full" href={recoveryURL}>{t("Download complete recovery copy")}</a>}</section>}
       {locked && <section className="phone-warning"><h2>{t("Open your current account")}</h2><p>{t("This page is no longer connected to the account it opened with. Its private details are hidden.")}</p><a className="text-button" href="/connect" target="_blank" rel="noopener noreferrer">{t("Open sign-in in another tab")}</a>{recoveryStatus && <p role="status">{t(recoveryStatus)}</p>}{notice?.error && <p role="alert">{t(notice.text)}</p>}{hasQuarantinedEdits && <><p>{t("Sign in with the original account in another tab, then recover or export your unfinished edits here.")}</p><div className="phone-actions"><button className="button secondary" disabled={Boolean(busy)} onClick={() => void recoverLocked()}>{t("Recover original account edits")}</button><button className="button secondary" disabled={Boolean(busy)} onClick={() => void recoverLocked(true)}>{t("Export original account edits")}</button></div></>}<button className="text-button" onClick={() => window.location.reload()}>{t("Reload current account")}</button></section>}
       {!checkingIdentity && !locked && readIssue && <section className="phone-warning" role="alert"><p>{t(readIssue.message)}</p><div className="phone-actions"><button className="button secondary" disabled={Boolean(busy)} onClick={() => void refreshWorkspace()}>{t("Refresh online records")}</button>{recoveryURL && <a className="button secondary" href={recoveryURL}>{t("Download complete recovery copy")}</a>}</div></section>}
@@ -1073,6 +1269,7 @@ export default function PhoneApp({ account }: { account: Account }) {
         {!searchPage ? <section className="phone-empty"><p className="phone-kicker">{t("EXAMPLE SEARCHES")}</p><h2>{t("Search by job field")}</h2><p>{t("Choose an example below or enter a job title above.")}</p><div className="phone-suggestions">{["Customer service", "Software", "Healthcare"].map(value => <button key={value} onClick={() => editFilter("query", value)}>{t(value)}</button>)}</div><button type="button" className="text-button" onClick={chooseEmployerBoards}>{t("Choose employer boards")}</button></section> : <section aria-label={t("Job search results")} className="phone-results">
           <div className="phone-section-heading"><h2 ref={searchResultsHeading} tabIndex={-1}>{restored ? t("Previous results") : t("Search results")}</h2><span>{showNewOnly ? t("{0} of {1} shown", [formatNumber(shownSearchJobs.length, language), formatNumber(searchPage.jobs.length, language)]) : t("{0} shown", [formatNumber(searchPage.jobs.length, language)])}</span></div>
           <p className="phone-search-coverage">{t("Results from:")} {searchPage.sources.map((source, index) => <span key={source.id}>{index > 0 ? language === "ar" ? "، " : ", " : ""}<bdi>{source.name}</bdi></span>)}</p>
+          {!restored && <div className="phone-inline-note"><strong>{t("Auto Apply for this search")}</strong><p>{t("Check every returned page of this current search, then review exact employer destinations and your saved profile before approving anything. Future jobs are never included.")}</p><button type="button" className="button secondary" disabled={Boolean(busy) || loading || locked || checkingIdentity || !snapshot} onClick={() => void captureCurrentSearch()}>{t("Check all current results")}</button></div>}
           {searchPage.status !== "unavailable" && <p className="phone-note">{t("Search from ")}<bdi>{displayTime(searchPage.generatedAt)}</bdi>. {restored ? t("Search again to check current openings.") : t("An employer may close or change a job after this check.")}</p>}
           {searchedFilters && !same({ ...filters, sources: searchSources }, searchedFilters) && <p className="phone-inline-note">{t("Search again to use your changed filters.")}</p>}
           {hasSearchComparison && <section className="phone-search-updates" aria-label={t("New since my last search")}>
@@ -1110,6 +1307,45 @@ export default function PhoneApp({ account }: { account: Account }) {
       </>}</SavedComparison>}
 
       {!checkingIdentity && !locked && tab === "apply" && <>
+        {autoSearch && autoSearch.scope === snapshot?.scope && autoSearch.accountId === (account?.id ?? null) && <section className="phone-card phone-auto-search" aria-label={t("Auto Apply for this search")}>
+          <div className="phone-section-heading"><h2>{t("Auto Apply for this search")}</h2><button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => setAutoSearch(null)}>{t("Close summary")}</button></div>
+          <p className="phone-note">{t("These are the returned results of the search checked at ")}<bdi>{displayTime(autoSearch.frozen.generatedAt)}</bdi>. {t("Future jobs and later searches are not included.")}</p>
+          <p className="phone-note">{t("Search terms:")} <bdi>{autoSearch.frozen.filters.query || t("Any job title")}</bdi> · {t("Location:")} <bdi>{autoSearch.frozen.filters.location || t("Any location")}</bdi> · {autoSearch.frozen.filters.remoteOnly ? t("Remote only") : t("Any work mode")}</p>
+          <p className="phone-note">{t("Employer boards:")} {autoSearch.frozen.sources.map((source, index) => <span key={source.id}>{index ? language === "ar" ? "، " : ", " : ""}<bdi>{source.name}</bdi></span>)}</p>
+          <dl className="phone-review-data"><dt>{t("Matched results reported by boards")}</dt><dd>{formatNumber(autoSearch.frozen.totalMatches, language)}</dd><dt>{t("Unique current results checked")}</dt><dd>{formatNumber(autoSearch.frozen.jobs.length, language)}</dd><dt>{t("Eligible for automatic review")}</dt><dd>{formatNumber(autoSearch.selection.eligible.length, language)}</dd><dt>{t("Stale results")}</dt><dd>{formatNumber(autoSearch.selection.stale, language)}</dd><dt>{t("Need employer-site application")}</dt><dd>{formatNumber(autoSearch.selection.unavailable, language)}</dd><dt>{t("Already applied or pending review")}</dt><dd>{formatNumber(autoSearch.selection.alreadyTracked, language)}</dd><dt>{t("Prior outcomes needing a check")}</dt><dd>{formatNumber(autoSearch.selection.uncertain, language)}</dd>{autoSearch.selection.expiredReviews > 0 && <><dt>{t("Expired reviews needing new approval")}</dt><dd>{formatNumber(autoSearch.selection.expiredReviews, language)}</dd></>}{autoSearch.frozen.duplicateResults > 0 && <><dt>{t("Duplicate links removed")}</dt><dd>{formatNumber(autoSearch.frozen.duplicateResults, language)}</dd></>}</dl>
+          <details className="phone-disclosure" onToggle={event => setAutoDispositionsOpen(event.currentTarget.open)}><summary>{t("Disposition of every current result")}</summary>{autoDispositionsOpen && <ul className="phone-auto-dispositions">{autoSearch.selection.dispositions.map(({ job, kind }) => {
+            const reviewed = autoPlanItems.get(jobIdentity(job.url));
+            const label = kind === "uncertain" ? "Prior outcome needs checking; no automatic resend"
+              : kind === "tracked" ? "Already applied or in an earlier active review"
+                : kind === "stale" ? "Stale result; open employer page"
+                  : kind === "unavailable" ? "Employer-site application required"
+                    : reviewed?.state === "blocked" ? "Blocked by exact employer review"
+                      : reviewed && ["sending", "paused", "complete", "stopped"].includes(autoSearch.phase) ? "Reviewed; check current receipts"
+                        : reviewed ? "Ready only after exact approval"
+                          : kind === "expired" ? "Earlier review expired; new approval needed" : "Eligible for exact review";
+            return <li key={jobIdentity(job.url)}><a href={job.url} target="_blank" rel="noopener noreferrer"><bdi>{job.title}</bdi> · <bdi>{job.company}</bdi></a><span>{t(label)}</span>{reviewed?.state === "blocked" && reviewed.reason && <small>{t(reviewed.reason)}</small>}</li>;
+          })}</ul>}</details>
+          {(autoSearch.frozen.status !== "complete" || autoSearch.frozen.limited) && <p className="phone-inline-note">{t("Some boards were incomplete or limited. These counts cover every result returned for this check, not unseen openings on employer sites.")}</p>}
+          {autoSearch.selection.eligible.length === 0 && <p className="phone-inline-note">{t("No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.")}</p>}
+          {autoSearch.phase === "captured" && autoSearch.selection.eligible.length > 0 && <>
+            {workspace?.workspaceId && workspace.accountId === autoSearch.accountId && workspace.workspaceId === autoSearch.workspaceId && !autoCapacity && <p className="phone-inline-note" role="alert">{t("Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.")}</p>}
+            {autoCapacity && !autoCapacity.enough && <div className="phone-inline-note" role="alert"><p>{t("The entire eligible set exceeds this workspace's capacity. Narrow the search deliberately; nothing was sent.")}</p><dl className="phone-review-data"><dt>{t("New online job slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredJobs, language)} / {formatNumber(autoCapacity.availableJobs, language)}</dd><dt>{t("Reviews needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredPlans, language)} / {formatNumber(autoCapacity.availablePlans, language)}</dd><dt>{t("Possible attempt slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredAttempts, language)} / {formatNumber(autoCapacity.availableAttempts, language)}</dd><dt>{t("Service attempt slots needed / available")}</dt><dd>{formatNumber(autoCapacity.requiredAttempts, language)} / {formatNumber(autoCapacity.availableServiceAttempts, language)}</dd></dl></div>}
+            {!workspace?.workspaceId || workspace.accountId !== autoSearch.accountId || workspace.workspaceId !== autoSearch.workspaceId ? <p className="phone-inline-note">{t("Sign in and open your private workspace before preparing these exact results.")}</p>
+              : !workspace.capabilities.liveEnabled ? <p className="phone-inline-note">{t("No employer integration is active for automatic applications. Your original results remain available.")}</p>
+                : !workspace.confirmedEmail || workspace.emailUpdateRequired ? <p className="phone-inline-note">{t("Automatic applications require a verified account email. Check Profile before preparing reviews.")}</p>
+                  : workspace.profile.email.trim().toLowerCase() !== workspace.confirmedEmail.trim().toLowerCase() ? <p className="phone-inline-note">{t("The application email must match your signed-in account.")}</p>
+                  : formChanged || snapshot?.profileDirty || !Object.values(profileEssentials(workspace.profile)).every(Boolean) ? <p className="phone-inline-note">{t("Save or compare your complete profile and PDF CV online before preparing these reviews.")}</p>
+                    : autoCapacity?.enough && <button type="button" className="button primary full" disabled={cannotSave || Boolean(safetyError)} onClick={() => void prepareAutoSearch()}>{t("Prepare every eligible result for review")}</button>}
+          </>}
+          {autoSearch.phase === "preparing" && <p className="phone-note">{t("Preparing exact reviews. Nothing has been sent to an employer.")} {t("{0} of {1} eligible jobs checked", [formatNumber(autoSearch.preparedJobs, language), formatNumber(autoSearch.selection.eligible.length, language)])}</p>}
+          {autoSearch.phase === "paused" && <p className="phone-inline-note">{t("This current-search sequence paused. No further application will be sent automatically. Check saved reviews and receipts before continuing any approved review.")}</p>}
+          {autoSearch.plans.length > 0 && <div className="phone-auto-reviews"><h3>{t("Exact employer reviews")}</h3><p className="phone-note">{t("Open every review to check the employer job page, profile, CV, answers and permissions. Blank answers and optional consents remain blank or off.")}</p>{autoSearch.plans.map((review, index) => <details className="phone-disclosure" key={review.id} onToggle={event => { const opened = event.currentTarget.open; setAutoOpenReviews(previous => opened ? [...new Set([...previous, review.id])] : previous.filter(id => id !== review.id)); }}><summary>{t("Review {0}: {1} jobs", [formatNumber(index + 1, language), formatNumber(review.items.length, language)])} · {t("{0} ready", [formatNumber(review.items.filter(item => item.state === "ready").length, language)])}</summary>{autoOpenReviews.includes(review.id) && <><ReviewDetails plan={review} />{autoSearch.phase === "prepared" && <label className="phone-check"><input type="checkbox" checked={autoSearch.confirmedPlanIds.includes(review.id)} onChange={event => editAutoSearch(autoSearch.id, value => ({ ...value, confirmedPlanIds: event.target.checked ? [...value.confirmedPlanIds, review.id] : value.confirmedPlanIds.filter(id => id !== review.id) }))} /><span>{t("I checked this exact review, including every destination, profile detail, CV, answer and permission.")}</span></label>}</>}</details>)}</div>}
+          {autoSearch.phase === "prepared" && <><p className="phone-note">{t("{0} jobs are ready across all exact reviews. Blocked jobs will not be sent.", [formatNumber(autoReadyCount, language)])}</p>{autoReadyCount > 0 ? <button type="button" className="button primary full" disabled={cannotSave || Boolean(safetyError) || autoSearch.confirmedPlanIds.length !== autoSearch.plans.length} onClick={() => void approveAutoSearch()}>{t("Approve and submit these exact reviews")}</button> : <p className="phone-inline-note">{t("No applications are ready to send from these reviews. Check each blocked reason above.")}</p>}</>}
+          {autoSearch.phase === "sending" && <p className="phone-note">{t("Only the approved current-search reviews are processing. Stop prevents remaining unsent work.")}</p>}
+          {autoSearch.phase === "complete" && <p className="phone-inline-note">{t("Current-search processing finished. Check each receipt below for its actual outcome.")}</p>}
+          {autoSearch.phase === "stopped" && <p className="phone-inline-note">{t("Remaining unsent work was stopped. Check receipts for any request already in flight.")}</p>}
+          <div className="phone-actions"><button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => navigate("search")}>{t("View original search results")}</button><button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => navigate("profile")}>{t("Review profile and CV")}</button></div>
+        </section>}
         {!workspace?.capabilities.liveEnabled && <ApplicationGuide profile={profile} hasJobs={jobs.length > 0 || records.length > 0} onJobs={() => { setSavedQuery(""); setSavedFilter("all"); setSavedStage("all"); navigate(jobs.length > 0 || records.length > 0 ? "saved" : "search"); }} onProfile={() => navigate("profile")} />}
         {workspace?.capabilities.liveEnabled && <section className="phone-card phone-apply-intro"><div className="phone-apply-intro-heading"><ShieldCheck size={24} aria-hidden="true" /><h2>{t("Review before applying")}</h2></div><p>{t("Check the job, your CV, and the exact details before anything is sent.")}</p><Readiness profile={profile} /><div className="phone-apply-profile">{profile.resume && <p className="phone-selected-cv"><FileText size={16} aria-hidden="true" /><bdi>{displayHistoricalText(profile.resume.name)}</bdi></p>}<button className="text-button" onClick={() => navigate("profile")}>{t("Review profile and CV")}<ArrowRight size={17} aria-hidden="true" /></button></div></section>}
         {!account ? <details className="phone-card phone-disclosure"><summary>{t("Save your profile online")}</summary><p className="phone-note">{t("Sign in to save a profile online and use available employer integrations. Searching and keeping your own records work without an account.")}</p><SignInOptions destination="phone" /></details> : !workspace?.workspaceId ? <section className="phone-card"><h2>{t("Open your private workspace")}</h2><p>{t("Your profile is uploaded only when you choose Save profile online.")}</p><button className="button primary full" disabled={Boolean(busy) || loading || locked} onClick={() => void openWorkspace()}>{t("Create private workspace")}</button></section> : <>
