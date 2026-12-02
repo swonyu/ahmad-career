@@ -92,6 +92,7 @@ struct DiscoveryFailure: LocalizedError {
 struct CurrentSearchApplicationSnapshot {
     let query: DiscoveryQuery
     let scope: PhoneRecordScope
+    let searchRevision: UUID
     let jobs: [DiscoveryJob]
     let totalMatches: Int
     var supported: [DiscoveryJob] { CurrentSearchApplicationPolicy.supported(jobs) }
@@ -647,6 +648,7 @@ private struct DiscoverySavedState: Codable {
 @MainActor
 final class CareerDiscoveryStore: ObservableObject {
     @Published var query = DiscoveryQuery() { didSet { if !restoring { persist() } } }
+    @Published private(set) var searchRevision = UUID()
     @Published private(set) var catalog: DiscoveryCatalog?
     @Published private(set) var jobs: [DiscoveryJob] = []
     @Published private(set) var page: DiscoveryPage?
@@ -749,6 +751,7 @@ final class CareerDiscoveryStore: ObservableObject {
         return copy
     }
     private func restore() {
+        searchRevision = UUID()
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         restoring = true
         var persistRepair = false
@@ -823,6 +826,7 @@ final class CareerDiscoveryStore: ObservableObject {
             throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
         }
         let capturedScope = scope
+        let capturedRevision = searchRevision
         let capturedJobs = jobs
         let capturedPageCursor = first.nextCursor
         let capturedTotal = first.totalMatches
@@ -832,7 +836,8 @@ final class CareerDiscoveryStore: ObservableObject {
         var cursor = capturedPageCursor
         var rateLimitWaits = 0
         func stillCurrent() -> Bool {
-            scope == capturedScope && query == captured && lastQuery == captured && !isSearching
+            scope == capturedScope && searchRevision == capturedRevision
+                && query == captured && lastQuery == captured && !isSearching
                 && !restoredResults && !needsNewSearch && page?.nextCursor == capturedPageCursor
                 && jobs == capturedJobs
         }
@@ -874,7 +879,8 @@ final class CareerDiscoveryStore: ObservableObject {
         guard stillCurrent(), collected.count == capturedTotal else {
             throw DiscoveryFailure(message: "The full current result set could not be verified. Search again before reviewing applications.")
         }
-        return CurrentSearchApplicationSnapshot(query: captured, scope: capturedScope, jobs: collected, totalMatches: capturedTotal)
+        return CurrentSearchApplicationSnapshot(query: captured, scope: capturedScope,
+            searchRevision: capturedRevision, jobs: collected, totalMatches: capturedTotal)
     }
     #if os(iOS)
     var currentScope: PhoneRecordScope { scope }
@@ -947,6 +953,7 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     func useDefaultSources() { query.sources = []; persist() }
     func cancelSearch() {
+        searchRevision = UUID()
         requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedSearchFailed = false
         error = "Search stopped. Previous results and saved opportunities are kept."
     }
@@ -989,6 +996,7 @@ final class CareerDiscoveryStore: ObservableObject {
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {
         if let retryAfter, retryAfter > Date() { return }
         if let issue = captured.validationError { error = issue; return }
+        searchRevision = UUID()
         let cursor = more ? page?.nextCursor : nil, ticket = UUID()
         requestID = ticket; isSearching = true; error = nil; retryAfter = nil; submittedSearchFailed = false
         if !more { submittedQuery = captured }

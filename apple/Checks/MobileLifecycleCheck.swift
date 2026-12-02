@@ -1014,6 +1014,180 @@ private final class LifecycleSuite {
             try check(!service.calls.contains(where: { $0.route == "submit" }), "Input changes never cause a submission")
             scenarios += 1
         }
+        // A response from a Search-owned prepare must not mount after its destination closes.
+        for (newerManualSelection, sameFilterSearch) in [(false, false), (true, false), (false, true)] {
+            let service = TestService(), gate = DelayedResponse()
+            let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
+                "title": .string("Role"), "company": .string("Fixture")]
+            let otherJob: [String: ApplicationValue] = ["id": .string("job-2"), "url": .string("https://jobs.example/two"),
+                "title": .string("Other role"), "company": .string("Fixture")]
+            let priorReceipt: [String: ApplicationValue] = ["id": .string("prior-receipt"),
+                "planId": .string("prior-approved-plan"), "state": .string("confirmed")]
+            let returned = review("closed-search-review")
+            var plans: [[String: ApplicationValue]] = []
+            service.handle = { call in
+                if call.route == "prepare" { return try await gate.wait() }
+                if call.route == "stop" {
+                    plans.removeAll { $0["id"]?.string == call.body?["planId"]?.string }
+                    return ["ok": .bool(true)]
+                }
+                return self.workspace(3, jobs: [job, otherJob], attempts: [priorReceipt], plans: plans)
+            }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded, "A current-search fixture starts with the connected workspace")
+            store.selected = ["job-1"]
+            var searchDestinationOpen = true
+            var searchRevision = UUID()
+            let capturedRevision = searchRevision
+            let preparing = Task { await store.prepare(searchStillCurrent: {
+                searchDestinationOpen && searchRevision == capturedRevision
+            }) }
+            try await waitUntil { gate.started }
+            if sameFilterSearch { searchRevision = UUID() }
+            else { searchDestinationOpen = false }
+            if newerManualSelection { store.selected = ["job-2"] }
+            plans = [returned]
+            gate.finish(["ok": .bool(true), "plan": .object(returned)])
+            await preparing.value
+            try check((!searchDestinationOpen || searchRevision != capturedRevision) && store.plan == nil,
+                      "A late response after dismissal or a same-filter search cannot install an approvable review")
+            try check(service.calls.filter { $0.route == "stop" }.count == 1
+                && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "closed-search-review"
+                    && $0.body?["onlyIfUnapproved"] == .bool(true) },
+                "Only the returned unapproved Search plan receives the guarded Stop")
+            try check(!service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                "Dismissed Search never dispatches an application")
+            try check(store.selected == (newerManualSelection ? Set(["job-2"]) : Set(["job-1"]))
+                && store.attempts == [priorReceipt],
+                "Late Search cleanup keeps a newer Apply selection and the earlier confirmed receipt")
+            scenarios += 1
+        }
+        for sameIDManualReselection in [false, true] {
+            let service = TestService(), refreshGate = DelayedResponse()
+            let jobs: [[String: ApplicationValue]] = [
+                ["id": .string("job-1"), "url": .string("https://jobs.example/one"), "title": .string("Role"), "company": .string("Fixture")],
+                ["id": .string("job-2"), "url": .string("https://jobs.example/two"), "title": .string("Other"), "company": .string("Fixture")]
+            ]
+            let returned = review("late-refresh-review")
+            var plans: [[String: ApplicationValue]] = []
+            var readyAttempts: [[String: ApplicationValue]] = []
+            var workspaceReads = 0
+            service.handle = { call in
+                if call.route == "prepare" {
+                    plans = [returned]
+                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string("late-refresh-review"),
+                                      "state": .string("ready"), "dispatchCount": .number(0)]]
+                    return ["ok": .bool(true), "plan": .object(returned)]
+                }
+                if call.route == "stop" {
+                    plans.removeAll { $0["id"]?.string == call.body?["planId"]?.string }
+                    readyAttempts.removeAll { $0["planId"]?.string == call.body?["planId"]?.string }
+                    return ["ok": .bool(true)]
+                }
+                workspaceReads += 1
+                if workspaceReads == 2 { return try await refreshGate.wait() }
+                return self.workspace(3, jobs: jobs, attempts: readyAttempts, plans: plans)
+            }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded, "The late-refresh fixture starts with the connected workspace")
+            store.selected = ["job-1"]
+            let originalSelectionRevision = store.selectionRevision
+            var searchDestinationOpen = true
+            let preparing = Task { await store.prepare(searchStillCurrent: { searchDestinationOpen }) }
+            try await waitUntil { refreshGate.started }
+            searchDestinationOpen = false
+            let submittedWhileUnowned = await store.submitReviewed()
+            let earlyPosts = service.calls.filter { $0.route == "submit" }.count
+            try check(!submittedWhileUnowned && earlyPosts == 0,
+                      "A Search plan awaiting its final owner check must reject explicit Submit (observed \(earlyPosts) POSTs)")
+            store.selected = sameIDManualReselection ? [] : ["job-2"]
+            if sameIDManualReselection { store.selected = ["job-1"] }
+            refreshGate.finish(workspace(3, jobs: jobs, attempts: readyAttempts, plans: plans))
+            await preparing.value
+            store.clearCurrentSearchSelection(["job-1"], revision: originalSelectionRevision)
+            try check(store.plan == nil && store.selected == (sameIDManualReselection ? Set(["job-1"]) : Set(["job-2"])),
+                      "Search closing during the post-prepare refresh cannot retain a review or erase newer Apply choices")
+            try check(service.calls.filter { $0.route == "stop" }.count == 1
+                && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "late-refresh-review"
+                    && $0.body?["onlyIfUnapproved"] == .bool(true) }
+                && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                "Post-refresh cleanup stops only its exact unapproved plan and sends nothing")
+            scenarios += 1
+        }
+        for approvalAttempt in [false, true] {
+            let service = TestService()
+            let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
+                "title": .string("Role"), "company": .string("Fixture")]
+            let returned = review("current-search-review")
+            var plans: [[String: ApplicationValue]] = []
+            var readyAttempts: [[String: ApplicationValue]] = []
+            service.handle = { call in
+                if call.route == "prepare" {
+                    plans = [returned]
+                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string("current-search-review"),
+                                      "state": .string("ready"), "dispatchCount": .number(0)]]
+                    return ["ok": .bool(true), "plan": .object(returned)]
+                }
+                if call.route == "stop" {
+                    plans.removeAll { $0["id"]?.string == call.body?["planId"]?.string }
+                    readyAttempts.removeAll { $0["planId"]?.string == call.body?["planId"]?.string }
+                    return ["ok": .bool(true)]
+                }
+                return self.workspace(3, jobs: [job], attempts: readyAttempts, plans: plans)
+            }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded, "A valid Search fixture starts with the connected workspace")
+            store.selected = ["job-1"]
+            var searchDestinationOpen = true
+            await store.prepare(searchStillCurrent: { searchDestinationOpen })
+            try check(store.plan?["id"]?.string == "current-search-review" && store.selected == ["job-1"]
+                && store.attempts.contains { $0["planId"]?.string == "current-search-review" && $0["state"]?.string == "ready" },
+                "A current Search review opens after its workspace read confirms an unsubmitted ready attempt")
+            try check(!service.calls.contains { $0.route == "stop" || $0.route == "submit" },
+                      "Preparing a valid Search review does not stop it or submit an application")
+            searchDestinationOpen = false
+            if approvalAttempt {
+                let submitted = await store.submitReviewed()
+                try check(!submitted, "A Search review cannot be approved after its owner closes")
+            } else {
+                let retired = await store.retireLostSearchReview()
+                try check(retired, "Search dismissal retires only its own unapproved review")
+            }
+            try check(store.plan == nil && service.calls.filter { $0.route == "stop" }.count == 1
+                && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "current-search-review"
+                    && $0.body?["onlyIfUnapproved"] == .bool(true) }
+                && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                "A once-current Search review is held and stopped after dismissal without an approval POST")
+            scenarios += 1
+        }
+        do {
+            let service = TestService(), gate = DelayedResponse()
+            let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
+                "title": .string("Role"), "company": .string("Fixture")]
+            let accepted: [String: ApplicationValue] = ["id": .string("accepted-receipt"),
+                "planId": .string("accepted-plan"), "state": .string("confirmed")]
+            service.handle = { call in
+                if call.route == "prepare" { return try await gate.wait() }
+                return self.workspace(3, jobs: [job], attempts: [accepted])
+            }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded, "The accepted-plan fixture loads before the late response")
+            store.selected = ["job-1"]
+            var searchDestinationOpen = true
+            let preparing = Task { await store.prepare(searchStillCurrent: { searchDestinationOpen }) }
+            try await waitUntil { gate.started }
+            searchDestinationOpen = false
+            gate.finish(["ok": .bool(true), "plan": .object(review("accepted-plan"))])
+            await preparing.value
+            try check(store.plan == nil && store.attempts == [accepted]
+                && !service.calls.contains { $0.route == "stop" || $0.route == "submit" || $0.route == "advance" },
+                "A returned ID with a confirmed receipt is never stopped or dispatched by stale Search cleanup")
+            scenarios += 1
+        }
         // Malformed success envelopes cannot erase current jobs, receipts, reviews, or persisted profile data.
         do {
             let service = TestService()

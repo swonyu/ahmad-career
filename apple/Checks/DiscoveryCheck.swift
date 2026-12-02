@@ -495,6 +495,10 @@ private final class DiscoverySuite {
             try check(firstBatch.count == 20 && secondBatch.count == 20
                 && CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: fortyKeys).count == 15,
                 "More than twenty results advance through bounded, non-overlapping review batches")
+            await model.search()
+            try check(model.query == snapshot.query && model.jobs == Array(all.prefix(50))
+                && model.searchRevision != snapshot.searchRevision,
+                "A fresh search with identical filters retires the earlier application snapshot")
             scenarios += 1
         }
         do {
@@ -528,6 +532,21 @@ private final class DiscoverySuite {
             do { _ = try await pending.value } catch { rejected = true }
             try check(rejected && model.jobs.count == 50 && model.page?.nextCursor == "second-page",
                       "An edit while a missing page loads rejects the snapshot without mutating search state")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            let gate = DiscoveryGate()
+            service.handle = { _, cursor in cursor == nil ? first : try await gate.wait() }
+            await model.search()
+            let pending = Task { try await model.currentSearchApplicationSnapshot() }
+            try await waitUntil { gate.started }
+            await model.search() // Same filters and identical first page, but a distinct search.
+            gate.finish(second)
+            var rejected = false
+            do { _ = try await pending.value } catch { rejected = true }
+            try check(rejected && model.query == DiscoveryQuery() && model.jobs == Array(all.prefix(50)),
+                      "A same-filter search while the missing page loads cannot revive an older snapshot")
             scenarios += 1
         }
         do {
