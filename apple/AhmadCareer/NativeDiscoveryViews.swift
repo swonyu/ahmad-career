@@ -1040,7 +1040,10 @@ private struct NativeCurrentSearchApply: View {
             .onAppear { beginCollection() }
             .onDisappear {
                 collectionTask?.cancel()
-                if !reviewSheet { reviewOwner.invalidate() }
+                if !reviewSheet {
+                    reviewOwner.invalidate()
+                    Task { await applications.retireLostSearchReview() }
+                }
             }
     }
 
@@ -1121,13 +1124,19 @@ private struct NativeCurrentSearchApply: View {
         }
         applications.selected = Set(ids)
         let selectionRevision = applications.selectionRevision
-        await applications.prepare(searchStillCurrent: {
-            stillOwned() && discovery.searchRevision == snapshot.searchRevision
-                && discovery.currentScope == snapshot.scope && discovery.query == snapshot.query
-        })
+        let searchStore = discovery, searchRevision = snapshot.searchRevision
+        let searchScope = snapshot.scope, searchQuery = snapshot.query
+        let currentSearch: @MainActor () -> Bool = { [weak owner, weak searchStore] in
+            guard let owner, let searchStore else { return false }
+            return owner.token == ownerToken && !Task.isCancelled
+                && searchStore.searchRevision == searchRevision
+                && searchStore.currentScope == searchScope && searchStore.query == searchQuery
+        }
+        await applications.prepare(searchStillCurrent: currentSearch)
         guard stillOwned(), frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
               let items = plan["items"]?.array.map(\.object), items.count == batch.count,
               Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
+            await applications.retireLostSearchReview()
             if applications.plan == nil {
                 applications.clearCurrentSearchSelection(Set(ids), revision: selectionRevision)
             }
@@ -1155,6 +1164,7 @@ private struct NativeCurrentSearchApply: View {
         stopped = true
         reviewOwner.invalidate()
         collectionTask?.cancel()
+        await applications.retireLostSearchReview()
         guard let capturedContext,
               applications.workspaceScope == capturedContext.scope,
               applications.workspaceActionContext.connection == capturedContext.connection else { return }

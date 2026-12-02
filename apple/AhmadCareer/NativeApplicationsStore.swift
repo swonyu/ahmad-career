@@ -47,6 +47,13 @@ private final class ApplicationKeychain: ApplicationTokenStore {
 @MainActor
 final class NativeApplicationsStore: ObservableObject {
     typealias ClientFactory = (URL, String?) throws -> any MobileApplicationServing
+    private struct SearchPlanOwnership {
+        let id: String
+        let digest: String
+        let revision: Int?
+        let generation: UUID
+        let current: @MainActor () -> Bool
+    }
     @Published private var state = PhoneApplicationState()
     var remainingPhoneJobSlots: Int { max(0, 200 - state.jobs.count) }
     @Published private(set) var jobs: [[String: ApplicationValue]] = []
@@ -54,6 +61,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private var hasFreshApplicationHistory = false
     @Published private(set) var plan: [String: ApplicationValue]?
     @Published private var pendingSearchReviewIDs: [String: UUID] = [:]
+    private var searchPlanOwnership: SearchPlanOwnership?
     @Published private(set) var approvalResultUnconfirmed = false
     @Published private(set) var activePlanIDs: [String] = []
     @Published private(set) var recoverablePlans: [[String: ApplicationValue]] = []
@@ -249,6 +257,16 @@ final class NativeApplicationsStore: ObservableObject {
             let job = jobs.first { $0["id"] == item["jobId"] } ?? item["job"]?.object ?? [:]
             return isMarkedApplied(job)
         } == true
+    }
+    private func planHasStartedAttempt(_ id: String) -> Bool {
+        attempts.contains { row in
+            guard row["planId"]?.string == id else { return false }
+            // Prepare itself records ready or blocked attempts. Only dispatch or
+            // a later outcome makes an unapproved Stop unsafe to infer locally.
+            return !["ready", "blocked"].contains(row["state"]?.string ?? "")
+                || (row["dispatchCount"]?.integer ?? 0) != 0
+                || row["dispatchedAt"]?.string != nil
+        }
     }
     private func continuationConflictsWithPrivateRecords(_ id: String) -> Bool {
         let applied = Set(state.applicationRecords.filter { $0.scope == state.recordScope && !$0.archived && $0.appliedElsewhere }
@@ -466,6 +484,8 @@ final class NativeApplicationsStore: ObservableObject {
     var availableReviews: [ApplicationReviewSummary] {
         recoverablePlans.compactMap(ApplicationReviewSummary.init).filter {
             !activePlanIDs.contains($0.id) && pendingSearchReviewIDs[$0.id] == nil
+                && (searchPlanOwnership?.id != $0.id || searchPlanOwnership?.digest != $0.value["digest"]?.string
+                    || searchPlanOwnership?.current() != false)
         }
     }
     var editContext: ApplicationProfileEditContext {
@@ -766,7 +786,7 @@ final class NativeApplicationsStore: ObservableObject {
     }
     private func rotateConnection() {
         sessionGeneration = UUID(); contentGeneration = UUID(); refreshTicket = nil
-        pendingSearchReviewIDs = [:]
+        pendingSearchReviewIDs = [:]; searchPlanOwnership = nil
         operationTicket = nil; busy = false
         approvalResultUnconfirmed = false
         continuationTicket = nil; advancingApprovedApplication = false; nextContinuationTime = 0
@@ -947,6 +967,7 @@ final class NativeApplicationsStore: ObservableObject {
                    !planContainsMarkedApplication(current) { plan = current }
                 else { plan = nil }
             }
+            if plan == nil { searchPlanOwnership = nil }
             return true
         } catch {
             if content == contentGeneration && generation == sessionGeneration {
@@ -1230,7 +1251,7 @@ final class NativeApplicationsStore: ObservableObject {
                ApplicationReviewPolicy.current(returned, revision: chosenRevision),
                returned["items"]?.array.allSatisfy({ ["ready", "blocked"].contains($0.object["state"]?.string ?? "") }) == true,
                !activePlanIDs.contains(obsoleteID),
-               !attempts.contains(where: { $0["planId"]?.string == obsoleteID }),
+               !planHasStartedAttempt(obsoleteID),
                retainStopHolds([obsoleteID], clearReview: false) {
                 _ = try? await client.response("stop", method: "POST", body: ["planId": .string(obsoleteID), "onlyIfUnapproved": .bool(true)])
             }
@@ -1315,11 +1336,12 @@ final class NativeApplicationsStore: ObservableObject {
             }
             try acceptMutationView(value); validated(value)
             if searchStillCurrent == nil {
+                searchPlanOwnership = nil
                 plan = prepared; selected = Set(ids)
                 finishOperation(operation); await refresh()
             } else {
                 // Search cannot expose a plan while its final workspace read may suspend.
-                guard let preparedID = prepared["id"]?.string, let preparedDigest = prepared["digest"] else { return }
+                guard let preparedID = prepared["id"]?.string, let preparedDigest = prepared["digest"]?.string else { return }
                 let pendingTicket = UUID()
                 pendingSearchReviewIDs[preparedID] = pendingTicket
                 defer {
@@ -1330,12 +1352,12 @@ final class NativeApplicationsStore: ObservableObject {
                 finishOperation(operation)
                 let refreshed = await refresh()
                 guard generation == sessionGeneration else { return }
-                let current = recoverablePlans.first { $0["id"]?.string == preparedID && $0["digest"] == preparedDigest }
+                let current = recoverablePlans.first { $0["id"]?.string == preparedID && $0["digest"]?.string == preparedDigest }
                 let currentIDs = current?["items"]?.array.compactMap { $0.object["jobId"]?.string }
                 guard refreshed, inputsAreCurrent(), searchStillCurrent?() == true,
                       let current, current["approvedAt"]?.string == nil,
                       !activePlanIDs.contains(preparedID),
-                      !attempts.contains(where: { $0["planId"]?.string == preparedID }),
+                      !planHasStartedAttempt(preparedID),
                       currentIDs?.count == ids.count, Set(currentIDs ?? []) == Set(ids),
                       ApplicationReviewPolicy.current(current, revision: revision),
                       ApplicationReviewPolicy.linkedInMatchesProfile(current, link: profile.linkedin),
@@ -1343,6 +1365,8 @@ final class NativeApplicationsStore: ObservableObject {
                     await retireStaleSearchReview(prepared)
                     return
                 }
+                searchPlanOwnership = SearchPlanOwnership(id: preparedID, digest: preparedDigest, revision: revision,
+                    generation: generation, current: searchStillCurrent!)
                 plan = current; selected = Set(ids)
             }
         } catch {
@@ -1356,7 +1380,31 @@ final class NativeApplicationsStore: ObservableObject {
         }
     }
     @discardableResult
+    func retireLostSearchReview() async -> Bool {
+        guard let owner = searchPlanOwnership, owner.generation == sessionGeneration, !owner.current(), let client else { return false }
+        let candidate = plan.flatMap { $0["id"]?.string == owner.id && $0["digest"]?.string == owner.digest ? $0 : nil }
+            ?? recoverablePlans.first { $0["id"]?.string == owner.id && $0["digest"]?.string == owner.digest }
+        guard let candidate, candidate["approvedAt"]?.string == nil,
+              !recoverablePlans.contains(where: { $0["id"]?.string == owner.id && $0["digest"]?.string != owner.digest }),
+              ApplicationReviewPolicy.current(candidate, revision: owner.revision),
+              candidate["items"]?.array.allSatisfy({ ["ready", "blocked"].contains($0.object["state"]?.string ?? "") }) == true,
+              !activePlanIDs.contains(owner.id), !planHasStartedAttempt(owner.id),
+              retainStopHolds([owner.id], clearReview: false) else { return false }
+        if plan?["id"]?.string == owner.id && plan?["digest"]?.string == owner.digest { plan = nil }
+        searchPlanOwnership = nil
+        message = "Your profile, CV, connection or search changed. Start this review again."
+        _ = try? await client.response("stop", method: "POST",
+            body: ["planId": .string(owner.id), "onlyIfUnapproved": .bool(true)])
+        if owner.generation == sessionGeneration { await refresh() }
+        return true
+    }
+    @discardableResult
     func submitReviewed() async -> Bool {
+        if let owner = searchPlanOwnership, plan?["id"]?.string == owner.id,
+           plan?["digest"]?.string == owner.digest, !owner.current() {
+            await retireLostSearchReview()
+            return false
+        }
         guard submissionAvailable else {
             message = "Automatic submission is unavailable for this connection. Refresh availability or apply on the employer's website."
             return false
@@ -1383,11 +1431,11 @@ final class NativeApplicationsStore: ObservableObject {
             guard result["ok"] == .bool(true) else { throw ApplicationReadWire.invalid() }
             try acceptMutationView(result); validated(result)
             approvalResultUnconfirmed = false
-            self.plan = nil
+            self.plan = nil; searchPlanOwnership = nil
             message = "Your approved applications are processing. Confirmed receipts will appear here."
         } catch {
             guard generation == sessionGeneration else { return false }
-            self.plan = nil
+            self.plan = nil; searchPlanOwnership = nil
             acceptError(error, generation: generation)
             approvalResultUnconfirmed = generation == sessionGeneration
             if connected { message = "Checking the result before any further submission. " + error.localizedDescription }
@@ -1418,6 +1466,10 @@ final class NativeApplicationsStore: ObservableObject {
     }
     @discardableResult
     func resumeReview(_ review: [String: ApplicationValue]) -> Bool {
+        if let owner = searchPlanOwnership, review["id"]?.string == owner.id,
+           review["digest"]?.string == owner.digest, !owner.current() {
+            message = "This review is no longer current. Refresh your applications."; return false
+        }
         if let id = review["id"]?.string, pendingSearchReviewIDs[id] != nil {
             message = "This review is no longer current. Refresh your applications."; return false
         }
@@ -1452,7 +1504,7 @@ final class NativeApplicationsStore: ObservableObject {
             let result = try await client.response("stop", method: "POST", body: ["planId": .string(id)])
             guard generation == sessionGeneration else { return }
             try acceptMutationView(result); validated(result)
-            if plan?["id"]?.string == id { plan = nil }
+            if plan?["id"]?.string == id { plan = nil; searchPlanOwnership = nil }
             message = "This review was stopped. Provider cooldowns still apply to rejected attempts."
             finishOperation(operation); await refresh()
         } catch { acceptError(error, generation: generation) }

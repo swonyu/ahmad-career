@@ -1071,16 +1071,23 @@ private final class LifecycleSuite {
             ]
             let returned = review("late-refresh-review")
             var plans: [[String: ApplicationValue]] = []
+            var readyAttempts: [[String: ApplicationValue]] = []
             var workspaceReads = 0
             service.handle = { call in
-                if call.route == "prepare" { plans = [returned]; return ["ok": .bool(true), "plan": .object(returned)] }
+                if call.route == "prepare" {
+                    plans = [returned]
+                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string("late-refresh-review"),
+                                      "state": .string("ready"), "dispatchCount": .number(0)]]
+                    return ["ok": .bool(true), "plan": .object(returned)]
+                }
                 if call.route == "stop" {
                     plans.removeAll { $0["id"]?.string == call.body?["planId"]?.string }
+                    readyAttempts.removeAll { $0["planId"]?.string == call.body?["planId"]?.string }
                     return ["ok": .bool(true)]
                 }
                 workspaceReads += 1
                 if workspaceReads == 2 { return try await refreshGate.wait() }
-                return self.workspace(3, jobs: jobs, plans: plans)
+                return self.workspace(3, jobs: jobs, attempts: readyAttempts, plans: plans)
             }
             let (store, _, _) = try fixture(initial(), service: service)
             let loaded = await store.refresh()
@@ -1097,7 +1104,7 @@ private final class LifecycleSuite {
                       "A Search plan awaiting its final owner check must reject explicit Submit (observed \(earlyPosts) POSTs)")
             store.selected = sameIDManualReselection ? [] : ["job-2"]
             if sameIDManualReselection { store.selected = ["job-1"] }
-            refreshGate.finish(workspace(3, jobs: jobs, plans: plans))
+            refreshGate.finish(workspace(3, jobs: jobs, attempts: readyAttempts, plans: plans))
             await preparing.value
             store.clearCurrentSearchSelection(["job-1"], revision: originalSelectionRevision)
             try check(store.plan == nil && store.selected == (sameIDManualReselection ? Set(["job-1"]) : Set(["job-2"])),
@@ -1109,25 +1116,51 @@ private final class LifecycleSuite {
                 "Post-refresh cleanup stops only its exact unapproved plan and sends nothing")
             scenarios += 1
         }
-        do {
+        for approvalAttempt in [false, true] {
             let service = TestService()
             let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
                 "title": .string("Role"), "company": .string("Fixture")]
             let returned = review("current-search-review")
             var plans: [[String: ApplicationValue]] = []
+            var readyAttempts: [[String: ApplicationValue]] = []
             service.handle = { call in
-                if call.route == "prepare" { plans = [returned]; return ["ok": .bool(true), "plan": .object(returned)] }
-                return self.workspace(3, jobs: [job], plans: plans)
+                if call.route == "prepare" {
+                    plans = [returned]
+                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string("current-search-review"),
+                                      "state": .string("ready"), "dispatchCount": .number(0)]]
+                    return ["ok": .bool(true), "plan": .object(returned)]
+                }
+                if call.route == "stop" {
+                    plans.removeAll { $0["id"]?.string == call.body?["planId"]?.string }
+                    readyAttempts.removeAll { $0["planId"]?.string == call.body?["planId"]?.string }
+                    return ["ok": .bool(true)]
+                }
+                return self.workspace(3, jobs: [job], attempts: readyAttempts, plans: plans)
             }
             let (store, _, _) = try fixture(initial(), service: service)
             let loaded = await store.refresh()
             try check(loaded, "A valid Search fixture starts with the connected workspace")
             store.selected = ["job-1"]
-            await store.prepare(searchStillCurrent: { true })
-            try check(store.plan?["id"]?.string == "current-search-review" && store.selected == ["job-1"],
-                      "A current Search review opens only after its workspace read confirms the exact plan")
+            var searchDestinationOpen = true
+            await store.prepare(searchStillCurrent: { searchDestinationOpen })
+            try check(store.plan?["id"]?.string == "current-search-review" && store.selected == ["job-1"]
+                && store.attempts.contains { $0["planId"]?.string == "current-search-review" && $0["state"]?.string == "ready" },
+                "A current Search review opens after its workspace read confirms an unsubmitted ready attempt")
             try check(!service.calls.contains { $0.route == "stop" || $0.route == "submit" },
                       "Preparing a valid Search review does not stop it or submit an application")
+            searchDestinationOpen = false
+            if approvalAttempt {
+                let submitted = await store.submitReviewed()
+                try check(!submitted, "A Search review cannot be approved after its owner closes")
+            } else {
+                let retired = await store.retireLostSearchReview()
+                try check(retired, "Search dismissal retires only its own unapproved review")
+            }
+            try check(store.plan == nil && service.calls.filter { $0.route == "stop" }.count == 1
+                && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "current-search-review"
+                    && $0.body?["onlyIfUnapproved"] == .bool(true) }
+                && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                "A once-current Search review is held and stopped after dismissal without an approval POST")
             scenarios += 1
         }
         do {
