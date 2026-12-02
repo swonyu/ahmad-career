@@ -236,25 +236,31 @@ export function RecordEditor({ record, initialDraft, onDraftChange, onSave, onCa
 
 /** Display only. The saved reason stays the original server sentence. */
 export function presentEmployerRequirement(reason: string, t: (source: string, values?: readonly unknown[]) => string, language: Language): string {
-  const listed = (prefix: string, suffix: string, labels: Record<string, string>) => {
-    if (!reason.startsWith(prefix) || !reason.endsWith(suffix)) return "";
-    const fields = reason.slice(prefix.length, -suffix.length).split(", ");
-    if (!fields.length || fields.some(field => !field)) return "";
-    const arabic = language === "ar";
-    const piece = (field: string) => {
-      const known = Object.hasOwn(labels, field);
-      const text = known ? t(labels[field]) : field;
-      return arabic ? `\u2068${text}\u2069` : text;
-    };
-    const joined = fields.map(piece).join(", ");
-    return t(`${prefix}{0}${suffix}`, [arabic ? `\u200f${joined}` : joined]);
-  };
-  return listed("This employer requires: ", ". Review those fields before submitting.", {
+  const officialRequirementLabels: Record<string, string> = {
     name: "Name", email: "Email", resume: "CV", phone: "Phone", urls: "Professional links",
     comments: "Additional information", consentStore: "Employer data-processing consent", consentMarketing: "Future contact permission",
-  }) || listed("Complete your ", " before automatic submission.", {
+  };
+  const listed = (prefix: string, suffix: string, labels: Record<string, string>) => {
+    if (!reason.startsWith(prefix) || !reason.endsWith(suffix) || reason.length <= prefix.length + suffix.length) return "";
+    const fields = reason.slice(prefix.length, -suffix.length).split(", ");
+    // Employer questions and unknown text keep the whole server sentence.
+    if (!fields.length || fields.some(field => !Object.hasOwn(labels, field))) return "";
+    const arabic = language === "ar";
+    const joined = fields.map(field => {
+      const text = t(labels[field]);
+      return arabic ? `\u2068${text}\u2069` : text;
+    }).join(", ");
+    return t(`${prefix}{0}${suffix}`, [arabic ? `\u200f${joined}` : joined]);
+  };
+  const requirements = listed("This employer requires: ", ". Review those fields before submitting.", officialRequirementLabels);
+  if (requirements) return requirements;
+  if (reason.startsWith("This employer requires: ") && reason.endsWith(". Review those fields before submitting.")) return reason;
+  const profileFields = listed("Complete your ", " before automatic submission.", {
     name: "Name", email: "Email", "PDF résumé": "PDF résumé",
-  }) || t(reason);
+  });
+  if (profileFields) return profileFields;
+  if (reason.startsWith("Complete your ") && reason.endsWith(" before automatic submission.")) return reason;
+  return t(reason);
 }
 
 const reviewStateLabels: Record<Plan["items"][number]["state"], string> = {

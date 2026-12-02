@@ -26,6 +26,8 @@ historicalHelpers = execute(read("app/phone/historical-text.ts"));
 const sourceHelpers = execute(read("app/phone/discovery-sources.ts"), {}, name => name === "../../shared/discovery-source-identity.mjs" ? sourceIdentity : require(name));
 const { translate, formatNumber, formatDateTime } = execute(read('app/i18n/core.ts'), {}, name => name === './messages.ar.json' ? catalog : require(name));
 const translator = language => (key, values) => translate(key, language, values);
+const { presentEmployerRequirement } = execute(declarations(read('app/phone/components.tsx'), ['presentEmployerRequirement'])
+  + '\nexports.presentEmployerRequirement = presentEmployerRequirement;');
 
 // Compile the real presentation code, while replacing only its surrounding
 // transport/context dependencies. No production routes or external services run.
@@ -123,17 +125,16 @@ test('blocked review translates owned requirement fields and keeps employer text
     const html = renderToStaticMarkup(React.createElement(ReviewDetails, { plan }));
     const notes = [...html.matchAll(/<p class="phone-inline-note">(.*?)<\/p>/g)].map(match => match[1]);
     assert.equal(notes.length, 3);
-    assert(notes[0].includes(t('Name')));
-    assert(notes[0].includes(t('Employer data-processing consent')));
+    assert.equal(notes[0], reasons[0], 'employer questions inside the official sentence stay verbatim');
     assert(notes[0].includes(question));
     assert(notes[0].includes(arabicQuestion));
+    assert(notes[0].includes('consentStore'));
+    assert(!notes[0].includes(t('Name')));
+    assert(!notes[0].includes('\u2068'));
     assert(notes[1].includes(t('PDF résumé')));
     assert.equal(notes[2], reasons[2], 'arbitrary employer prose stays verbatim');
-    assert(!notes[0].includes('consentStore'));
     if (language === 'ar') {
       assert.match(notes[0], /[\u0600-\u06ff]/u);
-      assert(notes[0].includes(`\u2068${question}\u2069`), 'English employer question has its own direction boundary');
-      assert(notes[0].includes(`\u2068${arabicQuestion}\u2069`), 'Arabic employer text keeps its natural direction');
       assert(!notes[1].includes('PDF résumé'));
     }
     assert(html.includes('Private applicant note'));
@@ -296,6 +297,7 @@ function renderPhoneFragment(fragment, language, additions = {}, setup = '') {
     choice: actualComparisonChoice(language), RecordSummary: () => null, ApplicationDetails: actualApplicationDetails(language), today: () => '2026-11-17', formatNumber,
     displayTime: () => '17 November 2026', countryName: code => code, workModeLabel: value => value,
     experienceLabel: value => value, receiptLabel: actualReceiptLabel,
+    presentEmployerRequirement,
     ...additions };
   for (const name of ['ArrowUpRight', 'ChevronRight', 'Check', 'RefreshCw', 'Download', 'MapPin']) context[name] = () => null;
   const View = execute(`${declarations(phoneSource, ['isConfirmedLiveReceipt'])}\n${setup}\nexports.View = () => (${fragment});`, context).View;
@@ -369,6 +371,36 @@ test('official result wording appears in the rendered receipt while the stored m
       }
     }
     assert.equal(receipt.error.message, message);
+  }
+});
+
+test('application receipts localize only the eight official field tokens', () => {
+  const fragment = phoneFragment((node, text) => tagName(node) === 'article'
+    && text.includes('phone-receipt') && text.includes('receipt.error?.message'));
+  const question = 'Will this role require visa sponsorship?';
+  const official = 'This employer requires: name, email, resume, phone, urls, comments, consentStore, consentMarketing. Review those fields before submitting.';
+  const mimicked = `This employer requires: ${question}. Review those fields before submitting.`;
+  const mixed = `This employer requires: name, consentStore, ${question}. Review those fields before submitting.`;
+  const profileQuestion = `Complete your ${question} before automatic submission.`;
+  const labels = ['Name', 'Email', 'CV', 'Phone', 'Professional links', 'Additional information', 'Employer data-processing consent', 'Future contact permission'];
+  const receiptFor = message => ({ id: 'synthetic-receipt', state: 'uncertain', title: mixedJob.title,
+    company: mixedJob.company, createdAt: '2026-11-17T15:00:00Z', url: mixedJob.url,
+    error: Object.freeze({ message }) });
+  const note = html => [...html.matchAll(/<p class="phone-note">(.*?)<\/p>/g)].at(-1)?.[1] ?? '';
+  for (const language of ['en', 'ar']) {
+    const t = translator(language);
+    const officialNote = note(renderToStaticMarkup(renderPhoneFragment(fragment, language, { receipt: receiptFor(official) })));
+    for (const label of labels) assert(officialNote.includes(t(label)), `${language} ${label}`);
+    for (const token of ['name', 'email', 'resume', 'phone', 'urls', 'comments', 'consentStore', 'consentMarketing']) {
+      assert(!officialNote.includes(token), `${language} still shows ${token}`);
+    }
+    for (const message of [mimicked, mixed, profileQuestion]) {
+      const shown = note(renderToStaticMarkup(renderPhoneFragment(fragment, language, { receipt: receiptFor(message) })));
+      assert.equal(shown, message, `${language} changed employer text`);
+    }
+    assert.equal(presentEmployerRequirement(official, t, language), officialNote);
+    assert.equal(presentEmployerRequirement(mimicked, t, language), mimicked);
+    assert.equal(presentEmployerRequirement('false', t, language), 'false');
   }
 });
 
