@@ -31,6 +31,9 @@ const lifecycleExpressions = nodes(sessionTree, node => ts.isCallExpression(node
 const oauthEffects = nodes(oauthTree, node => ts.isCallExpression(node) && node.expression.getText(oauthTree) === "useEffect");
 assert(oauthEffects.length >= 1);
 const oauthEffect = oauthEffects[0].arguments[0].getText(oauthTree);
+const feedbackReturn = nodes(oauthTree, node => ts.isReturnStatement(node) && !!node.expression && ts.isJsxElement(node.expression) && node.expression.openingElement.tagName.getText(oauthTree) === "div")[0];
+assert(feedbackReturn, "Exercise the actual sign-in feedback markup");
+const feedbackRenderCode = code("globalThis.renderFeedback = (feedback, t) => (" + feedbackReturn.expression.getText(oauthTree) + ");");
 function code(value) { return ts.transpileModule(value, { fileName: "account-recovery-callbacks.tsx", compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None, jsx: ts.JsxEmit.React } }).outputText; }
 const clickCode = code("globalThis.makeClick = accountId => (" + clickExpression + ");");
 const lifecycleCode = code("globalThis.makeLifecycle = accountId => [" + lifecycleExpressions.join(",") + "];");
@@ -179,6 +182,31 @@ function authStatus({ connected = true, method = "google" } = {}) {
     linkedin: { configured: true, signInSupported: true, connected: false },
   } };
 }
+
+test("email_required reuses the failed sign-in alert in English and Arabic and does not claim a session", async () => {
+  const h = oauthHarness("email_required", "linkedin");
+  await flush();
+  const text = "LinkedIn sign-in or connection could not be completed. Check Account before trying again.";
+  assert.equal(h.calls.length, 0);
+  assert.deepEqual(h.feedback, [{ tone: "alert", text }]);
+  assert.doesNotMatch(text, /signed member identifier|sign-in is confirmed|No new account or session was created/);
+  const context = { React };
+  vm.createContext(context);
+  vm.runInContext(feedbackRenderCode, context);
+  for (const language of ["en", "ar"]) {
+    const html = renderToStaticMarkup(React.createElement("section", { lang: language, dir: language === "ar" ? "rtl" : "ltr" }, context.renderFeedback(h.feedback[0], value => helpers.translate(value, language))));
+    assert.match(html, /class="oauth-feedback alert error"/);
+    assert.match(html, /role="alert"/);
+    assert.ok(html.includes(helpers.translate(text, language)));
+    assert.ok(html.includes(`href="/account"`));
+    assert.ok(html.includes(helpers.translate("Open Account", language)));
+    assert.equal(html.includes("signed member identifier"), false);
+    assert.equal(html.includes("sign-in is confirmed"), false);
+    assert.equal(html.includes("No new account or session was created"), false);
+  }
+  assert.equal(helpers.translate(text, "ar"), "تعذّر إكمال تسجيل الدخول أو الربط باستخدام \u2068LinkedIn\u2069. تحقق من الحساب قبل المحاولة مجددًا.");
+  h.cleanup();
+});
 
 test("actual OAuth cancellation is polite and does not render untrusted provider text", async () => {
   const h = oauthHarness("cancelled"); await flush();

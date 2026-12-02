@@ -20,8 +20,7 @@ export default function OAuthFeedback() {
     void (async () => {
       await Promise.resolve(); if (controller.signal.aborted) return;
       if (result === "already_linked") { setFeedback({ tone: "alert", text: `This ${label} account is already connected to another Career Finder account. To open that account, choose Sign out on Account, then sign in with ${label}. Any saved data stays with its original account.` }); return; }
-      if (result === "email_required") { setFeedback({ tone: "alert", text: "LinkedIn did not provide a verified email during an earlier sign-in attempt. Try signing in with LinkedIn again. No new account or session was created." }); return; }
-      if (result === "cancelled" || result === "failed") { setFeedback({ tone: result === "cancelled" ? "status" : "alert", text: result === "cancelled" ? `${label} connection was cancelled. You can try again when you are ready.` : `${label} sign-in or connection could not be completed. Check Account before trying again.` }); return; }
+      if (result === "email_required" || result === "cancelled" || result === "failed") { setFeedback({ tone: result === "cancelled" ? "status" : "alert", text: result === "cancelled" ? `${label} connection was cancelled. You can try again when you are ready.` : `${label} sign-in or connection could not be completed. Check Account before trying again.` }); return; }
       try {
         const current = authStatusSchema.parse(await requestAPI("/api/auth/status", { signal: controller.signal }));
         if (controller.signal.aborted) return;
