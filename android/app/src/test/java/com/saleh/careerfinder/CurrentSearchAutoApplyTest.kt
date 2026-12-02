@@ -3,6 +3,7 @@ package com.saleh.careerfinder
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 
 class CurrentSearchAutoApplyTest {
     private val filters = DiscoveryFilters(query = "engineer", sources = listOf("greenhouse:example"))
@@ -91,5 +92,32 @@ class CurrentSearchAutoApplyTest {
         assertEquals(1, unavailable.unsupported)
         assertEquals(1, CurrentSearchAutoApply.select(frozen, CareerUiState(liveEnabled = true)).eligible.size)
         assertEquals(1, CurrentSearchAutoApply.select(frozen, CareerUiState(testService = true)).eligible.size)
+    }
+
+    @Test fun cappedReadyPlanListFailsClosedWhileKnownExpiredAndCompleteAbsenceCanRetry() {
+        val target = job(1)
+        val frozen = FrozenCurrentSearch(filters, "2026-12-02T12:00:00Z", listOf(target), 1, 0)
+        val receipt = ApplicationReceipt("attempt", target.title, target.company, "ready", "", "", "", "live", "", "lever",
+            planId = "hidden", url = target.url)
+        val future = Instant.now().plusSeconds(1800).toString()
+        val visible = (1..20).map { ReviewPlan("visible-$it", "digest", 1, future, emptyList()) }
+        val state = CareerUiState(connection = Connection("https://example.com", "workspace", "token", future),
+            workspaceUsage = WorkspaceUsage(0, 21, 1, 499), receipts = listOf(receipt),
+            recoverablePlans = visible, liveEnabled = true)
+        fun selection(value: CareerUiState) = CurrentSearchAutoApply.select(frozen, value)
+
+        assertEquals(1, selection(state).tracked) // The 21st unapproved plan can be hidden by the server cap.
+        assertTrue(selection(state).eligible.isEmpty())
+        assertEquals(1, selection(state.copy(recoverablePlans = visible.dropLast(1), activePlans = listOf("hidden"))).tracked)
+        assertEquals(1, selection(state.copy(recoverablePlans = visible.dropLast(1), workspaceUsage = null)).tracked)
+        assertEquals(1, selection(state.copy(receipts = listOf(receipt.copy(planId = "")),
+            recoverablePlans = visible.dropLast(1))).tracked)
+        assertEquals(1, selection(state.copy(plan = ReviewPlan("hidden", "digest", 1, "invalid", emptyList()))).tracked)
+
+        assertEquals(listOf(target), selection(state.copy(recoverablePlans = visible.dropLast(1))).eligible)
+        val expired = ReviewPlan("hidden", "digest", 1, Instant.now().minusSeconds(60).toString(), emptyList())
+        assertEquals(listOf(target), selection(state.copy(plan = expired)).eligible)
+        assertEquals(1, selection(state.copy(receipts = emptyList(), importedReceipts = listOf(receipt),
+            recoverablePlans = emptyList(), workspaceUsage = WorkspaceUsage(0, 21, 0, 499))).tracked)
     }
 }

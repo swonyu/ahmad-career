@@ -3,6 +3,7 @@ package com.saleh.careerfinder
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import java.time.Instant
 
 /** Public search data only. This is intentionally separate from the 200-row display cache. */
 data class FrozenCurrentSearch(
@@ -150,18 +151,37 @@ object CurrentSearchAutoApply {
         val uncertain = HashSet<String>()
         state.applicationRecords.values.filter(ApplicationRecordBundle::appliedElsewhere).forEach { tracked.add(it.identity) }
         state.jobs.filter { it.id in state.manualApplied }.forEach { tracked.add(BoundaryPolicy.jobIdentity(it.url)) }
-        val openReviewIds = state.recoverablePlans.filterNot(ReviewPlan::expired).map(ReviewPlan::id).toSet() + state.activePlans
-        for (receipt in state.receipts + state.importedReceipts) {
+        // The service returns only the newest 20 recoverable plans. A missing ID
+        // proves expiry/stoppage only when that authenticated list is below its cap.
+        val completeReviewList = state.connection != null && state.workspaceUsage?.attempts == state.receipts.size &&
+            state.recoverablePlans.size < 20
+        val knownPlans = state.recoverablePlans.associateBy(ReviewPlan::id)
+        val now = Instant.now()
+        fun provenExpired(plan: ReviewPlan): Boolean = runCatching { !Instant.parse(plan.expiresAt).isAfter(now) }.getOrDefault(false)
+        for (receipt in state.receipts) {
             require(receipt.url.isNotBlank()) { "Refresh application receipts before checking this search." }
             val identity = BoundaryPolicy.jobIdentity(receipt.url)
             when (receipt.state) {
                 "uncertain" -> uncertain.add(identity)
                 "confirmed", "dispatching", "rate_limited" -> tracked.add(identity)
-                "ready" -> if (receipt.planId in openReviewIds) tracked.add(identity)
+                "ready" -> {
+                    val plan = knownPlans[receipt.planId] ?: state.plan?.takeIf { it.id == receipt.planId }
+                    if (receipt.planId.isBlank() || receipt.planId in state.activePlans ||
+                        (plan != null && !provenExpired(plan)) || (plan == null && !completeReviewList)) tracked.add(identity)
+                }
+            }
+        }
+        // Imported receipts are not part of the current workspace's complete review list.
+        for (receipt in state.importedReceipts) {
+            require(receipt.url.isNotBlank()) { "Refresh application receipts before checking this search." }
+            val identity = BoundaryPolicy.jobIdentity(receipt.url)
+            when (receipt.state) {
+                "uncertain" -> uncertain.add(identity)
+                "confirmed", "dispatching", "rate_limited", "ready" -> tracked.add(identity)
             }
         }
         state.recoverablePlans.forEach { plan ->
-            if (!plan.expired()) plan.items.filter { it.state == "ready" || it.state == "rate_limited" }.forEach { item ->
+            if (!provenExpired(plan)) plan.items.filter { it.state == "ready" || it.state == "rate_limited" }.forEach { item ->
                 tracked.add(BoundaryPolicy.jobIdentity(item.url))
             }
         }
