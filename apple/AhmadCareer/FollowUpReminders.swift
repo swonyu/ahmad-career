@@ -34,6 +34,13 @@ struct FollowUpSchedule: Equatable {
     let days: [String]
     let locale: Locale
     static let prefix = "career.followup."
+    static func obsoleteDelivered(_ identifiers: [String], schedule: FollowUpSchedule, allowed: Bool) -> [String] {
+        // Delivered reminders can outlive their scheduled time. Keep every active
+        // day, including overdue and shared days, while a local/current-scope job owns it.
+        let retained: Set<String> = schedule.enabled && allowed
+            ? Set(schedule.days.filter(PhoneRecordDay.valid).map { prefix + $0 }) : []
+        return identifiers.filter { $0.hasPrefix(prefix) && !retained.contains($0) }
+    }
     static func upcoming(_ days: [String], now: Date, zone: TimeZone, limit: Int) -> [(id: String, time: DateComponents)] {
         let calendar = PhoneRecordDay.calendar(zone: zone)
         return Set(days).sorted().compactMap { day -> (String, DateComponents)? in
@@ -99,10 +106,11 @@ final class FollowUpReminders: ObservableObject {
         let identifiers = Set(desired.map(\.id))
         let obsolete = ours.map(\.identifier).filter { !identifiers.contains($0) }
         center.removePendingNotificationRequests(withIdentifiers: obsolete)
-        if !schedule.enabled || !allowed {
-            let delivered = await center.deliveredNotifications()
-            center.removeDeliveredNotifications(withIdentifiers: delivered.map(\.request.identifier).filter { $0.hasPrefix(FollowUpSchedule.prefix) })
-        }
+        let delivered = await center.deliveredNotifications()
+        // A workspace/toggle change during the await belongs to the next pass.
+        guard next == nil else { return }
+        let stale = FollowUpSchedule.obsoleteDelivered(delivered.map(\.request.identifier), schedule: schedule, allowed: allowed)
+        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         let copy = NativeCopy(locale: schedule.locale)
         let content = UNMutableNotificationContent()
         content.title = copy("Job follow-up")
