@@ -1,4 +1,5 @@
 import XCTest
+import Vision
 
 final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
@@ -1747,5 +1748,27 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(note.exists, "Adoption preserves the retained private record")
         XCTAssertFalse(app.buttons["record.keepWithWorkspace"].exists)
         XCTAssertFalse(app.buttons["record.addSavedLink"].exists)
+    }
+    @MainActor
+    func testEnglishSettingsPixelsRemainReadableAfterArabicDirectionChange() throws {
+        let app = launch(languages: "(ar)")
+        tab("الإعدادات", in: app)
+        let english = app.buttons["settings.language.en"]
+        reveal(english, in: app)
+        english.tap()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(english.isSelected)
+
+        capture("settings-english-after-arabic-direction-change", app: app)
+        guard let pixels = app.screenshot().image.cgImage else {
+            return XCTFail("Settings screenshot is unavailable")
+        }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: pixels).perform([request])
+        let recognized = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        XCTAssertTrue(recognized.contains("Language") && recognized.contains("Profile"),
+                      "Settings List pixels must be readable after switching from Arabic; OCR saw: \(recognized)")
     }
 }
