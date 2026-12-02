@@ -1575,6 +1575,8 @@ final class CareerFinderUITests: XCTestCase {
             let supported = app.staticTexts["discovery.currentSearchApply.supported"]
             reveal(supported, in: app)
             XCTAssertTrue(supported.exists && supported.label.contains("0"), "Posting support cannot override inactive workspace submission")
+            XCTAssertFalse(element("discovery.currentSearchApply.profileCV", app: app).exists,
+                           "Opening links on employer websites does not attach a profile CV")
             let design = app.buttons["discovery.currentSearchApply.employer.fixture-design"]
             let engineer = app.buttons["discovery.currentSearchApply.employer.fixture-engineer"]
             reveal(design, in: app); XCTAssertTrue(design.exists && design.isHittable)
@@ -1616,11 +1618,18 @@ final class CareerFinderUITests: XCTestCase {
             let prepare = app.buttons["discovery.currentSearchApply.prepare"]
             reveal(prepare, in: app)
             XCTAssertFalse(prepare.isEnabled, "No search review may prepare before explicit consent")
+            let profileCV = element("discovery.currentSearchApply.profileCV", app: app)
+            reveal(profileCV, in: app)
+            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "لم يُحدَّد ملف PDF" : "No PDF selected"))
+            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "السيرة الذاتية في ملفك الشخصي" : "CV in your profile"))
             app.swipeDown(velocity: .fast)
             capture(screenshot, app: app)
             let consent = app.switches["discovery.currentSearchApply.consent"]
             reveal(consent, in: app)
+            let barTop = app.tabBars.firstMatch.frame.minY
+            for _ in 0..<6 where consent.frame.maxY > barTop - 8 { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(consent.isHittable)
+            XCTAssertLessThanOrEqual(consent.frame.maxY, barTop - 8, "The entire consent control must be readable above the tabs before deciding")
             consent.coordinate(withNormalizedOffset: CGVector(dx: language == "(ar)" ? 0.1 : 0.9, dy: 0.5)).tap()
             XCTAssertEqual(consent.value as? String, "1")
             reveal(prepare, in: app)

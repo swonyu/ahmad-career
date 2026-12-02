@@ -842,13 +842,13 @@ private struct NativeCurrentSearchApply: View {
                                 metric(snapshot.totalMatches, title: "Results",
                                        spoken: l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
                                        icon: "magnifyingglass", identifier: "discovery.currentSearchApply.results")
-                                metric(effectiveSupportedCount, title: "Verified support",
+                                metric(effectiveSupportedCount, title: "Auto Apply support",
                                        spoken: l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]),
                                        icon: "checkmark.circle", identifier: "discovery.currentSearchApply.supported")
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             metricPair {
-                                metric(uniqueJobs.count - effectiveSupportedCount, title: "Employer links",
+                                metric(uniqueJobs.count - effectiveSupportedCount, title: "Employer website",
                                        spoken: l10n.format("{0} need the employer website", [String(uniqueJobs.count - effectiveSupportedCount)]),
                                        icon: "person.crop.circle", identifier: "discovery.currentSearchApply.manual")
                                 metric(priorCount, title: "Prior attempts",
@@ -856,7 +856,7 @@ private struct NativeCurrentSearchApply: View {
                                        icon: "clock.arrow.circlepath", identifier: "discovery.currentSearchApply.prior")
                             }
                             .fixedSize(horizontal: false, vertical: true)
-                            if applications.hasFreshWorkspace && !applications.profileNeedsSync {
+                            if effectiveSupportedCount > 0 && !applications.profileNeedsSync {
                                 HStack(spacing: 14) {
                                     Image(systemName: "doc.richtext")
                                         .font(.title2)
@@ -864,11 +864,11 @@ private struct NativeCurrentSearchApply: View {
                                         .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(applications.profile.resumeName.isEmpty
-                                             ? l10n("CV not recorded") : applications.profile.resumeName)
+                                             ? l10n("No PDF selected") : applications.profile.resumeName)
                                             .font(.headline)
                                             .foregroundStyle(NativeDesign.text)
                                             .fixedSize(horizontal: false, vertical: true)
-                                        Text(l10n(applications.profile.resumeName.isEmpty ? "Your CV" : "Reviewed CV"))
+                                        Text(l10n("CV in your profile"))
                                             .font(.footnote)
                                             .foregroundStyle(reviewMuted)
                                     }
@@ -880,8 +880,9 @@ private struct NativeCurrentSearchApply: View {
                                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     .strokeBorder(reviewLine, lineWidth: 1))
                                 .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("discovery.currentSearchApply.profileCV")
                             }
-                            Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."))
+                            Text(l10n("Only the results in this search are included."))
                                 .font(.footnote)
                                 .foregroundStyle(reviewMuted)
                                 .fixedSize(horizontal: false, vertical: true)
