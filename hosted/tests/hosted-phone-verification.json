@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-02T14:07:00.188Z",
+  "observedAt": "2026-12-02T15:54:07.554Z",
   "status": "passed",
   "groups": [
     "A first browser GET returns a blank account view without creating a workspace, salt, throttle or session",
@@ -30,7 +30,7 @@
   "observedR2Writes": 3,
   "realEmployerRequests": 0,
   "sourceHashes": {
-    "server/applications.mjs": "d5e426d0ba4fded95b4c9bedfd7093446d15ba6f5f88702cf83e16aab25fa88f",
+    "server/applications.mjs": "d4474cf607688b60cf92fdc0f92defd865eaf6e8422590439d7be9940d8d4388",
     "server/provider.mjs": "7b72125d9d02602c08e4dbcad059d369e8f67ede0bc248f3688728e2bfa7f97a",
     "server/validation.mjs": "63384f08660582be451a359d88b495cd0bd86dff5082526845923ff110072837",
     "worker/index.ts": "4795705d3d17f1529f27d0934f48fe2839d320598f5ef1b116701b4c26243c79",

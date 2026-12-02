@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-02T15:21:18.060Z",
+  "observedAt": "2026-12-02T15:54:05.605Z",
   "status": "passed",
   "groups": 53,
   "checks": [
@@ -66,7 +66,7 @@
     "server/discovery.mjs": "70127a5b9fc775b65281b0c465f0e84c932c1c962bfd5600e36edef162eb7a87",
     "server/discovery-keywords.mjs": "5f17f4dc4d1a039216ba1dec390d1e01f0751f608e91f4e58b7d97132b2aee05",
     "server/discovery-contract.json": "aee9bb17a7c02d2600191c35243a9aee196d6f82cca3890c3677dd5ba702443e",
-    "app/phone/model.ts": "9a4dba8e394a3865ee0d8dd52a970c3e4f006ec5f3858e8c671d7462d8841c69",
+    "app/phone/model.ts": "61b0612dd432d395c10f1a0070a3eaf3ba7318215915ba2b37a0547ce6dba466",
     "tests/fixtures/discovery-search-v1.json": "1db518dfb2dfefdfa1c6bad2de9f7b6e27831eaadc3c60e7ae9184fb680b30a7",
     "worker/index.ts": "4795705d3d17f1529f27d0934f48fe2839d320598f5ef1b116701b4c26243c79",
     "db/schema.ts": "853562864d7d963d97ca60dee30010b97bd0b1ba5eed8a41ac9d465a8baa3946",
