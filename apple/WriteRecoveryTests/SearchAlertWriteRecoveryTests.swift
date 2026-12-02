@@ -1,0 +1,222 @@
+import XCTest
+@testable import AhmadCareer
+
+/// Drives CareerSearchAlerts through configure, attach, startWatching, and checkIfDue.
+/// The acceptance sink records posts in the fixture folder. No system notification is sent.
+@MainActor
+final class SearchAlertWriteRecoveryTests: XCTestCase {
+    private struct Fixture {
+        let root: URL
+        let discovery: CareerDiscoveryStore
+        let alerts: CareerSearchAlerts
+        var alertsFile: URL { root.appendingPathComponent("alerts/search-watch-v1.json") }
+    }
+
+    override func tearDown() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        CareerSearchAlerts.shared.configure(file: root.appendingPathComponent("reset.json"),
+            service: AcceptanceDiscoveryHistory(root: root, sequence: .unavailable),
+            acceptanceRoot: root)
+    }
+
+    func testTemporaryWriteFailureRecoversWhenStorageBecomesWritable() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let before = try Data(contentsOf: due.file)
+        try lock(due.directory)
+        defer { unlock(due.directory) }
+
+        let failed = await fixture.alerts.checkIfDue()
+        let wedged = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: due.file))
+        let postsAfterFailure = sinkPosts(fixture.root)
+        print("BEFORE_RECOVERY id=\(wedged.id.uuidString) pending=\(wedged.pendingSummary?.count ?? 0) posts=\(postsAfterFailure) stored=\(fixture.alerts.storageProblem) check=\(failed) bytesSame=\(try Data(contentsOf: due.file) == before)")
+        XCTAssertFalse(failed)
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        XCTAssertEqual(try Data(contentsOf: due.file), before, "A failed write must leave the readable watch untouched")
+        XCTAssertEqual(wedged.pendingSummary?.count, 1)
+        XCTAssertEqual(postsAfterFailure, 1)
+        XCTAssertEqual(fixture.alerts.statusKey, "New matches were found, but iPhone could not schedule the alert.")
+
+        unlock(due.directory)
+        async let firstRetry = fixture.alerts.checkIfDue()
+        async let overlappingRetry = fixture.alerts.checkIfDue()
+        let recovered = await firstRetry
+        let overlap = await overlappingRetry
+        let after = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: due.file))
+        let postsAfterRecovery = sinkPosts(fixture.root)
+        print("AFTER_RECOVERY old=\(due.originalID.uuidString) recovered=\(after.id.uuidString) pending=\(after.pendingSummary?.count ?? 0) posts=\(postsAfterRecovery) stored=\(fixture.alerts.storageProblem) check=\(recovered)")
+        XCTAssertEqual(after.id, due.originalID)
+        XCTAssertEqual(after.scope, PhoneRecordScope())
+        XCTAssertFalse(fixture.alerts.storageProblem, "A later check must clear the latch once the folder accepts writes")
+        XCTAssertNil(after.pendingSummary)
+        XCTAssertEqual(postsAfterRecovery, 1, "The accepted alert must not be posted a second time")
+        XCTAssertGreaterThan(after.nextEligibleAt, after.lastCheckedAt)
+        XCTAssertTrue(recovered)
+        XCTAssertTrue(overlap)
+    }
+
+    func testUnreadableAndMismatchedPendingSnapshotsStayPreserved() async throws {
+        let fixture = try await startedWatch()
+        let garbage = fixture.root.appendingPathComponent("alerts-unreadable/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: garbage.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let garbageBytes = Data("not a watch".utf8)
+        try garbageBytes.write(to: garbage)
+        fixture.alerts.configure(file: garbage, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.alerts.statusKey, "The saved search alert watch could not be read. It was preserved.")
+
+        _ = await fixture.alerts.checkIfDue()
+        await fixture.alerts.startWatching(fixture.discovery)
+        XCTAssertEqual(try Data(contentsOf: garbage), garbageBytes)
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        await fixture.alerts.stopWatching()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: garbage.path), "Clear unreadable watch must still remove the preserved file")
+        XCTAssertFalse(fixture.alerts.storageProblem)
+        XCTAssertEqual(fixture.alerts.statusKey, "Search alerts are off.")
+
+        let second = try await startedWatch()
+        let mismatched = try makeDue(second)
+        var broken = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: mismatched.file))
+        broken.pendingSummary = SearchAlertPendingSummary(count: 1, checkedAt: broken.lastCheckedAt.addingTimeInterval(5))
+        let brokenFile = mismatched.directory.appendingPathComponent("pending-mismatch.json")
+        let brokenBytes = try JSONEncoder().encode(broken)
+        try brokenBytes.write(to: brokenFile)
+        second.alerts.configure(file: brokenFile, service: AcceptanceDiscoveryHistory(root: second.root, sequence: .unavailable), acceptanceRoot: second.root)
+        XCTAssertTrue(second.alerts.storageProblem)
+        XCTAssertNil(second.alerts.watch)
+        XCTAssertEqual(second.alerts.statusKey, "The saved search alert watch could not be read. It was preserved.")
+        _ = await second.alerts.checkIfDue()
+        await second.alerts.startWatching(second.discovery)
+        XCTAssertEqual(try Data(contentsOf: brokenFile), brokenBytes)
+        XCTAssertTrue(second.alerts.storageProblem)
+        await second.alerts.stopWatching()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: brokenFile.path))
+        XCTAssertFalse(second.alerts.storageProblem)
+        XCTAssertEqual(second.alerts.statusKey, "Search alerts are off.")
+    }
+
+    func testMismatchedWorkspaceSnapshotStaysPreservedDuringRecovery() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        try lock(due.directory)
+        _ = await fixture.alerts.checkIfDue()
+        unlock(due.directory)
+        XCTAssertTrue(fixture.alerts.storageProblem, "The readable watch is latched before the snapshot is swapped")
+
+        var other = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: due.file))
+        other.scope = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        XCTAssertTrue(other.valid)
+        XCTAssertNotEqual(other.scope, PhoneRecordScope())
+        let preserved = try JSONEncoder().encode(other)
+        try preserved.write(to: due.file)
+
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(try Data(contentsOf: due.file), preserved, "Recovery must not replace another workspace snapshot")
+        XCTAssertTrue(fixture.alerts.storageProblem)
+    }
+
+    func testNewerSameIDAndScopeSnapshotStaysPreservedDuringRecovery() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        try lock(due.directory)
+        _ = await fixture.alerts.checkIfDue()
+        unlock(due.directory)
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        let acceptedPosts = sinkPosts(fixture.root)
+        XCTAssertEqual(acceptedPosts, 1)
+
+        var newer = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: due.file))
+        newer.pendingSummary = nil
+        newer.nextEligibleAt = newer.lastCheckedAt.addingTimeInterval(7200)
+        XCTAssertTrue(newer.valid)
+        XCTAssertEqual(newer.id, due.originalID)
+        XCTAssertEqual(newer.scope, fixture.alerts.watch?.scope)
+        let preserved = try JSONEncoder().encode(newer)
+        try preserved.write(to: due.file, options: .atomic)
+
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(try Data(contentsOf: due.file), preserved,
+            "A same-ID writer that retired the accepted alert must keep its newer snapshot")
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        XCTAssertEqual(sinkPosts(fixture.root), acceptedPosts)
+    }
+
+    func testFailedExplicitStopCannotBecomeWriteRecovery() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        try lock(due.directory)
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        let preserved = try Data(contentsOf: due.file)
+        await fixture.alerts.stopWatching()
+        XCTAssertEqual(fixture.alerts.statusKey,
+            "The search alert watch could not be cleared from this phone. Try again.")
+        unlock(due.directory)
+
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(try Data(contentsOf: due.file), preserved,
+            "A failed explicit stop must not silently resume and rewrite the watch")
+        XCTAssertTrue(fixture.alerts.storageProblem)
+        await fixture.alerts.stopWatching()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: due.file.path))
+        XCTAssertFalse(fixture.alerts.storageProblem)
+    }
+
+    private func startedWatch() async throws -> Fixture {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let discovery = CareerDiscoveryStore(file: root.appendingPathComponent("discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: root, sequence: .ab))
+        let watchFile = root.appendingPathComponent("alerts/search-watch-v1.json")
+        let alerts = CareerSearchAlerts.shared
+        alerts.configure(file: watchFile, service: AcceptanceDiscoveryHistory(root: root, sequence: .ab), acceptanceRoot: root)
+        discovery.attach(to: PhoneRecordScope())
+        await discovery.search()
+        XCTAssertNotNil(discovery.watchableQuery, "The offline search must produce a watchable query. \(discovery.error ?? "")")
+        await alerts.startWatching(discovery)
+        XCTAssertEqual(alerts.statusKey, "Watching this search. Earlier matches will not trigger an alert.")
+        XCTAssertNotNil(alerts.watch)
+        XCTAssertFalse(alerts.storageProblem)
+        return Fixture(root: root, discovery: discovery, alerts: alerts)
+    }
+
+    private struct DueWatch {
+        let directory: URL
+        let file: URL
+        let originalID: UUID
+    }
+
+    private func makeDue(_ fixture: Fixture) throws -> DueWatch {
+        let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        var due = saved
+        due.nextEligibleAt = saved.lastCheckedAt
+        due.pendingSummary = SearchAlertPendingSummary(count: 1, checkedAt: saved.lastCheckedAt)
+        let directory = fixture.root.appendingPathComponent("locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("search-watch-v1.json")
+        try JSONEncoder().encode(due).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .unavailable), acceptanceRoot: fixture.root)
+        XCTAssertEqual(fixture.alerts.watch?.id, saved.id)
+        XCTAssertEqual(fixture.alerts.watch?.nextEligibleAt, saved.lastCheckedAt)
+        XCTAssertFalse(fixture.alerts.storageProblem)
+        return DueWatch(directory: directory, file: file, originalID: saved.id)
+    }
+
+    private func lock(_ directory: URL) throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+    }
+
+    private func unlock(_ directory: URL) {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+    }
+
+    private struct SinkEvent: Codable { let kind: String; let id: String; let title: String; let body: String }
+    private func sinkPosts(_ root: URL) -> Int {
+        let url = root.appendingPathComponent("search-alert-notifications.json")
+        guard let bytes = try? Data(contentsOf: url),
+              let events = try? JSONDecoder().decode([SinkEvent].self, from: bytes) else { return 0 }
+        return events.filter { $0.kind == "post" }.count
+    }
+}
