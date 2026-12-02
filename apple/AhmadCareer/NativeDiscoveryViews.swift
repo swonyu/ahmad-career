@@ -558,12 +558,19 @@ private struct NativeDiscoveryJobDetail: View {
         NativeList {
             Section {
                 Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                Text(job.company).font(.headline)
-                Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
-                if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
-                if job.stale { Label(l10n("Earlier result · confirm the posting is still open"), systemImage: "clock") }
+                Text(job.company).font(.headline).fixedSize(horizontal: false, vertical: true)
+                discoveryDetailLine(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
+                    .accessibilityIdentifier("discovery.detail.location")
+                if job.remote == true {
+                    discoveryDetailLine(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe")
+                }
+                if job.stale { discoveryDetailLine(l10n("Earlier result · confirm the posting is still open"), systemImage: "clock") }
             }
-            if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
+            if !job.summary.isEmpty {
+                Section(l10n("From the employer posting")) {
+                    Text(job.summary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Section {
                 if saved {
                     Label(l10n("Saved for application review"), systemImage: "checkmark.circle").accessibilityIdentifier("discovery.saved")
@@ -590,25 +597,55 @@ private struct NativeDiscoveryJobDetail: View {
                 }
                 if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        discoveryDetailLine(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(NativeDesign.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("discovery.detail.openEmployer")
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
             } footer: {
                 Text(l10n("Saving copies this public link and role details into your application workspace. It does not send your profile or submit an application. Confirm qualifications, pay, work authorization and location with the employer."))
             }
             Section(l10n("Source and freshness")) {
-                LabeledContent(l10n("Employer board"), value: job.sourceName)
-                LabeledContent(l10n("Provider"), value: job.provider == "greenhouse" ? "Greenhouse" : "Lever")
+                discoverySourceFact(l10n("Employer board"), job.sourceName)
+                    .accessibilityIdentifier("discovery.detail.source")
+                discoverySourceFact(l10n("Provider"), job.provider == "greenhouse" ? "Greenhouse" : "Lever")
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
-                    LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
+                    discoverySourceFact(l10n("Checked"), l10n.date(checked, includeTime: true))
                 }
                 if let published = job.publishedAt.flatMap(ApplicationReviewPolicy.date) {
-                    LabeledContent(l10n("Published"), value: l10n.date(published))
+                    discoverySourceFact(l10n("Published"), l10n.date(published))
                 }
                 Text(l10n("This is a public lead, not a verified personal fit score. A listing may change or close after it was checked."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }.listStyle(.insetGrouped).navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// One column. A horizontal label truncates Arabic and large text on a narrow iPhone.
+    private func discoveryDetailLine(_ title: String, systemImage: String) -> some View {
+        Label {
+            Text(title).multilineTextAlignment(.leading)
+        } icon: {
+            Image(systemName: systemImage)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func discoverySourceFact(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.subheadline).foregroundStyle(NativeDesign.muted)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text(value).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
 
