@@ -162,6 +162,8 @@ class CareerReadTransportRegressionTest {
         val reopened = WorkspaceStorage.decode(store.read("workspace"), connection)
         assertEquals(profile, reopened.profile)
         assertEquals(jobs, reopened.jobs)
+        if (name == "legacy_url") assertTrue("Legacy URL fixture includes receipt links", receipts.all { it.url.isNotEmpty() })
+        assertEquals("Receipt links survive local workspace storage", receipts.map { it.url }, reopened.receipts.map { it.url })
         assertEquals(receipts, reopened.receipts)
         if (reference != null) {
             assertEquals(reference, reopened.historicalRecovery)

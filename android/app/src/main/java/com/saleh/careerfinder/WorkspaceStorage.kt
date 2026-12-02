@@ -138,6 +138,7 @@ internal object WorkspaceStorage {
             if (receipt.planId.isNotEmpty()) put("planId", receipt.planId)
             receipt.resumeName?.let { serviceData(ApplicationCvEvidence.validHistoricalRecordedName(it)); put("resumeName", it) }
             receipt.profileRevision?.let { serviceData(it >= 0); put("profileRevision", it) }
+            if (receipt.url.isNotEmpty()) put("url", receipt.url)
         }
     fun hasHistoricalValues(snapshot: CareerUiState): Boolean = HistoricalText.malformedStrings(rawEncode(snapshot)).isNotEmpty()
     fun encode(snapshot: CareerUiState): JSONObject {
