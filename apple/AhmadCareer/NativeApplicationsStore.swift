@@ -268,6 +268,15 @@ final class NativeApplicationsStore: ObservableObject {
                 || row["dispatchedAt"]?.string != nil
         }
     }
+    private func holdUnapprovedSearchReview(_ candidate: [String: ApplicationValue], id: String, revision: Int?) -> Bool {
+        guard candidate["id"]?.string == id, !id.isEmpty, id.utf16.count <= 200,
+              candidate["approvedAt"]?.string == nil,
+              !recoverablePlans.contains(where: { $0["id"]?.string == id && $0["digest"] != candidate["digest"] }),
+              ApplicationReviewPolicy.current(candidate, revision: revision),
+              candidate["items"]?.array.allSatisfy({ ["ready", "blocked"].contains($0.object["state"]?.string ?? "") }) == true,
+              !activePlanIDs.contains(id), !planHasStartedAttempt(id) else { return false }
+        return retainStopHolds([id], clearReview: false)
+    }
     private func continuationConflictsWithPrivateRecords(_ id: String) -> Bool {
         let applied = Set(state.applicationRecords.filter { $0.scope == state.recordScope && !$0.archived && $0.appliedElsewhere }
             .map(\.identity)).union(localAppliedIdentities)
@@ -1244,15 +1253,7 @@ final class NativeApplicationsStore: ObservableObject {
         func retireStaleSearchReview(_ returned: [String: ApplicationValue]?) async {
             guard generation == sessionGeneration else { return }
             let obsoleteID = returned?["id"]?.string
-            if let returned, let obsoleteID,
-               !obsoleteID.isEmpty, obsoleteID.utf16.count <= 200,
-               returned["approvedAt"]?.string == nil,
-               !recoverablePlans.contains(where: { $0["id"]?.string == obsoleteID && $0["digest"] != returned["digest"] }),
-               ApplicationReviewPolicy.current(returned, revision: chosenRevision),
-               returned["items"]?.array.allSatisfy({ ["ready", "blocked"].contains($0.object["state"]?.string ?? "") }) == true,
-               !activePlanIDs.contains(obsoleteID),
-               !planHasStartedAttempt(obsoleteID),
-               retainStopHolds([obsoleteID], clearReview: false) {
+            if let returned, let obsoleteID, holdUnapprovedSearchReview(returned, id: obsoleteID, revision: chosenRevision) {
                 _ = try? await client.response("stop", method: "POST", body: ["planId": .string(obsoleteID), "onlyIfUnapproved": .bool(true)])
             }
             guard generation == sessionGeneration else { return }
@@ -1335,11 +1336,7 @@ final class NativeApplicationsStore: ObservableObject {
                 throw MobileApplicationError(message: "The application review could not be prepared with your current profile.")
             }
             try acceptMutationView(value); validated(value)
-            if searchStillCurrent == nil {
-                searchPlanOwnership = nil
-                plan = prepared; selected = Set(ids)
-                finishOperation(operation); await refresh()
-            } else {
+            if let searchStillCurrent {
                 // Search cannot expose a plan while its final workspace read may suspend.
                 guard let preparedID = prepared["id"]?.string, let preparedDigest = prepared["digest"]?.string else { return }
                 let pendingTicket = UUID()
@@ -1354,7 +1351,7 @@ final class NativeApplicationsStore: ObservableObject {
                 guard generation == sessionGeneration else { return }
                 let current = recoverablePlans.first { $0["id"]?.string == preparedID && $0["digest"]?.string == preparedDigest }
                 let currentIDs = current?["items"]?.array.compactMap { $0.object["jobId"]?.string }
-                guard refreshed, inputsAreCurrent(), searchStillCurrent?() == true,
+                guard refreshed, inputsAreCurrent(), searchStillCurrent(),
                       let current, current["approvedAt"]?.string == nil,
                       !activePlanIDs.contains(preparedID),
                       !planHasStartedAttempt(preparedID),
@@ -1366,8 +1363,12 @@ final class NativeApplicationsStore: ObservableObject {
                     return
                 }
                 searchPlanOwnership = SearchPlanOwnership(id: preparedID, digest: preparedDigest, revision: revision,
-                    generation: generation, current: searchStillCurrent!)
+                    generation: generation, current: searchStillCurrent)
                 plan = current; selected = Set(ids)
+            } else {
+                searchPlanOwnership = nil
+                plan = prepared; selected = Set(ids)
+                finishOperation(operation); await refresh()
             }
         } catch {
             // Once Stop was acknowledged, the old review is no longer current.
@@ -1384,12 +1385,7 @@ final class NativeApplicationsStore: ObservableObject {
         guard let owner = searchPlanOwnership, owner.generation == sessionGeneration, !owner.current(), let client else { return false }
         let candidate = plan.flatMap { $0["id"]?.string == owner.id && $0["digest"]?.string == owner.digest ? $0 : nil }
             ?? recoverablePlans.first { $0["id"]?.string == owner.id && $0["digest"]?.string == owner.digest }
-        guard let candidate, candidate["approvedAt"]?.string == nil,
-              !recoverablePlans.contains(where: { $0["id"]?.string == owner.id && $0["digest"]?.string != owner.digest }),
-              ApplicationReviewPolicy.current(candidate, revision: owner.revision),
-              candidate["items"]?.array.allSatisfy({ ["ready", "blocked"].contains($0.object["state"]?.string ?? "") }) == true,
-              !activePlanIDs.contains(owner.id), !planHasStartedAttempt(owner.id),
-              retainStopHolds([owner.id], clearReview: false) else { return false }
+        guard let candidate, holdUnapprovedSearchReview(candidate, id: owner.id, revision: owner.revision) else { return false }
         if plan?["id"]?.string == owner.id && plan?["digest"]?.string == owner.digest { plan = nil }
         searchPlanOwnership = nil
         message = "Your profile, CV, connection or search changed. Start this review again."
