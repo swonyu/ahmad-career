@@ -969,6 +969,7 @@
 "Partial results from selected boards" = "نتائج جزئية من الصفحات المختارة";
 "Past listed deadline" = "الموعد النهائي المنشور قد مضى";
 "Past listed deadline — verify employer status" = "انقضى الموعد المذكور — تحقق من حالة الإعلان لدى جهة العمل";
+"Paste a Greenhouse or Lever board or job link, then tap Search jobs." = "ألصق رابط صفحة التوظيف أو إعلان الوظيفة من Greenhouse أو Lever، ثم اضغط على «البحث عن وظائف».";
 "Paste a public Greenhouse or Lever employer board URL." = "ألصق الرابط العام للوحة وظائف جهة عمل على Greenhouse أو Lever.";
 "Pending" = "معلّق";
 "Phone" = "الهاتف";
@@ -1464,7 +1465,6 @@
 "Submitted" = "تم الإرسال";
 "Supply Chain Manager" = "مدير سلسلة الإمداد";
 "Support and feedback" = "الدعم والملاحظات";
-"Supports boards.greenhouse.io, job-boards.greenhouse.io, jobs.lever.co and jobs.eu.lever.co. You can paste a board or a posting on one of those hosts. Adding it does not search until you tap Search jobs." = "يدعم boards.greenhouse.io وjob-boards.greenhouse.io وjobs.lever.co وjobs.eu.lever.co. يمكنك لصق رابط صفحة وظائف أو إعلان وظيفة على أحد هذه النطاقات. لا يبدأ البحث عند الإضافة، بل بعد الضغط على «البحث عن وظائف».";
 "Sync this opportunity" = "مزامنة هذه الفرصة";
 "Synthetic test evidence. This is not a real employer receipt." = "دليل اختباري اصطناعي. هذا ليس إيصالًا فعليًا من جهة عمل.";
 "System" = "النظام";

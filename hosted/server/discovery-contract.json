@@ -49,7 +49,7 @@
     "unavailableMeaning": "No source returned a usable current or retained response; never present this as zero matching jobs."
   },
   "sourceIds": ["greenhouse:<board>", "lever:global:<board>", "lever:eu:<board>"],
-  "customBoardHosts": ["boards.greenhouse.io", "job-boards.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co"],
+  "customBoardHosts": ["boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co"],
   "httpErrors": {
     "400": "Invalid query, unsupported source or changed cursor parameters.",
     "403": "Wrong origin or host.",

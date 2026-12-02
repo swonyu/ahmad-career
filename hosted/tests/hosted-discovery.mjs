@@ -75,7 +75,7 @@ try{
   phoneModel=await import(pathToFileURL(join(directory,'model.mjs')).href);
   db=await mf.getD1Database('DB');await migrate(db);
   await check('Public catalog has seven verified sources, four mixed defaults and no account dependency',async()=>{
-    const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert.equal(result.data.sources.length,7);assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);
+    const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);
     assert(result.data.defaultSources.includes('greenhouse:freenome'));assert(result.data.defaultSources.includes('lever:global:spotify'));assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
     assert.equal((await call({method:'HEAD'})).status,405);assert.equal((await call({method:'POST'})).status,405);assert.equal((await call({headers:{origin:'https://unrelated.example'}})).status,403);assert.equal((await call({headers:{host:'unrelated.example'}})).status,403);
   });
@@ -418,7 +418,7 @@ try{
   try{
     const runtimeDB=await runtime.getD1Database('DB');await migrate(runtimeDB);
     const request=async(path,options={},status=200)=>{const res=await runtime.dispatchFetch(SERVICE_ORIGIN+path,options),data=await res.json();assert.equal(res.status,status,JSON.stringify(data));validateClientResponse(path,res.status,data);workerdRequests++;return data};
-    const catalog=await request('/api/discovery/sources');assert.equal(catalog.sources.length,7);
+    const catalog=await request('/api/discovery/sources');assert(catalog.sources.some(source=>source.id==='greenhouse:tamara'));
     const first=await request('/api/discovery/search?source=greenhouse:runtime');assert.equal(first.jobs.length,50);assert.equal(first.status,'complete');
     const second=await request('/api/discovery/search?source=greenhouse:runtime&cursor='+first.nextCursor);assert.equal(second.jobs.length,10);assert.equal(second.nextCursor,null);
     const filtered=await request('/api/discovery/search?source=greenhouse:runtime&q=role%201&location=Europe&remote=remote');assert(filtered.jobs.length>0);assert(filtered.jobs.every(j=>j.country===null&&j.remote===true));

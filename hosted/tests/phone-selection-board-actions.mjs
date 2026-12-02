@@ -304,9 +304,11 @@ test("an equivalent custom URL is rejected as duplicate even at the four-board l
 });
 
 test("Greenhouse host and embed aliases collide while separate providers and regions do not", () => {
-  const duplicate = boardHarness({ url: "https://boards.greenhouse.io/embed/job_board?for=synthetic-old", sources: ["greenhouse:synthetic-old"] });
-  duplicate.context.clickAdd();
-  assert.equal(duplicate.context.notice?.text, "This board is already selected.");
+  for (const url of ["https://boards.greenhouse.io/embed/job_board?for=synthetic-old", "https://job-boards.eu.greenhouse.io/synthetic-old/jobs/123"]) {
+    const duplicate = boardHarness({ url, sources: ["greenhouse:synthetic-old"] });
+    duplicate.context.clickAdd();
+    assert.equal(duplicate.context.notice?.text, "This board is already selected.");
+  }
   for (const sources of [["lever:eu:synthetic-new"], ["greenhouse:synthetic-new"]]) {
     const h = boardHarness({ sources }); h.context.clickAdd();
     assert.equal(h.context.notice, null); assert.equal(h.filterWrites.length, 1);

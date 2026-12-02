@@ -155,6 +155,7 @@ enum DiscoveryPresentation {
 enum DiscoveryPolicy {
     static let maximumSources = 4
     static let maximumStoredJobs = 2_000
+    private static let greenhouseHosts: Set<String> = ["boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io"]
     /// RFC 9110: Retry-After is whole seconds or an HTTP-date.
     /// Representable waits are preserved. A valid integer beyond the supported calendar
     /// saturates to its last date; this is a conservative hold, not the full remote wait.
@@ -208,7 +209,7 @@ enum DiscoveryPolicy {
     }
     static func supportedBoardURL(_ raw: String) -> URL? {
         guard let url = MobileApplicationPolicy.jobURL(raw),
-              ["boards.greenhouse.io", "job-boards.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co"].contains(url.host?.lowercased() ?? ""),
+              let host = url.host?.lowercased(), greenhouseHosts.contains(host) || host == "jobs.lever.co" || host == "jobs.eu.lever.co",
               !url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")).isEmpty else { return nil }
         return url
     }
@@ -253,7 +254,7 @@ enum DiscoveryPolicy {
         let path = components.percentEncodedPath
         let pairs = rawQueryPairs(raw)
         guard let pairs else { return nil }
-        if host == "boards.greenhouse.io" || host == "job-boards.greenhouse.io" {
+        if greenhouseHosts.contains(host) {
             if path == "/embed/job_board" {
                 let tokens = pairs.filter { $0.0 == "for" }
                 guard pairs.allSatisfy({ $0.0 == "for" }), tokens.count == 1, let board = tokens.first?.1 else { return nil }

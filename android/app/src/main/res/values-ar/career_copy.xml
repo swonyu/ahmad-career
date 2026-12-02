@@ -971,6 +971,7 @@
     <string name="c_dce4462c2cb8" formatted="false">"نتائج جزئية من الصفحات المختارة"</string>
     <string name="c_c48a0cecc98c" formatted="false">"الموعد النهائي المنشور قد مضى"</string>
     <string name="c_715177eceecc" formatted="false">"انقضى الموعد المذكور — تحقق من حالة الإعلان لدى جهة العمل"</string>
+    <string name="c_3bc258ca89a3" formatted="false">"ألصق رابط صفحة التوظيف أو إعلان الوظيفة من Greenhouse أو Lever، ثم اضغط على «البحث عن وظائف»."</string>
     <string name="c_92f3c1be8415" formatted="false">"ألصق الرابط العام للوحة وظائف جهة عمل على Greenhouse أو Lever."</string>
     <string name="c_331551b0de41" formatted="false">"معلّق"</string>
     <string name="c_63dceb8800b2" formatted="false">"الهاتف"</string>
@@ -1466,7 +1467,6 @@
     <string name="c_64900440a8c9" formatted="false">"تم الإرسال"</string>
     <string name="c_119bcdc1f038" formatted="false">"مدير سلسلة الإمداد"</string>
     <string name="c_f554ca309b14" formatted="false">"الدعم والملاحظات"</string>
-    <string name="c_50d8de0e5899" formatted="false">"يدعم boards.greenhouse.io وjob-boards.greenhouse.io وjobs.lever.co وjobs.eu.lever.co. يمكنك لصق رابط صفحة وظائف أو إعلان وظيفة على أحد هذه النطاقات. لا يبدأ البحث عند الإضافة، بل بعد الضغط على «البحث عن وظائف»."</string>
     <string name="c_bc504d4b74d7" formatted="false">"مزامنة هذه الفرصة"</string>
     <string name="c_762aa022c2a7" formatted="false">"دليل اختباري اصطناعي. هذا ليس إيصالًا فعليًا من جهة عمل."</string>
     <string name="c_6725e7bbcd28" formatted="false">"النظام"</string>

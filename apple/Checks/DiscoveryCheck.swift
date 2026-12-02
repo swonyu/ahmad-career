@@ -1012,6 +1012,9 @@ private final class DiscoverySuite {
             let embed = DiscoveryPolicy.canonicalBoard("https://boards.greenhouse.io/embed/job_board?for=Canonical")
             try check(same?.id == "greenhouse:canonical" && legacy?.id == same?.id && current?.id == same?.id && posting?.id == same?.id && embed?.id == same?.id, "Greenhouse spellings share one board id")
             try check(same?.boardUrl == "https://job-boards.greenhouse.io/canonical", "Stored board links use the public Greenhouse host")
+            let euPosting = "https://job-boards.eu.greenhouse.io/tamara/jobs/4997585101"
+            try check(DiscoveryPolicy.canonicalBoard(euPosting)?.id == "greenhouse:tamara"
+                && DiscoveryPolicy.supportedBoardURL(euPosting) != nil, "An employer's European Greenhouse posting selects its existing board")
             try check(DiscoveryPolicy.canonicalBoard("https://jobs.lever.co/spotify")?.id == "lever:global:spotify"
                 && DiscoveryPolicy.canonicalBoard("https://jobs.eu.lever.co/spotify/")?.id == "lever:eu:spotify"
                 && DiscoveryPolicy.canonicalBoard("https://jobs.lever.co/spotify/00000000-0000-4000-8000-000000000001/apply")?.id == "lever:global:spotify", "Lever regions stay distinct and a posting keeps its board")

@@ -10,6 +10,7 @@ const greenhouseForms=[
   'greenhouse:Canonical',
   'https://boards.greenhouse.io/Canonical',
   'https://job-boards.greenhouse.io/canonical/',
+  'https://job-boards.eu.greenhouse.io/Canonical/jobs/123?utm_source=fixture',
   'HTTPS://JOB-BOARDS.GREENHOUSE.IO/Canonical',
   'https://boards.greenhouse.io:443/canonical',
   'https://boards.greenhouse.io/canonical/jobs/0',
@@ -124,7 +125,7 @@ test('the pure module loads independently without a server or Node dependency gr
 
 test('the server wrapper keeps all existing branded and frozen catalog records',()=>{
   assert.deepEqual(DISCOVERY_SOURCES.map(value=>value.name),[
-    'Canonical','DoorDash','Spotify','Freenome','Duolingo','Lyra Health','Zoox',
+    'Canonical','DoorDash','Spotify','Freenome','Duolingo','Lyra Health','Zoox','Tamara',
   ]);
   for(const catalog of DISCOVERY_SOURCES){
     assert(Object.isFrozen(catalog));
