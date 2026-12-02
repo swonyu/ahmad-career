@@ -40,16 +40,15 @@ final class CareerFinderUITests: XCTestCase {
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 10) {
         for attempt in 0...swipes {
             let exists = element.exists
+            let viewport = contentViewport(in: app)
+            let frame = exists ? element.frame : .null
             if exists && element.isHittable {
-                if element.elementType != .button { return }
-                let viewport = contentViewport(in: app), frame = element.frame
-                // A partially visible List button can report hittable while its tap
-                // point is underneath the floating tab bar. Reveal the whole action.
+                // A clipped row can report hittable while its text or tap point
+                // sits under the navigation or tab bar. Require readable bounds.
                 if frame.minY >= viewport.minY && frame.maxY <= viewport.maxY { return }
             }
             if attempt == swipes { break }
-            if exists && element.elementType == .button {
-                let viewport = contentViewport(in: app), frame = element.frame
+            if exists && frame.midY.isFinite && frame.height > 0 {
                 XCTAssertGreaterThan(viewport.height, 120, "A control needs a usable content viewport")
                 let downward = frame.midY < viewport.midY
                 let distance = min(180, viewport.height * 0.36)
@@ -1182,7 +1181,16 @@ final class CareerFinderUITests: XCTestCase {
         capture("31-profile-contact-reuse", app: app)
         app.navigationBars.buttons["Save"].tap()
         tab("Apply", in: app)
-        let email = element("profile.essential.email", app: app); reveal(email, in: app)
+        let email = element("profile.essential.email", app: app)
+        let content = app.scrollViews["applications.content"]
+        XCTAssertTrue(content.waitForExistence(timeout: 5))
+        for _ in 0..<8 {
+            if email.exists && email.frame.maxY < contentViewport(in: app).minY { break }
+            content.swipeUp()
+        }
+        XCTAssertTrue(email.exists && email.frame.maxY < contentViewport(in: app).minY,
+                      "The readiness check starts with its email row above the visible content")
+        reveal(email, in: app)
         XCTAssertEqual(email.label, "Check your email")
         XCTAssertEqual(element("profile.essential.name", app: app).label, "Name added")
         XCTAssertEqual(element("profile.essential.resume", app: app).label, "PDF CV needed")
