@@ -1076,8 +1076,8 @@ private fun LinkedInAvailabilityPanel(state: CareerUiState, model: CareerViewMod
     val l10n = rememberCareerStrings()
     val context = LocalContext.current
     val checking = state.linkedInAvailability == LinkedInAvailability.Checking
-    LaunchedEffect(state.loaded, state.privateScope) {
-        if (state.loaded && !state.storageBlocked && state.connection == null &&
+    LaunchedEffect(state.loaded, state.privateScope, state.linkedInForegroundRevision) {
+        if (state.loaded && !state.storageBlocked && !state.linkedInAutoCheckSuppressed && state.connection == null &&
             state.linkedInAvailability == LinkedInAvailability.Unchecked) model.checkLinkedInAvailability()
     }
     Panel(Modifier.testTag("profile.linkedinAvailability")) {
@@ -1098,7 +1098,7 @@ private fun LinkedInAvailabilityPanel(state: CareerUiState, model: CareerViewMod
                 modifier = Modifier.testTag("profile.linkedinAvailability.unknown"))
             LinkedInAvailability.Unchecked -> Unit
         }
-        if (checking) TextButton(onClick = model::clearLinkedInAvailability,
+        if (checking) TextButton(onClick = model::cancelLinkedInAvailability,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile.linkedinAvailability.cancel")) { Text(l10n("Cancel")) }
         else TextButton(onClick = model::checkLinkedInAvailability, enabled = !state.storageBlocked,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile.linkedinAvailability.check")) {

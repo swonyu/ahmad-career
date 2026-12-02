@@ -458,12 +458,14 @@ class CareerViewModel internal constructor(application: Application, private val
     /** Reads public availability from the fixed Career Finder origin, never a paired custom service. */
     fun checkLinkedInAvailability() {
         val current = state.value
-        if (!current.loaded || current.connection != null || current.linkedInAvailability == LinkedInAvailability.Checking) return
+        if (!foreground || !current.loaded || current.connection != null ||
+            current.linkedInAvailability == LinkedInAvailability.Checking) return
         val token = ++linkedInCheckGeneration
         val scope = current.privateScope
         linkedInStatusJob?.cancel()
         linkedInStatusJob = viewModelScope.launch {
-            mutable.update { if (it.connection == null && it.privateScope == scope) it.copy(linkedInAvailability = LinkedInAvailability.Checking) else it }
+            mutable.update { if (it.connection == null && it.privateScope == scope) it.copy(
+                linkedInAvailability = LinkedInAvailability.Checking, linkedInAutoCheckSuppressed = false) else it }
             val result = try { LinkedInSignIn.fetch() }
             catch (cancel: CancellationException) { throw cancel }
             if (token != linkedInCheckGeneration) return@launch
@@ -474,12 +476,16 @@ class CareerViewModel internal constructor(application: Application, private val
         }
     }
 
-    fun clearLinkedInAvailability() {
+    private fun resetLinkedInAvailability(suppressAutoCheck: Boolean?) {
         linkedInCheckGeneration++
         linkedInStatusJob?.cancel()
         linkedInStatusJob = null
-        mutable.update { it.copy(linkedInAvailability = LinkedInAvailability.Unchecked) }
+        mutable.update { it.copy(linkedInAvailability = LinkedInAvailability.Unchecked,
+            linkedInAutoCheckSuppressed = suppressAutoCheck ?: it.linkedInAutoCheckSuppressed) }
     }
+
+    fun clearLinkedInAvailability() = resetLinkedInAvailability(null)
+    fun cancelLinkedInAvailability() = resetLinkedInAvailability(true)
 
     fun choosePDF(uri: Uri, expectedScope: String = state.value.privateScope) = action {
         require(state.value.privateScope == expectedScope) { "The workspace changed while choosing a PDF. Choose it again from the intended profile." }
@@ -1524,6 +1530,7 @@ class CareerViewModel internal constructor(application: Application, private val
     }
 
     fun setForeground(active: Boolean) {
+        val enteringForeground = active && !foreground
         if (foreground != active) foregroundGeneration++
         foreground = active
         if (!active) {
@@ -1532,7 +1539,10 @@ class CareerViewModel internal constructor(application: Application, private val
             discovery.saveSearchBeforeBackground()
             if (state.value.loaded && !state.value.busy && !state.value.storageBlocked && draftSave?.isActive == true)
                 queuePrivateSave(immediate = true)
-        } else startPolling()
+        } else {
+            if (enteringForeground) mutable.update { it.copy(linkedInForegroundRevision = it.linkedInForegroundRevision + 1) }
+            startPolling()
+        }
     }
 
     private fun canPoll(connection: Connection?, generation: Long): Boolean = foreground &&

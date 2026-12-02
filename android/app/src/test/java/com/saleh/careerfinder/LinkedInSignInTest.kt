@@ -36,11 +36,17 @@ class LinkedInSignInTest {
     }
 
     @Test fun availabilityIsNotPartOfTheSavedDraft() {
-        val state = CareerUiState(linkedInAvailability = LinkedInAvailability.Available, profile = ProfileDraft(firstName = "Unsubmitted"))
+        val state = CareerUiState(linkedInAvailability = LinkedInAvailability.Available,
+            linkedInForegroundRevision = 9, linkedInAutoCheckSuppressed = true,
+            profile = ProfileDraft(firstName = "Unsubmitted"))
         val encoded = WorkspaceStorage.encode(state)
         assertFalse(encoded.toString().contains("linkedInAvailability"))
+        assertFalse(encoded.toString().contains("linkedInForegroundRevision"))
+        assertFalse(encoded.toString().contains("linkedInAutoCheckSuppressed"))
         assertFalse(encoded.toString().contains("profileSuggestion"))
         assertEquals(LinkedInAvailability.Unchecked, WorkspaceStorage.decode(encoded, null).linkedInAvailability)
+        assertEquals(0, WorkspaceStorage.decode(encoded, null).linkedInForegroundRevision)
+        assertFalse(WorkspaceStorage.decode(encoded, null).linkedInAutoCheckSuppressed)
         assertEquals("Unsubmitted", WorkspaceStorage.decode(encoded, null).profile.firstName)
     }
 

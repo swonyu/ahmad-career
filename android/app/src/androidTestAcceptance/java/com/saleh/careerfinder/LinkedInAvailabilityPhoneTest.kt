@@ -72,6 +72,16 @@ class LinkedInAvailabilityPhoneTest {
         compose.waitUntil(5_000) { signInIntent.get() != null }
         assertEquals(LinkedInSignIn.signInUrl(), signInIntent.get()?.dataString)
         assertNull(model().state.value.connection)
+        val beforeBackground = statusCount()
+        compose.runOnUiThread { model().setForeground(false) }
+        compose.waitUntil(5_000) { model().state.value.linkedInAvailability == LinkedInAvailability.Unchecked }
+        compose.runOnUiThread { model().checkLinkedInAvailability() }
+        compose.waitForIdle()
+        assertEquals(beforeBackground, statusCount())
+        compose.runOnUiThread { model().setForeground(true) }
+        compose.waitUntil(15_000) { model().state.value.linkedInAvailability == LinkedInAvailability.Available }
+        assertEquals(beforeBackground + 1, statusCount())
+        reveal("profile-list", hasTestTag("profile.linkedinSignIn"))
         model().clearLinkedInAvailability()
         compose.waitUntil(5_000) { model().state.value.linkedInAvailability == LinkedInAvailability.Unchecked }
         compose.onNodeWithTag("profile.linkedinSignIn").assertDoesNotExist()
@@ -109,6 +119,14 @@ class LinkedInAvailabilityPhoneTest {
         clickIn("profile-list", "profile.linkedinAvailability.cancel")
         compose.waitUntil(15_000) { model().state.value.linkedInAvailability == LinkedInAvailability.Unchecked }
         compose.onNodeWithTag("profile.linkedinSignIn").assertDoesNotExist()
+        val afterCancel = statusCount()
+        compose.runOnUiThread { model().setForeground(false) }
+        compose.waitForIdle()
+        assertEquals(afterCancel, statusCount())
+        compose.runOnUiThread { model().setForeground(true) }
+        compose.waitForIdle()
+        assertEquals(afterCancel, statusCount())
+        assertEquals(LinkedInAvailability.Unchecked, model().state.value.linkedInAvailability)
 
         fixture("offline")
         clickIn("profile-list", "profile.linkedinAvailability.check")
@@ -178,4 +196,6 @@ class LinkedInAvailabilityPhoneTest {
         connection.disconnect()
         return text
     }
+
+    private fun statusCount() = fixtureLog().lines().count { it.contains("\"path\":\"/api/auth/status\"") }
 }
