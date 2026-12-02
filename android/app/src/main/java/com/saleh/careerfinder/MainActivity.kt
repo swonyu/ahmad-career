@@ -1072,6 +1072,42 @@ internal fun LinkedInSuggestionPanel(state: CareerUiState,
 }
 
 @Composable
+private fun LinkedInAvailabilityPanel(state: CareerUiState, model: CareerViewModel) {
+    val l10n = rememberCareerStrings()
+    val context = LocalContext.current
+    val checking = state.linkedInAvailability == LinkedInAvailability.Checking
+    LaunchedEffect(state.loaded, state.privateScope, state.linkedInForegroundRevision) {
+        if (state.loaded && !state.storageBlocked && !state.linkedInAutoCheckSuppressed && state.connection == null &&
+            state.linkedInAvailability == LinkedInAvailability.Unchecked) model.checkLinkedInAvailability()
+    }
+    Panel(Modifier.testTag("profile.linkedinAvailability")) {
+        Text(l10n("Fill from LinkedIn"), style = MaterialTheme.typography.titleMedium)
+        Text(l10n("Signing in or connecting this phone does not copy profile details, upload your CV or submit an application."),
+            style = MaterialTheme.typography.bodySmall)
+        when (state.linkedInAvailability) {
+            LinkedInAvailability.Checking -> Text(l10n("Checking LinkedIn sign-in availability"),
+                modifier = Modifier.testTag("profile.linkedinAvailability.checking"))
+            LinkedInAvailability.Available -> Button(onClick = { openLinkedInSignIn(context) },
+                enabled = !state.storageBlocked,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("profile.linkedinSignIn")) {
+                Text(l10n("Sign in with LinkedIn"))
+            }
+            LinkedInAvailability.Disabled -> Text(l10n("LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later."),
+                modifier = Modifier.testTag("profile.linkedinAvailability.disabled"))
+            LinkedInAvailability.Unknown -> Text(l10n("LinkedIn sign-in availability could not be checked. Enter your details manually or try again."),
+                modifier = Modifier.testTag("profile.linkedinAvailability.unknown"))
+            LinkedInAvailability.Unchecked -> Unit
+        }
+        if (checking) TextButton(onClick = model::cancelLinkedInAvailability,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile.linkedinAvailability.cancel")) { Text(l10n("Cancel")) }
+        else TextButton(onClick = model::checkLinkedInAvailability, enabled = !state.storageBlocked,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile.linkedinAvailability.check")) {
+            Text(l10n("Check LinkedIn availability again"))
+        }
+    }
+}
+
+@Composable
 private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePDF: () -> Unit) {
     val l10n = rememberCareerStrings()
     val profile = state.profile
@@ -1093,6 +1129,7 @@ private fun ProfileScreen(state: CareerUiState, model: CareerViewModel, choosePD
             }
         }
         if (state.profileConflict != null) item { ProfileConflictPanel(state, model) }
+        if (state.connection == null) item { LinkedInAvailabilityPanel(state, model) }
         if (state.offeredLinkedInSuggestion() != null) item { LinkedInSuggestionPanel(state, model::applyLinkedInSuggestion) }
         val affectedFields = listOf("First or single name" to profile.firstName, "Last name (optional)" to profile.lastName,
             "Email" to profile.email, "Phone (optional)" to profile.phone, "City (optional)" to profile.city,
@@ -1575,6 +1612,14 @@ private fun AddOpportunityDialog(state: CareerUiState, model: CareerViewModel, c
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Keep editing")) }
             }
         })
+}
+
+internal fun openLinkedInSignIn(context: Context) {
+    val url = LinkedInSignIn.signInUrl() ?: return
+    val expected = LinkedInSignIn.authorizedOrigin() + "/auth/linkedin/start?return_to=%2Fphone"
+    if (url != expected) return
+    try { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+    catch (_: Exception) { Toast.makeText(context, CareerStrings(context)("This HTTPS link could not be opened."), Toast.LENGTH_LONG).show() }
 }
 
 internal fun openLink(context: Context, url: String) {
