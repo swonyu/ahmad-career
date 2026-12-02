@@ -49,6 +49,7 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     let updatedAt: String?
     let checkedAt: String
     let stale: Bool
+    var autoApplySupported: Bool? = nil
 }
 struct DiscoveryPage: Codable {
     let ok: Bool
@@ -85,6 +86,31 @@ struct DiscoveryFailure: LocalizedError {
     var statusCode: Int? = nil
     var retryAfter: Date? = nil
     var errorDescription: String? { message }
+}
+
+/// A result set from one completed search. It never includes later alerts or searches.
+struct CurrentSearchApplicationSnapshot {
+    let query: DiscoveryQuery
+    let scope: PhoneRecordScope
+    let jobs: [DiscoveryJob]
+    let totalMatches: Int
+    var supported: [DiscoveryJob] { CurrentSearchApplicationPolicy.supported(jobs) }
+    var manual: [DiscoveryJob] { jobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0) } }
+}
+
+enum CurrentSearchApplicationPolicy {
+    static func canPrepare(_ job: DiscoveryJob) -> Bool {
+        job.autoApplySupported == true && !job.stale && MobileApplicationPolicy.jobURL(job.url) != nil
+    }
+    static func supported(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
+        jobs.filter(canPrepare)
+    }
+    static func nextBatch(_ jobs: [DiscoveryJob], excluding identities: Set<String>) -> [DiscoveryJob] {
+        var seen = identities
+        return jobs.filter { job in
+            canPrepare(job) && seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted
+        }.prefix(20).map { $0 }
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {
@@ -766,6 +792,56 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     var canLoadMore: Bool { page?.nextCursor != nil && lastQuery == query && !isSearching && !restoredResults && !needsNewSearch }
     var criteriaChanged: Bool { lastQuery != nil && lastQuery != query }
+    /// Follow the exact cursor chain that belongs to the visible, complete search.
+    /// The server rejects a changed search snapshot with 409. Nothing is submitted here.
+    func currentSearchApplicationSnapshot() async throws -> CurrentSearchApplicationSnapshot {
+        guard !isSearching, !restoredResults, !needsNewSearch, storageReadable,
+              let captured = lastQuery, query == captured, let first = page,
+              first.status == "complete", !first.limited,
+              first.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
+            throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
+        }
+        let capturedScope = scope
+        let capturedJobs = jobs
+        let capturedPageCursor = first.nextCursor
+        let capturedTotal = first.totalMatches
+        var collected = capturedJobs
+        var identifiers = Set(collected.map(\.id))
+        var cursors = Set<String>()
+        var cursor = capturedPageCursor
+        func stillCurrent() -> Bool {
+            scope == capturedScope && query == captured && lastQuery == captured && !isSearching
+                && !restoredResults && !needsNewSearch && page?.nextCursor == capturedPageCursor
+                && jobs == capturedJobs
+        }
+        guard stillCurrent(), identifiers.count == collected.count, collected.count <= capturedTotal else {
+            throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
+        }
+        while let next = cursor {
+            try Task.checkCancellation()
+            guard stillCurrent(), cursors.insert(next).inserted else {
+                throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
+            }
+            let result = try await service.search(DiscoveryPolicy.serviceQuery(captured), cursor: next)
+            try Task.checkCancellation()
+            guard stillCurrent() else {
+                throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
+            }
+            try DiscoveryPolicy.validate(result)
+            guard result.status == "complete", !result.limited, result.totalMatches == capturedTotal,
+                  result.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }),
+                  result.jobs.allSatisfy({ identifiers.insert($0.id).inserted }),
+                  collected.count + result.jobs.count <= DiscoveryPolicy.maximumStoredJobs else {
+                throw DiscoveryFailure(message: "The full current result set could not be verified. Search again before reviewing applications.")
+            }
+            collected.append(contentsOf: result.jobs)
+            cursor = result.nextCursor
+        }
+        guard stillCurrent(), collected.count == capturedTotal else {
+            throw DiscoveryFailure(message: "The full current result set could not be verified. Search again before reviewing applications.")
+        }
+        return CurrentSearchApplicationSnapshot(query: captured, scope: capturedScope, jobs: collected, totalMatches: capturedTotal)
+    }
     #if os(iOS)
     var currentScope: PhoneRecordScope { scope }
     var lastSearchSources: [String]? { lastSearchSourceIds }

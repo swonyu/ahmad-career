@@ -1407,6 +1407,33 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
+        for language in ["(en)", "(ar)"] {
+            let app = launch(availability: "disabled", languages: language)
+            tab(language == "(ar)" ? "البحث" : "Search", in: app)
+            app.buttons["discovery.search"].tap()
+            let entry = app.buttons["discovery.currentSearchApply"]
+            reveal(entry, in: app)
+            XCTAssertTrue(entry.exists && entry.isHittable)
+            entry.tap()
+            let count = app.staticTexts["discovery.currentSearchApply.manual"]
+            reveal(count, in: app)
+            XCTAssertTrue(count.exists)
+            XCTAssertTrue(count.label.contains("2"), "Both synthetic current jobs need manual employer links when support is absent")
+            let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+            reveal(supported, in: app)
+            XCTAssertTrue(supported.exists && supported.label.contains("0"), "Missing support is never interpreted as permission to submit")
+            let design = app.buttons["discovery.currentSearchApply.employer.fixture-design"]
+            let engineer = app.buttons["discovery.currentSearchApply.employer.fixture-engineer"]
+            reveal(design, in: app); XCTAssertTrue(design.exists && design.isHittable)
+            reveal(engineer, in: app); XCTAssertTrue(engineer.exists && engineer.isHittable)
+            XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
+                           "An inactive provider cannot present a submit or prepare action")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSearchEmptyAndFailurePreservesPreviousResults() {
         let app = launch(recoverableRetry: true); tab("Search", in: app)
         replace(app.textFields["discovery.keywords"], with: "nothing matches", in: app)

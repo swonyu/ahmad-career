@@ -123,6 +123,8 @@ final class NativeApplicationsStore: ObservableObject {
     var serviceAddress: String { state.serviceAddress }
     var connectionSetupAddress: String { MobileApplicationPolicy.connectionSetupAddress(state.serviceAddress) }
     var submissionAvailable: Bool { connected && (mode == "test" || liveSubmissionEnabled == true) }
+    /// The hosted workspace returns at most 200 saved jobs and enforces the same write cap.
+    var currentSearchNewJobSlots: Int { hasFreshWorkspace ? max(0, 200 - remoteJobs.count) : 0 }
     var workspaceScope: PhoneRecordScope { state.recordScope }
     var heldPlanIDs: [String] { state.submissionHolds.filter { $0.scope == state.recordScope }.map(\.planID) }
     var hasSubmissionHold: Bool { activePlanIDs.contains(where: state.holdsSubmission) }
@@ -1114,6 +1116,12 @@ final class NativeApplicationsStore: ObservableObject {
     func containsOpportunity(url: String) -> Bool {
         let identity = MobileApplicationPolicy.jobIdentity(url)
         return jobs.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+    }
+    func hasPriorApplicationOrMarked(url: String) -> Bool {
+        let identity = MobileApplicationPolicy.jobIdentity(url)
+        return attempts.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+            || state.applicationRecords.contains { ($0.scope == state.recordScope || $0.scope.isLocal)
+                && $0.identity == identity && !$0.archived && $0.appliedElsewhere }
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
