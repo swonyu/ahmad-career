@@ -1766,7 +1766,7 @@ struct NativeApplicationReview: View {
                         if let raw = item["privacyPolicyUrl"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
                             Link(l10n("Read this employer's privacy policy"), destination: url)
                         }
-                        if !previouslyApproved { DisclosureGroup(l10n("Application choices")) {
+                        if !previouslyApproved { DisclosureGroup {
                             TextField(l10n("Message to this employer (optional)"), text: Binding(
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
                                 set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = false }
@@ -1787,6 +1787,9 @@ struct NativeApplicationReview: View {
                                 .accessibilityIdentifier("application.review.consentMarketing." + jobID)
                             Text(l10n("Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review."))
                                 .font(.caption).foregroundStyle(.secondary)
+                        } label: {
+                            Text(l10n("Application choices"))
+                                .accessibilityLabel(l10n("Application choices") + " · " + jobContext)
                         } }
                         if item["state"]?.string == "rate_limited", let retry = ApplicationReviewPolicy.date(item["retryAt"]?.string) {
                             Text(l10n.format("Retry becomes available after {0}. Refresh this review when the waiting period ends.", [String(describing: l10n.date(retry, includeTime: true))]))

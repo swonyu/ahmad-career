@@ -1684,19 +1684,20 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func openSyntheticCurrentSearchApply(_ mode: String) -> XCUIApplication {
-        let app = launch(currentSearchApply: mode)
-        tab("Search", in: app)
+    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false) -> XCUIApplication {
+        let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: mode)
+        tab(arabic ? "البحث" : "Search", in: app)
         let search = app.buttons["discovery.search"]
         reveal(search, in: app); search.tap()
         let entry = app.buttons["discovery.currentSearchApply"]
         reveal(entry, in: app)
         XCTAssertTrue(entry.waitForExistence(timeout: 10) && entry.isHittable)
-        XCTAssertTrue(entry.label.contains("Auto Apply to current results"))
+        XCTAssertTrue(entry.label.contains(arabic ? "التقديم التلقائي على نتائج البحث الحالي" : "Auto Apply to current results"))
         entry.tap()
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
-        XCTAssertTrue(app.staticTexts["Current search · 25 results"].exists,
+        let results = app.staticTexts["discovery.currentSearchApply.results"]
+        XCTAssertTrue(results.exists && results.label.contains("25"),
                       "The frozen search must include all 25 postings, not just the first 20")
         return app
     }
@@ -1709,6 +1710,33 @@ final class CareerFinderUITests: XCTestCase {
         // the visible switch itself, rather than the label's center point.
         control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(control.value as? String, "1")
+    }
+
+    @MainActor
+    func testReviewChoicesIdentifyTheJobBeforeExpansion() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("full", arabic: arabic)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            prepare.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            let caption = arabic ? "خيارات التقديم" : "Application choices"
+            let choices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", caption)).firstMatch
+            reveal(choices, in: app)
+            XCTAssertTrue(choices.isHittable)
+            XCTAssertTrue(choices.label.contains("Synthetic role") && choices.label.contains("Synthetic employer"),
+                          "The collapsed choices control must identify which job receives these answers. Observed: \(choices.label)")
+            let jobContext = String(choices.label.dropFirst(caption.count)).trimmingCharacters(in: CharacterSet(charactersIn: " ·"))
+            choices.tap()
+            let consentField = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                                               "application.review.consentStore.", jobContext)).firstMatch
+            reveal(consentField, in: app)
+            XCTAssertTrue(consentField.isHittable, "The expanded consent control must belong to the advertised job")
+            app.terminate()
+        }
     }
 
     @MainActor
