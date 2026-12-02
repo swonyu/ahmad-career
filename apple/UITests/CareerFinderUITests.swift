@@ -1073,6 +1073,79 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func linkedInEditorForm(in app: XCUIApplication) -> XCUIElement {
+        // The editor is the foreground Form; Home's list remains mounted behind
+        // its sheet and must never receive the test's scroll gestures.
+        let forms = app.collectionViews
+        XCTAssertGreaterThanOrEqual(forms.count, 2)
+        return forms.element(boundBy: forms.count - 1)
+    }
+
+    @MainActor
+    private func linkedInVisibleSlice(_ element: XCUIElement, in app: XCUIApplication) -> CGRect {
+        guard element.exists else { return .null }
+        let frame = element.frame
+        guard frame.origin.x.isFinite, frame.origin.y.isFinite, frame.width.isFinite,
+              frame.height.isFinite, frame.width > 0, frame.height > 0 else { return .null }
+        return frame.intersection(contentViewport(in: app))
+    }
+
+    @MainActor
+    private func reachLinkedInEditorControl(_ element: XCUIElement, in app: XCUIApplication,
+                                            scrollDown: Bool, limit: Int = 24) -> CGRect {
+        let form = linkedInEditorForm(in: app)
+        for attempt in 0...limit {
+            let visible = linkedInVisibleSlice(element, in: app)
+            if !visible.isNull && visible.width >= 44 && visible.height >= 44 && element.isHittable { return visible }
+            if attempt < limit {
+                if scrollDown { form.swipeDown() } else { form.swipeUp() }
+            }
+        }
+        capture("linkedin-largest-control-unreachable", app: app)
+        XCTFail("LinkedIn editor control is not reachable in its Form: \(element)")
+        return .null
+    }
+
+    @MainActor
+    private func tapLinkedInEditorControl(_ element: XCUIElement, in app: XCUIApplication) {
+        let visible = reachLinkedInEditorControl(element, in: app, scrollDown: false)
+        XCTAssertFalse(visible.isNull)
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.midX - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
+    }
+
+    @MainActor
+    func testLinkedInNameOnlySuggestionLargestTextReachesEnglishAndArabicDraft() {
+        for language in ["(en)", "(ar)"] {
+            let app = launch(largeText: true, availability: "disabled", languages: language, linkedInSuggestion: true)
+            let profile = app.buttons["home.applicationProfile"]
+            reveal(profile, in: app); profile.tap()
+            let review = app.buttons["profile.linkedinSuggestion.review"]
+            tapLinkedInEditorControl(review, in: app)
+            let given = app.switches["profile.linkedinSuggestion.givenName"]
+            let family = app.switches["profile.linkedinSuggestion.familyName"]
+            _ = reachLinkedInEditorControl(given, in: app, scrollDown: false)
+            XCTAssertEqual(given.value as? String, "1")
+            _ = reachLinkedInEditorControl(family, in: app, scrollDown: false)
+            XCTAssertEqual(family.value as? String, "1")
+            let apply = app.buttons["profile.linkedinSuggestion.apply"]
+            tapLinkedInEditorControl(apply, in: app)
+            XCTAssertTrue(app.navigationBars[language == "(ar)" ? "ملف التقديم" : "Application profile"].exists)
+            // Removing the large suggestion rows can retain a lower scroll
+            // anchor. Find the review row by scrolling this Form upward first.
+            _ = reachLinkedInEditorControl(review, in: app, scrollDown: true)
+            let first = app.textFields["application.firstName"]
+            _ = reachLinkedInEditorControl(first, in: app, scrollDown: false)
+            XCTAssertEqual(first.value as? String, "LinkedIn name")
+            let last = app.textFields["application.lastName"]
+            _ = reachLinkedInEditorControl(last, in: app, scrollDown: false)
+            XCTAssertEqual(last.value as? String, "Example")
+            capture(language == "(ar)" ? "linkedin-largest-arabic-draft" : "linkedin-largest-english-draft", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testLinkedInSignInEntryFollowsProviderStatusOffline() {
         var app = launch(linkedInStatus: "available")
         var profile = app.buttons["home.applicationProfile"]
