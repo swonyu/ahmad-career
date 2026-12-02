@@ -374,6 +374,7 @@
     <string name="c_89ccbd44c5bd" formatted="false">"Connected records and receipts stay saved."</string>
     <string name="c_856193de270e" formatted="false">"Connected service"</string>
     <string name="c_8d19792968d8" formatted="false">"Connected to {0}"</string>
+    <string name="c_5cc4d8a380ac" formatted="false">"Connected · online check pending"</string>
     <string name="c_070d648dab1a" formatted="false">"Connected. Your phone draft is kept; review and save it before applying."</string>
     <string name="c_55838af20a90" formatted="false">"Connecting does not send your draft. You choose when to save your profile to the workspace."</string>
     <string name="c_ec3fab21d0eb" formatted="false">"Connecting kept your earlier phone draft separate. Copy it only if it belongs to the person using this workspace; the original remains available."</string>
@@ -839,6 +840,7 @@
     <string name="c_d174badc7ea9" formatted="false">"One final look."</string>
     <string name="c_1b774f3cfe6a" formatted="false">"One-time code"</string>
     <string name="c_f27f1552c1fb" formatted="false">"One-time connection code"</string>
+    <string name="c_e01fa1c4a65f" formatted="false">"Online checked this session"</string>
     <string name="c_431fc49df09e" formatted="false">"Only a default for your local offer calculator. Existing SAR criteria and source evidence stay SAR; no conversion is performed."</string>
     <string name="c_e6e6702f0365" formatted="false">"Only a link saved on this phone can be removed here. Connected records are preserved."</string>
     <string name="c_93d35841b2d2" formatted="false">"Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."</string>
@@ -929,6 +931,7 @@
     <string name="c_750d49d349a8" formatted="false">"Phone draft · save before applying"</string>
     <string name="c_0cf08ee0c32b" formatted="false">"Phone drafts remain available after disconnection or hosted account deletion. Device backups and shared exports are separate copies that you manage through their own settings and destinations."</string>
     <string name="c_5a21033f0cdd" formatted="false">"Phone drafts, private records and the last search are encrypted and excluded from device backup. Saving a connected profile uploads its fields and PDF to your selected service. Synced jobs and application receipts are stored there too."</string>
+    <string name="c_7a7d7462fbe7" formatted="false">"Phone only · no online check"</string>
     <string name="c_909c1c847b4c" formatted="false">"Phone paired. Review your saved phone draft in Profile to copy it deliberately."</string>
     <string name="c_14c6ec1c0af1" formatted="false">"Phone workspace exported. The file contains private data{0}. Keep it somewhere you trust; connection tokens and approval authority are excluded."</string>
     <string name="c_ddaa270e011f" formatted="false">"Plan a follow-up"</string>
@@ -1039,6 +1042,7 @@
     <string name="c_2f6aeb7ea6ec" formatted="false">"Recovered edit selected. Open its record to review and save; earlier draft versions are kept."</string>
     <string name="c_6b55b8434c2e" formatted="false">"Recovered opportunity drafts"</string>
     <string name="c_e48f5780c0bc" formatted="false">"Recovery download cancelled. Your saved information is unchanged."</string>
+    <string name="c_88dd6ba132f0" formatted="false">"Recovery needs review before saving or applying"</string>
     <string name="c_0e9161011702" formatted="false">"Refresh"</string>
     <string name="c_e94d1300b1e3" formatted="false">"Refresh applications"</string>
     <string name="c_edb63f99a219" formatted="false">"Refresh availability"</string>

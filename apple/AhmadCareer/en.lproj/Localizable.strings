@@ -372,6 +372,7 @@
 "Connected records and receipts stay saved." = "Connected records and receipts stay saved.";
 "Connected service" = "Connected service";
 "Connected to {0}" = "Connected to {0}";
+"Connected · online check pending" = "Connected · online check pending";
 "Connected. Your phone draft is kept; review and save it before applying." = "Connected. Your phone draft is kept; review and save it before applying.";
 "Connecting does not send your draft. You choose when to save your profile to the workspace." = "Connecting does not send your draft. You choose when to save your profile to the workspace.";
 "Connecting kept your earlier phone draft separate. Copy it only if it belongs to the person using this workspace; the original remains available." = "Connecting kept your earlier phone draft separate. Copy it only if it belongs to the person using this workspace; the original remains available.";
@@ -837,6 +838,7 @@
 "One final look." = "One final look.";
 "One-time code" = "One-time code";
 "One-time connection code" = "One-time connection code";
+"Online checked this session" = "Online checked this session";
 "Only a default for your local offer calculator. Existing SAR criteria and source evidence stay SAR; no conversion is performed." = "Only a default for your local offer calculator. Existing SAR criteria and source evidence stay SAR; no conversion is performed.";
 "Only a link saved on this phone can be removed here. Connected records are preserved." = "Only a link saved on this phone can be removed here. Connected records are preserved.";
 "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization." = "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization.";
@@ -927,6 +929,7 @@
 "Phone draft · save before applying" = "Phone draft · save before applying";
 "Phone drafts remain available after disconnection or hosted account deletion. Device backups and shared exports are separate copies that you manage through their own settings and destinations." = "Phone drafts remain available after disconnection or hosted account deletion. Device backups and shared exports are separate copies that you manage through their own settings and destinations.";
 "Phone drafts, private records and the last search are encrypted and excluded from device backup. Saving a connected profile uploads its fields and PDF to your selected service. Synced jobs and application receipts are stored there too." = "Phone drafts, private records and the last search are encrypted and excluded from device backup. Saving a connected profile uploads its fields and PDF to your selected service. Synced jobs and application receipts are stored there too.";
+"Phone only · no online check" = "Phone only · no online check";
 "Phone paired. Review your saved phone draft in Profile to copy it deliberately." = "Phone paired. Review your saved phone draft in Profile to copy it deliberately.";
 "Phone workspace exported. The file contains private data{0}. Keep it somewhere you trust; connection tokens and approval authority are excluded." = "Phone workspace exported. The file contains private data{0}. Keep it somewhere you trust; connection tokens and approval authority are excluded.";
 "Plan a follow-up" = "Plan a follow-up";
@@ -1037,6 +1040,7 @@
 "Recovered edit selected. Open its record to review and save; earlier draft versions are kept." = "Recovered edit selected. Open its record to review and save; earlier draft versions are kept.";
 "Recovered opportunity drafts" = "Recovered opportunity drafts";
 "Recovery download cancelled. Your saved information is unchanged." = "Recovery download cancelled. Your saved information is unchanged.";
+"Recovery needs review before saving or applying" = "Recovery needs review before saving or applying";
 "Refresh" = "Refresh";
 "Refresh applications" = "Refresh applications";
 "Refresh availability" = "Refresh availability";
@@ -1960,8 +1964,4 @@
 "{0} · your record" = "{0} · your record";
 "{0} · {1}" = "{0} · {1}";
 "{0}'s application profile" = "{0}'s application profile";
-"Connected · online check pending" = "Connected · online check pending";
-"Online checked this session" = "Online checked this session";
-"Phone only · no online check" = "Phone only · no online check";
-"Recovery needs review before saving or applying" = "Recovery needs review before saving or applying";
 "العربية" = "العربية";

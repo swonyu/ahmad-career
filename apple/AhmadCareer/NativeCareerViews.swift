@@ -1837,7 +1837,9 @@ private struct NativeIntro: View {
     let message: String
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text(l10n(eyebrow)).font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(NativeDesign.accent)
+            Text(l10n(eyebrow)).font(.caption2.weight(.semibold))
+                .tracking(l10n.locale.language.languageCode?.identifier == "ar" ? 0 : 1.2)
+                .foregroundStyle(NativeDesign.accent)
             Text(l10n(title)).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             Text(l10n(message)).font(.subheadline).foregroundStyle(.secondary).lineSpacing(3)
         }.padding(.vertical, 12).accessibilityElement(children: .combine)
