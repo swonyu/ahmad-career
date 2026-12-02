@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, retainedStaleRows: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -16,6 +16,7 @@ final class CareerFinderUITests: XCTestCase {
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
+        if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -1747,6 +1748,37 @@ final class CareerFinderUITests: XCTestCase {
             if !keywords.isEmpty { XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, keywords) }
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testLaterStaleBoardMarksOnlyItsRetainedFirstPageRow() {
+        let app = launch(retainedStaleRows: true)
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let aID = "lever:global:synthetic-a:20000000-0000-4000-8000-000000000001"
+        let bID = "lever:global:synthetic-b:20000000-0000-4000-8000-000000000002"
+        let laterID = "lever:global:synthetic-b:20000000-0000-4000-8000-000000000003"
+        let a = element("discovery.job." + aID, app: app)
+        let b = element("discovery.job." + bID, app: app)
+        reveal(a, in: app)
+        XCTAssertTrue(a.exists && a.label.contains("Original A title"))
+        XCTAssertFalse(a.label.contains("Previous result · check employer"), "First-page result starts fresh")
+        reveal(b, in: app)
+        XCTAssertTrue(b.exists && b.label.contains("Original B title"))
+        XCTAssertFalse(b.label.contains("Previous result · check employer"))
+        let load = app.buttons["discovery.loadMore"]
+        reveal(load, in: app); load.tap()
+        let later = element("discovery.job." + laterID, app: app)
+        reveal(later, in: app)
+        XCTAssertTrue(later.waitForExistence(timeout: 5), "The second page appends its new row")
+        reveal(a, in: app)
+        XCTAssertTrue(a.label.contains("Original A title") && a.label.contains("Previous result · check employer"),
+                      "Only the retained row from the stale board receives the previous-result warning")
+        capture("retained-first-page-row-stale", app: app)
+        reveal(b, in: app)
+        XCTAssertTrue(b.label.contains("Original B title") && !b.label.contains("Previous result · check employer"),
+                      "A different board with the same name remains fresh")
+        app.terminate()
     }
 
     @MainActor

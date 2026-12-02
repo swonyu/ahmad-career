@@ -345,6 +345,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
+    private let retainedStaleRows = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_RETAINED_STALE"] == "1"
     // A separately enabled offline journey fails this matching search once,
     // then returns real matching fixture results on the user's Retry action.
     // The existing permanent-failure fixture and Release service are unchanged.
@@ -356,6 +357,10 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
     private let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse",
         region: "global", board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+    private let retainedA = DiscoverySource(id: "lever:global:synthetic-a", name: "Shared synthetic name", provider: "lever",
+        region: "global", board: "synthetic-a", boardUrl: "https://jobs.lever.co/synthetic-a")
+    private let retainedB = DiscoverySource(id: "lever:global:synthetic-b", name: "Shared synthetic name", provider: "lever",
+        region: "global", board: "synthetic-b", boardUrl: "https://jobs.lever.co/synthetic-b")
     private var defaultRiyadhSources: [DiscoverySource] {
         [source] + ["synthetic-a", "synthetic-b", "synthetic-c"].map { board in
             DiscoverySource(id: "greenhouse:\(board)", name: "Synthetic employer", provider: "greenhouse",
@@ -363,6 +368,11 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
     }
     func catalog() async throws -> DiscoveryCatalog {
+        if retainedStaleRows {
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: [retainedA.id, retainedB.id],
+                sources: [retainedA, retainedB], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
+                notice: "Offline synthetic retained-row fixture. No employer requests.")
+        }
         if riyadhSuggestion {
             let defaults = defaultRiyadhSources
             return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults.map(\.id), sources: defaults + [tamara],
@@ -372,6 +382,34 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if retainedStaleRows {
+            guard cursor == nil || cursor == "retained-next" else { throw DiscoveryFailure(message: "Unexpected synthetic cursor") }
+            let first = cursor == nil
+            let checked = first ? "2026-12-02T08:00:00Z" : "2026-12-02T09:00:00Z"
+            let aID = retainedA.id + ":20000000-0000-4000-8000-000000000001"
+            let bID = retainedB.id + ":20000000-0000-4000-8000-000000000002"
+            let bLaterID = retainedB.id + ":20000000-0000-4000-8000-000000000003"
+            func job(_ source: DiscoverySource, _ id: String, _ title: String) -> DiscoveryJob {
+                DiscoveryJob(id: id, sourceId: source.id, sourceName: source.name, provider: source.provider,
+                    title: title, company: source.name, url: source.boardUrl + "/" + String(id.split(separator: ":").last!),
+                    location: "Riyadh", country: "SA", remote: false, summary: "Synthetic data only", publishedAt: nil,
+                    updatedAt: nil, checkedAt: first ? checked : "2026-12-02T08:00:00Z", stale: false)
+            }
+            let jobs = first ? [job(retainedA, aID, "Original A title"), job(retainedB, bID, "Original B title")]
+                : [DiscoveryJob(id: bLaterID, sourceId: retainedB.id, sourceName: retainedB.name, provider: retainedB.provider,
+                    title: "New B result", company: retainedB.name, url: retainedB.boardUrl + "/" + String(bLaterID.split(separator: ":").last!),
+                    location: "Riyadh", country: "SA", remote: false, summary: "Synthetic data only", publishedAt: nil,
+                    updatedAt: nil, checkedAt: checked, stale: false)]
+            let sources = [retainedA, retainedB].map { board in
+                DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider, boardUrl: board.boardUrl,
+                    status: !first && board.id == retainedA.id ? "stale" : "fresh", checkedAt: checked,
+                    availableCount: board.id == retainedA.id ? 1 : 2, matchedCount: board.id == retainedA.id ? 1 : 2,
+                    limited: false, error: nil)
+            }
+            return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: first ? "complete" : "partial",
+                jobs: jobs, sources: sources, nextCursor: first ? "retained-next" : nil, totalMatches: 3,
+                limited: false, notice: "Offline synthetic fixture; no employer requests.")
+        }
         if riyadhSuggestion {
             let checked = ISO8601DateFormatter().string(from: Date())
             let selected = query.sources == [tamara.id] ? [tamara] : defaultRiyadhSources

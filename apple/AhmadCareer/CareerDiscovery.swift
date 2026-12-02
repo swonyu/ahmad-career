@@ -969,6 +969,24 @@ final class CareerDiscoveryStore: ObservableObject {
         }
         await execute(captured: query, more: false, ignoreDraftEdits: false)
     }
+    /// A later page can weaken a board that supplied a first-page row. Keep
+    /// the row's original evidence and update only its freshness marker.
+    private func mergedJobs(existing: [DiscoveryJob], page: DiscoveryPage) -> [DiscoveryJob] {
+        struct Key: Hashable { let sourceId: String; let id: String }
+        let weakenedSources = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
+        let repeatedStale = Set(page.jobs.filter(\.stale).map { Key(sourceId: $0.sourceId, id: $0.id) })
+        var merged = existing.map { job in
+            guard !job.stale, weakenedSources.contains(job.sourceId)
+                    || repeatedStale.contains(Key(sourceId: job.sourceId, id: job.id)) else { return job }
+            return DiscoveryJob(id: job.id, sourceId: job.sourceId, sourceName: job.sourceName, provider: job.provider,
+                title: job.title, company: job.company, url: job.url, location: job.location, country: job.country,
+                remote: job.remote, summary: job.summary, publishedAt: job.publishedAt, updatedAt: job.updatedAt,
+                checkedAt: job.checkedAt, stale: true, autoApplySupported: job.autoApplySupported)
+        }
+        var ids = Set(merged.map(\.id))
+        for job in page.jobs where ids.insert(job.id).inserted { merged.append(job) }
+        return merged
+    }
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {
         if let retryAfter, retryAfter > Date() { return }
         if let issue = captured.validationError { error = issue; return }
@@ -993,9 +1011,7 @@ final class CareerDiscoveryStore: ObservableObject {
                 error = "The selected boards could not be checked. Previous results are kept; start a new search when the service is available."
                 return
             }
-            var merged = more ? jobs : []
-            var ids = Set(merged.map(\.id))
-            for job in result.jobs where ids.insert(job.id).inserted { merged.append(job) }
+            let merged = mergedJobs(existing: more ? jobs : [], page: result)
             guard merged.count <= DiscoveryPolicy.maximumStoredJobs else { throw DiscoveryFailure(message: "This search reached its result limit. Narrow the role or location and search again.") }
             let previousHistory = searchHistory
             let familiarity = DiscoveryHistoryPolicy.evaluate(history: searchHistory, query: captured, page: result, jobs: merged,
