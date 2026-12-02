@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-02T15:54:05.605Z",
+  "observedAt": "2026-12-02T18:06:32.221Z",
   "status": "passed",
   "groups": 53,
   "checks": [
@@ -63,14 +63,14 @@
   "applicationSubmissions": 0,
   "scope": "Actual local D1 SQL concurrency/quotas/cache with production discovery handler and synthetic bounded provider GETs; actual bundled workerd public API requests. Every successful response is parsed by the phone client model. Real public source availability is recorded separately.",
   "sourceHashes": {
-    "server/discovery.mjs": "70127a5b9fc775b65281b0c465f0e84c932c1c962bfd5600e36edef162eb7a87",
+    "server/discovery.mjs": "b19e883043aa7e7e1a623289aee9798a4000e5c9ed95d8ff7cc57e8a78e6b195",
     "server/discovery-keywords.mjs": "5f17f4dc4d1a039216ba1dec390d1e01f0751f608e91f4e58b7d97132b2aee05",
-    "server/discovery-contract.json": "aee9bb17a7c02d2600191c35243a9aee196d6f82cca3890c3677dd5ba702443e",
+    "server/discovery-contract.json": "483a6d976af1d42ecf040c9d14b87794bd9aad9a224f44474af77616b1603007",
     "app/phone/model.ts": "61b0612dd432d395c10f1a0070a3eaf3ba7318215915ba2b37a0547ce6dba466",
     "tests/fixtures/discovery-search-v1.json": "1db518dfb2dfefdfa1c6bad2de9f7b6e27831eaadc3c60e7ae9184fb680b30a7",
     "worker/index.ts": "4795705d3d17f1529f27d0934f48fe2839d320598f5ef1b116701b4c26243c79",
     "db/schema.ts": "853562864d7d963d97ca60dee30010b97bd0b1ba5eed8a41ac9d465a8baa3946",
-    "tests/hosted-discovery.mjs": "d9f577d91986858b222484b47409e730ba04d0a48c6d96182d6b35150c6c5ba5",
+    "tests/hosted-discovery.mjs": "1ad7c779e37ccae6ed517f67cd9dcdafe7cd97c1c35ad98732b01176e37b84db",
     "drizzle/0000_busy_plazm.sql": "5b1e4c5a7ddb05c71a53c112a57daaf9b4a15f58fa38e4b12df8d551bd9e7118",
     "drizzle/0001_smiling_maelstrom.sql": "d0e1b4cbea14b7dca1c1078911fa94c39db7960778bea637341d7bbee4ef9ef6",
     "drizzle/0002_concerned_inhumans.sql": "78823cf83e72da525ffd44e8ec76c524a813ff6eb278cbf6465e8a63fbc05fed",

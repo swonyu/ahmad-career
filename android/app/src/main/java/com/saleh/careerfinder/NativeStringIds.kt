@@ -1009,6 +1009,7 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "Partial results from selected boards" to R.string.c_dce4462c2cb8,
     "Past listed deadline" to R.string.c_c48a0cecc98c,
     "Past listed deadline — verify employer status" to R.string.c_715177eceecc,
+    "Paste a Greenhouse or Lever board or job link, then tap Search jobs." to R.string.c_3bc258ca89a3,
     "Paste a public Greenhouse or Lever employer board URL." to R.string.c_92f3c1be8415,
     "Pending" to R.string.c_331551b0de41,
     "Phone" to R.string.c_63dceb8800b2,
@@ -1088,10 +1089,10 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "Provider" to R.string.c_472590ae974d,
     "Provider application ID" to R.string.c_af0943658ba4,
     "Provider cooldown" to R.string.c_dc6f16ced3a3,
-    "Provider cooldown: " to R.string.c_fdd7d901f853,
 )
 
 private fun nativeCopyIds7(): Map<String, Int> = mapOf(
+    "Provider cooldown: " to R.string.c_fdd7d901f853,
     "Provider cooldown: {0}" to R.string.c_22120c6d2866,
     "Public HTTPS job link" to R.string.c_505ad88d8e57,
     "Public Lever or Greenhouse board link" to R.string.c_92b7853caea7,
@@ -1241,10 +1242,10 @@ private fun nativeCopyIds7(): Map<String, Int> = mapOf(
     "Review applications" to R.string.c_358a0f2643b2,
     "Review applications: {0}" to R.string.c_da9bc16950a3,
     "Review copying my unpaired draft here" to R.string.c_4cb99c8e482b,
-    "Review current results" to R.string.c_5cc8fa61493a,
 )
 
 private fun nativeCopyIds8(): Map<String, Int> = mapOf(
+    "Review current results" to R.string.c_5cc8fa61493a,
     "Review each application yourself" to R.string.c_e438de8e71fa,
     "Review earlier records and backups" to R.string.c_1d306aea7692,
     "Review earlier recovery copy" to R.string.c_e38f21d67be8,
@@ -1394,10 +1395,10 @@ private fun nativeCopyIds8(): Map<String, Int> = mapOf(
     "Search stopped. Previous results are kept." to R.string.c_8d8add39bce6,
     "Search target countries" to R.string.c_1d0e4ca4a3bc,
     "Search the public employer board for " to R.string.c_2a3434a07d45,
-    "Search the public employer board for {0}" to R.string.c_26b602499c74,
 )
 
 private fun nativeCopyIds9(): Map<String, Int> = mapOf(
+    "Search the public employer board for {0}" to R.string.c_26b602499c74,
     "Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs." to R.string.c_f11a7c602f75,
     "Searches titles, employers and available summaries." to R.string.c_fdc7ef4c67fa,
     "Searching employer boards…" to R.string.c_3005b9f6a1d3,
@@ -1513,7 +1514,6 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "Submitted" to R.string.c_64900440a8c9,
     "Supply Chain Manager" to R.string.c_119bcdc1f038,
     "Support and feedback" to R.string.c_f554ca309b14,
-    "Supports boards.greenhouse.io, job-boards.greenhouse.io, jobs.lever.co and jobs.eu.lever.co. You can paste a board or a posting on one of those hosts. Adding it does not search until you tap Search jobs." to R.string.c_50d8de0e5899,
     "Sync this opportunity" to R.string.c_bc504d4b74d7,
     "Synthetic test evidence. This is not a real employer receipt." to R.string.c_762aa022c2a7,
     "System" to R.string.c_6725e7bbcd28,

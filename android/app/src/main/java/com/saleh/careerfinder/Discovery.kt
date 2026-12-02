@@ -104,7 +104,7 @@ interface DiscoveryService {
 
 /** Public discovery never receives a paired connection, bearer token, profile or PDF. */
 object PublicDiscoveryService : DiscoveryService {
-    private val boardHosts = setOf("boards.greenhouse.io", "job-boards.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co")
+    private val boardHosts = setOf("boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co")
     fun supportedSource(input: String): Boolean =
         input.matches(Regex("(?:greenhouse:|lever:(?:global|eu):)[A-Za-z0-9_-]{1,80}")) || runCatching {
             val url = URI(BoundaryPolicy.opportunityURL(input))
@@ -175,7 +175,7 @@ object PublicDiscoveryService : DiscoveryService {
         if (rawPath.contains('%')) return null
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
         val pairs = rawQueryPairs(raw) ?: return null
-        if (host == "boards.greenhouse.io" || host == "job-boards.greenhouse.io") {
+        if (host == "boards.greenhouse.io" || host == "job-boards.greenhouse.io" || host == "job-boards.eu.greenhouse.io") {
             if (rawPath == "/embed/job_board") {
                 val tokens = pairs.filter { it.first == "for" }
                 if (pairs.any { it.first != "for" } || tokens.size != 1) return null

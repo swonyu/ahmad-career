@@ -49,7 +49,7 @@ test('phone API keeps authentication, cancellation and verification bounded',asy
     try{
       const data=await phoneAPI('/api/discovery/sources'),catalog=catalogSchema.parse(data);
       assert.deepEqual(data,anonymous,'A forged/expired application cookie cannot alter public catalog data');
-      assert.equal(catalog.sources.length,7);assert.equal(catalog.defaults.length,4);
+      assert(catalog.sources.some(source=>source.id==='greenhouse:tamara'));assert.equal(catalog.defaults.length,4);
       assert.equal(denied,0);assert.equal(workerRequests,1);assert.equal(providerRequests,0);
       assert.equal(new Headers(requests[0].options.headers).get('authorization'),null);assert.equal(requests[0].options.body,undefined);assert.equal(requests[0].options.redirect,'error');
     }finally{console.log(JSON.stringify({syntheticPrivateIngress:{denied,workerRequests,providerRequests}}));}

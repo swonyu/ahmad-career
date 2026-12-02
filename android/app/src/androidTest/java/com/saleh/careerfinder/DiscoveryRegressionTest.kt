@@ -268,11 +268,16 @@ class DiscoveryRegressionTest {
         val legacy = PublicDiscoveryService.canonicalBoard("https://boards.greenhouse.io/canonical")
         val current = PublicDiscoveryService.canonicalBoard("https://job-boards.greenhouse.io/Canonical/")
         val posting = PublicDiscoveryService.canonicalBoard("https://job-boards.greenhouse.io/canonical/jobs/123?utm_source=mail&gh_jid=9")
+        val euPosting = PublicDiscoveryService.canonicalBoard("https://job-boards.eu.greenhouse.io/tamara/jobs/4997585101")
         val embed = PublicDiscoveryService.canonicalBoard("https://boards.greenhouse.io/embed/job_board?for=Canonical")
         assertEquals("greenhouse:canonical", same?.id)
         assertEquals(same?.id, legacy?.id)
         assertEquals(same?.id, current?.id)
         assertEquals(same?.id, posting?.id)
+        assertEquals("greenhouse:tamara", euPosting?.id)
+        assertEquals("https://job-boards.greenhouse.io/tamara", euPosting?.boardUrl)
+        assertTrue(PublicDiscoveryService.supportedSource("https://job-boards.eu.greenhouse.io/tamara/jobs/4997585101"))
+        assertEquals(listOf("greenhouse:tamara"), PublicDiscoveryService.canonicalSources(listOf("greenhouse:tamara", "https://job-boards.eu.greenhouse.io/tamara/jobs/4997585101")))
         assertEquals(same?.id, embed?.id)
         assertEquals("https://job-boards.greenhouse.io/canonical", same?.boardUrl)
         assertEquals("lever:global:spotify", PublicDiscoveryService.canonicalBoard("https://jobs.lever.co/spotify")?.id)
@@ -282,7 +287,8 @@ class DiscoveryRegressionTest {
         assertTrue(PublicDiscoveryService.supportedSource("https://jobs.eu.lever.co/example-board/123"))
         val rejected = listOf("https://jobs.lever.co.evil.example/board", "https://user:password@jobs.lever.co/board", "https://jobs.lever.co:443/board", "https://jobs.lever.co:/board", "http://jobs.lever.co/board",
             "https://jobs.lever.co/board%2Fhidden", "https://job-boards.greenhouse.io/canonical/../other", "https://job-boards.greenhouse.io/canonical?extra=1",
-            "https://boards.greenhouse.io/embed/job_board?for=one&for=two", "lever:GLOBAL:board", "https://job-boards.greenhouse.io/canonical#section")
+            "https://boards.greenhouse.io/embed/job_board?for=one&for=two", "lever:GLOBAL:board", "https://job-boards.greenhouse.io/canonical#section",
+            "https://job-boards.eu.greenhouse.io.evil.example/tamara", "https://job-boards.eu.greenhouse.io/tamara/../other")
         for (raw in rejected) assertNull(raw, PublicDiscoveryService.canonicalBoard(raw))
         assertEquals("greenhouse:canonical", PublicDiscoveryService.canonicalBoard("greenhouse:Canonical")?.id)
         assertEquals("greenhouse:canonical", PublicDiscoveryService.canonicalBoard("https://job-boards.greenhouse.io/canonical#")?.id)

@@ -19,7 +19,7 @@ export function parseDiscoverySourceIdentity(value,reject=throwError){
     let url;try{url=new URL(value)}catch{reject('The employer-board URL is invalid.')}
     if(url.protocol!=='https:'||url.username||url.password||url.port||url.hash||/%/.test(url.pathname))reject('Use a supported HTTPS board URL without credentials, fragments or a custom port.');
     const pieces=url.pathname.replace(/\/$/,'').split('/').slice(1);
-    if(['boards.greenhouse.io','job-boards.greenhouse.io'].includes(url.hostname)){
+    if(['boards.greenhouse.io','job-boards.greenhouse.io','job-boards.eu.greenhouse.io'].includes(url.hostname)){
       provider='greenhouse';
       if(url.pathname==='/embed/job_board'){
         if([...url.searchParams.keys()].some(k=>k!=='for')||url.searchParams.getAll('for').length!==1)reject('Use the employer board token from its Greenhouse link.');

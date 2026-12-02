@@ -445,7 +445,7 @@ export default function PhoneApp({ account }: { account: Account }) {
     try {
       const input = customBoard.trim();
       const url = new URL(publicURL(input));
-      if (!["jobs.lever.co", "jobs.eu.lever.co", "boards.greenhouse.io", "job-boards.greenhouse.io"].includes(url.hostname)) throw Error("Choose a Lever or Greenhouse employer board. Other job links can be added directly in Saved.");
+      if (!["jobs.lever.co", "jobs.eu.lever.co", "boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io"].includes(url.hostname)) throw Error("Choose a Lever or Greenhouse employer board. Other job links can be added directly in Saved.");
       // Parse the original input: URL normalization must not erase forbidden paths.
       const source = parseDiscoverySourceIdentity(input);
       if (searchSources.some(value => discoverySourceKey(value) === source.id)) throw Error("This board is already selected.");

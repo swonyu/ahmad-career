@@ -971,6 +971,7 @@
     <string name="c_dce4462c2cb8" formatted="false">"Partial results from selected boards"</string>
     <string name="c_c48a0cecc98c" formatted="false">"Past listed deadline"</string>
     <string name="c_715177eceecc" formatted="false">"Past listed deadline — verify employer status"</string>
+    <string name="c_3bc258ca89a3" formatted="false">"Paste a Greenhouse or Lever board or job link, then tap Search jobs."</string>
     <string name="c_92f3c1be8415" formatted="false">"Paste a public Greenhouse or Lever employer board URL."</string>
     <string name="c_331551b0de41" formatted="false">"Pending"</string>
     <string name="c_63dceb8800b2" formatted="false">"Phone"</string>
@@ -1466,7 +1467,6 @@
     <string name="c_64900440a8c9" formatted="false">"Submitted"</string>
     <string name="c_119bcdc1f038" formatted="false">"Supply Chain Manager"</string>
     <string name="c_f554ca309b14" formatted="false">"Support and feedback"</string>
-    <string name="c_50d8de0e5899" formatted="false">"Supports boards.greenhouse.io, job-boards.greenhouse.io, jobs.lever.co and jobs.eu.lever.co. You can paste a board or a posting on one of those hosts. Adding it does not search until you tap Search jobs."</string>
     <string name="c_bc504d4b74d7" formatted="false">"Sync this opportunity"</string>
     <string name="c_762aa022c2a7" formatted="false">"Synthetic test evidence. This is not a real employer receipt."</string>
     <string name="c_6725e7bbcd28" formatted="false">"System"</string>

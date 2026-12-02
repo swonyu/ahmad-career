@@ -491,7 +491,7 @@ struct NativeDiscoveryBoards: View {
                     Button(l10n("Add this board"), action: addBoard)
                         .disabled(boardURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } header: { Text(l10n("Add an employer board")) } footer: {
-                    Text(l10n("Supports boards.greenhouse.io, job-boards.greenhouse.io, jobs.lever.co and jobs.eu.lever.co. You can paste a board or a posting on one of those hosts. Adding it does not search until you tap Search jobs."))
+                    Text(l10n("Paste a Greenhouse or Lever board or job link, then tap Search jobs."))
                 }
                 if let issue = discovery.catalogError, discovery.catalog == nil {
                     Section {
