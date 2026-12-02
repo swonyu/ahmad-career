@@ -25,6 +25,7 @@ const { APIError } = execute(read('app/components/api.ts'));
 const historicalHelpers = execute(read('app/phone/historical-text.ts'));
 const readTransport = execute(read('app/phone/read-transport.ts'), {}, name => name === '../components/api' ? { APIError } : name === './historical-text' ? historicalHelpers : require(name));
 const model = execute(read('app/phone/model.ts'), {}, name => name === './historical-text' ? historicalHelpers : name === './read-transport' ? readTransport : require(name));
+const { distinctDiscoverySources } = execute(read('app/phone/discovery-sources.ts'), {}, name => name === '../../shared/discovery-source-identity.mjs' ? sourceIdentity : require(name));
 const searchHistory = execute(read('app/phone/search-history.ts'), {}, name => name === '../../shared/discovery-source-identity.mjs' ? sourceIdentity : require(name));
 const records = execute(read('app/phone/record-tools.ts'), {}, name => name === './model' ? model : require(name));
 const savedComparison = execute(read('app/phone/saved-comparison.ts'), {}, name => name === './model' ? model : require(name));
@@ -95,7 +96,7 @@ function harness({ initialPage, initialHistory, initialNewResult = null, restore
     identityUnverified: { current: false }, identityCheckPending: { current: false }, identityCheckRef: { current() {} },
     account: { id: 'synthetic-search-owner' }, workspaceRef: { current: { workspaceId: '00000000-0000-4000-8000-000000000001' } },
     snapshotRef: { current: unopened ? null : snapshot }, filterDraftRef: { current: plain(initialFilters) }, startupFilterEdits: { current: new Set() }, liveSearchShown: { current: false }, searchAbort: { current: null }, storageProblem: '', locked: false, checkingIdentity: false,
-    discoveryPageSchema: model.discoveryPageSchema, discoveryPath: model.discoveryPath, jobIdentity: model.jobIdentity,
+    distinctDiscoverySources, boardsTouched: false, discoveryPageSchema: model.discoveryPageSchema, discoveryPath: model.discoveryPath, jobIdentity: model.jobIdentity,
     parseSnapshot: model.parseSnapshot, ...searchHistory, searchNewResult: initialNewResult, showNewOnly: false, showNewOnlyRef: { current: false },
     fetch() { assert.fail('Search workflow tests must never contact a network'); },
     setBusy(value) { context.busy = value; }, setNotice(value) { context.notice = value; },
@@ -550,6 +551,73 @@ test('a verified empty Riyadh search offers Tamara and keeps the exact language,
     assert.deepEqual(plain(h.context.filterDraftRef.current), { ...filters, sources: [board] });
     assert.equal(h.context.freshSearchPage, h.context.searchPage);
   }
+});
+
+test('cancelling a search releases its waiter while the page can still load the shared employer directory', async () => {
+  const response = deferred();
+  let calls = 0;
+  const context = vm.createContext({ directoryTask: { current: null }, catalogSchema: model.catalogSchema, DOMException,
+    phoneAPI(path) { assert.equal(path, '/api/discovery/sources'); calls++; return response.promise; } });
+  install('loadDirectory', context);
+  const bootstrap = context.loadDirectory();
+  const controller = new AbortController();
+  const search = context.loadDirectory(controller.signal);
+  controller.abort();
+  await assert.rejects(search, { name: 'AbortError' });
+  const defaults = ['lever:synthetic-a'];
+  response.resolve({ ok: true, version: 1, defaultSources: defaults,
+    sources: [{ id: defaults[0], name: 'Synthetic A', boardUrl: 'https://jobs.lever.co/synthetic-a' }],
+    limits: { maxSources: 4 }, notice: 'Synthetic directory' });
+  const loaded = await bootstrap;
+  assert.deepEqual(plain(loaded.defaults), defaults);
+  assert.equal(await context.loadDirectory(), loaded);
+  assert.equal(calls, 1);
+});
+
+test('a search pressed before the employer directory keeps the typed role and runs once when it arrives', async () => {
+  const filters = { query: 'IT Manager', location: 'Riyadh', remoteOnly: false, sources: [] };
+  const h = harness({ initialFilters: filters, savedFilters: filters, searchedFilters: null });
+  h.context.boardsTouched = false;
+  h.context.setCatalog = () => {};
+  h.context.setCatalogError = () => {};
+  let release;
+  h.context.loadDirectory = () => new Promise(resolve => { release = () => resolve({ defaults: ['lever:synthetic-a'] }); });
+  const pending = h.context.searchJobs('new');
+  await yieldEventLoop();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.context.filters.query, 'IT Manager');
+  assert.equal(h.context.filters.location, 'Riyadh');
+  release();
+  const call = await h.admitted();
+  assert.equal(h.calls.length, 1);
+  assert.deepEqual(requestFilters(call), { query: 'IT Manager', location: 'Riyadh', remoteOnly: false, sources: ['lever:synthetic-a'] });
+  call.resolve(page({ jobs: [] }));
+  await pending;
+  assert.equal(h.context.filters.query, 'IT Manager');
+  assert.equal(h.context.filters.location, 'Riyadh');
+  assert.equal(h.context.notice, null);
+});
+
+test('a failed employer directory keeps the typed search and the next Search tries again', async () => {
+  const filters = { query: 'IT Manager', location: 'Riyadh', remoteOnly: false, sources: [] };
+  const h = harness({ initialFilters: filters, savedFilters: filters, searchedFilters: null });
+  h.context.boardsTouched = false;
+  h.context.setCatalog = () => {};
+  h.context.setCatalogError = () => {};
+  h.context.loadDirectory = () => Promise.reject(Error('This request could not be completed. Refresh to check the current state.'));
+  await h.context.searchJobs('new');
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.context.notice.text, 'This request could not be completed. Refresh to check the current state.');
+  assert.equal(h.context.filters.query, 'IT Manager');
+  assert.equal(h.context.filters.location, 'Riyadh');
+  h.context.loadDirectory = () => Promise.resolve({ defaults: ['lever:synthetic-a'] });
+  const pending = h.context.searchJobs('new');
+  const call = await h.admitted();
+  assert.deepEqual(requestFilters(call), { query: 'IT Manager', location: 'Riyadh', remoteOnly: false, sources: ['lever:synthetic-a'] });
+  call.resolve(page({ jobs: [] }));
+  await pending;
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.context.filters.location, 'Riyadh');
 });
 
 test('actual empty unavailable results distinguish missing evidence from a completed zero-match search in both languages', () => {
