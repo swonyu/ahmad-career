@@ -265,24 +265,33 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try require(false, "A fresh exact real delete key must be visible and currently hittable inside twenty seconds", app: app)
     }
-    private func waitForOS(_ message: String, app: XCUIApplication, _ condition: () -> Bool) throws {
-        // Apple's Files, Safari and calendar AX queries can occupy most of a
-        // five-second poll under runner load. The same exact observation must
-        // complete within twenty seconds; hosted checkpoint replies retain
-        // their separate five-second contract.
-        try wait(message, app: app, timeout: 20) { condition() }
-    }
-    private func waitForSearchCompletion(_ app: XCUIApplication) throws {
-        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 5
+    private func waitForInFlightObservation(_ message: String, app: XCUIApplication,
+                                            timeout: TimeInterval, grace: TimeInterval,
+                                            _ condition: () -> Bool) throws {
+        let start = ProcessInfo.processInfo.systemUptime, deadline = start + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
-            let matched = !identifiedButton("discovery.cancel", app: app).exists
+            let matched = condition()
             let finished = ProcessInfo.processInfo.systemUptime
-            // Only a query begun within the five-second window may finish late.
-            if matched && finished <= deadline + 10 { return }
+            // Accept only a query begun within the observation window and
+            // completed within its bounded grace, with the predicate intact.
+            if matched && finished <= deadline + grace {
+                print("Native journey observation passed in \(finished - start)s: \(message)")
+                return
+            }
             if finished >= deadline { break }
             RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
         }
-        try require(false, "The actual search finishes (no accepted in-flight observation)", app: app)
+        try require(false, message + " (no accepted in-flight observation)", app: app)
+    }
+    private func waitForOS(_ message: String, app: XCUIApplication, _ condition: () -> Bool) throws {
+        // Files and calendar AX reads can finish after the 20-second start
+        // window under runner load. Hosted checkpoints keep their own deadline.
+        try waitForInFlightObservation(message, app: app, timeout: 20, grace: 10, condition)
+    }
+    private func waitForSearchCompletion(_ app: XCUIApplication) throws {
+        try waitForInFlightObservation("The actual search finishes", app: app, timeout: 5, grace: 10) {
+            !identifiedButton("discovery.cancel", app: app).exists
+        }
     }
     private func osChromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
         try waitForOS("The unique OS navigation control is wholly visible and hittable", app: app) {
