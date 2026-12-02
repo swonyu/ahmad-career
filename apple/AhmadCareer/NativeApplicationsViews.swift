@@ -1951,32 +1951,54 @@ private struct NativeApplicationReceipt: View {
     private var verified: Bool { MobileApplicationPolicy.isVerified(attempt) }
     private var contextID: String { "attempt." + (attempt["id"]?.string ?? attempt["attemptId"]?.string ?? "") }
     private var state: String { MobileApplicationPolicy.displayState(attempt) }
+    private var roleTitle: String {
+        attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application")
+    }
+    private var employerName: String {
+        attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? ""
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application")).font(.headline)
-                    Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: verified ? "checkmark.seal.fill" : state == "uncertain" ? "clock.badge.questionmark" : "paperplane")
-                    .foregroundStyle(verified && !test ? ApplyDesign.accent : NativeDesign.muted)
-            }
-            Text(l10n(MobileApplicationPolicy.stateTitle(state, test: test))).font(.caption.weight(.semibold))
+            Text(l10n(MobileApplicationPolicy.stateTitle(state, test: test)))
+                .font(.caption.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(verified && !test ? ApplyDesign.accentSurface : Color.secondary.opacity(0.09), in: Capsule())
                 .accessibilityIdentifier("application.state." + contextID)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(roleTitle).font(.headline).foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(employerName).font(.subheadline).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: verified ? "checkmark.seal.fill" : state == "uncertain" ? "clock.badge.questionmark" : "paperplane")
+                    .foregroundStyle(verified && !test ? ApplyDesign.accent : NativeDesign.muted)
+                    .accessibilityHidden(true)
+            }
             if state == "uncertain" {
                 Text(l10n("The service could not establish whether the employer accepted this application. It will not be sent again automatically."))
                     .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if state == "dispatching", let onStop,
                let planID = attempt["planId"]?.string, !planID.isEmpty, planID.utf16.count <= 200,
                let attemptID = attempt["attemptId"]?.string ?? attempt["id"]?.string, !attemptID.isEmpty, attemptID.utf16.count <= 200 {
-                Button(l10n("Stop")) { onStop(planID, attemptID) }.frame(minHeight: 44)
+                Button(l10n("Stop")) { onStop(planID, attemptID) }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             if let message = attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string, !message.isEmpty {
-                Text(OfficialReceiptCopy.display(message, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })).font(.caption).foregroundStyle(.secondary)
+                Text(OfficialReceiptCopy.display(message, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) }))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)
@@ -1994,13 +2016,18 @@ private struct NativeApplicationReceipt: View {
                                 Text(l10n(key == "resumeSHA256" ? "CV fingerprint" : key == "payloadSHA256" ? "Application fingerprint" :
                                         key == "attemptId" ? "Attempt ID" : "Employer requirements version")).foregroundStyle(.secondary)
                                 Text(value).font(.caption.monospaced()).textSelection(.enabled)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
                     if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(.orange) }
                 }.font(.caption).padding(.top, 10)
             }.font(.caption)
-        }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
