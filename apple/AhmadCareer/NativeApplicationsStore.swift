@@ -127,6 +127,8 @@ final class NativeApplicationsStore: ObservableObject {
     var displayUncertainApplicationCount: Int {
         displayAttempts.filter { MobileApplicationPolicy.displayState($0) == "uncertain" }.count
     }
+    /// Saved history is not an operational `attempts` array. Counts stay with those rows after relaunch.
+    var showsApplicationActivityMetrics: Bool { !jobs.isEmpty || !displayAttempts.isEmpty }
     var profile: PhoneApplicationProfile { state.profile }
     var opportunityDraft: PhoneOpportunityDraft { state.opportunityDraft }
     var profileNeedsSync: Bool { state.profileNeedsSync }

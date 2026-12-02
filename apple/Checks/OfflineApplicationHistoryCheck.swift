@@ -217,6 +217,8 @@ private final class HistorySuite {
         let (offline, _, _, _) = try fixture("classification-restart", bytes: bytes(folder), offline: true)
         try check(offline.displayConfirmedApplicationCount == 1 && offline.displayUncertainApplicationCount == 2,
             "Restarted saved-history counts agree with the exact displayed receipt classifications")
+        try check(offline.jobs.isEmpty && offline.attempts.isEmpty && offline.showsApplicationActivityMetrics,
+            "Restarted saved history keeps receipt counts visible when no local job rows remain")
         try check(offline.attempts.isEmpty && !offline.canExportApplicationReceipts && offline.showingSavedApplicationHistory
             && offline.applicationHistorySavedAt.flatMap(ApplicationReviewPolicy.date) != nil,
             "Saved counts retain their snapshot timestamp and never become operational receipts or export authority")
@@ -341,11 +343,41 @@ private final class HistorySuite {
         try check(!failed && store.displayAttempts.isEmpty && !store.canExportApplicationReceipts && store.attempts.count == 1,
             "failed refresh with no cache shows neither stale rows nor stale Export")
     }
+    func twoWorkspaces(_ good: Data) throws {
+        scenarios.append("receipt rows, counts and empty history change with the phone workspace and survive relaunch")
+        var state = try JSONDecoder().decode(PhoneApplicationState.self, from: good)
+        let second = "10000000-0000-4000-8000-000000000002"
+        let bJob: [String: ApplicationValue] = ["id": .string("20000000-0000-4000-8000-000000000099"),
+            "url": .string("https://jobs.lever.co/synthetic-native-journey/workspace-b"),
+            "title": .string("Workspace B Role"), "company": .string("Synthetic B"), "location": .string("Jeddah")]
+        state.workspaceDrafts.append(PhoneWorkspaceDraft(scope: PhoneRecordScope(origin: origin, workspaceID: second),
+            profile: PhoneApplicationProfile(), profileNeedsSync: false, profileRevision: nil,
+            latestServerRevision: nil, latestServerProfile: nil, jobs: [bJob], opportunityDraft: PhoneOpportunityDraft()))
+        let (store, service, folder, _) = try fixture("two-workspaces", bytes: JSONEncoder().encode(state), offline: true)
+        try check(store.workspaceScope.workspaceID == workspaceID && store.jobs.isEmpty && store.attempts.isEmpty
+            && store.displayAttempts.count == 1 && store.displayAttempts[0]["id"]?.string == attemptID
+            && store.showsApplicationActivityMetrics && !store.displayAttempts.isEmpty,
+            "Workspace A relaunch keeps its saved receipt row and count visibility without a fresh provider read")
+        let opened = store.openPhoneWorkspace(PhoneRecordScope(origin: origin, workspaceID: second), context: store.workspaceActionContext)
+        try check(opened && store.workspaceScope.workspaceID == second && store.displayAttempts.isEmpty
+            && store.displayConfirmedApplicationCount == 0 && store.displayUncertainApplicationCount == 0
+            && store.jobs.first?["title"]?.string == "Workspace B Role" && store.showsApplicationActivityMetrics
+            && !store.showingSavedApplicationHistory,
+            "Opening workspace B replaces A's receipt rows and counts with B's saved job and an empty receipt list")
+        try check(service.calls.allSatisfy { $0 == "POST session/revoke" }, "Switching workspaces does not read receipts from a provider")
+        let (reopened, reopenedService, _, _) = try fixture("two-workspaces-restart", bytes: bytes(folder), offline: true)
+        try check(reopened.workspaceScope.workspaceID == second && reopened.displayAttempts.isEmpty
+            && reopened.displayConfirmedApplicationCount == 0 && reopened.displayUncertainApplicationCount == 0
+            && reopened.jobs.first?["title"]?.string == "Workspace B Role" && !reopened.showingSavedApplicationHistory
+            && reopenedService.calls.isEmpty,
+            "Relaunch stays on workspace B and does not restore workspace A's receipt rows")
+    }
     func run() async throws {
         try closedCopy()
         let good = try await actualOfflineRestart()
         try await statusReplacement(good)
         try await classifications(good)
+        try twoWorkspaces(good)
         try rejectedCaches(good)
         try await connectionChanges(good)
         try await failedWrite(good)

@@ -203,7 +203,7 @@ struct NativeApplicationsScreen: View {
                 if model.connected && model.mode != "test" && model.liveSubmissionEnabled != true {
                     submissionAvailability
                 }
-                if !model.jobs.isEmpty || !model.attempts.isEmpty {
+                if model.showsApplicationActivityMetrics {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(spacing: 10) { metrics }
                     } else { HStack(spacing: 10) { metrics } }
