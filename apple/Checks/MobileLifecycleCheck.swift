@@ -55,6 +55,7 @@ private final class LifecycleSuite {
     var checks = 0
     var scenarios = 0
     var folders: [URL] = []
+    var notificationFixture: URL?
     let pdf = SyntheticPDF.onePage
     func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         guard condition() else { throw MobileApplicationError(message: "FAILED: " + message) }
@@ -2299,7 +2300,60 @@ private final class LifecycleSuite {
             try check(service.calls.filter { $0.route == "advance" }.count == 1, "A deleted account cannot continue from cached authority")
             scenarios += 1
         }
+        // Saved-search and follow-up taps share one classifier. It keeps the exact id and separates the gestures.
+        do {
+            let watched = "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000"
+            let card = CareerNotificationDiagnostics.response(actionIdentifier: CareerNotificationActions.defaultTap, requestIdentifier: watched)
+            let opened = CareerNotificationDiagnostics.response(actionIdentifier: CareerNotificationActions.open, requestIdentifier: watched)
+            let shown = CareerNotificationDiagnostics.foreground(identifier: watched)
+            try check(card.signal == .cardTap && opened.signal == .openAction && shown.signal == .foreground
+                && card.identifier == watched && opened.identifier == watched && shown.identifier == watched,
+                "Card tap, Open action and foreground stay distinct while keeping the exact request id")
+            try check(card.routeIdentifier == watched && card.destination == .watchedSearch
+                && opened.routeIdentifier == watched && opened.destination == .watchedSearch
+                && shown.routeIdentifier == nil && shown.destination == .none,
+                "A card tap and the Open action both open that saved search; foreground delivery does not navigate")
+            guard let fixtureURL = notificationFixture else {
+                throw MobileApplicationError(message: "Notification diagnostic fixture path was not set")
+            }
+            let fixture = try JSONDecoder().decode(NotificationTapFixture.self, from: Data(contentsOf: fixtureURL))
+            let names = Set(fixture.events.map(\.name))
+            try check(fixture.events.count == names.count && names == Set([
+                "saved search card tap", "saved search open action", "saved search foreground",
+                "follow-up card tap", "follow-up open action", "dismiss", "unknown action", "empty id", "unrelated card tap"
+            ]), "The notification diagnostic fixture names each gesture once")
+            for event in fixture.events {
+                let decision: CareerNotificationDiagnostic
+                switch event.event {
+                case "response":
+                    guard let action = event.action else { throw MobileApplicationError(message: "A response fixture needs an action identifier") }
+                    decision = CareerNotificationDiagnostics.response(actionIdentifier: action, requestIdentifier: event.id)
+                case "foreground":
+                    try check(event.action == nil, "Foreground delivery has no action identifier")
+                    decision = CareerNotificationDiagnostics.foreground(identifier: event.id)
+                default:
+                    throw MobileApplicationError(message: "Unknown notification diagnostic event")
+                }
+                try check(decision.signal.rawValue == event.signal && decision.identifier == event.id
+                    && decision.routeIdentifier == event.routeIdentifier && decision.destination.rawValue == event.destination,
+                    "Notification diagnostic fixture case: " + event.name)
+            }
+            scenarios += 1
+        }
     }
+}
+
+private struct NotificationTapFixture: Decodable {
+    struct Event: Decodable {
+        var name: String
+        var event: String
+        var action: String?
+        var id: String
+        var signal: String
+        var routeIdentifier: String?
+        var destination: String
+    }
+    var events: [Event]
 }
 
 @main
@@ -2310,7 +2364,11 @@ struct MobileLifecycleCheck {
             guard CommandLine.arguments.count == 2 else {
                 throw MobileApplicationError(message: "Pass the shared phone-workspace-v1.json fixture path to the lifecycle check.")
             }
-            try suite.sharedPortableFixture(URL(fileURLWithPath: CommandLine.arguments[1]))
+            let workspace = URL(fileURLWithPath: CommandLine.arguments[1])
+            try suite.sharedPortableFixture(workspace)
+            var root = workspace
+            for _ in 0..<6 { root.deleteLastPathComponent() }
+            suite.notificationFixture = root.appendingPathComponent("apple/Checks/Fixtures/notification-tap-diagnostic.json")
             try await suite.run()
             print("PASS \(suite.checks) application lifecycle assertions across \(suite.scenarios) scenarios")
         } catch {

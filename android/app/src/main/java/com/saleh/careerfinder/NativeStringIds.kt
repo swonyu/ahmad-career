@@ -939,6 +939,7 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
 )
 
 private fun nativeCopyIds6(): Map<String, Int> = mapOf(
+    "Open" to R.string.c_ed077f3d8125,
     "Open LinkedIn profile" to R.string.c_20ada6493009,
     "Open a role and update its status after you complete a step." to R.string.c_0ce26f6691e3,
     "Open an opportunity and add a follow-up date to Your record." to R.string.c_616b10d89509,
@@ -1088,10 +1089,10 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "Prompts from your saved records. Past checks do not establish current availability. Recheck employer information; these are not eligibility decisions or automatic applications." to R.string.c_9595317bd09b,
     "Provider" to R.string.c_472590ae974d,
     "Provider application ID" to R.string.c_af0943658ba4,
-    "Provider cooldown" to R.string.c_dc6f16ced3a3,
 )
 
 private fun nativeCopyIds7(): Map<String, Int> = mapOf(
+    "Provider cooldown" to R.string.c_dc6f16ced3a3,
     "Provider cooldown: " to R.string.c_fdd7d901f853,
     "Provider cooldown: {0}" to R.string.c_22120c6d2866,
     "Public HTTPS job link" to R.string.c_505ad88d8e57,
@@ -1241,10 +1242,10 @@ private fun nativeCopyIds7(): Map<String, Int> = mapOf(
     "Review application records" to R.string.c_0ae7a1e67ef9,
     "Review applications" to R.string.c_358a0f2643b2,
     "Review applications: {0}" to R.string.c_da9bc16950a3,
-    "Review copying my unpaired draft here" to R.string.c_4cb99c8e482b,
 )
 
 private fun nativeCopyIds8(): Map<String, Int> = mapOf(
+    "Review copying my unpaired draft here" to R.string.c_4cb99c8e482b,
     "Review current results" to R.string.c_5cc8fa61493a,
     "Review each application yourself" to R.string.c_e438de8e71fa,
     "Review earlier records and backups" to R.string.c_1d306aea7692,
@@ -1394,10 +1395,10 @@ private fun nativeCopyIds8(): Map<String, Int> = mapOf(
     "Search stopped. Any earlier results are kept." to R.string.c_dcc654620bba,
     "Search stopped. Previous results and saved opportunities are kept." to R.string.c_a7c1329fef98,
     "Search stopped. Previous results are kept." to R.string.c_8d8add39bce6,
-    "Search target countries" to R.string.c_1d0e4ca4a3bc,
 )
 
 private fun nativeCopyIds9(): Map<String, Int> = mapOf(
+    "Search target countries" to R.string.c_1d0e4ca4a3bc,
     "Search the public employer board for " to R.string.c_2a3434a07d45,
     "Search the public employer board for {0}" to R.string.c_26b602499c74,
     "Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs." to R.string.c_f11a7c602f75,
@@ -1547,10 +1548,10 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "The application data is too large." to R.string.c_84f39050345f,
     "The application review could not be prepared with your current profile." to R.string.c_359732316329,
     "The application service must use a secure HTTPS address." to R.string.c_b3c916912d52,
-    "The backup CV does not match its fingerprint." to R.string.c_644c9a3da353,
 )
 
 private fun nativeCopyIds10(): Map<String, Int> = mapOf(
+    "The backup CV does not match its fingerprint." to R.string.c_644c9a3da353,
     "The backup CV encoding is invalid." to R.string.c_e5c62ef3c5ea,
     "The backup contains an invalid {0} field." to R.string.c_eec42e9fb9d8,
     "The backup contains duplicate saved links." to R.string.c_b4c2101d185a,
@@ -1700,10 +1701,10 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "The service response could not be verified. Check receipts before retrying." to R.string.c_d20e6bde1405,
     "The service response could not be verified. Check receipts before trying an application again." to R.string.c_6e22527c543f,
     "The service response exceeds its allowed size." to R.string.c_60c667688f3c,
-    "The service response exceeds this read's byte limit. Your previous workspace is kept." to R.string.c_6997f446f817,
 )
 
 private fun nativeCopyIds11(): Map<String, Int> = mapOf(
+    "The service response exceeds this read's byte limit. Your previous workspace is kept." to R.string.c_6997f446f817,
     "The service returned a different application review. Refresh before approving anything." to R.string.c_6c7bc7e9d3fc,
     "The service returned a different kind of record." to R.string.c_5ca6ef1a76b3,
     "The service returned a different opportunity. Your saved link and private record are kept." to R.string.c_2e2f6f42bb2d,
@@ -1853,10 +1854,10 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "This review is no longer current. Refresh your applications." to R.string.c_52bf6aeb689e,
     "This review is out of date. Refresh the workspace before continuing." to R.string.c_a557f84fa312,
     "This review uses profile version " to R.string.c_ff6fc3013606,
-    "This review uses profile version {0}" to R.string.c_d2c66216c1e0,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
+    "This review uses profile version {0}" to R.string.c_d2c66216c1e0,
     "This review uses profile version {0}. Expires {1}." to R.string.c_10d808649566,
     "This review was stopped. Provider cooldowns still apply to rejected attempts." to R.string.c_5db4e6cb1b70,
     "This role appeared in that search. Recheck the official page for changes before applying." to R.string.c_493f52a316e0,
@@ -2006,10 +2007,10 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "Workspace capacity is unavailable. Refresh before preparing this complete search." to R.string.c_397f3340bdec,
     "YOUR CAREER WORKSPACE" to R.string.c_df16aac567e2,
     "YOUR OWN SHORTLIST" to R.string.c_75a89c0d0e8d,
-    "YOUR PROFILE" to R.string.c_bd3f4c532b1b,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
+    "YOUR PROFILE" to R.string.c_bd3f4c532b1b,
     "YYYY-MM-DD, or leave blank" to R.string.c_e951f4e802f1,
     "Yes" to R.string.c_85a39ab345d6,
     "You can close this form and keep an unfinished draft on this phone, even if some fields are blank." to R.string.c_a5b0665f8484,
