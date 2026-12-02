@@ -790,11 +790,18 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let disconnected = try checkpoint(.networkDisconnected, app: app)
         try require(disconnected.profileRevision == 3 && disconnected.resumeName == "CV-B.pdf"
             && disconnected.immutableAUnchanged == true, "Only the owned listener closes; the real saved workspace is unchanged", app: app)
-        // One genuine downward pull in the measured content viewport invokes
-        // production .refreshable; no model method, injected result or retry.
+        // The pending-review notice offers an explicit Refresh workspace
+        // action. Use that real control when present; otherwise use the native
+        // pull gesture. Neither path calls the model or injects a result.
         try require(whole(header, app: app) && content.count == 1 && content.element.isHittable,
             "The same fresh UI target remains reachable after listener closure", app: app)
-        try scroll(-170, app: app)
+        let recoveryRefresh = identifiedButton("applications.historicalRecovery.refresh", app: app)
+        if recoveryRefresh.exists {
+            try require(recoveryRefresh.isEnabled, "The visible recovery refresh is enabled before network loss is checked", app: app)
+            try tap(recoveryRefresh, app: app)
+        } else {
+            try scroll(-170, app: app)
+        }
         // The disconnected URLSession may use its 40-second resource timeout.
         // This message was absent before the one real refresh gesture.
         try waitForInFlightObservation("The real offline URLSession refresh reports a new failure",
