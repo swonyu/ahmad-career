@@ -333,7 +333,8 @@ struct NativeApplicationsScreen: View {
                 HStack(spacing: 6) {
                     Image(systemName: model.mode == "test" ? "testtube.2" : "sparkle")
                     Text(l10n(model.mode == "test" ? "TEST WORKSPACE" : "APPLICATIONS"))
-                        .font(.caption.weight(.semibold)).tracking(1.8)
+                        .font(.caption.weight(.semibold))
+                        .tracking(l10n.locale.language.languageCode?.identifier == "ar" ? 0 : 1.8)
                 }.foregroundStyle(ApplyDesign.accent)
             }
             Text(l10n("Applications"))
