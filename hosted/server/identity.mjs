@@ -76,8 +76,8 @@ export async function resolveBrowserIdentity(request, env, {now = Date.now()} = 
     FROM browser_sessions s JOIN auth_accounts a ON a.owner_id=s.owner_id AND a.generation=s.account_generation
     JOIN auth_identities i ON i.owner_id=s.owner_id AND i.provider=s.provider AND i.subject=s.subject
     WHERE s.token_hash=? AND s.expires_at>? AND s.provider IN ('google','linkedin')`).bind(sha256(token), now).first();
-  if (!row || !row.email) fail('invalid_session', 'This browser session has expired. Sign out and sign in again.', 401);
-  return {id:row.owner_id, email:row.email, displayName:row.display_name || row.email, method:row.provider};
+  if (!row || row.provider === 'google' && !row.email) fail('invalid_session', 'This browser session has expired. Sign out and sign in again.', 401);
+  return {id:row.owner_id, email:row.email ?? '', displayName:row.display_name || row.email || 'LinkedIn member', method:row.provider};
 }
 
 /** Strip every caller-supplied internal identity field before the Worker injects verified values. */
@@ -101,7 +101,7 @@ export function verifiedSSRRequest(request, identity) {
 export async function exportBrowserIdentity(env, ownerId) {
   if (!env.DB) fail('auth_unavailable', 'Account sign-in is temporarily unavailable.', 503);
   const [connections, sessions] = await Promise.all([
-    env.DB.prepare('SELECT provider,subject,email,display_name AS displayName,connected_at AS connectedAt FROM auth_identities WHERE owner_id=? ORDER BY provider').bind(ownerId).all(),
+    env.DB.prepare('SELECT provider,subject,email,display_name AS displayName,given_name AS givenName,family_name AS familyName,connected_at AS connectedAt FROM auth_identities WHERE owner_id=? ORDER BY provider').bind(ownerId).all(),
     env.DB.prepare('SELECT id,provider AS method,created_at AS createdAt,expires_at AS expiresAt FROM browser_sessions WHERE owner_id=? ORDER BY created_at,id').bind(ownerId).all(),
   ]);
   return {connections:connections.results, browserSessions:sessions.results.map(row => ({...row, createdAt:new Date(row.createdAt).toISOString(), expiresAt:new Date(row.expiresAt).toISOString()}))};

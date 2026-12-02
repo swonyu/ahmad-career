@@ -366,11 +366,11 @@ try {
   assert.equal((await call('/api/apply/receipts',{token:cleanup.token})).data.receipts[0].state,'confirmed');
   checkpoint('In-flight provider dispatch retains its exact PDF; a failed later erasure is visible and safely retriable without losing the receipt');
 
-  async function browserIdentity(label,provider='google'){
+  async function browserIdentity(label,provider='google',email=label+'@example.com'){
     const id='synthetic-'+provider+'-'+label,generation=randomUUID(),subject=provider+'-subject-'+label,token=digest('synthetic-browser-token-'+provider+'-'+label),sessionID=randomUUID();
     await db.batch([
       db.prepare("INSERT INTO auth_accounts(owner_id,origin_method,generation,created_at) VALUES(?,?,?,?)").bind(id,provider,generation,time),
-      db.prepare("INSERT INTO auth_identities(provider,subject,subject_hash,owner_id,email,display_name,connected_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(provider,subject,digest(subject),id,label+'@example.com','Synthetic '+label,new Date(time).toISOString(),new Date(time).toISOString()),
+      db.prepare("INSERT INTO auth_identities(provider,subject,subject_hash,owner_id,email,display_name,connected_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(provider,subject,digest(subject),id,email,'Synthetic '+label,new Date(time).toISOString(),new Date(time).toISOString()),
       db.prepare("INSERT INTO browser_sessions(token_hash,id,owner_id,account_generation,provider,subject,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)").bind(digest(token),sessionID,id,generation,provider,subject,time,time+600000),
     ]);
     return{id,generation,token,headers:{cookie:'__Host-career-session='+token}};
@@ -427,10 +427,44 @@ try {
   const linkedinAccount=await call('/api/account',{user:b.user,headers:linkedinIdentity.headers});assert.equal(linkedinAccount.data.accountId,linkedinIdentity.id);assert.equal(linkedinAccount.data.email,'linkedin-lifecycle@example.com');
   assert.equal((await call('/api/account/export?expectedAccountId='+b.user['oai-authenticated-user-id'],{user:b.user,headers:linkedinIdentity.headers})).status,409);
   const linkedinOpen=await call('/api/phone/workspace',{method:'POST',body:{expectedAccountId:linkedinIdentity.id},user:b.user,headers:linkedinIdentity.headers});assert.equal(linkedinOpen.status,200);assert.equal(linkedinOpen.data.accountEmail,'linkedin-lifecycle@example.com');
+  assert.deepEqual(linkedinOpen.data.profileSuggestion,{source:'linkedin',givenName:null,familyName:null,verifiedEmail:'linkedin-lifecycle@example.com'});
+  await db.prepare("UPDATE auth_identities SET given_name=?,family_name=? WHERE owner_id=? AND provider='linkedin'").bind('Synthetic','Member',linkedinIdentity.id).run();
+  const suggestion={source:'linkedin',givenName:'Synthetic',familyName:'Member',verifiedEmail:'linkedin-lifecycle@example.com'};
+  const browserSuggestion=await call('/api/phone/workspace',{user:b.user,headers:linkedinIdentity.headers});assert.deepEqual(browserSuggestion.data.profileSuggestion,suggestion);
+  const browserV2=await call('/api/phone/workspace',{user:b.user,headers:{...linkedinIdentity.headers,'X-Career-Read-Version':'2'}});assert.equal(browserV2.status,200);assert.equal(browserV2.data.read.nextCursor,null);assert.deepEqual(JSON.parse(Buffer.from(browserV2.data.payloadBase64,'base64').toString('utf8')).data.profileSuggestion,suggestion);
+  const code=await call('/api/account/pairing',{method:'POST',body:{expectedAccountId:linkedinIdentity.id},user:b.user,headers:linkedinIdentity.headers});assert.equal(code.status,201);
+  const paired=await call('/api/apply/session',{method:'POST',body:{pairingCode:code.data.pairingCode}});assert.equal(paired.status,200);assert.equal('profileSuggestion' in paired.data,false);
+  const nativeSuggestion=await call('/api/apply/workspace',{token:paired.data.sessionToken});assert.deepEqual(nativeSuggestion.data.profileSuggestion,suggestion);
+  const otherSuggestionOwner=await account('suggestion-isolation');assert.deepEqual((await call('/api/apply/workspace',{token:otherSuggestionOwner.token})).data.profileSuggestion,null);
+  const versioned=await call('/api/apply/workspace',{token:paired.data.sessionToken,headers:{'X-Career-Read-Version':'2'}});assert.equal(versioned.status,200);assert.equal(versioned.data.read.nextCursor,null);
+  assert.deepEqual(JSON.parse(Buffer.from(versioned.data.payloadBase64,'base64').toString('utf8')).data.profileSuggestion,suggestion);
+  await db.prepare('UPDATE workspaces SET owner_email=? WHERE id=?').bind('changed@example.com',linkedinOpen.data.workspaceId).run();
+  assert.equal((await call('/api/apply/workspace',{token:paired.data.sessionToken})).data.profileSuggestion.verifiedEmail,null);
+  await db.prepare('UPDATE workspaces SET owner_email=? WHERE id=?').bind('linkedin-lifecycle@example.com',linkedinOpen.data.workspaceId).run();
+  checkpoint('Connected LinkedIn suggestions are owner scoped on browser and paired native reads, including v2; pairing carries no suggestion and mismatched email is withheld');
   const linkedinExport=await call('/api/account/export?expectedWorkspaceId='+linkedinOpen.data.workspaceId,{user:b.user,headers:linkedinIdentity.headers});assert.equal(linkedinExport.data.connections[0].provider,'linkedin');assert.equal(linkedinExport.data.browserSessions[0].method,'linkedin');assert(!JSON.stringify(linkedinExport.data).includes(linkedinIdentity.token));
+  assert.equal(linkedinExport.data.connections[0].givenName,'Synthetic');assert.equal(linkedinExport.data.connections[0].familyName,'Member');
   const linkedinDeleted=await call('/api/account',{method:'DELETE',body:{expectedWorkspaceId:linkedinOpen.data.workspaceId,expectedAccountId:linkedinIdentity.id,confirmation:'DELETE'},user:b.user,headers:linkedinIdentity.headers});assert.equal(linkedinDeleted.status,200);
   assert.equal((await call('/api/account',{user:b.user,headers:linkedinIdentity.headers})).status,401);assert.deepEqual(await privateState(b),otherBefore);
   checkpoint('LinkedIn session identity owns its verified email, workspace, export and deletion without exposing another browser account');
+
+  const emailFree=await browserIdentity('email-free','linkedin',null),emailFreeBefore=await call('/api/phone/workspace',{user:b.user,headers:emailFree.headers});
+  assert.equal(emailFreeBefore.status,200);assert.equal(emailFreeBefore.data.accountEmail,'');assert.equal(emailFreeBefore.data.profile.email,'');assert.equal(emailFreeBefore.data.profileSuggestion?.verifiedEmail,null);
+  assert.equal((await call('/api/account',{user:b.user,headers:emailFree.headers})).data.email,'');
+  const openedEmailFree=await call('/api/phone/workspace',{method:'POST',body:{expectedAccountId:emailFree.id},user:b.user,headers:emailFree.headers});
+  assert.equal(openedEmailFree.status,200);assert.equal(openedEmailFree.data.confirmedEmail,'');assert.equal(openedEmailFree.data.emailUpdateRequired,false);
+  const emailFreeV2=await call('/api/phone/workspace',{user:b.user,headers:{...emailFree.headers,'X-Career-Read-Version':'2'}});assert.equal(emailFreeV2.status,200);assert.equal(emailFreeV2.data.read.nextCursor,null);
+  const emailFreeData=JSON.parse(Buffer.from(emailFreeV2.data.payloadBase64,'base64').toString('utf8')).data;assert.equal(emailFreeData.accountEmail,'');assert.equal(emailFreeData.confirmedEmail,'');assert.equal(emailFreeData.profileSuggestion.verifiedEmail,null);
+  const emailFreeRow=await db.prepare('SELECT owner_email,revision FROM workspaces WHERE id=?').bind(openedEmailFree.data.workspaceId).first();assert.deepEqual(emailFreeRow,{owner_email:'',revision:0});
+  const emailFreeCode=await call('/api/account/pairing',{method:'POST',body:{expectedAccountId:emailFree.id},user:b.user,headers:emailFree.headers});assert.equal(emailFreeCode.status,201);
+  const emailFreeSession=await call('/api/apply/session',{method:'POST',body:{pairingCode:emailFreeCode.data.pairingCode}});assert.equal(emailFreeSession.status,200);
+  assert.equal((await call('/api/apply/workspace',{token:emailFreeSession.data.sessionToken})).data.profile.email,'');
+  const emailFreeAccount={id:'email-free',token:emailFreeSession.data.sessionToken,workspaceId:openedEmailFree.data.workspaceId};await save(emailFreeAccount);
+  const emailFreeJob=await addJob(emailFreeAccount),emailFreePlan=await review(emailFreeAccount,[emailFreeJob]);assert.equal(emailFreePlan.items[0].state,'blocked');assert.match(emailFreePlan.items[0].reason,/verified by your signed-in account/);
+  await db.prepare('UPDATE workspaces SET owner_email=? WHERE id=?').bind('previously-verified@example.com',openedEmailFree.data.workspaceId).run();
+  const retained=await call('/api/phone/workspace',{method:'POST',body:{expectedAccountId:emailFree.id},user:b.user,headers:emailFree.headers});assert.equal(retained.data.accountEmail,'');assert.equal(retained.data.confirmedEmail,'previously-verified@example.com');assert.equal(retained.data.emailUpdateRequired,false);
+  assert.equal((await db.prepare('SELECT owner_email FROM workspaces WHERE id=?').bind(openedEmailFree.data.workspaceId).first()).owner_email,'previously-verified@example.com');
+  checkpoint('Email-free LinkedIn subject can open and pair a workspace without a fabricated email; Auto Apply stays blocked and a prior verified workspace email is not erased');
 
   for(const [label,path] of [['pair','/api/account/pairing'],['open','/api/phone/workspace']]){
     const pendingIdentity=await browserIdentity('linkedin-revoked-'+label,'linkedin');let revoked=false;

@@ -48,6 +48,11 @@ const iso = milliseconds => new Date(milliseconds).toISOString();
 const providerName = value => { if (!Object.hasOwn(OAUTH_PROVIDERS, value)) fail('invalid_provider','Choose Google or LinkedIn.',400); return value; };
 const safeReturn = (value, fallback) => RETURN_PATHS.has(value) ? value : fallback;
 const verifiedEmail = claims => claims.email_verified === true && typeof claims.email === 'string' && claims.email.length <= 254 && /^[^\s@<>]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,63}$/.test(claims.email) ? claims.email.toLowerCase() : null;
+const signedName = value => {
+  if (typeof value !== 'string' || value.length > 150 || /[\x00-\x1f\x7f-\x9f]|\p{Cf}|[\uD800-\uDFFF]/u.test(value)) return null;
+  const name = value.normalize('NFC').trim();
+  return name && name.length <= 150 ? name : null;
+};
 const providerSession = identity => identity?.method === 'google' || identity?.method === 'linkedin';
 function configured(env, provider) {
   const prefix = OAUTH_PROVIDERS[provider].prefix, clientId = env[`${prefix}_CLIENT_ID`], clientSecret = env[`${prefix}_CLIENT_SECRET`];
@@ -144,23 +149,29 @@ export function createOAuthHandler({fetchImpl = fetch, clock = Date.now, diagnos
     let displayName = typeof payload.name === 'string' && payload.name.length <= 500 && !/[\x00-\x1f\x7f]/.test(payload.name) ? payload.name.trim() : '';
     try { encodeURIComponent(displayName); } catch { displayName = ''; }
     // Basic LinkedIn linking does not request or collect email. Direct login
-    // requires a fresh verified address before any account/session is written.
-    return {subject:payload.sub,email:provider === 'google' || transaction.intent === 'login' ? verifiedEmail(payload) : null,displayName};
+    // uses the signed subject even when a verified email is unavailable.
+    return {subject:payload.sub,email:provider === 'google' || transaction.intent === 'login' ? verifiedEmail(payload) : null,displayName,
+      givenName:provider === 'linkedin' ? signedName(payload.given_name) : null,
+      familyName:provider === 'linkedin' ? signedName(payload.family_name) : null};
   }
-  async function linkedInLoginEmail(claims, token, diagnostic) {
+  async function linkedInOptionalEmail(claims, token, diagnostic) {
     diagnostic?.at('userinfo_validation');
-    if (claims.email) { try { encodeURIComponent(claims.email); return claims; } catch { /* Require a usable verified email below. */ } }
-    // The official OIDC contract makes email claims optional. One bounded
-    // userinfo request can supply them; its subject must match the signed token.
-    // This access token exists only for this request and is never persisted.
-    if (typeof token.access_token !== 'string' || !token.access_token || token.access_token.length > 8192 || /[\x00-\x20\x7f]/.test(token.access_token)) fail('provider_email_required','LinkedIn did not provide a verified email address. Use ChatGPT or Google to sign in, then connect your LinkedIn profile from Account.',409);
+    if (claims.email) return claims;
+    // A verified signed subject is sufficient to sign in. A single bounded
+    // UserInfo request may add a verified email, but its absence or temporary
+    // failure never invents one or blocks this member's account. The access
+    // token exists only for this request and is never persisted.
+    if (typeof token.access_token !== 'string' || !token.access_token || token.access_token.length > 8192 || /[\x00-\x20\x7f]/.test(token.access_token)) return claims;
     diagnostic?.at('userinfo_exchange');
-    const info = await providerJSON(OAUTH_PROVIDERS.linkedin.userinfo,{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+token.access_token}},MAX_USERINFO_BYTES,diagnostic);
+    let info;
+    try { info = await providerJSON(OAUTH_PROVIDERS.linkedin.userinfo,{method:'GET',headers:{Accept:'application/json',Authorization:'Bearer '+token.access_token}},MAX_USERINFO_BYTES,diagnostic); }
+    catch { return claims; }
     diagnostic?.at('userinfo_validation');
-    if (info.sub !== claims.subject) fail('provider_identity_invalid','The provider identity could not be verified. Start again.',401);
+    // Never bind another subject's UserInfo to this signed identity. The
+    // optional lookup may be inconsistent; the verified ID token still owns
+    // the sign-in and this response supplies no email.
+    if (info.sub !== claims.subject) return claims;
     const email = verifiedEmail(info);
-    if (!email) fail('provider_email_required','LinkedIn did not provide a verified email address. Use ChatGPT or Google to sign in, then connect your LinkedIn profile from Account.',409);
-    try { encodeURIComponent(email); } catch { fail('provider_email_required','LinkedIn did not provide a usable verified email address. Use another sign-in method.',409); }
     return {...claims,email};
   }
 
@@ -372,7 +383,7 @@ export function createOAuthHandler({fetchImpl = fetch, clock = Date.now, diagnos
         diagnostic.at('token_exchange');
         const token = await providerJSON(OAUTH_PROVIDERS[provider].token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:form.toString()},MAX_TOKEN_BYTES,diagnostic);
         let claims = await verifiedClaims(provider,token.id_token,config,transaction,diagnostic);
-        if (provider === 'linkedin' && transaction.intent === 'login') claims = await linkedInLoginEmail(claims,token,diagnostic);
+        if (provider === 'linkedin' && transaction.intent === 'login') claims = await linkedInOptionalEmail(claims,token,diagnostic);
         // Recheck a local session after provider I/O; sign-out/deletion in another
         // request must not leave authority alive for this delayed callback.
         diagnostic.at('account_recheck');
@@ -403,9 +414,9 @@ export function createOAuthHandler({fetchImpl = fetch, clock = Date.now, diagnos
         const args = [claimedState,claim,now,ownerId,generation,subjectHash,transaction.created_at,now,ownerId,lifecycle.key,lifecycle.generation,transaction.created_at,linkingSession,linkingSession,ownerId,now];
         const statements = [];
         if (!existing && transaction.intent === 'login') statements.push(stmt(`INSERT OR IGNORE INTO auth_accounts(owner_id,origin_method,generation,created_at) SELECT ?,?,?,? WHERE ${eligible} AND (SELECT COUNT(*) FROM auth_accounts)<? AND NOT EXISTS(SELECT 1 FROM auth_identities WHERE provider=? AND subject=?)`,ownerId,provider,generation,now,...args,AUTH_LIMITS.maxAccounts,provider,claims.subject));
-        statements.push(stmt(`INSERT INTO auth_identities(provider,subject,subject_hash,owner_id,connection_id,email,display_name,connected_at,updated_at)
-          SELECT ?,?,?,?,?,?,?,?,? WHERE ${eligible} AND EXISTS(SELECT 1 FROM auth_accounts WHERE owner_id=? AND generation=?)
-          ON CONFLICT(provider,subject) DO UPDATE SET email=COALESCE(excluded.email,auth_identities.email),display_name=excluded.display_name,updated_at=excluded.updated_at,connection_id=CASE WHEN auth_identities.connection_id='' THEN excluded.connection_id ELSE auth_identities.connection_id END WHERE auth_identities.owner_id=excluded.owner_id`,provider,claims.subject,subjectHash,ownerId,opaqueToken(),claims.email,claims.displayName,iso(now),iso(now),...args,ownerId,generation));
+        statements.push(stmt(`INSERT INTO auth_identities(provider,subject,subject_hash,owner_id,connection_id,email,display_name,given_name,family_name,connected_at,updated_at)
+          SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE ${eligible} AND EXISTS(SELECT 1 FROM auth_accounts WHERE owner_id=? AND generation=?)
+          ON CONFLICT(provider,subject) DO UPDATE SET email=COALESCE(excluded.email,auth_identities.email),display_name=excluded.display_name,given_name=excluded.given_name,family_name=excluded.family_name,updated_at=excluded.updated_at,connection_id=CASE WHEN auth_identities.connection_id='' THEN excluded.connection_id ELSE auth_identities.connection_id END WHERE auth_identities.owner_id=excluded.owner_id`,provider,claims.subject,subjectHash,ownerId,opaqueToken(),claims.email,claims.displayName,claims.givenName,claims.familyName,iso(now),iso(now),...args,ownerId,generation));
         const identityIndex = statements.length - 1;
         if (session) statements.push(stmt(`INSERT INTO browser_sessions(token_hash,id,owner_id,account_generation,provider,subject,created_at,expires_at)
           SELECT ?,?,?,?,?,?,?,? WHERE ${eligible} AND EXISTS(SELECT 1 FROM auth_accounts WHERE owner_id=? AND generation=?)

@@ -36,6 +36,13 @@
       "when": 1794900670453,
       "tag": "0004_provider_connection_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796219153276,
+      "tag": "0005_naive_midnight",
+      "breakpoints": true
     }
   ]
 }
