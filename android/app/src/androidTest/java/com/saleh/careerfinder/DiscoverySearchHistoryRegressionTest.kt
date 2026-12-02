@@ -409,6 +409,77 @@ class DiscoverySearchHistoryRegressionTest {
         assertTrue(current.state.value.newResult!!.newIds.isEmpty())
         assertEquals(calls + 1, service.requests.size)
     }
+    @Test fun laterPartialPageMarksOnlyItsBoardWithoutReplacingTheFirstPosting() {
+        val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
+        val filters = fixture.filters.copy(sources = listOf(fixture.BOARD, fixture.OTHER))
+        val first = fixture.combine(fixture.page("A", matched = 3, cursor = "page-2"),
+            fixture.page("B", board = fixture.OTHER, matched = 3)).let { page ->
+            page.copy(jobs = page.jobs.map { it.copy(sourceName = "Same employer", title = "Original ${it.title}") },
+                totalMatches = 3)
+        }
+        suspendMain { current.attachPrivateSession(store, "retained-rows") }
+        main { current.editFilters { filters } }; service.result = first; search(current)
+        val originalA = current.state.value.jobs.first()
+        val originalB = current.state.value.jobs.last()
+        assertFalse(originalA.stale); assertFalse(originalB.stale)
+        val second = fixture.combine(
+            fixture.page(board = fixture.BOARD, sourceStatus = "unavailable", sourceError = "Synthetic timeout"),
+            fixture.page("C", board = fixture.OTHER, matched = 3)).copy(totalMatches = 3)
+        service.result = second; search(current, more = true)
+        val jobs = current.state.value.jobs
+        assertEquals(listOf(fixture.id("A"), fixture.id("B", fixture.OTHER), fixture.id("C", fixture.OTHER)), jobs.map { it.id })
+        assertEquals(originalA.copy(stale = true), jobs[0])
+        assertEquals(originalB, jobs[1])
+        assertFalse(jobs[2].stale)
+        assertEquals("partial", current.state.value.status)
+        assertEquals(jobs, DiscoverySnapshotCodec.decode(current.exportSnapshot()).page!!.jobs)
+        suspendMain { current.stopPrivateSession(flush = true); current.attachPrivateSession(store, "retained-rows") }
+        assertEquals(jobs, current.state.value.jobs)
+    }
+    @Test fun repeatedStaleRowCannotReplaceOriginalOrContaminateAnUnrelatedBoard() {
+        val service = DiscoveryHistoryService(); val current = controller(service)
+        val filters = fixture.filters.copy(sources = listOf(fixture.BOARD, fixture.OTHER))
+        val first = fixture.combine(fixture.page("A", matched = 2, cursor = "page-2"),
+            fixture.page("B", board = fixture.OTHER, matched = 2)).copy(totalMatches = 2)
+        main { current.editFilters { filters } }; service.result = first; search(current)
+        val original = current.state.value.jobs
+        val repeated = fixture.combine(fixture.page("A", stale = true),
+            fixture.page(board = fixture.OTHER)).copy(totalMatches = 2)
+        service.result = repeated; search(current, more = true)
+        assertEquals(original[0].copy(stale = true), current.state.value.jobs[0])
+        assertEquals(original[1], current.state.value.jobs[1])
+        // A later unrelated failed query cannot reclassify prior rows.
+        main { current.editFilters { it.copy(query = "other care") } }
+        service.result = fixture.page(board = fixture.OTHER, sourceStatus = "unavailable", sourceError = "Synthetic timeout")
+        search(current)
+        assertEquals(original[0].copy(stale = true), current.state.value.jobs[0])
+        assertEquals(original[1], current.state.value.jobs[1])
+        assertTrue(current.state.value.error!!.contains("earlier results", ignoreCase = true))
+    }
+    @Test fun alreadyStaleFirstPageCannotBecomeFreshDuringContinuation() {
+        val service = DiscoveryHistoryService(fixture.page("A", matched = 2, cursor = "page-2", stale = true))
+        val current = controller(service)
+        main { current.editFilters { fixture.filters } }; search(current)
+        val original = current.state.value.jobs.single()
+        assertTrue(original.stale)
+        service.result = fixture.page("B", matched = 2)
+        search(current, more = true)
+        assertEquals(original, current.state.value.jobs[0])
+        assertFalse(current.state.value.jobs[1].stale)
+    }
+    @Test fun whollyUnavailableContinuationKeepsRowsAndShowsTheGlobalWarning() {
+        val service = DiscoveryHistoryService(fixture.page("A", matched = 2, cursor = "page-2"))
+        val current = controller(service)
+        main { current.editFilters { fixture.filters } }; search(current)
+        val original = current.state.value.jobs.single()
+        service.result = fixture.page(sourceStatus = "unavailable", sourceError = "Synthetic timeout")
+        search(current, more = true)
+        assertEquals(listOf(original), current.state.value.jobs)
+        assertEquals("unavailable", current.state.value.status)
+        assertTrue(current.state.value.error!!.contains("earlier results", ignoreCase = true))
+        assertTrue(current.state.value.cursorInvalid)
+        assertNull(current.state.value.nextCursor)
+    }
     @Test fun aNewFilterDraftDoesNotRebindTheDisplayedComparisonOrTriggerARequest() {
         val store = DiscoveryHistoryMemoryStore(); val service = DiscoveryHistoryService(); val current = controller(service)
         suspendMain { current.attachPrivateSession(store, "search-A") }; main { current.editFilters { fixture.filters } }
