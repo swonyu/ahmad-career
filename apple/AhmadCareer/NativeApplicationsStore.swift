@@ -1166,7 +1166,7 @@ final class NativeApplicationsStore: ObservableObject {
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
         guard let valid = MobileApplicationPolicy.newJobURL(url), let operation = beginOperation() else {
-            message = "Use a complete public HTTPS job link."; return false
+            message = MobileApplicationPolicy.invalidJobLinkMessage; return false
         }
         defer { finishOperation(operation) }
         let generation = sessionGeneration

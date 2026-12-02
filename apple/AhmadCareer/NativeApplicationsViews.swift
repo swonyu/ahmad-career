@@ -1187,14 +1187,28 @@ struct NativeOpportunityEditor: View {
         _original = State(initialValue: startingDraft)
     }
     private var changed: Bool { draft != original }
+    private var invalidLink: Bool { issue == MobileApplicationPolicy.invalidJobLinkMessage }
+
+    private func correction(_ message: String) -> some View {
+        Text(l10n.message(message))
+            .foregroundStyle(NativeDesign.danger)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("opportunity.error")
+    }
+
     var body: some View {
         NavigationStack {
             NativeForm {
                 Section {
-                    TextField("https://…", text: $draft.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityLabel(l10n("Public HTTPS job link")).accessibilityIdentifier("opportunity.url")
-                        .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
-                } header: { Text(l10n("Job link")) } footer: {
+                    NativeLabeledInput(l10n("Public HTTPS job link"), fieldID: "opportunity.url") {
+                        TextField("https://…", text: $draft.url)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
+                            .accessibilityIdentifier("opportunity.url")
+                            .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
+                    }
+                    if invalidLink, let issue { correction(issue) }
+                } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
                 }
                 Section(l10n("Opportunity details")) {
@@ -1219,7 +1233,7 @@ struct NativeOpportunityEditor: View {
                         }
                     }
                 }
-                if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).accessibilityIdentifier("opportunity.error") } }
+                if !invalidLink, let issue { Section { correction(issue) } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1239,7 +1253,10 @@ struct NativeOpportunityEditor: View {
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
                                 closingIntentionally = true; dismiss()
                             }
-                            else { issue = model.message }
+                            else {
+                                issue = model.message
+                                if invalidLink { focusedField = "url" }
+                            }
                         } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("opportunity.save")
                     }
@@ -1269,6 +1286,9 @@ struct NativeOpportunityEditor: View {
             }
             .onDisappear {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
+            }
+            .onChange(of: draft.url) { _ in
+                if invalidLink { issue = nil }
             }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
