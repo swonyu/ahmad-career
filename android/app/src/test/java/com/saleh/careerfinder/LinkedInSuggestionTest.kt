@@ -191,6 +191,19 @@ class LinkedInSuggestionTest {
         assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA, stateA.privateScope))
     }
 
+    @Test fun aDisconnectedPhoneCannotApplyALeftoverSuggestion() {
+        val leftover = CareerUiState(connection = null, profile = ProfileDraft(firstName = "Offline", email = "offline@example.com"),
+            profileDirty = true, linkedInSuggestion = suggestion, linkedInSuggestionWorkspaceId = workspace)
+        assertNull(leftover.offeredLinkedInSuggestion())
+        assertNull(LinkedInProfileSuggestion.consent(null, workspace, workspace, suggestion, suggestion, setOf(LinkedInProfileSuggestion.Field.GivenName)))
+        val encoded = WorkspaceStorage.encode(leftover)
+        assertEquals("Offline", encoded.getJSONObject("profile").getString("firstName"))
+        assertEquals("offline@example.com", encoded.getJSONObject("profile").getString("email"))
+        assertTrue(encoded.getBoolean("profileDirty"))
+        assertFalse(encoded.toString().contains("verified@example.com"))
+        assertFalse(encoded.toString().contains("profileSuggestion"))
+    }
+
     @Test fun englishAndArabicCatalogsCarryTheReviewedImportCopy() {
         val english = androidStrings("values/career_copy.xml")
         val arabic = androidStrings("values-ar/career_copy.xml")
