@@ -1511,6 +1511,8 @@ final class CareerFinderUITests: XCTestCase {
             let entry = app.buttons["discovery.currentSearchApply"]
             reveal(entry, in: app)
             XCTAssertTrue(entry.exists && entry.isHittable)
+            XCTAssertTrue(entry.label.contains(language == "(ar)" ? "مراجعة النتائج الحالية" : "Review current results"),
+                          "An inactive provider must offer a truthful results review")
             entry.tap()
             let count = app.staticTexts["discovery.currentSearchApply.manual"]
             reveal(count, in: app)
@@ -1530,6 +1532,84 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testCurrentSearchReviewKeepsNativeTabsInDarkEnglishAndArabic() {
+        for (language, searchTab, settingsTab, savedTab, heading, screenshot) in [
+            ("(en)", "Search", "Settings", "Saved", "Review this search", "current-search-review-dark-en"),
+            ("(ar)", "البحث", "الإعدادات", "المحفوظات", "مراجعة نتائج هذا البحث", "current-search-review-dark-ar")
+        ] {
+            let app = launch(languages: language, currentSearchApply: "full")
+            tab(settingsTab, in: app)
+            let dark = app.buttons["settings.appearance.dark"]
+            reveal(dark, in: app)
+            dark.tap()
+            XCTAssertTrue(dark.isSelected)
+            tab(searchTab, in: app)
+            app.buttons["discovery.search"].tap()
+            let entry = app.buttons["discovery.currentSearchApply"]
+            reveal(entry, in: app)
+            entry.tap()
+            XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 15))
+            let total = app.staticTexts["discovery.currentSearchApply.results"]
+            XCTAssertTrue(total.exists && total.label.contains("25"),
+                          "The frozen search must account for every page in either language")
+            let search = app.tabBars.buttons[searchTab]
+            XCTAssertTrue(search.exists && search.isSelected && search.isHittable,
+                          "The actual Search tab must remain usable under the review destination")
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            XCTAssertFalse(prepare.isEnabled, "No search review may prepare before explicit consent")
+            app.swipeDown(velocity: .fast)
+            capture(screenshot, app: app)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            XCTAssertTrue(consent.isHittable)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: language == "(ar)" ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(consent.value as? String, "1")
+            reveal(prepare, in: app)
+            XCTAssertTrue(prepare.isEnabled, "The primary action needs explicit set consent")
+            let tabBar = app.tabBars.firstMatch
+            for _ in 0..<6 where prepare.frame.maxY > tabBar.frame.minY - 8 {
+                app.swipeUp(velocity: .slow)
+            }
+            XCTAssertTrue(prepare.isHittable)
+            XCTAssertLessThanOrEqual(prepare.frame.maxY, tabBar.frame.minY - 8,
+                                     "The complete action must clear the floating tab bar")
+            capture(language == "(ar)" ? "current-search-review-action-dark-ar" : "current-search-review-action-dark-en", app: app)
+            tab(savedTab, in: app)
+            tab(searchTab, in: app)
+            XCTAssertTrue(app.staticTexts[heading].exists,
+                          "Returning to Search must retain the same frozen review destination")
+            XCTAssertFalse(app.buttons["application.review.submit"].exists,
+                           "Switching tabs cannot open or approve an application batch")
+            app.buttons[language == "(ar)" ? "تم" : "Done"].tap()
+            XCTAssertTrue(app.buttons["discovery.search"].exists,
+                          "Done must return to the original Search screen and its tab bar")
+            XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testCurrentSearchReviewUsesOneMetricColumnAtLargestTextInSystemAppearance() {
+        let app = launch(largeText: true, currentSearchApply: "full")
+        tab("Search", in: app)
+        let search = app.buttons["discovery.search"]
+        reveal(search, in: app)
+        search.tap()
+        let entry = app.buttons["discovery.currentSearchApply"]
+        reveal(entry, in: app)
+        entry.tap()
+        let results = app.staticTexts["discovery.currentSearchApply.results"]
+        let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+        XCTAssertTrue(results.waitForExistence(timeout: 15) && supported.exists)
+        XCTAssertLessThan(abs(results.frame.midX - supported.frame.midX), 24,
+                          "Accessibility text sizes should show metric cards in one column")
+        XCTAssertGreaterThan(supported.frame.minY, results.frame.minY)
+        XCTAssertTrue(app.tabBars.buttons["Search"].exists)
+        capture("current-search-review-system-largest-synthetic", app: app)
+    }
+
+    @MainActor
     private func openSyntheticCurrentSearchApply(_ mode: String) -> XCUIApplication {
         let app = launch(currentSearchApply: mode)
         tab("Search", in: app)
@@ -1538,6 +1618,7 @@ final class CareerFinderUITests: XCTestCase {
         let entry = app.buttons["discovery.currentSearchApply"]
         reveal(entry, in: app)
         XCTAssertTrue(entry.waitForExistence(timeout: 10) && entry.isHittable)
+        XCTAssertTrue(entry.label.contains("Auto Apply to current results"))
         entry.tap()
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
@@ -1622,7 +1703,11 @@ final class CareerFinderUITests: XCTestCase {
             let prepare = app.buttons["discovery.currentSearchApply.prepare"]
             reveal(prepare, in: app); XCTAssertTrue(prepare.isEnabled); prepare.tap()
             let issue = app.staticTexts["discovery.currentSearchApply.issue"]
-            XCTAssertTrue(issue.waitForExistence(timeout: 20), "A changed scope or profile must halt before review")
+            let appeared = issue.waitForExistence(timeout: 20)
+            if !appeared {
+                captureObservation("current-search-stale-missing-issue", app: app, details: "Mode: \(mode)")
+            }
+            XCTAssertTrue(appeared, "A changed scope or profile must halt before review")
             XCTAssertFalse(app.buttons["application.review.submit"].exists,
                            "No stale profile or workspace may produce an approval action")
             app.terminate()

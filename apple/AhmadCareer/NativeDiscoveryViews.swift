@@ -214,7 +214,8 @@ struct NativeDiscoveryScreen: View {
                         focusedField = nil
                         showingCurrentSearchApply = true
                     } label: {
-                        Label(l10n("Auto Apply to current results"), systemImage: "paperplane")
+                        Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
+                              systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .disabled(discovery.isSearching)
@@ -319,7 +320,7 @@ struct NativeDiscoveryScreen: View {
         .navigationTitle(l10n("Search jobs")).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
         .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
-        .sheet(isPresented: $showingCurrentSearchApply) {
+        .navigationDestination(isPresented: $showingCurrentSearchApply) {
             NativeCurrentSearchApply(discovery: discovery, applications: applications)
         }
         .toolbar {
@@ -611,6 +612,8 @@ private struct NativeCurrentSearchApply: View {
     @ObservedObject var discovery: CareerDiscoveryStore
     @ObservedObject var applications: NativeApplicationsStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var snapshot: CurrentSearchApplicationSnapshot?
     @State private var collectionTask: Task<Void, Never>?
     @State private var collecting = false
@@ -631,6 +634,49 @@ private struct NativeCurrentSearchApply: View {
     @State private var activeBatch: [DiscoveryJob] = []
     @State private var readyInBatch = 0
     @State private var reviewSheet = false
+
+    private var reviewCanvas: Color {
+        colorScheme == .dark ? Color(red: 6 / 255, green: 13 / 255, blue: 31 / 255) : NativeDesign.canvas
+    }
+    private var reviewSurface: Color {
+        colorScheme == .dark ? Color(red: 21 / 255, green: 29 / 255, blue: 50 / 255) : NativeDesign.surface
+    }
+    private var reviewLine: Color {
+        colorScheme == .dark ? Color(red: 58 / 255, green: 69 / 255, blue: 99 / 255) : NativeDesign.border
+    }
+    private var reviewAccent: Color {
+        colorScheme == .dark ? Color(red: 169 / 255, green: 142 / 255, blue: 245 / 255) : NativeDesign.accent
+    }
+    private var reviewMuted: Color { colorScheme == .dark ? NativeDesign.muted : .secondary }
+    private var metricColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+    }
+
+    private func metric(_ count: Int, title: String, spoken: String, icon: String, identifier: String) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(.title2, design: .rounded))
+                .frame(width: 34)
+                .foregroundStyle(reviewAccent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(count))
+                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .foregroundStyle(NativeDesign.text)
+                    .accessibilityLabel(spoken)
+                    .accessibilityIdentifier(identifier)
+                Text(l10n(title))
+                    .font(.subheadline)
+                    .foregroundStyle(reviewMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+        .padding(14)
+        .background(reviewSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(reviewLine, lineWidth: 1))
+    }
 
     private func identity(_ job: DiscoveryJob) -> String { MobileApplicationPolicy.jobIdentity(job.url) }
     private func unique(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
@@ -719,8 +765,7 @@ private struct NativeCurrentSearchApply: View {
     }
 
     var body: some View {
-        NavigationStack {
-            NativeList {
+        NativeList {
                 if collecting {
                     Section {
                         ProgressView(l10n("Collecting every page of this search…"))
@@ -733,7 +778,7 @@ private struct NativeCurrentSearchApply: View {
                             .accessibilityIdentifier("discovery.currentSearchApply.retryCollect")
                     }
                 }
-                if let issue {
+                if let issue, snapshot == nil {
                     Section {
                         Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
                             .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
@@ -742,32 +787,91 @@ private struct NativeCurrentSearchApply: View {
                 }
                 if let snapshot {
                     Section {
-                        Text(l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]))
-                            .font(.headline).accessibilityAddTraits(.isHeader)
-                        Text(nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) }))
-                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                        Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."))
-                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Text(l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]))
-                            .accessibilityIdentifier("discovery.currentSearchApply.supported")
-                        Text(l10n.format("{0} need the employer website", [String(uniqueJobs.count - effectiveSupportedCount)]))
-                            .accessibilityIdentifier("discovery.currentSearchApply.manual")
-                        Text(l10n.format("{0} already applied or attempted", [String(priorCount)]))
-                            .accessibilityIdentifier("discovery.currentSearchApply.prior")
-                        if duplicateCount > 0 {
-                            Text(l10n.format("Duplicate postings in this search · {0}", [String(duplicateCount)]))
+                        VStack(alignment: .leading, spacing: 16) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.system(size: 38, weight: .light))
+                                .foregroundStyle(reviewAccent)
+                                .accessibilityHidden(true)
+                            Text(l10n("Review this search"))
+                                .font(.largeTitle.weight(.bold))
+                                .foregroundStyle(NativeDesign.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(reviewMuted)
+                            Text(nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) }))
+                                .font(.subheadline)
+                                .foregroundStyle(reviewMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            LazyVGrid(columns: metricColumns, spacing: 12) {
+                                metric(snapshot.totalMatches, title: "Results",
+                                       spoken: l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
+                                       icon: "magnifyingglass", identifier: "discovery.currentSearchApply.results")
+                                metric(effectiveSupportedCount, title: "Verified support",
+                                       spoken: l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]),
+                                       icon: "checkmark.circle", identifier: "discovery.currentSearchApply.supported")
+                                metric(uniqueJobs.count - effectiveSupportedCount, title: "Employer links",
+                                       spoken: l10n.format("{0} need the employer website", [String(uniqueJobs.count - effectiveSupportedCount)]),
+                                       icon: "person.crop.circle", identifier: "discovery.currentSearchApply.manual")
+                                metric(priorCount, title: "Prior attempts",
+                                       spoken: l10n.format("{0} already applied or attempted", [String(priorCount)]),
+                                       icon: "clock.arrow.circlepath", identifier: "discovery.currentSearchApply.prior")
+                            }
+                            if applications.hasFreshWorkspace && !applications.profileNeedsSync {
+                                HStack(spacing: 14) {
+                                    Image(systemName: "doc.richtext")
+                                        .font(.title2)
+                                        .foregroundStyle(reviewAccent)
+                                        .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(applications.profile.resumeName.isEmpty
+                                             ? l10n("CV not recorded") : applications.profile.resumeName)
+                                            .font(.headline)
+                                            .foregroundStyle(NativeDesign.text)
+                                            .lineLimit(2)
+                                        Text(l10n(applications.profile.resumeName.isEmpty ? "Your CV" : "Reviewed CV"))
+                                            .font(.footnote)
+                                            .foregroundStyle(reviewMuted)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                                .padding(16)
+                                .background(reviewSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(reviewLine, lineWidth: 1))
+                                .accessibilityElement(children: .combine)
+                            }
+                            Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."))
+                                .font(.footnote)
+                                .foregroundStyle(reviewMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if duplicateCount > 0 {
+                                Text(l10n.format("Duplicate postings in this search · {0}", [String(duplicateCount)]))
+                                    .font(.footnote)
+                                    .foregroundStyle(reviewMuted)
+                            }
                         }
+                        .padding(.vertical, 10)
+                        .listRowBackground(reviewCanvas)
                     }
                     if !applications.submissionAvailable || !applications.hasFreshWorkspace {
                         Section {
                             Label(l10n("No verified Auto Apply connection is active. Use the employer links below."), systemImage: "info.circle")
                                 .fixedSize(horizontal: false, vertical: true)
+                            if let issue {
+                                Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
+                                    .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.issue")
+                            }
                         }
                     } else {
                         Section {
                             if frozenTargets.isEmpty && !stopped {
                                 Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."), isOn: $consent)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .tint(reviewAccent)
                                     .accessibilityIdentifier("discovery.currentSearchApply.consent")
                             }
                             if !frozenTargets.isEmpty {
@@ -805,6 +909,7 @@ private struct NativeCurrentSearchApply: View {
                             if !frozenTargets.isEmpty && !frozenContextCurrent {
                                 Text(l10n("Your profile, CV, connection or search changed. Start this review again."))
                                     .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.issue")
                             } else if unresolvedSubmission {
                                 Text(l10n("Wait for current application receipts before preparing another batch."))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -816,15 +921,32 @@ private struct NativeCurrentSearchApply: View {
                             }
                             if !activeBatch.isEmpty && applications.plan != nil {
                                 Button(l10n("Review this batch")) { reviewSheet = true }
-                                    .disabled(applications.busy).accessibilityIdentifier("discovery.currentSearchApply.review")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 52)
+                                    .foregroundStyle(NativeDesign.actionText)
+                                    .background(reviewAccent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .buttonStyle(.plain)
+                                    .disabled(applications.busy)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.review")
                             } else if !stopped && (frozenTargets.isEmpty ? !candidates.isEmpty : !pending.isEmpty) {
                                 Button {
                                     Task { await prepareNext() }
                                 } label: {
-                                    if preparing { ProgressView() }
-                                    Label(l10n("Prepare next batch · up to 20"), systemImage: "doc.text.magnifyingglass")
-                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    HStack(spacing: 10) {
+                                        if preparing { ProgressView().tint(NativeDesign.actionText) }
+                                        else { Image(systemName: "doc.text.magnifyingglass") }
+                                        Text(l10n("Prepare next batch · up to 20"))
+                                            .font(.headline)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "arrow.forward")
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                    .foregroundStyle(NativeDesign.actionText)
+                                    .padding(.horizontal, 14)
+                                    .background(reviewAccent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 }
+                                .buttonStyle(.plain)
                                 .disabled(preparing || !applications.submissionAvailable || !applications.hasFreshWorkspace
                                     || !consent || stopped || !capacityReady || (!frozenTargets.isEmpty && !canPrepare)
                                     || (frozenTargets.isEmpty && (applications.busy || applications.plan != nil
@@ -833,6 +955,11 @@ private struct NativeCurrentSearchApply: View {
                                         || applications.reconciliationRequired || applications.recoveryIntegrityFailed
                                         || discovery.query != snapshot.query || discovery.currentScope != snapshot.scope)))
                                 .accessibilityIdentifier("discovery.currentSearchApply.prepare")
+                            }
+                            if let issue, frozenContextCurrent {
+                                Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
+                                    .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.issue")
                             }
                             if !frozenTargets.isEmpty && !stopped {
                                 Button(l10n("Stop this run"), role: .destructive) { Task { await stopRun() } }
@@ -862,7 +989,7 @@ private struct NativeCurrentSearchApply: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle(l10n("Auto Apply to current results"))
+            .navigationTitle(l10n("Review this search"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button(l10n("Done")) { dismiss() }.disabled(preparing || applications.busy)
@@ -890,7 +1017,6 @@ private struct NativeCurrentSearchApply: View {
             }
             .onAppear { beginCollection() }
             .onDisappear { collectionTask?.cancel() }
-        }
     }
 
     @MainActor private func beginCollection() {

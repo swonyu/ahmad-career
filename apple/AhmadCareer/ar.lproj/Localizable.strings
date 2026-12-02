@@ -538,6 +538,7 @@
 "Employer checked" = "تاريخ التحقق من جهة العمل";
 "Employer coverage and freshness" = "نطاق جهات العمل وحداثة النتائج";
 "Employer job link" = "رابط الوظيفة لدى جهة العمل";
+"Employer links" = "روابط جهات التوظيف";
 "Employer request failed (HTTP {0})." = "تعذر الطلب إلى جهة العمل (HTTP {0}).";
 "Employer requirements version" = "نسخة متطلبات جهة العمل";
 "Employer search is unavailable. Previous results are preserved.\n" = "البحث لدى جهات العمل غير متاح. النتائج السابقة محفوظة.\n";
@@ -1022,6 +1023,7 @@
 "Previous results" = "النتائج السابقة";
 "Previous results — search again to check availability." = "نتائج سابقة — ابحث مجددًا للتحقق من التوفر.";
 "Previous search — update the search to use your current fields." = "بحث سابق — حدّث البحث لاستخدام الحقول الحالية.";
+"Prior attempts" = "طلبات أو محاولات سابقة";
 "Privacy & support" = "الخصوصية والدعم";
 "Privacy and data use" = "الخصوصية واستخدام البيانات";
 "Privacy and support" = "الخصوصية والدعم";
@@ -1158,6 +1160,7 @@
 "Repair replaces original invalid text units with the replacement character. Review each field before saving. Choose a new PDF or remove it if its filename is affected." = "يستبدل الإصلاح رموز النص الأصلية غير الصالحة برمز الاستبدال. راجع كل حقل قبل الحفظ. اختر ملف PDF جديدًا أو أزل الملف إذا تأثر اسمه.";
 "Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected." = "يستبدل الإصلاح الأحرف غير المقروءة بالرمز � في هذه المسودة. راجع كل حقل قبل الحفظ. اختر ملف PDF جديدًا أو أزل الملف الحالي إذا تأثر اسمه.";
 "Repeated historical text evidence." = "سجل النص الأصلي مكرر.";
+"Replace PDF CV" = "استبدال السيرة الذاتية بصيغة PDF";
 "Replace PDF résumé" = "استبدال السيرة الذاتية بصيغة PDF";
 "Replace draft and merge records" = "استبدال المسودة ودمج السجلات";
 "Replace phone draft with service version" = "استبدال مسودة الهاتف بنسخة الخدمة";
@@ -1173,6 +1176,7 @@
 "Resolve the saved profile comparison before importing another draft." = "عالج مقارنة الملف الشخصي المحفوظ قبل استيراد مسودة أخرى.";
 "Restore additions" = "استعادة الإضافات";
 "Restore this workspace's pending-operation journal before making a change." = "استعد سجل العمليات المعلقة لمساحة العمل قبل إجراء تغيير.";
+"Results" = "النتائج";
 "Resume record edit" = "استئناف تعديل السجل";
 "Retention and removal" = "الاحتفاظ بالبيانات وإزالتها";
 "Retry Stop" = "إعادة محاولة الإيقاف";
@@ -1194,6 +1198,7 @@
 "Review applications" = "مراجعة الطلبات";
 "Review applications: {0}" = "مراجعة الطلبات: {0}";
 "Review copying my unpaired draft here" = "مراجعة نسخ مسودتي غير المرتبطة إلى هنا";
+"Review current results" = "مراجعة النتائج الحالية";
 "Review each application yourself" = "راجع كل طلب توظيف بنفسك";
 "Review earlier records and backups" = "مراجعة السجلات السابقة والنسخ الاحتياطية";
 "Review earlier recovery copy" = "مراجعة نسخة الاسترجاع السابقة";
@@ -1222,6 +1227,7 @@
 "Review this batch" = "مراجعة هذه الدفعة";
 "Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review." = "راجع سياسة جهة العمل قبل الاختيار. يمكنك رفض التواصل بشأن الوظائف المستقبلية صراحةً. لا تدخل اختياراتك المعدّلة ضمن الطلب إلا بعد تحديث المراجعة.";
 "Review this exact batch. Nothing was sent to an employer." = "راجع هذه الدفعة كما هي. لم يُرسل أي طلب إلى جهة توظيف.";
+"Review this search" = "مراجعة نتائج هذا البحث";
 "Review this step" = "مراجعة هذه الخطوة";
 "Review up to 20 opportunities in one batch." = "راجع ما يصل إلى 20 فرصة في دفعة واحدة.";
 "Review what will be shared." = "راجع ما ستتم مشاركته.";
@@ -1912,6 +1918,7 @@
 "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." = "استخدم خبرتك الفعلية والسيرة الذاتية التي تريد إرسالها إلى جهات العمل. حفظ هذا الملف الشخصي لا يرسل طلب توظيف.";
 "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." = "يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ.";
 "Verified" = "متحقق منه";
+"Verified support" = "دعم تقديم متحقق منه";
 "Verify every field, attachment and claim. Preparation alone does not send an application; Auto Apply requires your explicit approval." = "تحقّق من كل حقل ومرفق ومعلومة تذكرها. التحضير وحده لا يرسل طلبًا؛ فالتقديم التلقائي يتطلب موافقتك الصريحة.";
 "Version" = "الإصدار";
 "Version saved" = "تاريخ حفظ النسخة";

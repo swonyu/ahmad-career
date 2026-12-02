@@ -538,6 +538,7 @@
 "Employer checked" = "Employer checked";
 "Employer coverage and freshness" = "Employer coverage and freshness";
 "Employer job link" = "Employer job link";
+"Employer links" = "Employer links";
 "Employer request failed (HTTP {0})." = "Employer request failed (HTTP {0}).";
 "Employer requirements version" = "Employer requirements version";
 "Employer search is unavailable. Previous results are preserved.\n" = "Employer search is unavailable. Previous results are preserved.\n";
@@ -1022,6 +1023,7 @@
 "Previous results" = "Previous results";
 "Previous results — search again to check availability." = "Previous results — search again to check availability.";
 "Previous search — update the search to use your current fields." = "Previous search — update the search to use your current fields.";
+"Prior attempts" = "Prior attempts";
 "Privacy & support" = "Privacy & support";
 "Privacy and data use" = "Privacy and data use";
 "Privacy and support" = "Privacy and support";
@@ -1158,6 +1160,7 @@
 "Repair replaces original invalid text units with the replacement character. Review each field before saving. Choose a new PDF or remove it if its filename is affected." = "Repair replaces original invalid text units with the replacement character. Review each field before saving. Choose a new PDF or remove it if its filename is affected.";
 "Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected." = "Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected.";
 "Repeated historical text evidence." = "Repeated historical text evidence.";
+"Replace PDF CV" = "Replace PDF CV";
 "Replace PDF résumé" = "Replace PDF résumé";
 "Replace draft and merge records" = "Replace draft and merge records";
 "Replace phone draft with service version" = "Replace phone draft with service version";
@@ -1173,6 +1176,7 @@
 "Resolve the saved profile comparison before importing another draft." = "Resolve the saved profile comparison before importing another draft.";
 "Restore additions" = "Restore additions";
 "Restore this workspace's pending-operation journal before making a change." = "Restore this workspace's pending-operation journal before making a change.";
+"Results" = "Results";
 "Resume record edit" = "Resume record edit";
 "Retention and removal" = "Retention and removal";
 "Retry Stop" = "Retry Stop";
@@ -1194,6 +1198,7 @@
 "Review applications" = "Review applications";
 "Review applications: {0}" = "Review applications: {0}";
 "Review copying my unpaired draft here" = "Review copying my unpaired draft here";
+"Review current results" = "Review current results";
 "Review each application yourself" = "Review each application yourself";
 "Review earlier records and backups" = "Review earlier records and backups";
 "Review earlier recovery copy" = "Review earlier recovery copy";
@@ -1222,6 +1227,7 @@
 "Review this batch" = "Review this batch";
 "Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review." = "Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review.";
 "Review this exact batch. Nothing was sent to an employer." = "Review this exact batch. Nothing was sent to an employer.";
+"Review this search" = "Review this search";
 "Review this step" = "Review this step";
 "Review up to 20 opportunities in one batch." = "Review up to 20 opportunities in one batch.";
 "Review what will be shared." = "Review what will be shared.";
@@ -1912,6 +1918,7 @@
 "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." = "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application.";
 "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." = "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save.";
 "Verified" = "Verified";
+"Verified support" = "Verified support";
 "Verify every field, attachment and claim. Preparation alone does not send an application; Auto Apply requires your explicit approval." = "Verify every field, attachment and claim. Preparation alone does not send an application; Auto Apply requires your explicit approval.";
 "Version" = "Version";
 "Version saved" = "Version saved";
