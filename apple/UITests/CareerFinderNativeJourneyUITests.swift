@@ -867,10 +867,37 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         let dayButton = app.buttons.matching(NSPredicate(format: "label IN %@", calendarLabels.flatMap(\.days))).element
         try osChromeTap(dayButton, app: app)
-        // The system calendar's exact day label and month/year remain explicit
-        // runtime prerequisites. No date binding, store mutation or guessed coordinate.
-        let dismissCalendar = exactButton(localized("Done", "تم"), app: app)
-        try osChromeTap(dismissCalendar, app: app)
+        // The graphical system calendar keeps its popover open after choosing
+        // a day on iOS 26.5 and exposes no Done button. Require the chosen day
+        // to be selected, then touch only its exact dismiss region outside the
+        // observed calendar frame. Other OS layouts may close automatically.
+        let calendarPopover = app.datePickers.matching(NSPredicate(format: "identifier == %@", ""))
+        let dismissRegions = app.buttons.matching(NSPredicate(format:
+            "identifier == %@ AND label == %@", "PopoverDismissRegion", "dismiss popup"))
+        let formDate = item("record.followUpDate", app: app)
+        if calendarPopover.count == 1 {
+            try waitForOS("The exact selected day remains inside the system calendar", app: app) {
+                calendarPopover.count == 1 && dismissRegions.count == 1
+                    && dayButton.exists && dayButton.isSelected && formDate.exists
+            }
+            let calendarFrame = calendarPopover.element.frame
+            let dismissFrame = dismissRegions.element.frame
+            let bounds = app.frame
+            let outside = CGPoint(x: calendarFrame.minX - 20, y: calendarFrame.midY)
+            try require(finite(calendarFrame) && finite(dismissFrame) && finite(bounds)
+                && bounds.contains(calendarFrame) && bounds.contains(outside)
+                && dismissFrame.contains(outside) && !calendarFrame.contains(outside)
+                && calendarFrame.minX - bounds.minX >= 28,
+                "Only the observed popover dismiss region outside the calendar is touched", app: app)
+            dismissRegions.element.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: outside.x - dismissFrame.minX, dy: outside.y - dismissFrame.minY)).tap()
+            try waitForOS("The actual system calendar popover closes after its dismissal", app: app) {
+                calendarPopover.count == 0 && dismissRegions.count == 0 && formDate.exists
+            }
+        } else {
+            try require(calendarPopover.count == 0 && dismissRegions.count == 0 && formDate.exists,
+                "The system calendar closes automatically with the same chosen follow-up date", app: app)
+        }
         try enterEmpty(item("record.note", app: app), text: note, app: app); try endTyping(app)
         record("followup-editor", app: app, anchor: item("record.note", app: app))
         try chromeTap(identifiedButton("record.save", app: app), app: app)
