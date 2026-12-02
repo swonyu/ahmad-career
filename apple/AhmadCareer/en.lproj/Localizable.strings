@@ -75,6 +75,7 @@
 "Action needed" = "Action needed";
 "Activity" = "Activity";
 "Add" = "Add";
+"Add Saudi employers" = "Add Saudi employers";
 "Add a follow-up date in an application record to see it here." = "Add a follow-up date in an application record to see it here.";
 "Add a job link" = "Add a job link";
 "Add an application date" = "Add an application date";
@@ -1361,6 +1362,7 @@
 "Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs." = "Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs.";
 "Searches titles, employers and available summaries." = "Searches titles, employers and available summaries.";
 "Searching employer boards…" = "Searching employer boards…";
+"Select Saudi employers only" = "Select Saudi employers only";
 "Select at least one synced opportunity." = "Select at least one synced opportunity.";
 "Select for Auto Apply review" = "Select for Auto Apply review";
 "Select for application review" = "Select for application review";

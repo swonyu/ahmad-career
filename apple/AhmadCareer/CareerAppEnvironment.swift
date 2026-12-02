@@ -345,6 +345,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
+    private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
     private let retainedStaleRows = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_RETAINED_STALE"] == "1"
     // A separately enabled offline journey fails this matching search once,
     // then returns real matching fixture results on the user's Retry action.
@@ -372,6 +373,19 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             return DiscoveryCatalog(ok: true, version: 1, defaultSources: [retainedA.id, retainedB.id],
                 sources: [retainedA, retainedB], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
                 notice: "Offline synthetic retained-row fixture. No employer requests.")
+        }
+        if saudiEmployerChoice {
+            let marked = [
+                DiscoverySource(id: "greenhouse:synthetic-north", name: "North Studio", provider: "greenhouse",
+                    region: "global", board: "synthetic-north", boardUrl: "https://job-boards.greenhouse.io/synthetic-north", employerCountry: "SA"),
+                DiscoverySource(id: "lever:eu:synthetic-east", name: "East Studio", provider: "lever",
+                    region: "eu", board: "synthetic-east", boardUrl: "https://jobs.eu.lever.co/synthetic-east", employerCountry: "SA"),
+                DiscoverySource(id: "greenhouse:synthetic-south", name: "South Studio for Product Engineering and Digital Careers in Riyadh", provider: "greenhouse",
+                    region: "global", board: "synthetic-south", boardUrl: "https://job-boards.eu.greenhouse.io/synthetic-south", employerCountry: "SA")
+            ]
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: [source.id], sources: [source] + marked,
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
+                notice: "Offline synthetic Saudi-choice fixture. No employer requests.")
         }
         if riyadhSuggestion {
             let defaults = defaultRiyadhSources

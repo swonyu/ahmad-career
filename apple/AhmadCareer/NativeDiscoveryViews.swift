@@ -467,6 +467,23 @@ struct NativeDiscoveryBoards: View {
                     Button { discovery.useDefaultSources() } label: {
                         Label(l10n("Use suggested boards"), systemImage: discovery.query.sources.isEmpty ? "checkmark.circle.fill" : "circle")
                     }
+                    if let choice = discovery.saudiEmployerChoice() {
+                        let title = l10n(discovery.query.sources.isEmpty ? "Select Saudi employers only" : "Add Saudi employers")
+                        let arabic = l10n.locale.language.languageCode?.identifier == "ar"
+                        let names = choice.names.map { "\u{2068}" + $0 + "\u{2069}" }
+                            .joined(separator: arabic ? "، " : ", ")
+                        Button { discovery.selectSaudiEmployers() } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(title)
+                                Text(names).font(.footnote).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(title + " · " + names)
+                        .accessibilityIdentifier("discovery.saudiEmployers")
+                    }
                     Text(l10n("Select up to four boards to replace the suggestions."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }

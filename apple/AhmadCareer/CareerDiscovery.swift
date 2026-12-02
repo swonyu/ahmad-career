@@ -9,6 +9,23 @@ struct DiscoverySource: Codable, Identifiable, Equatable {
     let region: String
     let board: String
     let boardUrl: String
+    let employerCountry: String?
+
+    init(id: String, name: String, provider: String, region: String, board: String, boardUrl: String,
+         employerCountry: String? = nil) {
+        self.id = id
+        self.name = name
+        self.provider = provider
+        self.region = region
+        self.board = board
+        self.boardUrl = boardUrl
+        self.employerCountry = employerCountry
+    }
+}
+
+struct SaudiEmployerChoice: Equatable {
+    let names: [String]
+    let sourceIDs: [String]
 }
 
 struct DiscoveryLimits: Codable { let maxSources: Int; let pageSize: Int; let maxJobsPerSource: Int }
@@ -952,6 +969,33 @@ final class CareerDiscoveryStore: ObservableObject {
         persist()
     }
     func useDefaultSources() { query.sources = []; persist() }
+    /// Select only entries marked SA by the loaded directory whose public board URL has the same identity.
+    func saudiEmployerChoice() -> SaudiEmployerChoice? {
+        guard let catalog else { return nil }
+        let marked = catalog.sources.filter { source in
+            guard source.employerCountry == "SA", let identity = DiscoveryPolicy.canonicalBoard(source.boardUrl) else { return false }
+            return identity.id == source.id && identity.provider == source.provider
+                && identity.region == source.region && identity.board == source.board
+        }
+        guard !marked.isEmpty, marked.count <= catalog.limits.maxSources else { return nil }
+        return SaudiEmployerChoice(names: marked.map(\.name), sourceIDs: marked.map(\.id))
+    }
+    /// An empty stored choice represents suggestions; custom choices keep their order and aliases.
+    @discardableResult
+    func selectSaudiEmployers() -> Bool {
+        guard let choice = saudiEmployerChoice(), let limit = catalog?.limits.maxSources else { return false }
+        let current = query.sources
+        let next = current.isEmpty ? choice.sourceIDs : current + choice.sourceIDs.filter { !boardSelected($0) }
+        guard next.count <= limit else {
+            error = "Choose up to four employer boards per search."
+            return false
+        }
+        guard next != current else { return true }
+        query.sources = next
+        error = nil
+        persist()
+        return true
+    }
     func cancelSearch() {
         searchRevision = UUID()
         requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedSearchFailed = false

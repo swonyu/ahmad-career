@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, retainedStaleRows: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -16,6 +16,7 @@ final class CareerFinderUITests: XCTestCase {
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
+        if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
@@ -2245,6 +2246,47 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertEqual(waitForObservation(timeout: 5) { !app.keyboards.firstMatch.exists }, .completed)
         app.navigationBars["Employer boards"].buttons["Done"].tap()
         XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains("1 selected"))
+    }
+
+    @MainActor
+    func testSaudiEmployerChoicePreservesCustomBoardWithoutSearchingInEnglishAndArabic() {
+        for (language, searchTab, boardTitle, suggested, selectTitle, addTitle, selected) in [
+            ("(en)", "Search", "Employer boards", "Use suggested boards", "Select Saudi employers only", "Add Saudi employers", "Selected"),
+            ("(ar)", "البحث", "صفحات وظائف جهات العمل", "استخدام الصفحات المقترحة", "اختيار جهات العمل السعودية فقط", "إضافة جهات عمل سعودية", "محدد")
+        ] {
+            let app = launch(languages: language, saudiEmployerChoice: true)
+            tab(searchTab, in: app)
+            let chooser = app.buttons["discovery.chooseBoards"]
+            reveal(chooser, in: app); chooser.tap()
+            let action = app.buttons["discovery.saudiEmployers"]
+            reveal(action, in: app)
+            XCTAssertTrue(action.label.contains(selectTitle) && action.label.contains("North Studio")
+                && action.label.contains("East Studio")
+                && action.label.contains("South Studio for Product Engineering and Digital Careers in Riyadh"),
+                "The one localized action names only the three marked directory employers")
+            capture("saudi-employers-choice-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            action.tap()
+            for name in ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"] {
+                let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).element
+                reveal(row, in: app)
+                XCTAssertEqual(row.value as? String, selected, "The actual directory row must be selected: \(name)")
+            }
+            let suggestedButton = app.buttons[suggested]
+            reveal(suggestedButton, in: app); suggestedButton.tap()
+            let custom = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic employer")).element
+            reveal(custom, in: app); custom.tap()
+            reveal(action, in: app)
+            XCTAssertTrue(action.label.contains(addTitle), "A stored custom board changes the action to add")
+            action.tap()
+            reveal(custom, in: app)
+            XCTAssertEqual(custom.value as? String, selected, "The user's explicit custom board remains selected")
+            app.navigationBars[boardTitle].buttons[language == "(ar)" ? "تم" : "Done"].tap()
+            XCTAssertFalse(app.buttons["discovery.cancel"].exists, "Choosing employers does not start Search")
+            XCTAssertFalse(app.buttons["discovery.job.fixture-design"].exists, "Choosing employers does not fetch results")
+            XCTAssertTrue(chooser.label.contains("4"), "The custom board and three Saudi boards remain selected")
+            capture("saudi-employers-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            app.terminate()
+        }
     }
 
     @MainActor
