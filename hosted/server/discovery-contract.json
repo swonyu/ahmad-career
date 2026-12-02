@@ -14,7 +14,7 @@
     "parameters": {
       "source": "Repeat for up to four source IDs or supported HTTPS employer-board URLs. Omit to use defaultSources.",
       "q": "Optional plain keywords, up to 120 characters; all words match title, company or available summary.",
-      "location": "Optional plain location text, up to 100 characters; matches provider location text without geocoding.",
+      "location": "Optional location text, up to 100 characters. Matches employer location text and Arabic or English names for Riyadh, Jeddah, Dammam, Khobar and Saudi Arabia.",
       "remote": "any (default) or remote; remote includes only jobs with explicit remote evidence.",
       "cursor": "Opaque nextCursor from the preceding response. Keep all source/filter parameters unchanged."
     },

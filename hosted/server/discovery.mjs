@@ -22,6 +22,14 @@ class DiscoveryError extends Error {constructor(code,message,status=400,retrySec
 const invalid=(message='Use a supported employer board and valid search filters.')=>{throw new DiscoveryError('invalid_query',message)};
 const json=(status,data,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...headers}});
 const fold=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+const saudiLocations=new Map([
+  ['الرياض','riyadh'],['جدة','jeddah'],['الدمام','dammam'],['الخبر','khobar'],['al khobar','khobar'],
+  ['السعودية','saudi arabia'],['المملكة العربية السعودية','saudi arabia']
+]);
+const locationNames=new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...saudiLocations.keys()].join('|')})(?![\\p{L}\\p{N}])`,'gu');
+function bilingualLocation(folded){
+  return folded.replace(/\s+/gu,' ').replace(locationNames,name=>saudiLocations.get(name)).replace(/ *[,،] */gu,', ');
+}
 function plain(value,max){
   if(typeof value!=='string')return '';
   const decoded=value.slice(0,20000).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(whole,entity)=>{
@@ -255,15 +263,21 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         }
       }
       const results=await Promise.all(query.sources.map(sourceJobs));
+      const location=bilingualLocation(query.location);
       const matchesKeywords=createDiscoveryKeywordMatcher(query.q),matched=results.map(result=>{
-        const jobs=result.jobs.filter(job=>matchesKeywords(job.title+' '+job.company+' '+job.summary)&&(!query.location||fold(job.location).includes(query.location))&&(query.remote!=='remote'||job.remote===true)).sort((a,b)=>a.title.localeCompare(b.title,'en')||a.id.localeCompare(b.id,'en'));
+        const jobs=result.jobs.filter(job=>{
+          const label=fold(job.location);
+          return matchesKeywords(job.title+' '+job.company+' '+job.summary)
+            && (!location||label.includes(query.location)||bilingualLocation(label).includes(location))
+            && (query.remote!=='remote'||job.remote===true);
+        }).sort((a,b)=>a.title.localeCompare(b.title,'en')||a.id.localeCompare(b.id,'en'));
         result.source.matchedCount=jobs.length;return jobs;
       });
       // Round-robin board results keep a large employer from hiding the other selected sources.
       const jobs=[];for(let i=0;matched.some(rows=>rows.length>i);i++)for(const rows of matched)if(rows[i])jobs.push(rows[i]);
       // A matching-rule change invalidates old offsets through the existing
       // discovery_changed recovery path, even while board metadata stays cached.
-      const snapshot=sha256(JSON.stringify({matching:DISCOVERY_KEYWORD_MATCHING_VERSION,sources:results.map(result=>({id:result.source.id,checkedAt:result.source.checkedAt,rows:result.jobs.map(job=>job.id),content:sha256(JSON.stringify(result.jobs.map(job=>({...job,stale:undefined}))))}))}));
+      const snapshot=sha256(JSON.stringify({matching:DISCOVERY_KEYWORD_MATCHING_VERSION,...(location?{locations:'sa-bilingual-v1'}:{}),sources:results.map(result=>({id:result.source.id,checkedAt:result.source.checkedAt,rows:result.jobs.map(job=>job.id),content:sha256(JSON.stringify(result.jobs.map(job=>({...job,stale:undefined}))))}))}));
       if(query.page&&query.page.s!==snapshot)throw new DiscoveryError('discovery_changed','These employer results changed. Start a new search before loading another page.',409);
       const offset=query.page?.o??0,next=offset+DISCOVERY_LIMITS.pageSize,nextCursor=next<jobs.length?Buffer.from(JSON.stringify({v:1,o:next,q:query.queryHash,s:snapshot})).toString('base64url'):null;
       const sources=results.map(result=>result.source),status=sources.every(s=>s.status==='unavailable')?'unavailable':sources.some(s=>['stale','unavailable'].includes(s.status)||s.limited||s.error)?'partial':'complete';
