@@ -160,6 +160,7 @@ export default function PhoneApp({ account }: { account: Account }) {
   const [olderDrafts, setOlderDrafts] = useState<Array<{ scope: string; updatedAt: string }>>([]);
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
   const snapshotRef = useRef<PhoneSnapshot | null>(null), workspaceRef = useRef<Workspace | null>(null), busyRef = useRef(false), epoch = useRef(0), searchAbort = useRef<AbortController | null>(null), heading = useRef<HTMLHeadingElement>(null);
+  const directoryTask = useRef<Promise<Catalog> | null>(null);
   const identityCheckRef = useRef<() => void>(() => {}), identityCheckPending = useRef(false), identityUnverified = useRef(false);
   const pdfCheck = useRef<AbortController | null>(null);
   const [readIssue, setReadIssue] = useState<PhoneReadError | null>(null);
@@ -311,7 +312,7 @@ export default function PhoneApp({ account }: { account: Account }) {
       finally { if (!cancelled) setLoading(false); }
     }
     void start();
-    void phoneAPI("/api/discovery/sources").then(value => { if (!cancelled) setCatalog(catalogSchema.parse(value)); }).catch(error => { if (!cancelled) setCatalogError(message(error)); });
+    void loadDirectory().then(parsed => { if (!cancelled) { setCatalog(parsed); setCatalogError(""); } }).catch(error => { if (!cancelled) setCatalogError(message(error)); });
     return () => { cancelled = true; controller.abort(); epoch.current = generation + 1; searchAbort.current?.abort(); pdfCheck.current?.abort(); };
     // The platform identity is fixed for this server-rendered page. A changed account requires a fresh page.
     // eslint-disable-next-line original-hooks/exhaustive-deps
@@ -458,6 +459,24 @@ export default function PhoneApp({ account }: { account: Account }) {
     } catch (error) { setNotice({ text: message(error), error: true }); }
   };
 
+  function loadDirectory(signal?: AbortSignal): Promise<Catalog> {
+    if (!directoryTask.current) {
+      directoryTask.current = phoneAPI("/api/discovery/sources").then(value => catalogSchema.parse(value)).catch(error => {
+        directoryTask.current = null;
+        throw error;
+      });
+    }
+    const directory = directoryTask.current;
+    if (!signal) return directory;
+    // The page still needs the shared directory when an individual search is cancelled.
+    return new Promise((resolve, reject) => {
+      const cancel = () => reject(new DOMException("Cancelled", "AbortError"));
+      if (signal.aborted) { cancel(); return; }
+      signal.addEventListener("abort", cancel, { once: true });
+      directory.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+    });
+  }
+
   const searchJobs = (mode: "new" | "more" | "retry" = "new", revealResults = false, suggestedBoard?: string) => run(mode === "more" ? "Loading more jobs" : "Searching employer boards", async generation => {
     // A new result page changes the user's current search. Earlier prepared
     // reviews remain available in Saved reviews, but cannot be relabelled as it.
@@ -469,14 +488,15 @@ export default function PhoneApp({ account }: { account: Account }) {
     }
     const more = mode === "more";
     if (mode !== "new" && !searchedFilters) throw Error("Search again to refresh these results.");
+    const originalDraft = filterDraftRef.current;
     const source = mode !== "new" && searchedFilters ? searchedFilters
-      : { ...filterDraftRef.current, sources: suggestedBoard ? [suggestedBoard] : searchSources };
+      : { ...originalDraft, sources: suggestedBoard ? [suggestedBoard] : searchSources };
     const requested = { ...source, sources: [...new Set(source.sources.map(value => value.trim()).filter(Boolean))] };
-    if (!requested.sources.length) throw Error("Choose an employer board under Search options first.");
+    const needsDefaults = mode === "new" && !requested.sources.length && !originalDraft.sources.length && !boardsTouched;
+    if (!requested.sources.length && !needsDefaults) throw Error("Choose an employer board under Search options first.");
     const cursor = more && !restored ? searchPage?.nextCursor : null;
     if (more && !cursor) throw Error("Search again to refresh these results.");
     const controller = new AbortController(); searchAbort.current = controller;
-    const originalDraft = filterDraftRef.current;
     const reveal = revealResults && mode === "new" ? prepareSearchResultReveal(searchForm.current, () => searchResultsHeading.current,
       () => generation === epoch.current && !busyRef.current && filterDraftRef.current === originalDraft) : null;
     let searchCompleted = false;
@@ -492,6 +512,14 @@ export default function PhoneApp({ account }: { account: Account }) {
       // Save the attempted search before the network can fail or be cancelled.
       // Earlier results remain a separate snapshot with their original filters.
       await saveFilterDraft();
+      if (needsDefaults) {
+        const directory = await loadDirectory(controller.signal);
+        assertCurrent(generation, draftScope);
+        if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+        setCatalog(directory); setCatalogError("");
+        requested.sources = distinctDiscoverySources(directory.defaults);
+        if (!requested.sources.length) throw Error("Choose an employer board under Search options first.");
+      }
       let page: DiscoveryPage;
       try {
         page = discoveryPageSchema.parse(await phoneAPI(discoveryPath(requested, cursor), { signal: controller.signal }));
