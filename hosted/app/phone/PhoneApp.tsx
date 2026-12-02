@@ -287,6 +287,24 @@ export default function PhoneApp({ account }: { account: Account }) {
     setSafetyState({ holds: [], recovery: [] }); setSafetyError(""); setEditorDraft(null); setStorageCode(""); epoch.current++; identityUnverified.current = false; snapshotRef.current = null; workspaceRef.current = null; startupFilterEdits.current.clear(); liveSearchShown.current = false; setSnapshot(null); setWorkspace(null); setProfile(blankProfile()); setFormChanged(false); setPlan(null); setSelected([]); setAutoSearch(null); setAutoSending(false); setAutoDispositionsOpen(false); setAutoOpenReviews([]); setDialog(null); setDialogDirty(false); setConfirmDialogDiscard(false); setOlderDrafts([]); setStorageProblem(""); setSearchPage(null); setSearchedFilters(null); setSearchNewResult(null); setShowNewOnly(false); setFilters({ ...emptyFilters }); setEmployerAnswers(emptyEmployerAnswers()); setReviewAccepted(false); setCheckingIdentity(false); setLocked(true); };
   const lockFromEffect = useEffectEvent(() => lock());
 
+  function loadDirectory(signal?: AbortSignal): Promise<Catalog> {
+    if (!directoryTask.current) {
+      directoryTask.current = phoneAPI("/api/discovery/sources").then(value => catalogSchema.parse(value)).catch(error => {
+        directoryTask.current = null;
+        throw error;
+      });
+    }
+    const directory = directoryTask.current;
+    if (!signal) return directory;
+    // The page still needs the shared directory when an individual search is cancelled.
+    return new Promise((resolve, reject) => {
+      const cancel = () => reject(new DOMException("Cancelled", "AbortError"));
+      if (signal.aborted) { cancel(); return; }
+      signal.addEventListener("abort", cancel, { once: true });
+      directory.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
+    });
+  }
+
   useEffect(() => {
     let cancelled = false; const generation = ++epoch.current, controller = new AbortController();
     async function start() {
@@ -458,24 +476,6 @@ export default function PhoneApp({ account }: { account: Account }) {
       setCustomBoard("");
     } catch (error) { setNotice({ text: message(error), error: true }); }
   };
-
-  function loadDirectory(signal?: AbortSignal): Promise<Catalog> {
-    if (!directoryTask.current) {
-      directoryTask.current = phoneAPI("/api/discovery/sources").then(value => catalogSchema.parse(value)).catch(error => {
-        directoryTask.current = null;
-        throw error;
-      });
-    }
-    const directory = directoryTask.current;
-    if (!signal) return directory;
-    // The page still needs the shared directory when an individual search is cancelled.
-    return new Promise((resolve, reject) => {
-      const cancel = () => reject(new DOMException("Cancelled", "AbortError"));
-      if (signal.aborted) { cancel(); return; }
-      signal.addEventListener("abort", cancel, { once: true });
-      directory.then(resolve, reject).finally(() => signal.removeEventListener("abort", cancel));
-    });
-  }
 
   const searchJobs = (mode: "new" | "more" | "retry" = "new", revealResults = false, suggestedBoard?: string) => run(mode === "more" ? "Loading more jobs" : "Searching employer boards", async generation => {
     // A new result page changes the user's current search. Earlier prepared
