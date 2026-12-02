@@ -372,8 +372,9 @@ class CareerViewModel internal constructor(application: Application, private val
         }
         polling?.cancel()
         discovery.stopPrivateSession(flush = true)
-        mutable.value = saved.copy(busy = true, continuationHolds = saved.continuationHolds + state.value.takeIf { it.privateScope == saved.privateScope }?.continuationHolds.orEmpty(),
-            notice = "Phone paired. Review your saved phone draft in Profile to copy it deliberately.")
+        val previous = state.value
+        mutable.value = saved.copy(busy = true, continuationHolds = saved.continuationHolds + previous.takeIf { it.privateScope == saved.privateScope }?.continuationHolds.orEmpty(),
+            notice = LinkedInProfileSuggestion.pairingNotice(previous, saved.privateScope))
         discovery.attachPrivateSession(vault, searchName(connection))
         done()
         refreshInternal()

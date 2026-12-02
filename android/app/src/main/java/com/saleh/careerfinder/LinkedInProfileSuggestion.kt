@@ -52,6 +52,14 @@ data class LinkedInProfileSuggestion(
             else parse(response.optJSONObject("profileSuggestion"))
         } catch (_: Exception) { null }
 
+        const val PAIRED_NOTICE = "Phone paired. Review your saved phone draft in Profile to copy it deliberately."
+        const val RETAINED_DRAFT_NOTICE = "Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery."
+
+        /** A dirty draft from another connected workspace stays in that workspace file. */
+        fun pairingNotice(previous: CareerUiState, nextScope: String): String =
+            if (previous.connection != null && previous.profileDirty && previous.privateScope != nextScope) RETAINED_DRAFT_NOTICE
+            else PAIRED_NOTICE
+
         fun offered(origin: String?, workspaceId: String?, boundWorkspaceId: String?, suggestion: LinkedInProfileSuggestion?): LinkedInProfileSuggestion? {
             if (suggestion == null || origin == null || workspaceId.isNullOrEmpty() || workspaceId != boundWorkspaceId || !hosted(origin)) return null
             return suggestion

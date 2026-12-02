@@ -185,6 +185,10 @@ class LinkedInSuggestionTest {
         assertEquals(offerB, stateB.offeredLinkedInSuggestion())
         assertEquals("B", WorkspaceStorage.decode(WorkspaceStorage.encode(stateB), accountB).profile.firstName)
         assertEquals("Unsubmitted", WorkspaceStorage.decode(encodedA, accountA).profile.firstName)
+        assertEquals(LinkedInProfileSuggestion.RETAINED_DRAFT_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA, stateB.privateScope))
+        assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA.copy(profileDirty = false), stateB.privateScope))
+        assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA.copy(connection = null), stateB.privateScope))
+        assertEquals(LinkedInProfileSuggestion.PAIRED_NOTICE, LinkedInProfileSuggestion.pairingNotice(stateA, stateA.privateScope))
     }
 
     @Test fun englishAndArabicCatalogsCarryTheReviewedImportCopy() {
@@ -203,6 +207,8 @@ class LinkedInSuggestionTest {
             "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.",
             "Use selected details in my draft",
             "The connected workspace changed. Refresh its LinkedIn details before using them.",
+            LinkedInProfileSuggestion.PAIRED_NOTICE,
+            LinkedInProfileSuggestion.RETAINED_DRAFT_NOTICE,
             "Phone disconnected. Your separate offline draft is available.",
             "Disconnect this phone?",
             "You will need a new code to reconnect. Your saved records stay available, and applications already sent to employers are unchanged.",
