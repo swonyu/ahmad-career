@@ -8,7 +8,7 @@ import UserNotifications
 
 private enum SearchAlertSchedule {
     static let identifier = "com.ahmadalayed.career.search-refresh"
-    static let notificationPrefix = "career.search."
+    static let notificationPrefix = CareerNotificationRoute.searchPrefix
     static let interval: TimeInterval = 6 * 60 * 60
     static let failedRetry: TimeInterval = 60 * 60
     static let maximumPending = 10
@@ -443,10 +443,16 @@ final class CareerSearchAlerts: ObservableObject {
         await clearOwnNotifications(ifCurrentGeneration: generation)
     }
 
+    var activeNotificationWatchID: UUID? {
+        guard let watch, activeScopeMatches(watch) else { return nil }
+        return watch.id
+    }
+
     /// The notification route and the visible Search action both use the
     /// ordinary public search path, with the exact board IDs frozen in the watch.
-    func openWatchedSearch(in discovery: CareerDiscoveryStore) async {
-        guard let saved = watch, activeScopeMatches(saved) else { return }
+    func openWatchedSearch(in discovery: CareerDiscoveryStore, notificationID: String? = nil) async {
+        guard let saved = watch, activeScopeMatches(saved),
+              notificationID.map({ CareerNotificationRoute.matchesWatchedSearch($0, watchID: saved.id) }) ?? true else { return }
         let ticket = generation
         // A cold-start notification may arrive before the root view attaches
         // its restored application workspace to Discovery.

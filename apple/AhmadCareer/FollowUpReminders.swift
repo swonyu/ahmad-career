@@ -58,6 +58,25 @@ struct FollowUpSchedule: Equatable {
     }
 }
 
+enum CareerNotificationRoute: Equatable {
+    case watchedSearch, savedFollowUp, none
+
+    static let searchPrefix = "career.search."
+
+    static func matchesWatchedSearch(_ identifier: String, watchID: UUID) -> Bool {
+        let prefix = searchPrefix + watchID.uuidString + "."
+        guard identifier.hasPrefix(prefix) else { return false }
+        let timestamp = identifier.utf8.dropFirst(prefix.utf8.count)
+        return !timestamp.isEmpty && timestamp.allSatisfy { (48...57).contains($0) }
+    }
+
+    static func destination(for identifier: String, activeWatchID: UUID?) -> Self {
+        if identifier.hasPrefix(FollowUpSchedule.prefix) { return .savedFollowUp }
+        if let activeWatchID, matchesWatchedSearch(identifier, watchID: activeWatchID) { return .watchedSearch }
+        return .none
+    }
+}
+
 #if os(iOS)
 @MainActor
 final class FollowUpReminders: ObservableObject {

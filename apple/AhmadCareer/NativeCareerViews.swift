@@ -177,13 +177,17 @@ struct NativeCareerRoot: View {
         .environmentObject(navigation)
         .environmentObject(reminders)
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
-            if id.hasPrefix(FollowUpSchedule.prefix) {
+            switch CareerNotificationRoute.destination(for: id,
+                activeWatchID: CareerSearchAlerts.shared.activeNotificationWatchID) {
+            case .savedFollowUp:
                 navigation.savedNavigationID = UUID()
                 navigation.selectedTab = 3
-            } else if id.hasPrefix("career.search.") {
+            case .watchedSearch:
                 navigation.searchNavigationID = UUID()
                 navigation.selectedTab = 1
-                Task { await CareerSearchAlerts.shared.openWatchedSearch(in: discovery) }
+                Task { await CareerSearchAlerts.shared.openWatchedSearch(in: discovery, notificationID: id) }
+            case .none:
+                break
             }
             notificationRoutes.identifier = nil
         }
