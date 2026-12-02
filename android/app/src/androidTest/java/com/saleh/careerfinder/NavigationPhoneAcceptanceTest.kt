@@ -319,7 +319,7 @@ class NavigationPhoneAcceptanceTest {
         } catch (_: ComposeTimeoutException) {
             val state = model.state.value
             fail("Synthetic pairing did not settle: busy=${state.busy}, connected=${state.connection != null}, " +
-                "error=${state.error}, pairCalls=${service.pairs.size}, workspaceReads=${service.routes.count { it == \"workspace\" }}")
+                "error=${state.error}, pairCalls=${service.pairs.size}, workspaceReads=${service.routes.count { it == "workspace" }}")
         }
         assertNull(model.state.value.error)
         assertEquals(listOf("https://custom.example.invalid" to "SYNTHETIC-123"), service.pairs.toList())
