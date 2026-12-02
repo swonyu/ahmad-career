@@ -521,11 +521,13 @@ private func savedComparisonFactContext(_ item: PhoneSavedComparisonItem, index:
         + l10n.format("{0} at {1}", [title, company]) + " · " + savedComparisonLocation(item, l10n)
 }
 
-/// At standard text sizes, shared rows keep both openings visible together.
-/// Accessibility text keeps the existing full-width cards and natural reading order.
+/// Two openings keep shared rows at ordinary sizes, in the app's reading direction.
+/// Three openings, and Dynamic Type from xxxLarge upward, use the full-width cards.
 private struct NativeSavedComparisonColumns: View {
     @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let items: [PhoneSavedComparisonItem]
+    private var usesStackedCards: Bool { items.count != 2 || dynamicTypeSize >= .xxxLarge }
 
     private func identifier(_ item: PhoneSavedComparisonItem, _ suffix: String) -> String {
         "saved.comparison." + item.key.rowID + "." + suffix
@@ -538,7 +540,7 @@ private struct NativeSavedComparisonColumns: View {
                 ForEach(items.indices, id: \.self) { index in
                     let item = items[index]
                     Text(value(item)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                         .accessibilityLabel(Text(l10n(label) + ", " + savedComparisonFactContext(item, index: index, l10n: l10n)))
                         .accessibilityValue(Text(value(item)))
                         .accessibilityIdentifier(identifier(item, suffix))
@@ -546,28 +548,41 @@ private struct NativeSavedComparisonColumns: View {
             }
         }.padding(.vertical, 3)
     }
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if usesStackedCards {
+            ForEach(Array(items.enumerated()), id: \.element.key.rowID) { index, item in
+                NativeSavedComparisonCard(item: item, index: index)
+            }
+        } else {
+            columnBody
+        }
+    }
+    private var columnBody: some View {
         Section {
             HStack(alignment: .top, spacing: 14) {
                 ForEach(items, id: \.key.rowID) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(savedComparisonLocation(item, l10n)).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
                             .fixedSize(horizontal: false, vertical: true)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                             .accessibilityLabel(Text(l10n("Location")))
                             .accessibilityValue(Text(savedComparisonLocation(item, l10n)))
                             .accessibilityIdentifier(identifier(item, "location"))
                         Text(item.job.title.isEmpty ? l10n("Opportunity") : item.job.title).font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier(identifier(item, "title"))
                         Text(item.job.company.isEmpty ? l10n("Not recorded") : item.job.company)
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier(identifier(item, "company"))
                         if item.recordOnly {
                             Text(l10n("Application record · bookmark removed")).font(.caption2).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(10)
                     .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 12))
                 }
             }.padding(.vertical, 3)
@@ -589,25 +604,30 @@ private struct NativeSavedComparisonColumns: View {
                     ForEach(items, id: \.key.rowID) { item in
                         Text(item.conflictingRecords ? l10n("Record versions need review.") : "")
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
             HStack(alignment: .top, spacing: 14) {
                 ForEach(items, id: \.key.rowID) { item in
-                    if let url = MobileApplicationPolicy.jobURL(item.job.url) {
-                        Link(destination: url) {
-                            Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
-                                .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(savedComparisonEmployerLabel(item, location: savedComparisonLocation(item, l10n), l10n: l10n))
-                        .accessibilityIdentifier(identifier(item, "employer"))
-                    }
+                    employerLink(item).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+    }
+    @ViewBuilder private func employerLink(_ item: PhoneSavedComparisonItem) -> some View {
+        if let url = MobileApplicationPolicy.jobURL(item.job.url) {
+            Link(destination: url) {
+                Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                    .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(savedComparisonEmployerLabel(item, location: savedComparisonLocation(item, l10n), l10n: l10n))
+            .accessibilityIdentifier(identifier(item, "employer"))
+        } else {
+            Color.clear.frame(minHeight: 44).accessibilityHidden(true)
         }
     }
 }
@@ -629,8 +649,13 @@ private struct NativeSavedComparisonCard: View {
     var body: some View {
         Section {
             Text(item.job.title.isEmpty ? l10n("Opportunity") : item.job.title).font(.title3.weight(.bold))
-                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("saved.comparison." + item.key.rowID + ".title")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("saved.comparison." + item.key.rowID + ".title")
             Text(item.job.company.isEmpty ? l10n("Not recorded") : item.job.company).font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("saved.comparison." + item.key.rowID + ".company")
             fact("Location", savedComparisonLocation(item, l10n), "location")
             if item.recordOnly { Text(l10n("Application record · bookmark removed")).font(.caption).foregroundStyle(.secondary) }
             fact("Source", item.job.sourceName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? item.job.sourceName! : l10n("Not recorded"), "source")
@@ -639,9 +664,15 @@ private struct NativeSavedComparisonCard: View {
             fact("Follow-up date", item.conflictingRecords ? l10n("Not recorded") : item.followUpOn.map(l10n.civilDate) ?? l10n("No follow-up scheduled"), "followUp")
             if item.conflictingRecords { Text(l10n("Record versions need review.")).font(.footnote).foregroundStyle(.secondary) }
             if let url = MobileApplicationPolicy.jobURL(item.job.url) {
-                Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
-                    .accessibilityLabel(savedComparisonEmployerLabel(item, location: savedComparisonLocation(item, l10n), l10n: l10n))
-                    .accessibilityIdentifier("saved.comparison." + item.key.rowID + ".employer")
+                Link(destination: url) {
+                    Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                        .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(savedComparisonEmployerLabel(item, location: savedComparisonLocation(item, l10n), l10n: l10n))
+                .accessibilityIdentifier("saved.comparison." + item.key.rowID + ".employer")
             }
         }
     }
