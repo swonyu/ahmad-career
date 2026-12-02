@@ -278,7 +278,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             "The app has a finite portrait frame before keyboard focus", app: app)
         try tap(field, app: app)
         try realKeyboard(app, bounds: bounds)
-        try require(whole(field, app: app), "The focused field is wholly above the keyboard before typing", app: app)
+        try wait("The focused field is wholly above the keyboard before typing", app: app) {
+            whole(field, app: app)
+        }
         let old = field.value as? String ?? ""
         try require(old.isEmpty || old == field.placeholderValue,
             "This blank-profile journey never replaces an unexpected existing value", app: app)
@@ -467,6 +469,21 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let tipClose = tips.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark.circle.fill", "Close"))
         let lateTipTitle = "View Bookmarks, Share Menu, and Open Tabs"
         var lateTipAlreadyTouched = false
+        // This distinct Safari first-use sheet can arrive before or after the
+        // address editor closes. Scope Continue to the observed sheet because
+        // Safari can expose other Continue controls at the same time.
+        let searchFirstUse = safari.scrollViews.matching(NSPredicate(
+            format: "identifier == %@", "UniversalSearchFirstTimeExperienceView"))
+        let searchFirstUseContinue = searchFirstUse.buttons.matching(NSPredicate(format: "label == %@", "Continue"))
+        var dismissedSearchFirstUse = false
+        func dismissSearchFirstUseIfVisible() -> Bool {
+            guard !dismissedSearchFirstUse, searchFirstUse.count == 1, searchFirstUseContinue.count == 1 else { return false }
+            let control = searchFirstUseContinue.element
+            guard whole(control, app: safari, chrome: true) else { return false }
+            control.tap()
+            dismissedSearchFirstUse = true
+            return true
+        }
         let compactAddress = safari.textFields.matching(NSPredicate(format: "identifier == %@ AND label == %@", "TabBarItemTitle", "Address"))
         let startPages = safari.collectionViews.matching(NSPredicate(format: "identifier == %@", "StartPageCollectionView"))
         let onboardingCards = startPages.cells.matching(NSPredicate(format: "identifier == %@",
@@ -514,21 +531,38 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             let sameLateTip = tips.staticTexts.matching(NSPredicate(format: "label == %@", lateTipTitle)).count == 1
             if touchIfStillLive(tipClose) && sameLateTip { lateTipAlreadyTouched = true }
         }
+        _ = dismissSearchFirstUseIfVisible()
         try chromeTap(compactAddress.element, app: safari)
         let address = safari.textFields.matching(NSPredicate(format: "identifier == %@ AND label == %@", "URL", "Address"))
         let requestedURL = documentURLs[name]!.absoluteString
-        try wait("Safari's current full address exactly identifies the requested PDF", app: safari) {
-            address.count == 1 && address.element.value as? String == requestedURL
+        var addressDeadline = ProcessInfo.processInfo.systemUptime + 5
+        var exactAddress = false
+        while ProcessInfo.processInfo.systemUptime < addressDeadline {
+            if dismissSearchFirstUseIfVisible() {
+                addressDeadline = ProcessInfo.processInfo.systemUptime + 5
+                continue
+            }
+            let matched = address.count == 1 && address.element.value as? String == requestedURL
                 && whole(address.element, app: safari, chrome: true)
+            let finished = ProcessInfo.processInfo.systemUptime
+            if matched && finished <= addressDeadline { exactAddress = true; break }
+            let remaining = addressDeadline - finished
+            if remaining > 0 { RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, remaining))) }
         }
+        try require(exactAddress, "Safari's current full address exactly identifies the requested PDF", app: safari)
         try require(address.count == 1 && address.element.value as? String == requestedURL,
             "The full PDF URL is unchanged before closing its address editor", app: safari)
+        _ = dismissSearchFirstUseIfVisible()
         try chromeTap(identifiedButton("CancelBarItemButton", app: safari), app: safari)
         // Cold Safari can keep Start Page in front of a loaded PDF. Sharing
         // there exports a link, so wait for the actual document surface.
-        let presentationDeadline = ProcessInfo.processInfo.systemUptime + 10
+        var presentationDeadline = ProcessInfo.processInfo.systemUptime + 10
         var pdfForeground = false
         while ProcessInfo.processInfo.systemUptime < presentationDeadline {
+            if dismissSearchFirstUseIfVisible() {
+                presentationDeadline = ProcessInfo.processInfo.systemUptime + 10
+                continue
+            }
             if let snapshot = try? safari.snapshot() {
                 let observedAt = ProcessInfo.processInfo.systemUptime
                 if observedAt > presentationDeadline { break }
