@@ -164,6 +164,144 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertFalse(fixture.alerts.storageProblem)
     }
 
+    func testRegrantWhileDeniedCleanupWaitsPreservesCurrentAlerts() async throws {
+        let fixture = try await startedWatch()
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        delivery.status = .denied
+        let first = Task { await fixture.alerts.refreshPermission() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        delivery.status = .allowed
+        await fixture.alerts.refreshPermission()
+        delivery.delivered = ["career.search.current", "reminder.unrelated"]
+        gate.release()
+        await first.value
+        XCTAssertEqual(fixture.alerts.permission, .allowed)
+        XCTAssertEqual(delivery.delivered, ["career.search.current", "reminder.unrelated"])
+
+        delivery.status = .denied
+        await fixture.alerts.refreshPermission()
+        XCTAssertEqual(delivery.delivered, ["reminder.unrelated"])
+    }
+
+    func testEarlierDeniedReadCannotOverrideNewerGrant() async throws {
+        let fixture = try await startedWatch()
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let gate = Gate()
+        delivery.permissionGate = gate
+        delivery.status = .denied
+        let background = Task { await fixture.alerts.checkIfDue() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        delivery.status = .allowed
+        await fixture.alerts.refreshPermission()
+        delivery.delivered = ["career.search.current"]
+        gate.release()
+        _ = await background.value
+        XCTAssertEqual(fixture.alerts.permission, .allowed)
+        XCTAssertEqual(delivery.delivered, ["career.search.current"])
+    }
+
+    func testNewerGrantReadCanFinishAfterOverlappingDenialTakesEffect() async throws {
+        let fixture = try await startedWatch()
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let denial = Gate(), grant = Gate()
+        delivery.permissionGate = denial
+        delivery.status = .denied
+        let earlier = Task { await fixture.alerts.refreshPermission() }
+        await fulfillment(of: [denial.entered], timeout: 5)
+        delivery.permissionGate = grant
+        delivery.status = .allowed
+        let later = Task { await fixture.alerts.refreshPermission() }
+        await fulfillment(of: [grant.entered], timeout: 5)
+        denial.release()
+        await earlier.value
+        XCTAssertEqual(fixture.alerts.permission, .denied)
+        grant.release()
+        await later.value
+        XCTAssertEqual(fixture.alerts.permission, .allowed)
+    }
+
+    func testForegroundRefreshWhilePermissionPromptIsOpenPreservesExplicitWatch() async throws {
+        let fixture = try await startedWatch()
+        let previous = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let gate = Gate()
+        delivery.requestGate = gate
+        delivery.status = .unknown
+        let start = Task { await fixture.alerts.startWatching(fixture.discovery) }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        await fixture.alerts.refreshPermission()
+        delivery.status = .allowed
+        gate.release()
+        await start.value
+        XCTAssertEqual(fixture.alerts.permission, .allowed)
+        XCTAssertNotEqual(try XCTUnwrap(fixture.alerts.watch?.id), previous)
+    }
+
+    func testStopCleanupCannotRemoveReplacementWatchNotification() async throws {
+        let fixture = try await startedWatch()
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let stop = Task { await fixture.alerts.stopWatching() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        await fixture.alerts.startWatching(fixture.discovery)
+        let replacement = try XCTUnwrap(fixture.alerts.watch?.id)
+        delivery.delivered = ["career.search." + replacement.uuidString]
+        gate.release()
+        await stop.value
+        XCTAssertEqual(fixture.alerts.watch?.id, replacement)
+        XCTAssertEqual(delivery.delivered, ["career.search." + replacement.uuidString])
+    }
+
+    @MainActor private final class Gate {
+        let entered = XCTestExpectation(description: "Notification callback suspended")
+        private var continuation: CheckedContinuation<Void, Never>?
+        func suspend() async {
+            await withCheckedContinuation {
+                continuation = $0
+                entered.fulfill()
+            }
+        }
+        func release() { continuation?.resume(); continuation = nil }
+    }
+
+    @MainActor private final class DelayedDelivery: SearchAlertNotificationDelivering {
+        var status: SearchAlertPermission = .allowed
+        var permissionGate: Gate?
+        var requestGate: Gate?
+        var deliveredGate: Gate?
+        var delivered: [String] = []
+        func permission() async -> SearchAlertPermission {
+            let sample = status, gate = permissionGate
+            permissionGate = nil
+            await gate?.suspend()
+            return sample
+        }
+        func requestPermission() async -> SearchAlertPermission {
+            let gate = requestGate
+            requestGate = nil
+            await gate?.suspend()
+            return status
+        }
+        func pendingIDs() async -> [String] { [] }
+        func deliveredIDs() async -> [String] {
+            let gate = deliveredGate
+            deliveredGate = nil
+            await gate?.suspend()
+            return delivered
+        }
+        func removePending(_ ids: [String]) {}
+        func removeDelivered(_ ids: [String]) { delivered.removeAll { ids.contains($0) } }
+        func post(id: String, title: String, body: String) async throws { delivered.append(id) }
+    }
+
     private func startedWatch() async throws -> Fixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
