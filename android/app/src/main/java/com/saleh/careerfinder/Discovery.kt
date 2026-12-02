@@ -76,7 +76,7 @@ internal object RiyadhBoardSuggestion {
 
     fun completedDefaultSearchWithoutMatches(state: DiscoveryUiState): Boolean {
         val city = state.filters.location.trim().lowercase(Locale.ROOT)
-        return (city == "riyadh" || city == "الرياض") && state.filters.query.isBlank() &&
+        return (city == "riyadh" || city == "الرياض") &&
             state.filters.sources.isEmpty() && state.displayedFilters == state.filters.cleaned() &&
             state.status == "complete" && !state.loading && !state.restoringSearch && !state.restoredSearch &&
             !state.filtersChanged && !state.submittedSearchFailed && !state.limited && state.error == null &&

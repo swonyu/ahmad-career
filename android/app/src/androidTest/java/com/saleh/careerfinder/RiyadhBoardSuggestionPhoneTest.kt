@@ -95,11 +95,11 @@ class RiyadhBoardSuggestionPhoneTest {
     @After fun clearSyntheticPhone() {
         compose.runOnIdle { owner.clear(); check(preferences.edit().clear().commit()) }
     }
-    private fun exercise(language: String, city: String) {
+    private fun exercise(language: String, city: String, keywords: String = "") {
         check(preferences.edit().putString("selection", language).commit())
         val configuration = Configuration(displayContext.resources.configuration).apply { setLocales(LocaleList(Locale.forLanguageTag(language))) }
         strings = CareerStrings(displayContext.createConfigurationContext(configuration))
-        compose.runOnIdle { model.discovery.editFilters { it.copy(location = city, remoteOnly = true) } }
+        compose.runOnIdle { model.discovery.editFilters { it.copy(query = keywords, location = city, remoteOnly = true) } }
         compose.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 CompositionLocalProvider(LocalContext provides displayContext) {
@@ -127,7 +127,8 @@ class RiyadhBoardSuggestionPhoneTest {
         assertEquals(emptyList<String>(), boards.calls[0].sources)
         assertEquals(listOf(RiyadhBoardSuggestion.SOURCE_ID), boards.calls[1].sources)
         assertEquals(city, boards.calls[1].location)
-        assertEquals("", boards.calls[1].query)
+        assertEquals(keywords, boards.calls[1].query)
+        assertEquals(keywords, model.discovery.state.value.filters.query)
         assertTrue(boards.calls[1].remoteOnly)
         assertFalse(RiyadhBoardSuggestion.available(model.discovery.state.value))
         assertEquals(0, applicationCalls)
@@ -136,4 +137,6 @@ class RiyadhBoardSuggestionPhoneTest {
 
     @Test fun englishOptInRunsExistingSearchWithoutChangingFilters() = exercise("en", "Riyadh")
     @Test fun arabicOptInPreservesArabicCityAndUsesTheTranslatedAction() = exercise("ar", "الرياض")
+    @Test fun englishTypedRoleIsPreservedOnTamaraSearch() = exercise("en", "Riyadh", "IT Manager")
+    @Test fun arabicCityAndTypedRoleArePreservedOnTamaraSearch() = exercise("ar", "الرياض", "IT Manager")
 }

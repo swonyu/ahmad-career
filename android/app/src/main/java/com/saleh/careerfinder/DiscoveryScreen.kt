@@ -244,7 +244,7 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
         }
         if (RiyadhBoardSuggestion.available(state)) item {
             Panel(Modifier.testTag("discovery.riyadhBoardSuggestion")) {
-                Text(l10n("The suggested boards found no matches. Search Tamara's public board with the same Riyadh and work arrangement filters."),
+                Text(l10n("The suggested boards found no matches. Search Tamara's public board with these filters."),
                     style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(onClick = { keyboard?.hide(); controller.searchSuggestedRiyadhBoard() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("discovery.riyadhBoardSuggestion.search")) {

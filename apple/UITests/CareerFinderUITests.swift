@@ -1717,14 +1717,17 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testRiyadhBoardSuggestionChecksAnotherBoardOnlyAfterZeroDefaultResults() {
-        for (language, city, searchTab, buttonText) in [
-            ("(en)", "Riyadh", "Search", "Search Tamara's board"),
-            ("(ar)", "الرياض", "البحث", "ابحث في لوحة تمارا")
+        for (language, city, keywords, searchTab, buttonText) in [
+            ("(en)", "Riyadh", "", "Search", "Search Tamara's board"),
+            ("(ar)", "الرياض", "", "البحث", "ابحث في لوحة تمارا"),
+            ("(en)", "Riyadh", "IT Manager", "Search", "Search Tamara's board"),
+            ("(ar)", "الرياض", "IT Manager", "البحث", "ابحث في لوحة تمارا")
         ] {
             let app = launch(languages: language, riyadhBoardSuggestion: true)
             tab(searchTab, in: app)
             let suggestion = app.buttons["discovery.riyadhBoardSuggestion"]
             XCTAssertFalse(suggestion.exists, "No board is selected before a completed search")
+            if !keywords.isEmpty { replace(app.textFields["discovery.keywords"], with: keywords, in: app) }
             replace(app.textFields["discovery.location"], with: city, in: app)
             searchFromKeyboard(in: app)
             let empty = element("discovery.empty", app: app)
@@ -1733,7 +1736,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
             reveal(suggestion, in: app)
             XCTAssertEqual(suggestion.label, buttonText)
-            capture("riyadh-board-suggestion-\(language == "(ar)" ? "ar" : "en")", app: app)
+            capture("riyadh-board-suggestion-\(language == "(ar)" ? "ar" : "en")-\(keywords.isEmpty ? "blank" : "typed")", app: app)
             suggestion.tap()
             let role = element("discovery.job.fixture-tamara-riyadh", app: app)
             reveal(role, in: app)
@@ -1741,6 +1744,7 @@ final class CareerFinderUITests: XCTestCase {
             top(app)
             XCTAssertTrue(app.textFields["discovery.location"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.textFields["discovery.location"].value as? String, city)
+            if !keywords.isEmpty { XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, keywords) }
             app.terminate()
         }
     }

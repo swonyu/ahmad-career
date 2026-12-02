@@ -608,13 +608,14 @@ private final class DiscoverySuite {
                 boardUrl: tamara.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
                 matchedCount: 1, limited: false, error: nil)], nextCursor: nil, totalMatches: 1,
             limited: false, notice: "Synthetic Tamara search")
-        for city in ["Riyadh", "الرياض"] {
+        for (city, keywords) in [("Riyadh", ""), ("الرياض", ""),
+                                 ("Riyadh", "IT Manager"), ("الرياض", "IT Manager")] {
             let service = DiscoveryStub(empty)
             service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + [tamara],
                 limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic catalog")
             service.handle = { query, _ in query.sources == [tamara.id] ? tamaraPage : empty }
             let (model, file) = store(service)
-            model.query = DiscoveryQuery(keywords: "", location: city, remoteOnly: true)
+            model.query = DiscoveryQuery(keywords: keywords, location: city, remoteOnly: true)
             await model.loadCatalog(); await model.search()
             try check(model.canSuggestRiyadhBoard, "Only a completed zero-result default search offers the separate Riyadh board")
             let restored = CareerDiscoveryStore(file: file, service: service)
@@ -624,14 +625,15 @@ private final class DiscoverySuite {
             model.query.sources = [defaults[0]]
             try check(!model.canSuggestRiyadhBoard, "An explicit board choice suppresses the suggestion")
             model.query = oldQuery
-            model.query.keywords = "engineer"
+            model.query.keywords = keywords + " changed"
             try check(!model.canSuggestRiyadhBoard, "A changed search draft suppresses the old zero-result suggestion")
             model.query = oldQuery
             await model.searchSuggestedRiyadhBoard()
             try check(service.calls.last?.0.sources == [tamara.id] && service.calls.last?.0.location == city &&
-                service.calls.last?.0.keywords.isEmpty == true && service.calls.last?.0.remoteOnly == true,
-                "Opt-in reuses Search with only the chosen board changed and preserves the user's city and remote filter")
-            try check(model.query.sources == [tamara.id] && model.jobs.map(\.id) == [tamaraJob.id] &&
+                service.calls.last?.0.keywords == keywords && service.calls.last?.0.remoteOnly == true,
+                "Opt-in reuses Search with only the board changed and preserves keywords, city and remote filter")
+            try check(model.query.sources == [tamara.id] && model.query.keywords == keywords &&
+                model.jobs.map(\.id) == [tamaraJob.id] &&
                 !model.canSuggestRiyadhBoard, "The new board is explicit and the previous zero result is replaced only after the action")
             scenarios += 1
         }

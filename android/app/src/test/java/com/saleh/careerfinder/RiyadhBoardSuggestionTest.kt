@@ -34,6 +34,16 @@ class RiyadhBoardSuggestionTest {
         }
     }
 
+    @Test fun typedKeywordRiyadhSearchAlsoOffersOnlyTheCatalogsSeparateTamaraBoard() {
+        for (city in listOf("Riyadh", "الرياض")) {
+            val state = result(city).let { it.copy(filters = it.filters.copy(query = "IT Manager"),
+                displayedFilters = it.displayedFilters!!.copy(query = "IT Manager")) }
+            assertTrue(RiyadhBoardSuggestion.completedDefaultSearchWithoutMatches(state))
+            assertTrue(RiyadhBoardSuggestion.available(state))
+            assertFalse(RiyadhBoardSuggestion.available(state.copy(filters = state.filters.copy(query = "changed"))))
+        }
+    }
+
     @Test fun savedExplicitIncompleteAndChangedResultsNeverOfferAReplacement() {
         val state = result("Riyadh")
         assertFalse(RiyadhBoardSuggestion.available(state.copy(catalog = null)))

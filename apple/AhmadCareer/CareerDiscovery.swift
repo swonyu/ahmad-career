@@ -795,7 +795,7 @@ final class CareerDiscoveryStore: ObservableObject {
     var criteriaChanged: Bool { lastQuery != nil && lastQuery != query }
     var canSuggestRiyadhBoard: Bool {
         let city = query.location.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard city == "riyadh" || city == "الرياض", query.keywords.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        guard city == "riyadh" || city == "الرياض",
               query.sources.isEmpty, lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
               !submittedSearchFailed, storageReadable, error == nil,
               let page, page.status == "complete", !page.limited, page.totalMatches == 0,

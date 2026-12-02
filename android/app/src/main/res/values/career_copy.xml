@@ -1667,7 +1667,7 @@
     <string name="c_b5088b67be90" formatted="false">"The service returned incomplete CV metadata. Your current file choice is preserved."</string>
     <string name="c_094deee4c2f5" formatted="false">"The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again."</string>
     <string name="c_fc0bc6aaf902" formatted="false">"The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying."</string>
-    <string name="c_90803bc41db3" formatted="false">"The suggested boards found no matches. Search Tamara\'s public board with the same Riyadh and work arrangement filters."</string>
+    <string name="c_d2f236ac3a37" formatted="false">"The suggested boards found no matches. Search Tamara\'s public board with these filters."</string>
     <string name="c_7107257f5281" formatted="false">"The watched boards could not be checked completely. No alert was sent."</string>
     <string name="c_37716ef92b1a" formatted="false">"The workspace changed during its read."</string>
     <string name="c_3db20a5e7e11" formatted="false">"The workspace changed while choosing a PDF. Choose it again from the intended profile."</string>

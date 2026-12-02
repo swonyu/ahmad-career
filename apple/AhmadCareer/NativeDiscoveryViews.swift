@@ -207,7 +207,7 @@ struct NativeDiscoveryScreen: View {
                     emptyState
                     if discovery.canSuggestRiyadhBoard {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(l10n("The suggested boards found no matches. Search Tamara's public board with the same Riyadh and work arrangement filters."))
+                            Text(l10n("The suggested boards found no matches. Search Tamara's public board with these filters."))
                                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             Button {
                                 focusedField = nil

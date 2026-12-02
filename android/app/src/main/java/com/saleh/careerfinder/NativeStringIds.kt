@@ -1720,7 +1720,7 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "The service returned incomplete CV metadata. Your current file choice is preserved." to R.string.c_b5088b67be90,
     "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." to R.string.c_094deee4c2f5,
     "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." to R.string.c_fc0bc6aaf902,
-    "The suggested boards found no matches. Search Tamara's public board with the same Riyadh and work arrangement filters." to R.string.c_90803bc41db3,
+    "The suggested boards found no matches. Search Tamara's public board with these filters." to R.string.c_d2f236ac3a37,
     "The watched boards could not be checked completely. No alert was sent." to R.string.c_7107257f5281,
     "The workspace changed during its read." to R.string.c_37716ef92b1a,
     "The workspace changed while choosing a PDF. Choose it again from the intended profile." to R.string.c_3db20a5e7e11,
