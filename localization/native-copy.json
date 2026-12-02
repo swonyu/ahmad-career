@@ -2100,6 +2100,20 @@
     "{0} · your record": "{0} · سجلك",
     "{0} · {1}": "{0} · {1}",
     "{0}'s application profile": "ملف التقديم الخاص بـ {0}",
-    "العربية": "العربية"
+    "العربية": "العربية",
+    "Employer data-processing consent": "الموافقة على معالجة جهة العمل للبيانات",
+    "Future contact permission": "الإذن بالتواصل مستقبلًا",
+    "Professional links": "الروابط المهنية",
+    "Additional information": "معلومات إضافية",
+    "This employer requires: {0}. Review those fields before submitting.": "تطلب جهة العمل: {0}. راجع هذه الحقول قبل الإرسال.",
+    "The employer requirements expired before dispatch. Nothing was sent.": "انتهت صلاحية متطلبات جهة العمل قبل الإرسال. لم يُرسل شيء.",
+    "The dispatch lease expired without a durable provider result. No automatic resend occurred.": "انتهت مهلة الإرسال دون نتيجة ثابتة من المزوّد. لم تحدث إعادة إرسال تلقائية.",
+    "An earlier dispatch did not record a durable result. Reconcile it before applying again.": "لم يُسجَّل لإرسال سابق نتيجة ثابتة. تحقّق من نتيجته قبل التقديم مجددًا.",
+    "The provider result could not be recorded durably. Reconcile this attempt before applying again.": "تعذّر تسجيل نتيجة المزوّد بشكل ثابت. تحقّق من نتيجة هذه المحاولة قبل التقديم مجددًا.",
+    "The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt.": "أُوقفت إعادة المحاولة التي كانت في الانتظار. ما زالت مدة انتظار المزوّد غير معروفة؛ تحقّق من النتيجة مع جهة العمل قبل أي محاولة جديدة.",
+    "The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies.": "رفض المزوّد الطلب السابق بسبب الحد الأقصى للمعدل. أُوقفت إعادة المحاولة التي كانت في الانتظار، وما زالت فترة الانتظار سارية.",
+    "Stopped before this application was sent.": "توقف قبل إرسال طلب التقديم هذا.",
+    "The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred.": "انتهت فترة الانتظار بعد رفض الطلب، وأُلغيت مراجعة لم تعد صالحة. لم تحدث إعادة إرسال تلقائية.",
+    "Blocked": "محظور"
   }
 }

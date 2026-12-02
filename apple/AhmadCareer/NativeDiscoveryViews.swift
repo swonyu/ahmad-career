@@ -999,7 +999,7 @@ private struct NativeCurrentSearchApply: View {
                                             Text(job.title).font(.subheadline.weight(.semibold))
                                             Text(job.company).font(.caption).foregroundStyle(.secondary)
                                             if let reason = blockedReasons[identity(job)] {
-                                                Text(l10n.message(reason)).font(.caption).foregroundStyle(.secondary)
+                                                Text(OfficialReceiptCopy.display(reason, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) })).font(.caption).foregroundStyle(.secondary)
                                                     .fixedSize(horizontal: false, vertical: true)
                                             }
                                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

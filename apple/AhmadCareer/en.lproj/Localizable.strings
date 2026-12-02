@@ -96,6 +96,7 @@
 "Add your name" = "Add your name";
 "Add your profile" = "Add your profile";
 "Additional details" = "Additional details";
+"Additional information" = "Additional information";
 "Additions restored locally. Nothing was sent." = "Additions restored locally. Nothing was sent.";
 "Advanced · use another service" = "Advanced · use another service";
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ.";
@@ -110,6 +111,7 @@
 "Already reviewed · {0}" = "Already reviewed · {0}";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available.";
+"An earlier dispatch did not record a durable result. Reconcile it before applying again." = "An earlier dispatch did not record a durable result. Reconcile it before applying again.";
 "An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept." = "An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept.";
 "An earlier local file could not be removed. Try again." = "An earlier local file could not be removed. Try again.";
 "An earlier review was approved elsewhere. Review its original outcome before starting another batch." = "An earlier review was approved elsewhere. Review its original outcome before starting another batch.";
@@ -215,6 +217,7 @@
 "Before your application review" = "Before your application review";
 "Blank individual profile" = "Blank individual profile";
 "Blank means no minimum" = "Blank means no minimum";
+"Blocked" = "Blocked";
 "Browse public employer boards without an account, or save a public job link from any country or profession." = "Browse public employer boards without an account, or save a public job link from any country or profession.";
 "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n" = "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n";
 "CV" = "CV";
@@ -537,6 +540,7 @@
 "Employer boards · {0} selected" = "Employer boards · {0} selected";
 "Employer checked" = "Employer checked";
 "Employer coverage and freshness" = "Employer coverage and freshness";
+"Employer data-processing consent" = "Employer data-processing consent";
 "Employer job link" = "Employer job link";
 "Employer links" = "Employer links";
 "Employer request failed (HTTP {0})." = "Employer request failed (HTTP {0}).";
@@ -623,6 +627,7 @@
 "Free more phone storage before exporting this complete historical recovery file." = "Free more phone storage before exporting this complete historical recovery file.";
 "From the employer posting" = "From the employer posting";
 "From {0} · {1}" = "From {0} · {1}";
+"Future contact permission" = "Future contact permission";
 "Future opportunities" = "Future opportunities";
 "Future opportunities: " = "Future opportunities: ";
 "Future opportunities: {0}" = "Future opportunities: {0}";
@@ -1038,6 +1043,7 @@
 "Private storage is unavailable; the original files are preserved." = "Private storage is unavailable; the original files are preserved.";
 "Procurement Manager" = "Procurement Manager";
 "Professional headline (optional)" = "Professional headline (optional)";
+"Professional links" = "Professional links";
 "Professional record" = "Professional record";
 "Profile" = "Profile";
 "Profile and résumé" = "Profile and résumé";
@@ -1456,6 +1462,7 @@
 "Stop watching" = "Stop watching";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept.";
 "Stopped" = "Stopped";
+"Stopped before this application was sent." = "Stopped before this application was sent.";
 "Stopping this search prevents future batches. Previously approved applications may still finish." = "Stopping this search prevents future batches. Previously approved applications may still finish.";
 "Storage problem. {0}" = "Storage problem. {0}";
 "Store and process this application" = "Store and process this application";
@@ -1531,11 +1538,13 @@
 "The discovery response could not be read. Previous results are preserved." = "The discovery response could not be read. Previous results are preserved.";
 "The discovery service is unavailable. Your saved opportunities are still on this phone." = "The discovery service is unavailable. Your saved opportunities are still on this phone.";
 "The discovery service returned an unreadable response. Try again later." = "The discovery service returned an unreadable response. Try again later.";
+"The dispatch lease expired without a durable provider result. No automatic resend occurred." = "The dispatch lease expired without a durable provider result. No automatic resend occurred.";
 "The earlier profile was saved. Your newer edits are still a draft." = "The earlier profile was saved. Your newer edits are still a draft.";
 "The earlier search alert watch was cleared after changing workspaces." = "The earlier search alert watch was cleared after changing workspaces.";
 "The earlier search file is unreadable and was preserved. It was not replaced by the backup." = "The earlier search file is unreadable and was preserved. It was not replaced by the backup.";
 "The employer directory was incomplete. Your saved boards are unchanged." = "The employer directory was incomplete. Your saved boards are unchanged.";
 "The employer no longer lists this posting. No application was sent." = "The employer no longer lists this posting. No application was sent.";
+"The employer requirements expired before dispatch. Nothing was sent." = "The employer requirements expired before dispatch. Nothing was sent.";
 "The employer response contained no valid Saudi listings. Previous results are preserved." = "The employer response contained no valid Saudi listings. Previous results are preserved.";
 "The employer returned an unreadable response." = "The employer returned an unreadable response.";
 "The essentials" = "The essentials";
@@ -1572,7 +1581,10 @@
 "The profile and records were cleared, but the search file could not be cleared: {0}" = "The profile and records were cleared, but the search file could not be cleared: {0}";
 "The provider accepted this application. Receipt: " = "The provider accepted this application. Receipt: ";
 "The provider accepted this application. Receipt: {0}" = "The provider accepted this application. Receipt: {0}";
+"The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies." = "The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies.";
 "The provider requested a wait. A fresh review can continue only when the service’s cooldown permits it." = "The provider requested a wait. A fresh review can continue only when the service’s cooldown permits it.";
+"The provider result could not be recorded durably. Reconcile this attempt before applying again." = "The provider result could not be recorded durably. Reconcile this attempt before applying again.";
+"The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt." = "The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt.";
 "The read response version could not be verified." = "The read response version could not be verified.";
 "The record could not be read or saved. Original data and your session draft are preserved." = "The record could not be read or saved. Original data and your session draft are preserved.";
 "The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer." = "The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer.";
@@ -1583,6 +1595,7 @@
 "The recovery download exceeded its advertised size." = "The recovery download exceeded its advertised size.";
 "The recovery file cannot be safely indexed on this phone." = "The recovery file cannot be safely indexed on this phone.";
 "The recovery snapshot is unavailable or expired. Refresh and open recovery export again." = "The recovery snapshot is unavailable or expired. Refresh and open recovery export again.";
+"The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred." = "The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred.";
 "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again." = "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again.";
 "The research bundle is missing or unreadable." = "The research bundle is missing or unreadable.";
 "The response belongs to a different account." = "The response belongs to a different account.";
@@ -1735,6 +1748,7 @@
 "This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data." = "This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data.";
 "This earlier review was changed. Prepare the updated choices instead." = "This earlier review was changed. Prepare the updated choices instead.";
 "This earlier workspace is no longer available." = "This earlier workspace is no longer available.";
+"This employer requires: {0}. Review those fields before submitting." = "This employer requires: {0}. Review those fields before submitting.";
 "This entire eligible set exceeds workspace capacity. Narrow the search and check again." = "This entire eligible set exceeds workspace capacity. Narrow the search and check again.";
 "This export is too large. Export without PDF bytes, then save the PDF separately." = "This export is too large. Export without PDF bytes, then save the PDF separately.";
 "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing." = "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing.";

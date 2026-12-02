@@ -96,6 +96,7 @@
 "Add your name" = "أضف اسمك";
 "Add your profile" = "أضف ملفك الشخصي";
 "Additional details" = "تفاصيل إضافية";
+"Additional information" = "معلومات إضافية";
 "Additions restored locally. Nothing was sent." = "استُعيدت الإضافات محليًا. لم يُرسَل شيء.";
 "Advanced · use another service" = "متقدم · استخدام خدمة أخرى";
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه.";
@@ -110,6 +111,7 @@
 "Already reviewed · {0}" = "سبقت مراجعتها · {0}";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا.";
+"An earlier dispatch did not record a durable result. Reconcile it before applying again." = "لم يُسجَّل لإرسال سابق نتيجة ثابتة. تحقّق من نتيجته قبل التقديم مجددًا.";
 "An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept." = "استخدم عنوان سابق مكافئ للخدمة اسم تخزين منفصلًا. راجع بياناته وادمجها؛ تبقى النسخة الأصلية محفوظة.";
 "An earlier local file could not be removed. Try again." = "تعذّرت إزالة ملف محلي سابق. حاول مجددًا.";
 "An earlier review was approved elsewhere. Review its original outcome before starting another batch." = "تمت الموافقة على مراجعة سابقة في مكان آخر. راجع نتيجتها الأصلية قبل بدء مجموعة جديدة من الطلبات.";
@@ -215,6 +217,7 @@
 "Before your application review" = "قبل مراجعة طلبك";
 "Blank individual profile" = "ملف شخصي فردي فارغ";
 "Blank means no minimum" = "اتركه فارغًا لعدم تحديد حد أدنى";
+"Blocked" = "محظور";
 "Browse public employer boards without an account, or save a public job link from any country or profession." = "تصفح صفحات وظائف عامة لجهات العمل دون حساب، أو احفظ رابط وظيفة عامًا من أي بلد أو مهنة.";
 "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n" = "CAREER FINDER — ملاحظات التقديم\nالتاريخ المرجعي للبحث السابق (للسجلات المحتفظ بها فقط): {0}\n\n";
 "CV" = "السيرة الذاتية";
@@ -537,6 +540,7 @@
 "Employer boards · {0} selected" = "صفحات وظائف جهات العمل · تم اختيار {0}";
 "Employer checked" = "تاريخ التحقق من جهة العمل";
 "Employer coverage and freshness" = "نطاق جهات العمل وحداثة النتائج";
+"Employer data-processing consent" = "الموافقة على معالجة جهة العمل للبيانات";
 "Employer job link" = "رابط الوظيفة لدى جهة العمل";
 "Employer links" = "روابط جهات التوظيف";
 "Employer request failed (HTTP {0})." = "تعذر الطلب إلى جهة العمل (HTTP {0}).";
@@ -623,6 +627,7 @@
 "Free more phone storage before exporting this complete historical recovery file." = "وفّر مساحة إضافية على الهاتف قبل تصدير ملف الاسترداد التاريخي الكامل.";
 "From the employer posting" = "من إعلان جهة العمل";
 "From {0} · {1}" = "من {0} · {1}";
+"Future contact permission" = "الإذن بالتواصل مستقبلًا";
 "Future opportunities" = "فرص مستقبلية";
 "Future opportunities: " = "الفرص المستقبلية: ";
 "Future opportunities: {0}" = "الفرص المستقبلية: {0}";
@@ -1038,6 +1043,7 @@
 "Private storage is unavailable; the original files are preserved." = "التخزين الخاص غير متاح؛ والملفات الأصلية محفوظة.";
 "Procurement Manager" = "مدير المشتريات";
 "Professional headline (optional)" = "العنوان المهني (اختياري)";
+"Professional links" = "الروابط المهنية";
 "Professional record" = "السجل المهني";
 "Profile" = "الملف الشخصي";
 "Profile and résumé" = "الملف الشخصي والسيرة الذاتية";
@@ -1456,6 +1462,7 @@
 "Stop watching" = "إيقاف المراقبة";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك.";
 "Stopped" = "متوقف";
+"Stopped before this application was sent." = "توقف قبل إرسال طلب التقديم هذا.";
 "Stopping this search prevents future batches. Previously approved applications may still finish." = "يمنع إيقاف هذا البحث تجهيز دفعات جديدة. وقد تكتمل الطلبات التي وافقت عليها سابقًا.";
 "Storage problem. {0}" = "مشكلة في التخزين. {0}";
 "Store and process this application" = "تخزين هذا الطلب ومعالجته";
@@ -1531,11 +1538,13 @@
 "The discovery response could not be read. Previous results are preserved." = "تعذرت قراءة استجابة البحث. احتُفظ بالنتائج السابقة.";
 "The discovery service is unavailable. Your saved opportunities are still on this phone." = "خدمة البحث غير متاحة. لا تزال فرصك المحفوظة على هذا الهاتف.";
 "The discovery service returned an unreadable response. Try again later." = "أعادت خدمة البحث استجابة غير قابلة للقراءة. حاول لاحقًا.";
+"The dispatch lease expired without a durable provider result. No automatic resend occurred." = "انتهت مهلة الإرسال دون نتيجة ثابتة من المزوّد. لم تحدث إعادة إرسال تلقائية.";
 "The earlier profile was saved. Your newer edits are still a draft." = "تم حفظ الملف الشخصي السابق. تعديلاتك الأحدث ما تزال مسودة.";
 "The earlier search alert watch was cleared after changing workspaces." = "مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل.";
 "The earlier search file is unreadable and was preserved. It was not replaced by the backup." = "تعذرت قراءة ملف البحث السابق، وقد احتُفظ به ولم تستبدله النسخة الاحتياطية.";
 "The employer directory was incomplete. Your saved boards are unchanged." = "دليل جهات العمل غير مكتمل. لم تتغير اللوحات المحفوظة.";
 "The employer no longer lists this posting. No application was sent." = "لم تعد جهة العمل تعرض هذه الوظيفة. لم يُرسل أي طلب تقديم.";
+"The employer requirements expired before dispatch. Nothing was sent." = "انتهت صلاحية متطلبات جهة العمل قبل الإرسال. لم يُرسل شيء.";
 "The employer response contained no valid Saudi listings. Previous results are preserved." = "لم تتضمن استجابة جهة العمل إعلانات سعودية صالحة. النتائج السابقة محفوظة.";
 "The employer returned an unreadable response." = "أعادت جهة العمل استجابة غير قابلة للقراءة.";
 "The essentials" = "الأساسيات";
@@ -1572,7 +1581,10 @@
 "The profile and records were cleared, but the search file could not be cleared: {0}" = "مُسح الملف الشخصي والسجلات، لكن تعذر مسح ملف البحث: {0}";
 "The provider accepted this application. Receipt: " = "قَبِل مزوّد الخدمة طلب التقديم هذا. إيصال الإرسال: ";
 "The provider accepted this application. Receipt: {0}" = "قَبِل مزوّد الخدمة طلب التقديم هذا. إيصال الإرسال: {0}";
+"The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies." = "رفض المزوّد الطلب السابق بسبب الحد الأقصى للمعدل. أُوقفت إعادة المحاولة التي كانت في الانتظار، وما زالت فترة الانتظار سارية.";
 "The provider requested a wait. A fresh review can continue only when the service’s cooldown permits it." = "طلب مزوّد الخدمة الانتظار. لا يمكن متابعة مراجعة جديدة إلا عندما تسمح مهلة انتظار الخدمة بذلك.";
+"The provider result could not be recorded durably. Reconcile this attempt before applying again." = "تعذّر تسجيل نتيجة المزوّد بشكل ثابت. تحقّق من نتيجة هذه المحاولة قبل التقديم مجددًا.";
+"The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt." = "أُوقفت إعادة المحاولة التي كانت في الانتظار. ما زالت مدة انتظار المزوّد غير معروفة؛ تحقّق من النتيجة مع جهة العمل قبل أي محاولة جديدة.";
 "The read response version could not be verified." = "تعذّر التحقق من إصدار استجابة القراءة.";
 "The record could not be read or saved. Original data and your session draft are preserved." = "تعذّرت قراءة السجل أو حفظه. البيانات الأصلية ومسودة جلستك محفوظتان.";
 "The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer." = "سيصبح السجل تابعًا لمساحة العمل المتصلة حاليًا على هذا الهاتف. تبقى الملاحظات والنسخ السابقة خاصة، ويُحتفظ بأي نسخة أخرى للمقارنة. لا يعيد هذا رابطًا محفوظًا أُزيل، ولا يرفع الملاحظات، ولا يتواصل مع جهة عمل.";
@@ -1583,6 +1595,7 @@
 "The recovery download exceeded its advertised size." = "تجاوز تنزيل الاسترداد حجمه المحدد.";
 "The recovery file cannot be safely indexed on this phone." = "لا يمكن فهرسة ملف الاسترداد بأمان على هذا الهاتف.";
 "The recovery snapshot is unavailable or expired. Refresh and open recovery export again." = "نسخة الاسترداد غير متاحة أو انتهت صلاحيتها. حدّث السجلات وافتح تصدير الاسترداد مجددًا.";
+"The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred." = "انتهت فترة الانتظار بعد رفض الطلب، وأُلغيت مراجعة لم تعد صالحة. لم تحدث إعادة إرسال تلقائية.";
 "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again." = "تعذّر إكمال الطلب. تبقى سجلاتك المحفوظة متاحة. إذا كان الأمر يتعلق بالتقديم، فحدّث إيصالات الإرسال قبل إعادة المحاولة.";
 "The research bundle is missing or unreadable." = "حزمة المعلومات البحثية مفقودة أو غير قابلة للقراءة.";
 "The response belongs to a different account." = "تخص الاستجابة حسابًا آخر.";
@@ -1735,6 +1748,7 @@
 "This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data." = "لا تحتوي هذه النسخة السابقة على سجل استرداد أصلي. اختر مراجعة نسخة الاسترداد السابقة لاستعادة بياناتها المحفوظة.";
 "This earlier review was changed. Prepare the updated choices instead." = "تغيرت هذه المراجعة السابقة. أعدّ الخيارات المحدّثة بدلًا منها.";
 "This earlier workspace is no longer available." = "لم تعد مساحة العمل السابقة هذه متاحة.";
+"This employer requires: {0}. Review those fields before submitting." = "تطلب جهة العمل: {0}. راجع هذه الحقول قبل الإرسال.";
 "This entire eligible set exceeds workspace capacity. Narrow the search and check again." = "تتجاوز كل النتائج المؤهلة سعة مساحة العمل. ضيّق البحث ثم تحقّق منها مجددًا.";
 "This export is too large. Export without PDF bytes, then save the PDF separately." = "هذا التصدير كبير جدًا. صدّر دون بيانات ملفات PDF، ثم احفظ ملف PDF منفصلًا.";
 "This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing." = "يحتوي هذا الملف على نصوص قديمة تحتاج إلى إصلاح، لكن سجلاتها الأصلية مفقودة. احتفظ بأرشيف الاسترداد الكامل أو أصلح التفاصيل المتأثرة قبل الاستيراد.";

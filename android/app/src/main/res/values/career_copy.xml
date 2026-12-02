@@ -98,6 +98,7 @@
     <string name="c_cf9cefb16ffb" formatted="false">"Add your name"</string>
     <string name="c_65749c2c9ede" formatted="false">"Add your profile"</string>
     <string name="c_00fcfc375119" formatted="false">"Additional details"</string>
+    <string name="c_a42f24143514" formatted="false">"Additional information"</string>
     <string name="c_c1fb60d86eca" formatted="false">"Additions restored locally. Nothing was sent."</string>
     <string name="c_fa9891726fe6" formatted="false">"Advanced · use another service"</string>
     <string name="c_8cfdbe12d3b8" formatted="false">"Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ."</string>
@@ -112,6 +113,7 @@
     <string name="c_4a888abfb62c" formatted="false">"Already reviewed · {0}"</string>
     <string name="c_471bd6c7ef77" formatted="false">"An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available."</string>
     <string name="c_26a65fa8cb52" formatted="false">"An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available."</string>
+    <string name="c_077d176eeec2" formatted="false">"An earlier dispatch did not record a durable result. Reconcile it before applying again."</string>
     <string name="c_84d35df46ec4" formatted="false">"An earlier equivalent service address used a separate storage name. Review and merge its data; the original copy is kept."</string>
     <string name="c_7b4313c44869" formatted="false">"An earlier local file could not be removed. Try again."</string>
     <string name="c_3e30fa9cf6ac" formatted="false">"An earlier review was approved elsewhere. Review its original outcome before starting another batch."</string>
@@ -217,6 +219,7 @@
     <string name="c_6a2a48b9350b" formatted="false">"Before your application review"</string>
     <string name="c_e9ae78f0a515" formatted="false">"Blank individual profile"</string>
     <string name="c_50327f25fd5b" formatted="false">"Blank means no minimum"</string>
+    <string name="c_18f2a0947f9d" formatted="false">"Blocked"</string>
     <string name="c_62a9dba4ddff" formatted="false">"Browse public employer boards without an account, or save a public job link from any country or profession."</string>
     <string name="c_d9ddb46fcac2" formatted="false">"CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n"</string>
     <string name="c_0f5fed1791e0" formatted="false">"CV"</string>
@@ -539,6 +542,7 @@
     <string name="c_1f8a97be38fb" formatted="false">"Employer boards · {0} selected"</string>
     <string name="c_9e9c3de4a588" formatted="false">"Employer checked"</string>
     <string name="c_8b4d13805845" formatted="false">"Employer coverage and freshness"</string>
+    <string name="c_a5f47a07f036" formatted="false">"Employer data-processing consent"</string>
     <string name="c_13b7f11559c2" formatted="false">"Employer job link"</string>
     <string name="c_504d15ae1d0b" formatted="false">"Employer links"</string>
     <string name="c_0ae10b56bf3a" formatted="false">"Employer request failed (HTTP {0})."</string>
@@ -625,6 +629,7 @@
     <string name="c_5b838eacee97" formatted="false">"Free more phone storage before exporting this complete historical recovery file."</string>
     <string name="c_7a602673817a" formatted="false">"From the employer posting"</string>
     <string name="c_29d63f65adca" formatted="false">"From {0} · {1}"</string>
+    <string name="c_22b1f0b71453" formatted="false">"Future contact permission"</string>
     <string name="c_9c5a56630255" formatted="false">"Future opportunities"</string>
     <string name="c_5c75b0d307df" formatted="false">"Future opportunities: "</string>
     <string name="c_0a069a5194ff" formatted="false">"Future opportunities: {0}"</string>
@@ -1040,6 +1045,7 @@
     <string name="c_d69efe8b7ee4" formatted="false">"Private storage is unavailable; the original files are preserved."</string>
     <string name="c_a7534aee9381" formatted="false">"Procurement Manager"</string>
     <string name="c_f711e3cb713f" formatted="false">"Professional headline (optional)"</string>
+    <string name="c_0e902739ef1a" formatted="false">"Professional links"</string>
     <string name="c_488d091fa9db" formatted="false">"Professional record"</string>
     <string name="c_d696a35bdd18" formatted="false">"Profile"</string>
     <string name="c_555ed88a4625" formatted="false">"Profile and résumé"</string>
@@ -1458,6 +1464,7 @@
     <string name="c_84833b727bd3" formatted="false">"Stop watching"</string>
     <string name="c_326dbf3e6756" formatted="false">"Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."</string>
     <string name="c_1a4f630ac1b6" formatted="false">"Stopped"</string>
+    <string name="c_31d99cdedadd" formatted="false">"Stopped before this application was sent."</string>
     <string name="c_dd31815d797a" formatted="false">"Stopping this search prevents future batches. Previously approved applications may still finish."</string>
     <string name="c_24bd3ce20295" formatted="false">"Storage problem. {0}"</string>
     <string name="c_e3c8d8691c70" formatted="false">"Store and process this application"</string>
@@ -1533,11 +1540,13 @@
     <string name="c_9f46322500c2" formatted="false">"The discovery response could not be read. Previous results are preserved."</string>
     <string name="c_94f2dda7d450" formatted="false">"The discovery service is unavailable. Your saved opportunities are still on this phone."</string>
     <string name="c_9769543d0cec" formatted="false">"The discovery service returned an unreadable response. Try again later."</string>
+    <string name="c_47adecbf48ef" formatted="false">"The dispatch lease expired without a durable provider result. No automatic resend occurred."</string>
     <string name="c_d5d06613a2ed" formatted="false">"The earlier profile was saved. Your newer edits are still a draft."</string>
     <string name="c_53f2b0c42de9" formatted="false">"The earlier search alert watch was cleared after changing workspaces."</string>
     <string name="c_5a8f0838e3b8" formatted="false">"The earlier search file is unreadable and was preserved. It was not replaced by the backup."</string>
     <string name="c_8ffacb178f65" formatted="false">"The employer directory was incomplete. Your saved boards are unchanged."</string>
     <string name="c_291efa1bcc2f" formatted="false">"The employer no longer lists this posting. No application was sent."</string>
+    <string name="c_90df3502130c" formatted="false">"The employer requirements expired before dispatch. Nothing was sent."</string>
     <string name="c_3df87cde8712" formatted="false">"The employer response contained no valid Saudi listings. Previous results are preserved."</string>
     <string name="c_c723c73426e5" formatted="false">"The employer returned an unreadable response."</string>
     <string name="c_8ace4c2a07d7" formatted="false">"The essentials"</string>
@@ -1574,7 +1583,10 @@
     <string name="c_f2dc08d4df4e" formatted="false">"The profile and records were cleared, but the search file could not be cleared: {0}"</string>
     <string name="c_b632e2bc3ca8" formatted="false">"The provider accepted this application. Receipt: "</string>
     <string name="c_4d46285b9294" formatted="false">"The provider accepted this application. Receipt: {0}"</string>
+    <string name="c_e5be71786d92" formatted="false">"The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies."</string>
     <string name="c_305a7ac77e3d" formatted="false">"The provider requested a wait. A fresh review can continue only when the service’s cooldown permits it."</string>
+    <string name="c_d49d79338879" formatted="false">"The provider result could not be recorded durably. Reconcile this attempt before applying again."</string>
+    <string name="c_3ed849224019" formatted="false">"The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt."</string>
     <string name="c_215ce4a573b7" formatted="false">"The read response version could not be verified."</string>
     <string name="c_3049f2d496d5" formatted="false">"The record could not be read or saved. Original data and your session draft are preserved."</string>
     <string name="c_fea4c71baaea" formatted="false">"The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer."</string>
@@ -1585,6 +1597,7 @@
     <string name="c_c96707a1ba96" formatted="false">"The recovery download exceeded its advertised size."</string>
     <string name="c_b86812435c6e" formatted="false">"The recovery file cannot be safely indexed on this phone."</string>
     <string name="c_31185258a245" formatted="false">"The recovery snapshot is unavailable or expired. Refresh and open recovery export again."</string>
+    <string name="c_f7905d5029ff" formatted="false">"The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred."</string>
     <string name="c_ecbfe9aad8f4" formatted="false">"The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again."</string>
     <string name="c_0774fbf223fe" formatted="false">"The research bundle is missing or unreadable."</string>
     <string name="c_d3b9a1187c15" formatted="false">"The response belongs to a different account."</string>
@@ -1737,6 +1750,7 @@
     <string name="c_c455126216ae" formatted="false">"This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data."</string>
     <string name="c_a1adeacd20ed" formatted="false">"This earlier review was changed. Prepare the updated choices instead."</string>
     <string name="c_ddfbada7d63f" formatted="false">"This earlier workspace is no longer available."</string>
+    <string name="c_9f0a881eb9ab" formatted="false">"This employer requires: {0}. Review those fields before submitting."</string>
     <string name="c_eebe65eac6d5" formatted="false">"This entire eligible set exceeds workspace capacity. Narrow the search and check again."</string>
     <string name="c_2e06707686bd" formatted="false">"This export is too large. Export without PDF bytes, then save the PDF separately."</string>
     <string name="c_fa8f81d806d9" formatted="false">"This file contains older text that needs repair, but its original records are missing. Keep the complete recovery archive or repair the affected details before importing."</string>

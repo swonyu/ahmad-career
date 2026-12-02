@@ -836,7 +836,7 @@ private fun ApplyScreen(state: CareerUiState, model: CareerViewModel, connect: (
                 if (!reviewed?.privacyPolicyUrl.isNullOrBlank()) TextButton(onClick = { openLink(context, reviewed.privacyPolicyUrl) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(l10n("Read this employer’s privacy policy")) }
                 if (reviewed?.state == "blocked") {
                     StatusPill("Needs attention", true)
-                    Text(l10n(reviewed.reason), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(OfficialReceiptCopy.display(reviewed.reason, l10n.locale.language == "ar", { l10n(it) }, { key, args -> l10n.format(key, args) }, { l10n(it) }), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { openLink(context, job.url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Complete on employer site")) }
                 }
             }
@@ -908,7 +908,7 @@ internal fun ReviewCard(item: ReviewItem, profileRevision: Int? = null, evidence
             if (fingerprint) Text(item.resume.sha256, style = MaterialTheme.typography.bodySmall)
         }
         ApplicationCvDetails("review-$evidenceKey", item.resume?.name, profileRevision, prepared = true)
-        if (item.reason.isNotBlank()) Text(l10n.message(item.reason), color = MaterialTheme.colorScheme.error)
+        if (item.reason.isNotBlank()) Text(OfficialReceiptCopy.display(item.reason, l10n.locale.language == "ar", { l10n(it) }, { key, args -> l10n.format(key, args) }, { l10n.message(it) }), color = MaterialTheme.colorScheme.error)
         if (item.state == "rate_limited") Text(l10n.format("Provider cooldown: {0}", listOf((l10n.dateTime(item.retryAt)).toString())), style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -971,7 +971,7 @@ private fun ReceiptsScreen(state: CareerUiState, model: CareerViewModel, browse:
                     OutlinedButton(onClick = { model.stopAndCheckReceipt(receipt.id, receipt.planId) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(l10n("Stop")) }
                 }
-                if (receipt.error.isNotBlank()) Text(l10n.message(receipt.error), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (receipt.error.isNotBlank()) Text(OfficialReceiptCopy.display(receipt.error, l10n.locale.language == "ar", { l10n(it) }, { key, args -> l10n.format(key, args) }, { l10n.message(it) }), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(state.activePlans) { id -> OutlinedButton(onClick = { model.stop(id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(l10n("Stop remaining applications")) } }
