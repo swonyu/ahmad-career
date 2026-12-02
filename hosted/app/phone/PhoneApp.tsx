@@ -636,7 +636,7 @@ export default function PhoneApp({ account }: { account: Account }) {
     if (!Object.values(essentials).every(Boolean)) throw Error("Add your name, a valid email, and a PDF CV in Profile first.");
     editAutoSearch(capture.id, value => ({ ...value, phase: "preparing" }));
     try {
-      let savedCount = 0;
+      let savedCount = 0, nextCandidate = 0;
       const prepared = await prepareCurrentSearchChunks(capture.selection.eligible, {
         assertCurrent: assertCapture,
         saveJob: async job => {
@@ -654,6 +654,21 @@ export default function PhoneApp({ account }: { account: Account }) {
         },
         onSaved: count => editAutoSearch(capture.id, value => ({ ...value, preparedJobs: count })),
         prepareChunk: async jobs => {
+          // Check only the jobs that still need a plan. Repeating the original
+          // full-set count would reject the final job after the first plan used a slot.
+          const remaining = capture.selection.eligible.slice(nextCandidate);
+          nextCandidate += jobs.length;
+          if (remaining.length < jobs.length || jobs.some((job, index) => jobIdentity(job.url) !== jobIdentity(remaining[index].url))) {
+            throw Error("The service returned a different application review. Refresh before continuing.");
+          }
+          const live = workspaceFromResponse(await phoneAPI("/api/phone/workspace"));
+          assertCapture();
+          if (live.accountId !== current.accountId || live.workspaceId !== current.workspaceId || live.profile.revision !== current.profile.revision) {
+            throw Error("Your workspace or prepared reviews changed. Refresh before approving anything.");
+          }
+          const capacityNow = currentSearchCapacity(remaining, live);
+          if (!capacityNow) throw Error("Workspace capacity could not be verified. Refresh online records before preparing reviews; no applications were sent.");
+          if (!capacityNow.enough) throw Error("This entire eligible set exceeds the workspace review capacity. Narrow this search deliberately and check it again; no applications were sent.");
           const ids = jobs.map(job => job.remoteId!);
           const result = await phoneAPI("/api/phone/prepare", { method: "POST", body: employerReviewRequest(current.workspaceId, jobs.map(job => ({ remoteId: job.remoteId!, url: job.url, company: job.company })), employerAnswers, profileAnswerKey(current.profile, { accountId: current.accountId, workspaceId: current.workspaceId })) });
           const review = planSchema.parse(result.plan);
@@ -1059,6 +1074,7 @@ export default function PhoneApp({ account }: { account: Account }) {
     editAutoSearch(capture.id, value => ({ ...value, phase: "sending" }));
     const submitted = new Set<string>(), stopped = new Set<string>();
     let outcome: "complete" | "paused" | "waiting" | "stopped" | "limit" = "complete";
+    let invalidated = false;
     try {
       for (const review of capture.plans) {
         assertCurrent(generation, capture.scope);
@@ -1067,6 +1083,18 @@ export default function PhoneApp({ account }: { account: Account }) {
         if (!review.items.some(item => item.state === "ready")) continue;
         const current = online();
         if (current.accountId !== capture.accountId || current.workspaceId !== capture.workspaceId) throw Error("Your workspace changed. Reload before continuing.");
+        const dataNow = local();
+        const latest = current.recoverablePlans.find(row => row.id === review.id);
+        const reviewMoved = !latest || latest.digest !== review.digest || latest.profileRevision !== review.profileRevision || current.profile.revision !== review.profileRevision;
+        const localMoved = Boolean(dataNow.profileDirty || formChanged || (dataNow.profile && dataNow.profile.revision !== current.profile.revision));
+        let detailsMoved = false;
+        if (!reviewMoved && !localMoved) {
+          try { checkReview(review, current.profile, [...dataNow.jobs, ...current.jobs], dataNow.records); }
+          catch { detailsMoved = true; }
+        }
+        if (reviewMoved || localMoved || detailsMoved) {
+          invalidated = true; outcome = "paused"; break;
+        }
         const batch = await beginBatch(current, review.id, generation, capture.scope, false);
         try {
           if (stopRequestedRef.current) { outcome = "stopped"; break; }
@@ -1096,7 +1124,8 @@ export default function PhoneApp({ account }: { account: Account }) {
         await putWorkspace(refreshed);
       }
       editAutoSearch(capture.id, value => ({ ...value, phase: outcome === "complete" ? "complete" : outcome === "stopped" ? "stopped" : "paused" }));
-      setNotice({ text: outcome === "complete" ? "Current-search processing finished. Check each receipt; blocked or uncertain outcomes were not confirmed applications."
+      setNotice({ text: invalidated ? "This review changed or expired. Prepare a new review."
+        : outcome === "complete" ? "Current-search processing finished. Check each receipt; blocked or uncertain outcomes were not confirmed applications."
         : outcome === "stopped" ? "Remaining unsent current-search applications were stopped. Check receipts for any request already in flight."
           : "Current-search processing paused. Check receipts and continue any approved review in Applications before trying again." });
     } catch (error) {
