@@ -468,7 +468,9 @@ private struct NativeSavedComparisonSheet: View {
             NativeList {
                 if let items = model.savedComparisonItems(keys) {
                     if dynamicTypeSize.isAccessibilitySize {
-                        ForEach(items, id: \.key.rowID) { item in NativeSavedComparisonCard(item: item) }
+                        ForEach(Array(items.enumerated()), id: \.element.key.rowID) { index, item in
+                            NativeSavedComparisonCard(item: item, index: index)
+                        }
                     } else {
                         NativeSavedComparisonColumns(items: items)
                     }
@@ -501,24 +503,26 @@ private func savedComparisonEmployerLabel(_ item: PhoneSavedComparisonItem, loca
     return l10n.format("Open job: {0} in {1}", [l10n.format("{0} at {1}", [title, company]), location])
 }
 
+private func savedComparisonLocation(_ item: PhoneSavedComparisonItem, _ l10n: NativeCopy) -> String {
+    item.job.location.isEmpty ? l10n("Location not specified") : spokenListingLocation(item.job.location, l10n)
+}
+
+private func savedComparisonFactContext(_ item: PhoneSavedComparisonItem, index: Int, l10n: NativeCopy) -> String {
+    let number = (index + 1).formatted(.number.locale(l10n.locale))
+    let title = item.job.title.isEmpty ? l10n("Opportunity") : item.job.title
+    let company = item.job.company.isEmpty ? l10n("Not recorded") : item.job.company
+    return l10n("Opportunity") + " " + number + " · "
+        + l10n.format("{0} at {1}", [title, company]) + " · " + savedComparisonLocation(item, l10n)
+}
+
 /// At standard text sizes, shared rows keep both openings visible together.
 /// Accessibility text keeps the existing full-width cards and natural reading order.
 private struct NativeSavedComparisonColumns: View {
     @NativeLocalization private var l10n
     let items: [PhoneSavedComparisonItem]
 
-    private func location(_ item: PhoneSavedComparisonItem) -> String {
-        item.job.location.isEmpty ? l10n("Location not specified") : spokenListingLocation(item.job.location, l10n)
-    }
     private func identifier(_ item: PhoneSavedComparisonItem, _ suffix: String) -> String {
         "saved.comparison." + item.key.rowID + "." + suffix
-    }
-    private func factContext(_ item: PhoneSavedComparisonItem, index: Int) -> String {
-        let number = (index + 1).formatted(.number.locale(l10n.locale))
-        let title = item.job.title.isEmpty ? l10n("Opportunity") : item.job.title
-        let company = item.job.company.isEmpty ? l10n("Not recorded") : item.job.company
-        return l10n("Opportunity") + " " + number + " · "
-            + l10n.format("{0} at {1}", [title, company]) + " · " + location(item)
     }
     private func factRow(_ label: String, _ suffix: String,
                          value: @escaping (PhoneSavedComparisonItem) -> String) -> some View {
@@ -529,7 +533,7 @@ private struct NativeSavedComparisonColumns: View {
                     let item = items[index]
                     Text(value(item)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityLabel(Text(l10n(label) + ", " + factContext(item, index: index)))
+                        .accessibilityLabel(Text(l10n(label) + ", " + savedComparisonFactContext(item, index: index, l10n: l10n)))
                         .accessibilityValue(Text(value(item)))
                         .accessibilityIdentifier(identifier(item, suffix))
                 }
@@ -541,10 +545,10 @@ private struct NativeSavedComparisonColumns: View {
             HStack(alignment: .top, spacing: 14) {
                 ForEach(items, id: \.key.rowID) { item in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(location(item)).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
+                        Text(savedComparisonLocation(item, l10n)).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(Text(l10n("Location")))
-                            .accessibilityValue(Text(location(item)))
+                            .accessibilityValue(Text(savedComparisonLocation(item, l10n)))
                             .accessibilityIdentifier(identifier(item, "location"))
                         Text(item.job.title.isEmpty ? l10n("Opportunity") : item.job.title).font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
@@ -593,7 +597,7 @@ private struct NativeSavedComparisonColumns: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(savedComparisonEmployerLabel(item, location: location(item), l10n: l10n))
+                        .accessibilityLabel(savedComparisonEmployerLabel(item, location: savedComparisonLocation(item, l10n), l10n: l10n))
                         .accessibilityIdentifier(identifier(item, "employer"))
                     }
                 }
@@ -605,18 +609,23 @@ private struct NativeSavedComparisonColumns: View {
 private struct NativeSavedComparisonCard: View {
     @NativeLocalization private var l10n
     let item: PhoneSavedComparisonItem
+    let index: Int
     private func fact(_ label: String, _ value: String, _ suffix: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(l10n(label)).font(.caption).foregroundStyle(.secondary)
             Text(value).fixedSize(horizontal: false, vertical: true)
-        }.accessibilityElement(children: .combine).accessibilityIdentifier("saved.comparison." + item.key.rowID + "." + suffix)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(l10n(label) + ", " + savedComparisonFactContext(item, index: index, l10n: l10n)))
+        .accessibilityValue(Text(value))
+        .accessibilityIdentifier("saved.comparison." + item.key.rowID + "." + suffix)
     }
     var body: some View {
         Section {
             Text(item.job.title.isEmpty ? l10n("Opportunity") : item.job.title).font(.title3.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("saved.comparison." + item.key.rowID + ".title")
             Text(item.job.company.isEmpty ? l10n("Not recorded") : item.job.company).font(.headline)
-            fact("Location", item.job.location.isEmpty ? l10n("Location not specified") : spokenListingLocation(item.job.location, l10n), "location")
+            fact("Location", savedComparisonLocation(item, l10n), "location")
             if item.recordOnly { Text(l10n("Application record · bookmark removed")).font(.caption).foregroundStyle(.secondary) }
             fact("Source", item.job.sourceName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? item.job.sourceName! : l10n("Not recorded"), "source")
             fact("Last checked", item.job.checkedAt.flatMap(ApplicationReviewPolicy.date).map { l10n.date($0, includeTime: true) } ?? l10n("Not recorded"), "checkedAt")
@@ -625,7 +634,7 @@ private struct NativeSavedComparisonCard: View {
             if item.conflictingRecords { Text(l10n("Record versions need review.")).font(.footnote).foregroundStyle(.secondary) }
             if let url = MobileApplicationPolicy.jobURL(item.job.url) {
                 Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
-                    .accessibilityLabel(savedComparisonEmployerLabel(item, location: item.job.location.isEmpty ? l10n("Location not specified") : spokenListingLocation(item.job.location, l10n), l10n: l10n))
+                    .accessibilityLabel(savedComparisonEmployerLabel(item, location: savedComparisonLocation(item, l10n), l10n: l10n))
                     .accessibilityIdentifier("saved.comparison." + item.key.rowID + ".employer")
             }
         }
