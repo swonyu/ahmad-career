@@ -15,9 +15,9 @@ const CATALOG_INPUT=[
   ['greenhouse','global','duolingo','Duolingo'],
   ['lever','global','lyrahealth','Lyra Health'],
   ['lever','global','zoox','Zoox'],
-  ['greenhouse','global','tamara','Tamara'],
-  ['greenhouse','global','brkz','BRKZ'],
-  ['lever','global','soum','Soum'],
+  ['greenhouse','global','tamara','Tamara','SA'],
+  ['greenhouse','global','brkz','BRKZ','SA'],
+  ['lever','global','soum','Soum','SA'],
 ];
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 class DiscoveryError extends Error {constructor(code,message,status=400,retrySeconds=0){super(message);this.code=code;this.status=status;this.retrySeconds=retrySeconds}}
@@ -40,7 +40,8 @@ function plain(value,max){
   }).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' ').replace(/[<>\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim();
   return [...decoded].slice(0,max).join('');
 }
-export const DISCOVERY_SOURCES=Object.freeze(CATALOG_INPUT.map(args=>Object.freeze(sourceRecord(...args))));
+export const DISCOVERY_SOURCES=Object.freeze(CATALOG_INPUT.map(([provider,region,board,name,employerCountry])=>
+  Object.freeze({...sourceRecord(provider,region,board,name),...(employerCountry ? {employerCountry} : {})})));
 export const DEFAULT_DISCOVERY_SOURCES=Object.freeze(DISCOVERY_SOURCES.slice(0,4).map(s=>s.id));
 
 /** Only an ATS identity is accepted. No supplied URL is ever fetched. */

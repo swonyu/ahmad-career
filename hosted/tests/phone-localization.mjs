@@ -462,7 +462,7 @@ const addEmployerBoard = ${actions[0].initializer.getText(phoneTree)}; const sea
   const filters = Object.freeze({ query: mixedJob.title, location: mixedJob.location, remoteOnly: false, sources: searchSources });
   const changes = [], touched = [];
   const element = renderPhoneFragment(phoneFragment(node => hasClass(node, 'phone-search-options')), language, {
-    ...sourceHelpers, ...sourceIdentity, catalog: { sources: catalogBoards }, searchSources, filters, customBoard: '',
+    ...sourceHelpers, ...sourceIdentity, catalog: { sources: catalogBoards }, saudiEmployers: [], searchSources, filters, customBoard: '',
     SlidersHorizontal: () => null,
     filterDraftRef: { current: filters }, snapshotRef: { current: {} },
     setFilters: value => changes.push(value),
