@@ -120,4 +120,40 @@ class CurrentSearchAutoApplyTest {
         assertEquals(1, selection(state.copy(receipts = emptyList(), importedReceipts = listOf(receipt),
             recoverablePlans = emptyList(), workspaceUsage = WorkspaceUsage(0, 21, 0, 499))).tracked)
     }
+
+    @Test fun twentyOneJobsNeedTwoReviewsAndKeepTheFinalJobExplicit() {
+        val jobs = (1..21).map(::job)
+        val open = CurrentSearchAutoApply.capacity(jobs, CareerUiState(), WorkspaceUsage(179, 98, 479, 21))
+        assertEquals(21, open.requiredJobs)
+        assertEquals(2, open.requiredPlans)
+        assertTrue(open.enough)
+        assertFalse(CurrentSearchAutoApply.capacity(jobs, CareerUiState(), WorkspaceUsage(180, 98, 479, 21)).enough)
+        assertFalse(CurrentSearchAutoApply.capacity(jobs, CareerUiState(), WorkspaceUsage(179, 99, 479, 21)).enough)
+        assertFalse(CurrentSearchAutoApply.capacity(jobs, CareerUiState(), WorkspaceUsage(179, 98, 480, 21)).enough)
+        assertFalse(CurrentSearchAutoApply.capacity(jobs, CareerUiState(), WorkspaceUsage(179, 98, 479, 20)).enough)
+        val remainder = CurrentSearchAutoApply.capacity(listOf(job(21)), CareerUiState(), WorkspaceUsage(199, 99, 499, 1))
+        assertEquals(1, remainder.requiredPlans)
+        assertTrue(remainder.enough)
+        assertFalse(CurrentSearchAutoApply.capacity(listOf(job(21)), CareerUiState(), WorkspaceUsage(200, 99, 499, 1)).enough)
+
+        val frozen = FrozenCurrentSearch(filters, "2026-12-02T12:00:00Z", jobs, 21, 0)
+        val confirmed = (1..20).map {
+            ApplicationReceipt("confirmed-$it", "Engineer $it", "Example", "confirmed", "synthetic-$it", "", "", "test", "", "lever", url = job(it).url)
+        }
+        val kept = CurrentSearchAutoApply.select(frozen, CareerUiState(receipts = confirmed, liveEnabled = true))
+        assertEquals(listOf(job(21)), kept.eligible)
+        assertEquals(20, kept.tracked)
+        val cancelled = confirmed.map { it.copy(state = "cancelled", applicationId = "") }
+        assertEquals(21, CurrentSearchAutoApply.select(frozen, CareerUiState(receipts = cancelled, liveEnabled = true)).eligible.size)
+        val uncertain = confirmed + ApplicationReceipt("uncertain-21", "Engineer 21", "Example", "uncertain", "", "", "", "test", "", "lever", url = job(21).url)
+        val blocked = CurrentSearchAutoApply.select(frozen, CareerUiState(receipts = uncertain, liveEnabled = true))
+        assertTrue(blocked.eligible.isEmpty())
+        assertEquals(1, blocked.uncertain)
+        val ready = ApplicationReceipt("ready-21", "Engineer 21", "Example", "ready", "", "", "", "test", "", "lever", planId = "batch-final", url = job(21).url)
+        assertTrue(CurrentSearchAutoApply.select(frozen, CareerUiState(receipts = confirmed + ready, liveEnabled = true, activePlans = listOf("batch-final"))).eligible.isEmpty())
+        val expired = ReviewPlan("batch-final", "digest", 1, Instant.now().minusSeconds(120).toString(), emptyList())
+        val again = CurrentSearchAutoApply.select(frozen, CareerUiState(receipts = confirmed + ready, liveEnabled = true, plan = expired))
+        assertEquals(listOf(job(21)), again.eligible)
+        assertEquals(20, again.tracked)
+    }
 }

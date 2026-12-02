@@ -521,6 +521,12 @@ private final class DiscoverySuite {
             try check(firstBatch.count == 20 && secondBatch.count == 20
                 && CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: fortyKeys).count == 15,
                 "More than twenty results advance through bounded, non-overlapping review batches")
+            let twentyOne = Array(all.prefix(21))
+            let firstTwenty = CurrentSearchApplicationPolicy.nextBatch(twentyOne, excluding: [])
+            let finalOne = CurrentSearchApplicationPolicy.nextBatch(twentyOne, excluding: Set(firstTwenty.map { MobileApplicationPolicy.jobIdentity($0.url) }))
+            try check(firstTwenty.count == 20 && finalOne.count == 1
+                && Set(firstTwenty.map(\.id)).isDisjoint(with: Set(finalOne.map(\.id))),
+                "Twenty-one verified jobs split into an explicit batch of twenty and one")
             await model.search(more: true)
             try check(model.jobs == all && model.searchSessionID == searchSession,
                       "Paging retains the same Search session after adding the missing rows")

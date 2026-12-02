@@ -55,6 +55,22 @@ struct MobileApplicationCheck {
               "The complete run rejects a workspace-attempt shortage")
         check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 98, attempts: 475, service: 24))!.fits(newJobs: 25, candidates: 25),
               "The complete run rejects a service-attempt shortage")
+        let twentyOne = CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 98, attempts: 479, service: 21))!
+        check(twentyOne.fits(newJobs: 21, candidates: 21),
+              "Twenty-one candidates fit only when both the batch of twenty and the final job fit every budget")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 180, plans: 98, attempts: 479, service: 21))!.fits(newJobs: 21, candidates: 21),
+              "Twenty saved-job slots do not authorize a twenty-one job run")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 99, attempts: 479, service: 21))!.fits(newJobs: 21, candidates: 21),
+              "One review slot does not cover twenty-one jobs")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 98, attempts: 480, service: 21))!.fits(newJobs: 21, candidates: 21),
+              "Twenty workspace attempts do not cover twenty-one jobs")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 179, plans: 98, attempts: 479, service: 20))!.fits(newJobs: 21, candidates: 21),
+              "Twenty service attempts do not cover twenty-one jobs")
+        let finalJob = CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 199, plans: 99, attempts: 499, service: 1))!
+        check(finalJob.fits(newJobs: 1, candidates: 1),
+              "The twenty-first job can be reviewed when one slot remains in every budget")
+        check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 200, plans: 99, attempts: 499, service: 1))!.fits(newJobs: 1, candidates: 1),
+              "A capacity drop before the final job blocks that explicit batch")
         for (label, rtl) in [("iOS (Apple)", false), ("iOS (السعودية)", false), ("٢٠٢٦ · مهندس iOS", true),
                              ("2026 · (Software)", false), ("123 · שלום", true), ("42 —", false)] {
             check(MobileApplicationPolicy.startsRightToLeft(label) == rtl,
