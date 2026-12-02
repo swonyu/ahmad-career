@@ -374,6 +374,7 @@
     <string name="c_89ccbd44c5bd" formatted="false">"تبقى السجلات المتصلة وإيصالات الإرسال محفوظة."</string>
     <string name="c_856193de270e" formatted="false">"الخدمة المتصلة"</string>
     <string name="c_8d19792968d8" formatted="false">"متصل بـ {0}"</string>
+    <string name="c_5cc4d8a380ac" formatted="false">"متصل · لم يُتحقق من الحالة عبر الإنترنت بعد"</string>
     <string name="c_070d648dab1a" formatted="false">"تم الاتصال. احتُفظ بمسودة هاتفك؛ راجعها واحفظها قبل التقديم."</string>
     <string name="c_55838af20a90" formatted="false">"لن تُرسل مسودتك عند ربط الهاتف. يمكنك حفظ ملفك الشخصي في مساحة العمل عندما تختار."</string>
     <string name="c_ec3fab21d0eb" formatted="false">"أبقى الاتصال مسودة هاتفك السابقة منفصلة. انسخها فقط إذا كانت تخص الشخص الذي يستخدم مساحة العمل هذه؛ تبقى النسخة الأصلية متاحة."</string>
@@ -839,6 +840,7 @@
     <string name="c_d174badc7ea9" formatted="false">"مراجعة أخيرة."</string>
     <string name="c_1b774f3cfe6a" formatted="false">"رمز لمرة واحدة"</string>
     <string name="c_f27f1552c1fb" formatted="false">"رمز اتصال يُستخدم مرة واحدة"</string>
+    <string name="c_e01fa1c4a65f" formatted="false">"تم التحقق عبر الإنترنت في هذه الجلسة"</string>
     <string name="c_431fc49df09e" formatted="false">"إعداد افتراضي فقط لحاسبة العروض المحلية. تبقى المعايير الحالية والمعلومات المصدرية المقوّمة بالريال السعودي مقوّمة بالريال السعودي؛ ولا يُجرى تحويل للعملة."</string>
     <string name="c_e6e6702f0365" formatted="false">"يمكن إزالة رابط محفوظ على هذا الهاتف فقط من هنا. تبقى السجلات المتصلة محفوظة."</string>
     <string name="c_93d35841b2d2" formatted="false">"اختيار مسمى من ملفك في صفحة البحث يملأ حقل المسمى فقط. التفضيلات الأخرى لا تصفّي النتائج ولا تثبت حق العمل."</string>
@@ -929,6 +931,7 @@
     <string name="c_750d49d349a8" formatted="false">"مسودة الهاتف · احفظها قبل التقديم"</string>
     <string name="c_0cf08ee0c32b" formatted="false">"تبقى مسودات الهاتف متاحة بعد فصل الاتصال أو حذف الحساب المستضاف. النسخ الاحتياطية للجهاز والصادرات التي شاركتها نسخ منفصلة تديرها من إعداداتها ووجهاتها الخاصة."</string>
     <string name="c_5a21033f0cdd" formatted="false">"تُشفَّر مسودات الهاتف والسجلات الخاصة والبحث الأخير وتُستثنى من النسخ الاحتياطي للجهاز. يؤدي حفظ ملف شخصي متصل إلى رفع حقوله وملف PDF إلى الخدمة التي اخترتها. تُخزَّن الوظائف التي تمت مزامنتها وإيصالات الإرسال هناك أيضًا."</string>
+    <string name="c_7a7d7462fbe7" formatted="false">"على الهاتف فقط · لم يُتحقق عبر الإنترنت"</string>
     <string name="c_909c1c847b4c" formatted="false">"تم ربط الهاتف. راجع مسودة الهاتف المحفوظة في الملف الشخصي لتختار نسخها بنفسك."</string>
     <string name="c_14c6ec1c0af1" formatted="false">"تم تصدير مساحة عمل الهاتف. يحتوي الملف على بيانات خاصة{0}. احتفظ به في مكان تثق به؛ ولا يتضمن رموز الاتصال أو صلاحية الموافقة."</string>
     <string name="c_ddaa270e011f" formatted="false">"تخطيط متابعة"</string>
@@ -1039,6 +1042,7 @@
     <string name="c_2f6aeb7ea6ec" formatted="false">"تم اختيار التعديل المسترجع. افتح سجله لمراجعته وحفظه؛ نسخ المسودة السابقة محفوظة."</string>
     <string name="c_6b55b8434c2e" formatted="false">"مسودات الفرص المسترجعة"</string>
     <string name="c_e48f5780c0bc" formatted="false">"أُلغي تنزيل ملف الاسترداد. معلوماتك المحفوظة لم تتغير."</string>
+    <string name="c_88dd6ba132f0" formatted="false">"يلزم مراجعة الاسترداد قبل الحفظ أو التقديم"</string>
     <string name="c_0e9161011702" formatted="false">"تحديث"</string>
     <string name="c_e94d1300b1e3" formatted="false">"تحديث الطلبات"</string>
     <string name="c_edb63f99a219" formatted="false">"تحديث حالة الإتاحة"</string>
