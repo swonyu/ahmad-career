@@ -20,6 +20,42 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
             acceptanceRoot: root)
     }
 
+    func testNotificationOpensOnlyItsOwnWatchBeforeAndAfterRestore() async throws {
+        let fixture = try await startedWatch()
+        let original = try XCTUnwrap(fixture.alerts.watch)
+        let originalNotification = "career.search." + original.id.uuidString + ".1733184000000"
+        let unrelatedNotification = "career.search." + UUID().uuidString + ".1733184000000"
+        let receiptFile = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let beforeWarm = try Data(contentsOf: receiptFile)
+
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, original.id)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: unrelatedNotification)
+        XCTAssertEqual(try Data(contentsOf: receiptFile), beforeWarm,
+            "A warm app must not search from another watch's notification")
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: originalNotification)
+        XCTAssertNotEqual(try Data(contentsOf: receiptFile), beforeWarm,
+            "A warm app opens the notification's current watched search")
+
+        var replacement = original
+        replacement.id = UUID()
+        try JSONEncoder().encode(replacement).write(to: fixture.alertsFile, options: .atomic)
+        let restoredDiscovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc))
+        fixture.alerts.configure(file: fixture.alertsFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        restoredDiscovery.attach(to: replacement.scope)
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, replacement.id)
+        let beforeCold = try Data(contentsOf: receiptFile)
+
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: originalNotification)
+        XCTAssertEqual(try Data(contentsOf: receiptFile), beforeCold,
+            "A cold restored app must not open a replacement watch from an old card")
+        let replacementNotification = "career.search." + replacement.id.uuidString + ".1733184000001"
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: replacementNotification)
+        XCTAssertNotEqual(try Data(contentsOf: receiptFile), beforeCold,
+            "A cold restored app opens the card for its current watch")
+    }
+
     func testTemporaryWriteFailureRecoversWhenStorageBecomesWritable() async throws {
         let fixture = try await startedWatch()
         let due = try makeDue(fixture)

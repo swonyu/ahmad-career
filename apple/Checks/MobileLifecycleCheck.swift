@@ -1411,6 +1411,25 @@ private final class LifecycleSuite {
                 == Array(deliveredIDs.prefix(3)), "Opt-out clears only this app's delivered follow-ups")
             try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs, schedule: activeReminders, allowed: false)
                 == Array(deliveredIDs.prefix(3)), "Denied permission clears only this app's delivered follow-ups")
+            let warmWatchID = UUID(uuidString: "00000000-0000-4000-8000-0000000000AA")!
+            let replacementWatchID = UUID(uuidString: "00000000-0000-4000-8000-0000000000BB")!
+            let oldSearchNotification = "career.search." + warmWatchID.uuidString + ".1733184000000"
+            let newSearchNotification = "career.search." + replacementWatchID.uuidString + ".1733184000001"
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: warmWatchID) == .watchedSearch,
+                "A warm notification opens its own current watched search")
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: replacementWatchID) == .none
+                && CareerNotificationRoute.destination(for: newSearchNotification, activeWatchID: replacementWatchID) == .watchedSearch,
+                "An old notification cannot open a replacement watched search")
+            let restoredWatchID = UUID(uuidString: warmWatchID.uuidString)!
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil) == .none
+                && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: restoredWatchID) == .watchedSearch,
+                "Cold launch waits for the matching restored watch before routing")
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification + "extra", activeWatchID: restoredWatchID) == .none
+                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: restoredWatchID) == .none,
+                "Only the current watch's complete numeric notification identifier routes")
+            try check(CareerNotificationRoute.destination(for: "career.followup.2026-11-20", activeWatchID: nil) == .savedFollowUp
+                && CareerNotificationRoute.destination(for: "career.followup.2026-11-20", activeWatchID: replacementWatchID) == .savedFollowUp,
+                "Follow-up routing is independent of the watched search on warm and cold launches")
             let zone = TimeZone(identifier: "America/New_York")!
             let beforeReminder = PhoneRecordDay.calendar(zone: zone).date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 8))!
             let dates = ["2026-03-07", "2026-03-08", "bad", "2026-03-08", "2026-03-09", "2026-03-10"]
