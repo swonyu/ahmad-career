@@ -1329,6 +1329,7 @@
     <string name="c_49c266baaaa7" formatted="false">"البحث"</string>
     <string name="c_64610fc16682" formatted="false">"البحث في LinkedIn"</string>
     <string name="c_7a625c43920c" formatted="false">"يفتح «البحث في LinkedIn» البحث العام عن الوظائف فيه مستخدمًا فقط الكلمة المفتاحية ونص الموقع اللذين أدخلتهما. ولا يُضمَّن في الرابط ملف تقديم أو سيرة ذاتية أو رمز اتصال Career Finder. تبقى الطلبات المكتملة على LinkedIn سجلات يدوية في Career Finder ما لم يُعِد مزوّد مدعوم لجهة العمل إيصالًا بشكل مستقل."</string>
+    <string name="c_b23fab975b11" formatted="false">"ابحث في لوحة تمارا"</string>
     <string name="c_88a15ea6c267" formatted="false">"ابحث عن مسمى وظيفي من ملفك المحفوظ"</string>
     <string name="c_998195e4aaa2" formatted="false">"البحث مجددًا"</string>
     <string name="c_2b35472d0b02" formatted="false">"ابحث مجددًا عن الوظائف المتاحة حاليًا."</string>
@@ -1666,6 +1667,7 @@
     <string name="c_b5088b67be90" formatted="false">"أعادت الخدمة بيانات وصفية غير مكتملة للسيرة الذاتية. احتُفظ بالملف الذي اخترته."</string>
     <string name="c_094deee4c2f5" formatted="false">"أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة."</string>
     <string name="c_fc0bc6aaf902" formatted="false">"حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم."</string>
+    <string name="c_90803bc41db3" formatted="false">"لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة مع الاحتفاظ بمرشحات الرياض ونمط العمل."</string>
     <string name="c_7107257f5281" formatted="false">"تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه."</string>
     <string name="c_37716ef92b1a" formatted="false">"تغيّرت مساحة العمل أثناء قراءتها."</string>
     <string name="c_3db20a5e7e11" formatted="false">"تغيرت مساحة العمل أثناء اختيار ملف PDF. اختره مجددًا من الملف الشخصي المقصود."</string>

@@ -344,6 +344,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
+    private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     // A separately enabled offline journey fails this matching search once,
     // then returns real matching fixture results on the user's Retry action.
     // The existing permanent-failure fixture and Release service are unchanged.
@@ -353,11 +354,37 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private var rateLimitDelay: TimeInterval? = ["0": 0, "30": 30][ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] ?? ""]
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
+    private let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse",
+        region: "global", board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+    private var defaultRiyadhSources: [DiscoverySource] {
+        [source] + ["synthetic-a", "synthetic-b", "synthetic-c"].map { board in
+            DiscoverySource(id: "greenhouse:\(board)", name: "Synthetic employer", provider: "greenhouse",
+                region: "global", board: board, boardUrl: "https://job-boards.greenhouse.io/\(board)")
+        }
+    }
     func catalog() async throws -> DiscoveryCatalog {
-        DiscoveryCatalog(ok: true, version: 1, defaultSources: [source.id], sources: [source],
+        if riyadhSuggestion {
+            let defaults = defaultRiyadhSources
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults.map(\.id), sources: defaults + [tamara],
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
+        }
+        return DiscoveryCatalog(ok: true, version: 1, defaultSources: [source.id], sources: [source],
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if riyadhSuggestion {
+            let checked = ISO8601DateFormatter().string(from: Date())
+            let selected = query.sources == [tamara.id] ? [tamara] : defaultRiyadhSources
+            let jobs = query.sources == [tamara.id] ? [DiscoveryJob(id: "fixture-tamara-riyadh", sourceId: tamara.id,
+                sourceName: tamara.name, provider: tamara.provider, title: "Synthetic Riyadh role", company: tamara.name,
+                url: tamara.boardUrl + "/jobs/1111111111", location: "Riyadh", country: "SA", remote: true,
+                summary: "Offline synthetic role only", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)] : []
+            return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+                sources: selected.map { board in DiscoverySourceStatus(id: board.id, name: board.name,
+                    provider: board.provider, boardUrl: board.boardUrl, status: "fresh", checkedAt: checked,
+                    availableCount: 1, matchedCount: board.id == tamara.id ? jobs.count : 0, limited: false, error: nil) },
+                nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+        }
         if query.keywords == "offline error" { throw URLError(.notConnectedToInternet) }
         if let delay = rateLimitDelay, query.keywords == "Interface designer", cursor == nil {
             rateLimitDelay = nil
