@@ -324,7 +324,10 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let observationStart = ProcessInfo.processInfo.systemUptime
         var pollCount = 0
         var sawConflictDuringOwnSave = false
-        try wait("The profile editor closes through its actual action", app: app) {
+        // Save waits for a real hosted response; Cancel is local. Keep the
+        // exact close and conflict predicates, then verify the saved revision
+        // through the owned host checkpoint after this observation.
+        try wait("The profile editor closes through its actual action", app: app, timeout: save ? 20 : 5) {
             pollCount += 1
             let pollStart = ProcessInfo.processInfo.systemUptime
             guard let snapshot = try? app.snapshot() else {
@@ -675,24 +678,36 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try require(exactSharedPDF() && saveToFiles.count == 1 && whole(saveToFiles.element, app: safari, chrome: true),
             "The same PDF and unique Save to Files action remain valid before their single touch", app: safari)
         saveToFiles.element.tap()
-        // Files can identify the same Downloads view by its local-storage
-        // parent after the first save. The live navigation title must still
-        // name Downloads before either synthetic PDF is saved.
+        // A fresh Files installation can start in On My iPhone; a later save
+        // can open Downloads while its browsing root still names the parent.
+        // Both are real local destinations, and the subsequent importer must
+        // independently select this exact PDF from Recents.
+        let downloadsRootID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: Downloads"
+        let phoneRootID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: On My iPhone"
         let localDestinations = safari.otherElements.matching(NSPredicate(format: "identifier == %@ OR identifier == %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: Downloads",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: On My iPhone"))
+            downloadsRootID, phoneRootID))
         let destinationBars = localDestinations.navigationBars.matching(NSPredicate(format: "identifier == %@",
             "FullDocumentManagerViewControllerNavigationBar"))
         let downloadsTitle = destinationBars.buttons.matching(NSPredicate(format: "label == %@", "Downloads, Actions Menu"))
+        let phoneTitle = destinationBars.staticTexts.matching(NSPredicate(format: "label == %@", "On My iPhone"))
         let filenames = safari.textFields.matching(NSPredicate(format: "identifier == %@", "DOCPicker.filenameTextField"))
         let saveButtons = destinationBars.buttons.matching(NSPredicate(format: "label == %@", "Save"))
+        func visibleHeader(_ element: XCUIElement) -> Bool {
+            guard element.exists else { return false }
+            let frame = element.frame, bounds = safari.frame
+            return finite(frame) && finite(bounds) && bounds.contains(frame)
+        }
         func exactLocalPDF() -> Bool {
-            localDestinations.count == 1 && destinationBars.count == 1 && downloadsTitle.count == 1
-                && filenames.count == 1 && saveButtons.count == 1
+            guard localDestinations.count == 1 && destinationBars.count == 1
+                && filenames.count == 1 && saveButtons.count == 1 else { return false }
+            let rootID = localDestinations.element.identifier
+            let liveDestination = (downloadsTitle.count == 1 && whole(downloadsTitle.element, app: safari, chrome: true))
+                || (rootID == phoneRootID && phoneTitle.count == 1 && visibleHeader(phoneTitle.element))
+            return (rootID == downloadsRootID || rootID == phoneRootID) && liveDestination
+                && visibleHeader(destinationBars.element)
                 && (filenames.element.value as? String) == String(name.dropLast(4))
-                && whole(destinationBars.element, app: safari, chrome: true)
-                && whole(downloadsTitle.element, app: safari, chrome: true)
-                && whole(filenames.element, app: safari, chrome: true) && whole(saveButtons.element, app: safari, chrome: true)
+                && whole(filenames.element, app: safari, chrome: true)
+                && saveButtons.element.isEnabled && whole(saveButtons.element, app: safari, chrome: true)
         }
         try waitForOS("Save to Files names the real local destination and this exact PDF", app: safari) { exactLocalPDF() }
         let destination = destinationBars.element
