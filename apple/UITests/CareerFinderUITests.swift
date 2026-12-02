@@ -1584,6 +1584,10 @@ final class CareerFinderUITests: XCTestCase {
             let total = app.staticTexts["discovery.currentSearchApply.results"]
             XCTAssertTrue(total.exists && total.label.contains("25"),
                           "The frozen search must account for every page in either language")
+            let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+            XCTAssertEqual(total.frame.height, supported.frame.height, accuracy: 2)
+            XCTAssertEqual(total.frame.midY, supported.frame.midY, accuracy: 2)
+            XCTAssertEqual(total.frame.midX > supported.frame.midX, language == "(ar)")
             let search = app.tabBars.buttons[searchTab]
             XCTAssertTrue(search.exists && search.isSelected && search.isHittable,
                           "The actual Search tab must remain usable under the review destination")
@@ -1613,9 +1617,16 @@ final class CareerFinderUITests: XCTestCase {
                           "Returning to Search must retain the same frozen review destination")
             XCTAssertFalse(app.buttons["application.review.submit"].exists,
                            "Switching tabs cannot open or approve an application batch")
-            app.buttons[language == "(ar)" ? "تم" : "Done"].tap()
-            XCTAssertTrue(app.buttons["discovery.search"].exists,
-                          "Done must return to the original Search screen and its tab bar")
+            let navigationButtons = app.navigationBars.buttons
+            XCTAssertEqual(navigationButtons.count, 1, "The pushed review has one native back control")
+            navigationButtons.firstMatch.tap()
+            let searchScreen = app.navigationBars[language == "(ar)" ? "البحث عن وظائف" : "Search jobs"]
+            XCTAssertTrue(searchScreen.waitForExistence(timeout: 6),
+                          "Back must return to the original search. \(app.navigationBars.debugDescription)")
+            top(app)
+            let searchAgain = app.buttons["discovery.search"]
+            reveal(searchAgain, in: app)
+            XCTAssertTrue(searchAgain.isHittable)
             XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected)
             app.terminate()
         }
@@ -1713,6 +1724,11 @@ final class CareerFinderUITests: XCTestCase {
                                    ("insufficient", "discovery.currentSearchApply.capacityRefused"),
                                    ("phone-capacity", "discovery.currentSearchApply.phoneCapacity")] {
             let app = openSyntheticCurrentSearchApply(mode)
+            let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+            let manual = app.staticTexts["discovery.currentSearchApply.manual"]
+            XCTAssertTrue(supported.waitForExistence(timeout: 15) && supported.label.contains("25"),
+                          "A capacity limit cannot change which postings the active connector supports")
+            XCTAssertTrue(manual.label.contains("0"))
             let warning = app.staticTexts[identifier]
             reveal(warning, in: app)
             XCTAssertTrue(warning.exists, "The full-set capacity result must be visible")
