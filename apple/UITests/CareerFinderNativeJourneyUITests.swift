@@ -440,10 +440,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let recentRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
             "DOC.browsingRoot Source: com.apple.DocumentManager.RecentDocuments, Title: "
                 + localized("Recents", "الحديثة")))
-        let localRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@ OR identifier == %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "
-                + localized("On My iPhone", "على الـ iPhone"),
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: " + filesFolder))
+        let localRoot = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "))
         let pickerNav = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
         try waitForOS("The actual Files importer returns to Recents or the previously opened local folder", app: app) {
             pickerNav.count == 1 && (recentRoot.count == 1 || localRoot.count == 1)
@@ -509,8 +507,26 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let folderRoot = app.otherElements.matching(NSPredicate(format: "identifier == %@",
             "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: " + filesFolder))
         let folderHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
+        let phoneHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
+            localized("On My iPhone", "على الـ iPhone") + ","))
+        let otherTestFolder = pickerNav.buttons.matching(NSPredicate(format:
+            "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Career Finder QA ", filesFolder + ","))
+        let backToPhone = pickerNav.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+            "BackButton", localized("On My iPhone", "على الـ iPhone")))
+        let localRoots = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "))
         try waitForOS("Files Browse opens this device's real local provider", app: app) {
-            pickerNav.count == 1 && (phoneRoot.count == 1 || folderRoot.count == 1)
+            pickerNav.count == 1 && localRoots.count == 1
+                && (folderHeader.count == 1 || phoneHeader.count == 1
+                    || (otherTestFolder.count == 1 && backToPhone.count == 1))
+        }
+        if otherTestFolder.count == 1 && folderHeader.count == 0 {
+            // A reused simulator can restore another run's owned folder. Back
+            // out once, then open only this run's distinct test-ID folder.
+            try osChromeTap(backToPhone.element, app: app)
+            try waitForOS("Files returns to the local root before opening this run's folder", app: app) {
+                phoneRoot.count == 1 && phoneHeader.count == 1 && pickerNav.count == 1
+            }
         }
         if folderRoot.count == 0 && folderHeader.count == 0 {
             let fileViews = phoneRoot.collectionViews.matching(identifier: "File View")
