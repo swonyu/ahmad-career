@@ -16,6 +16,8 @@ const CATALOG_INPUT=[
   ['lever','global','lyrahealth','Lyra Health'],
   ['lever','global','zoox','Zoox'],
   ['greenhouse','global','tamara','Tamara'],
+  ['greenhouse','global','brkz','BRKZ'],
+  ['lever','global','soum','Soum'],
 ];
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 class DiscoveryError extends Error {constructor(code,message,status=400,retrySeconds=0){super(message);this.code=code;this.status=status;this.retrySeconds=retrySeconds}}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {sourceRecord,parseDiscoverySourceIdentity} from '../shared/discovery-source-identity.mjs';
-import {createDiscoveryHandler,parseDiscoverySource,normalizeDiscoveryJob,DISCOVERY_SOURCES} from '../server/discovery.mjs';
+import {createDiscoveryHandler,parseDiscoverySource,normalizeDiscoveryJob,DISCOVERY_SOURCES,DEFAULT_DISCOVERY_SOURCES} from '../server/discovery.mjs';
 import {SERVICE_ORIGIN} from '../server/applications.mjs';
 
 const uuid='12345678-1234-4abc-8def-123456789abc';
@@ -125,8 +125,11 @@ test('the pure module loads independently without a server or Node dependency gr
 
 test('the server wrapper keeps all existing branded and frozen catalog records',()=>{
   assert.deepEqual(DISCOVERY_SOURCES.map(value=>value.name),[
-    'Canonical','DoorDash','Spotify','Freenome','Duolingo','Lyra Health','Zoox','Tamara',
+    'Canonical','DoorDash','Spotify','Freenome','Duolingo','Lyra Health','Zoox','Tamara','BRKZ','Soum',
   ]);
+  assert.deepEqual(DEFAULT_DISCOVERY_SOURCES,['greenhouse:canonical','greenhouse:doordashusa','lever:global:spotify','greenhouse:freenome']);
+  assert.equal(parseDiscoverySource('https://job-boards.eu.greenhouse.io/brkz').name,'BRKZ');
+  assert.equal(parseDiscoverySource('https://jobs.lever.co/soum').name,'Soum');
   for(const catalog of DISCOVERY_SOURCES){
     assert(Object.isFrozen(catalog));
     assert.equal(parseDiscoverySource(catalog.id),catalog);
