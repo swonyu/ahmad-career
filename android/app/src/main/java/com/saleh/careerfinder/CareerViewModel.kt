@@ -415,26 +415,35 @@ class CareerViewModel internal constructor(application: Application, private val
     fun editProfile(change: (ProfileDraft) -> ProfileDraft) = editReview { it.copy(profile = change(it.profile), profileDirty = true) }
 
     /** Copies the reviewed fields into the phone draft. It does not upload the profile or contact LinkedIn. */
-    fun applyLinkedInSuggestion(reviewed: LinkedInProfileSuggestion, selected: Set<LinkedInProfileSuggestion.Field>): Boolean {
+    fun applyLinkedInSuggestion(reviewed: LinkedInProfileSuggestion, selected: Set<LinkedInProfileSuggestion.Field>, reviewedDraft: ProfileDraft): Boolean {
         val before = state.value
         if (!before.loaded || before.storageBlocked || before.busy || before.profileConflict != null || selected.isEmpty()) return false
-        fun authorized(value: CareerUiState) = LinkedInProfileSuggestion.consent(
+        fun authorized(value: CareerUiState) = if (value.requiresPairing) null else LinkedInProfileSuggestion.consent(
             value.connection?.origin, value.connection?.workspaceId, value.linkedInSuggestionWorkspaceId,
             value.linkedInSuggestion, reviewed, selected)
+        fun unchanged(value: CareerUiState) = reviewed.selectedFieldsUnchanged(selected, reviewedDraft, value.profile)
         if (authorized(before) == null) {
             mutable.update { it.copy(notice = "The connected workspace changed. Refresh its LinkedIn details before using them.") }
             return false
         }
+        if (!unchanged(before)) {
+            mutable.update { it.copy(notice = "Your profile draft changed. Review the LinkedIn fields again.") }
+            return false
+        }
         var applied = false
-        editReview { current ->
+        mutable.update { current ->
             val offer = authorized(current)
-            if (offer == null || current.profileConflict != null) current
+            if (offer == null || !unchanged(current) || !current.loaded || current.storageBlocked || current.busy || current.profileConflict != null) current
             else {
                 applied = true
-                current.copy(profile = offer.applying(selected, current.profile), profileDirty = true)
+                current.copy(profile = offer.applying(selected, current.profile), profileDirty = true,
+                    plan = null, reviewingRecoveredPlan = false, reviewGeneration = current.reviewGeneration + 1,
+                    obsoleteReviews = current.obsoleteReviews + listOfNotNull(current.plan?.takeIf(ReviewPlan::unapproved)?.id))
             }
         }
-        if (!applied) mutable.update { it.copy(notice = "The connected workspace changed. Refresh its LinkedIn details before using them.") }
+        if (applied) queuePrivateSave()
+        else mutable.update { it.copy(notice = if (authorized(it) == null) "The connected workspace changed. Refresh its LinkedIn details before using them."
+            else "Your profile draft changed. Review the LinkedIn fields again.") }
         return applied
     }
 

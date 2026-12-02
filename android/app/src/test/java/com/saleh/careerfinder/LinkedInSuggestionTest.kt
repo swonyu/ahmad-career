@@ -82,6 +82,7 @@ class LinkedInSuggestionTest {
         val connection = Connection(hosted, workspace, "b".repeat(64), "2099-01-01T00:00:00.000Z")
         val visible = CareerUiState(connection = connection, linkedInSuggestion = parsed, linkedInSuggestionWorkspaceId = workspace)
         assertEquals(parsed, visible.offeredLinkedInSuggestion())
+        assertNull(visible.copy(requiresPairing = true).offeredLinkedInSuggestion())
         assertNull(visible.copy(linkedInSuggestionWorkspaceId = "other-workspace").offeredLinkedInSuggestion())
         assertNull(visible.copy(connection = connection.copy(origin = "https://custom.example")).offeredLinkedInSuggestion())
         assertNull(LinkedInProfileSuggestion.consent(hosted, "other-workspace", workspace, parsed, parsed!!, setOf(LinkedInProfileSuggestion.Field.GivenName)))
@@ -113,6 +114,14 @@ class LinkedInSuggestionTest {
         assertEquals(draft, suggestion.applying(emptySet(), draft))
         assertFalse(explicit.apiJson(includeLinkedIn = true).has("profileSuggestion"))
         assertEquals("verified@example.com", explicit.privateJson().getString("email"))
+    }
+
+    @Test fun aChangedSelectedDraftFieldRequiresAnotherReview() {
+        val reviewed = ProfileDraft(firstName = "", lastName = "", email = "original@example.com", city = "Riyadh")
+        val selected = setOf(LinkedInProfileSuggestion.Field.GivenName)
+        assertTrue(suggestion.selectedFieldsUnchanged(selected, reviewed, reviewed.copy(city = "Jeddah")))
+        assertFalse(suggestion.selectedFieldsUnchanged(selected, reviewed, reviewed.copy(firstName = "Own name")))
+        assertTrue(suggestion.selectedFieldsUnchanged(emptySet(), reviewed, reviewed.copy(firstName = "Own name")))
     }
 
     @Test fun filledDraftsAreNotPreselectedAndTheOfferIsAbsentFromLocalStorage() {
@@ -220,6 +229,7 @@ class LinkedInSuggestionTest {
             "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.",
             "Use selected details in my draft",
             "The connected workspace changed. Refresh its LinkedIn details before using them.",
+            "Your profile draft changed. Review the LinkedIn fields again.",
             LinkedInProfileSuggestion.PAIRED_NOTICE,
             LinkedInProfileSuggestion.RETAINED_DRAFT_NOTICE,
             "Phone disconnected. Your separate offline draft is available.",

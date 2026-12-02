@@ -34,6 +34,9 @@ data class LinkedInProfileSuggestion(
     fun defaultFields(draft: ProfileDraft): Set<Field> =
         Field.entries.filterTo(mutableSetOf()) { value(it) != null && current(it, draft).trim().isEmpty() }
 
+    fun selectedFieldsUnchanged(selected: Set<Field>, reviewedDraft: ProfileDraft, currentDraft: ProfileDraft): Boolean =
+        selected.all { current(it, reviewedDraft) == current(it, currentDraft) }
+
     fun applying(selected: Set<Field>, draft: ProfileDraft): ProfileDraft {
         var next = draft
         if (Field.GivenName in selected && givenName != null) next = next.copy(firstName = givenName)
@@ -130,5 +133,5 @@ data class LinkedInProfileSuggestion(
     }
 }
 
-fun CareerUiState.offeredLinkedInSuggestion(): LinkedInProfileSuggestion? = LinkedInProfileSuggestion.offered(
+fun CareerUiState.offeredLinkedInSuggestion(): LinkedInProfileSuggestion? = if (requiresPairing) null else LinkedInProfileSuggestion.offered(
     connection?.origin, connection?.workspaceId, linkedInSuggestionWorkspaceId, linkedInSuggestion)
