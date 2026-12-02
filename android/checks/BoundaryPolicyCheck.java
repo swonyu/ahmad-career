@@ -1,6 +1,7 @@
 package com.saleh.careerfinder;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -14,6 +15,15 @@ public final class BoundaryPolicyCheck {
     private static void rejects(Runnable block, String label) {
         checks++;
         try { block.run(); } catch (IllegalArgumentException expected) { return; }
+        throw new AssertionError(label);
+    }
+    private static void rejectsPdf(byte[] bytes, String message, String label) throws IOException {
+        try {
+            BoundaryPolicy.readPDF(new ByteArrayInputStream(bytes));
+        } catch (IllegalArgumentException expected) {
+            check(message.equals(expected.getMessage()), label);
+            return;
+        }
         throw new AssertionError(label);
     }
     public static void main(String[] args) throws Exception {
@@ -118,12 +128,9 @@ public final class BoundaryPolicyCheck {
 
         byte[] document = "%PDF-1.7\nsample bytes".getBytes(StandardCharsets.US_ASCII);
         check(Arrays.equals(document, BoundaryPolicy.readPDF(new ByteArrayInputStream(document))), "PDF bytes preserved exactly");
-        checks++;
-        try { BoundaryPolicy.readPDF(new ByteArrayInputStream("not a pdf".getBytes(StandardCharsets.US_ASCII))); throw new AssertionError("non-PDF accepted"); }
-        catch (IllegalArgumentException expected) { }
-        checks++;
-        try { BoundaryPolicy.readPDF(new ByteArrayInputStream("%PDF-".getBytes(StandardCharsets.US_ASCII))); throw new AssertionError("truncated PDF accepted"); }
-        catch (IllegalArgumentException expected) { }
+        String renamed = "Choose a PDF document. Renaming another file does not make it a PDF.";
+        rejectsPdf("not a pdf".getBytes(StandardCharsets.US_ASCII), renamed, "renamed non-PDF states the visible correction");
+        rejectsPdf("%PDF-".getBytes(StandardCharsets.US_ASCII), renamed, "truncated header is not treated as a PDF");
         byte[] oversized = new byte[BoundaryPolicy.MAX_PDF_BYTES + 1];
         checks++;
         try { BoundaryPolicy.readPDF(new ByteArrayInputStream(oversized)); throw new AssertionError("oversized PDF accepted"); }
