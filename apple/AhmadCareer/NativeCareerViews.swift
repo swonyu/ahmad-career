@@ -71,25 +71,27 @@ struct NativeScrollPalette: ViewModifier {
 
 struct NativeList<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     private let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         List {
             content.listRowBackground(colorScheme == .dark ? NativeDesign.surface : nil)
                 .listRowSeparatorTint(colorScheme == .dark ? NativeDesign.border : nil)
-        }.modifier(NativeScrollPalette())
+        }.id(layoutDirection).modifier(NativeScrollPalette())
     }
 }
 
 struct NativeForm<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     private let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
     var body: some View {
         Form {
             content.listRowBackground(colorScheme == .dark ? NativeDesign.surface : nil)
                 .listRowSeparatorTint(colorScheme == .dark ? NativeDesign.border : nil)
-        }.modifier(NativeScrollPalette())
+        }.id(layoutDirection).modifier(NativeScrollPalette())
     }
 }
 
