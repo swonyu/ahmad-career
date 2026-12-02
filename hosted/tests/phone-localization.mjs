@@ -51,7 +51,7 @@ function actualApplicationDetails(language) {
 }
 
 test('real review rendering localizes every state and preserves user and employer content', () => {
-  const source = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails']);
+  const source = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails', 'presentEmployerRequirement']);
   const ReviewDetails = execute(`${source}\nexports.ReviewDetails = ReviewDetails;`, {
     useI18n: () => ({ language: 'ar', t: translator('ar') }), formatNumber,
   }).ReviewDetails;
@@ -74,7 +74,7 @@ test('real review rendering localizes every state and preserves user and employe
 });
 
 test('exact review displays unanswered, deliberate No and Yes permissions in both languages', () => {
-  const source = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails']);
+  const source = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails', 'presentEmployerRequirement']);
   for (const language of ['en', 'ar']) {
     const ReviewDetails = execute(`${source}\nexports.ReviewDetails = ReviewDetails;`, {
       useI18n: () => ({ language, t: translator(language) }), formatNumber,
@@ -96,6 +96,54 @@ test('exact review displays unanswered, deliberate No and Yes permissions in bot
       }
     }
   }
+});
+
+test('blocked review translates owned requirement fields and keeps employer text and choices intact', () => {
+  const source = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails', 'presentEmployerRequirement']);
+  const question = 'Will this role require visa sponsorship?';
+  const arabicQuestion = 'خبرة عملية في الرياض';
+  const reasons = [
+    `This employer requires: name, consentStore, ${question}, ${arabicQuestion}. Review those fields before submitting.`,
+    'Complete your name, email, PDF résumé before automatic submission.',
+    'Employer instructions: reply in English if invited.',
+  ];
+  const plan = { profileRevision: 4, items: reasons.map((reason, index) => ({
+    jobId: `synthetic-${index}`, state: 'blocked', reason, title: `Role ${index}`, company: 'Synthetic employer',
+    job: { url: `https://example.org/role/${index}` },
+    payloadSummary: { name: 'Synthetic Applicant', email: 'synthetic@example.org', comments: 'Private applicant note',
+      consentStore: index === 0 ? undefined : false, consentMarketing: true },
+    resume: null, privacyPolicyUrl: null,
+  })) };
+  const original = structuredClone(plan);
+  for (const language of ['en', 'ar']) {
+    const t = translator(language);
+    const ReviewDetails = execute(`${source}\nexports.ReviewDetails = ReviewDetails;`, {
+      useI18n: () => ({ language, t }), formatNumber,
+    }).ReviewDetails;
+    const html = renderToStaticMarkup(React.createElement(ReviewDetails, { plan }));
+    const notes = [...html.matchAll(/<p class="phone-inline-note">(.*?)<\/p>/g)].map(match => match[1]);
+    assert.equal(notes.length, 3);
+    assert(notes[0].includes(t('Name')));
+    assert(notes[0].includes(t('Employer data-processing consent')));
+    assert(notes[0].includes(question));
+    assert(notes[0].includes(arabicQuestion));
+    assert(notes[1].includes(t('PDF résumé')));
+    assert.equal(notes[2], reasons[2], 'arbitrary employer prose stays verbatim');
+    assert(!notes[0].includes('consentStore'));
+    if (language === 'ar') {
+      assert.match(notes[0], /[\u0600-\u06ff]/u);
+      assert(notes[0].includes(`\u2068${question}\u2069`), 'English employer question has its own direction boundary');
+      assert(notes[0].includes(`\u2068${arabicQuestion}\u2069`), 'Arabic employer text keeps its natural direction');
+      assert(!notes[1].includes('PDF résumé'));
+    }
+    assert(html.includes('Private applicant note'));
+    assert(html.includes(t('Unanswered')));
+    assert(html.includes(t('No')));
+    assert(html.includes(t('Yes')));
+  }
+  assert.deepEqual(plan, original, 'display never rewrites the stored reasons or consent values');
+  assert.equal(Object.hasOwn(plan.items[0].payloadSummary, 'consentStore'), true);
+  assert.equal(plan.items[0].payloadSummary.consentStore, undefined);
 });
 
 test('recovery notices render full sentences and locale-specific counts from the same stored data', () => {
@@ -298,6 +346,32 @@ test('actual Saved, Apply, details and recovery values retain separate bidi boun
   }
 });
 
+test('official result wording appears in the rendered receipt while the stored message stays unchanged', () => {
+  const fragment = phoneFragment((node, text) => tagName(node) === 'article'
+    && text.includes('phone-receipt') && text.includes('receipt.error?.message'));
+  const messages = [
+    'The employer requirements expired before dispatch. Nothing was sent.',
+    'The dispatch lease expired without a durable provider result. No automatic resend occurred.',
+    'The provider result could not be recorded durably. Reconcile this attempt before applying again.',
+    'The queued retry was stopped. The provider waiting period remains unknown; reconcile with the employer before any new attempt.',
+  ];
+  for (const message of messages) {
+    const receipt = Object.freeze({ id: 'synthetic-receipt', state: 'uncertain', title: mixedJob.title,
+      company: mixedJob.company, createdAt: '2026-11-17T15:00:00Z', url: mixedJob.url,
+      error: Object.freeze({ message }) });
+    for (const language of ['en', 'ar']) {
+      const html = renderToStaticMarkup(renderPhoneFragment(fragment, language, { receipt }));
+      const shown = translator(language)(message);
+      assert(html.includes(shown), `${language}: expected exact official result wording`);
+      if (language === 'ar') {
+        assert.match(shown, /[\u0600-\u06ff]/u);
+        assert(!html.includes(message), 'English app status should not leak into Arabic receipt');
+      }
+    }
+    assert.equal(receipt.error.message, message);
+  }
+});
+
 test('the current phone locale formats the stored PDF page count', () => {
   const fragment = phoneFragment((node, text) => tagName(node) === 'p' && text.includes('t(notice.text'));
   const notice = Object.freeze({
@@ -313,7 +387,7 @@ test('the current phone locale formats the stored PDF page count', () => {
 
 test('actual profile comparison and application review isolate names and CV filenames without changing them', () => {
   const versions = phoneFragment(node => hasClass(node, 'phone-version-grid'));
-  const reviewSource = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails']);
+  const reviewSource = declarations(read('app/phone/components.tsx'), ['reviewStateLabels', 'HistoricalTextNotice', 'ReviewDetails', 'presentEmployerRequirement']);
   for (const language of ['en', 'ar']) {
     const element = renderPhoneFragment(versions, language);
     assert.equal(assertIsolatedRawValue(element, 'أحمد (Alex) Example-17', `${language} profile comparison name`), 2);
