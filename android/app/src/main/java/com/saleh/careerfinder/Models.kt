@@ -187,7 +187,7 @@ data class ReviewPlan(val id: String, val digest: String, val profileRevision: I
 
 data class ApplicationReceipt(val id: String, val title: String, val company: String, val state: String, val applicationId: String,
     val date: String, val error: String, val evidenceMode: String, val resumeSHA256: String, val provider: String,
-    val planId: String = "", val resumeName: String? = null, val profileRevision: Int? = null) {
+    val planId: String = "", val resumeName: String? = null, val profileRevision: Int? = null, val url: String = "") {
     val testMode: Boolean get() = evidenceMode == "test"
     val verified: Boolean get() = BoundaryPolicy.isLiveReceipt(evidenceMode, provider, state, applicationId)
     companion object {
@@ -201,7 +201,8 @@ data class ApplicationReceipt(val id: String, val title: String, val company: St
                 value.safeString("state"), value.safeString("applicationId"), value.safeString("confirmedAt", value.safeString("createdAt")),
                 if (error is JSONObject) error.safeString("message") else if (error is String) error else "",
                 value.safeString("evidenceMode", if (value.safeString("mode") == "test") "test" else "unknown"), value.safeString("resumeSHA256"), value.safeString("provider"),
-                if (plan is String) plan else "", ApplicationCvEvidence.recordedName(value), ApplicationCvEvidence.profileRevision(value))
+                if (plan is String) plan else "", ApplicationCvEvidence.recordedName(value), ApplicationCvEvidence.profileRevision(value),
+                value.safeString("url", job.safeString("url")))
         }
         fun fromServer(value: JSONObject): ApplicationReceipt {
             serviceData((value.opt("id") is String || value.opt("attemptId") is String) &&
@@ -271,7 +272,9 @@ data class CareerUiState(
     val readReconciliationRequired: Boolean = false,
     val pendingReadAcknowledgments: Int = 0,
     // Transient ownership token: not encoded in a workspace or portable backup.
-    val comparisonSession: String = java.util.UUID.randomUUID().toString()
+    val comparisonSession: String = java.util.UUID.randomUUID().toString(),
+    val currentSearchRun: CurrentSearchRun? = null,
+    val workspaceUsage: WorkspaceUsage? = null
 ) {
     val profileConflict: ProfileDraft? get() = serverProfile?.takeIf { profileDirty && it.revision != profile.revision }
     val privateScope: String get() = connection?.let { "workspace-" + BoundaryPolicy.workspaceKey(it.origin, it.workspaceId) } ?: "workspace-unpaired"

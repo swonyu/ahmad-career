@@ -678,11 +678,81 @@ private fun ApplyScreen(state: CareerUiState, model: CareerViewModel, connect: (
     val context = LocalContext.current
     val plan = state.plan
     var approved by remember(plan?.id, plan?.digest) { mutableStateOf(false) }
+    val currentSearchRun = state.currentSearchRun?.takeIf { it.privateScope == state.privateScope }
+    val remainingSearchJobs = currentSearchRun?.selection?.eligible?.drop(currentSearchRun.nextIndex).orEmpty()
+    val searchCapacity = currentSearchRun?.let { run -> state.workspaceUsage?.let { usage ->
+        CurrentSearchAutoApply.capacity(remainingSearchJobs, state, usage) } }
+    var searchConsent by remember(currentSearchRun?.id) { mutableStateOf(false) }
     val selectedJobs = state.jobs.filter { it.id in state.selected && !it.localOnly }
     var viewportHeight by remember { mutableIntStateOf(0) }
     LazyColumn(Modifier.fillMaxSize().imePadding().onSizeChanged { viewportHeight = it.height }.testTag("apply-list"),
         contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Heading("Applications", "Prepare your details, choose a role and review your application options.") }
+        if (currentSearchRun != null) item {
+            Panel(Modifier.testTag("apply.currentSearchRun")) {
+                Text(l10n.format("Current search · {0} results", listOf(currentSearchRun.frozen.totalMatches.toString())),
+                    style = MaterialTheme.typography.titleLarge)
+                Text(l10n.format("{0} with verified Auto Apply support", listOf(currentSearchRun.selection.eligible.size.toString())))
+                Text(l10n.format("{0} already applied or attempted", listOf(currentSearchRun.selection.tracked.toString())))
+                Text(l10n.format("Uncertain results · {0}", listOf(currentSearchRun.selection.uncertain.toString())))
+                Text(l10n.format("{0} need the employer website", listOf(currentSearchRun.selection.unsupported.toString())))
+                Text(l10n.format("Stale results · {0}", listOf(currentSearchRun.selection.stale.toString())))
+                Text(l10n.format("Duplicate results · {0}", listOf(currentSearchRun.frozen.duplicateResults.toString())))
+                Text(l10n.format("{0} remain", listOf(remainingSearchJobs.size.toString())),
+                    style = MaterialTheme.typography.titleMedium)
+                Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."),
+                    style = MaterialTheme.typography.bodySmall)
+                if (!model.currentSearchRunCurrent(currentSearchRun)) Text(
+                    l10n("Your profile, CV, connection or search changed. Start this review again."),
+                    color = MaterialTheme.colorScheme.error)
+                else if (searchCapacity == null) Text(
+                    l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."),
+                    color = MaterialTheme.colorScheme.error)
+                else {
+                    Text(l10n.format("This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
+                        listOf(searchCapacity.requiredJobs.toString(), searchCapacity.requiredPlans.toString(),
+                            searchCapacity.requiredAttempts.toString())), style = MaterialTheme.typography.bodySmall)
+                    Text(l10n.format("Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
+                        listOf(searchCapacity.availableJobs.toString(), searchCapacity.availablePlans.toString(),
+                            searchCapacity.availableAttempts.toString(), searchCapacity.availableGlobalAttempts.toString())),
+                        style = MaterialTheme.typography.bodySmall)
+                    if (!searchCapacity.enough) Text(
+                        l10n("This entire eligible set exceeds workspace capacity. Narrow the search and check again."),
+                        color = MaterialTheme.colorScheme.error)
+                }
+                if (remainingSearchJobs.isEmpty()) Text(l10n("All eligible results were handled in reviewed batches. Check receipts for actual outcomes."),
+                    style = MaterialTheme.typography.bodySmall)
+                if (currentSearchRun.paused || state.receipts.any { it.planId in currentSearchRun.preparedPlanIds &&
+                    it.state in setOf("uncertain", "ready", "dispatching", "rate_limited") }) {
+                    Text(l10n("Wait for current application receipts before preparing another batch."),
+                        color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = model::refresh, enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Refresh application status")) }
+                }
+                if (remainingSearchJobs.isNotEmpty() && currentSearchRun.batchPlanId == null && !currentSearchRun.paused) {
+                    CheckLine("I consent to prepare this exact set for review. Nothing is sent until I approve each batch.",
+                        searchConsent, { searchConsent = it }, enabled = !state.busy)
+                    Action("Prepare next batch · up to 20", searchConsent && !state.busy && !state.requiresPairing &&
+                        model.currentSearchRunCurrent(currentSearchRun) && searchCapacity?.enough == true &&
+                        state.activePlans.isEmpty() && state.receipts.none { it.planId in currentSearchRun.preparedPlanIds &&
+                            it.state in setOf("uncertain", "ready", "dispatching", "rate_limited") },
+                        model::prepareNextCurrentSearchBatch)
+                }
+                if (currentSearchRun.batchPlanId != null) Text(l10n("Review this batch"), style = MaterialTheme.typography.titleMedium)
+                if (plan != null && plan.id == currentSearchRun.batchPlanId && plan.items.all { it.state == "blocked" }) {
+                    Text(l10n("This batch had no ready applications. No employer was contacted."),
+                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = model::finishBlockedCurrentSearchBatch, enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(l10n("Continue after blocked batch"))
+                    }
+                }
+                Text(l10n("Stopping this search prevents future batches. Previously approved applications may still finish."),
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = model::stopCurrentSearchRun, enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Stop this run")) }
+            }
+        }
         if (state.connection == null || state.requiresPairing) item {
             Panel {
                 Text(l10n("Apply on the employer’s website"), style = MaterialTheme.typography.titleLarge)

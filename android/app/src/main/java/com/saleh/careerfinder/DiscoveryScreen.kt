@@ -45,7 +45,7 @@ internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () ->
             }
         }
         Box(Modifier.weight(1f)) {
-            if (section == 0) DiscoveryScreen(state, model, profile, connect, settings) { selectSection(1) }
+            if (section == 0) DiscoveryScreen(state, model, profile, connect, settings, review) { selectSection(1) }
             else SavedJobsScreen(state, model, add, review) { selectSection(0) }
         }
     }
@@ -53,7 +53,7 @@ internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () ->
 
 @Composable
 private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, profile: () -> Unit, connect: () -> Unit,
-    settings: () -> Unit, saved: () -> Unit) {
+    settings: () -> Unit, review: () -> Unit, saved: () -> Unit) {
     val l10n = rememberCareerStrings()
     val state by model.discovery.state.collectAsStateWithLifecycle()
     val controller = model.discovery
@@ -216,6 +216,23 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
                 else l10n.format("Showing {0} of {1} matches within these boards", listOf((state.jobs.size).toString(), (state.totalMatches).toString())),
                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("discovery.resultCount"))
             if (state.limited) Text(l10n("Some boards have more openings than this search can include. Narrow your search or open the original board."), style = MaterialTheme.typography.bodySmall)
+        }
+        if (state.status == "complete" && !state.restoredSearch && !state.loading && !state.filtersChanged && state.jobs.isNotEmpty()) item {
+            Panel(Modifier.testTag("discovery.currentSearchAutoApply")) {
+                Text(l10n("Auto Apply to current results"), style = MaterialTheme.typography.titleMedium)
+                Text(l10n("Only this frozen search is included. New alerts and later searches are excluded."), style = MaterialTheme.typography.bodySmall)
+                if (workspace.connection == null || workspace.requiresPairing) {
+                    OutlinedButton(onClick = connect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(l10n("Connect application workspace"))
+                    }
+                } else {
+                    OutlinedButton(onClick = { model.captureCurrentSearch(review) },
+                        enabled = !workspace.busy && !workspace.storageBlocked,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("discovery.captureAllResults")) {
+                        Text(l10n("Auto Apply to current results"))
+                    }
+                }
+            }
         }
         if (showEmpty) item {
             EmptyState(DiscoveryPresentation.emptyTitle(outcomeStatus), DiscoveryPresentation.emptyDetail(outcomeStatus),

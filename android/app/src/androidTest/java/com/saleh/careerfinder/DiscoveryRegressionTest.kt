@@ -42,7 +42,7 @@ class DiscoveryRegressionTest {
             return result
         }
     }
-    private fun controller(service: Service): DiscoveryController {
+    private fun controller(service: DiscoveryService): DiscoveryController {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main); scopes += scope
         return DiscoveryController(scope, service)
     }
@@ -73,6 +73,41 @@ class DiscoveryRegressionTest {
             invalid.getJSONArray("jobs").getJSONObject(0).put(field, when (field) { "url" -> "javascript:alert(1)"; "remote" -> "yes"; else -> "yesterday" })
             try { DiscoveryCodec.page(invalid); fail("Malformed $field was accepted") } catch (_: IllegalArgumentException) { }
         }
+    }
+
+    @Test fun automaticApplicationCapabilityMustBeAnExplicitBoolean() {
+        val legacy = fixture()
+        assertFalse(DiscoveryCodec.page(legacy).jobs.first().autoApplySupported)
+        legacy.getJSONArray("jobs").getJSONObject(0).put("autoApplySupported", true)
+        assertTrue(DiscoveryCodec.page(legacy).jobs.first().autoApplySupported)
+        legacy.getJSONArray("jobs").getJSONObject(0).put("autoApplySupported", "true")
+        try { DiscoveryCodec.page(legacy); fail("A string capability was accepted") }
+        catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun currentSearchReviewRefetchesAllPagesBeyondTheDisplayLimit() {
+        val template = page()
+        val board = template.sources.first().copy(status = "fresh", error = null, limited = false)
+        val jobs = (1..251).map { index -> template.jobs.first().copy(id = "fixture:$index", sourceId = board.id,
+            url = "https://job-boards.greenhouse.io/example/jobs/$index", stale = false, autoApplySupported = true) }
+        val requests = CopyOnWriteArrayList<String?>()
+        val service = object : DiscoveryService {
+            override suspend fun sources() = DiscoveryCatalog(listOf(board.id), emptyList(), 4, "fixture")
+            override suspend fun search(filters: DiscoveryFilters, cursor: String?): DiscoveryPage {
+                requests += cursor
+                val offset = cursor?.toInt() ?: 0
+                return DiscoveryPage("2026-12-02T12:00:00Z", "complete", jobs.drop(offset).take(50),
+                    listOf(board), (offset + 50).takeIf { it < jobs.size }?.toString(), jobs.size, false, "")
+            }
+        }
+        val controller = controller(service)
+        search(controller)
+        assertEquals(50, controller.state.value.jobs.size)
+        val captured = runBlocking { controller.captureCurrentSearch() }
+        assertEquals(251, captured.totalMatches)
+        assertEquals(251, captured.jobs.size)
+        assertEquals(50, controller.state.value.jobs.size)
+        assertEquals(listOf(null, null, "50", "100", "150", "200", "250"), requests.toList())
     }
 
     @Test fun searchIsExplicit_andUsesOnlyPublicFiltersAtTheFixedOrigin() {

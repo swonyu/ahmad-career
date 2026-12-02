@@ -184,6 +184,17 @@
     "arguments": 1
   },
   {
+    "key": "Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
+    "parts": [
+      "Remaining capacity: ",
+      " jobs, ",
+      " reviews, ",
+      " workspace attempts and ",
+      " service attempts."
+    ],
+    "arguments": 4
+  },
+  {
     "key": "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped.",
     "parts": [
       "",
@@ -254,6 +265,16 @@
       ". Connect and refresh to check the latest status."
     ],
     "arguments": 1
+  },
+  {
+    "key": "This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
+    "parts": [
+      "This search needs ",
+      " new saved jobs, ",
+      " reviews and up to ",
+      " attempts."
+    ],
+    "arguments": 3
   },
   {
     "key": "{0} new roles match your watched search. Open Search to review.",
@@ -456,6 +477,14 @@
     "parts": [
       "",
       " · unfinished; saved status unchanged"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Duplicate postings in this search · {0}",
+    "parts": [
+      "Duplicate postings in this search · ",
+      ""
     ],
     "arguments": 1
   },
@@ -674,6 +703,14 @@
     "arguments": 2
   },
   {
+    "key": "Approved for processing · {0}",
+    "parts": [
+      "Approved for processing · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Opportunities to review · {0}",
     "parts": [
       "Opportunities to review · ",
@@ -787,6 +824,14 @@
     "arguments": 1
   },
   {
+    "key": "Duplicate results · {0}",
+    "parts": [
+      "Duplicate results · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Earlier assessment: {0}",
     "parts": [
       "Earlier assessment: ",
@@ -826,6 +871,14 @@
       " records"
     ],
     "arguments": 2
+  },
+  {
+    "key": "Uncertain results · {0}",
+    "parts": [
+      "Uncertain results · ",
+      ""
+    ],
+    "arguments": 1
   },
   {
     "key": "{0} of 2,000 characters",
@@ -1074,6 +1127,14 @@
     "key": "Recorded state: {0}",
     "parts": [
       "Recorded state: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Stale results · {0}",
+    "parts": [
+      "Stale results · ",
       ""
     ],
     "arguments": 1
