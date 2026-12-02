@@ -272,6 +272,18 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         // their separate five-second contract.
         try wait(message, app: app, timeout: 20) { condition() }
     }
+    private func waitForSearchCompletion(_ app: XCUIApplication) throws {
+        let start = ProcessInfo.processInfo.systemUptime, deadline = start + 5
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            let matched = !identifiedButton("discovery.cancel", app: app).exists
+            let finished = ProcessInfo.processInfo.systemUptime
+            // Only a query begun within the five-second window may finish late.
+            if matched && finished <= deadline + 10 { return }
+            if finished >= deadline { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
+        }
+        try require(false, "The actual search finishes (no accepted in-flight observation)", app: app)
+    }
     private func osChromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
         try waitForOS("The unique OS navigation control is wholly visible and hittable", app: app) {
             whole(element, app: app, chrome: true)
@@ -610,9 +622,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             record("search-input-keyboard", app: app, anchor: item("discovery.location", app: app)); try endTyping(app)
         }
         try tap(identifiedButton("discovery.search", app: app), app: app, forward: false)
-        try wait("The actual search finishes", app: app, inFlightGrace: 10) {
-            !identifiedButton("discovery.cancel", app: app).exists
-        }
+        try waitForSearchCompletion(app)
     }
     private func discoveryRow(_ id: String, app: XCUIApplication) -> XCUIElement {
         identifiedButton("discovery.job." + sourceID + ":" + id, app: app)
