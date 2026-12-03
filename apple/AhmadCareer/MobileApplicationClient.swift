@@ -333,11 +333,39 @@ enum MobileApplicationPolicy {
         default: return "Status unavailable"
         }
     }
-    /// A stop with an explicit zero dispatch count and no send time. A missing count stays unlabeled so an omitted field cannot claim the application never left the phone.
+    static let stoppedBeforeSendMessage = "Stopped before this application was sent."
+    /// The Arabic catalog sentence. A rendered reason that already shows either wording is not repeated.
+    static let stoppedBeforeSendMessageArabic = "توقف قبل إرسال طلب التقديم هذا."
+    /// A stop with an explicit zero dispatch count and no send, confirmation, or provider receipt. A missing count stays unlabeled so an omitted field cannot claim the application never left the phone.
     static func stoppedBeforeSend(_ value: [String: ApplicationValue]) -> Bool {
         guard displayState(value) == "cancelled", value["dispatchCount"]?.integer == 0 else { return false }
-        let sentAt = value["dispatchedAt"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return sentAt.isEmpty
+        return !receiptContradictsNeverSent(value)
+    }
+    /// The extra sentence is absent when the rendered reason already says it. A different reason, including a provider cooldown, stays visible beside it.
+    static func showsStoppedBeforeSendSentence(_ value: [String: ApplicationValue], renderedReason: String) -> Bool {
+        guard stoppedBeforeSend(value) else { return false }
+        return !saysStoppedBeforeSend(renderedReason)
+    }
+    static func saysStoppedBeforeSend(_ rendered: String) -> Bool {
+        let text = comparableReceiptText(rendered)
+        guard !text.isEmpty else { return false }
+        return text == stoppedBeforeSendMessage || text == stoppedBeforeSendMessageArabic
+            || text.contains(stoppedBeforeSendMessage) || text.contains(stoppedBeforeSendMessageArabic)
+    }
+    private static func receiptContradictsNeverSent(_ value: [String: ApplicationValue]) -> Bool {
+        if filledReceiptText(value["dispatchedAt"]) || filledReceiptText(value["confirmedAt"]) { return true }
+        if value["_careerHistoricalApplicationId"]?.bool == true { return false }
+        return filledReceiptText(value["applicationId"])
+    }
+    private static func filledReceiptText(_ value: ApplicationValue?) -> Bool {
+        !(value?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+    private static func comparableReceiptText(_ value: String) -> String {
+        var text = value
+        for mark in ["\u{200E}", "\u{200F}", "\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}"] {
+            text = text.replacingOccurrences(of: mark, with: "")
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     /// A self-entered filename is a private note, never a path, attachment or submission receipt.
     static func manualResumeNameIsValid(_ name: String?) -> Bool {

@@ -162,6 +162,30 @@ struct MobileApplicationCheck {
               && !MobileApplicationPolicy.stoppedBeforeSend(uncertainUnsent)
               && !MobileApplicationPolicy.stoppedBeforeSend(preparedReceipt),
               "Only an explicit zero-dispatch stop says the application was never sent")
+        let productionStop: [String: ApplicationValue] = [
+            "state": .string("cancelled"), "dispatchCount": .number(0), "dispatchedAt": .null,
+            "error": .object(["code": .string("stopped"), "message": .string(MobileApplicationPolicy.stoppedBeforeSendMessage)])
+        ]
+        let cooldown = "The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies."
+        var confirmedStop = stoppedBeforeSend
+        confirmedStop["confirmedAt"] = .string("2026-12-01T00:00:00Z")
+        var providerReceipt = stoppedBeforeSend
+        providerReceipt["applicationId"] = .string("provider-receipt-1")
+        var historicalID = stoppedBeforeSend
+        historicalID["applicationId"] = .string("projected-id")
+        historicalID["_careerHistoricalApplicationId"] = .bool(true)
+        check(MobileApplicationPolicy.stoppedBeforeSend(productionStop)
+              && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(productionStop, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+              && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(productionStop, renderedReason: "\u{2068}" + MobileApplicationPolicy.stoppedBeforeSendMessageArabic + "\u{2069}")
+              && MobileApplicationPolicy.showsStoppedBeforeSendSentence(stoppedBeforeSend, renderedReason: "")
+              && MobileApplicationPolicy.showsStoppedBeforeSendSentence(stoppedBeforeSend, renderedReason: "   ")
+              && MobileApplicationPolicy.showsStoppedBeforeSendSentence(stoppedBeforeSend, renderedReason: cooldown)
+              && !MobileApplicationPolicy.saysStoppedBeforeSend(cooldown)
+              && !MobileApplicationPolicy.stoppedBeforeSend(confirmedStop)
+              && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(confirmedStop, renderedReason: "")
+              && !MobileApplicationPolicy.stoppedBeforeSend(providerReceipt)
+              && MobileApplicationPolicy.stoppedBeforeSend(historicalID),
+              "A rendered stop reason is not repeated, a cooldown stays distinct, and a receipt or confirmation time is not called never sent")
         check(MobileApplicationPolicy.receiptIsSettled(good) && MobileApplicationPolicy.receiptIsSettled(testReceipt),
               "Verified live and test receipts settle a batch")
         check(MobileApplicationPolicy.receiptIsSettled(["state": .string("rejected")])

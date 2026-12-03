@@ -2149,8 +2149,13 @@ private struct NativeApplicationReceipt: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if MobileApplicationPolicy.stoppedBeforeSend(attempt) {
-                Text(l10n("Stopped before this application was sent."))
+            let reasonSource = (attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let renderedReason = reasonSource.isEmpty ? "" : OfficialReceiptCopy.display(
+                reasonSource, arabic: l10n.locale.language.languageCode?.identifier == "ar",
+                translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })
+            if MobileApplicationPolicy.showsStoppedBeforeSendSentence(attempt, renderedReason: renderedReason) {
+                Text(l10n(MobileApplicationPolicy.stoppedBeforeSendMessage))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("application.stoppedBeforeSend." + contextID)
@@ -2160,8 +2165,9 @@ private struct NativeApplicationReceipt: View {
                let attemptID = attempt["attemptId"]?.string ?? attempt["id"]?.string, !attemptID.isEmpty, attemptID.utf16.count <= 200 {
                 Button(l10n("Stop")) { onStop(planID, attemptID) }.frame(minHeight: 44)
             }
-            if let message = attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string, !message.isEmpty {
-                Text(OfficialReceiptCopy.display(message, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })).font(.caption).foregroundStyle(.secondary)
+            if !renderedReason.isEmpty {
+                Text(renderedReason).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)
