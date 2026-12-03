@@ -1026,10 +1026,36 @@ final class CareerFinderUITests: XCTestCase {
             ("(en)", "Search", "Application profile", "Profile and résumé", "Set up my profile"),
             ("(ar)", "البحث", "ملف التقديم", "الملف الشخصي والسيرة الذاتية", "إعداد ملفي الشخصي")
         ] {
-            let app = launch(languages: language)
+            let id = UUID().uuidString
+            var app = launch(id: id, languages: language)
             let suffix = language == "(ar)" ? "ar" : "en"
             capture("home-dark-before-" + suffix, app: app)
             XCTAssertTrue(app.staticTexts[profileSection].exists, "The first-run section names both the profile and CV")
+            let missingCV = app.buttons["profile.essential.resume"]
+            XCTAssertEqual(missingCV.label, language == "(ar)" ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed")
+            XCTAssertTrue(missingCV.isHittable, "The missing-CV checklist row is a reachable Home action")
+            missingCV.tap()
+            let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            XCTAssertTrue(files.waitForExistence(timeout: 20), "One Home tap opens the existing system PDF picker")
+            let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+                NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+            XCTAssertTrue(recents.waitForExistence(timeout: 10))
+            recents.tap()
+            let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"]))
+            XCTAssertTrue(cancel.element.waitForExistence(timeout: 10))
+            XCTAssertEqual(cancel.count, 1)
+            XCTAssertTrue(cancel.element.isHittable)
+            capture("home-dark-cv-files-" + suffix, app: app)
+            cancel.element.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5),
+                          "Cancelling Files returns to the same profile editor")
+            app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "Cancelling selection leaves the Home CV need unchanged")
+            app.terminate()
+            app = launch(id: id, languages: language)
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "The unsatisfied CV row remains actionable after relaunch")
             let profile = app.buttons["home.applicationProfile"]
             XCTAssertEqual(profile.label, setupTitle, "The first-run action describes the full editor rather than only one field")
             reveal(profile, in: app); profile.tap()

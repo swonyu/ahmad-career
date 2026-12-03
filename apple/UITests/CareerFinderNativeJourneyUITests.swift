@@ -301,7 +301,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             "The same OS navigation control remains valid before its single touch", app: app)
         element.tap()
     }
-    private func enterEmpty(_ field: XCUIElement, text: String, app: XCUIApplication) throws {
+    private func enterEmpty(_ field: XCUIElement, text: String, app: XCUIApplication,
+                            keyboardAccessoryMayCoverHitPoint: Bool = false) throws {
         // The app's portrait frame is stable across focusing a text field.
         // Capture it before the touch; the later key snapshot and live hit test
         // still verify the focused OS keyboard inside its bounded window.
@@ -311,7 +312,16 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try tap(field, app: app)
         try realKeyboard(app, bounds: bounds)
         try waitForOS("The focused field is wholly above the keyboard before typing", app: app) {
-            whole(field, app: app)
+            if keyboardAccessoryMayCoverHitPoint {
+                // The real keyboard accessory can overlap a multiline field's
+                // center even while its frame remains above the keyboard.
+                // The preceding tap proved its hit target before focus; the
+                // exact typed value below proves it remains the active field.
+                let frame = field.frame, visible = viewport(app)
+                return field.exists && field.isEnabled && finite(frame)
+                    && finite(visible) && visible.contains(frame)
+            }
+            return whole(field, app: app)
         }
         let old = field.value as? String ?? ""
         try require(old.isEmpty || old == field.placeholderValue,
@@ -331,8 +341,21 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             navigationBars(modalNavigationTitle!, app: app).count == 1 && item("application.firstName", app: app).exists
         }
     }
-    private func closeProfile(_ app: XCUIApplication, save: Bool) throws {
+    private func openMissingCVFromHome(_ app: XCUIApplication) throws {
+        try tab("Start", "البداية", app: app)
+        let missing = identifiedButton("profile.essential.resume", app: app)
+        try require(missing.label == localized("PDF CV needed", "السيرة الذاتية بصيغة PDF مطلوبة")
+            && missing.isEnabled, "The Home checklist exposes its one missing-CV action", app: app)
+        try tap(missing, app: app)
+        modalNavigationTitle = nil
+        let picker = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
+        try waitForOS("One Home CV tap presents the normal system Files importer", app: app) {
+            picker.count == 1
+        }
+    }
+    private func closeProfile(_ app: XCUIApplication, save: Bool, returningHome: Bool = false) throws {
         let title = modalNavigationTitle!
+        let profileID = returningHome ? "home.applicationProfile" : "applications.profile"
         try nav(save ? localized("Save", "حفظ") : localized("Cancel", "إلغاء"), app: app)
         let observationStart = ProcessInfo.processInfo.systemUptime
         var pollCount = 0
@@ -354,7 +377,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             var profileButtons = 0, eligibleProfileButtons = 0, editorBars = 0, firstNameFields = 0
             var conflictHeaders = 0
             while let element = pending.popLast() {
-                if element.elementType == .button && element.identifier == "applications.profile" {
+                if element.elementType == .button && element.identifier == profileID {
                     profileButtons += 1
                     if finite(element.frame) && snapshot.frame.contains(element.frame) { eligibleProfileButtons += 1 }
                 }
@@ -452,11 +475,15 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try require(presented, "The exact OS Files Recent root and navigation appear inside twenty seconds", app: app)
     }
-    private func cancelPicker(_ app: XCUIApplication, retaining currentName: String? = nil) throws {
-        try openProfile(app)
-        try reveal(choosePDFButton(app), app: app)
-        try verifyPDFPicker(app, currentName: currentName)
-        try tap(choosePDFButton(app), app: app)
+    private func cancelPicker(_ app: XCUIApplication, retaining currentName: String? = nil,
+                              fromHome: Bool = false) throws {
+        if fromHome { try openMissingCVFromHome(app) }
+        else {
+            try openProfile(app)
+            try reveal(choosePDFButton(app), app: app)
+            try verifyPDFPicker(app, currentName: currentName)
+            try tap(choosePDFButton(app), app: app)
+        }
         modalNavigationTitle = nil
         let pickerNav = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar")
@@ -495,18 +522,21 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try reveal(choosePDFButton(app), app: app)
         try verifyPDFPicker(app, currentName: currentName)
         if currentName == nil { try capture("picker-cancelled", anchor: choosePDFButton(app), app: app) }
-        try closeProfile(app, save: false)
+        try closeProfile(app, save: false, returningHome: fromHome)
         if currentName == nil {
             let facts = try checkpoint(.pickerCancelled, app: app)
             try require(facts.resumeName == nil && facts.pickerCancelUnchanged == true,
                 "OS picker cancellation changes neither the profile nor stored document bytes", app: app)
         }
     }
-    private func importPDF(_ name: String, app: XCUIApplication) throws {
-        try openProfile(app)
-        try reveal(choosePDFButton(app), app: app)
-        try verifyPDFPicker(app, currentName: currentFilename)
-        try tap(choosePDFButton(app), app: app)
+    private func importPDF(_ name: String, app: XCUIApplication, fromHome: Bool = false) throws {
+        if fromHome { try openMissingCVFromHome(app) }
+        else {
+            try openProfile(app)
+            try reveal(choosePDFButton(app), app: app)
+            try verifyPDFPicker(app, currentName: currentFilename)
+            try tap(choosePDFButton(app), app: app)
+        }
         modalNavigationTitle = nil
         let pickerNav = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar")
@@ -517,14 +547,14 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try osChromeTap(browse.element, app: app)
         let folderHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
-        let phoneHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
-            localized("On My iPhone", "على الـ iPhone") + ","))
-        let phoneTitle = pickerNav.staticTexts.matching(NSPredicate(format: "label == %@",
-            localized("On My iPhone", "على الـ iPhone")))
+        let phoneRootNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
+        let phoneHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+            phoneRootNames[0] + ",", phoneRootNames.last! + ","))
+        let phoneTitle = pickerNav.staticTexts.matching(NSPredicate(format: "label IN %@", phoneRootNames))
         let otherTestFolder = pickerNav.buttons.matching(NSPredicate(format:
             "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Career Finder QA ", filesFolder + ","))
-        let backToPhone = pickerNav.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
-            "BackButton", localized("On My iPhone", "على الـ iPhone")))
+        let backToPhone = pickerNav.buttons.matching(NSPredicate(format: "identifier == %@ AND label IN %@",
+            "BackButton", phoneRootNames))
         let localRoots = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
             "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "))
         func atPhoneRoot() -> Bool {
@@ -606,7 +636,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try verifyPDFPicker(app, currentName: name)
         try capture("selected-" + name, anchor: choosePDFButton(app), app: app)
-        try closeProfile(app, save: true)
+        try closeProfile(app, save: true, returningHome: fromHome)
     }
     private func search(_ app: XCUIApplication, first: Bool) throws {
         try tab("Search", "البحث", app: app)
@@ -749,7 +779,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             try require(calendarPopover.count == 0 && dismissRegions.count == 0 && formDate.exists,
                 "The system calendar closes automatically with the same chosen follow-up date", app: app)
         }
-        try enterEmpty(item("record.note", app: app), text: note, app: app); try endTyping(app)
+        try enterEmpty(item("record.note", app: app), text: note, app: app,
+                       keyboardAccessoryMayCoverHitPoint: true); try endTyping(app)
         record("followup-editor", app: app, anchor: item("record.note", app: app))
         try chromeTap(identifiedButton("record.save", app: app), app: app)
         let modal = modalNavigationTitle!
@@ -878,8 +909,8 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try capture("saved-deduplicated", anchor: app.staticTexts.matching(identifier: "discovery.saved").element, app: app)
         let saved = try checkpoint(.jobSaved, app: app)
         try require(saved.jobCount == 1, "Exactly one canonical job is saved by the real handler", app: app)
-        try cancelPicker(app)
-        try importPDF("CV-A.pdf", app: app)
+        try cancelPicker(app, fromHome: true)
+        try importPDF("CV-A.pdf", app: app, fromHome: true)
         let a = try checkpoint(.profileA, app: app)
         try require(a.resumeName == "CV-A.pdf" && a.resumeSHA256 == pdfSHA && a.profileRevision > contact.profileRevision,
             "The actual chooser A produces the exact uploaded bytes and a new profile revision", app: app)
