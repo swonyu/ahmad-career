@@ -528,7 +528,7 @@ struct NativeApplicationsScreen: View {
                 empty(icon: "checkmark.seal", title: "No receipts yet",
                       detail: "A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission.")
             }
-            ForEach(model.displayAttempts.reversed().compactMap { NativeApplicationRow($0) }) { row in
+            ForEach(MobileApplicationPolicy.receiptDisplayOrder(model.displayAttempts).compactMap { NativeApplicationRow($0) }) { row in
                 NativeApplicationReceipt(attempt: row.value, onStop: model.showingSavedApplicationHistory ? nil : { planID, attemptID in
                     Task { await model.stopAndCheckReceipt(planID: planID, attemptID: attemptID) }
                 })

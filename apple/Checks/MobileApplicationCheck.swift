@@ -145,6 +145,32 @@ struct MobileApplicationCheck {
         check(MobileApplicationPolicy.stateTitle("confirmed", test: true) == "Test receipt", "Test receipts stay labeled")
         check(MobileApplicationPolicy.stateTitle("uncertain") == "Needs verification", "Uncertainty is visible")
         check(MobileApplicationPolicy.stateTitle("ready") == "Prepared draft", "A prepared draft never claims submission")
+        func receipt(_ id: String, at createdAt: String, state: String, resume: String) -> [String: ApplicationValue] {
+            ["id": .string(id), "attemptId": .string(id), "createdAt": .string(createdAt), "state": .string(state),
+             "resumeName": .string(resume), "profileRevision": .number(7)]
+        }
+        let late = receipt("late", at: "2026-12-03T02:00:00Z", state: "confirmed", resume: "CV-B.pdf")
+        let tieLow = receipt("aaa", at: "2026-12-03T01:00:00Z", state: "dispatching", resume: "CV-A.pdf")
+        let tieHigh = receipt("zzz", at: "2026-12-03T01:00:00Z", state: "uncertain", resume: "CV-A.pdf")
+        let early = receipt("early", at: "2026-12-02T01:00:00Z", state: "rejected", resume: "CV-A.pdf")
+        var undated = receipt("undated", at: "2026-12-03T01:00:00Z", state: "ready", resume: "CV-A.pdf")
+        undated.removeValue(forKey: "createdAt")
+        let serviceOrder = [early, tieHigh, tieLow, undated, late]
+        let shown = MobileApplicationPolicy.receiptDisplayOrder(serviceOrder)
+        check(shown.compactMap { $0["id"]?.string } == ["late", "aaa", "zzz", "early", "undated"],
+              "A late receipt stays first and equal timestamps keep ascending attempt IDs")
+        check(shown.compactMap { $0["id"]?.string } != serviceOrder.reversed().compactMap { $0["id"]?.string },
+              "Reversing the workspace list is not the receipt order")
+        var replaced = tieLow
+        replaced["state"] = .string("confirmed")
+        replaced["resumeName"] = .string("CV-B.pdf")
+        replaced["profileRevision"] = .number(8)
+        let reopened = MobileApplicationPolicy.receiptDisplayOrder([late, replaced, tieHigh, early])
+        check(reopened.compactMap { $0["id"]?.string } == ["late", "aaa", "zzz", "early"]
+            && reopened[1]["state"]?.string == "confirmed"
+            && ApplicationCVDetails(attempt: reopened[1]).resumeName == "CV-B.pdf"
+            && ApplicationCVDetails(attempt: reopened[1]).profileRevision == 8,
+              "A status and CV replacement keeps the same attempt in place")
         let historicalCV: [String: ApplicationValue] = ["resumeName": .string("CV-A.pdf"), "profileRevision": .number(7)]
         let historicalDetails = ApplicationCVDetails(attempt: historicalCV)
         check(historicalDetails.resumeName == "CV-A.pdf" && historicalDetails.profileRevision == 7,

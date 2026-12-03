@@ -256,6 +256,18 @@ enum MobileApplicationPolicy {
         let state = value["state"]?.string ?? ""
         return state == "confirmed" && !isVerified(value) ? "uncertain" : state
     }
+    /// Match the workspace query: newest `createdAt` first, then attempt id.
+    /// A reversed list hides a late receipt and swaps rows that share a timestamp.
+    static func receiptDisplayOrder(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
+        attempts.sorted { left, right in
+            let leftAt = left["createdAt"]?.string ?? ""
+            let rightAt = right["createdAt"]?.string ?? ""
+            if leftAt != rightAt { return leftAt > rightAt }
+            let leftID = left["id"]?.string ?? left["attemptId"]?.string ?? ""
+            let rightID = right["id"]?.string ?? right["attemptId"]?.string ?? ""
+            return leftID < rightID
+        }
+    }
     static func jobIdentity(_ text: String) -> String {
         guard var parts = URLComponents(string: text), let host = parts.host?.lowercased() else { return text }
         parts.scheme = parts.scheme?.lowercased(); parts.host = host; parts.fragment = nil
