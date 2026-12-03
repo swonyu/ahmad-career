@@ -1330,6 +1330,17 @@ struct NativeOpportunityEditor: View {
     private var linkCorrection: Bool { invalidLink || duplicateLink }
     private var missingDetails: Bool { issue == MobileApplicationPolicy.missingOpportunityDetailsMessage }
     private var overLimit: Bool { issue == PhoneOpportunityDraft.storageLimitMessage }
+    private var correctionField: String? {
+        if linkCorrection { return "url" }
+        if missingDetails { return detailsAnchor }
+        if overLimit { return lengthAnchor }
+        return nil
+    }
+    private func moveToField(_ target: String, using scroll: ScrollViewProxy) {
+        focusedField = nil
+        scroll.scrollTo(target, anchor: .top)
+        DispatchQueue.main.async { focusedField = target }
+    }
     private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
     private func refreshMissingDetails() {
         guard missingDetails, !trimmed(draft.title).isEmpty, !trimmed(draft.company).isEmpty else { return }
@@ -1355,7 +1366,6 @@ struct NativeOpportunityEditor: View {
             detailsAnchor = nil
             let field = lengthField()
             lengthAnchor = field
-            if let field, field != "country" { focusedField = field }
         } else {
             lengthAnchor = nil
         }
@@ -1370,6 +1380,7 @@ struct NativeOpportunityEditor: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             NativeForm {
                 Section {
                     NativeLabeledInput(l10n("Public HTTPS job link"), fieldID: "opportunity.url") {
@@ -1377,8 +1388,9 @@ struct NativeOpportunityEditor: View {
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .environment(\.layoutDirection, .leftToRight)
                             .accessibilityIdentifier("opportunity.url")
-                            .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
-                    }
+                            .focused($focusedField, equals: "url").submitLabel(.next)
+                            .onSubmit { moveToField("title", using: scroll) }
+                    }.id("url")
                     if linkCorrection || (overLimit && lengthAnchor == "url"), let issue { correction(issue) }
                 } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
@@ -1386,19 +1398,21 @@ struct NativeOpportunityEditor: View {
                 Section(l10n("Opportunity details")) {
                     NativeLabeledInput(l10n("Role title"), fieldID: "opportunity.title") {
                         TextField(l10n("Role title"), text: $draft.title).accessibilityIdentifier("opportunity.title")
-                            .focused($focusedField, equals: "title").submitLabel(.next).onSubmit { focusedField = "company" }
-                    }
+                            .focused($focusedField, equals: "title").submitLabel(.next)
+                            .onSubmit { moveToField("company", using: scroll) }
+                    }.id("title")
                     if (detailsAnchor == "title" && missingDetails) || (overLimit && lengthAnchor == "title"), let issue { correction(issue) }
                     NativeLabeledInput(l10n("Employer"), fieldID: "opportunity.company") {
                         TextField(l10n("Employer"), text: $draft.company).accessibilityIdentifier("opportunity.company")
-                            .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
-                    }
+                            .focused($focusedField, equals: "company").submitLabel(.next)
+                            .onSubmit { moveToField("location", using: scroll) }
+                    }.id("company")
                     if (detailsAnchor == "company" && missingDetails) || (overLimit && lengthAnchor == "company"), let issue { correction(issue) }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
                         TextField(l10n("Location or remote"), text: $draft.location)
                             .focused($focusedField, equals: "location").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("opportunity.location")
-                    }
+                    }.id("location")
                     if overLimit, lengthAnchor == "location", let issue { correction(issue) }
                     Picker(l10n("Country or region"), selection: $draft.country) {
                         Text(l10n("Not specified")).tag("")
@@ -1445,11 +1459,9 @@ struct NativeOpportunityEditor: View {
                                 if reported == MobileApplicationPolicy.invalidJobLinkMessage
                                     || reported == MobileApplicationPolicy.duplicateOpportunityMessage {
                                     detailsAnchor = nil
-                                    focusedField = "url"
                                 } else if reported == MobileApplicationPolicy.missingOpportunityDetailsMessage {
                                     let anchor = trimmed(draft.title).isEmpty ? "title" : "company"
                                     detailsAnchor = anchor
-                                    focusedField = anchor
                                 } else {
                                     detailsAnchor = nil
                                 }
@@ -1479,6 +1491,12 @@ struct NativeOpportunityEditor: View {
                     Button(l10n("Keep editing")) { dismissalChoice = false }
                         .accessibilityIdentifier("opportunity.keepEditing")
                 } message: { Text(l10n("Saving a draft does not add it to the service or submit an application.")) }
+                .onChange(of: correctionField) { target in
+                    guard let target else { return }
+                    if target == "country" { focusedField = nil; scroll.scrollTo(target, anchor: .top) }
+                    else { moveToField(target, using: scroll) }
+                }
+            }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
             .onChange(of: scenePhase) { phase in
                 guard phase != .active, changed, !closingIntentionally else { return }
