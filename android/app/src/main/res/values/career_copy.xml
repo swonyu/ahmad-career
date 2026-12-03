@@ -203,6 +203,7 @@
     <string name="c_8d25a280d16f" formatted="false">"Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone."</string>
     <string name="c_17a1531280ba" formatted="false">"Auto Apply support"</string>
     <string name="c_fd470dd7845b" formatted="false">"Auto Apply to current results"</string>
+    <string name="c_3f60ea34dafe" formatted="false">"Auto Apply to shown matches"</string>
     <string name="c_94eed269b3a4" formatted="false">"Auto Apply · jobs: {0}"</string>
     <string name="c_a28571e1bf0a" formatted="false">"Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site."</string>
     <string name="c_15780d63744d" formatted="false">"Automatic sending is not enabled"</string>
@@ -909,6 +910,7 @@
     <string name="c_cbac18f78ee3" formatted="false">"Only part of this board was included."</string>
     <string name="c_6c06962f3043" formatted="false">"Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."</string>
     <string name="c_ff850ef0a95f" formatted="false">"Only the results in this search are included."</string>
+    <string name="c_ec71f81dc082" formatted="false">"Only the shown matches are included."</string>
     <string name="c_e008bacf674d" formatted="false">"Only this frozen search is included. New alerts and later searches are excluded."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
@@ -1228,6 +1230,7 @@
     <string name="c_17c769cbd62d" formatted="false">"Review remaining applications"</string>
     <string name="c_6ef0d02f497f" formatted="false">"Review saved phone draft"</string>
     <string name="c_828f66ca967c" formatted="false">"Review selected role requirements"</string>
+    <string name="c_91d1e41ec683" formatted="false">"Review shown matches"</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted."</string>
     <string name="c_a67aca1bebfd" formatted="false">"Review the employer\'s current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."</string>
     <string name="c_1e177e6c4a02" formatted="false">"Review the exact details below. Only eligible applications in this review will be sent."</string>
@@ -1967,6 +1970,7 @@
     <string name="c_d0a9fd643f5c" formatted="false">"Work preferences"</string>
     <string name="c_87bb59ba2f92" formatted="false">"Workspace"</string>
     <string name="c_bb0488ec9641" formatted="false">"Workspace capacity could not be verified. Refresh before preparing reviews."</string>
+    <string name="c_0d9c48ae569b" formatted="false">"Workspace capacity is unavailable. Refresh before preparing the shown matches."</string>
     <string name="c_397f3340bdec" formatted="false">"Workspace capacity is unavailable. Refresh before preparing this complete search."</string>
     <string name="c_df16aac567e2" formatted="false">"YOUR CAREER WORKSPACE"</string>
     <string name="c_75a89c0d0e8d" formatted="false">"YOUR OWN SHORTLIST"</string>

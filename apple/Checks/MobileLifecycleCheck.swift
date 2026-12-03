@@ -1787,6 +1787,15 @@ private final class LifecycleSuite {
             try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil) == .none
                 && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: restoredWatchID) == .watchedSearch,
                 "Cold launch waits for the matching restored watch before routing")
+            try check(CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: nil)
+                && !CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: restoredWatchID)
+                && !CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: replacementWatchID)
+                && !CareerNotificationRoute.retainsUntilWatchRestores("career.followup.2026-11-20", activeWatchID: nil),
+                "A cold search tap stays stored until its own watch is restored")
+            let olderSearch = "career.search." + warmWatchID.uuidString + ".1733184000002"
+            try check(CareerNotificationRoute.staleSearchAlerts(among: deliveredIDs + [oldSearchNotification, olderSearch],
+                keeping: oldSearchNotification) == ["career.search.2026-11-19", olderSearch],
+                "A new search summary removes older search cards and leaves follow-ups")
             try check(CareerNotificationRoute.destination(for: oldSearchNotification + "extra", activeWatchID: restoredWatchID) == .none
                 && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: restoredWatchID) == .none,
                 "Only the current watch's complete numeric notification identifier routes")

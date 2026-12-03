@@ -112,6 +112,8 @@ struct CurrentSearchApplicationSnapshot {
     let searchRevision: UUID
     let jobs: [DiscoveryJob]
     let totalMatches: Int
+    /// True when this snapshot is the opened alert's shown roles, not the whole board.
+    var limitsToShownMatches = false
     var supported: [DiscoveryJob] { CurrentSearchApplicationPolicy.supported(jobs) }
     var manual: [DiscoveryJob] { jobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0) } }
 }
@@ -681,6 +683,8 @@ final class CareerDiscoveryStore: ObservableObject {
     @Published private(set) var needsNewSearch = false
     @Published private(set) var searchNewResult: DiscoveryNewResult?
     @Published var showNewOnly = false
+    /// Roles named by the latest search alert. Empty means the full result list.
+    @Published private(set) var alertMatchIDs: [String] = []
     private(set) var searchHistory = DiscoverySearchHistory()
     // Failed coverage can replace page while earlier successful jobs remain.
     // Their comparison identity must not be derived from that failed envelope.
@@ -723,7 +727,7 @@ final class CareerDiscoveryStore: ObservableObject {
         let key = SHA256.hash(data: Data((target.origin + "\u{0}" + target.workspaceID).utf8)).map { String(format: "%02x", $0) }.joined()
         file = target.isLocal ? baseFile : baseFile.deletingLastPathComponent().appendingPathComponent("discovery-" + key + ".json")
         restoring = true; query = DiscoveryQuery(); lastQuery = nil; page = nil; jobs = []; restoredResults = false
-        searchHistory = DiscoverySearchHistory(); searchNewResult = nil; lastSearchSourceIds = nil; showNewOnly = false
+        searchHistory = DiscoverySearchHistory(); searchNewResult = nil; lastSearchSourceIds = nil; showNewOnly = false; alertMatchIDs = []
         needsNewSearch = false; retryAfter = nil; error = nil; storageNotice = nil; storageReadable = true; submittedQuery = nil; submittedSearchFailed = false; restoring = false
         restore()
     }
@@ -842,6 +846,15 @@ final class CareerDiscoveryStore: ObservableObject {
               first.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
             throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
         }
+        // The opened alert hides the other rows. Review those shown roles, not the hidden ones.
+        if !alertMatchIDs.isEmpty {
+            let shown = jobs.filter { alertMatchIDs.contains($0.id) }
+            guard !shown.isEmpty else {
+                throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
+            }
+            return CurrentSearchApplicationSnapshot(query: captured, scope: scope,
+                searchRevision: searchRevision, jobs: shown, totalMatches: shown.count, limitsToShownMatches: true)
+        }
         let capturedScope = scope
         let capturedRevision = searchRevision
         let capturedJobs = jobs
@@ -913,7 +926,20 @@ final class CareerDiscoveryStore: ObservableObject {
     #endif
     var newJobIDs: Set<String> { searchNewResult?.baselineReset == true ? [] : Set(searchNewResult?.newIds ?? []) }
     var newJobCount: Int { let ids = newJobIDs; return jobs.filter { ids.contains($0.id) }.count }
-    var visibleJobs: [DiscoveryJob] { let ids = newJobIDs; return showNewOnly && hasSearchComparison ? jobs.filter { ids.contains($0.id) } : jobs }
+    var visibleJobs: [DiscoveryJob] {
+        if !alertMatchIDs.isEmpty { return jobs.filter { alertMatchIDs.contains($0.id) } }
+        let ids = newJobIDs
+        return showNewOnly && hasSearchComparison ? jobs.filter { ids.contains($0.id) } : jobs
+    }
+    /// Keep only alert roles that are still in the current results for this query.
+    /// A role that is no longer listed leaves the full result list visible.
+    /// A later page can fail after an earlier page already loaded a remembered role.
+    func focusAlertMatches(_ ids: [String], query: DiscoveryQuery) {
+        guard lastQuery == query else { alertMatchIDs = []; return }
+        let present = Set(jobs.map(\.id))
+        alertMatchIDs = ids.filter { present.contains($0) }
+    }
+    func clearAlertFocus() { alertMatchIDs = [] }
     var hasSearchComparison: Bool { searchNewResult?.baselineReset != true && !(searchNewResult?.comparedSourceIds.isEmpty ?? true) }
     func loadCatalog() async {
         guard catalog == nil, !loadingCatalog else { return }
@@ -1004,9 +1030,11 @@ final class CareerDiscoveryStore: ObservableObject {
     func retrySubmittedSearch() async {
         guard canRetrySubmittedSearch, let captured = submittedQuery ?? lastQuery else { return }
         if let retryAfter, retryAfter > Date() { return }
+        alertMatchIDs = []
         await execute(captured: captured, more: false, ignoreDraftEdits: true)
     }
     func search(more: Bool = false) async {
+        if !more { alertMatchIDs = [] }
         // Preserve the provider error; the view presents a separate localized deadline.
         if let retryAfter, retryAfter > Date() { return }
         if more {

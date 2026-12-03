@@ -201,6 +201,7 @@
 "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone." = "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone.";
 "Auto Apply support" = "Auto Apply support";
 "Auto Apply to current results" = "Auto Apply to current results";
+"Auto Apply to shown matches" = "Auto Apply to shown matches";
 "Auto Apply · jobs: {0}" = "Auto Apply · jobs: {0}";
 "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site." = "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site.";
 "Automatic sending is not enabled" = "Automatic sending is not enabled";
@@ -907,6 +908,7 @@
 "Only part of this board was included." = "Only part of this board was included.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
 "Only the results in this search are included." = "Only the results in this search are included.";
+"Only the shown matches are included." = "Only the shown matches are included.";
 "Only this frozen search is included. New alerts and later searches are excluded." = "Only this frozen search is included. New alerts and later searches are excluded.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
@@ -1226,6 +1228,7 @@
 "Review remaining applications" = "Review remaining applications";
 "Review saved phone draft" = "Review saved phone draft";
 "Review selected role requirements" = "Review selected role requirements";
+"Review shown matches" = "Review shown matches";
 "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted." = "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted.";
 "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission." = "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission.";
 "Review the exact details below. Only eligible applications in this review will be sent." = "Review the exact details below. Only eligible applications in this review will be sent.";
@@ -1965,6 +1968,7 @@
 "Work preferences" = "Work preferences";
 "Workspace" = "Workspace";
 "Workspace capacity could not be verified. Refresh before preparing reviews." = "Workspace capacity could not be verified. Refresh before preparing reviews.";
+"Workspace capacity is unavailable. Refresh before preparing the shown matches." = "Workspace capacity is unavailable. Refresh before preparing the shown matches.";
 "Workspace capacity is unavailable. Refresh before preparing this complete search." = "Workspace capacity is unavailable. Refresh before preparing this complete search.";
 "YOUR CAREER WORKSPACE" = "YOUR CAREER WORKSPACE";
 "YOUR OWN SHORTLIST" = "YOUR OWN SHORTLIST";

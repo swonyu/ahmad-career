@@ -11,6 +11,18 @@ final class CareerNotificationRoutes: ObservableObject {
 }
 
 final class CareerNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    // A killed app delivers the Notification Center response before didFinishLaunching returns.
+    // The adaptor creates this object first, so the delegate is in place for that response.
+    override init() {
+        super.init()
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         return true
@@ -74,6 +86,18 @@ enum CareerNotificationRoute: Equatable {
         if identifier.hasPrefix(FollowUpSchedule.prefix) { return .savedFollowUp }
         if let activeWatchID, matchesWatchedSearch(identifier, watchID: activeWatchID) { return .watchedSearch }
         return .none
+    }
+
+    /// Older search cards may be removed. Follow-ups and every other prefix stay.
+    static func staleSearchAlerts(among identifiers: [String], keeping identifier: String) -> [String] {
+        identifiers.filter { $0 != identifier && $0.hasPrefix(searchPrefix) }
+    }
+
+    /// A search tap that arrives before its watch is restored must stay stored.
+    /// A follow-up, a mismatched watch, and any other id are finished immediately.
+    static func retainsUntilWatchRestores(_ identifier: String, activeWatchID: UUID?) -> Bool {
+        destination(for: identifier, activeWatchID: activeWatchID) == .none
+            && activeWatchID == nil && identifier.hasPrefix(searchPrefix)
     }
 }
 

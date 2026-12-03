@@ -11,7 +11,6 @@ private enum SearchAlertSchedule {
     static let notificationPrefix = CareerNotificationRoute.searchPrefix
     static let interval: TimeInterval = 6 * 60 * 60
     static let failedRetry: TimeInterval = 60 * 60
-    static let maximumPending = 10
 
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
@@ -206,6 +205,12 @@ struct SearchAlertWatch: Codable, Equatable {
     var lastCheckedAt: Date
     var nextEligibleAt: Date
     var pendingSummary: SearchAlertPendingSummary? = nil
+    /// Roles from the latest alert. They stay on the watch after the summary is delivered
+    /// so opening the alert can show those roles instead of the whole board.
+    var latestMatchIDs: [String] = []
+    /// True only when the latest complete check found those roles. A later quiet
+    /// check clears it, while the older card can still open `latestMatchIDs`.
+    var latestCheckFoundMatches = false
 
     var valid: Bool {
         guard schemaVersion == 1, scope.valid, query.validationError == nil,
@@ -217,11 +222,52 @@ struct SearchAlertWatch: Codable, Equatable {
               Set(search.boards.map(\.sourceId)) == Set(sources), search.boards.allSatisfy(\.ready),
               lastCheckedAt.timeIntervalSince1970.isFinite, nextEligibleAt.timeIntervalSince1970.isFinite,
               lastCheckedAt.timeIntervalSince1970 >= 0, nextEligibleAt >= lastCheckedAt else { return false }
+        let seen = Set(search.boards.flatMap(\.seenIds))
+        guard latestMatchIDs.count <= DiscoveryPolicy.maximumStoredJobs,
+              latestMatchIDs == latestMatchIDs.sorted(),
+              Set(latestMatchIDs).count == latestMatchIDs.count,
+              Set(latestMatchIDs).isSubset(of: seen) else { return false }
         if let pendingSummary {
             guard pendingSummary.count > 0, pendingSummary.count <= DiscoveryPolicy.maximumStoredJobs,
                   pendingSummary.checkedAt == lastCheckedAt else { return false }
         }
         return true
+    }
+}
+
+extension SearchAlertWatch {
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, scope, query, sources, history, lastCheckedAt, nextEligibleAt, pendingSummary, latestMatchIDs, latestCheckFoundMatches
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        id = try container.decode(UUID.self, forKey: .id)
+        scope = try container.decode(PhoneRecordScope.self, forKey: .scope)
+        query = try container.decode(DiscoveryQuery.self, forKey: .query)
+        sources = try container.decode([String].self, forKey: .sources)
+        history = try container.decode(DiscoverySearchHistory.self, forKey: .history)
+        lastCheckedAt = try container.decode(Date.self, forKey: .lastCheckedAt)
+        nextEligibleAt = try container.decode(Date.self, forKey: .nextEligibleAt)
+        pendingSummary = try container.decodeIfPresent(SearchAlertPendingSummary.self, forKey: .pendingSummary)
+        latestMatchIDs = try container.decodeIfPresent([String].self, forKey: .latestMatchIDs) ?? []
+        latestCheckFoundMatches = try container.decodeIfPresent(Bool.self, forKey: .latestCheckFoundMatches) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(id, forKey: .id)
+        try container.encode(scope, forKey: .scope)
+        try container.encode(query, forKey: .query)
+        try container.encode(sources, forKey: .sources)
+        try container.encode(history, forKey: .history)
+        try container.encode(lastCheckedAt, forKey: .lastCheckedAt)
+        try container.encode(nextEligibleAt, forKey: .nextEligibleAt)
+        try container.encodeIfPresent(pendingSummary, forKey: .pendingSummary)
+        try container.encode(latestMatchIDs, forKey: .latestMatchIDs)
+        try container.encode(latestCheckFoundMatches, forKey: .latestCheckFoundMatches)
     }
 }
 
@@ -319,13 +365,17 @@ final class CareerSearchAlerts: ObservableObject {
     func attach(to scope: PhoneRecordScope) {
         guard scope.valid else { return }
         UserDefaults.standard.set(scopeTag(scope), forKey: scopePreferenceKey)
+        if watch == nil, !storageProblem, FileManager.default.fileExists(atPath: file.path) {
+            // A cold launch can reach this workspace before its scope preference
+            // was available, so reload suppressed a watch that belongs here.
+            reload()
+        }
         if let watch {
             if watch.scope != scope {
                 discardWatch(reason: "The earlier search alert watch was cleared after changing workspaces.")
             }
         } else if !storageProblem && FileManager.default.fileExists(atPath: file.path) {
-            // A saved watch for a different active scope was suppressed on
-            // reload. Remove its private query when this workspace attaches.
+            // The file belongs to another workspace. Remove its private query.
             discardWatch(reason: "The earlier search alert watch was cleared after changing workspaces.")
         }
     }
@@ -463,13 +513,48 @@ final class CareerSearchAlerts: ObservableObject {
         }
         guard ticket == generation, watch?.id == saved.id,
               discovery.currentScope == saved.scope, activeScopeMatches(saved) else { return }
+        // A provider pause already blocks Search. Opening the alert must not
+        // replace the draft query with a search that cannot run.
+        if let deadline = discovery.retryAfter, deadline > Date() { return }
+        // The alert card still opens the roles it announced. View follows the
+        // latest saved check, including after a cold launch clears the in-memory count.
+        let matches = notificationID != nil || saved.latestCheckFoundMatches ? saved.latestMatchIDs : []
+        let draft = discovery.query
         discovery.query = saved.query
         await discovery.search()
+        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved),
+              discovery.currentScope == saved.scope else { return }
+        // A failed check keeps the previous rows. Put the draft back instead of
+        // leaving the watched words on results that were not replaced.
+        guard discovery.error == nil, discovery.lastQuery == saved.query else {
+            if discovery.query == saved.query { discovery.query = draft }
+            return
+        }
+        // A remembered role can sit past the first page. Keep the pages that
+        // belong to this search until those roles are loaded or the pages end.
+        var pages = 0
+        while !matches.isEmpty, discovery.canLoadMore, pages < 40,
+              !Set(matches).isSubset(of: Set(discovery.jobs.map(\.id))) {
+            pages += 1
+            await discovery.search(more: true)
+            guard discovery.error == nil, discovery.lastQuery == saved.query,
+                  ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { break }
+        }
+        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved),
+              discovery.currentScope == saved.scope, discovery.query == saved.query,
+              discovery.lastQuery == saved.query else { return }
+        discovery.focusAlertMatches(matches, query: saved.query)
     }
 
     @discardableResult
     func checkIfDue() async -> Bool {
-        guard !busy, var saved = watch, activeScopeMatches(saved) else { return true }
+        guard !busy else { return true }
+        // The watch file can already be gone while its delivered alert remains,
+        // because removal is asynchronous and does not survive suspension.
+        guard var saved = watch, activeScopeMatches(saved) else {
+            if !storageProblem { await clearOwnNotifications(ifCurrentGeneration: generation) }
+            return true
+        }
         busy = true
         let ticket = generation
         defer { busy = false }
@@ -512,6 +597,10 @@ final class CareerSearchAlerts: ObservableObject {
             updated.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.interval)
             if !result.newIds.isEmpty {
                 updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
+                updated.latestMatchIDs = result.newIds
+                updated.latestCheckFoundMatches = true
+            } else {
+                updated.latestCheckFoundMatches = false
             }
             guard updated.valid else { throw SearchAlertCheckFailure.incomplete }
             // Commit seen IDs and the retryable summary together before scheduling.
@@ -638,9 +727,8 @@ final class CareerSearchAlerts: ObservableObject {
         let delivered = await delivery.deliveredIDs()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
         if !pending.contains(identifier) && !delivered.contains(identifier) {
-            if pending.count >= SearchAlertSchedule.maximumPending {
-                delivery.removePending(Array(pending.prefix(pending.count - SearchAlertSchedule.maximumPending + 1)))
-            }
+            // Older cards are removed only after this post is accepted. A thrown post
+            // must leave the queued search alerts and follow-ups where they are.
             let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
             let copy = NativeCopy(locale: locale)
             let body = summary.count == 1 ? copy("One new role matches your watched search. Open Search to review.")
@@ -652,6 +740,12 @@ final class CareerSearchAlerts: ObservableObject {
                 return false
             }
         }
+        // One current summary. Older search cards would open this watch with different roles.
+        // The delivered snapshot includes follow-ups; only career.search ids may be removed.
+        let stalePending = CareerNotificationRoute.staleSearchAlerts(among: pending, keeping: identifier)
+        let staleDelivered = CareerNotificationRoute.staleSearchAlerts(among: delivered, keeping: identifier)
+        if !stalePending.isEmpty { delivery.removePending(stalePending) }
+        if !staleDelivered.isEmpty { delivery.removeDelivered(staleDelivered) }
         try clearPendingSummary(saved)
         return true
     }
@@ -677,12 +771,31 @@ final class CareerSearchAlerts: ObservableObject {
         return permission == .denied
     }
 
+    private func belongsToCurrentWatch(_ identifier: String) -> Bool {
+        guard let watch, activeScopeMatches(watch) else { return false }
+        return identifier.hasPrefix(SearchAlertSchedule.notificationPrefix + watch.id.uuidString)
+    }
+
     private func clearOwnNotifications(ifCurrentGeneration ticket: Int, whileDenied: Bool = false) async {
-        let pending = await delivery.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        let delivered = await delivery.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        guard ticket == generation, !whileDenied || permission == .denied else { return }
-        if !pending.isEmpty { delivery.removePending(pending) }
-        if !delivered.isEmpty { delivery.removeDelivered(delivered) }
+        let sink = delivery
+        let pending = await sink.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
+        let delivered = await sink.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
+        guard !whileDenied || permission == .denied else { return }
+        let stalePending: [String]
+        let staleDelivered: [String]
+        if ticket == generation {
+            stalePending = pending
+            staleDelivered = delivered
+        } else if whileDenied {
+            return
+        } else {
+            // A newer watch may have started while this cleanup was reading iOS.
+            // Drop only the alerts that are not that watch's; leave follow-ups untouched.
+            stalePending = pending.filter { !belongsToCurrentWatch($0) }
+            staleDelivered = delivered.filter { !belongsToCurrentWatch($0) }
+        }
+        if !stalePending.isEmpty { sink.removePending(stalePending) }
+        if !staleDelivered.isEmpty { sink.removeDelivered(staleDelivered) }
     }
 }
 #endif

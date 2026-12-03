@@ -1,3 +1,5 @@
+import UIKit
+import UserNotifications
 import XCTest
 @testable import AhmadCareer
 
@@ -296,6 +298,640 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(delivery.delivered, ["career.search." + replacement.uuidString])
     }
 
+    func testSupersededStopRemovesObsoleteAlertAndKeepsReplacementAndFollowUp() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let stop = Task { await fixture.alerts.stopWatching() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        await fixture.alerts.startWatching(fixture.discovery)
+        let replacement = try XCTUnwrap(fixture.alerts.watch?.id)
+        XCTAssertNotEqual(replacement, oldID)
+        let obsolete = "career.search." + oldID.uuidString + ".1733184000000"
+        let current = "career.search." + replacement.uuidString + ".1733184000001"
+        delivery.delivered = [obsolete, current, "career.followup.2026-12-03"]
+        gate.release()
+        await stop.value
+        XCTAssertEqual(delivery.delivered, [current, "career.followup.2026-12-03"])
+    }
+
+    func testCheckWithoutAWatchClearsLeftoverDeliveredSearchAlert() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let relaunch = fixture.root.appendingPathComponent("relaunch/search-watch-v1.json")
+        fixture.alerts.configure(file: relaunch, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertFalse(fixture.alerts.storageProblem)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + oldID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertNil(fixture.alerts.activeNotificationWatchID)
+    }
+
+    func testWorkspaceSwitchClearsDeliveredAlertAndDoesNotOpenIt() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + oldID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        let receipt = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.alerts.statusKey, "The earlier search alert watch was cleared after changing workspaces.")
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertEqual(CareerNotificationRoute.destination(for: obsolete, activeWatchID: fixture.alerts.activeNotificationWatchID), .none)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: "career.followup.2026-12-03", activeWatchID: nil), .savedFollowUp)
+        let before = try Data(contentsOf: receipt)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: obsolete)
+        XCTAssertEqual(try Data(contentsOf: receipt), before)
+    }
+
+    func testStopDuringQueuedSummaryRemovesDeliveredAlert() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let watchID = due.originalID
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + watchID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let check = Task { await fixture.alerts.checkIfDue() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        await fixture.alerts.stopWatching()
+        gate.release()
+        _ = await check.value
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.alerts.statusKey, "Search alerts are off.")
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: due.file.path))
+    }
+
+    func testWorkspaceSwitchDuringQueuedSummaryDoesNotPostOrOpen() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let watchID = due.originalID
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + watchID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let check = Task { await fixture.alerts.checkIfDue() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        gate.release()
+        _ = await check.value
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertEqual(CareerNotificationRoute.destination(for: obsolete, activeWatchID: fixture.alerts.activeNotificationWatchID), .none)
+        let receipt = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let before = try Data(contentsOf: receipt)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: obsolete)
+        XCTAssertEqual(try Data(contentsOf: receipt), before)
+    }
+
+    func testWatchWithoutMatchIDsStillLoads() async throws {
+        let fixture = try await startedWatch()
+        var object = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.alertsFile)) as! [String: Any]
+        object.removeValue(forKey: "latestMatchIDs")
+        let watch = try JSONDecoder().decode(SearchAlertWatch.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(watch.latestMatchIDs, [])
+        XCTAssertTrue(watch.valid)
+    }
+
+    func testCompleteCheckRemembersTheNewRole() async throws {
+        let fixture = try await startedWatch()
+        let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        var due = saved
+        due.nextEligibleAt = saved.lastCheckedAt
+        let file = fixture.root.appendingPathComponent("due-bc/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(due).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertTrue(await fixture.alerts.checkIfDue())
+        let senior = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery)
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), fixture.discovery.jobs.map(\.id))
+    }
+
+    func testQuietCheckLeavesViewOnTheWholeBoardAndTheAlertOnTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        var due = saved
+        due.nextEligibleAt = saved.lastCheckedAt
+        let senior = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        let bcFile = fixture.root.appendingPathComponent("due-bc/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: bcFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(due).write(to: bcFile)
+        fixture.alerts.configure(file: bcFile, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertTrue(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(fixture.alerts.newCount, 1)
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
+        XCTAssertEqual(fixture.alerts.watch?.latestCheckFoundMatches, true)
+        let relaunchedAlert = fixture.root.appendingPathComponent("relaunch-alert/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: relaunchedAlert.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contentsOf: bcFile).write(to: relaunchedAlert)
+        fixture.alerts.configure(file: relaunchedAlert, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.newCount)
+        XCTAssertEqual(fixture.alerts.watch?.latestCheckFoundMatches, true)
+        let announced = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("bc-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc))
+        announced.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: announced)
+        XCTAssertEqual(announced.visibleJobs.map(\.id), [senior])
+
+        var quiet = try XCTUnwrap(fixture.alerts.watch)
+        quiet.nextEligibleAt = quiet.lastCheckedAt
+        let cbFile = fixture.root.appendingPathComponent("due-cb/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: cbFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(quiet).write(to: cbFile)
+        fixture.alerts.configure(file: cbFile, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb), acceptanceRoot: fixture.root)
+        XCTAssertTrue(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(fixture.alerts.newCount, 0)
+        XCTAssertEqual(fixture.alerts.statusKey, "No new matches in the latest complete check.")
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
+        XCTAssertEqual(fixture.alerts.watch?.latestCheckFoundMatches, false)
+        let relaunchedQuiet = fixture.root.appendingPathComponent("relaunch-quiet/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: relaunchedQuiet.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contentsOf: cbFile).write(to: relaunchedQuiet)
+        fixture.alerts.configure(file: relaunchedQuiet, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.newCount)
+        XCTAssertEqual(fixture.alerts.watch?.latestCheckFoundMatches, false)
+        let board = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("cb-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb))
+        board.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: board)
+        XCTAssertEqual(board.alertMatchIDs, [])
+        XCTAssertEqual(board.visibleJobs.count, 2)
+        let card = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("cb-card-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb))
+        card.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: card,
+            notificationID: "career.search." + quiet.id.uuidString + ".1733184000000")
+        XCTAssertEqual(card.visibleJobs.map(\.id), [senior])
+    }
+
+    func testOpeningTheAlertLoadsALaterPageForTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-watch/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-discovery.json"),
+            service: PagedDiscovery(root: fixture.root))
+        discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(discovery.jobs.count, 2)
+        XCTAssertEqual(discovery.visibleJobs.map(\.id), [second])
+    }
+
+    func testEditingTheSearchDuringALaterPageDoesNotKeepTheAlertFilter() async throws {
+        let fixture = try await startedWatch()
+        let first = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [first, second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-edit/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        let service = PagedDiscoveryHoldingSecondPageWithExtraRole(root: fixture.root)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-edit-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        let opened = Task { await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000") }
+        await fulfillment(of: [service.gate.entered], timeout: 5)
+        discovery.query.keywords = "Draft"
+        service.gate.release()
+        await opened.value
+        XCTAssertEqual(discovery.query.keywords, "Draft")
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertGreaterThan(discovery.jobs.count, 1)
+    }
+
+    func testStoppingTheWatchDuringALaterPageDoesNotKeepTheAlertFilter() async throws {
+        let fixture = try await startedWatch()
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-stop/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        let service = PagedDiscoveryHoldingSecondPage(root: fixture.root)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-stop-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        let opened = Task { await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000") }
+        await fulfillment(of: [service.gate.entered], timeout: 5)
+        await fixture.alerts.stopWatching()
+        service.gate.release()
+        await opened.value
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertEqual(discovery.jobs.count, 2)
+    }
+
+    func testFailedLaterPageKeepsTheRememberedRoleAlreadyLoaded() async throws {
+        let fixture = try await startedWatch()
+        let first = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [first, second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-fail/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-fail-discovery.json"),
+            service: PagedDiscoveryFailingSecondPage(root: fixture.root))
+        discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(discovery.visibleJobs.map(\.id), [first])
+        XCTAssertNotNil(discovery.error)
+        XCTAssertGreaterThan(discovery.jobs.count, 1)
+    }
+
+    func testOpeningTheAlertShowsOnlyTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let role = try XCTUnwrap(fixture.discovery.jobs.first)
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [role.id]
+        XCTAssertTrue(watch.valid)
+        let reloaded = fixture.root.appendingPathComponent("reopen/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: reloaded.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: reloaded)
+        fixture.alerts.configure(file: reloaded, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        fixture.discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [role.id])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+        XCTAssertEqual(fixture.discovery.jobs.count, 2)
+        let shown = try await fixture.discovery.currentSearchApplicationSnapshot()
+        XCTAssertEqual(shown.jobs.map(\.id), [role.id])
+        XCTAssertTrue(shown.limitsToShownMatches)
+        fixture.discovery.clearAlertFocus()
+        XCTAssertEqual(fixture.discovery.visibleJobs.count, 2)
+        let all = try await fixture.discovery.currentSearchApplicationSnapshot()
+        XCTAssertEqual(all.jobs.count, 2)
+        XCTAssertFalse(all.limitsToShownMatches)
+    }
+
+    func testOpeningTheAlertShowsBothRememberedRolesAndDropsOnlyMissingOnes() async throws {
+        let fixture = try await startedWatch()
+        let roles = fixture.discovery.jobs.map(\.id)
+        XCTAssertEqual(roles.count, 2)
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = roles.sorted()
+        XCTAssertTrue(watch.valid)
+        let reloaded = fixture.root.appendingPathComponent("both/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: reloaded.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: reloaded)
+        fixture.alerts.configure(file: reloaded, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        fixture.discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, roles.sorted())
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
+        fixture.discovery.focusAlertMatches([roles[0], "not-on-this-board"], query: fixture.discovery.query)
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [roles[0]])
+        fixture.discovery.focusAlertMatches(["not-on-this-board", "also-missing"], query: fixture.discovery.query)
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
+        var other = fixture.discovery.query
+        other.keywords = "Other"
+        fixture.discovery.focusAlertMatches(roles, query: other)
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
+    }
+
+    func testOpeningTheAlertDuringAProviderPauseKeepsTheDraftQuery() async throws {
+        let fixture = try await startedWatch()
+        let watch = try XCTUnwrap(fixture.alerts.watch)
+        let service = CooldownDiscovery()
+        let paused = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paused-discovery.json"), service: service)
+        paused.attach(to: PhoneRecordScope())
+        paused.query.keywords = "Draft"
+        await paused.search()
+        XCTAssertEqual(service.searches, 1)
+        XCTAssertGreaterThan(paused.retryAfter ?? .distantPast, Date())
+        await fixture.alerts.openWatchedSearch(in: paused,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(paused.query.keywords, "Draft")
+        XCTAssertEqual(service.searches, 1)
+        XCTAssertNotEqual(paused.query, watch.query)
+    }
+
+    func testFailedAlertOpenRestoresTheDraftAndKeepsThePreviousResults() async throws {
+        let fixture = try await startedWatch()
+        let watch = try XCTUnwrap(fixture.alerts.watch)
+        let service = UnavailableAfterFirstSearch(root: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("failed-open-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        await discovery.search()
+        XCTAssertEqual(discovery.jobs.count, 2)
+        discovery.query.keywords = "Draft"
+        await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(discovery.query.keywords, "Draft")
+        XCTAssertEqual(discovery.jobs.count, 2)
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertNotNil(discovery.error)
+    }
+
+    func testColdSearchTapWaitsForTheRestoredWatchThenShowsTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let role = try XCTUnwrap(fixture.discovery.jobs.first)
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [role.id]
+        let reloaded = fixture.root.appendingPathComponent("cold/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: reloaded.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: reloaded)
+        let id = "career.search." + watch.id.uuidString + ".1733184000000"
+        let empty = fixture.root.appendingPathComponent("cold-empty/search-watch-v1.json")
+        fixture.alerts.configure(file: empty, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.activeNotificationWatchID)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: id, activeWatchID: nil), .none)
+        XCTAssertTrue(CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: nil))
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores("career.followup.2026-12-03", activeWatchID: nil))
+        fixture.alerts.configure(file: reloaded, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        fixture.discovery.attach(to: PhoneRecordScope())
+        let restored = fixture.alerts.activeNotificationWatchID
+        XCTAssertEqual(restored, watch.id)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: id, activeWatchID: restored), .watchedSearch)
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: restored))
+        let other = UUID(uuidString: "00000000-0000-4000-8000-0000000000BB")!
+        XCTAssertEqual(CareerNotificationRoute.destination(for: id, activeWatchID: other), .none)
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: other))
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: id)
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: "career.followup.2026-12-03")
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+    }
+
+    func testColdLaunchInstallsTheNotificationDelegateBeforeLaunchFinishes() {
+        let center = UNUserNotificationCenter.current()
+        let previous = center.delegate
+        let delegate = CareerNotificationAppDelegate()
+        XCTAssertTrue(center.delegate === delegate)
+        XCTAssertTrue(delegate.application(UIApplication.shared, willFinishLaunchingWithOptions: nil))
+        XCTAssertTrue(center.delegate === delegate)
+        XCTAssertTrue(delegate.application(UIApplication.shared, didFinishLaunchingWithOptions: nil))
+        XCTAssertTrue(center.delegate === delegate)
+        center.delegate = previous
+    }
+
+    func testColdLaunchWithMissingScopePreferenceRestoresTheSameWatch() async throws {
+        let fixture = try await startedWatch()
+        let role = try XCTUnwrap(fixture.discovery.jobs.first)
+        var watch = try XCTUnwrap(fixture.alerts.watch)
+        watch.latestMatchIDs = [role.id]
+        let restored = fixture.root.appendingPathComponent("cold-same/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: restored.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: restored)
+        UserDefaults.standard.removeObject(forKey: "career.search.activeScope." + fixture.root.lastPathComponent)
+        fixture.alerts.configure(file: restored, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: restored.path))
+        fixture.discovery.attach(to: PhoneRecordScope())
+        XCTAssertEqual(fixture.alerts.watch?.id, watch.id)
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [role.id])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: restored.path))
+        XCTAssertNil(fixture.alerts.statusKey)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+    }
+
+    func testMissingScopePreferenceStillRemovesAnotherWorkspaceWatch() async throws {
+        let fixture = try await startedWatch()
+        let watch = try XCTUnwrap(fixture.alerts.watch)
+        let copy = fixture.root.appendingPathComponent("cold-other/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: copy)
+        UserDefaults.standard.removeObject(forKey: "career.search.activeScope." + fixture.root.lastPathComponent)
+        fixture.alerts.configure(file: copy, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.watch)
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertEqual(fixture.alerts.statusKey, "The earlier search alert watch was cleared after changing workspaces.")
+    }
+
+    func testNewSummaryReplacesOlderSearchAlertsAndKeepsFollowUps() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let old = "career.search." + due.originalID.uuidString + ".1733184000000"
+        let older = (0..<10).map { "career.search." + due.originalID.uuidString + "." + String(format: "%013d", $0) }
+        delivery.pending = older + ["career.followup.2026-12-03"]
+        delivery.delivered = [old, "career.followup.2026-12-04"]
+        _ = await fixture.alerts.checkIfDue()
+        let searchDelivered = delivery.delivered.filter { $0.hasPrefix("career.search.") }
+        XCTAssertEqual(searchDelivered.count, 1)
+        XCTAssertFalse(searchDelivered.contains(old))
+        XCTAssertFalse(delivery.pending.contains { $0.hasPrefix("career.search.") })
+        XCTAssertEqual(delivery.pending, ["career.followup.2026-12-03"])
+        XCTAssertTrue(delivery.delivered.contains("career.followup.2026-12-04"))
+    }
+
+    func testFailedSummaryKeepsPendingSearchAlertsAndFollowUps() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let delivery = DelayedDelivery()
+        delivery.postError = SummaryDeliveryError()
+        fixture.alerts.useTestDelivery(delivery)
+        let older = (0..<10).map { "career.search." + due.originalID.uuidString + "." + String(format: "%013d", $0) }
+        delivery.pending = older + ["career.followup.2026-12-03"]
+        delivery.delivered = ["career.followup.2026-12-04"]
+        XCTAssertFalse(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(delivery.pending, older + ["career.followup.2026-12-03"])
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-04"])
+        XCTAssertNotNil(fixture.alerts.watch?.pendingSummary)
+        XCTAssertEqual(fixture.alerts.statusKey, "New matches were found, but iPhone could not schedule the alert.")
+    }
+
+    func testOptInDuringAccountSwitchDoesNotKeepTheOldWatch() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        delivery.status = .unknown
+        let gate = Gate()
+        delivery.requestGate = gate
+        let oldAlert = "career.search." + oldID.uuidString + ".1733184000000"
+        delivery.pending = [oldAlert, "career.followup.2026-12-03"]
+        delivery.delivered = [oldAlert, "career.followup.2026-12-04"]
+        let optIn = Task { await fixture.alerts.startWatching(fixture.discovery) }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        delivery.status = .allowed
+        gate.release()
+        await optIn.value
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.discovery.currentScope, other)
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertFalse(delivery.pending.contains { $0.hasPrefix("career.search.") })
+        XCTAssertFalse(delivery.delivered.contains { $0.hasPrefix("career.search.") })
+        XCTAssertEqual(delivery.pending, ["career.followup.2026-12-03"])
+        XCTAssertTrue(delivery.delivered.contains("career.followup.2026-12-04"))
+    }
+
+    func testPostedAlertPreviewOmitsEmployerRoleAndLocation() async throws {
+        let fixture = try await startedWatch()
+        _ = try makeDue(fixture)
+        _ = await fixture.alerts.checkIfDue()
+        let post = try XCTUnwrap(sinkEvents(fixture.root).last { $0.kind == "post" })
+        let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
+        let copy = NativeCopy(locale: locale)
+        XCTAssertEqual(post.title, copy("New matching jobs"))
+        XCTAssertEqual(post.body, copy("One new role matches your watched search. Open Search to review."))
+        for secret in ["Synthetic Harbor Research Studio", "Service Designer", "Senior Service Designer",
+                       "Amman", "Toronto", "jobs.lever.co", "lever:global:synthetic-harbor-research"] {
+            XCTAssertFalse(post.title.contains(secret), secret)
+            XCTAssertFalse(post.body.contains(secret), secret)
+            XCTAssertFalse(post.id.contains(secret), secret)
+        }
+    }
+
+    private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class PagedDiscoveryHoldingSecondPageWithExtraRole: CareerDiscoveryServing {
+        let gate = Gate()
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let first = try XCTUnwrap(page.jobs.first)
+            let extra = DiscoveryJob(id: first.sourceId + ":10000000-0000-4000-8000-000000000199",
+                sourceId: first.sourceId, sourceName: first.sourceName, provider: first.provider,
+                title: "Other Designer", company: first.company,
+                url: first.url.replacingOccurrences(of: "000000000101", with: "000000000199"),
+                location: first.location, country: first.country, remote: first.remote, summary: first.summary,
+                publishedAt: first.publishedAt, updatedAt: first.updatedAt, checkedAt: first.checkedAt, stale: false)
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [extra, first], sources: page.sources, nextCursor: "second", totalMatches: 3,
+                    limited: page.limited, notice: page.notice)
+            }
+            await gate.suspend()
+            return page
+        }
+    }
+
+    @MainActor private final class PagedDiscoveryHoldingSecondPage: CareerDiscoveryServing {
+        let gate = Gate()
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let jobs = page.jobs
+            guard jobs.count == 2 else { throw DiscoveryFailure(message: "The paged fixture expected two roles.") }
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [jobs[0]], sources: page.sources, nextCursor: "second", totalMatches: jobs.count,
+                    limited: page.limited, notice: page.notice)
+            }
+            await gate.suspend()
+            return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                jobs: [jobs[1]], sources: page.sources, nextCursor: nil, totalMatches: jobs.count,
+                limited: page.limited, notice: page.notice)
+        }
+    }
+
+    @MainActor private final class PagedDiscoveryFailingSecondPage: CareerDiscoveryServing {
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let first = try XCTUnwrap(page.jobs.first)
+            let extra = DiscoveryJob(id: first.sourceId + ":10000000-0000-4000-8000-000000000199",
+                sourceId: first.sourceId, sourceName: first.sourceName, provider: first.provider,
+                title: "Other Designer", company: first.company,
+                url: first.url.replacingOccurrences(of: "000000000101", with: "000000000199"),
+                location: first.location, country: first.country, remote: first.remote, summary: first.summary,
+                publishedAt: first.publishedAt, updatedAt: first.updatedAt, checkedAt: first.checkedAt, stale: false)
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [extra, first], sources: page.sources, nextCursor: "second", totalMatches: 3,
+                    limited: page.limited, notice: page.notice)
+            }
+            throw DiscoveryFailure(message: "The next page of this watched search could not be loaded.")
+        }
+    }
+
+    @MainActor private final class PagedDiscovery: CareerDiscoveryServing {
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let jobs = page.jobs
+            guard jobs.count == 2 else { throw DiscoveryFailure(message: "The paged fixture expected two roles.") }
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [jobs[0]], sources: page.sources, nextCursor: "second", totalMatches: jobs.count,
+                    limited: page.limited, notice: page.notice)
+            }
+            guard cursor == "second" else { throw DiscoveryFailure(message: "The paged fixture rejected an unexpected page.") }
+            return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                jobs: [jobs[1]], sources: page.sources, nextCursor: nil, totalMatches: jobs.count,
+                limited: page.limited, notice: page.notice)
+        }
+    }
+
+    @MainActor private final class UnavailableAfterFirstSearch: CareerDiscoveryServing {
+        private let root: URL
+        private var searches = 0
+        init(root: URL) { self.root = root }
+        func catalog() async throws -> DiscoveryCatalog {
+            try await AcceptanceDiscoveryHistory(root: root, sequence: .ab).catalog()
+        }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            searches += 1
+            let sequence: AcceptanceDiscoveryHistory.Sequence = searches == 1 ? .ab : .unavailable
+            return try await AcceptanceDiscoveryHistory(root: root, sequence: sequence).search(query, cursor: cursor)
+        }
+    }
+
+    @MainActor private final class CooldownDiscovery: CareerDiscoveryServing {
+        var searches = 0
+        func catalog() async throws -> DiscoveryCatalog { throw DiscoveryFailure(message: "unused") }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            searches += 1
+            throw DiscoveryFailure(message: "The selected boards asked for a short pause.", retryAfter: Date().addingTimeInterval(60))
+        }
+    }
+
     @MainActor private final class Gate {
         let entered = XCTestExpectation(description: "Notification callback suspended")
         private var continuation: CheckedContinuation<Void, Never>?
@@ -313,6 +949,7 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         var permissionGate: Gate?
         var requestGate: Gate?
         var deliveredGate: Gate?
+        var pending: [String] = []
         var delivered: [String] = []
         func permission() async -> SearchAlertPermission {
             let sample = status, gate = permissionGate
@@ -326,16 +963,20 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
             await gate?.suspend()
             return status
         }
-        func pendingIDs() async -> [String] { [] }
+        func pendingIDs() async -> [String] { pending }
         func deliveredIDs() async -> [String] {
             let gate = deliveredGate
             deliveredGate = nil
             await gate?.suspend()
             return delivered
         }
-        func removePending(_ ids: [String]) {}
+        func removePending(_ ids: [String]) { pending.removeAll { ids.contains($0) } }
         func removeDelivered(_ ids: [String]) { delivered.removeAll { ids.contains($0) } }
-        func post(id: String, title: String, body: String) async throws { delivered.append(id) }
+        var postError: Error?
+        func post(id: String, title: String, body: String) async throws {
+            if let postError { throw postError }
+            delivered.append(id)
+        }
     }
 
     private func startedWatch() async throws -> Fixture {
@@ -387,10 +1028,14 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SinkEvent: Codable { let kind: String; let id: String; let title: String; let body: String }
-    private func sinkPosts(_ root: URL) -> Int {
+    private func sinkEvents(_ root: URL) -> [SinkEvent] {
         let url = root.appendingPathComponent("search-alert-notifications.json")
         guard let bytes = try? Data(contentsOf: url),
-              let events = try? JSONDecoder().decode([SinkEvent].self, from: bytes) else { return 0 }
-        return events.filter { $0.kind == "post" }.count
+              let events = try? JSONDecoder().decode([SinkEvent].self, from: bytes) else { return [] }
+        return events
+    }
+
+    private func sinkPosts(_ root: URL) -> Int {
+        sinkEvents(root).filter { $0.kind == "post" }.count
     }
 }

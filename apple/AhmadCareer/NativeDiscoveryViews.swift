@@ -198,7 +198,8 @@ struct NativeDiscoveryScreen: View {
                         Text(l10n(page.notice)).font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text(discovery.showNewOnly ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
+                    Text(discovery.showNewOnly || !discovery.alertMatchIDs.isEmpty
+                         ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
                          : l10n.format("Opportunities to review · {0}", [String(discovery.jobs.count)]))
                 }
             }
@@ -228,36 +229,65 @@ struct NativeDiscoveryScreen: View {
                         focusedField = nil
                         showingCurrentSearchApply = true
                     } label: {
-                        Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
+                        Label(l10n(discovery.alertMatchIDs.isEmpty
+                                  ? (applications.submissionAvailable ? "Auto Apply to current results" : "Review current results")
+                                  : (applications.submissionAvailable ? "Auto Apply to shown matches" : "Review shown matches")),
                               systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .disabled(discovery.isSearching)
                     .accessibilityIdentifier("discovery.currentSearchApply")
                     if discovery.showNewOnly && discovery.visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("Show all results")) { discovery.showNewOnly = false }
-                            .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
+                        Button { discovery.showNewOnly = false } label: {
+                            Text(l10n("Show all results"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.showAll")
+                    }
+                    if !discovery.alertMatchIDs.isEmpty {
+                        Button { discovery.clearAlertFocus() } label: {
+                            Text(l10n("Show all results"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alert.showAll")
                     }
                     ForEach(discovery.visibleJobs) { job in
                         NavigationLink { NativeDiscoveryJobDetail(job: job) } label: {
                             VStack(alignment: .leading, spacing: 7) {
-                                if discovery.newJobIDs.contains(job.id) {
+                                if discovery.newJobIDs.contains(job.id) || discovery.alertMatchIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
                                         .font(.caption.weight(.semibold)).foregroundStyle(NativeDesign.accent)
+                                        .fixedSize(horizontal: false, vertical: true)
                                         .accessibilityIdentifier("discovery.new.\(job.id)")
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
-                                if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
-                                if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if job.remote == true {
+                                    Label(l10n("Remote wording found"), systemImage: "globe").font(.caption)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if job.stale || discovery.restoredResults {
+                                    Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }.padding(.vertical, 6)
                         }.accessibilityIdentifier("discovery.job.\(job.id)")
                     }
                     if discovery.canLoadMore {
-                        Button(l10n("Load more results")) { Task { await discovery.search(more: true) } }
-                            .accessibilityIdentifier("discovery.loadMore")
+                        Button { Task { await discovery.search(more: true) } } label: {
+                            Text(l10n("Load more results"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.loadMore")
                     }
                 }
             }
@@ -273,18 +303,31 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("discovery.alerts.watchedSummary")
-                        Button(l10n("View watched search")) {
+                        Button {
                             Task { await searchAlerts.openWatchedSearch(in: discovery) }
+                        } label: {
+                            Text(l10n("View watched search"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                        .disabled(waitingForRetry)
                         .accessibilityIdentifier("discovery.alerts.view")
-                        Button(l10n("Stop watching"), role: .destructive) {
+                        Button(role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
+                        } label: {
+                            Text(l10n("Stop watching"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .disabled(searchAlerts.busy)
                         .accessibilityIdentifier("discovery.alerts.disable")
                         if discovery.watchableQuery != nil && !watchingCurrentSearch {
-                            Button(l10n("Watch these results instead")) {
+                            Button {
                                 Task { await searchAlerts.startWatching(discovery) }
+                            } label: {
+                                Text(l10n("Watch these results instead"))
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .disabled(searchAlerts.busy)
                             .accessibilityIdentifier("discovery.alerts.replace")
@@ -293,8 +336,9 @@ struct NativeDiscoveryScreen: View {
                         Button {
                             Task { await searchAlerts.startWatching(discovery) }
                         } label: {
-                            Label(l10n("Notify me about new matches"), systemImage: "bell.badge")
-                                .frame(minHeight: 44)
+                            Text(l10n("Notify me about new matches"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .disabled(searchAlerts.busy)
                         .accessibilityIdentifier("discovery.alerts.enable")
@@ -317,21 +361,33 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.alerts.status")
                     }
                     if searchAlerts.storageProblem {
-                        Button(l10n("Clear unreadable watch"), role: .destructive) {
+                        Button(role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
-                        }.accessibilityIdentifier("discovery.alerts.clear")
+                        } label: {
+                            Text(l10n("Clear unreadable watch"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alerts.clear")
                     }
                     if searchAlerts.permission == .denied {
                         Text(l10n("Notifications are off in iPhone Settings. This watch is paused."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("Open iPhone Settings")) {
+                        Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                        }.accessibilityIdentifier("discovery.alerts.settings")
+                        } label: {
+                            Text(l10n("Open iPhone Settings"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alerts.settings")
                     }
                 } header: {
                     Text(l10n("New job alerts"))
                 } footer: {
                     Text(l10n("Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent."))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.alerts.schedule")
                 }.id("discovery.alerts.section")
             }
         }
@@ -853,7 +909,9 @@ private struct NativeCurrentSearchApply: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             metricPair {
                                 metric(snapshot.totalMatches, title: "Results",
-                                       spoken: l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
+                                       spoken: snapshot.limitsToShownMatches
+                                           ? l10n.format("{0} of {1} shown", [String(snapshot.totalMatches), String(max(snapshot.totalMatches, discovery.jobs.count))])
+                                           : l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
                                        icon: "magnifyingglass", identifier: "discovery.currentSearchApply.results")
                                 metric(effectiveSupportedCount, title: "Auto Apply support",
                                        spoken: l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]),
@@ -895,7 +953,9 @@ private struct NativeCurrentSearchApply: View {
                                 .accessibilityElement(children: .combine)
                                 .accessibilityIdentifier("discovery.currentSearchApply.profileCV")
                             }
-                            Text(l10n("Only the results in this search are included."))
+                            Text(l10n(snapshot.limitsToShownMatches
+                                      ? "Only the shown matches are included."
+                                      : "Only the results in this search are included."))
                                 .font(.footnote)
                                 .foregroundStyle(reviewMuted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -934,7 +994,9 @@ private struct NativeCurrentSearchApply: View {
                                 Text(l10n.format("Skipped · {0}", [String(skippedIdentities.count)]))
                             }
                             if !preflightTargets.isEmpty && applications.currentSearchWorkspaceUsage == nil {
-                                Text(l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."))
+                                Text(l10n(snapshot.limitsToShownMatches
+                                          ? "Workspace capacity is unavailable. Refresh before preparing the shown matches."
+                                          : "Workspace capacity is unavailable. Refresh before preparing this complete search."))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.capacityUnknown")
                                 Button(l10n("Refresh application status")) { Task { await applications.refresh() } }

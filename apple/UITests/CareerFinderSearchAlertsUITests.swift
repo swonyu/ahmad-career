@@ -9,10 +9,12 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
                         denied: Bool = false, partial: Bool = false, parallel: Bool = false,
-                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en") -> XCUIApplication {
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en",
+                        largeText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
                                "-career.display.language.acceptance.\(fixture)", language]
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
         app.launchEnvironment["CAREER_UI_DISCOVERY_SEQUENCE"] = sequence
         app.launchEnvironment["CAREER_UI_SEARCH_ALERT_NOW"] = String(Int(time))
@@ -108,6 +110,92 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         }
     }
 
+    func testWatchedSearchStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            let enable = app.buttons["discovery.alerts.enable"]
+            reveal(enable, in: app)
+            XCTAssertTrue(enable.isHittable, enable.label)
+            XCTAssertTrue(enable.label.contains(language == "ar" ? "نبّهني بالوظائف المطابقة الجديدة" : "Notify me about new matches"), enable.label)
+            enable.tap()
+            let summary = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 8))
+            reveal(summary, in: app)
+            XCTAssertTrue(summary.isHittable, summary.label)
+            XCTAssertTrue(summary.label.contains("Synthetic Harbor Research Studio"), summary.label)
+            XCTAssertTrue(summary.label.contains(language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"), summary.label)
+            let view = app.buttons["discovery.alerts.view"]
+            reveal(view, in: app)
+            XCTAssertTrue(view.isHittable, view.label)
+            XCTAssertTrue(view.label.contains(language == "ar" ? "عرض البحث الذي تراقبه" : "View watched search"), view.label)
+            let stop = app.buttons["discovery.alerts.disable"]
+            reveal(stop, in: app)
+            XCTAssertTrue(stop.isHittable, stop.label)
+            XCTAssertTrue(stop.label.contains(language == "ar" ? "إيقاف المراقبة" : "Stop watching"), stop.label)
+            let schedule = app.descendants(matching: .any).matching(identifier: "discovery.alerts.schedule").firstMatch
+            reveal(schedule, in: app)
+            XCTAssertTrue(schedule.isHittable, schedule.label)
+            XCTAssertTrue(schedule.label.contains(language == "ar" ? "بعد نحو ست ساعات" : "about every six hours"), schedule.label)
+            app.terminate()
+        }
+    }
+
+    func testOpenedAlertKeepsShowAllReachableAtLargestTextInEnglishAndArabic() {
+        let role = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        let earlier = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_000_000
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar" ? "لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً" : "Earlier matches will not trigger", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, language: language, largeText: true)
+            waitFor("discovery.alerts.newCount", containing: language == "ar" ? "وظيفة مطابقة جديدة" : "One new match", in: app)
+            tap("discovery.alerts.view", in: app)
+            let review = app.buttons["discovery.currentSearchApply"]
+            for _ in 0..<16 {
+                if review.exists && review.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(review.isHittable, review.label)
+            XCTAssertTrue(review.label.contains(language == "ar" ? "مراجعة التطابقات المعروضة" : "Review shown matches"), review.label)
+            let showAll = app.buttons["discovery.alert.showAll"]
+            for _ in 0..<16 {
+                if showAll.exists && showAll.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(showAll.isHittable, showAll.label)
+            XCTAssertTrue(showAll.label.contains(language == "ar" ? "عرض كل النتائج" : "Show all results"), showAll.label)
+            let remembered = app.descendants(matching: .any).matching(identifier: "discovery.job.\(role)").firstMatch
+            for _ in 0..<16 {
+                if remembered.exists && remembered.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(remembered.isHittable, remembered.label)
+            XCTAssertTrue(remembered.label.contains("Senior Service Designer"), remembered.label)
+            XCTAssertTrue(remembered.label.contains("Synthetic Harbor Research Studio"), remembered.label)
+            XCTAssertTrue(remembered.label.contains(language == "ar" ? "جديدة في هذا البحث" : "New to this search"), remembered.label)
+            XCTAssertTrue(remembered.label.contains(language == "ar" ? "عُثر على إشارة للعمل عن بُعد" : "Remote wording found"), remembered.label)
+            for _ in 0..<16 {
+                if showAll.exists && showAll.isHittable { break }
+                app.swipeDown()
+            }
+            showAll.tap()
+            let prior = app.descendants(matching: .any).matching(identifier: "discovery.job.\(earlier)").firstMatch
+            for _ in 0..<16 {
+                if prior.exists { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(prior.waitForExistence(timeout: 8), "Show all results must restore the other role")
+            XCTAssertTrue(remembered.exists)
+            app.terminate()
+        }
+    }
+
     func testChangingWorkspaceClearsOldWatch() {
         let fixture = UUID().uuidString
         let start: TimeInterval = 1_800_100_000
@@ -132,6 +220,23 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         waitFor("discovery.alerts.status", containing: "Notifications are off", in: app)
         XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
         XCTAssertTrue(app.buttons["discovery.alerts.settings"].exists)
+    }
+
+    func testDeniedOptInStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_200_000, denied: true, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar"
+                ? "الإشعارات متوقفة. فعّلها في إعدادات iPhone لمراقبة بحث."
+                : "Notifications are off", in: app)
+            XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
+            let settings = app.buttons["discovery.alerts.settings"]
+            reveal(settings, in: app)
+            XCTAssertTrue(settings.isHittable, settings.label)
+            XCTAssertTrue(settings.label.contains(language == "ar" ? "فتح إعدادات iPhone" : "Open iPhone Settings"), settings.label)
+            app.terminate()
+        }
     }
 
     func testPartialBoardWithNewLookingRoleDoesNotAlert() {
