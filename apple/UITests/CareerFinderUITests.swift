@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -16,9 +16,14 @@ final class CareerFinderUITests: XCTestCase {
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
         if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
+        if employerLabels { app.launchEnvironment["CAREER_UI_DISCOVERY_EMPLOYER_LABELS"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if let savedSaudiCity { app.launchEnvironment["CAREER_UI_SAVED_SAUDI_CITY"] = savedSaudiCity }
+        if savedCVSearch {
+            app.launchEnvironment["CAREER_UI_SAVED_CV_SEARCH"] = "1"
+            app.launchArguments += ["-career.display.appearance.acceptance." + id, "dark"]
+        }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
@@ -1265,6 +1270,32 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedCVOpensEditableSearchAtLargestText() {
+        for arabic in [false, true] {
+            let cityName = arabic ? "الرياض" : "Riyadh"
+            let expectedRole = arabic ? "مهندس برمجيات" : "Software Engineer"
+            let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)",
+                             savedSaudiCity: cityName, savedCVSearch: true)
+            let action = app.buttons["home.discover"]
+            XCTAssertEqual(action.label, arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs from my CV")
+            XCTAssertTrue(action.isHittable)
+            XCTAssertEqual(app.tabBars.buttons.count, 5)
+            XCTAssertFalse(element("profile.essential.resume", app: app).exists)
+            capture(arabic ? "simple-home-ar" : "simple-home-en", app: app)
+            action.tap()
+            let role = app.textFields["discovery.keywords"], city = app.textFields["discovery.location"]
+            XCTAssertTrue(role.waitForExistence(timeout: 10))
+            XCTAssertEqual(role.value as? String, expectedRole)
+            XCTAssertEqual(city.value as? String, cityName)
+            XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists)
+            capture(arabic ? "simple-search-ar" : "simple-search-en", app: app)
+            tab(arabic ? "البداية" : "Start", in: app)
+            XCTAssertEqual(action.label, arabic ? "البحث عن وظائف" : "Search jobs")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testOpeningScreenOffersBothLoginsAndKeepsGuestAccess() {
         for (languages, google, linkedin, back) in [("(en)", "Sign in with Google", "Sign in with LinkedIn", "Done"),
                                                     ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام LinkedIn", "تم")] {
@@ -2471,6 +2502,67 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testSearchResultEmployerDatesLargeTextArabic() { verifySearchResultEmployerDates(arabic: true) }
+
+    @MainActor
+    private func verifyDiscoveryEmployerLabels(arabic: Bool) {
+        let app = launch(languages: arabic ? "(ar)" : "(en)", discoveryDates: true, employerLabels: true)
+        tab(arabic ? "البحث" : "Search", in: app)
+        let search = app.buttons["discovery.search"]; reveal(search, in: app); search.tap()
+        let startup = arabic ? "شركة ناشئة · وفق إعلان جهة العمل" : "Startup · employer posting"
+        let government = arabic ? "جهة عمل حكومية · وفق إعلان جهة العمل" : "Government employer · employer posting"
+        let detailTitle = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+        for (id, label) in [
+            ("fixture-design", startup),
+            ("fixture-engineer", government)
+        ] {
+            let row = element("discovery.job." + id, app: app)
+            reveal(row, in: app)
+            XCTAssertTrue(row.label.contains(label), "The result speaks the employer's explicit posting evidence")
+            capture("employer-type-\(arabic ? "ar" : "en")-\(id)-result", app: app)
+            row.tap()
+            XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The labelled result opens its posting detail")
+            let detail = element("discovery.detail.employerType", app: app)
+            XCTAssertTrue(detail.exists && detail.label.contains(label), "The detail keeps the same bilingual evidence label")
+            capture("employer-type-\(arabic ? "ar" : "en")-\(id)-detail", app: app)
+            detailTitle.buttons.firstMatch.tap()
+        }
+        let clientsOnly = element("discovery.job.fixture-no-date", app: app)
+        reveal(clientsOnly, in: app)
+        XCTAssertFalse(clientsOnly.label.contains(startup) || clientsOnly.label.contains(government),
+            "Government clients and startup founders cannot classify the employer")
+        clientsOnly.tap()
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5))
+        XCTAssertFalse(element("discovery.detail.employerType", app: app).exists,
+            "The unsupported posting has no employer-type label in detail")
+        app.terminate()
+    }
+
+    @MainActor
+    func testPostingAnalysisReadsEmployerTextInBothLanguages() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", discoveryDates: true, employerLabels: true)
+            tab(arabic ? "البحث" : "Search", in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app); search.tap()
+            let row = element("discovery.job.fixture-design", app: app)
+            tapVisibleText(row, in: app)
+            let analyze = app.buttons["discovery.analyzePosting"]
+            tapVisibleText(analyze, in: app)
+            let headings = arabic ? ["مقتطفات من الإعلان", "أبرز التفاصيل المختارة على هذا الجهاز"] :
+                ["Excerpts from the posting", "Highlights selected on this iPhone"]
+            let header = app.staticTexts.matching(NSPredicate(format: "label IN %@", headings)).firstMatch
+            XCTAssertTrue(header.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts["We are a startup building accessible planning tools."].exists)
+            capture("source-highlights-" + (arabic ? "ar" : "en"), app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testDiscoveryEmployerLabelsEnglish() { verifyDiscoveryEmployerLabels(arabic: false) }
+
+    @MainActor
+    func testDiscoveryEmployerLabelsArabic() { verifyDiscoveryEmployerLabels(arabic: true) }
 
     @MainActor
     func testDiscoverySaveFlowsIntoSavedAndApply() {

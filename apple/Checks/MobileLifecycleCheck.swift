@@ -1222,6 +1222,25 @@ private final class LifecycleSuite {
         scenarios += 1
 
         do {
+            var legacy = PhoneApplicationState()
+            legacy.profile = selected
+            let service = TestService()
+            let (local, folder, tokens) = try fixture(legacy, service: service)
+            let context = local.editContext
+            try check(local.profile.needsCVAutofill && !local.profileNeedsSync,
+                      "A local legacy PDF can need a read without an online profile change")
+            try check(!local.completeLocalCVAutofill(for: "wrong-digest", context: context),
+                      "A stale read cannot complete a different PDF")
+            try check(local.completeLocalCVAutofill(for: selected.resumeSHA256!, context: context)
+                      && !local.profile.needsCVAutofill && !local.profileNeedsSync && service.calls.isEmpty,
+                      "A no-change read records only local completion without dirtying or sending the profile")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.profile.needsCVAutofill && !reopened.profileNeedsSync && reopened.profile.resumeData == pdf,
+                      "Cold reopening preserves the completed local PDF read")
+            scenarios += 1
+        }
+
+        do {
             let service = TestService()
             let (local, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
             let localSaved = await local.saveProfile(selected, context: local.editContext)

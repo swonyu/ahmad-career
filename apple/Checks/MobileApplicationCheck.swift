@@ -699,6 +699,32 @@ struct MobileApplicationCheck {
         catch let error as MobileApplicationError { deleting = error }
         check(deleting?.code == "account_deleting" && deleting?.message.contains("being deleted") == true,
               "Pending account deletion has an actionable explanation instead of a profile-conflict prompt")
+        var legacyCV = PhoneApplicationProfile()
+        try legacyCV.selectResume(SyntheticPDF.onePage, filename: "Fictional.pdf")
+        check(legacyCV.needsCVAutofill, "An older saved local PDF without a reader marker needs one rescue read")
+        legacyCV.completeCVAutofill(for: "wrong-digest")
+        check(legacyCV.needsCVAutofill, "A read for another PDF cannot complete this PDF")
+        legacyCV.completeCVAutofill(for: legacyCV.resumeSHA256!)
+        check(!legacyCV.needsCVAutofill && legacyCV.payload()["cvAutofillMarker"] == nil,
+              "Completion is tied to the exact PDF and excluded from the service payload")
+        var persistedCV = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(legacyCV))
+        persistedCV.firstName = "" // An intentional clear after the read must not schedule another one.
+        check(!persistedCV.needsCVAutofill, "A cleared field does not defeat the persisted completion marker")
+        try persistedCV.selectResume(SyntheticPDF.onePage, filename: "Same-bytes.pdf")
+        check(!persistedCV.needsCVAutofill, "Selecting the same PDF bytes preserves completion")
+        var metadataOnlyCV = PhoneApplicationProfile()
+        metadataOnlyCV.adoptResumeMetadata(from: persistedCV)
+        metadataOnlyCV.retainCVSections(from: persistedCV)
+        check(metadataOnlyCV.resumeData == nil && !metadataOnlyCV.needsCVAutofill
+              && metadataOnlyCV.cvAutofillMarker == persistedCV.cvAutofillMarker,
+              "A same-digest service refresh retains local completion but never reads metadata-only CV")
+        var replacementCV = persistedCV
+        try replacementCV.selectResume(syntheticPDF(byteCount: 1_024), filename: "Different.pdf")
+        check(replacementCV.needsCVAutofill && replacementCV.cvAutofillMarker == nil,
+              "A different PDF gets a fresh read even when the filename is similar")
+        replacementCV.removeResume()
+        check(!replacementCV.needsCVAutofill && replacementCV.cvAutofillMarker == nil,
+              "Removing the PDF also removes its local read marker")
         print("PASS \(checks) native application boundary checks")
     }
 

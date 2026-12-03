@@ -631,6 +631,7 @@
     <string name="c_7691bc08dea7" formatted="false">"تعبئة الملف من LinkedIn"</string>
     <string name="c_07545e91b899" formatted="false">"تغيرت المرشحات · ابحث لتحديث النتائج"</string>
     <string name="c_4f5af4200fcb" formatted="false">"البحث عن جهة عمل في الدليل"</string>
+    <string name="c_389c1684fa63" formatted="false">"ابحث عن وظائف بسيرتي الذاتية"</string>
     <string name="c_ac5a69decea2" formatted="false">"اعثر على وظائف باستخدام \\(.applicationName)"</string>
     <string name="c_4622feb5d8e0" formatted="false">"البحث عن فرص"</string>
     <string name="c_a39024eeb019" formatted="false">"أكمل مراجعة التقديم لهذه الفرصة أو أوقفها قبل إزالة الرابط المحفوظ."</string>
@@ -669,6 +670,7 @@
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"الحصول على دعم خدمة التقديم"</string>
     <string name="c_7349a6f81256" formatted="false">"احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً."</string>
+    <string name="c_98797ae75385" formatted="false">"جهة عمل حكومية · وفق إعلان جهة العمل"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
@@ -1516,6 +1518,7 @@
     <string name="c_07595e0d7d72" formatted="false">"بدء مساحة عمل منفصلة على الهاتف"</string>
     <string name="c_2d00f171174a" formatted="false">"ابدأ بفرصة"</string>
     <string name="c_e5f625beda4f" formatted="false">"ابدأ بالأساسيات. كل ما عداها اختياري، ويمكنك حفظ مسودة غير مكتملة."</string>
+    <string name="c_7610422fa308" formatted="false">"شركة ناشئة · وفق إعلان جهة العمل"</string>
     <string name="c_920e413c7d41" formatted="false">"الحالة"</string>
     <string name="c_7eb5af92e49c" formatted="false">"الحالة غير متاحة"</string>
     <string name="c_cae7d57bc067" formatted="false">"إيقاف"</string>
@@ -1905,6 +1908,7 @@
     <string name="c_5db4e6cb1b70" formatted="false">"أُوقفت هذه المراجعة. لا تزال فترات الانتظار التي يفرضها المزوّد سارية على محاولات الإرسال المرفوضة."</string>
     <string name="c_493f52a316e0" formatted="false">"ظهرت هذه الوظيفة في ذلك البحث. راجع الصفحة الرسمية للتحقق من أي تغييرات قبل التقديم."</string>
     <string name="c_ebbf7853ec66" formatted="false">"لا تتضمن ملاحظة الوظيفة هذه حقول ملفك الشخصي. راجع المتطلبات وحالة التقديم المحلية قبل المشاركة."</string>
+    <string name="c_d1cc1ef7e054" formatted="false">"تعذّر التحقق من نسخة ملف PDF المحفوظة. اختر ملف PDF مرة أخرى لقراءة تفاصيله."</string>
     <string name="c_4d3a37b5ccf2" formatted="false">"تغير هذا الرابط المحفوظ. أغلق المحرر وأعد فتح سجله."</string>
     <string name="c_dbcb4576347c" formatted="false">"يبقى هذا الرابط المحفوظ على هاتفك. تقبل الخدمة المتصلة أسماء جهات عمل حتى 250 حرفًا وروابط حتى 2,048 حرفًا؛ استخدم موقع جهة العمل أو أضف رابطًا مصححًا أقصر للمزامنة."</string>
     <string name="c_cca5d4dede77" formatted="false">"تغيرت هذه الفرصة المحفوظة. أعد فتح سجلها."</string>

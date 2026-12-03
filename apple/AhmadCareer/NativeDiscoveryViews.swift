@@ -127,7 +127,7 @@ struct NativeDiscoveryScreen: View {
                 .id("discovery.alert.original")
             }
             Section {
-                if discovery.page == nil && applications.profile.hasContent {
+                if discovery.page == nil && discovery.query.keywords.isEmpty && discovery.query.location.isEmpty && applications.profile.hasContent {
                     Text(l10n("Your saved profile and CV do not start a search. Choose how to search below."))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +139,7 @@ struct NativeDiscoveryScreen: View {
                         .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
                         .accessibilityIdentifier("discovery.keywords")
                 }
-                if !profileRoleShortcuts.isEmpty {
+                if !profileRoleShortcuts.isEmpty && profileRoleShortcuts != [discovery.query.keywords] {
                     Button { focusedField = nil; profileRolesExpanded.toggle() } label: {
                         Label(l10n("Choose a job title from your saved profile"), systemImage: profileRolesExpanded ? "chevron.up" : "chevron.down")
                             .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
@@ -160,7 +160,7 @@ struct NativeDiscoveryScreen: View {
                         .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
                         .accessibilityIdentifier("discovery.location")
                 }
-                if discovery.query.location.isEmpty, let city = profileCitySuggestion {
+                if discovery.query.location.isEmpty, let city = applications.profile.searchCity {
                     let saudiChoice = discovery.savedSaudiCitySearchChoice(city: city, country: applications.profile.country)
                     Button {
                         focusedField = nil
@@ -453,6 +453,11 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                                if let employerType = DiscoveryPresentation.employerType(job) {
+                                    Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("discovery.employerType.\(job.id)")
+                                }
                                 if let board = boardCaptions.caption(at: index, isolate: arabicResults) {
                                     Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
@@ -633,10 +638,6 @@ struct NativeDiscoveryScreen: View {
     }
     private var profileRoleShortcuts: [String] {
         applications.profile.targetRoleShortcuts
-    }
-    private var profileCitySuggestion: String? {
-        let city = applications.profile.city.trimmingCharacters(in: .whitespacesAndNewlines)
-        return city.isEmpty || city.count > 100 ? nil : city
     }
     private var waitingForRetry: Bool {
         (discovery.retryAfter ?? .distantPast) > searchClock
@@ -860,6 +861,11 @@ private struct NativeDiscoveryJobDetail: View {
             Section {
                 Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                 Text(job.company).font(.headline)
+                if let employerType = DiscoveryPresentation.employerType(job) {
+                    Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("discovery.detail.employerType")
+                }
                 Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
                 if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {

@@ -629,6 +629,7 @@
 "Fill from LinkedIn" = "Fill from LinkedIn";
 "Filters changed · search to update results" = "Filters changed · search to update results";
 "Find an employer in the catalog" = "Find an employer in the catalog";
+"Find jobs from my CV" = "Find jobs from my CV";
 "Find jobs with \\(.applicationName)" = "Find jobs with \\(.applicationName)";
 "Find opportunities" = "Find opportunities";
 "Finish or stop this opportunity's application review before removing the saved link." = "Finish or stop this opportunity's application review before removing the saved link.";
@@ -667,6 +668,7 @@
 "Future opportunities: {0}" = "Future opportunities: {0}";
 "Get application-service support" = "Get application-service support";
 "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." = "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing.";
+"Government employer · employer posting" = "Government employer · employer posting";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "Greenhouse board";
 "HTTPS service address" = "HTTPS service address";
@@ -1514,6 +1516,7 @@
 "Start a separate phone workspace" = "Start a separate phone workspace";
 "Start with an opportunity" = "Start with an opportunity";
 "Start with the essentials. Everything else is optional, and you can save an unfinished draft." = "Start with the essentials. Everything else is optional, and you can save an unfinished draft.";
+"Startup · employer posting" = "Startup · employer posting";
 "Status" = "Status";
 "Status unavailable" = "Status unavailable";
 "Stop" = "Stop";
@@ -1903,6 +1906,7 @@
 "This review was stopped. Provider cooldowns still apply to rejected attempts." = "This review was stopped. Provider cooldowns still apply to rejected attempts.";
 "This role appeared in that search. Recheck the official page for changes before applying." = "This role appeared in that search. Recheck the official page for changes before applying.";
 "This role note excludes your profile fields. Review the requirements and your local application status before sharing." = "This role note excludes your profile fields. Review the requirements and your local application status before sharing.";
+"This saved PDF snapshot could not be verified. Choose the PDF again to read its details." = "This saved PDF snapshot could not be verified. Choose the PDF again to read its details.";
 "This saved link changed. Close this editor and reopen its record." = "This saved link changed. Close this editor and reopen its record.";
 "This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync." = "This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync.";
 "This saved opportunity changed. Reopen its record." = "This saved opportunity changed. Reopen its record.";
