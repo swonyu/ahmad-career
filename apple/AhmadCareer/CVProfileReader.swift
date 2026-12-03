@@ -65,9 +65,11 @@ enum CVProfileReader {
             if Task<Never, Never>.isCancelled { limitations.insert(.cancelled); break }
             guard let page = pdf.page(at: index) else { limitations.insert(.unreadablePage); continue }
             pagesInspected += 1
-            let text = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
+            let bounded = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
-            if text.clipped { limitations.insert(.textLimit) }
+            let text = limited(repairPDFKitMonthDateSeams(bounded.value), characters: maximumTextCharactersPerPage,
+                lines: maximumTextLinesPerPage)
+            if bounded.clipped || text.clipped { limitations.insert(.textLimit) }
             if hasCorruptArabicTextLayer(text.value) { limitations.insert(.corruptTextLayer) }
             var pageLines = text.value.isEmpty ? [] : [text.value]
             let textLetters = text.value.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
@@ -118,6 +120,16 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// PDFKit sometimes joins the last word of a role with a following month/year.
+    /// Limit the repair to an English word followed by a capitalized month and a plausible year;
+    /// acronyms, slash-separated names and ordinary compound words stay untouched.
+    static func repairPDFKitMonthDateSeams(_ text: String) -> String {
+        let pattern = #"(?<![A-Za-z])([A-Za-z][a-z]{2,})(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember|t)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?=[ \t]+(?:19|20)[0-9]{2}\b)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        return regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text),
+            withTemplate: "$1 $2")
     }
 
     /// Some system-font PDFs draw correct Arabic but map glyphs back to broken Unicode.

@@ -115,6 +115,26 @@ struct CVProfileReaderCheck {
             check(value.values[.email] == "muna@example.test" && value.values[.phone] == "+966 501234567",
                   "structured contact suggestions still use direct source evidence")
         } else { preconditionFailure("synthetic healthcare PDF must expose its sections") }
+        let joinedDate = textPDF("""
+            PROFESSIONAL EXPERIENCE
+            Operations Lead, Orchard ToolsAug 2018 - Oct 2019
+            Built OpenAI/iOS tools for US/UK brands.
+            OTHER PARTNERSHIPS
+            Worked with a local team.
+            """)
+        check(PDFDocument(data: joinedDate)?.page(at: 0)?.string?.contains("ToolsAug 2018") == true,
+              "the PDF fixture reproduces PDFKit's missing date separator")
+        let repairedDate = CVProfileReader.inspect(joinedDate, fingerprint: "synthetic-pdfkit-month-seam")
+        if case .suggestions(let value, scanned: false) = repairedDate.outcome {
+            check(value.sections.map(\.title) == ["PROFESSIONAL EXPERIENCE", "OTHER PARTNERSHIPS"]
+                && value.sections[0].text.contains("Orchard Tools Aug 2018 - Oct 2019")
+                && value.sections[0].text.contains("OpenAI/iOS tools for US/UK brands.")
+                && value.sections[1].text == "Worked with a local team.",
+                "only the PDFKit month/year seam is separated while source headings and brand tokens survive")
+        } else { preconditionFailure("synthetic joined-month PDF must expose repaired sections") }
+        check(CVProfileReader.repairPDFKitMonthDateSeams("OrchardAug plan; USJul 2020; OpenAI/iOS; OrchardAugust 2018")
+            == "OrchardAug plan; USJul 2020; OpenAI/iOS; Orchard August 2018",
+            "month words require a following year and a lowercase word ending")
         let complete = CVProfileSuggestions(text: """
             Lina Noor
             Software Engineer
