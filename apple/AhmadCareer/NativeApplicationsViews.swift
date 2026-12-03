@@ -904,6 +904,8 @@ struct NativeApplicationProfileEditor: View {
                 initialPickerRequested = true
                 pickingPDF = true
             }
+        }
+        .task(id: model.offersHostedLinkedInSignIn) {
             await checkLinkedInAvailability()
         }
         .onChange(of: conflicts) { value in
@@ -1058,6 +1060,10 @@ struct NativeApplicationProfileEditor: View {
         }
     }
     private func checkLinkedInAvailability() async {
+        guard model.offersHostedLinkedInSignIn else {
+            linkedInStatus = nil; linkedInStatusChecked = false; checkingLinkedInStatus = false
+            return
+        }
         guard !checkingLinkedInStatus else { return }
         checkingLinkedInStatus = true
         #if DEBUG
