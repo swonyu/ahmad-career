@@ -56,6 +56,14 @@ struct FollowUpSchedule: Equatable {
             return (prefix + day, time)
         }.prefix(max(0, limit)).map { $0 }
     }
+    /// Leave ten slots for saved-search alerts, and never take more than the remaining system slots or 50.
+    static func notificationCapacity(otherCount: Int, searchCount: Int) -> Int {
+        min(50, 64 - otherCount - max(10, searchCount))
+    }
+    /// A future follow-up that cannot be queued because no slot remains is a scheduling failure.
+    static func reportsCapacityFailure(capacity: Int, futureCount: Int) -> Bool {
+        capacity <= 0 && futureCount > 0
+    }
 }
 
 enum CareerNotificationRoute: Equatable {
@@ -119,9 +127,10 @@ final class FollowUpReminders: ObservableObject {
         // Reserve ten slots for matching-job alerts even when they have no queued requests.
         let otherCount = pending.filter { !$0.identifier.hasPrefix(FollowUpSchedule.prefix) && !$0.identifier.hasPrefix("career.search.") }.count
         let searchCount = pending.count - ours.count - otherCount
-        let capacity = min(50, 64 - otherCount - max(10, searchCount))
-        let desired = schedule.enabled && allowed
-            ? FollowUpSchedule.upcoming(schedule.days, now: Date(), zone: .current, limit: capacity) : []
+        let capacity = FollowUpSchedule.notificationCapacity(otherCount: otherCount, searchCount: searchCount)
+        let future = schedule.enabled && allowed
+            ? FollowUpSchedule.upcoming(schedule.days, now: Date(), zone: .current, limit: 50) : []
+        let desired = Array(future.prefix(max(0, capacity)))
         let identifiers = Set(desired.map(\.id))
         let obsolete = ours.map(\.identifier).filter { !identifiers.contains($0) }
         center.removePendingNotificationRequests(withIdentifiers: obsolete)
@@ -146,7 +155,7 @@ final class FollowUpReminders: ObservableObject {
                     trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: false)))
             } catch { failed = true }
         }
-        schedulingFailed = failed
+        schedulingFailed = failed || FollowUpSchedule.reportsCapacityFailure(capacity: capacity, futureCount: future.count)
     }
 }
 #endif
