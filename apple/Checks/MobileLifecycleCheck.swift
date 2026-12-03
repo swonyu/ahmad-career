@@ -5,12 +5,16 @@ import Darwin
 private final class TestTokens: ApplicationTokenStore {
     var values: [String: String] = [:]
     var failLoad = false
+    var failRemove = false
     func load(account: String) throws -> String? {
         if failLoad { throw MobileApplicationError(message: "Keychain temporarily locked") }
         return values[account]
     }
     func save(_ token: String, account: String) throws { values[account] = token }
-    func remove(account: String) throws { values.removeValue(forKey: account) }
+    func remove(account: String) throws {
+        if failRemove { throw MobileApplicationError(message: "Keychain temporarily locked") }
+        values.removeValue(forKey: account)
+    }
 }
 
 @MainActor
@@ -632,7 +636,26 @@ private final class LifecycleSuite {
                       && parked.workspaceDrafts.first { $0.scope.workspaceID == "workspace-b" }?.profile.firstName == "Workspace B",
                       "The unfinished note returns with its workspace and the other profile stays parked")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
-            try check(!reopened.connected && reopened.profile.firstName == "Workspace A", "Relaunch stays on the workspace that was open")
+            try check(!reopened.connected && reopened.profile.firstName == "Workspace A" && tokens.values.isEmpty
+                      && parked.credentialAccount == nil,
+                      "Relaunch stays on the workspace that was open and the removed token is not named")
+            scenarios += 1
+        }
+        // Switching cannot drop the account name while its token is still stored.
+        do {
+            let service = TestService()
+            let tokens = TestTokens(); tokens.failRemove = true
+            let (store, folder, _) = try fixture(try prepared(), service: service, tokens: tokens)
+            let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext)
+                      && store.profile.firstName == "Workspace B" && !store.connected
+                      && tokens.values["fixture-account"] == "synthetic-token"
+                      && store.message == "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces.",
+                      "A locked keychain still opens the other workspace and keeps the existing reconnect notice")
+            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(saved.workspaceID == "workspace-b" && saved.profile.firstName == "Workspace B"
+                      && !saved.connectionEnabled && saved.credentialAccount == "fixture-account",
+                      "The previous account locator stays with the opened workspace until its token can be removed")
             scenarios += 1
         }
         // Clearing the phone workspace still rejects the editor that was open before the clear,

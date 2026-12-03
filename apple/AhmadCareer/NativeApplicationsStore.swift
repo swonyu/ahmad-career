@@ -1772,11 +1772,18 @@ final class NativeApplicationsStore: ObservableObject {
             next.workspaceDrafts.removeAll { $0.scope == scope || $0.scope == previous.scope }
             next.workspaceDrafts.append(previous); next.loadDraft(restored)
             next.serviceAddress = scope.origin; next.workspaceID = scope.workspaceID
-            next.connectionEnabled = false; next.credentialAccount = nil
+            next.connectionEnabled = false
             try persist(next)
             client = nil; connected = false; rotateConnection(); clearRemoteViews()
             parkRetiredDraftConnection(scope: leaving)
-            try? credentials.remove(account: account)
+            do {
+                try credentials.remove(account: account)
+                var forgotten = state
+                forgotten.credentialAccount = nil
+                try persist(forgotten)
+            } catch {
+                // Keep the previous account name so a later connection or clear can remove this token.
+            }
             if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
             message = "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces."
             return true
