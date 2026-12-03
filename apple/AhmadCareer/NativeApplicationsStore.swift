@@ -430,7 +430,11 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state
             next.applicationRecords.removeAll { $0.id == record.id }; next.applicationRecords.append(record)
-            next.recordDrafts.removeAll { $0.scope == context.scope && $0.identity == context.identity }
+            // This save replaces the open revision only. A refused edit from another revision stays choosable.
+            next.recordDrafts.removeAll {
+                $0.scope == context.scope && $0.identity == context.identity
+                    && $0.recordID == context.recordID && $0.revision == context.revision
+            }
             guard next.applicationRecords.count <= 1_000 else { throw MobileApplicationError(message: "This phone has reached its private record limit. Your existing records and this draft are kept.") }
             try persist(next)
             if applied != (base?.appliedElsewhere ?? false) { plan = nil; contentGeneration = UUID(); refreshTicket = nil }
