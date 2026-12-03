@@ -1306,14 +1306,7 @@ enum ApplicationReviewPolicy {
             return (item["payloadSummary"]?.object["linkedin"]?.string ?? "") == link
         } == true
     }
-    static func date(_ value: String?) -> Date? {
-        guard let value else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: value) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: value)
-    }
+    static func date(_ value: String?) -> Date? { MobileApplicationPolicy.date(value) }
     static func eligible(_ item: [String: ApplicationValue], at now: Date = Date()) -> Bool {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
@@ -1430,17 +1423,16 @@ enum ApplicationPostingIdentity {
     }
 
     /// A later batch opens only when every accepted posting has a settled receipt from one of these submitted plans
-    /// and none of those plans still has an open receipt for it. Settlement uses `displayState`: verified confirmation,
+    /// and none of those plans still has an open receipt for it. Settlement uses `receiptIsSettled`: verified confirmation,
     /// rejection, or cancellation. Another plan, an extra row, a missing link, or links that disagree do not settle a posting.
     static func everyAcceptedPostingSettled(accepted: Set<String>, receipts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]], planIDs: Set<String>) -> Bool {
         guard !accepted.isEmpty, !planIDs.isEmpty else { return false }
-        let settledStates: Set<String> = ["confirmed", "rejected", "cancelled"]
         var settled = Set<String>()
         var open = Set<String>()
         for row in receipts {
             guard let planID = nonempty(row["planId"]?.string), planIDs.contains(planID),
                   let identity = settlementIdentity(row, jobs: jobs), accepted.contains(identity) else { continue }
-            if settledStates.contains(MobileApplicationPolicy.displayState(row)) { settled.insert(identity) }
+            if MobileApplicationPolicy.receiptIsSettled(row) { settled.insert(identity) }
             else { open.insert(identity) }
         }
         return open.isEmpty && settled == accepted

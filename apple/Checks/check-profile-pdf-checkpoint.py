@@ -33,6 +33,17 @@ editor = source.split("struct NativeApplicationProfileEditor: View {", 1)[1].spl
     "private func serverProfile(", 1
 )[0]
 importer = body_after(editor, ".fileImporter(isPresented: $pickingPDF")
+read_at = importer.index("MobileApplicationPolicy.readResume(at: url)")
+select_at = importer.index("draft.selectResume")
+if select_at < read_at or importer.count("draft.selectResume") != 1:
+    raise SystemExit("PDF selection must happen once, after readResume returns")
+if "issue = nil" not in importer[select_at:select_at + 160]:
+    raise SystemExit("A successful read must clear the previous open failure")
+if importer.count("isFileSelectionCancelled") != 2 or importer.count("issue = error.localizedDescription") != 2:
+    raise SystemExit("Cancellation and a failed read must stay on separate branches")
+if "startAccessingSecurityScopedResource()" not in importer:
+    raise SystemExit("The selected Files URL must be read through its security scope")
+print("Profile PDF importer: open failure stays distinct from cancellation, and selection follows a successful read")
 completion = body_after(importer, "defer")
 background = body_after(editor, ".onChange(of: scenePhase)")
 if not background.lstrip().startswith("phase in"):
