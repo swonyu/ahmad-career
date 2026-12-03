@@ -287,19 +287,46 @@ private struct NativeShortlistScreen: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var sheet: NativeStartSheet?
+    @EnvironmentObject private var discovery: CareerDiscoveryStore
+
+    private func cvSearchDraft(hasCV: Bool) -> DiscoveryQuery? {
+        guard hasCV, discovery.currentScope == applications.workspaceScope,
+              discovery.query == DiscoveryQuery(), discovery.lastQuery == nil,
+              !discovery.isSearching, discovery.error == nil, !discovery.savedSearchRestoreBlocked else { return nil }
+        let profile = applications.profile
+        let role = profile.targetRoleShortcuts.first { $0.count <= 120 }
+            ?? profile.headline.components(separatedBy: CharacterSet(charactersIn: "|•\n")).first?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let role, !role.isEmpty, role.count <= 120 else { return nil }
+        return DiscoveryQuery(keywords: role, location: profile.searchCity ?? "")
+    }
+
+    @ViewBuilder private var signIn: some View {
+        if !applications.connected && applications.offersHostedLinkedInSignIn {
+            NativeStartLogin { sheet = .connection }
+        }
+    }
 
     var body: some View {
+        let readiness = applications.profileReadiness
+        let hasCV = readiness.resumeReady
+        let isReady = readiness.nameReady && readiness.emailReady && hasCV
+        let suggestedSearch = cvSearchDraft(hasCV: hasCV)
         NativeList {
-            if !applications.connected && applications.offersHostedLinkedInSignIn {
-                NativeStartLogin { sheet = .connection }
-            }
+            if !isReady { signIn }
             Section {
-                Button { navigation.selectedTab = 1 } label: {
+                Button {
+                    if let draft = cvSearchDraft(hasCV: applications.profileReadiness.resumeReady) {
+                        discovery.query = draft
+                        navigation.searchNavigationID = UUID()
+                    }
+                    navigation.selectedTab = 1
+                } label: {
                     HStack(spacing: 14) {
                         if !dynamicTypeSize.isAccessibilitySize {
                             Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
                         }
-                        Text(l10n("Search jobs")).font(.title2.weight(.semibold))
+                        Text(l10n(suggestedSearch == nil ? "Search jobs" : "Find jobs from my CV")).font(.title2.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -319,8 +346,11 @@ private struct NativeShortlistScreen: View {
                           systemImage: "person.crop.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
-                NativeProfileEssentials(profile: applications.profile) { sheet = .resume }
+                if !isReady {
+                    NativeProfileEssentials(profile: applications.profile) { sheet = .resume }
+                }
             }
+            if isReady { signIn }
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
                     Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")

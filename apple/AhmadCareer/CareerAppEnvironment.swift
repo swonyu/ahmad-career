@@ -281,10 +281,28 @@ enum CareerAppEnvironment {
                         var state = PhoneApplicationState()
                         state.profile.city = city
                         state.profile.country = "SA"
+                        if ProcessInfo.processInfo.environment["CAREER_UI_SAVED_CV_SEARCH"] == "1" {
+                            state.profile.firstName = "Example"
+                            state.profile.email = "example@example.invalid"
+                            state.profile.headline = "Software Engineer | Quality Assurance"
+                            state.profile.targetRoles = city == "الرياض" ? "مهندس برمجيات" : ""
+                            try state.profile.selectResume(AcceptanceCVPDF.onePage, filename: "Example CV.pdf")
+                        }
                         do { try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting) }
                         catch let error as CocoaError where error.code == .fileWriteFileExists { }
                     }
                 } catch { preconditionFailure("The isolated Saudi saved-city fixture could not be prepared.") }
+            }
+            if ProcessInfo.processInfo.environment["CAREER_UI_CV_LEGACY_REOPEN"] == "1" {
+                let path = root.appendingPathComponent("applications/phone-draft.json")
+                do {
+                    var state = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: path))
+                    guard state.profile.resumeData != nil, state.profile.resumeSHA256 != nil else {
+                        preconditionFailure("The isolated legacy CV fixture needs an existing local PDF.")
+                    }
+                    state.profile.cvAutofillMarker = nil
+                    try JSONEncoder().encode(state).write(to: path, options: .atomic)
+                } catch { preconditionFailure("The isolated legacy CV fixture could not be prepared.") }
             }
             return NativeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true),
                 credentials: AcceptanceCredentials(), clientFactory: { _, _ in
