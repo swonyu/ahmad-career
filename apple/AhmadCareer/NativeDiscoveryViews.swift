@@ -906,6 +906,9 @@ private struct NativeCurrentSearchApply: View {
             : AnyLayout(HStackLayout(spacing: 12))
     }
 
+    private func countText(_ value: Int) -> String {
+        CurrentSearchApplicationPolicy.countText(value, locale: l10n.locale)
+    }
     private func metric(_ count: Int, title: String, spoken: String, icon: String, identifier: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
@@ -914,7 +917,7 @@ private struct NativeCurrentSearchApply: View {
                 .foregroundStyle(reviewAccent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(String(count))
+                Text(countText(count))
                     .font(.system(.title, design: .rounded, weight: .bold))
                     .foregroundStyle(NativeDesign.text)
                 Text(l10n(title))
@@ -1050,19 +1053,19 @@ private struct NativeCurrentSearchApply: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             metricPair {
                                 metric(snapshot.totalMatches, title: "Results",
-                                       spoken: l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
+                                       spoken: l10n.format("Current search · {0} results", [countText(snapshot.totalMatches)]),
                                        icon: "magnifyingglass", identifier: "discovery.currentSearchApply.results")
                                 metric(effectiveSupportedCount, title: "Auto Apply support",
-                                       spoken: l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]),
+                                       spoken: l10n.format("{0} with verified Auto Apply support", [countText(effectiveSupportedCount)]),
                                        icon: "checkmark.circle", identifier: "discovery.currentSearchApply.supported")
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             metricPair {
                                 metric(uniqueJobs.count - effectiveSupportedCount, title: "Employer website",
-                                       spoken: l10n.format("{0} need the employer website", [String(uniqueJobs.count - effectiveSupportedCount)]),
+                                       spoken: l10n.format("{0} need the employer website", [countText(uniqueJobs.count - effectiveSupportedCount)]),
                                        icon: "person.crop.circle", identifier: "discovery.currentSearchApply.manual")
                                 metric(priorCount, title: "Prior attempts",
-                                       spoken: l10n.format("{0} already applied or attempted", [String(priorCount)]),
+                                       spoken: l10n.format("{0} already applied or attempted", [countText(priorCount)]),
                                        icon: "clock.arrow.circlepath", identifier: "discovery.currentSearchApply.prior")
                             }
                             .fixedSize(horizontal: false, vertical: true)
@@ -1097,9 +1100,10 @@ private struct NativeCurrentSearchApply: View {
                                 .foregroundStyle(reviewMuted)
                                 .fixedSize(horizontal: false, vertical: true)
                             if duplicateCount > 0 {
-                                Text(l10n.format("Duplicate postings in this search · {0}", [String(duplicateCount)]))
+                                Text(l10n.format("Duplicate postings in this search · {0}", [countText(duplicateCount)]))
                                     .font(.footnote)
                                     .foregroundStyle(reviewMuted)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
@@ -1124,11 +1128,14 @@ private struct NativeCurrentSearchApply: View {
                                     .accessibilityIdentifier("discovery.currentSearchApply.consent")
                             }
                             if !frozenTargets.isEmpty {
-                                Text(l10n.format("{0} remain", [String(pending.count)]))
+                                Text(l10n.format("{0} remain", [countText(pending.count)]))
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.remaining")
-                                Text(l10n.format("Approved for processing · {0}", [String(submittedIdentities.count)]))
+                                Text(l10n.format("Approved for processing · {0}", [countText(submittedIdentities.count)]))
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.approved")
-                                Text(l10n.format("Skipped · {0}", [String(skippedIdentities.count)]))
+                                Text(l10n.format("Skipped · {0}", [countText(skippedIdentities.count)]))
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             if !preflightTargets.isEmpty && applications.currentSearchWorkspaceUsage == nil {
                                 Text(l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."))
@@ -1139,16 +1146,16 @@ private struct NativeCurrentSearchApply: View {
                             } else if !preflightTargets.isEmpty && !capacityReady,
                                       let usage = applications.currentSearchWorkspaceUsage {
                                 Text(l10n.format("This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
-                                    [String(preflightNewJobs), String((preflightTargets.count + 19) / 20), String(preflightTargets.count)]))
+                                    [countText(preflightNewJobs), countText((preflightTargets.count + 19) / 20), countText(preflightTargets.count)]))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                                 Text(l10n.format("Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
-                                    [String(usage.remainingJobs), String(usage.remainingPlans), String(usage.remainingAttempts),
-                                     String(usage.remainingServiceAttempts)]))
+                                    [countText(usage.remainingJobs), countText(usage.remainingPlans), countText(usage.remainingAttempts),
+                                     countText(usage.remainingServiceAttempts)]))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.capacityRefused")
                                 if newPhoneJobs > applications.remainingPhoneJobSlots {
                                     Text(l10n.format("New links needed on this iPhone: {0}. Available spaces: {1}.",
-                                        [String(newPhoneJobs), String(applications.remainingPhoneJobSlots)]))
+                                        [countText(newPhoneJobs), countText(applications.remainingPhoneJobSlots)]))
                                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                                         .accessibilityIdentifier("discovery.currentSearchApply.phoneCapacity")
                                 }

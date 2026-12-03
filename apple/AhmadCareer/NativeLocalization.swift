@@ -101,10 +101,10 @@ enum NativeLanguage: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String { switch self { case .system: "Device language"; case .en: "English"; case .ar: "العربية" } }
     var locale: Locale {
-        if self != .system { return Locale(identifier: rawValue) }
+        if self != .system { return Locale(identifier: self == .ar ? "ar@numbers=arab" : rawValue) }
         let supported = Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
             .first { $0 == "ar" || $0 == "en" } ?? "en"
-        return Locale(identifier: supported)
+        return Locale(identifier: supported == "ar" ? "ar@numbers=arab" : supported)
     }
     var direction: LayoutDirection { locale.language.languageCode?.identifier == "ar" ? .rightToLeft : .leftToRight }
     @MainActor static var storageKey: String {
