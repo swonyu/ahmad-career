@@ -12,17 +12,29 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
     private let recordedAt = "2026-11-21T18:00:00Z"
     private let recordA = "CF300000-0000-4000-8000-000000000001"
     private let recordB = "CF300000-0000-4000-8000-000000000002"
-    private let longNames = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON_LONG"] == "1"
+    private let longNameLocale = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON_LONG"]
+    private var longNames: Bool { longNameLocale == "1" || longNameLocale == "ar" }
+    private var longTitle: String {
+        longNameLocale == "ar" ? "مصمم خدمات أول لأدوات توظيف عامة يسهل الوصول إليها"
+            : "Senior Service Designer for Accessible Public Career Tools"
+    }
+    private var longCompany: String {
+        longNameLocale == "ar" ? "استوديو الميناء للمنتجات والأبحاث المهنية في المملكة العربية السعودية"
+            : "Synthetic Harbor Product and Research Studio in Saudi Arabia"
+    }
     private var firstSourceName: String {
-        longNames ? "Synthetic Harbor public careers and product research board in Saudi Arabia" : "Synthetic Harbor board"
+        if longNameLocale == "ar" {
+            return "لوحة الميناء الاصطناعية للوظائف العامة والبحوث في المملكة العربية السعودية"
+        }
+        return longNames ? "Synthetic Harbor public careers and product research board in Saudi Arabia" : "Synthetic Harbor board"
     }
 
     init(root: URL) { self.root = root }
 
     private func job(_ id: String, city: String, title: String = "Service Designer", path: String? = nil) -> [String: ApplicationValue] {
         ["id": .string(id), "url": .string("https://example.com/synthetic/saved-comparison/" + (path ?? city.lowercased())),
-         "title": .string(longNames && id != "local-comparison-c" ? "Senior Service Designer for Accessible Public Career Tools" : title),
-         "company": .string(longNames && id != "local-comparison-c" ? "Synthetic Harbor Product and Research Studio in Saudi Arabia" : "Synthetic Harbor Studio"),
+         "title": .string(longNames && id != "local-comparison-c" ? longTitle : title),
+         "company": .string(longNames && id != "local-comparison-c" ? longCompany : "Synthetic Harbor Studio"),
          "location": .string(city),
          "country": .string(city == "Amman" ? "JO" : "SA"), "localOnly": .bool(true)]
     }

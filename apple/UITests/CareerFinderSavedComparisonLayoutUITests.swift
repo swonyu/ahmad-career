@@ -18,7 +18,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : requestedSize]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings"
-        if longNames { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON_LONG"] = "1" }
+        if longNames { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON_LONG"] = language == "ar" ? "ar" : "1" }
         app.launch()
         try wait("The layout check opens the actual isolated Saved fixture", app: app) {
             item("acceptance.offline", app: app).exists
@@ -152,13 +152,15 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             bars(modalTitle!, app: app).count == 1 && item("saved.comparison.content", app: app).exists
         }
         let first = fact(b, "title", app: app), second = fact(a, "title", app: app)
+        let titleFragment = localized("Accessible Public Career Tools", "لأدوات توظيف عامة")
+        let companyFragment = localized("Product and Research Studio in Saudi Arabia", "للمنتجات والأبحاث المهنية")
         try reveal(first, app: app)
-        try require(first.label.contains("Accessible Public Career Tools"),
+        try require(first.label.contains(titleFragment),
                     "The first long title is exposed", app: app)
         let firstFrame = first.frame
         record("long-first-opening", app: app, anchor: first)
         try reveal(second, app: app)
-        try require(second.label.contains("Accessible Public Career Tools"),
+        try require(second.label.contains(titleFragment),
                     "The second long title is reachable", app: app)
         let secondFrame = second.frame
         let twoColumns = language == "ar" ? firstFrame.minX >= secondFrame.maxX
@@ -170,7 +172,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
             let company = fact(id, "company", app: app)
             try reveal(company, app: app)
             try require(whole(company, app: app)
-                && company.label.contains("Product and Research Studio in Saudi Arabia"),
+                && company.label.contains(companyFragment),
                 "Each employer name wraps and remains readable", app: app)
             let link = fact(id, "employer", app: app)
             try reveal(link, app: app)
