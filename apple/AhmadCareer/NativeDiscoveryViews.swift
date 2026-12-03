@@ -741,9 +741,7 @@ struct NativeJobShare: View {
     var body: some View {
         if let text = MobileApplicationPolicy.jobShareText(title: title, company: company, sourceName: sourceName, link: link) {
             DisclosureGroup(l10n("Share job with a friend")) {
-                Text(text)
-                    .font(.subheadline).textSelection(.enabled)
-                    .accessibilityIdentifier("jobShare.preview")
+                sharePreview(text)
                 ShareLink(item: text) { Label(l10n("Share job link"), systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("jobShare.send")
             }
@@ -751,6 +749,40 @@ struct NativeJobShare: View {
         } else {
             Text(l10n("Sharing is disabled for this link. Use a public job posting link without private access details."))
                 .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Title and employer keep the active writing direction. The public URL stays
+    /// left to right so a trailing slash is not moved in Arabic.
+    @ViewBuilder private func sharePreview(_ text: String) -> some View {
+        let display = ShareDisplay(text)
+        VStack(alignment: .leading, spacing: 0) {
+            if !display.details.isEmpty {
+                Text(display.details)
+                    .font(.subheadline).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("jobShare.preview")
+            }
+            Text(display.address)
+                .font(.subheadline).textSelection(.enabled)
+                .environment(\.layoutDirection, .leftToRight)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("jobShare.url")
+        }
+    }
+}
+
+/// The share payload's last line is the canonical public URL. Earlier lines are the title, employer and board.
+private struct ShareDisplay {
+    let details: String
+    let address: String
+    init(_ text: String) {
+        if let split = text.lastIndex(of: "\n") {
+            details = String(text[..<split])
+            address = String(text[text.index(after: split)...])
+        } else {
+            details = ""
+            address = text
         }
     }
 }

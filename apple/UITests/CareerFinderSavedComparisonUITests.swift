@@ -473,10 +473,14 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try tap(row("Riyadh", app: app), app: app)
         try wait("The selected Saved opening is on screen", app: app) { bars("Saved opportunity", app: app).count == 1 }
         try tap(app.buttons["Share job with a friend"], app: app)
-        let publicText = [role, employer, "Synthetic Harbor board",
-                          "https://example.com/synthetic/saved-comparison/riyadh"].joined(separator: "\n")
-        let preview = app.staticTexts[publicText]
-        try capture("public-preview", anchor: preview, app: app)
+        let details = [role, employer, "Synthetic Harbor board"].joined(separator: "\n")
+        let address = "https://example.com/synthetic/saved-comparison/riyadh"
+        let preview = app.staticTexts["jobShare.preview"]
+        let url = app.staticTexts["jobShare.url"]
+        try wait("The share preview shows the title and public URL separately", app: app) {
+            preview.label == details && url.label == address
+        }
+        try capture("public-preview", anchor: preview, app: app, companions: [url])
         try tap(app.buttons["Share job link"], app: app)
 
         // Observe the system's Copy action without choosing it or any destination.
@@ -502,7 +506,8 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
             let hierarchy = app.debugDescription
             return !hierarchy.contains("identifier: 'ActivityListView'")
                 && navigationBarCount("Saved opportunity", in: hierarchy) == 1
-                && hierarchy.contains("identifier: 'jobShare.disclosure', label: '\(publicText)'")
+                && hierarchy.contains("identifier: 'jobShare.preview', label: '\(details)'")
+                && hierarchy.contains("identifier: 'jobShare.url', label: '\(address)'")
         }
     }
 
