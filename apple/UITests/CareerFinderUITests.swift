@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -20,6 +20,7 @@ final class CareerFinderUITests: XCTestCase {
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
+        if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -3099,6 +3100,133 @@ final class CareerFinderUITests: XCTestCase {
         let result = app.staticTexts[title]; reveal(result, in: app); result.tap()
         XCTAssertTrue(app.staticTexts[originalNote].waitForExistence(timeout: 5), "Matching must preserve the exact saved note")
         capture("30-saved-search-arabic-notes", app: app)
+    }
+
+    @MainActor
+    private func followUpLargeTypeJourney(language: String, followUps: String,
+                                          empty: String, applicationDate: String) {
+        let title = "Synthetic follow-up layout role"
+        let app = launch(largeText: true, languages: language)
+        addLocalOpportunity(in: app, title: title)
+        tab("heart", in: app)
+        let filter = element("saved.filter", app: app)
+        reveal(filter, in: app); filter.tap(); chooseMenu(followUps, in: app)
+        let showAll = element("saved.empty.showAll", app: app)
+        reveal(showAll, in: app)
+        let emptyCopy = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", empty)).firstMatch
+        captureObservation("followup-large-\(language)-empty", app: app,
+                           details: "Empty title: \(emptyCopy.exists ? String(describing: emptyCopy.frame) : "not in AX"); recovery: \(showAll.frame)")
+        XCTAssertTrue(emptyCopy.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(showAll.frame.height, 44)
+        showAll.tap()
+        let row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        let edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        let applied = element("record.hasAppliedDate", app: app); reveal(applied, in: app); applied.tap()
+        let followUp = element("record.hasFollowUp", app: app); reveal(followUp, in: app); followUp.tap()
+        let save = app.buttons["record.save"]
+        XCTAssertTrue(save.isHittable, "The editor Save action stays reachable in its navigation bar")
+        save.tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", applicationDate)).firstMatch
+        revealTowardTop(date, in: app, swipes: 16)
+        captureObservation("followup-large-\(language)-record", app: app,
+                           details: "Application date: \(date.frame); label: \(date.label)")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tab("gearshape", in: app)
+        let reminder = element("settings.followUpReminders", app: app)
+        reveal(reminder, in: app)
+        let before = reminder.value as? String ?? ""
+        captureObservation("followup-large-\(language)-reminder-before", app: app,
+                           details: "Toggle frame: \(reminder.frame); value: \(before)")
+        if before != "1" {
+            reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(reminder.value as? String, "1", "The visible reminder switch must turn on")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "عدم السماح"])).firstMatch
+        if deny.waitForExistence(timeout: 3) { deny.tap() }
+        let permission = app.buttons["settings.followUpNotificationSettings"]
+        if permission.waitForExistence(timeout: 5) {
+            reveal(permission, in: app)
+            XCTAssertGreaterThanOrEqual(permission.frame.height, 44)
+            captureObservation("followup-large-\(language)-permission", app: app,
+                               details: "Denied notification action: \(permission.frame); label: \(permission.label)")
+        } else {
+            captureObservation("followup-large-\(language)-permission-not-denied", app: app,
+                               details: "OS authorization did not enter the denied state")
+        }
+        app.terminate()
+    }
+
+    @MainActor
+    func testEnglishFollowUpLargeTypeJourney() {
+        followUpLargeTypeJourney(language: "(en)", followUps: "Follow-ups",
+                                 empty: "No follow-ups to show.", applicationDate: "Application date")
+    }
+
+    @MainActor
+    func testArabicFollowUpLargeTypeJourney() {
+        followUpLargeTypeJourney(language: "(ar)", followUps: "المتابعات",
+                                 empty: "لا توجد متابعات لعرضها.", applicationDate: "تاريخ التقديم")
+    }
+
+    @MainActor
+    private func reminderPermissionLargeType(language: String, actionLabel: String) {
+        let app = launch(largeText: true, languages: language)
+        tab("gearshape", in: app)
+        let reminder = element("settings.followUpReminders", app: app)
+        reveal(reminder, in: app)
+        let before = reminder.value as? String ?? ""
+        captureObservation("followup-large-\(language)-reminder-before", app: app,
+                           details: "Toggle frame: \(reminder.frame); value: \(before)")
+        if before != "1" {
+            reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(reminder.value as? String, "1", "The visible reminder switch must turn on")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "عدم السماح"])).firstMatch
+        if deny.waitForExistence(timeout: 3) { deny.tap() }
+        let action = app.buttons.matching(NSPredicate(format: "label == %@", actionLabel)).firstMatch
+        reveal(action, in: app)
+        captureObservation("followup-large-\(language)-denied", app: app,
+                           details: "Denied action: \(action.frame); identifier: \(action.identifier); label: \(action.label)")
+        XCTAssertTrue(action.exists && action.isHittable)
+        app.terminate()
+    }
+
+    @MainActor
+    func testEnglishReminderPermissionLargeType() {
+        reminderPermissionLargeType(language: "(en)", actionLabel: "Allow notifications in iPhone Settings")
+    }
+
+    @MainActor
+    func testArabicReminderPermissionLargeType() {
+        reminderPermissionLargeType(language: "(ar)", actionLabel: "السماح بالإشعارات في إعدادات iPhone")
+    }
+
+    @MainActor
+    private func savedRecordDateLargeType(language: String, applicationDate: String) {
+        let app = launch(largeText: true, languages: language, savedComparison: true)
+        tab("heart", in: app)
+        let role = app.staticTexts["Service Designer"].firstMatch
+        reveal(role, in: app); role.tap()
+        let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", applicationDate)).firstMatch
+        reveal(date, in: app)
+        captureObservation("followup-large-\(language)-record-date", app: app,
+                           details: "Application date: \(date.frame); label: \(date.label)")
+        XCTAssertTrue(date.exists && date.isHittable)
+        app.terminate()
+    }
+
+    @MainActor
+    func testEnglishSavedRecordDateLargeType() {
+        savedRecordDateLargeType(language: "(en)", applicationDate: "Application date")
+    }
+
+    @MainActor
+    func testArabicSavedRecordDateLargeType() {
+        savedRecordDateLargeType(language: "(ar)", applicationDate: "تاريخ التقديم")
     }
 
     @MainActor
