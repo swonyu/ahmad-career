@@ -147,9 +147,20 @@ struct CVProfileReaderCheck {
                                                   fingerprint: "foreign-invoice")
         check(foreignInvoice.values[.city] == "Paris" && foreignInvoice.values[.country] == "FR"
               && foreignInvoice.values[.phone] == nil, "invoice identifier is not an applicant phone")
-        let invoiceWithPrefix = CVProfileSuggestions(text: "Nom Exemple\nSoftware Engineer\nParis, France\nInvoice ID: +966 501234567",
-                                                     fingerprint: "invoice-plus")
-        check(invoiceWithPrefix.values[.phone] == nil, "an international-looking invoice identifier is not a phone")
+        let inlineInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\ntesting@example.test   +966 50 123 4567",
+                                                       fingerprint: "inline-international")
+        check(inlineInternational.values[.email] == "testing@example.test" && inlineInternational.values[.phone] == "+966 50 123 4567",
+              "email and international phone on one segment remain readable")
+        let glyphInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\n✉ testing@example.test   ☎ +966 50 123 4567",
+                                                      fingerprint: "glyph-international")
+        check(glyphInternational.values[.email] == "testing@example.test" && glyphInternational.values[.phone] == "+966 50 123 4567",
+              "email and telephone glyphs remain readable")
+        let telInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\nTel: +966 50 123 4567",
+                                                    fingerprint: "tel-international")
+        check(telInternational.values[.phone] == "+966 50 123 4567", "Tel label remains readable")
+        let invoiceInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\nInvoice ID: +966 50 123 4567",
+                                                        fingerprint: "invoice-international")
+        check(invoiceInternational.values[.phone] == nil, "same shaped number in an invoice label stays omitted")
         let contactWithPrefix = CVProfileSuggestions(text: "Nom Exemple\nSoftware Engineer\nParis, France\nContact: +33 612345678",
                                                      fingerprint: "contact-plus")
         check(contactWithPrefix.values[.phone] == "+33 612345678", "explicit international contact remains supported")

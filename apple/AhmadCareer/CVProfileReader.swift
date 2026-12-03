@@ -328,7 +328,7 @@ struct CVProfileSuggestions {
         let labeledCountry = Self.labeled(contactHeader, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
             .flatMap { Self.countryCodes[$0.lowercased()] }
         if let labeledCountry { found[.country] = labeledCountry }
-        let phoneLabels = ["Phone", "Mobile", "Telephone", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
+        let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
         let labeledPhones = Set(contactHeader.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
         if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
         else if labeledPhones.isEmpty {
@@ -417,13 +417,26 @@ struct CVProfileSuggestions {
         return normalized
     }
     private static func unlabeledPhone(in segments: [String], saudi: Bool) -> String? {
-        let plausible = segments.compactMap(normalizedPhone).filter {
-            let international = $0.hasPrefix("+") && (8...15).contains($0.filter(\.isNumber).count)
-            let domestic = saudi && $0.range(of: #"^(?:05[0-9]{8}|05[0-9][ -][0-9]{3}[ -][0-9]{4}|05[ -][0-9]{4}[ -][0-9]{4})$"#,
-                                               options: .regularExpression) != nil
-            return international || domestic
+        let plausible = segments.compactMap { segment -> String? in
+            if let whole = normalizedPhone(segment) {
+                let international = whole.hasPrefix("+") && (8...15).contains(whole.filter(\.isNumber).count)
+                let domestic = saudi && whole.range(of: #"^(?:05[0-9]{8}|05[0-9][ -][0-9]{3}[ -][0-9]{4}|05[ -][0-9]{4}[ -][0-9]{4})$"#,
+                                                     options: .regularExpression) != nil
+                if international || domestic { return whole }
+            }
+            return emailAndInternationalPhone(segment)
         }
         return Set(plausible.map { $0.filter(\.isNumber) }).count == 1 ? plausible.first : nil
+    }
+    private static func emailAndInternationalPhone(_ segment: String) -> String? {
+        let email = #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
+        let phone = #"\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹]"#
+        let pattern = #"(?i)^(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?"#
+            + email + #"\s+(?:[☎📞📱]\s*)?("# + phone + #")$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: segment, range: NSRange(segment.startIndex..<segment.endIndex, in: segment)),
+              let range = Range(match.range(at: 1), in: segment) else { return nil }
+        return normalizedPhone(String(segment[range]))
     }
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
