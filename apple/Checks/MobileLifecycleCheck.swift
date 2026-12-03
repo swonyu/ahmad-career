@@ -1283,6 +1283,159 @@ private final class LifecycleSuite {
             try check(store.profile.firstName == "Latest service" && store.revision == 4 && !store.profileNeedsSync, "Discard uses current service profile instead of reverting its newer revision")
             scenarios += 1
         }
+        // An interrupted invalid replacement checkpoints the pending PDF, then relaunch restores its exact file.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Interrupted PDF replacement must not contact the service") }
+            var state = try initial()
+            var pending = state.profile
+            let pdfA = pdf
+            try pending.selectResume(pdfA, filename: "Pending-A.pdf")
+            var rejectedB = pdfA
+            rejectedB.replaceSubrange(0..<8, with: Data("REJECTED".utf8))
+            try check(pdfA != rejectedB && pdfA.starts(with: Data("%PDF-".utf8)) && !rejectedB.starts(with: Data("%PDF-".utf8)),
+                      "Synthetic replacement B is a different file from pending PDF A")
+            state.retainDraft(pending, basedOn: state.profileRevision)
+            let (store, folder, tokens) = try fixture(state, service: service)
+            try check(store.profileNeedsSync && store.profile.resumeName == "Pending-A.pdf" && store.profile.resumeData == pdfA,
+                      "Pending PDF A is stored with its exact name and bytes before the interrupted replacement")
+            var interrupted = store.profile
+            var rejected = false
+            do { try interrupted.selectResume(rejectedB, filename: "Rejected-B.pdf") } catch { rejected = true }
+            try check(rejected && interrupted.resumeName == "Pending-A.pdf" && interrupted.resumeData == pdfA,
+                      "Rejected B leaves the pending editor on A's original name and bytes")
+            try check(store.keepProfileDraft(interrupted, context: store.editContext),
+                      "The interrupted replacement checkpoints the unchanged pending draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Pending-A.pdf"
+                      && reopened.profile.resumeData == pdfA
+                      && reopened.profile.resumeData != rejectedB
+                      && service.calls.isEmpty,
+                      "Relaunch restores pending PDF A's exact name and bytes without contacting a service")
+            scenarios += 1
+        }
+        // Two different valid PDFs: an offline pending draft replaces A with B and relaunch keeps B.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Offline PDF replacement must not contact the service") }
+            let (store, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+            try check(pdfA != pdfB && pdfA.starts(with: Data("%PDF-".utf8)) && pdfB.starts(with: Data("%PDF-".utf8)),
+                      "Synthetic PDF B is a different valid file from pending PDF A")
+            var draft = store.profile
+            try draft.selectResume(pdfA, filename: "Pending-A.pdf")
+            let savedA = await store.saveProfile(draft, context: store.editContext)
+            try check(savedA
+                      && store.profileNeedsSync
+                      && store.profile.resumeName == "Pending-A.pdf"
+                      && store.profile.resumeData == pdfA
+                      && service.calls.isEmpty,
+                      "An offline phone save keeps pending PDF A's exact name and bytes")
+            try draft.selectResume(pdfB, filename: "Replacement-B.pdf")
+            try check(draft.resumeSHA256 != store.profile.resumeSHA256, "PDF B has its own fingerprint")
+            let savedReplacement = await store.saveProfile(draft, context: store.editContext)
+            try check(savedReplacement
+                      && store.profile.resumeName == "Replacement-B.pdf"
+                      && store.profile.resumeData == pdfB
+                      && store.profile.resumeData != pdfA,
+                      "In-place replacement stores PDF B's name and bytes in the same phone draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Replacement-B.pdf"
+                      && reopened.profile.resumeData == pdfB
+                      && reopened.profile.resumeData != pdfA
+                      && reopened.profile.resumeSHA256 == draft.resumeSHA256
+                      && service.calls.isEmpty,
+                      "Relaunch restores the replaced pending PDF's exact name, bytes and fingerprint")
+            scenarios += 1
+        }
+        // A reviewed CV keeps A's filename and fingerprint after the current profile is replaced with a different valid PDF B.
+        do {
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+            var cvA = PhoneApplicationProfile(); try cvA.selectResume(pdfA, filename: "Reviewed-A.pdf")
+            var cvB = PhoneApplicationProfile(); try cvB.selectResume(pdfB, filename: "Current-B.pdf")
+            try check(cvA.resumeData == pdfA && cvB.resumeData == pdfB && cvA.resumeSHA256 != cvB.resumeSHA256,
+                      "Reviewed PDF A and replacement PDF B are different valid files")
+            let service = TestService(); var savedB = false
+            service.handle = { call in
+                switch call.route {
+                case "workspace":
+                    let current = savedB ? cvB : cvA
+                    return self.workspace(savedB ? 4 : 3, attempts: [[
+                        "id": .string("reviewed-a"), "state": .string("ready"), "resumeName": .string("Reviewed-A.pdf"),
+                        "resumeSHA256": .string(cvA.resumeSHA256!), "profileRevision": .number(3), "evidenceMode": .string("test")
+                    ]], resume: self.metadata(current))
+                case "profile":
+                    let resume = call.body?["profile"]?.object["resume"]?.object
+                    guard call.method == "PUT", call.body?["expectedRevision"] == .number(3),
+                          resume?["name"]?.string == "Current-B.pdf",
+                          resume?["dataBase64"]?.string == pdfB.base64EncodedString(),
+                          resume?["dataBase64"]?.string != pdfA.base64EncodedString() else {
+                        throw MobileApplicationError(message: "The replacement upload did not carry PDF B's own bytes")
+                    }
+                    savedB = true
+                    return ["ok": .bool(true), "profile": .object(self.server(4, resume: self.metadata(cvB)))]
+                default: throw MobileApplicationError(message: "Reviewed CV replacement must not use another route")
+                }
+            }
+            let (store, folder, tokens) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded && store.profile.resumeName == "Reviewed-A.pdf" && store.profile.resumeSHA256 == cvA.resumeSHA256,
+                      "The reviewed workspace loads PDF A's filename and fingerprint")
+            var replacement = store.profile
+            try replacement.selectResume(pdfB, filename: "Current-B.pdf")
+            let saved = await store.saveProfile(replacement, context: store.editContext)
+            try check(saved && savedB,
+                      "Saving the different PDF uploads B's bytes and confirms B's filename")
+            let reread = await store.refresh()
+            try check(reread, "The workspace can be read again after the CV replacement")
+            let attempt = store.attempts.first { $0["id"]?.string == "reviewed-a" }
+            try check(attempt.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
+                      && attempt?["resumeSHA256"]?.string == cvA.resumeSHA256
+                      && attempt?["profileRevision"]?.integer == 3
+                      && store.profile.resumeName == "Current-B.pdf"
+                      && store.profile.resumeSHA256 == cvB.resumeSHA256
+                      && store.profile.resumeData == nil,
+                      "The reviewed attempt keeps A's name, fingerprint and revision while the current profile is B")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let reloaded = await reopened.refresh()
+            try check(reloaded, "Relaunch can read the same workspace")
+            let restored = reopened.attempts.first { $0["id"]?.string == "reviewed-a" }
+            try check(restored.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
+                      && restored?["resumeSHA256"]?.string == cvA.resumeSHA256
+                      && restored?["resumeSHA256"]?.string != cvB.resumeSHA256
+                      && reopened.profile.resumeName == "Current-B.pdf"
+                      && reopened.profile.resumeSHA256 == cvB.resumeSHA256
+                      && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                      "Relaunch still shows reviewed PDF A and current PDF B, and sends no application")
+            scenarios += 1
+        }
+        // A meaningful Arabic filename is stored with its own PDF bytes and survives an offline relaunch.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "An offline Arabic filename must not contact the service") }
+            let (store, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let filename = "سيرة-تجريبية.pdf"
+            let pdfA = pdf
+            var draft = store.profile
+            try draft.selectResume(pdfA, filename: filename)
+            try check(draft.resumeName == filename && draft.resumeData == pdfA, "The selected Arabic filename is kept with PDF A's bytes")
+            let saved = await store.saveProfile(draft, context: store.editContext)
+            try check(saved && service.calls.isEmpty,
+                      "The phone saves the Arabic filename without contacting a service")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profile.resumeName == filename
+                      && reopened.profile.resumeData == pdfA
+                      && reopened.profile.resumeSHA256 == draft.resumeSHA256
+                      && service.calls.isEmpty,
+                      "Relaunch restores the Arabic filename and the exact PDF bytes")
+            scenarios += 1
+        }
         // Failed disk writes must never report a durable profile confirmation; corrupted drafts remain untouched.
         do {
             let service = TestService(); let (store, folder, _) = try fixture(initial(), service: service)
