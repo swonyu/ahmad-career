@@ -11,17 +11,8 @@ final class CareerNotificationRoutes: ObservableObject {
 }
 
 final class CareerNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    override init() {
-        super.init()
-        UNUserNotificationCenter.current().delegate = self
-    }
-
+    // A cold notification response may arrive before didFinishLaunching returns.
     func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
-        return true
-    }
-
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         return true
     }

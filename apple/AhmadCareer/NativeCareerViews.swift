@@ -217,10 +217,8 @@ struct NativeCareerRoot: View {
             discovery.attach(to: applications.workspaceScope)
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
-        .onChange(of: searchAlerts.activeNotificationWatchID) { _ in
-            if let id = notificationRoutes.identifier { openStoredNotification(id) }
-        }
-        .onChange(of: searchAlerts.canStillRestoreWatch) { _ in
+        // Reload and discard publish even when the watch stays nil; retry after that file decision.
+        .onReceive(searchAlerts.$watch.receive(on: RunLoop.main)) { _ in
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
         .onChange(of: applications.workspaceScope) { discovery.attach(to: $0) }
