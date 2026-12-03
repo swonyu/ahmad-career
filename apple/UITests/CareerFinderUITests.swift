@@ -1469,13 +1469,10 @@ final class CareerFinderUITests: XCTestCase {
         let email = element("profile.essential.email", app: app)
         let content = app.scrollViews["applications.content"]
         XCTAssertTrue(content.waitForExistence(timeout: 5))
-        for _ in 0..<8 {
-            if email.exists && email.frame.maxY < contentViewport(in: app).minY { break }
-            content.swipeUp()
-        }
-        XCTAssertTrue(email.exists && email.frame.maxY < contentViewport(in: app).minY,
-                      "The readiness check starts with its email row above the visible content")
-        reveal(email, in: app)
+        // Scrolling past the readiness card may evict its rows from the lazy
+        // accessibility tree, so an offscreen frame is not always queryable.
+        for _ in 0..<8 { content.swipeUp() }
+        revealTowardTop(email, in: app, swipes: 24)
         XCTAssertEqual(email.label, "Check your email")
         XCTAssertEqual(element("profile.essential.name", app: app).label, "Name added")
         XCTAssertEqual(element("profile.essential.resume", app: app).label, "PDF CV needed")
