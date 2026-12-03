@@ -908,7 +908,6 @@
 "Only part of this board was included." = "تم تضمين جزء من هذه الصفحة فقط.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة.";
 "Only the results in this search are included." = "تشمل المراجعة نتائج هذا البحث فقط.";
-"Only these search words and chosen boards leave this phone. LinkedIn gets the keyword and location only." = "لا يغادر هذا الهاتف إلا كلمات هذا البحث والصفحات المختارة. ويتلقى LinkedIn الكلمة المفتاحية والموقع فقط.";
 "Only this frozen search is included. New alerts and later searches are excluded." = "يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
@@ -1358,7 +1357,7 @@
 "Search selected employer boards, save jobs and prepare applications." = "ابحث في صفحات جهات العمل المختارة، واحفظ الوظائف، وجهّز طلباتك.";
 "Search selected public employer boards across locations and professions. You choose which boards and search words to use." = "ابحث في صفحات وظائف عامة مختارة لجهات العمل، عبر مواقع ومهن مختلفة. أنت تختار الصفحات وكلمات البحث.";
 "Search selected public employer boards. No account or résumé upload is needed." = "ابحث في صفحات وظائف عامة مختارة لجهات العمل. لا تحتاج إلى حساب أو رفع سيرة ذاتية.";
-"Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work." = "يرسل البحث هذه الكلمات والصفحات المختارة فقط إلى خدمة البحث العامة. لا يُرسل أي حساب أو ملف للتقديم أو سيرة ذاتية. ورود عبارة «عن بُعد» لا يحدد الأماكن التي يمكنك العمل منها قانونيًا.";
+"Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work." = "يرسل البحث مرشح العمل عن بُعد والموقع وهذه الكلمات والصفحات المختارة إلى خدمة البحث العامة. لا يُرسل أي حساب أو ملف للتقديم أو سيرة ذاتية. ورود عبارة «عن بُعد» لا يحدد الأماكن التي يمكنك العمل منها قانونيًا.";
 "Search stopped. Any earlier results are kept." = "تم إيقاف البحث. النتائج السابقة محفوظة.";
 "Search stopped. Previous results and saved opportunities are kept." = "توقف البحث. احتُفظ بالنتائج السابقة والفرص المحفوظة.";
 "Search stopped. Previous results are kept." = "توقف البحث. احتُفظ بالنتائج السابقة.";
@@ -1847,6 +1846,7 @@
 "This search returned a repeated result. Search again before reviewing applications." = "أعاد البحث نتيجة مكررة. ابحث مجددًا قبل مراجعة الطلبات.";
 "This search returned fewer results than reported. Search again before reviewing applications." = "أعاد البحث نتائج أقل من العدد المعلن. ابحث مجددًا قبل مراجعة الطلبات.";
 "This search returned too many results. Narrow it and search again." = "أعاد البحث نتائج أكثر من الحد المسموح. ضيّقه ثم ابحث مجددًا.";
+"This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location." = "يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط.";
 "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." = "يحفظ هذا الملف المنفصل البيانات القديمة الأصلية. وهو دليل فقط، ولا يمكن استيراده كملف شخصي أو موافقة أو إيصال تقديم.";
 "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." = "لم تؤكد هذه الخدمة دعم روابط ملفات LinkedIn. احتُفظ بتعديلاتك على هذا الهاتف. حدّث الاتصال أو اطلب من مشغّل الخدمة تحديثها.";
 "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only." = "تحتاج هذه النسخة إلى تنزيل ملف استرداد كامل. تبقى بيانات الهاتف الحالية محفوظة، وملف الاسترداد دليل فقط.";

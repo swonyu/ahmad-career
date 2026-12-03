@@ -1588,7 +1588,7 @@ final class CareerFinderUITests: XCTestCase {
         let confusingArabic = "لا يقرأ Career Finder حسابك على LinkedIn"
         for language in ["en", "ar"] {
             let arabic = language == "ar"
-            let app = launch(languages: arabic ? "(ar)" : "(en)", largeText: true)
+            let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)")
             tab(arabic ? "البحث" : "Search", in: app)
             XCTAssertEqual(app.tabBars.buttons.count, 5, "Search keeps the five native tabs")
             XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected)
@@ -1603,8 +1603,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(linkedIn.isHittable, "External LinkedIn stays a reachable link")
             XCTAssertEqual(app.state, .runningForeground, "The LinkedIn link is not opened")
             let summaryText = arabic
-                ? "لا يغادر هذا الهاتف إلا كلمات هذا البحث والصفحات المختارة. ويتلقى LinkedIn الكلمة المفتاحية والموقع فقط."
-                : "Only these search words and chosen boards leave this phone. LinkedIn gets the keyword and location only."
+                ? "يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط."
+                : "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."
             let summarySeen = waitForObservation(timeout: 8) {
                 let summary = element("discovery.searchLeavesPhone", app: app)
                 if summary.exists && summary.label == summaryText { return true }
@@ -1639,10 +1639,11 @@ final class CareerFinderUITests: XCTestCase {
                            .completed, "Closing hides the full policy again")
             XCTAssertEqual(element("discovery.searchPrivacy", app: app).value as? String, arabic ? "مطوي" : "Collapsed")
             let searchAgain = app.buttons["discovery.search"]
-            reveal(searchAgain, in: app)
+            revealTowardTop(searchAgain, in: app)
             searchAgain.tap()
             let role = element("discovery.job.fixture-design", app: app)
-            XCTAssertTrue(role.waitForExistence(timeout: 8), "Search still returns the synthetic posting")
+            reveal(role, in: app)
+            XCTAssertTrue(role.exists, "Search still returns the synthetic posting")
             XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected, "Search stays on the Search tab")
             XCTAssertEqual(app.state, .runningForeground)
             app.terminate()

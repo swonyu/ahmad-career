@@ -82,13 +82,13 @@ struct NativeDiscoveryScreen: View {
                 }
             }
             Section {
-                Text(l10n("Only these search words and chosen boards leave this phone. LinkedIn gets the keyword and location only."))
+                Text(l10n("This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."))
                     .font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("discovery.searchLeavesPhone")
                 DisclosureGroup(isExpanded: $searchPrivacyExpanded) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(l10n("Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
+                        Text(l10n("Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
                         Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
                         Text(l10n("Optional LinkedIn sign-in is separate from this search."))
                     }
