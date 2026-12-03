@@ -167,9 +167,10 @@ struct PhoneOpportunityDraft: Codable, Equatable {
     var location = ""
     var country = ""
     var hasContent: Bool { [url, title, company, location, country].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
+    static let storageLimitMessage = "Keep the link under 4,096 characters and each opportunity detail under 500 characters."
     var storageError: String? {
         guard url.count <= 4_096, title.count <= 500, company.count <= 500, location.count <= 500, country.count <= 2 else {
-            return "Keep the link under 4,096 characters and each opportunity detail under 500 characters."
+            return Self.storageLimitMessage
         }
         return nil
     }

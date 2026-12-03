@@ -1646,6 +1646,19 @@ final class CareerFinderUITests: XCTestCase {
                            "Filling the role and employer clears that correction")
             reveal(place, in: app)
             XCTAssertEqual(place.value as? String, location)
+            let limit = item.languages == "(ar)"
+                ? "اجعل الرابط أقصر من 4,096 حرفًا، وكل تفصيل للفرصة أقصر من 500 حرف."
+                : "Keep the link under 4,096 characters and each opportunity detail under 500 characters."
+            replace(place, with: String(repeating: "م", count: 501), in: app)
+            app.buttons["opportunity.save"].tap()
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 8) {
+                correction.exists && correction.isHittable && correction.label == limit
+                    && correction.frame.minY >= place.frame.maxY && place.hasFocus
+            }, .completed, "A too-long location stays with that field")
+            replace(place, with: location, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 8) { !correction.exists }, .completed,
+                           "Shortening the location clears the length correction")
 
             app.navigationBars.buttons[item.cancel].tap()
             let saveDraft = app.buttons[item.saveDraft]

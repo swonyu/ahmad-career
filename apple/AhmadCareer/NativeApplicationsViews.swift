@@ -1216,6 +1216,8 @@ struct NativeOpportunityEditor: View {
     @State private var issue: String?
     /// Pins the role-and-employer correction to the field that still needs it.
     @State private var detailsAnchor: String?
+    /// Pins the length correction to the first field that is still too long.
+    @State private var lengthAnchor: String?
     @FocusState private var focusedField: String?
     init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
         self.model = model
@@ -1228,11 +1230,36 @@ struct NativeOpportunityEditor: View {
     private var duplicateLink: Bool { issue == MobileApplicationPolicy.duplicateOpportunityMessage }
     private var linkCorrection: Bool { invalidLink || duplicateLink }
     private var missingDetails: Bool { issue == MobileApplicationPolicy.missingOpportunityDetailsMessage }
+    private var overLimit: Bool { issue == PhoneOpportunityDraft.storageLimitMessage }
     private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
     private func refreshMissingDetails() {
         guard missingDetails, !trimmed(draft.title).isEmpty, !trimmed(draft.company).isEmpty else { return }
         issue = nil
         detailsAnchor = nil
+    }
+    private func lengthField() -> String? {
+        if draft.url.count > 4_096 { return "url" }
+        if draft.title.count > 500 { return "title" }
+        if draft.company.count > 500 { return "company" }
+        if draft.location.count > 500 { return "location" }
+        if draft.country.count > 2 { return "country" }
+        return nil
+    }
+    private func refreshLength() {
+        guard overLimit else { return }
+        guard let field = lengthField() else { issue = nil; lengthAnchor = nil; return }
+        lengthAnchor = field
+    }
+    private func showKeptIssue(_ reported: String?) {
+        issue = reported
+        if reported == PhoneOpportunityDraft.storageLimitMessage {
+            detailsAnchor = nil
+            let field = lengthField()
+            lengthAnchor = field
+            if let field, field != "country" { focusedField = field }
+        } else {
+            lengthAnchor = nil
+        }
     }
 
     private func correction(_ message: String) -> some View {
@@ -1253,7 +1280,7 @@ struct NativeOpportunityEditor: View {
                             .accessibilityIdentifier("opportunity.url")
                             .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
                     }
-                    if linkCorrection, let issue { correction(issue) }
+                    if linkCorrection || (overLimit && lengthAnchor == "url"), let issue { correction(issue) }
                 } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
                 }
@@ -1262,17 +1289,18 @@ struct NativeOpportunityEditor: View {
                         TextField(l10n("Role title"), text: $draft.title).accessibilityIdentifier("opportunity.title")
                             .focused($focusedField, equals: "title").submitLabel(.next).onSubmit { focusedField = "company" }
                     }
-                    if detailsAnchor == "title", missingDetails, let issue { correction(issue) }
+                    if (detailsAnchor == "title" && missingDetails) || (overLimit && lengthAnchor == "title"), let issue { correction(issue) }
                     NativeLabeledInput(l10n("Employer"), fieldID: "opportunity.company") {
                         TextField(l10n("Employer"), text: $draft.company).accessibilityIdentifier("opportunity.company")
                             .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
                     }
-                    if detailsAnchor == "company", missingDetails, let issue { correction(issue) }
+                    if (detailsAnchor == "company" && missingDetails) || (overLimit && lengthAnchor == "company"), let issue { correction(issue) }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
                         TextField(l10n("Location or remote"), text: $draft.location)
                             .focused($focusedField, equals: "location").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("opportunity.location")
                     }
+                    if overLimit, lengthAnchor == "location", let issue { correction(issue) }
                     Picker(l10n("Country or region"), selection: $draft.country) {
                         Text(l10n("Not specified")).tag("")
                         ForEach(Locale.Region.isoRegions.map(\.identifier).sorted {
@@ -1281,8 +1309,9 @@ struct NativeOpportunityEditor: View {
                             Text(l10n(l10n.locale.localizedString(forRegionCode: code) ?? code)).tag(code)
                         }
                     }
+                    if overLimit, lengthAnchor == "country", let issue { correction(issue) }
                 }
-                if let issue, !linkCorrection, !missingDetails { Section { correction(issue) } }
+                if let issue, !linkCorrection, !missingDetails, !overLimit { Section { correction(issue) } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1298,7 +1327,7 @@ struct NativeOpportunityEditor: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Add")) { Task {
-                            guard model.keepOpportunityDraft(draft) else { detailsAnchor = nil; issue = model.message; return }
+                            guard model.keepOpportunityDraft(draft) else { showKeptIssue(model.message); return }
                             // A linked add clears this draft, then waits. Leaving the sheet marked
                             // intentional stops a background from writing the open form back on top.
                             closingIntentionally = true
@@ -1309,6 +1338,7 @@ struct NativeOpportunityEditor: View {
                                 closingIntentionally = false
                                 let reported = model.message
                                 issue = reported
+                                lengthAnchor = nil
                                 if reported == MobileApplicationPolicy.invalidJobLinkMessage
                                     || reported == MobileApplicationPolicy.duplicateOpportunityMessage {
                                     detailsAnchor = nil
@@ -1335,7 +1365,7 @@ struct NativeOpportunityEditor: View {
                 .confirmationDialog(l10n("Keep this opportunity draft?"), isPresented: $dismissalChoice, titleVisibility: .visible) {
                     Button(l10n("Save draft on this phone")) {
                         if model.keepOpportunityDraft(draft) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        else { showKeptIssue(model.message) }
                     }
                     Button(l10n("Discard draft"), role: .destructive) {
                         closingIntentionally = true
@@ -1348,16 +1378,19 @@ struct NativeOpportunityEditor: View {
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
             .onChange(of: scenePhase) { phase in
                 guard phase != .active, changed, !closingIntentionally else { return }
-                if !model.keepOpportunityDraft(draft) { issue = model.message }
+                if !model.keepOpportunityDraft(draft) { showKeptIssue(model.message) }
             }
             .onDisappear {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
             }
             .onChange(of: draft.url) { _ in
                 if linkCorrection { issue = nil }
+                refreshLength()
             }
-            .onChange(of: draft.title) { _ in refreshMissingDetails() }
-            .onChange(of: draft.company) { _ in refreshMissingDetails() }
+            .onChange(of: draft.title) { _ in refreshMissingDetails(); refreshLength() }
+            .onChange(of: draft.company) { _ in refreshMissingDetails(); refreshLength() }
+            .onChange(of: draft.location) { _ in refreshLength() }
+            .onChange(of: draft.country) { _ in refreshLength() }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
