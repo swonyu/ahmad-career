@@ -18,14 +18,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func openProfile(_ app: XCUIApplication) throws {
-        let profile = item("applications.profile", app: app)
-        let frame = profile.frame
-        if profile.exists && profile.isHittable && frame.minX.isFinite && frame.minY.isFinite
-            && frame.width.isFinite && frame.height.isFinite {
-            profile.tap()
-        } else {
-            try tap(profile, app: app)
-        }
+        modalNavigationTitle = nil
+        try tap(item("applications.profile", app: app), app: app)
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
         try wait("The normal profile editor opens", app: app) {
             navigationBars(modalNavigationTitle!, app: app).count == 1
@@ -171,23 +165,26 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(try profileValue("application.phone", app: app, forward: false) == editedPhone,
                     "Cancel keeps the manual edit to an imported field", app: app)
         try selectPDF("CV-Reader-B.pdf", app: app)
-        try wait("The replacement CV is read", app: app, timeout: 15) {
-            item("profile.cvReview.expand", app: app).exists
-        }
         let nameB = try profileValue("application.firstName", app: app, forward: false)
         let emailB = try profileValue("application.email", app: app, forward: true)
         let phoneB = try profileValue("application.phone", app: app, forward: true)
         let cityB = try profileValue("application.city", app: app, forward: true)
         let countryB = try profileValue("application.country", app: app, forward: true)
         let linkedInB = try profileValue("application.linkedin", app: app, forward: true)
-        try require(nameB == "Synthetic" && cityB == "Jeddah" && emailB == "synthetic@example.invalid"
-                    && phoneB == editedPhone && countryB != countryA && linkedInB.isEmpty,
-                    "PDF B removes untouched PDF A values without replacing manual edits", app: app)
+        try require(nameB == "Synthetic" && cityB == "Jeddah" && emailB == "synthetic@example.invalid",
+                    "PDF B keeps the original and typed profile values", app: app)
+        try require(phoneB == editedPhone, "PDF B keeps the manually edited imported phone", app: app)
+        try require(countryB != countryA, "PDF B clears the untouched imported country", app: app)
+        try require(linkedInB.isEmpty || linkedInB == "LinkedIn profile (optional)",
+                    "PDF B clears the untouched imported LinkedIn field", app: app)
         captureCV("text-replaced-b", app: app)
         try nav("Cancel", app: app)
         let keep = app.buttons["Save draft on this phone"]
         try wait("The edited profile can be kept locally", app: app) { keep.exists }
         keep.tap()
+        try wait("The closed English profile sheet releases the home screen", app: app, timeout: 10) {
+            modalIsClosed(localized("Application profile", "ملف التقديم"), app: app)
+        }
         try openProfile(app)
         let savedPhone = try profileValue("application.phone", app: app, forward: false)
         let savedFilename = item("application.resume.currentFilename", app: app)
@@ -223,6 +220,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let keep = app.buttons["حفظ المسودة على هذا الهاتف"]
         try wait("The Arabic draft can be kept locally", app: app) { keep.exists }
         keep.tap()
+        try wait("The closed Arabic profile sheet releases the home screen", app: app, timeout: 10) {
+            modalIsClosed(localized("Application profile", "ملف التقديم"), app: app)
+        }
         try openProfile(app)
         try tap(item("profile.cvReview.read", app: app), app: app)
         try reveal(city, app: app, forward: false)
