@@ -635,9 +635,7 @@ struct NativeJobShare: View {
     var body: some View {
         if let text = MobileApplicationPolicy.jobShareText(title: title, company: company, sourceName: sourceName, link: link) {
             DisclosureGroup(l10n("Share job with a friend")) {
-                Text(text)
-                    .font(.subheadline).textSelection(.enabled)
-                    .accessibilityIdentifier("jobShare.preview")
+                sharePreview(text)
                 ShareLink(item: text) { Label(l10n("Share job link"), systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("jobShare.send")
             }
@@ -645,6 +643,58 @@ struct NativeJobShare: View {
         } else {
             Text(l10n("Sharing is disabled for this link. Use a public job posting link without private access details."))
                 .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The shared string stays one public payload. Display gives the URL, and any
+    /// line with no Arabic or Hebrew letters, a left-to-right base so Arabic UI
+    /// does not move a trailing slash or mirror English punctuation.
+    @ViewBuilder private func sharePreview(_ text: String) -> some View {
+        let display = ShareDisplay(text)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(display.lines.enumerated()), id: \.offset) { index, line in
+                shareLine(line, identifier: "jobShare.line.\(index)")
+            }
+            Text(display.address)
+                .font(.subheadline).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.layoutDirection, .leftToRight)
+                .accessibilityIdentifier("jobShare.url")
+        }
+    }
+
+    @ViewBuilder private func shareLine(_ line: ShareDisplay.Line, identifier: String) -> some View {
+        let text = Text(line.text)
+            .font(.subheadline).textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(identifier)
+        if line.leftToRight {
+            text.environment(\.layoutDirection, .leftToRight)
+        } else {
+            text
+        }
+    }
+}
+
+/// The share payload's last line is the canonical public URL. Earlier lines are the title, employer and board.
+private struct ShareDisplay {
+    struct Line { let text: String; let leftToRight: Bool }
+    let lines: [Line]
+    let address: String
+    init(_ text: String) {
+        var parts = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        address = parts.popLast() ?? text
+        lines = parts.filter { !$0.isEmpty }.map { Line(text: $0, leftToRight: !Self.usesRightToLeftScript($0)) }
+    }
+    static func usesRightToLeftScript(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            switch scalar.value {
+            case 0x0590...0x05FF, 0x0600...0x06FF, 0x0750...0x077F, 0x08A0...0x08FF,
+                 0xFB1D...0xFB4F, 0xFB50...0xFDFF, 0xFE70...0xFEFF:
+                return true
+            default:
+                return false
+            }
         }
     }
 }
