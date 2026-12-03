@@ -957,6 +957,7 @@
     <string name="c_db677aa5908f" formatted="false">"Opportunity saved on this phone."</string>
     <string name="c_0aa51e6fef02" formatted="false">"Opportunity saved to your workspace. No application was sent."</string>
     <string name="c_1a49eee22ad2" formatted="false">"Opportunity saved."</string>
+    <string name="c_d299c134e2f5" formatted="false">"Optional LinkedIn sign-in is separate from this search."</string>
     <string name="c_08763d2ac5da" formatted="false">"Optional dates"</string>
     <string name="c_b83e3af19274" formatted="false">"Optional record detail; an unknown date is allowed."</string>
     <string name="c_403eaf79cb31" formatted="false">"Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings."</string>
@@ -1363,7 +1364,7 @@
     <string name="c_13c39b7376ca" formatted="false">"Search selected employer boards, save jobs and prepare applications."</string>
     <string name="c_583857a31675" formatted="false">"Search selected public employer boards across locations and professions. You choose which boards and search words to use."</string>
     <string name="c_afb91d20810e" formatted="false">"Search selected public employer boards. No account or résumé upload is needed."</string>
-    <string name="c_b7073b841284" formatted="false">"Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."</string>
+    <string name="c_bd6853a10205" formatted="false">"Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."</string>
     <string name="c_dcc654620bba" formatted="false">"Search stopped. Any earlier results are kept."</string>
     <string name="c_a7c1329fef98" formatted="false">"Search stopped. Previous results and saved opportunities are kept."</string>
     <string name="c_8d8add39bce6" formatted="false">"Search stopped. Previous results are kept."</string>
@@ -1852,6 +1853,7 @@
     <string name="c_e3f9469dc2ee" formatted="false">"This search returned a repeated result. Search again before reviewing applications."</string>
     <string name="c_cef99e519164" formatted="false">"This search returned fewer results than reported. Search again before reviewing applications."</string>
     <string name="c_37fccfa0cde0" formatted="false">"This search returned too many results. Narrow it and search again."</string>
+    <string name="c_cd2498ce1cca" formatted="false">"This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."</string>
     <string name="c_37e47dc2547e" formatted="false">"This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt."</string>
     <string name="c_56e8fa8ab8dd" formatted="false">"This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service."</string>
     <string name="c_b76a7287d90d" formatted="false">"This sign-in method is currently unavailable."</string>

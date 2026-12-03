@@ -955,6 +955,7 @@
 "Opportunity saved on this phone." = "Opportunity saved on this phone.";
 "Opportunity saved to your workspace. No application was sent." = "Opportunity saved to your workspace. No application was sent.";
 "Opportunity saved." = "Opportunity saved.";
+"Optional LinkedIn sign-in is separate from this search." = "Optional LinkedIn sign-in is separate from this search.";
 "Optional dates" = "Optional dates";
 "Optional record detail; an unknown date is allowed." = "Optional record detail; an unknown date is allowed.";
 "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings." = "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings.";
@@ -1361,7 +1362,7 @@
 "Search selected employer boards, save jobs and prepare applications." = "Search selected employer boards, save jobs and prepare applications.";
 "Search selected public employer boards across locations and professions. You choose which boards and search words to use." = "Search selected public employer boards across locations and professions. You choose which boards and search words to use.";
 "Search selected public employer boards. No account or résumé upload is needed." = "Search selected public employer boards. No account or résumé upload is needed.";
-"Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work." = "Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work.";
+"Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work." = "Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work.";
 "Search stopped. Any earlier results are kept." = "Search stopped. Any earlier results are kept.";
 "Search stopped. Previous results and saved opportunities are kept." = "Search stopped. Previous results and saved opportunities are kept.";
 "Search stopped. Previous results are kept." = "Search stopped. Previous results are kept.";
@@ -1850,6 +1851,7 @@
 "This search returned a repeated result. Search again before reviewing applications." = "This search returned a repeated result. Search again before reviewing applications.";
 "This search returned fewer results than reported. Search again before reviewing applications." = "This search returned fewer results than reported. Search again before reviewing applications.";
 "This search returned too many results. Narrow it and search again." = "This search returned too many results. Narrow it and search again.";
+"This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location." = "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location.";
 "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." = "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt.";
 "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." = "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service.";
 "This sign-in method is currently unavailable." = "This sign-in method is currently unavailable.";

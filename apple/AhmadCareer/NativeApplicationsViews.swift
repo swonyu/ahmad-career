@@ -2252,7 +2252,10 @@ struct NativeApplicationDetails: View {
                 }
             }.font(.caption).padding(.top, 6)
         } label: {
-            Text(l10n("Application details")).accessibilityIdentifier("application.details." + contextID)
+            Text(l10n("Application details"))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("application.details." + contextID)
         }.font(.subheadline)
     }
 }
@@ -2305,18 +2308,21 @@ private struct NativeApplicationReceipt: View {
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)
-            DisclosureGroup(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details")) {
+            DisclosureGroup {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id = attempt["applicationId"]?.string, verified {
-                        LabeledContent {
-                            Text(id).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n("Provider application ID")).foregroundStyle(.secondary)
+                            Text(id).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
-                        } label: {
-                            Text(l10n("Provider application ID"))
                         }
                     }
                     if let at = attempt["confirmedAt"]?.string ?? attempt["dispatchedAt"]?.string {
-                        LabeledContent(l10n("Recorded at"), value: ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n("Recorded at")).foregroundStyle(.secondary)
+                            Text(ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     ForEach(["attemptId", "resumeSHA256", "payloadSHA256", "requirementsRevision"], id: \.self) { key in
                         if let value = attempt[key]?.string {
@@ -2330,6 +2336,10 @@ private struct NativeApplicationReceipt: View {
                     }
                     if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(.orange) }
                 }.font(.caption).padding(.top, 10)
+            } label: {
+                Text(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details"))
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }.font(.caption)
         }.frame(maxWidth: .infinity, alignment: .leading)
             .padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
