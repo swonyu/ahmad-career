@@ -844,7 +844,13 @@ final class NativeApplicationsStore: ObservableObject {
             retired?.invalidate()
             // An expired session cannot establish the result of a prior approval.
             approvalResultUnconfirmed = uncertainApproval
-            message = error.localizedDescription
+            // The expiry sentence is the next action. A token that stayed in the keychain,
+            // or a phone file that could not record the disconnect, stays on that sentence.
+            if let retained = message, retained.hasPrefix("Disconnected for this session") {
+                message = error.localizedDescription + " " + retained
+            } else {
+                message = error.localizedDescription
+            }
         } else if !(error is CancellationError) {
             if (error as? MobileApplicationError)?.code == "account_deleting" {
                 activePlanIDs = []; recoverablePlans = []; plan = nil; requiresClientContinuation = false; liveSubmissionEnabled = nil; linkedInProfileSupported = nil
@@ -1626,7 +1632,8 @@ final class NativeApplicationsStore: ObservableObject {
     /// remains local and is stored under the editor's original scope.
     static func endedConnectionNotice(connected: Bool, message: String?) -> String? {
         guard !connected, let message, !message.isEmpty else { return nil }
-        if message == "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+        let expired = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+        if message == expired || message.hasPrefix(expired + " ")
             || message.hasPrefix("Disconnected on this phone")
             || message.hasPrefix("Disconnected for this session")
             || message.hasPrefix("Opened the saved phone workspace.") {
