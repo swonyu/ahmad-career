@@ -105,8 +105,9 @@ final class SearchAdMobProvider: ObservableObject {
         canRequest = true
     }
 
-    func prepare(for session: UUID) {
+    func prepare(for session: UUID, width availableWidth: CGFloat) {
         guard canRequest, let configuration,
+              availableWidth.isFinite, availableWidth >= 240,
               !CareerAppEnvironment.isUIAcceptance || CareerAppEnvironment.isAdMobUIAcceptance else { return }
         if activeSession != session {
             activeSession = session
@@ -120,8 +121,7 @@ final class SearchAdMobProvider: ObservableObject {
         // A short inline adaptive creative fits within the compact Search row.
         // The ad request contains no keywords, location, job, CV, profile, or
         // application identity. The SDK controls its own device signals.
-        let width = max(240, min(UIScreen.main.bounds.width - 96, 420))
-        let unit = SearchAdMobUnit(adUnitID: configuration.bannerUnitID, width: width)
+        let unit = SearchAdMobUnit(adUnitID: configuration.bannerUnitID, width: floor(availableWidth))
         activeUnit = unit
         unit.onLoaded = { [weak self, weak unit] in
             guard let self, let unit, self.activeSession == session, self.activeUnit === unit else { return }
@@ -159,16 +159,17 @@ final class SearchAdMobProvider: ObservableObject {
 /// publisher unit must have automatic refresh disabled in AdMob; a second
 /// receive callback is treated as configuration failure and retires the row.
 @MainActor
-private final class SearchAdMobUnit: NSObject, BannerViewDelegate {
+private final class SearchAdMobUnit: NSObject, BannerViewDelegate, AdSizeDelegate {
     let banner: BannerView
     let width: CGFloat
     let height: CGFloat
     var onLoaded: (() -> Void)?
     var onNoFill: (() -> Void)?
     var onUnexpectedRefresh: (() -> Void)?
-    var onImpression: (() -> Void)?
+    var onImpression: (() -> Void)? { didSet { deliverImpressionIfReady() } }
     private var didLoad = false
     private var didImpress = false
+    private var didDeliverImpression = false
 
     init(adUnitID: String, width: CGFloat) {
         let size = inlineAdaptiveBanner(width: width, maxHeight: 70)
@@ -181,6 +182,7 @@ private final class SearchAdMobUnit: NSObject, BannerViewDelegate {
         banner.isAutoloadEnabled = false
         banner.adUnitID = adUnitID
         banner.delegate = self
+        banner.adSizeDelegate = self
     }
 
     func loadOnce() { banner.load(Request()) }
@@ -197,6 +199,11 @@ private final class SearchAdMobUnit: NSObject, BannerViewDelegate {
     }
 
     func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+        guard fitsPlacement(bannerView.adSize) else {
+            banner.removeFromSuperview()
+            if didLoad { onUnexpectedRefresh?() } else { onNoFill?() }
+            return
+        }
         guard !didLoad else {
             banner.removeFromSuperview()
             onUnexpectedRefresh?()
@@ -210,10 +217,29 @@ private final class SearchAdMobUnit: NSObject, BannerViewDelegate {
         if !didLoad { onNoFill?() }
     }
 
+    func adView(_ bannerView: BannerView, willChangeAdSizeTo size: AdSize) {
+        guard !fitsPlacement(size), didLoad else { return }
+        banner.removeFromSuperview()
+        onUnexpectedRefresh?()
+    }
+
     func bannerViewDidRecordImpression(_ bannerView: BannerView) {
         guard !didImpress else { return }
         didImpress = true
-        onImpression?()
+        deliverImpressionIfReady()
+    }
+
+    private func deliverImpressionIfReady() {
+        guard didImpress, !didDeliverImpression, let onImpression else { return }
+        didDeliverImpression = true
+        onImpression()
+    }
+
+    private func fitsPlacement(_ size: AdSize) -> Bool {
+        let actual = size.size
+        return actual.width.isFinite && actual.height.isFinite &&
+            actual.width > 0 && actual.height > 0 &&
+            actual.width <= width + 0.5 && actual.height <= height + 0.5
     }
 }
 

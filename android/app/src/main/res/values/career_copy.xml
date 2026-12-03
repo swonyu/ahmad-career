@@ -655,7 +655,7 @@
     <string name="c_0a069a5194ff" formatted="false">"Future opportunities: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"Get application-service support"</string>
     <string name="c_7349a6f81256" formatted="false">"Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing."</string>
-    <string name="c_b382528be6aa" formatted="false">"Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving, frequency limits and reporting. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."</string>
+    <string name="c_c1845296aafa" formatted="false">"Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."</string>
     <string name="c_b62e83b01cbf" formatted="false">"Google privacy policy"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>

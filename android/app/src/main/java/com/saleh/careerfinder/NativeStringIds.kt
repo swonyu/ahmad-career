@@ -688,7 +688,7 @@ private fun nativeCopyIds4(): Map<String, Int> = mapOf(
     "Future opportunities: {0}" to R.string.c_0a069a5194ff,
     "Get application-service support" to R.string.c_b88ddf3e912d,
     "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." to R.string.c_7349a6f81256,
-    "Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving, frequency limits and reporting. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier." to R.string.c_b382528be6aa,
+    "Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier." to R.string.c_c1845296aafa,
     "Google privacy policy" to R.string.c_b62e83b01cbf,
     "Greenhouse" to R.string.c_d5150bb6c5de,
     "Greenhouse board" to R.string.c_ba786a7cebe5,

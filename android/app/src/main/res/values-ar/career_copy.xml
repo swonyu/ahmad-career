@@ -655,7 +655,7 @@
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"الحصول على دعم خدمة التقديم"</string>
     <string name="c_7349a6f81256" formatted="false">"احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً."</string>
-    <string name="c_b382528be6aa" formatted="false">"قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وتحديد وتيرة عرضها وإعداد التقارير. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات."</string>
+    <string name="c_c1845296aafa" formatted="false">"قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وإعداد التقارير. يحسب Career Finder حد ظهور خمسة إعلانات في بيانات محلية على هذا الجهاز. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات."</string>
     <string name="c_b62e83b01cbf" formatted="false">"سياسة خصوصية Google"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>

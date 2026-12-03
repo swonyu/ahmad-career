@@ -1749,7 +1749,7 @@ private struct NativePrivacyScreen: View {
             }
             Section(l10n("Advertising")) {
                 Text(l10n("Search may show up to five Google ads per rolling 24 hours on this installation, after six current job results and only when another result follows. An unavailable ad leaves no space."))
-                Text(l10n("Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving, frequency limits and reporting. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."))
+                Text(l10n("Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."))
                 Text(l10n("Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google."))
                 if searchAds.privacyOptionsRequired {
                     Button(l10n("Ad privacy choices")) { searchAds.presentPrivacyOptions() }
