@@ -442,7 +442,7 @@ struct CVProfileSuggestions {
             return Set(candidates).count == 1 ? candidates.first : nil
         }()
         let namedRoleLine = header.indices.first { index in
-            index > 0 && index <= 4 && Self.isProfessionalTitle(header[index])
+            index > 0 && index <= 4 && Self.professionalHeaderHeadline(header, at: index) != nil
                 && Self.isPossibleName(header[index - 1])
         }
         let pairedSpecialtyLine: Int? = {
@@ -455,7 +455,17 @@ struct CVProfileSuggestions {
                   Self.unlabeledPhone(in: Self.contactSegments([header[2]]), saudi: false) != nil else { return nil }
             return 1
         }()
-        let roleLine = namedRoleLine ?? pairedSpecialtyLine
+        let anchoredSpecialtyLine = header.indices.first { index in
+            guard index > 0, index <= 4, index + 1 < header.count,
+                  Self.isPossibleName(header[index - 1]),
+                  Self.isAnchoredProfessionalSpecialty(header[index]),
+                  Self.headerLocation([header[index + 1]]) != nil,
+                  let email = found[.email] else { return false }
+            let adjacentContact = Array(header.dropFirst(index + 1).prefix(2))
+            return adjacentContact.contains(where: { $0.localizedCaseInsensitiveContains(email) })
+                && Self.unlabeledPhone(in: Self.contactSegments(adjacentContact), saudi: false) != nil
+        }
+        let roleLine = namedRoleLine ?? pairedSpecialtyLine ?? anchoredSpecialtyLine
         let nameFromLayout = roleLine.map { Self.headerIdentityLine(header[$0 - 1]) }
         let inferredHeaderName = headerName ?? nameFromLayout
         let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
@@ -490,7 +500,12 @@ struct CVProfileSuggestions {
             ?? Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
            city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
         let labeledLocation = Self.labeled(labeledContact, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
-        let locations = [Self.headerLocation(header), Self.headerLocation(contactHeader), Self.headerLocation(laterContact)].compactMap { $0 }
+        // The title itself can end in QA, a country code. Once the adjacent
+        // contact has confirmed that line as a profession, keep it out of
+        // location candidates while retaining the actual contact line.
+        let locationHeader = header.enumerated().compactMap { index, line in roleLine == index ? nil : line }
+        let locations = [Self.headerLocation(locationHeader), Self.headerLocation(Self.contactSegments(locationHeader)),
+                         Self.headerLocation(laterContact)].compactMap { $0 }
         let standaloneLocation = Set(locations.map { $0.city + "|" + $0.country }).count == 1 ? locations.first : nil
         if let location = labeledLocation ?? standaloneLocation {
             if found[.city] == nil { found[.city] = location.city }
@@ -508,7 +523,7 @@ struct CVProfileSuggestions {
             found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
         }
         let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
-            ?? roleLine.map { header[$0] }
+            ?? roleLine.map { Self.professionalHeaderHeadline(header, at: $0) ?? header[$0] }
         if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
         let skillLines = Self.explicitSkillItems(lines)
         if !skillLines.isEmpty { found[.skills] = skillLines.joined(separator: ", ") }
@@ -753,6 +768,89 @@ struct CVProfileSuggestions {
     }
     private static func headerIdentityLine(_ line: String) -> String {
         line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "|·•")))
+    }
+    private static let headerToolNames: Set<String> = [
+        "python", "swift", "swiftui", "sql", "typescript", "javascript", "kotlin", "java", "rust", "go", "git",
+        "aws", "figma", "xcode", "c++", "c#", ".net", "react", "node.js", "docker", "kubernetes", "ruby", "lua"
+    ]
+    private static func professionalHeaderHeadline(_ header: [String], at index: Int) -> String? {
+        let line = header[index]
+        guard let divider = line.firstIndex(where: { $0 == "|" || $0 == "—" }) else {
+            return isProfessionalTitle(line) ? line : nil
+        }
+        let role = String(line[..<divider]).trimmingCharacters(in: .whitespaces)
+        guard isProfessionalTitle(role) else { return nil }
+        var tagline = String(line[line.index(after: divider)...]).trimmingCharacters(in: .whitespaces)
+        var headline = line
+        let following = index + 1 < header.count ? header[index + 1] : nil
+        let trailingDivider = tagline.isEmpty || ["·", "•", "/", "|", "&", "—"].contains { tagline.hasSuffix($0) }
+        let leadingDivider = following.map { next in
+            ["·", "•", "/", "|", "&", "—"].contains { marker in next.hasPrefix(marker) }
+        } ?? false
+        let knownToolContinuation = following.map { headerToolNames.contains($0.lowercased()) } ?? false
+        let verifiedShortContinuation = tagline.contains("·") && (tagline.contains(",") || tagline.contains("&"))
+            && following.map(isShortHeaderContinuation) == true
+            && hasImmediateVerifiedContact(header, after: index + 1)
+        if trailingDivider || leadingDivider || (knownToolContinuation && !tagline.isEmpty) || verifiedShortContinuation {
+            guard let following, isHeadlineTagline(following) || verifiedShortContinuation else { return nil }
+            tagline += " " + following
+            headline += " " + following
+        }
+        guard isHeadlineTagline(tagline) else { return nil }
+        return headline
+    }
+    private static func isShortHeaderContinuation(_ line: String) -> Bool {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = heading(text)
+        guard (3...24).contains(text.count), (1...2).contains(text.split(whereSeparator: { $0.isWhitespace }).count),
+              text.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters)
+                  .union(.whitespaces).union(CharacterSet(charactersIn: "-")).contains($0) }),
+              !sectionHeadings.contains(normalized), !skillsHeadings.contains(normalized),
+              !toolsHeadings.contains(normalized), !candidateContactSectionHeadings.contains(normalized),
+              !contactHeadings.contains(normalized), !referenceSectionHeadings.contains(normalized),
+              headerLocation([text]) == nil else { return false }
+        return true
+    }
+    private static func hasImmediateVerifiedContact(_ header: [String], after continuationIndex: Int) -> Bool {
+        let adjacent = Array(header.dropFirst(continuationIndex + 1).prefix(2))
+        guard let location = adjacent.first, headerLocation([location]) != nil else { return false }
+        let emailPattern = #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#
+        guard let email = unique(in: header.joined(separator: "\n"), pattern: emailPattern),
+              adjacent.contains(where: { $0.localizedCaseInsensitiveContains(email) }),
+              unlabeledPhone(in: contactSegments(adjacent), saudi: false) != nil else { return false }
+        return true
+    }
+    private static func isHeadlineTagline(_ raw: String, rejectLocation: Bool = true) -> Bool {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (2...120).contains(text.count), text.split(whereSeparator: { $0.isWhitespace }).count <= 10,
+              text.unicodeScalars.contains(where: CharacterSet.letters.contains),
+              text.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters).union(.decimalDigits)
+                  .union(.whitespaces).union(CharacterSet(charactersIn: "·•/,+#.&()|–—-'")).contains($0) }),
+              !text.contains("@"), !text.contains("://"),
+              (!rejectLocation || headerLocation([text]) == nil) else { return false }
+        let lower = text.lowercased()
+        let singleProfessionalSpecialties: Set<String> = ["operations", "research", "design", "finance", "analytics",
+            "engineering", "development", "management", "strategy", "planning", "contracts", "performance",
+            "sourcing", "assurance", "education", "logistics", "procurement", "compliance", "marketing"]
+        if !text.contains(where: { $0.isWhitespace }), !headerToolNames.contains(lower),
+           !singleProfessionalSpecialties.contains(lower) { return false }
+        let forbidden = ["reference", "referee", "contact", "email", "phone", "portfolio", "curriculum", "vitae",
+                         "page", "opportunity", "open to", "available", "seeking", "hiring", "website", "location",
+                         "summary", "experience", "education", "skills", "المراجع", "التواصل", "البريد", "الهاتف"]
+        return !forbidden.contains(where: { lower.contains($0) })
+    }
+    private static func isAnchoredProfessionalSpecialty(_ line: String) -> Bool {
+        guard (12...180).contains(line.count),
+              let divider = line.firstIndex(where: { $0 == "|" || $0 == "—" }) else { return false }
+        let specialty = String(line[..<divider]).trimmingCharacters(in: .whitespaces)
+        let detail = String(line[line.index(after: divider)...]).trimmingCharacters(in: .whitespaces)
+        guard isHeadlineTagline(specialty, rejectLocation: false), isHeadlineTagline(detail) else { return false }
+        let leftPattern = #"(?i)(?:^|[\s&/,])(?:qa|quality|assurance|testing|training|evaluation)(?:$|[\s&/,])"#
+        let rightPattern = #"(?i)(?:^|[\s&/,·])(?:qa|testing|transcription|data|evaluation|training|quality|assurance|research)(?:$|[\s&/,·])"#
+        guard specialty.range(of: leftPattern, options: .regularExpression) != nil else { return false }
+        let namedTools = detail.components(separatedBy: CharacterSet(charactersIn: " ·•,|/&"))
+            .filter { headerToolNames.contains($0.lowercased()) }
+        return detail.range(of: rightPattern, options: .regularExpression) != nil || namedTools.count >= 2
     }
     private static func isPairedProfessionalSpecialty(_ line: String) -> Bool {
         let parts = line.split(separator: "|", omittingEmptySubsequences: false)

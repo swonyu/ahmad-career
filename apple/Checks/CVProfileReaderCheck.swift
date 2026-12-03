@@ -33,6 +33,26 @@ struct CVProfileReaderCheck {
         return bytes
     }
 
+    static func renderedTextPDF(_ body: String) -> Data {
+        let bytes = NSMutableData()
+        let consumer = CGDataConsumer(data: bytes)!
+        var page = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let context = CGContext(consumer: consumer, mediaBox: &page, nil)!
+        context.beginPDFPage(nil)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 16), .foregroundColor: NSColor.black
+        ]
+        for (index, line) in body.components(separatedBy: .newlines).enumerated() {
+            (line as NSString).draw(at: NSPoint(x: 40, y: 740 - index * 28), withAttributes: attributes)
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        context.endPDFPage()
+        context.closePDF()
+        return bytes as Data
+    }
+
     static func scanPDF(_ lines: [String]) -> Data {
         let image = NSImage(size: NSSize(width: 1200, height: 1600), flipped: false) { rect in
             NSColor.white.setFill(); rect.fill()
@@ -200,6 +220,147 @@ struct CVProfileReaderCheck {
                     "business disciplines on the second side are copied exactly from the PDF")
             } else { preconditionFailure("fictional commerce PDF must be reviewable") }
         }
+        let toolHeadline = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer | Python · Swift
+            Jeddah, Saudi Arabia · On-site, hybrid or remote
+            intake@example.test | +966 501234567
+            PROFESSIONAL SUMMARY
+            Fictional application work.
+            """, fingerprint: "fictional-inline-tool-headline")
+        check(toolHeadline.values[.firstName] == "MIRA" && toolHeadline.values[.lastName] == "QUILL"
+            && toolHeadline.values[.headline] == "AI Application Developer | Python · Swift",
+            "an explicit role and tools tagline remain the complete source headline")
+        check(toolHeadline.values[.city] == "Jeddah" && toolHeadline.values[.country] == "SA"
+            && toolHeadline.values[.email] == "intake@example.test" && toolHeadline.values[.phone] == "+966 501234567",
+            "the adjacent location and contact are parsed independently of a tools headline")
+        let unicodeToolPDF = renderedTextPDF("MIRA QUILL\nAI Application Developer | Python · Swift\nJeddah, Saudi Arabia\nintake@example.test | +966 501234567")
+        check(PDFDocument(data: unicodeToolPDF)?.page(at: 0)?.string?.contains("Python · Swift") == true,
+              "the fictional Unicode tool line survives the native PDF text layer")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(unicodeToolPDF, fingerprint: "fictional-unicode-tool-pdf").outcome {
+            check(value.values[.firstName] == "MIRA" && value.values[.lastName] == "QUILL"
+                && value.values[.headline] == "AI Application Developer | Python · Swift",
+                "the production PDFKit reader keeps a complete role and Unicode tools tagline")
+        } else { preconditionFailure("fictional Unicode tools PDF must be reviewable") }
+        let wrappedToolHeadline = CVProfileSuggestions(text: """
+            Mira Quill — Curriculum Vitae Page 1 of 2
+            Mira Quill
+            AI Application Developer — Python ·
+            Swift
+            Jeddah, Saudi Arabia
+            intake@example.test | +966 501234567
+            """, fingerprint: "fictional-wrapped-tool-headline")
+        check(wrappedToolHeadline.values[.firstName] == "Mira" && wrappedToolHeadline.values[.lastName] == "Quill"
+            && wrappedToolHeadline.values[.headline] == "AI Application Developer — Python · Swift",
+            "a page label is ignored while a wrapped role and tool line are preserved")
+        let wrappedAfterDivider = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer |
+            Python · Swift
+            Jeddah, Saudi Arabia
+            intake@example.test | +966 501234567
+            """, fingerprint: "fictional-wrapped-after-divider")
+        check(wrappedAfterDivider.values[.headline] == "AI Application Developer | Python · Swift",
+              "a tools tagline wrapped after the role divider is retained")
+        let wrappedNamedTool = CVProfileSuggestions(text: "MIRA QUILL\nAI Application Developer | Python\nSwift\nJeddah, Saudi Arabia\nintake@example.test | +966 501234567",
+                                                     fingerprint: "fictional-wrapped-named-tool")
+        check(wrappedNamedTool.values[.headline] == "AI Application Developer | Python Swift",
+              "one unmistakable named tool on the next line completes the headline")
+        let wrappedBackend = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer | Python · Native, Web &
+            Backend
+            Jeddah, Saudi Arabia
+            intake@example.test | +966 501234567
+            """, fingerprint: "fictional-wrapped-backend")
+        check(wrappedBackend.values[.headline] == "AI Application Developer | Python · Native, Web & Backend"
+            && wrappedBackend.values[.city] == "Jeddah" && wrappedBackend.values[.country] == "SA",
+            "a short tools continuation after an ampersand is retained before verified contact")
+        let wrappedPlatformsPDF = renderedTextPDF("MIRA QUILL\nAI Application Developer | Python · Native & Web\nPlatforms\nJeddah, Saudi Arabia | intake@example.test | +966 501234567")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(wrappedPlatformsPDF, fingerprint: "fictional-wrapped-platforms").outcome {
+            check(value.values[.headline] == "AI Application Developer | Python · Native & Web Platforms"
+                && value.values[.city] == "Jeddah" && value.values[.email] == "intake@example.test",
+                "a short tools continuation without terminal punctuation survives PDFKit before verified contact")
+        } else { preconditionFailure("fictional wrapped platforms PDF must be reviewable") }
+        for falseContinuation in ["Skills", "Languages", "Projects", "Contact Details"] {
+            let value = CVProfileSuggestions(text: "MIRA QUILL\nAI Application Developer | Python · Native & Web\n\(falseContinuation)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                                             fingerprint: "fictional-standalone-section-after-headline")
+            check(value.values[.headline] == "AI Application Developer | Python · Native & Web",
+                  "a standalone section or contact heading is not a tools continuation")
+        }
+        let unverifiedContinuation = CVProfileSuggestions(text: "MIRA QUILL\nAI Application Developer | Python · Native & Web\nPlatforms\nJeddah, Saudi Arabia",
+                                                         fingerprint: "fictional-unverified-continuation")
+        check(unverifiedContinuation.values[.headline] == "AI Application Developer | Python · Native & Web",
+              "a free-standing short word without verified contact does not extend a headline")
+        let wrappedPDF = textPDF("MIRA QUILL\nAI Application Developer | Python /\nSwift\nJeddah, Saudi Arabia\nintake@example.test | +966 501234567")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(wrappedPDF, fingerprint: "fictional-wrapped-pdf").outcome {
+            check(value.values[.headline] == "AI Application Developer | Python / Swift",
+                  "a physical PDFKit line wrap retains the explicit role and tools")
+        } else { preconditionFailure("fictional wrapped tools PDF must be reviewable") }
+        let arabicToolHeadline = CVProfileSuggestions(text: """
+            ليلى مثال
+            مطورة تطبيقات | Python · Swift
+            Riyadh, Saudi Arabia | intake@example.test | +966 501234567
+            """, fingerprint: "fictional-arabic-tool-headline")
+        check(arabicToolHeadline.values[.firstName] == "ليلى" && arabicToolHeadline.values[.lastName] == "مثال"
+            && arabicToolHeadline.values[.headline] == "مطورة تطبيقات | Python · Swift",
+            "an Arabic explicit role with Latin tools is retained without a translated guess")
+        for specialty in ["Studio QA | Web, Mobile & API Testing",
+                          "Arabic AI Training & Model Evaluation | Transcription · Data",
+                          "AI Training & Model Evaluation | Ruby · Lua · C++"] {
+            let value = CVProfileSuggestions(text: "MIRA QUILL\n\(specialty)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                                             fingerprint: "fictional-anchored-qa-training")
+            check(value.values[.firstName] == "MIRA" && value.values[.lastName] == "QUILL"
+                && value.values[.headline] == specialty,
+                "a verified name, professional specialty and adjacent contact anchor the complete headline")
+            check(value.values[.city] == "Jeddah" && value.values[.country] == "SA"
+                && value.values[.email] == "intake@example.test" && value.values[.phone] == "+966 501234567",
+                "the professional QA line does not create a false country before the actual contact location")
+        }
+        let qaPDF = renderedTextPDF("MIRA QUILL\nStudio QA | Web, Mobile & API Testing\nJeddah, Saudi Arabia | intake@example.test | +966 501234567")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(qaPDF, fingerprint: "fictional-qa-pdf").outcome {
+            check(value.values[.headline] == "Studio QA | Web, Mobile & API Testing"
+                && value.values[.city] == "Jeddah" && value.values[.country] == "SA",
+                "the actual PDFKit path distinguishes QA specialty from country")
+        } else { preconditionFailure("fictional QA PDF must be reviewable") }
+        let titlecaseSpecialty = CVProfileSuggestions(text: """
+            Mira Quill — Curriculum Vitae Page 1 of 2
+            Mira Quill
+            Studio QA | Web, Mobile & API Testing
+            Jeddah, Saudi Arabia
+            mira.quill@example.test | +966 501234567
+            """, fingerprint: "fictional-titlecase-qa")
+        check(titlecaseSpecialty.values[.firstName] == "Mira" && titlecaseSpecialty.values[.lastName] == "Quill"
+            && titlecaseSpecialty.values[.headline] == "Studio QA | Web, Mobile & API Testing"
+            && titlecaseSpecialty.values[.city] == "Jeddah" && titlecaseSpecialty.values[.country] == "SA",
+            "a repeated printed name and two-line contact block also anchor a QA specialty")
+        let genuineQALocation = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer | Python
+            Doha QA | intake@example.test | +966 501234567
+            """, fingerprint: "fictional-genuine-qa-location")
+        check(genuineQALocation.values[.city] == "Doha" && genuineQALocation.values[.country] == "QA",
+              "a genuine Doha QA contact location remains available")
+        for unanchored in ["MIRA QUILL\nStudio QA | Web, Mobile & API Testing\nJeddah, Saudi Arabia | intake@example.test",
+                           "MIRA QUILL\nStudio QA | Contact Details\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                           "MIRA QUILL\nAI Training & Model Evaluation | Find Your Next Opportunity\nJeddah, Saudi Arabia | intake@example.test | +966 501234567"] {
+            let value = CVProfileSuggestions(text: unanchored, fingerprint: "fictional-unanchored-specialty")
+            check(value.values[.headline] == nil, "an unverified or marketing specialty cannot become a headline")
+        }
+        for falseTagline in ["References | Contact Details", "Open to Work | Find Your Next Opportunity",
+                             "AI Application Developer | Contact Details", "AI Application Developer — Open to Work",
+                             "AI Application Developer | Jeddah"] {
+            let value = CVProfileSuggestions(text: "MIRA QUILL\n\(falseTagline)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                                             fingerprint: "fictional-non-tool-header")
+            check(value.values[.headline] == nil, "reference, contact and marketing text is not a tools headline")
+        }
+        let contactFollowingTitle = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer | Python
+            Jeddah, Saudi Arabia | intake@example.test | +966 501234567
+            """, fingerprint: "fictional-title-contact-boundary")
+        check(contactFollowingTitle.values[.headline] == "AI Application Developer | Python",
+              "a contact and location line must not extend the headline")
         for nonRole in ["References | Contact Details", "Open to Work | Find Your Next Opportunity",
                         "Project Portfolio | Case Studies"] {
             let value = CVProfileSuggestions(text: "LINA MASRI\n\(nonRole)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
