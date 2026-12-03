@@ -2145,6 +2145,13 @@ private final class LifecycleSuite {
                 && store.restoredRecordDraft(for: current) == nil
                 && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25",
                 "A changed record keeps the newer follow-up and holds the refused date for review")
+            var beside = draft
+            beside.note = "Note typed beside the refused follow-up"
+            try check(store.keepRecordDraft(beside, context: current)
+                && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25"
+                && store.followUpDay(for: localJob) == "2026-12-01"
+                && store.activeFollowUpDays == ["2026-12-01"],
+                "A later checkpoint keeps the refused follow-up available in the editor")
             let kept = store.recoverableRecordDraft(for: localJob)!
             try check(store.useRecoveredRecordDraft(kept)
                 && store.restoredRecordDraft(for: store.recordEditContext(for: localJob)!)?.followUpOn == "2026-12-25"
