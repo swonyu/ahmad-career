@@ -1037,6 +1037,10 @@ final class CareerFinderUITests: XCTestCase {
             missingCV.tap()
             let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
             XCTAssertTrue(files.waitForExistence(timeout: 20), "One Home tap opens the existing system PDF picker")
+            let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+                NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+            XCTAssertTrue(recents.waitForExistence(timeout: 10))
+            recents.tap()
             let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"]))
             XCTAssertTrue(cancel.element.waitForExistence(timeout: 10))
             XCTAssertEqual(cancel.count, 1)
