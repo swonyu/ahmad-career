@@ -305,14 +305,18 @@ struct CVProfileSuggestions {
         self.fingerprint = fingerprint
         let allLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        sections = Self.sections(from: allLines)
-        let lines = Array(allLines.prefix { !["references", "professional references", "referees", "المراجع"].contains(Self.heading($0)) })
+        let parsedSections = Self.sections(from: allLines)
+        sections = parsedSections
+        let lines = Array(allLines.prefix { line in
+            let prefix = line.prefix { $0 != ":" && $0 != "：" }
+            return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
+        })
         let sectionTitles: Set<String> = ["summary", "professional summary", "experience", "work experience",
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
         let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
         let headerText = header.joined(separator: "\n")
         let contactHeader = Self.contactSegments(header)
-        let laterContact = Self.explicitContactSegments(in: lines)
+        let laterContact = Self.explicitContactSegments(in: parsedSections)
         let labeledContact = contactHeader + laterContact
         var found: [Field: String] = [:]
         if let email = Self.unique(in: headerText + "\n" + laterContact.joined(separator: "\n"),
@@ -322,6 +326,8 @@ struct CVProfileSuggestions {
         let fullNameLabels = ["Full name", "Name", "الاسم الكامل", "الاسم"]
         let explicitNames = Self.labeledValues(labeledContact, labels: fullNameLabels)
         let labeledName = Set(explicitNames).count == 1 ? explicitNames.first : nil
+        let firstNameValues = Self.labeledValues(labeledContact, labels: ["First name", "Given name", "الاسم الأول"])
+        let lastNameValues = Self.labeledValues(labeledContact, labels: ["Last name", "Family name", "Surname", "اسم العائلة"])
         let headerName: String? = {
             guard labeledName == nil, let email = found[.email],
                   let localPart = email.split(separator: "@").first else { return nil }
@@ -346,8 +352,18 @@ struct CVProfileSuggestions {
         }
         let nameFromLayout = roleLine.map { header[$0 - 1] }
         let inferredHeaderName = headerName ?? nameFromLayout
+        let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
+        let firstNameConflict = Set(firstNameValues.map { $0.lowercased() }).count > 1
+            || (fullNameParts.first.map { first in firstNameValues.contains { $0.lowercased() != first.lowercased() } } ?? false)
+        let lastNameConflict = Set(lastNameValues.map { $0.lowercased() }).count > 1
+            || (fullNameParts.count > 1 && lastNameValues.contains { value in
+                let normalized = value.lowercased()
+                return normalized != fullNameParts.last!.lowercased()
+                    && normalized != fullNameParts.dropFirst().joined(separator: " ").lowercased()
+            })
         let nameConflict = Set(explicitNames).count > 1
-            || (labeledName != nil && inferredHeaderName != nil && labeledName != inferredHeaderName)
+            || (labeledName != nil && inferredHeaderName != nil && labeledName?.lowercased() != inferredHeaderName?.lowercased())
+            || firstNameConflict || lastNameConflict
         if !nameConflict, let name = labeledName ?? inferredHeaderName,
            name.count <= 100, name.rangeOfCharacter(from: .decimalDigits) == nil,
            !name.contains("@"), !name.contains("/"), !name.contains("\\") {
@@ -357,11 +373,11 @@ struct CVProfileSuggestions {
                 if parts.count > 1 { found[.lastName] = labeledName == nil ? parts.last! : parts.dropFirst().joined(separator: " ") }
             }
         }
-        for (field, labels): (Field, [String]) in [
-            (.firstName, ["First name", "Given name", "الاسم الأول"]),
-            (.lastName, ["Last name", "Family name", "Surname", "اسم العائلة"])
+        for (field, candidates): (Field, [String]) in [
+            (.firstName, firstNameValues),
+            (.lastName, lastNameValues)
         ] where !nameConflict {
-            if let value = Self.labeled(labeledContact, labels: labels), value.count <= 100,
+            if let value = candidates.first, value.count <= 100,
                value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
         }
         if let city = Self.labeled(labeledContact, labels: ["City", "المدينة"])
@@ -486,15 +502,20 @@ struct CVProfileSuggestions {
 
     private static let candidateContactSectionHeadings: Set<String> = [
         "contact information", "contact details", "personal contact information", "personal information", "personal details",
-        "معلومات التواصل", "بيانات التواصل", "معلومات الاتصال", "بيانات الاتصال", "المعلومات الشخصية", "البيانات الشخصية"
+        "contact", "contact me", "معلومات التواصل", "بيانات التواصل", "معلومات الاتصال", "بيانات الاتصال",
+        "المعلومات الشخصية", "البيانات الشخصية", "التواصل", "للتواصل"
     ]
+    private static let standaloneContactSectionHeadings: Set<String> = ["contact", "contact me", "التواصل", "للتواصل"]
+    private static let referenceSectionHeadings: Set<String> = ["references", "professional references", "referees", "المراجع"]
 
     private static func sectionTitle(in line: String, index: Int) -> (title: String, firstLine: String?)? {
         let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" })
         let prefix = colon.map { String(line[..<$0]) } ?? line
         let normalized = heading(prefix)
         let inline = colon.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespacesAndNewlines) }
-        if sectionHeadings.contains(normalized) || candidateContactSectionHeadings.contains(normalized) {
+        if sectionHeadings.contains(normalized)
+            || (candidateContactSectionHeadings.contains(normalized)
+                && (!standaloneContactSectionHeadings.contains(normalized) || inline?.isEmpty != false)) {
             let sourceTitle = colon.map { String(line[...$0]) } ?? line
             return (sourceTitle, inline?.isEmpty == false ? inline : nil)
         }
@@ -538,8 +559,9 @@ struct CVProfileSuggestions {
         lines.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "|·•")) }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
-    private static func explicitContactSegments(in lines: [String]) -> [String] {
-        let contactSections = sections(from: lines).filter { candidateContactSectionHeadings.contains(heading($0.title)) }
+    private static func explicitContactSegments(in sections: [CVProfileSection]) -> [String] {
+        let contactSections = sections.prefix { !referenceSectionHeadings.contains(heading($0.title)) }
+            .filter { candidateContactSectionHeadings.contains(heading($0.title)) }
         guard contactSections.count == 1 else { return [] }
         return contactSegments(contactSections[0].text.components(separatedBy: .newlines))
     }

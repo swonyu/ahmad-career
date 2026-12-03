@@ -310,7 +310,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         modalNavigationTitle = "CV sections"
         let sectionFields = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.cvSection."))
-        let candidate = sectionFields.matching(NSPredicate(format: "label == %@", "Contact Information")).element
+        let candidate = sectionFields.matching(NSPredicate(format: "label == %@", "Contact me")).element
         let references = sectionFields.matching(NSPredicate(format: "label == %@", "References")).element
         try reveal(candidate, app: app)
         let candidateText = try XCTUnwrap(candidate.value as? String)
