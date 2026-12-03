@@ -237,12 +237,20 @@ struct NativeDiscoveryScreen: View {
                     .accessibilityIdentifier("discovery.currentSearchApply")
                     if discovery.showNewOnly && discovery.visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("Show all results")) { discovery.showNewOnly = false }
-                            .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
+                        Button { discovery.showNewOnly = false } label: {
+                            Text(l10n("Show all results"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.showAll")
                     }
                     if !discovery.alertMatchIDs.isEmpty {
-                        Button(l10n("Show all results")) { discovery.clearAlertFocus() }
-                            .frame(minHeight: 44).accessibilityIdentifier("discovery.alert.showAll")
+                        Button { discovery.clearAlertFocus() } label: {
+                            Text(l10n("Show all results"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alert.showAll")
                     }
                     ForEach(discovery.visibleJobs) { job in
                         NavigationLink { NativeDiscoveryJobDetail(job: job) } label: {
@@ -310,8 +318,9 @@ struct NativeDiscoveryScreen: View {
                         Button {
                             Task { await searchAlerts.startWatching(discovery) }
                         } label: {
-                            Label(l10n("Notify me about new matches"), systemImage: "bell.badge")
-                                .frame(minHeight: 44)
+                            Text(l10n("Notify me about new matches"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .disabled(searchAlerts.busy)
                         .accessibilityIdentifier("discovery.alerts.enable")
