@@ -374,10 +374,7 @@ final class NativeApplicationsStore: ObservableObject {
     }
     @discardableResult
     func saveRecord(_ draft: PhoneRecordDraft, context: PhoneRecordEditContext, confirmNotApplied: Bool = false, now: Date = Date()) -> Bool {
-        guard !busy else {
-            message = "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."; return false
-        }
-        guard context.connection == sessionGeneration else {
+        if busy || context.connection != sessionGeneration {
             // Commit stays on the current session. An unfinished note for this phone is checkpointed first.
             if context.scope == state.recordScope || context.scope.isLocal {
                 if keepRecordDraft(draft, context: context) {

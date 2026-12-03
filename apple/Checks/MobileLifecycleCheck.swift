@@ -690,6 +690,31 @@ private final class LifecycleSuite {
                       "Relaunch after a valid re-pair restores the custom connection and the private draft")
             scenarios += 1
         }
+        // A save while pairing is in flight must checkpoint the note, not merely say that it did.
+        do {
+            let service = TestService()
+            let gate = DelayedResponse()
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" { return try await gate.wait() }
+                return self.workspace(3)
+            }
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing busy-save context") }
+            let connecting = Task { _ = await store.connect(address: "https://first.example", code: "BUSY") }
+            try await waitUntil { gate.started }
+            var note = PhoneRecordDraft(); note.note = "Note kept while pairing is busy"
+            try check(store.busy && !store.saveRecord(note, context: context)
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "Saving during a pairing request checkpoints the private note and does not upload it")
+            gate.fail(CancellationError())
+            _ = await connecting.value
+            try check(!store.connected && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving.",
+                      "Cancelling the busy pairing leaves the checkpointed note and its notice")
+            scenarios += 1
+        }
     }
 
     func run() async throws {
