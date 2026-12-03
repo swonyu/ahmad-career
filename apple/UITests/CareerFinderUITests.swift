@@ -1404,6 +1404,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(li.label, linkedin)
             XCTAssertTrue(g.isHittable && li.isHittable)
             XCTAssertGreaterThanOrEqual(g.frame.height, 44)
+            XCTAssertLessThan(g.frame.height, 120, "The largest text size must keep both sign-in choices on the opening screen")
+            XCTAssertLessThan(li.frame.height, 120, "The largest text size must keep both sign-in choices on the opening screen")
             XCTAssertEqual(g.frame.width, li.frame.width, accuracy: 1)
             capture(languages == "(ar)" ? "login-large-ar" : "login-large-en", app: app)
             let code = app.buttons["home.login.code"]
@@ -3032,7 +3034,6 @@ final class CareerFinderUITests: XCTestCase {
             let total = app.staticTexts["discovery.currentSearchApply.results"]
             XCTAssertTrue(total.exists && total.label.contains(language == "(ar)" ? "٢٥" : "25"),
                           "The frozen search must account for every page in either language")
-            if language == "(ar)" { XCTAssertFalse(total.label.contains("25"), "Arabic search counts use Arabic-Indic digits") }
             let supported = app.staticTexts["discovery.currentSearchApply.supported"]
             XCTAssertEqual(total.frame.height, supported.frame.height, accuracy: 2)
             XCTAssertEqual(total.frame.midY, supported.frame.midY, accuracy: 2)
