@@ -271,6 +271,7 @@ struct CVProfileSuggestions {
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
         let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
         let headerText = header.joined(separator: "\n")
+        let contactHeader = Self.contactSegments(header)
         var found: [Field: String] = [:]
         if let email = Self.unique(in: headerText, pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#), email.count <= 254 {
             found[.email] = email.lowercased()
@@ -315,28 +316,26 @@ struct CVProfileSuggestions {
             if let value = Self.labeled(header, labels: labels), value.count <= 100,
                value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
         }
-        let rawPhone = Self.labeled(header, labels: ["Phone", "Mobile", "Telephone", "الجوال", "الهاتف", "رقم الهاتف"])
-            ?? Self.unique(in: headerText, pattern: #"(?<![0-9])\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹](?![0-9])"#)
-        if let rawPhone {
-            let normalized = String(rawPhone.unicodeScalars.map { scalar -> Character in
-                let value = scalar.value
-                if (0x0660...0x0669).contains(value) { return Character(String(value - 0x0660)) }
-                if (0x06F0...0x06F9).contains(value) { return Character(String(value - 0x06F0)) }
-                return Character(String(scalar))
-            })
-            let digits = normalized.filter(\.isNumber)
-            if (7...15).contains(digits.count), normalized.range(of: #"^\+?[0-9 ()-]+$"#, options: .regularExpression) != nil {
-                found[.phone] = normalized
-            }
-        }
-        if let city = Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
+        if let city = Self.labeled(contactHeader, labels: ["City", "المدينة"])
+            ?? Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
            city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
-        if let location = Self.headerLocation(header) {
+        let labeledLocation = Self.labeled(contactHeader, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
+        let standaloneLocation = Self.headerLocation(header) ?? Self.headerLocation(contactHeader)
+        if let location = labeledLocation ?? standaloneLocation {
             if found[.city] == nil { found[.city] = location.city }
             found[.country] = location.country
         }
-        if let country = Self.labeled(header, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"]),
-           let code = Self.countryCodes[country.lowercased()] { found[.country] = code }
+        let labeledCountry = Self.labeled(contactHeader, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+            .flatMap { Self.countryCodes[$0.lowercased()] }
+        if let labeledCountry { found[.country] = labeledCountry }
+        let phoneLabels = ["Phone", "Mobile", "Telephone", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
+        let labeledPhones = Set(contactHeader.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
+        if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
+        else if labeledPhones.isEmpty {
+            let countryEvidence = [labeledLocation?.country, standaloneLocation?.country, labeledCountry].compactMap { $0 }
+            let saudi = found[.country] == "SA" && countryEvidence.allSatisfy { $0 == "SA" }
+            found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
+        }
         let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
             ?? roleLine.map { header[$0] }
         if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
@@ -400,6 +399,31 @@ struct CVProfileSuggestions {
 
     private static func heading(_ line: String) -> String {
         line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ":："))).lowercased()
+    }
+    private static func contactSegments(_ lines: [String]) -> [String] {
+        lines.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "|·•")) }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+    private static func normalizedPhone(_ raw: String) -> String? {
+        let normalized = String(raw.unicodeScalars.map { scalar -> Character in
+            let value = scalar.value
+            if (0x0660...0x0669).contains(value) { return Character(String(value - 0x0660)) }
+            if (0x06F0...0x06F9).contains(value) { return Character(String(value - 0x06F0)) }
+            return Character(String(scalar))
+        })
+        let digits = normalized.filter(\.isNumber)
+        guard (7...15).contains(digits.count),
+              normalized.range(of: #"^\+?[0-9 ()-]+$"#, options: .regularExpression) != nil else { return nil }
+        return normalized
+    }
+    private static func unlabeledPhone(in segments: [String], saudi: Bool) -> String? {
+        let plausible = segments.compactMap(normalizedPhone).filter {
+            let international = $0.hasPrefix("+") && (8...15).contains($0.filter(\.isNumber).count)
+            let domestic = saudi && $0.range(of: #"^(?:05[0-9]{8}|05[0-9][ -][0-9]{3}[ -][0-9]{4}|05[ -][0-9]{4}[ -][0-9]{4})$"#,
+                                               options: .regularExpression) != nil
+            return international || domestic
+        }
+        return Set(plausible.map { $0.filter(\.isNumber) }).count == 1 ? plausible.first : nil
     }
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
