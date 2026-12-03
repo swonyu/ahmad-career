@@ -79,6 +79,8 @@ try{
   const signed=await call(`/auth/google/callback?state=${authorization.searchParams.get('state')}&code=runtime-google-code`,{status:303,headers:{Cookie:oauthCookie}});
   assert.equal(signed.response.headers.get('location'),'/phone?oauth_provider=google&oauth_result=signed_in');
   const session=cookie(signed.response,BROWSER_SESSION_COOKIE); assert(session); assert.match(signed.response.headers.getSetCookie().find(value=>value.startsWith(BROWSER_SESSION_COOKIE+'=')),/Secure; HttpOnly; SameSite=Lax/);
+  const nativeReturn=await call('/auth/linkedin/start?return_to=%2Fconnect&native_connect=1',{status:303,headers:{Cookie:session}});
+  assert.equal(nativeReturn.response.headers.get('location'),'/connect');assert.equal(nativeReturn.response.headers.get('set-cookie'),null);
   const sites={'oai-authenticated-user-id':'runtime-sites-owner','oai-authenticated-user-email':'sites@example.com'};
   const status=await call('/api/auth/status',{headers:{Cookie:session,...sites}}),owner=status.data.account.id; assert.equal(status.data.account.method,'google'); assert.notEqual(owner,sites['oai-authenticated-user-id']);
   const probe=await call('/ssr-test-only',{headers:{Cookie:session,...sites,'x-career-user-id':'forged','x-career-forged':'unsafe'}});

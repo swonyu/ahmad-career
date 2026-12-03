@@ -63,7 +63,7 @@ enum PhoneLoginProvider: String, CaseIterable {
 
     var loginURL: URL {
         let origin = MobileApplicationPolicy.hostedServiceOrigin
-        return URL(string: origin + "/auth/" + rawValue + "/start?return_to=%2Fconnect")!
+        return URL(string: origin + "/auth/" + rawValue + "/start?return_to=%2Fconnect&native_connect=1")!
     }
 }
 
