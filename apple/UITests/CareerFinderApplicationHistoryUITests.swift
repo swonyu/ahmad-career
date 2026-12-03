@@ -287,9 +287,10 @@ class ApplicationHistoryUITestCase: XCTestCase {
         try wait("The actual profile editor has one identified navigation bar", app: app) {
             navigationBars(modalTitle, app: app).count == 1
         }
-        let button = app.buttons.matching(NSPredicate(format: "label == %@", "CV-B.pdf")).element
-        try reveal(button, app: app)
-        try require(whole(button, app: app), "The actual current profile holds CV-B while older activity uses CV-A", app: app)
+        let filename = app.staticTexts.matching(identifier: "application.resume.currentFilename").element
+        try reveal(filename, app: app)
+        try require(whole(filename, app: app) && normalized(filename.label) == "CV-B.pdf",
+                    "The actual current profile holds CV-B while older activity uses CV-A", app: app)
         record("current-profile-b", app: app)
         try nav(localized("Cancel", "إلغاء"), app: app)
         try wait("The unchanged profile editor closes without saving", app: app) {
