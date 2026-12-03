@@ -5,12 +5,16 @@ import Darwin
 private final class TestTokens: ApplicationTokenStore {
     var values: [String: String] = [:]
     var failLoad = false
+    var failRemove = false
     func load(account: String) throws -> String? {
         if failLoad { throw MobileApplicationError(message: "Keychain temporarily locked") }
         return values[account]
     }
     func save(_ token: String, account: String) throws { values[account] = token }
-    func remove(account: String) throws { values.removeValue(forKey: account) }
+    func remove(account: String) throws {
+        if failRemove { throw MobileApplicationError(message: "Keychain temporarily locked") }
+        values.removeValue(forKey: account)
+    }
 }
 
 @MainActor
@@ -950,6 +954,21 @@ private final class LifecycleSuite {
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             await reopened.pollApprovedApplications()
             try check(!reopened.connected && !service.calls.contains(where: { $0.route == "advance" }), "Relaunch after clearing cannot revive an approved queue")
+            scenarios += 1
+        }
+        // A locked keychain must not forget which account still holds the token.
+        do {
+            var state = try initial(); state.profile.firstName = "Cleared person"
+            let service = TestService()
+            let tokens = TestTokens(); tokens.failRemove = true
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
+                      && store.message == "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: Keychain temporarily locked"
+                      && tokens.values["fixture-account"] == "synthetic-token",
+                      "A failed token removal reports that another attempt is required and leaves the token")
+            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!saved.connectionEnabled && saved.credentialAccount == "fixture-account" && saved.profile.firstName.isEmpty,
+                      "The account locator stays when the token could not be removed")
             scenarios += 1
         }
         // Unfinished private notes recover with their exact base revision; an explicit discard is durable.
