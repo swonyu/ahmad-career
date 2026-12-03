@@ -476,6 +476,23 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
     }
 
+    func testOpeningTheAlertDuringAProviderPauseKeepsTheDraftQuery() async throws {
+        let fixture = try await startedWatch()
+        let watch = try XCTUnwrap(fixture.alerts.watch)
+        let service = CooldownDiscovery()
+        let paused = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paused-discovery.json"), service: service)
+        paused.attach(to: PhoneRecordScope())
+        paused.query.keywords = "Draft"
+        await paused.search()
+        XCTAssertEqual(service.searches, 1)
+        XCTAssertGreaterThan(paused.retryAfter ?? .distantPast, Date())
+        await fixture.alerts.openWatchedSearch(in: paused,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(paused.query.keywords, "Draft")
+        XCTAssertEqual(service.searches, 1)
+        XCTAssertNotEqual(paused.query, watch.query)
+    }
+
     func testColdSearchTapWaitsForTheRestoredWatchThenShowsTheRememberedRole() async throws {
         let fixture = try await startedWatch()
         let role = try XCTUnwrap(fixture.discovery.jobs.first)
@@ -635,6 +652,15 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class CooldownDiscovery: CareerDiscoveryServing {
+        var searches = 0
+        func catalog() async throws -> DiscoveryCatalog { throw DiscoveryFailure(message: "unused") }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            searches += 1
+            throw DiscoveryFailure(message: "The selected boards asked for a short pause.", retryAfter: Date().addingTimeInterval(60))
+        }
+    }
 
     @MainActor private final class Gate {
         let entered = XCTestExpectation(description: "Notification callback suspended")

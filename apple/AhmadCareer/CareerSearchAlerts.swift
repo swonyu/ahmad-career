@@ -508,6 +508,9 @@ final class CareerSearchAlerts: ObservableObject {
         }
         guard ticket == generation, watch?.id == saved.id,
               discovery.currentScope == saved.scope, activeScopeMatches(saved) else { return }
+        // A provider pause already blocks Search. Opening the alert must not
+        // replace the draft query with a search that cannot run.
+        if let deadline = discovery.retryAfter, deadline > Date() { return }
         let matches = saved.latestMatchIDs
         discovery.query = saved.query
         await discovery.search()
