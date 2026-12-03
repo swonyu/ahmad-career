@@ -410,9 +410,13 @@ struct NativeApplicationsScreen: View {
         }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 20))
     }
     @ViewBuilder private var metrics: some View {
-        metric("\(model.jobs.count)", "Opportunities", icon: "square.stack")
-        metric("\(confirmed)", "Confirmed", icon: "checkmark.seal")
-        metric("\(uncertain)", "To verify", icon: "clock.badge.questionmark")
+        metric(auditCount(model.jobs.count), "Opportunities", icon: "square.stack")
+        metric(auditCount(confirmed), "Confirmed", icon: "checkmark.seal")
+        metric(auditCount(uncertain), "To verify", icon: "clock.badge.questionmark")
+    }
+    /// Same locale digits as the receipt's profile version. Arabic keeps Arabic-Indic numerals.
+    private func auditCount(_ value: Int) -> String {
+        value.formatted(.number.locale(l10n.locale))
     }
     private func metric(_ value: String, _ label: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -509,9 +513,10 @@ struct NativeApplicationsScreen: View {
     }
     private var activityList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(alignment: .top) {
                 Text(l10n("Application receipts")).font(.headline)
-                Spacer()
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if model.canExportApplicationReceipts {
                     Button { Task {
                         let result = await model.exportReceipts()
@@ -528,7 +533,7 @@ struct NativeApplicationsScreen: View {
                 empty(icon: "checkmark.seal", title: "No receipts yet",
                       detail: "A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission.")
             }
-            ForEach(model.displayAttempts.reversed().compactMap { NativeApplicationRow($0) }) { row in
+            ForEach(MobileApplicationPolicy.receiptDisplayOrder(model.displayAttempts).compactMap { NativeApplicationRow($0) }) { row in
                 NativeApplicationReceipt(attempt: row.value, onStop: model.showingSavedApplicationHistory ? nil : { planID, attemptID in
                     Task { await model.stopAndCheckReceipt(planID: planID, attemptID: attemptID) }
                 })
@@ -2156,7 +2161,12 @@ private struct NativeApplicationReceipt: View {
             DisclosureGroup(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details")) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id = attempt["applicationId"]?.string, verified {
-                        LabeledContent(l10n("Provider application ID"), value: id).textSelection(.enabled)
+                        LabeledContent {
+                            Text(id).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } label: {
+                            Text(l10n("Provider application ID"))
+                        }
                     }
                     if let at = attempt["confirmedAt"]?.string ?? attempt["dispatchedAt"]?.string {
                         LabeledContent(l10n("Recorded at"), value: ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at).textSelection(.enabled)
@@ -2166,7 +2176,8 @@ private struct NativeApplicationReceipt: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(l10n(key == "resumeSHA256" ? "CV fingerprint" : key == "payloadSHA256" ? "Application fingerprint" :
                                         key == "attemptId" ? "Attempt ID" : "Employer requirements version")).foregroundStyle(.secondary)
-                                Text(value).font(.caption.monospaced()).textSelection(.enabled)
+                                Text(value).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
