@@ -196,31 +196,34 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.summary")
                     }
                     if discovery.hasSearchComparison {
+                        let compactZero = discovery.showsCompactZeroNewComparison
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(l10n("New since my last search")).font(.headline)
+                            if !compactZero { Text(l10n("New since my last search")).font(.headline) }
                             Text(l10n.format(discovery.newJobCount == 1 ? "{0} role new to this search" : "{0} roles new to this search", [String(discovery.newJobCount)]))
                                 .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("discovery.newCount")
-                            Text(l10n("First seen in this search, based on history saved on this phone."))
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Button { discovery.showNewOnly.toggle() } label: {
-                                HStack {
-                                    Text(l10n("New only"))
-                                    Spacer(minLength: 8)
-                                    Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(NativeDesign.accent)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(l10n("New only"))
-                            .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
-                            .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
-                            .accessibilityIdentifier("discovery.newOnly")
-                            if discovery.searchNewResult?.coverageLimited == true {
-                                Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
+                            if !compactZero {
+                                Text(l10n("First seen in this search, based on history saved on this phone."))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Button { discovery.showNewOnly.toggle() } label: {
+                                    HStack {
+                                        Text(l10n("New only"))
+                                        Spacer(minLength: 8)
+                                        Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(NativeDesign.accent)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(l10n("New only"))
+                                .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
+                                .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
+                                .accessibilityIdentifier("discovery.newOnly")
+                                if discovery.searchNewResult?.coverageLimited == true {
+                                    Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
+                                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
                     }
