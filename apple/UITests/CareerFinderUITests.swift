@@ -1311,6 +1311,7 @@ final class CareerFinderUITests: XCTestCase {
         let outcome = app.buttons["discovery.searchOutcome"]
         reveal(outcome, in: app)
         XCTAssertTrue(outcome.exists, "The keyboard Search action must run the search")
+        revealTowardTop(role, in: app)
         XCTAssertEqual(role.value as? String, title)
     }
 
@@ -1338,8 +1339,8 @@ final class CareerFinderUITests: XCTestCase {
         tab("Settings", in: app)
         openOptionalTools(app)
         assertEmployerTools(labels: true, analysis: true, app: app)
-        app.switches["tools.employerLabels"].tap()
-        app.switches["tools.postingAnalysis"].tap()
+        app.switches["tools.employerLabels"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.switches["tools.postingAnalysis"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         assertEmployerTools(labels: false, analysis: false, app: app)
         app.terminate()
 
@@ -1370,7 +1371,7 @@ final class CareerFinderUITests: XCTestCase {
         tab("Settings", in: app)
         openOptionalTools(app)
         assertEmployerTools(labels: true, analysis: true, app: app)
-        app.switches["tools.employerLabels"].tap()
+        app.switches["tools.employerLabels"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         assertEmployerTools(labels: false, analysis: true, app: app)
 
         func switchWorkspace(_ label: NSPredicate) {
@@ -1386,7 +1387,7 @@ final class CareerFinderUITests: XCTestCase {
         }
         switchWorkspace(NSPredicate(format: "label == %@", "Open unpaired phone workspace"))
         assertEmployerTools(labels: true, analysis: true, app: app)
-        app.switches["tools.postingAnalysis"].tap()
+        app.switches["tools.postingAnalysis"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         assertEmployerTools(labels: true, analysis: false, app: app)
         switchWorkspace(NSPredicate(format: "label BEGINSWITH %@", "Open saved workspace"))
         assertEmployerTools(labels: false, analysis: true, app: app)
