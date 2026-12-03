@@ -13,12 +13,31 @@ const { canonical, sha256 } = hostedValidation;
 const invalidText = ['\ud800', '\udfff', 'prefix\ud800suffix', 'prefix\udfffsuffix', '\ud800\ud800', '\udfff\udfff'];
 const target = { provider: 'lever', region: 'global', site: 'synthetic', postingId: '11111111-2222-4333-8444-555555555555', url: 'https://jobs.lever.co/synthetic/11111111-2222-4333-8444-555555555555', key: 'synthetic' };
 
-test('hosted résumé selection rejects C0 controls and DEL in a new filename', () => {
+test('hosted résumé selection rejects only C0 controls and DEL, and keeps Arabic directional marks', () => {
   const pdf = { mime: 'application/pdf', dataBase64: 'JVBERi0xLjEK' };
-  const saved = hostedValidation.resume({ name: 'سيرة.pdf', ...pdf });
-  assert.equal(saved.name, 'سيرة.pdf');
-  for (const name of ['CV\u0001.pdf', 'CV\n.pdf', 'CV\t.pdf', 'CV\u007f.pdf']) {
-    assert.throws(() => hostedValidation.resume({ name, ...pdf }), error => error.code === 'invalid_field' && error.message.includes('too long'));
+  const controls = [];
+  for (let codePoint = 0; codePoint <= 0x9f; codePoint += 1) {
+    const name = `CV${String.fromCodePoint(codePoint)}سيرة.pdf`;
+    let result = 'accept';
+    try { hostedValidation.resume({ name, ...pdf }); }
+    catch (error) { result = error.code; }
+    if (codePoint < 0x20 || codePoint === 0x7f) {
+      assert.equal(result, 'invalid_field', name);
+      controls.push(codePoint);
+    } else if (codePoint === 0x2f || codePoint === 0x3a || codePoint === 0x5c) {
+      assert.equal(result, 'invalid_resume', name);
+    } else {
+      assert.equal(result, 'accept', name);
+    }
+  }
+  assert.deepEqual(controls, [...Array(0x20).keys(), 0x7f]);
+  for (const name of ['سيرة.pdf', 'سيرة-تجريبية.pdf', 'CV-سيرة.pdf']) {
+    assert.equal(hostedValidation.resume({ name, ...pdf }).name, name);
+  }
+  for (const mark of ['\u061c', '\u200e', '\u200f', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069']) {
+    for (const name of [`سيرة${mark}.pdf`, `${mark}سيرة.pdf`, `CV-${mark}سيرة.pdf`]) {
+      assert.equal(hostedValidation.resume({ name, ...pdf }).name, name);
+    }
   }
 });
 

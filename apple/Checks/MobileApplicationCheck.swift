@@ -308,6 +308,33 @@ struct MobileApplicationCheck {
                 "A control character in a new PDF filename keeps the previous CV")
         }
         check(MobileApplicationPolicy.resumeError(pdf, filename: "سيرة.pdf") == nil, "An Arabic PDF filename remains selectable")
+        for value in 0...0x9f {
+            let name = "CV" + String(Unicode.Scalar(value)!) + "سيرة.pdf"
+            let error = MobileApplicationPolicy.resumeError(pdf, filename: name)
+            if value < 0x20 || value == 0x7f || value == 0x2f || value == 0x3a || value == 0x5c {
+                check(error == "Use a short PDF filename without path characters.", "Selection rejects the same C0, DEL, and path scalar the service rejects")
+            } else {
+                check(error == nil, "Selection accepts the scalar the hosted résumé validator accepts")
+            }
+        }
+        let marks = ["\u{061C}", "\u{200E}", "\u{200F}", "\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}"]
+        for mark in marks {
+            for name in ["سيرة" + mark + ".pdf", mark + "سيرة.pdf", "CV-" + mark + "سيرة.pdf"] {
+                check(MobileApplicationPolicy.resumeError(pdf, filename: name) == nil, "An Arabic filename with a directional mark stays selectable")
+                var selected = previousPDF
+                try selected.selectResume(pdf, filename: name)
+                check(selected.resumeName == name && selected.resumeData == pdf && profile == previousPDF,
+                      "Selecting an Arabic directional filename stores that name and leaves the previous CV in place")
+            }
+        }
+        let historicalName = "سيرة-\u{200F}سابقة.pdf"
+        let historical = ApplicationCVDetails(attempt: ["resumeName": .string(historicalName), "profileRevision": .number(3)])
+        check(historical.resumeName == historicalName, "A saved historical Arabic filename with a directional mark stays readable")
+        var stored = PhoneApplicationProfile()
+        try stored.selectResume(pdf, filename: historicalName)
+        let reloaded = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(stored))
+        check(reloaded.resumeName == historicalName && reloaded.resumeData == pdf,
+              "Reloading a saved phone draft keeps the Arabic filename and its PDF bytes")
         let replacementBytes = Data(String(decoding: pdf, as: UTF8.self)
             .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
         var replacedPDF = profile
