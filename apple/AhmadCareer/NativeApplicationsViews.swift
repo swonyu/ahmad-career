@@ -2032,7 +2032,12 @@ private struct NativeApplicationReceipt: View {
             DisclosureGroup(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details")) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id = attempt["applicationId"]?.string, verified {
-                        LabeledContent(l10n("Provider application ID"), value: id).textSelection(.enabled)
+                        LabeledContent {
+                            Text(id).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } label: {
+                            Text(l10n("Provider application ID"))
+                        }
                     }
                     if let at = attempt["confirmedAt"]?.string ?? attempt["dispatchedAt"]?.string {
                         LabeledContent(l10n("Recorded at"), value: ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at).textSelection(.enabled)
@@ -2042,7 +2047,8 @@ private struct NativeApplicationReceipt: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(l10n(key == "resumeSHA256" ? "CV fingerprint" : key == "payloadSHA256" ? "Application fingerprint" :
                                         key == "attemptId" ? "Attempt ID" : "Employer requirements version")).foregroundStyle(.secondary)
-                                Text(value).font(.caption.monospaced()).textSelection(.enabled)
+                                Text(value).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
