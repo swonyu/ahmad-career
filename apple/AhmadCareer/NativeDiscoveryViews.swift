@@ -282,8 +282,12 @@ struct NativeDiscoveryScreen: View {
                         }.accessibilityIdentifier("discovery.job.\(job.id)")
                     }
                     if discovery.canLoadMore {
-                        Button(l10n("Load more results")) { Task { await discovery.search(more: true) } }
-                            .accessibilityIdentifier("discovery.loadMore")
+                        Button { Task { await discovery.search(more: true) } } label: {
+                            Text(l10n("Load more results"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.loadMore")
                     }
                 }
             }
@@ -382,6 +386,8 @@ struct NativeDiscoveryScreen: View {
                     Text(l10n("New job alerts"))
                 } footer: {
                     Text(l10n("Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent."))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.alerts.schedule")
                 }.id("discovery.alerts.section")
             }
         }

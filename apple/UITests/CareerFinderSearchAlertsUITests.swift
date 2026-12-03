@@ -133,6 +133,10 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             reveal(stop, in: app)
             XCTAssertTrue(stop.isHittable, stop.label)
             XCTAssertTrue(stop.label.contains(language == "ar" ? "إيقاف المراقبة" : "Stop watching"), stop.label)
+            let schedule = app.descendants(matching: .any).matching(identifier: "discovery.alerts.schedule").firstMatch
+            reveal(schedule, in: app)
+            XCTAssertTrue(schedule.isHittable, schedule.label)
+            XCTAssertTrue(schedule.label.contains(language == "ar" ? "بعد نحو ست ساعات" : "about every six hours"), schedule.label)
             app.terminate()
         }
     }
