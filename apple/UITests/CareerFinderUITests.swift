@@ -2277,6 +2277,47 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoverySharePreviewKeepsThePublicPostingOnly() {
+        let summary = "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying."
+        let address = "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111"
+        let lines = ["Interface designer", "Synthetic employer", "Synthetic employer"]
+        for (language, largeText) in [("en", false), ("ar", false), ("en", true), ("ar", true)] {
+            let arabic = language == "ar"
+            let app = launch(languages: arabic ? "(ar)" : "(en)", largeText: largeText)
+            tab(arabic ? "البحث" : "Search", in: app)
+            app.buttons["discovery.search"].tap()
+            let role = element("discovery.job.fixture-design", app: app)
+            if largeText { tapVisibleText(role, in: app) } else { reveal(role, in: app); role.tap() }
+            let detail = arabic ? "فرصة" : "Opportunity"
+            XCTAssertTrue(app.navigationBars[detail].waitForExistence(timeout: 5), "Discovery detail opens the synthetic posting")
+            XCTAssertTrue(app.staticTexts[summary].waitForExistence(timeout: 5), "The posting summary stays on the detail")
+            let link = element("discovery.externalPosting", app: app)
+            reveal(link, in: app)
+            XCTAssertTrue(link.exists && link.isHittable && link.frame.height >= 44, "The employer posting is a link at least 44 points high")
+            let share = app.buttons[arabic ? "مشاركة الوظيفة مع صديق" : "Share job with a friend"]
+            reveal(share, in: app)
+            share.tap()
+            for (index, line) in lines.enumerated() {
+                let text = app.staticTexts["jobShare.line.\(index)"]
+                XCTAssertTrue(text.waitForExistence(timeout: 5))
+                reveal(text, in: app)
+                XCTAssertEqual(text.label, line)
+                XCTAssertFalse(text.label.contains(summary), "The public line does not include the posting summary")
+            }
+            let url = app.staticTexts["jobShare.url"]
+            reveal(url, in: app)
+            XCTAssertEqual(url.label, address)
+            XCTAssertFalse(url.label.contains(summary), "The public URL does not include the posting summary")
+            XCTAssertLessThanOrEqual(url.frame.width, app.frame.width, "The public URL stays inside the screen")
+            XCTAssertTrue(app.buttons["jobShare.send"].exists)
+            XCTAssertEqual(app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count, 0,
+                           "Share stays a button and is not a second destination")
+            XCTAssertEqual(app.state, .runningForeground, "The employer link and Share are not activated")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
         for (language, largeText) in [("(en)", false), ("(ar)", false), ("(en)", true)] {
             let app = launch(largeText: largeText, availability: "disabled", languages: language, discoverySupport: true)

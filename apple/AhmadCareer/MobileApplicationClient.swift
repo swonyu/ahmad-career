@@ -142,6 +142,11 @@ enum MobileApplicationPolicy {
         }
         return (fields.filter { !$0.isEmpty } + [address]).joined(separator: "\n")
     }
+    /// Unicode first-strong direction for a line of public job text.
+    static func startsRightToLeft(_ line: String) -> Bool {
+        line.range(of: #"^[^\p{bc=L}\p{bc=R}\p{bc=AL}]*[\p{bc=R}\p{bc=AL}]"#,
+                   options: .regularExpression) != nil
+    }
     private static func unsafeShareLinkScalar(_ scalar: Unicode.Scalar) -> Bool {
         scalar.value <= 0x20 || (0x7f...0x9f).contains(scalar.value) || scalar.properties.generalCategory == .format
     }

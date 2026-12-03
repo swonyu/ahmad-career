@@ -708,6 +708,7 @@ private struct NativeDiscoveryJobDetail: View {
                     Link(destination: url) {
                         Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
                               systemImage: "arrow.up.right.square")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.accessibilityIdentifier("discovery.externalPosting")
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
@@ -740,50 +741,36 @@ struct NativeJobShare: View {
 
     var body: some View {
         if let text = MobileApplicationPolicy.jobShareText(title: title, company: company, sourceName: sourceName, link: link) {
-            DisclosureGroup(l10n("Share job with a friend")) {
+            DisclosureGroup {
                 sharePreview(text)
-                ShareLink(item: text) { Label(l10n("Share job link"), systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("jobShare.send")
+                ShareLink(item: text) {
+                    Label(l10n("Share job link"), systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.accessibilityIdentifier("jobShare.send")
+            } label: {
+                Text(l10n("Share job with a friend")).accessibilityIdentifier("jobShare.disclosure")
             }
-            .accessibilityIdentifier("jobShare.disclosure")
         } else {
             Text(l10n("Sharing is disabled for this link. Use a public job posting link without private access details."))
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
-    /// Title and employer keep the active writing direction. The public URL stays
-    /// left to right so a trailing slash is not moved in Arabic.
-    @ViewBuilder private func sharePreview(_ text: String) -> some View {
-        let display = ShareDisplay(text)
-        VStack(alignment: .leading, spacing: 0) {
-            if !display.details.isEmpty {
-                Text(display.details)
+    private func sharePreview(_ text: String) -> some View {
+        // The last line is the canonical URL. Keep the share sheet payload untouched.
+        let lines = text.components(separatedBy: "\n")
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                let isURL = index == lines.count - 1
+                Text(verbatim: line)
                     .font(.subheadline).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("jobShare.preview")
+                    .environment(\.layoutDirection,
+                                 !isURL && MobileApplicationPolicy.startsRightToLeft(line) ? .rightToLeft : .leftToRight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier(isURL ? "jobShare.url" : "jobShare.line.\(index)")
             }
-            Text(display.address)
-                .font(.subheadline).textSelection(.enabled)
-                .environment(\.layoutDirection, .leftToRight)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("jobShare.url")
-        }
-    }
-}
-
-/// The share payload's last line is the canonical public URL. Earlier lines are the title, employer and board.
-private struct ShareDisplay {
-    let details: String
-    let address: String
-    init(_ text: String) {
-        if let split = text.lastIndex(of: "\n") {
-            details = String(text[..<split])
-            address = String(text[text.index(after: split)...])
-        } else {
-            details = ""
-            address = text
-        }
+        }.accessibilityElement(children: .contain)
     }
 }
 

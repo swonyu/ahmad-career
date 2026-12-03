@@ -752,7 +752,10 @@ struct NativeSavedApplicationDetail: View {
                 }
                 Section {
                     if let link = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
-                        Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                        Link(destination: url) {
+                            Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
                                        sourceName: job["sourceName"]?.string, link: link)
                     }
@@ -1262,7 +1265,10 @@ private struct NativeJobDetail: View {
                     if let message = applications.message { Text(l10n(message)).font(.footnote) }
                 }
                 if let url = job.applicationURL {
-                    Link(destination: url) { Label(l10n(job.isExpired ? "Check employer status" : store.status(for: job) == "Not started" ? "Open official application" : "View employer / existing application"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        Label(l10n(job.isExpired ? "Check employer status" : store.status(for: job) == "Not started" ? "Open official application" : "View employer / existing application"), systemImage: "arrow.up.right.square")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
                 }
                 if CareerJob.safeURL(job.url) != nil {
                     NativeJobShare(title: job.title, company: job.company, sourceName: nil, link: job.url)
