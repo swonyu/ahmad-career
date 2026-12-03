@@ -141,6 +141,7 @@ struct NativeCareerRoot: View {
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
+    @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     private var followUpSchedule: FollowUpSchedule {
         let days = remind ? applications.activeFollowUpDays : []
@@ -151,6 +152,27 @@ struct NativeCareerRoot: View {
     private var savedCount: Int {
         Set(store.savedJobs.map { MobileApplicationPolicy.jobIdentity($0.url) }
             + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity)).count
+    }
+
+    /// Routes a stored notification once. A search id that arrives before its watch
+    /// is restored stays stored so the later watch publication can open that search.
+    private func openStoredNotification(_ id: String) {
+        guard notificationRoutes.identifier == id else { return }
+        let watchID = searchAlerts.activeNotificationWatchID
+        switch CareerNotificationRoute.destination(for: id, activeWatchID: watchID) {
+        case .savedFollowUp:
+            notificationRoutes.identifier = nil
+            navigation.savedNavigationID = UUID()
+            navigation.selectedTab = 3
+        case .watchedSearch:
+            notificationRoutes.identifier = nil
+            navigation.searchNavigationID = UUID()
+            navigation.selectedTab = 1
+            Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
+        case .none:
+            if CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: watchID) { return }
+            notificationRoutes.identifier = nil
+        }
     }
 
     var body: some View {
@@ -177,19 +199,7 @@ struct NativeCareerRoot: View {
         .environmentObject(navigation)
         .environmentObject(reminders)
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
-            switch CareerNotificationRoute.destination(for: id,
-                activeWatchID: CareerSearchAlerts.shared.activeNotificationWatchID) {
-            case .savedFollowUp:
-                navigation.savedNavigationID = UUID()
-                navigation.selectedTab = 3
-            case .watchedSearch:
-                navigation.searchNavigationID = UUID()
-                navigation.selectedTab = 1
-                Task { await CareerSearchAlerts.shared.openWatchedSearch(in: discovery, notificationID: id) }
-            case .none:
-                break
-            }
-            notificationRoutes.identifier = nil
+            openStoredNotification(id)
         }
         .onAppear { reminders.update(followUpSchedule) }
         .onChange(of: followUpSchedule) { reminders.update($0) }
@@ -204,6 +214,13 @@ struct NativeCareerRoot: View {
         .environment(\.layoutDirection, (NativeLanguage(rawValue: language) ?? .system).direction)
         .environment(\.calendar, Calendar(identifier: .gregorian))
         .onAppear { discovery.attach(to: applications.workspaceScope) }
+        .onAppear {
+            // A cold tap can set the identifier before this view subscribes. @Published does not replay it.
+            if let id = notificationRoutes.identifier { openStoredNotification(id) }
+        }
+        .onChange(of: searchAlerts.activeNotificationWatchID) { _ in
+            if let id = notificationRoutes.identifier { openStoredNotification(id) }
+        }
         .onChange(of: applications.workspaceScope) { discovery.attach(to: $0) }
         .onChange(of: scenePhase) { phase in if phase != .active { discovery.saveDraft() } }
         .task(id: scenePhase == .active) {

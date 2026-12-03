@@ -446,6 +446,36 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.visibleJobs.count, 2)
     }
 
+    func testColdSearchTapWaitsForTheRestoredWatchThenShowsTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let role = try XCTUnwrap(fixture.discovery.jobs.first)
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [role.id]
+        let reloaded = fixture.root.appendingPathComponent("cold/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: reloaded.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: reloaded)
+        let id = "career.search." + watch.id.uuidString + ".1733184000000"
+        let empty = fixture.root.appendingPathComponent("cold-empty/search-watch-v1.json")
+        fixture.alerts.configure(file: empty, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.activeNotificationWatchID)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: id, activeWatchID: nil), .none)
+        XCTAssertTrue(CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: nil))
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores("career.followup.2026-12-03", activeWatchID: nil))
+        fixture.alerts.configure(file: reloaded, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        fixture.discovery.attach(to: PhoneRecordScope())
+        let restored = fixture.alerts.activeNotificationWatchID
+        XCTAssertEqual(restored, watch.id)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: id, activeWatchID: restored), .watchedSearch)
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: restored))
+        let other = UUID(uuidString: "00000000-0000-4000-8000-0000000000BB")!
+        XCTAssertEqual(CareerNotificationRoute.destination(for: id, activeWatchID: other), .none)
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: other))
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: id)
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: "career.followup.2026-12-03")
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+    }
+
     func testNewSummaryReplacesOlderSearchAlertsAndKeepsFollowUps() async throws {
         let fixture = try await startedWatch()
         let due = try makeDue(fixture)

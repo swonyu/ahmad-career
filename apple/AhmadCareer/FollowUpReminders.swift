@@ -75,6 +75,18 @@ enum CareerNotificationRoute: Equatable {
         if let activeWatchID, matchesWatchedSearch(identifier, watchID: activeWatchID) { return .watchedSearch }
         return .none
     }
+
+    /// Older search cards may be removed. Follow-ups and every other prefix stay.
+    static func staleSearchAlerts(among identifiers: [String], keeping identifier: String) -> [String] {
+        identifiers.filter { $0 != identifier && $0.hasPrefix(searchPrefix) }
+    }
+
+    /// A search tap that arrives before its watch is restored must stay stored.
+    /// A follow-up, a mismatched watch, and any other id are finished immediately.
+    static func retainsUntilWatchRestores(_ identifier: String, activeWatchID: UUID?) -> Bool {
+        destination(for: identifier, activeWatchID: activeWatchID) == .none
+            && activeWatchID == nil && identifier.hasPrefix(searchPrefix)
+    }
 }
 
 #if os(iOS)

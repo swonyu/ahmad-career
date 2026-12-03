@@ -705,8 +705,9 @@ final class CareerSearchAlerts: ObservableObject {
             }
         }
         // One current summary. Older search cards would open this watch with different roles.
-        let stalePending = pending.filter { $0 != identifier }
-        let staleDelivered = delivered.filter { $0 != identifier }
+        // The delivered snapshot includes follow-ups; only career.search ids may be removed.
+        let stalePending = CareerNotificationRoute.staleSearchAlerts(among: pending, keeping: identifier)
+        let staleDelivered = CareerNotificationRoute.staleSearchAlerts(among: delivered, keeping: identifier)
         if !stalePending.isEmpty { delivery.removePending(stalePending) }
         if !staleDelivered.isEmpty { delivery.removeDelivered(staleDelivered) }
         try clearPendingSummary(saved)
