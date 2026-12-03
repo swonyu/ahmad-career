@@ -661,6 +661,14 @@ struct NativeApplicationProfileEditor: View {
     private var layoutDirection: LayoutDirection {
         l10n.locale.language.languageCode?.identifier == "ar" ? .rightToLeft : .leftToRight
     }
+    private func careerStageTitle(_ level: String) -> String {
+        switch level {
+        case "entry": return l10n("Entry level")
+        case "mid": return l10n("Mid level")
+        case "senior": return l10n("Senior")
+        default: return l10n("Any / not specified")
+        }
+    }
 
     init(model: NativeApplicationsStore, openPickerOnAppear: Bool = false) {
         self.model = model
@@ -830,18 +838,46 @@ struct NativeApplicationProfileEditor: View {
                             .focused($focusedField, equals: "headline").accessibilityIdentifier("application.headline")
                     }
                     NativeLabeledInput(l10n("Skills, separated by commas"), fieldID: "application.skills") {
-                        TextField(l10n("Skills, separated by commas"), text: $draft.skills, axis: .vertical)
+                        TextField(l10n("Add skills"), text: $draft.skills, axis: .vertical)
                             .focused($focusedField, equals: "skills").accessibilityIdentifier("application.skills")
                     }
                     NativeLabeledInput(l10n("Portfolio HTTPS link (optional)"), fieldID: "application.website") {
-                        TextField(l10n("Portfolio HTTPS link (optional)"), text: $draft.website)
+                        TextField("https://", text: $draft.website)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "website").accessibilityIdentifier("application.website")
                     }
-                    Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
-                        Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
-                        Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
+                    if dynamicTypeSize.isAccessibilitySize {
+                        NativeLabeledInput(l10n("Career stage"), fieldID: "application.experienceLevel") {
+                            Menu {
+                                ForEach(["any", "entry", "mid", "senior"], id: \.self) { level in
+                                    Button { draft.experienceLevel = level } label: {
+                                        if level == draft.experienceLevel {
+                                            Label(careerStageTitle(level), systemImage: "checkmark")
+                                        } else {
+                                            Text(careerStageTitle(level))
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Text(careerStageTitle(draft.experienceLevel))
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Image(systemName: "chevron.up.chevron.down").font(.body.weight(.semibold))
+                                }
+                                .foregroundStyle(ApplyDesign.accent)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityValue(careerStageTitle(draft.experienceLevel))
+                            .accessibilityIdentifier("application.experienceLevel")
+                        }
+                    } else {
+                        Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
+                            Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
+                            Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
+                        }
                     }
                 }
                 Section {
@@ -2285,21 +2321,35 @@ struct NativePhoneDataScreen: View {
                 Section(l10n("Unfinished record edits")) {
                     ForEach(Array(model.unfinishedRecordDrafts.enumerated()), id: \.offset) { _, draft in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(draft.job.title).font(.subheadline)
+                            Text(draft.job.title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                            if !draft.draft.followUpOn.isEmpty {
+                                Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(draft.draft.followUpOn)]))
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
                             Text(draft.draft.note.isEmpty ? l10n("No private note") : draft.draft.note)
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            if model.recoverableRecordDraft(for: draft.job.applicationJob(id: draft.identity)) == draft {
+                                Button(l10n("Use this unfinished edit")) {
+                                    if model.useRecoveredRecordDraft(draft) { issue = nil } else { issue = model.message }
+                                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .accessibilityIdentifier("phoneData.useKeptDraft")
+                            }
                         }
                     }
                     if !model.recoveredRecordDrafts.isEmpty {
                         Text(l10n("Other recovered edit versions")).font(.subheadline.weight(.semibold))
                         ForEach(Array(model.recoveredRecordDrafts.enumerated()), id: \.offset) { _, draft in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(draft.job.title).font(.subheadline)
+                                Text(draft.job.title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                if !draft.draft.followUpOn.isEmpty {
+                                    Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(draft.draft.followUpOn)]))
+                                        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                                 Text(draft.draft.note.isEmpty ? l10n("No private note") : draft.draft.note)
-                                    .font(.footnote).foregroundStyle(.secondary)
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 Button(l10n("Use this unfinished edit")) {
                                     if model.useRecoveredRecordDraft(draft) { issue = nil } else { issue = model.message }
-                                }.frame(minHeight: 44)
+                                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }
                         }
                     }
