@@ -275,10 +275,10 @@ struct MobileApplicationCheck {
                                                   plan: ["profileRevision": .number(0)])
         check(reviewedDetails.resumeName == "سيرة-أ.PDF" && reviewedDetails.profileRevision == 0,
               "Review details preserve an original Unicode filename and an explicit zero revision")
-        var arabic = Locale.Components(languageCode: "ar")
-        arabic.numberingSystem = Locale.NumberingSystem("arab")
+        var arabicDigitsLocale = Locale.Components(languageCode: "ar")
+        arabicDigitsLocale.numberingSystem = Locale.NumberingSystem("arab")
         let englishSize = ApplicationCVDetails.sizeText(1_500_000, locale: Locale(identifier: "en"))
-        let arabicSize = ApplicationCVDetails.sizeText(1_500_000, locale: Locale(components: arabic))
+        let arabicSize = ApplicationCVDetails.sizeText(1_500_000, locale: Locale(components: arabicDigitsLocale))
         check(englishSize == 1_500_000.formatted(.byteCount(style: .file).locale(Locale(identifier: "en"))),
               "English CV size uses the file byte-count format")
         check(arabicSize?.unicodeScalars.contains { (0x0660...0x0669).contains($0.value) } == true
