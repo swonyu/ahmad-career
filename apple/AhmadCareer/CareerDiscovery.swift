@@ -953,8 +953,14 @@ final class CareerDiscoveryStore: ObservableObject {
         }
     }
     func boardSelected(_ raw: String) -> Bool {
-        if let id = DiscoveryPolicy.canonicalBoard(raw)?.id {
-            return query.sources.contains { DiscoveryPolicy.canonicalBoard($0)?.id == id }
+        let id = DiscoveryPolicy.canonicalBoard(raw)?.id ?? raw
+        if query.sources.isEmpty {
+            // An empty choice means the directory suggestions. Those boards are
+            // the ones a watched search will use, so they read as selected.
+            return catalog?.defaultSources.contains { (DiscoveryPolicy.canonicalBoard($0)?.id ?? $0) == id } == true
+        }
+        if let canonical = DiscoveryPolicy.canonicalBoard(raw)?.id {
+            return query.sources.contains { DiscoveryPolicy.canonicalBoard($0)?.id == canonical }
         }
         return query.sources.contains(raw)
     }
@@ -987,12 +993,29 @@ final class CareerDiscoveryStore: ObservableObject {
         query.sources.append(identity.id); persist(); return true
     }
     func toggleSource(_ id: String) {
+        let canonical = DiscoveryPolicy.canonicalBoard(id)?.id ?? id
+        if query.sources.isEmpty, let defaults = catalog?.defaultSources, !defaults.isEmpty {
+            let suggested = defaults.map { DiscoveryPolicy.canonicalBoard($0)?.id ?? $0 }
+            if suggested.contains(canonical) {
+                let remaining = suggested.filter { $0 != canonical }
+                // Removing the last suggestion would mean "suggested" again.
+                guard !remaining.isEmpty else { return }
+                query.sources = remaining
+            } else if suggested.count < 4 {
+                query.sources = suggested + [canonical]
+            } else {
+                error = "Choose up to four employer boards per search."
+                return
+            }
+            persist()
+            return
+        }
         if boardSelected(id) {
-            if let canonical = DiscoveryPolicy.canonicalBoard(id)?.id {
-                query.sources.removeAll { DiscoveryPolicy.canonicalBoard($0)?.id == canonical }
+            if let resolved = DiscoveryPolicy.canonicalBoard(id)?.id {
+                query.sources.removeAll { DiscoveryPolicy.canonicalBoard($0)?.id == resolved }
             } else { query.sources.removeAll { $0 == id } }
         } else if query.sources.count < 4 {
-            query.sources.append(DiscoveryPolicy.canonicalBoard(id)?.id ?? id)
+            query.sources.append(canonical)
         } else { error = "Choose up to four employer boards per search."; return }
         persist()
     }
