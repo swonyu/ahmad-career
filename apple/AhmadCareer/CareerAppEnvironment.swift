@@ -601,7 +601,16 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
             attempts = attempts.map { row in
                 guard row["planId"]?.string == id else { return row }
-                var accepted = row; accepted["state"] = .string("confirmed"); return accepted
+                var accepted = row
+                accepted["state"] = .string("confirmed")
+                // The next batch waits for verified test evidence, the same distinction a custom service must meet.
+                accepted["provider"] = .string("lever")
+                accepted["evidenceMode"] = .string("test")
+                accepted["mode"] = .string("test")
+                if let attemptID = accepted["id"]?.string {
+                    accepted["applicationId"] = .string("synthetic-receipt-\(attemptID)")
+                }
+                return accepted
             }
             plans.removeAll { $0["id"]?.string == id }
             return ["ok": .bool(true), "plan": .object(plan),

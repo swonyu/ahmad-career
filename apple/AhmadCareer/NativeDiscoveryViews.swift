@@ -784,7 +784,8 @@ private struct NativeCurrentSearchApply: View {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
         guard !submittedIdentities.isEmpty else { return false }
         return !ApplicationPostingIdentity.everyAcceptedPostingSettled(
-            accepted: submittedIdentities, receipts: applications.attempts, jobs: applications.jobs)
+            accepted: submittedIdentities, receipts: applications.attempts, jobs: applications.jobs,
+            planIDs: submittedPlanIDs)
     }
     private var canPrepare: Bool {
         consent && !stopped && !preparing && !applications.busy && frozenContextCurrent

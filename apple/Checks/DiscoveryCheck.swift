@@ -659,26 +659,77 @@ private final class DiscoverySuite {
             ]
             try check(!ApplicationPostingIdentity.matchesPreparedBatch(contradicted, batchIdentities: batch, jobs: jobs),
                       "A link that contradicts the saved job is not replaced and does not open the review")
-            func receipt(_ state: String, url: String? = nil, jobID: String? = nil) -> [String: ApplicationValue] {
-                var row: [String: ApplicationValue] = ["state": .string(state), "planId": .string("plan-1")]
+            let plans: Set<String> = ["plan-1"]
+            func receipt(_ state: String, url: String? = nil, nested: String? = nil, jobID: String? = nil,
+                         plan: String = "plan-1", evidence: String? = nil, application: String? = nil) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state), "planId": .string(plan)]
                 if let url { row["url"] = .string(url) }
+                if let nested { row["job"] = .object(["url": .string(nested)]) }
                 if let jobID { row["jobId"] = .string(jobID) }
+                if let evidence {
+                    row["provider"] = .string("lever")
+                    row["evidenceMode"] = .string(evidence)
+                    row["applicationId"] = .string(application ?? "synthetic-\(plan)-\(evidence)")
+                }
                 return row
             }
+            func gate(_ rows: [[String: ApplicationValue]], acceptedIDs: Set<String>, saved: [[String: ApplicationValue]]) -> Bool {
+                ApplicationPostingIdentity.everyAcceptedPostingSettled(accepted: acceptedIDs, receipts: rows, jobs: saved, planIDs: plans)
+            }
+            let idA = MobileApplicationPolicy.jobIdentity(urlA)
+            let onlyA: Set<String> = [idA]
+            let unverified = receipt("confirmed", url: urlA)
+            try check(!MobileApplicationPolicy.isVerified(unverified)
+                      && MobileApplicationPolicy.displayState(unverified) == "uncertain"
+                      && !gate([unverified], acceptedIDs: onlyA, saved: jobs),
+                      "A confirmed receipt without provider evidence stays uncertain and does not open the next batch")
+            let previous = receipt("confirmed", url: urlA, plan: "plan-previous", evidence: "live", application: "previous-live")
+            try check(!gate([previous], acceptedIDs: onlyA, saved: jobs),
+                      "An older plan's receipt for the same posting does not settle this batch")
+            let currentLive = receipt("confirmed", url: urlA, evidence: "live", application: "current-live")
+            let currentTest = receipt("confirmed", url: urlA, evidence: "test", application: "current-test")
+            try check(gate([previous, currentLive], acceptedIDs: onlyA, saved: jobs)
+                      && gate([currentTest], acceptedIDs: onlyA, saved: jobs),
+                      "Verified live and test receipts from this plan settle the posting")
+            try check(gate([currentLive, receipt("ready", url: urlA, plan: "plan-previous")], acceptedIDs: onlyA, saved: jobs)
+                      && !gate([currentLive, receipt("ready", url: urlA)], acceptedIDs: onlyA, saved: jobs),
+                      "Only an open receipt from this plan keeps the next batch closed")
+            try check(gate([receipt("rejected", url: urlA)], acceptedIDs: onlyA, saved: jobs)
+                      && gate([receipt("cancelled", jobID: "job-a")], acceptedIDs: onlyA, saved: jobs),
+                      "A rejection or cancellation from this plan settles that posting")
+            try check(gate([currentLive, currentTest], acceptedIDs: onlyA, saved: jobs),
+                      "Duplicate verified rows for this plan settle the posting once")
+            try check(!gate([currentLive, unverified], acceptedIDs: onlyA, saved: jobs),
+                      "An unverified duplicate on this plan keeps the next batch closed")
+            let crossed = receipt("confirmed", url: urlA, nested: urlB, evidence: "live", application: "crossed")
+            try check(!gate([crossed], acceptedIDs: onlyA, saved: jobs)
+                      && !gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "test", application: "crossed-saved")], acceptedIDs: onlyA, saved: jobs),
+                      "A direct link and a nested job link that name different postings do not settle either one")
+            let jobsWithoutA = jobs.filter { $0["id"]?.string != "job-a" }
+            try check(gate([receipt("confirmed", url: urlA, nested: urlA, jobID: "job-a", evidence: "live", application: "recovered")],
+                           acceptedIDs: onlyA, saved: jobsWithoutA),
+                      "A verified receipt still settles when its saved job is gone and its links agree")
+            try check(!gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "live", application: "still-crossed")],
+                            acceptedIDs: onlyA, saved: jobsWithoutA),
+                      "Disagreeing links stay unsettled after the saved job disappears")
+            var historic = currentLive
+            historic["_careerHistoricalApplicationId"] = .bool(true)
+            try check(MobileApplicationPolicy.displayState(historic) == "uncertain" && !gate([historic], acceptedIDs: onlyA, saved: jobs),
+                      "An uncertain historic receipt does not settle the posting")
             let partial = [
-                receipt("confirmed", url: urlA),
-                receipt("confirmed", url: urlA),
-                receipt("confirmed", url: "https://jobs.example/extra"),
-                receipt("confirmed", url: urlA, jobID: "job-b")
+                currentLive,
+                currentTest,
+                receipt("confirmed", url: "https://jobs.example/extra", evidence: "live", application: "extra-live"),
+                receipt("confirmed", url: urlA, jobID: "job-b", evidence: "live", application: "contradicted-live")
             ]
-            try check(!ApplicationPostingIdentity.everyAcceptedPostingSettled(accepted: accepted, receipts: partial, jobs: jobs),
+            try check(!gate(partial, acceptedIDs: accepted, saved: jobs),
                       "One valid receipt plus a duplicate, an extra row, or a contradictory row does not open the next batch")
             var settled = partial
             settled.append(receipt("rejected", jobID: "job-b"))
-            try check(ApplicationPostingIdentity.everyAcceptedPostingSettled(accepted: accepted, receipts: settled, jobs: jobs),
+            try check(gate(settled, acceptedIDs: accepted, saved: jobs),
                       "The next batch opens only after every accepted posting has its own settled receipt")
             settled.append(receipt("ready", url: urlA))
-            try check(!ApplicationPostingIdentity.everyAcceptedPostingSettled(accepted: accepted, receipts: settled, jobs: jobs),
+            try check(!gate(settled, acceptedIDs: accepted, saved: jobs),
                       "An open duplicate of a settled posting keeps the next batch closed")
             scenarios += 1
         }

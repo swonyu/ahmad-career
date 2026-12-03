@@ -1412,16 +1412,35 @@ enum ApplicationPostingIdentity {
         return ReviewSplit(ready: ready, blocked: blocked, unidentifiedEligible: unidentifiedEligible)
     }
 
-    /// A later batch may open only when each accepted posting has its own settled receipt and no open receipt.
-    /// A duplicate, an extra row, a missing link, or a link that contradicts the saved job does not settle another posting.
-    static func everyAcceptedPostingSettled(accepted: Set<String>, receipts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> Bool {
-        guard !accepted.isEmpty else { return false }
-        let terminal: Set<String> = ["confirmed", "rejected", "cancelled"]
+    /// Every populated link on a receipt must name one posting.
+    /// A saved job that is no longer in the workspace is not a second identity, so agreeing links can still settle.
+    static func settlementIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
+        var identities = Set<String>()
+        for link in [nonempty(row["url"]?.string), nonempty(row["job"]?.object["url"]?.string)] {
+            guard let link else { continue }
+            guard let identity = postingIdentity(itemURL: link, savedJobURL: nil) else { return nil }
+            identities.insert(identity)
+        }
+        if let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs) {
+            guard let identity = postingIdentity(itemURL: nil, savedJobURL: saved) else { return nil }
+            identities.insert(identity)
+        }
+        guard identities.count == 1 else { return nil }
+        return identities.first
+    }
+
+    /// A later batch opens only when every accepted posting has a settled receipt from one of these submitted plans
+    /// and none of those plans still has an open receipt for it. Settlement uses `displayState`: verified confirmation,
+    /// rejection, or cancellation. Another plan, an extra row, a missing link, or links that disagree do not settle a posting.
+    static func everyAcceptedPostingSettled(accepted: Set<String>, receipts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]], planIDs: Set<String>) -> Bool {
+        guard !accepted.isEmpty, !planIDs.isEmpty else { return false }
+        let settledStates: Set<String> = ["confirmed", "rejected", "cancelled"]
         var settled = Set<String>()
         var open = Set<String>()
         for row in receipts {
-            guard let identity = agreedIdentity(row, jobs: jobs), accepted.contains(identity) else { continue }
-            if terminal.contains(row["state"]?.string ?? "") { settled.insert(identity) }
+            guard let planID = nonempty(row["planId"]?.string), planIDs.contains(planID),
+                  let identity = settlementIdentity(row, jobs: jobs), accepted.contains(identity) else { continue }
+            if settledStates.contains(MobileApplicationPolicy.displayState(row)) { settled.insert(identity) }
             else { open.insert(identity) }
         }
         return open.isEmpty && settled == accepted
