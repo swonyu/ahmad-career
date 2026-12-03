@@ -2330,6 +2330,120 @@ private final class LifecycleSuite {
                   && !bytesService.calls.contains { $0.route == "submit" || $0.route == "advance" },
                   "The next prepare snapshots PDF B, leaves PDF A's snapshot unchanged, and sends no application")
         scenarios += 1
+        // A failed read keeps PDF A. A later file with the same name and different bytes is the next explicit review.
+        let sameName = "Same.pdf"
+        let sameA = pdf
+        let sameB = Data(String(decoding: sameA, as: UTF8.self)
+            .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 612 1008]").utf8)
+        var sameFileA = PhoneApplicationProfile(); try sameFileA.selectResume(sameA, filename: sameName)
+        var sameFileB = PhoneApplicationProfile(); try sameFileB.selectResume(sameB, filename: sameName)
+        try check(sameA != sameB && sameA.starts(with: Data("%PDF-".utf8)) && sameB.starts(with: Data("%PDF-".utf8))
+                  && sameFileA.resumeName == sameFileB.resumeName
+                  && sameFileA.resumeSHA256 != sameFileB.resumeSHA256,
+                  "The same-name replacement is a different valid PDF from the file already prepared")
+        let sameService = TestService()
+        var sameRevision = 3
+        var sameResume = try acceptedPublicResume([
+            "name": .string(sameName), "mime": .string("application/pdf"),
+            "dataBase64": .string(sameA.base64EncodedString())
+        ])
+        var samePlans: [[String: ApplicationValue]] = []
+        var sameAttempts: [[String: ApplicationValue]] = []
+        var sameUploads = 0
+        sameService.handle = { call in
+            switch call.route {
+            case "profile":
+                guard call.method == "PUT", call.body?["expectedRevision"]?.integer == sameRevision,
+                      let upload = call.body?["profile"]?.object["resume"]?.object,
+                      upload["name"]?.string == sameName,
+                      let encoded = upload["dataBase64"]?.string,
+                      ApplicationReadWire.canonicalBase64(encoded) == sameB else {
+                    throw MobileApplicationError(message: "The same-name replacement did not upload PDF B")
+                }
+                sameUploads += 1
+                let accepted = try self.acceptedPublicResume(upload)
+                sameRevision += 1
+                sameResume = accepted
+                return ["ok": .bool(true), "profile": .object(self.server(sameRevision, resume: .object(accepted)))]
+            case "prepare":
+                let ids = call.body?["jobIds"]?.array.compactMap(\.string) ?? []
+                guard call.method == "POST", ids.count == 1,
+                      let job = [jobA, jobB].first(where: { $0["id"]?.string == ids[0] }) else {
+                    throw MobileApplicationError(message: "Prepare did not start from the selected opportunity")
+                }
+                let label = ids[0] == "cv-job-b" ? "b" : "a"
+                let planID = "same-plan-" + label
+                var plan = self.review(planID, revision: sameRevision)
+                var item = self.review(planID, revision: sameRevision)["items"]!.array[0].object
+                item["jobId"] = job["id"]; item["job"] = .object(job); item["resume"] = .object(sameResume)
+                plan["items"] = .array([.object(item)])
+                samePlans.append(plan)
+                sameAttempts.append([
+                    "id": .string("same-attempt-" + label),
+                    "planId": .string(planID), "state": .string("ready"), "jobId": job["id"]!,
+                    "resumeName": sameResume["name"]!, "resumeSHA256": sameResume["sha256"]!,
+                    "profileRevision": .number(Double(sameRevision)), "evidenceMode": .string("test")
+                ])
+                return ["ok": .bool(true), "plan": .object(plan)]
+            case "workspace":
+                return self.workspace(sameRevision, jobs: [jobA, jobB], attempts: sameAttempts,
+                                      plans: samePlans, resume: .object(sameResume))
+            default:
+                throw MobileApplicationError(message: "A same-name CV replacement must not submit or advance")
+            }
+        }
+        let (sameStore, sameFolder, _) = try fixture(initial(), service: sameService)
+        let sameOpened = await sameStore.refresh()
+        try check(sameOpened && sameStore.profile.resumeName == sameName
+                  && sameStore.profile.resumeSHA256 == sameFileA.resumeSHA256
+                  && sameStore.profile.resumeData == nil,
+                  "The saved workspace loads the same filename with PDF A's fingerprint")
+        sameStore.selected = ["cv-job-a"]; await sameStore.prepare()
+        let sameFirst = sameStore.plan?["items"]?.array.first?.object["resume"]?.object
+        try check(sameStore.plan?["id"]?.string == "same-plan-a"
+                  && sameFirst?["name"]?.string == sameName
+                  && sameFirst?["sha256"]?.string == sameFileA.resumeSHA256,
+                  "The first explicit review records PDF A's fingerprint under the shared filename")
+        let missingReplacement = sameFolder.appendingPathComponent(sameName)
+        var failedRead: Error?
+        do { _ = try MobileApplicationPolicy.readResume(at: missingReplacement) } catch { failedRead = error }
+        try check((failedRead as? MobileApplicationError)?.message == MobileApplicationPolicy.unavailableResumeMessage
+                  && sameStore.profile.resumeName == sameName
+                  && sameStore.profile.resumeSHA256 == sameFileA.resumeSHA256
+                  && sameUploads == 0
+                  && sameService.calls.filter { $0.route == "profile" }.isEmpty,
+                  "A failed read of the replacement file leaves PDF A unsaved and unuploaded")
+        try sameB.write(to: missingReplacement)
+        let readReplacement = try MobileApplicationPolicy.readResume(at: missingReplacement)
+        var sameDraft = sameStore.profile
+        try sameDraft.selectResume(readReplacement, filename: missingReplacement.lastPathComponent)
+        let sameSaved = await sameStore.saveProfile(sameDraft, context: sameStore.editContext)
+        try check(sameSaved && sameUploads == 1
+                  && sameStore.profile.resumeName == sameName
+                  && sameStore.profile.resumeSHA256 == sameFileB.resumeSHA256
+                  && sameStore.profile.resumeSHA256 != sameFileA.resumeSHA256,
+                  "The same filename now identifies PDF B after one upload")
+        let sameReread = await sameStore.refresh()
+        let sameKept = sameStore.attempts.first { $0["id"]?.string == "same-attempt-a" }
+        try check(sameReread && sameKept?["resumeName"]?.string == sameName
+                  && sameKept?["resumeSHA256"]?.string == sameFileA.resumeSHA256,
+                  "The earlier review still records PDF A's fingerprint under the shared filename")
+        sameStore.selected = ["cv-job-b"]; await sameStore.prepare()
+        let sameNext = sameStore.plan?["items"]?.array.first?.object["resume"]?.object
+        let sameOld = sameStore.attempts.first { $0["id"]?.string == "same-attempt-a" }
+        let sameNew = sameStore.attempts.first { $0["id"]?.string == "same-attempt-b" }
+        try check(sameStore.plan?["id"]?.string == "same-plan-b"
+                  && sameNext?["name"]?.string == sameName
+                  && sameNext?["sha256"]?.string == sameFileB.resumeSHA256
+                  && sameNext?["sha256"]?.string != sameFileA.resumeSHA256
+                  && sameOld?["resumeSHA256"]?.string == sameFileA.resumeSHA256
+                  && sameNew?["resumeName"]?.string == sameName
+                  && sameNew?["resumeSHA256"]?.string == sameFileB.resumeSHA256
+                  && sameNew?["profileRevision"]?.integer == 4
+                  && sameUploads == 1
+                  && !sameService.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                  "The next explicit review records PDF B under the same filename and leaves PDF A's review unchanged")
+        scenarios += 1
     }
 
     func runPrivateRecords() async throws {

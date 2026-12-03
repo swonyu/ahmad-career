@@ -233,7 +233,7 @@ enum MobileApplicationPolicy {
         // text() then trims with serviceWhitespace. " .pdf" is not a leading dot here, but the
         // trim leaves ".pdf", which the service rejects as a hidden filename.
         let hasControl = filename.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7f }
-        let revealsHiddenName = filename.trimmingCharacters(in: serviceWhitespace).hasPrefix(".")
+        let revealsHiddenName = revealsHiddenPDFName(filename)
         if filename.isEmpty || filename.contains("/") || filename.contains("\\") || filename.contains(":")
             || filename.hasPrefix(".") || revealsHiddenName || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
             return "Use a short PDF filename without path characters."
@@ -424,6 +424,16 @@ enum MobileApplicationPolicy {
             text = text.replacingOccurrences(of: mark, with: "")
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    /// The CV line withholds a stored name when service trimming, matching JavaScript
+    /// trim(), leaves a leading dot. The receipt row itself stays valid.
+    static func receiptResumeName(_ name: String?) -> String? {
+        guard let name, !name.isEmpty, name == name.trimmingCharacters(in: .whitespacesAndNewlines),
+              !revealsHiddenPDFName(name) else { return nil }
+        return name
+    }
+    static func revealsHiddenPDFName(_ name: String) -> Bool {
+        name.trimmingCharacters(in: serviceWhitespace).hasPrefix(".")
     }
     /// A self-entered filename is a private note, never a path, attachment or submission receipt.
     static func manualResumeNameIsValid(_ name: String?) -> Bool {
