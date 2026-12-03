@@ -1374,6 +1374,105 @@ private final class LifecycleSuite {
                       "Relaunch restores the replaced pending PDF's exact name, bytes and fingerprint")
             scenarios += 1
         }
+        // One rejected save of local PDF B, then close and one successful retry. Service PDF A stays until that retry.
+        do {
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 595 842]").utf8)
+            var fileA = PhoneApplicationProfile(); try fileA.selectResume(pdfA, filename: "Uploaded-A.pdf")
+            var fileB = PhoneApplicationProfile(); try fileB.selectResume(pdfB, filename: "Local-B.pdf")
+            try check(pdfA != pdfB && fileA.resumeSHA256 != fileB.resumeSHA256,
+                      "Uploaded PDF A and local PDF B are different valid files")
+            var state = try initial()
+            state.acknowledge(try ApplicationServerProfile(server(3, resume: metadata(fileA))))
+            let service = TestService()
+            var persistedRevision = 3
+            var persistedResume = metadata(fileA)
+            var rejectedSaves = 0
+            var acceptedUploads = 0
+            service.handle = { call in
+                switch call.route {
+                case "profile":
+                    guard call.method == "PUT", call.body?["expectedRevision"]?.integer == persistedRevision else {
+                        throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                    }
+                    if let upload = call.body?["profile"]?.object["resume"]?.object {
+                        let offered = try self.acceptedPublicResume(upload)
+                        guard offered["name"]?.string == "Local-B.pdf", offered["sha256"]?.string == fileB.resumeSHA256 else {
+                            throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                        }
+                        if rejectedSaves == 0 {
+                            rejectedSaves += 1
+                            throw MobileApplicationError(message: "The service could not save this profile. Your phone draft is kept.")
+                        }
+                        acceptedUploads += 1
+                        persistedRevision += 1
+                        persistedResume = .object(offered)
+                    } else if call.body?["profile"]?.object["resume"] == nil {
+                        persistedRevision += 1
+                    } else {
+                        throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                    }
+                    return ["ok": .bool(true), "profile": .object(self.server(persistedRevision, resume: persistedResume))]
+                case "workspace":
+                    return self.workspace(persistedRevision, resume: persistedResume)
+                default:
+                    throw MobileApplicationError(message: "An interrupted CV save must not submit")
+                }
+            }
+            func profileLabel(_ store: NativeApplicationsStore) -> String {
+                store.profileHasConflict ? "Phone draft · resolve profile changes"
+                    : store.profileNeedsSync ? "Phone draft · save before applying"
+                    : ApplicationProfileReadiness(profile: store.profile).nextAction
+            }
+            func cvLabel(_ profile: PhoneApplicationProfile) -> String {
+                profile.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."
+            }
+            let (store, folder, tokens) = try fixture(state, service: service)
+            try check(store.profile.resumeName == "Uploaded-A.pdf" && store.profile.resumeData == nil
+                      && store.profile.resumeSHA256 == fileA.resumeSHA256 && !store.profileNeedsSync
+                      && profileLabel(store) == "Review your application profile"
+                      && cvLabel(store.profile) == "CV stored in this application workspace.",
+                      "The service CV A is the current profile before a local replacement")
+            var draft = store.profile
+            try draft.selectResume(pdfB, filename: "Local-B.pdf")
+            let rejected = await store.saveProfile(draft, context: store.editContext)
+            try check(!rejected && rejectedSaves == 1 && acceptedUploads == 0 && persistedRevision == 3
+                      && persistedResume == metadata(fileA)
+                      && store.profileNeedsSync && store.revision == 3
+                      && store.profile.resumeName == "Local-B.pdf" && store.profile.resumeData == pdfB
+                      && store.profile.resumeSHA256 == fileB.resumeSHA256
+                      && store.message == "The service could not save this profile. Your phone draft is kept."
+                      && profileLabel(store) == "Phone draft · save before applying"
+                      && cvLabel(store.profile) == "Exact file bytes saved with your phone draft.",
+                      "A rejected save keeps local PDF B pending and leaves uploaded PDF A on the service")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let refreshed = await reopened.refresh()
+            try check(refreshed && reopened.profileNeedsSync && reopened.revision == 3
+                      && reopened.profile.resumeName == "Local-B.pdf" && reopened.profile.resumeData == pdfB
+                      && reopened.profile.resumeSHA256 == fileB.resumeSHA256
+                      && persistedResume == metadata(fileA)
+                      && profileLabel(reopened) == "Phone draft · save before applying"
+                      && cvLabel(reopened.profile) == "Exact file bytes saved with your phone draft.",
+                      "Reopening and refreshing restores local PDF B while the service still has PDF A")
+            let retried = await reopened.saveProfile(reopened.profile, context: reopened.editContext)
+            try check(retried && acceptedUploads == 1 && persistedRevision == 4
+                      && reopened.revision == 4 && !reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Local-B.pdf" && reopened.profile.resumeData == nil
+                      && reopened.profile.resumeSHA256 == fileB.resumeSHA256
+                      && reopened.message == "Application details saved. Review each application before sending."
+                      && profileLabel(reopened) == "Review your application profile"
+                      && cvLabel(reopened.profile) == "CV stored in this application workspace.",
+                      "The retry confirms PDF B once and the profile card shows the saved service CV")
+            let repeated = await reopened.saveProfile(reopened.profile, context: reopened.editContext)
+            let uploads = service.calls.filter { $0.route == "profile" && $0.body?["profile"]?.object["resume"] != nil }
+            try check(repeated && acceptedUploads == 1 && uploads.count == 2
+                      && service.calls.filter({ $0.route == "profile" }).count == 3
+                      && service.calls.last?.body?["profile"]?.object["resume"] == nil
+                      && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                      "A later save sends no CV bytes, so PDF B is uploaded only on the rejected attempt and the one retry")
+            scenarios += 1
+        }
         // A reviewed CV keeps A's filename and fingerprint after the current profile is replaced with a different valid PDF B.
         do {
             let pdfA = pdf
