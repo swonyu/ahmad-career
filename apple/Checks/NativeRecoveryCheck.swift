@@ -383,11 +383,35 @@ private final class RecoverySuite {
         let staleEdit = reopened.recordEditContext(for: job)!
         var newer = PhoneRecordDraft(); newer.note = "An intentional newer save"
         try check(reopened.saveRecord(newer, context: staleEdit), "The current record can advance after an editor opened")
-        let beforeStale = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
-        try check(!reopened.saveRecord(older.draft, context: staleEdit),
+        let beforeStale = try savedState(folder)
+        try check(!reopened.saveRecord(older.draft, context: staleEdit)
+                  && reopened.message == "This record changed. Your draft is kept; compare the saved version before replacing it.",
                   "A stale editor cannot overwrite the newer saved revision after recovered selection")
-        try check(try Data(contentsOf: folder.appendingPathComponent("phone-draft.json")) == beforeStale,
-                  "The stale save leaves the newer record and retained alternatives unchanged")
+        let afterStale = try savedState(folder)
+        var withoutCheckpoint = afterStale
+        withoutCheckpoint.recordDrafts = beforeStale.recordDrafts
+        let expectedCheckpoint = PhoneRecordDraftCheckpoint(scope: staleEdit.scope, identity: staleEdit.identity,
+            job: staleEdit.job, recordID: staleEdit.recordID, revision: staleEdit.revision, draft: older.draft)
+        let beforeRecords = try JSONEncoder().encode(beforeStale.applicationRecords)
+        let afterRecords = try JSONEncoder().encode(afterStale.applicationRecords)
+        let beforeAlternatives = try JSONEncoder().encode(beforeStale.recordDraftAlternatives)
+        let afterAlternatives = try JSONEncoder().encode(afterStale.recordDraftAlternatives)
+        try check(beforeStale.recordDrafts.isEmpty
+                  && beforeStale.applicationRecords.count == 1
+                  && beforeStale.applicationRecords[0].revision == 4
+                  && beforeStale.applicationRecords[0].note == "An intentional newer save"
+                  && withoutCheckpoint == beforeStale
+                  && beforeRecords == afterRecords
+                  && beforeAlternatives == afterAlternatives
+                  && afterStale.recordDrafts == [expectedCheckpoint]
+                  && expectedCheckpoint.revision == 3
+                  && expectedCheckpoint.recordID == beforeStale.applicationRecords[0].id
+                  && expectedCheckpoint.draft == older.draft
+                  && expectedCheckpoint.draft.note == "النص المختار من نسخة قديمة\nChosen older text"
+                  && afterStale.recordDraftAlternatives.contains(older)
+                  && afterStale.recordDraftAlternatives.contains(current)
+                  && service.calls.isEmpty,
+                  "A refused stale save keeps every other persisted field, the newer revision, and both recovered alternatives, and stores one private checkpoint for the original record at revision 3 with the exact older note")
         scenarios += 1
 
         var conflicting = initialState
