@@ -138,6 +138,7 @@ struct NativeCareerRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var applications = CareerAppEnvironment.makeApplicationsStore()
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
+    @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
@@ -196,6 +197,7 @@ struct NativeCareerRoot: View {
         .environmentObject(store)
         .environmentObject(applications)
         .environmentObject(discovery)
+        .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in

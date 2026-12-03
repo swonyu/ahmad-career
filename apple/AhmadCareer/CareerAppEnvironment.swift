@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import SwiftUI
+#endif
 
 /// Release builds always use the existing production storage and services.
 /// Debug UI acceptance uses a UUID-scoped simulator folder and offline dependencies.
@@ -15,6 +18,37 @@ enum CareerAppEnvironment {
         #endif
     }
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
+
+    #if os(iOS)
+    static let searchAdLedger = SearchAdImpressionLedger(key: SearchAdImpressionLedger.storageKey
+        + (acceptanceRoot.map { "." + $0.lastPathComponent } ?? ""))
+
+    /// Production has no inventory until the owner selects and approves a
+    /// provider. The offline fixture exercises placement without an ad call,
+    /// an external URL, or a tracking identifier.
+    static func searchAdCandidate() -> SearchAdCandidate? {
+        #if DEBUG
+        guard isUIAcceptance, ProcessInfo.processInfo.environment["CAREER_UI_SYNTHETIC_SEARCH_AD"] == "1" else { return nil }
+        let actions = SyntheticSearchAdActions()
+        return SearchAdCandidate(render: { impression in
+            AnyView(SyntheticSearchAdCreative(actions: actions, onImpression: impression))
+        }, report: {
+            actions.sequence.append("reported")
+            recordSyntheticSearchAdAction("reported")
+        })
+        #else
+        return nil
+        #endif
+    }
+
+    #if DEBUG
+    fileprivate static func recordSyntheticSearchAdAction(_ action: String) {
+        guard let root = acceptanceRoot else { return }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try? Data((action + "\n").utf8).write(to: root.appendingPathComponent("search-ad-action.txt"), options: .atomic)
+    }
+    #endif
+    #endif
 
     #if DEBUG
     static func recordAcceptedExternalURL(_ url: URL) {
@@ -299,6 +333,37 @@ enum CareerAppEnvironment {
         return CareerDiscoveryStore()
     }
 }
+
+#if os(iOS) && DEBUG
+@MainActor
+private final class SyntheticSearchAdActions: ObservableObject {
+    @Published var sequence: [String] = []
+}
+
+private struct SyntheticSearchAdCreative: View {
+    @ObservedObject var actions: SyntheticSearchAdActions
+    let onImpression: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Offline test sponsor").font(.subheadline.weight(.semibold))
+            Button("Open synthetic ad") {
+                actions.sequence.append("opened")
+                CareerAppEnvironment.recordSyntheticSearchAdAction("opened")
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("discovery.ad.open")
+            if !actions.sequence.isEmpty {
+                Text(actions.sequence.joined(separator: ","))
+                    .font(.caption2)
+                    .accessibilityIdentifier("discovery.ad.actions")
+            }
+        }
+        .onAppear(perform: onImpression)
+    }
+}
+#endif
 
 #if DEBUG
 @MainActor

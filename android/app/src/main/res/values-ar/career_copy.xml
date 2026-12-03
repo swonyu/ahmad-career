@@ -77,6 +77,7 @@
     <string name="c_f76d823ea104" formatted="false">"الإنجازات التي يمكنك إثباتها"</string>
     <string name="c_f6b44079c1c8" formatted="false">"يلزم إجراء"</string>
     <string name="c_38da1505ca83" formatted="false">"النشاط"</string>
+    <string name="c_1d97c9fec35a" formatted="false">"إعلان"</string>
     <string name="c_9fd728c66c9a" formatted="false">"إضافة"</string>
     <string name="c_054696cfe0d8" formatted="false">"إضافة جهات عمل سعودية"</string>
     <string name="c_f5661c85b5bc" formatted="false">"أضف تاريخ متابعة في سجل تقديم ليظهر هنا."</string>
@@ -1201,6 +1202,7 @@
     <string name="c_5e52935af589" formatted="false">"استبدال السيرة الذاتية بملف PDF من النسخة الاحتياطية"</string>
     <string name="c_3aed994276dc" formatted="false">"هل تريد استبدال مسودة الهاتف هذه؟"</string>
     <string name="c_3cc811399161" formatted="false">"استبدال البحث الأخير لمساحة العمل هذه"</string>
+    <string name="c_a166ee284511" formatted="false">"الإبلاغ عن الإعلان"</string>
     <string name="c_7666b4180d30" formatted="false">"تاريخ التحقق من البحث"</string>
     <string name="c_7eacb63efc3d" formatted="false">"تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}"</string>
     <string name="c_faa89e930429" formatted="false">"مراجعة تغييرات الملف الشخصي"</string>
