@@ -1264,6 +1264,41 @@ private final class LifecycleSuite {
                       "Relaunch restores pending PDF A's exact name and bytes without contacting a service")
             scenarios += 1
         }
+        // Two different valid PDFs: an offline pending draft replaces A with B and relaunch keeps B.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Offline PDF replacement must not contact the service") }
+            let (store, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+            try check(pdfA != pdfB && pdfA.starts(with: Data("%PDF-".utf8)) && pdfB.starts(with: Data("%PDF-".utf8)),
+                      "Synthetic PDF B is a different valid file from pending PDF A")
+            var draft = store.profile
+            try draft.selectResume(pdfA, filename: "Pending-A.pdf")
+            try check(await store.saveProfile(draft, context: store.editContext)
+                      && store.profileNeedsSync
+                      && store.profile.resumeName == "Pending-A.pdf"
+                      && store.profile.resumeData == pdfA
+                      && service.calls.isEmpty,
+                      "An offline phone save keeps pending PDF A's exact name and bytes")
+            try draft.selectResume(pdfB, filename: "Replacement-B.pdf")
+            try check(draft.resumeSHA256 != store.profile.resumeSHA256, "PDF B has its own fingerprint")
+            try check(await store.saveProfile(draft, context: store.editContext)
+                      && store.profile.resumeName == "Replacement-B.pdf"
+                      && store.profile.resumeData == pdfB
+                      && store.profile.resumeData != pdfA,
+                      "In-place replacement stores PDF B's name and bytes in the same phone draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Replacement-B.pdf"
+                      && reopened.profile.resumeData == pdfB
+                      && reopened.profile.resumeData != pdfA
+                      && reopened.profile.resumeSHA256 == draft.resumeSHA256
+                      && service.calls.isEmpty,
+                      "Relaunch restores the replaced pending PDF's exact name, bytes and fingerprint")
+            scenarios += 1
+        }
         // Failed disk writes must never report a durable profile confirmation; corrupted drafts remain untouched.
         do {
             let service = TestService(); let (store, folder, _) = try fixture(initial(), service: service)
