@@ -232,6 +232,54 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("arabic-saved-reread", app: app)
     }
 
+    func testArabicCorruptTextPDFWarnsWithoutInventingContactDetails() throws {
+        try configure("ar")
+        let app = try launch()
+        try openProfile(app)
+        try enter("application.city", value: "Jeddah", app: app)
+
+        let email = item("application.email", app: app)
+        try require((email.value as? String) == "synthetic@example.invalid",
+                    "The synthetic fixture starts with an existing email", app: app)
+        try tap(email, app: app, forward: false)
+        email.press(forDuration: 1.1)
+        let selectAll = app.menuItems.matching(NSPredicate(format:
+            "label == %@", "تحديد الكل")).element
+        try wait("The real text editing menu offers Select All", app: app, timeout: 10) {
+            selectAll.exists && selectAll.isHittable
+        }
+        selectAll.tap()
+        email.typeText(XCUIKeyboardKey.delete.rawValue)
+        let done = app.buttons.matching(NSPredicate(format: "label == %@", "انتهيت من الكتابة")).element
+        if done.exists { done.tap() }
+        let emptyEmail = email.value as? String ?? ""
+        try require(emptyEmail.isEmpty || emptyEmail == email.placeholderValue,
+                    "The email is empty before importing the selected PDF", app: app)
+
+        let phone = item("application.phone", app: app)
+        let emptyPhone = phone.value as? String ?? ""
+        try require(emptyPhone.isEmpty || emptyPhone == phone.placeholderValue,
+                    "The phone is empty before importing the selected PDF", app: app)
+        try selectPDF("CV-Reader-Corrupt-Ar.pdf", app: app)
+
+        let partial = item("profile.cvReview.partial", app: app)
+        try reveal(partial, app: app)
+        try wait("The on-device Arabic review warns that only part of the PDF was read", app: app, timeout: 20) {
+            partial.exists && partial.label == "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك."
+        }
+        captureCV("corrupt-arabic-partial-warning", app: app)
+        try require(try profileValue("application.email", app: app, forward: false) == "testing@example.test",
+                    "The readable synthetic email fills the previously empty field", app: app)
+        let city = try profileValue("application.city", app: app, forward: false)
+        let firstName = try profileValue("application.firstName", app: app, forward: false)
+        try require(city == "Jeddah" && firstName == "Synthetic",
+                    "Existing edited city and synthetic name remain unchanged", app: app)
+        let importedPhone = try profileValue("application.phone", app: app, forward: false)
+        try require(importedPhone.isEmpty || importedPhone == phone.placeholderValue,
+                    "The corrupt Unicode layer does not invent a phone number", app: app)
+        captureCV("corrupt-arabic-contact-fields", app: app)
+    }
+
     func testRealisticPDFCityFlowsThroughExplicitSearchAndActionableZero() throws {
         try configure("en")
         phase = "cv-search"

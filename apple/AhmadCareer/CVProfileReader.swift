@@ -13,7 +13,7 @@ enum CVProfileReader {
 
     enum Limitation: Hashable {
         case pageLimit, textLimit, ocrLimit, ocrUnavailable, ocrFailed
-        case unreadablePage, tooLarge, unreadableDocument, cancelled
+        case unreadablePage, corruptTextLayer, tooLarge, unreadableDocument, cancelled
     }
 
     struct Coverage {
@@ -68,6 +68,7 @@ enum CVProfileReader {
             let text = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             if text.clipped { limitations.insert(.textLimit) }
+            if hasCorruptArabicTextLayer(text.value) { limitations.insert(.corruptTextLayer) }
             var pageLines = text.value.isEmpty ? [] : [text.value]
             let textLetters = text.value.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
             let needsOCR = textLetters < 20 || hasSubstantialRaster(on: page)
@@ -117,6 +118,31 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// Some system-font PDFs draw correct Arabic but map glyphs back to broken Unicode.
+    /// Shaped letters alone can be valid; repeated ASCII inserted inside Arabic words is not.
+    static func hasCorruptArabicTextLayer(_ text: String) -> Bool {
+        let forms = text.unicodeScalars.filter {
+            (0xFB50...0xFDFF).contains($0.value) || (0xFE70...0xFEFC).contains($0.value)
+        }.count
+        guard forms >= 4 else { return false }
+        let scalars = Array(text.precomposedStringWithCompatibilityMapping.unicodeScalars)
+        guard scalars.count >= 3 else { return false }
+        func arabicLetter(_ scalar: Unicode.Scalar) -> Bool {
+            (0x0600...0x06FF).contains(scalar.value) && CharacterSet.letters.contains(scalar)
+        }
+        var intrusions = 0
+        for index in 1..<(scalars.count - 1) {
+            let scalar = scalars[index]
+            let inserted = scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar)
+                || "#()[]".unicodeScalars.contains(scalar))
+            if inserted && arabicLetter(scalars[index - 1]) && arabicLetter(scalars[index + 1]) {
+                intrusions += 1
+                if intrusions >= 2 { return true }
+            }
+        }
+        return false
     }
 
     private static func limited(_ text: String, characters: Int, lines: Int) -> (value: String, clipped: Bool) {
