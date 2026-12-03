@@ -142,6 +142,7 @@ struct NativeCareerRoot: View {
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
+    @State private var followUpToday = PhoneRecordDay.string(Date())
     private var followUpSchedule: FollowUpSchedule {
         let days = remind ? applications.activeFollowUpDays : []
         return FollowUpSchedule(enabled: remind, days: days, locale: l10n.locale)
@@ -162,7 +163,7 @@ struct NativeCareerRoot: View {
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
-            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil).settingsShortcut() }
+            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil, followUpToday: followUpToday).settingsShortcut() }
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
@@ -194,9 +195,9 @@ struct NativeCareerRoot: View {
         .onAppear { reminders.update(followUpSchedule) }
         .onChange(of: followUpSchedule) { reminders.update($0) }
         .onChange(of: reminders.permissionRevision) { _ in reminders.update(followUpSchedule) }
-        .onChange(of: scenePhase) { if $0 == .active { reminders.update(followUpSchedule) } }
+        .onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            reminders.update(followUpSchedule)
+            followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)
         }
         .tint(.careerAccent)
         .preferredColorScheme(NativeAppearance(rawValue: appearance)?.colorScheme)
@@ -329,8 +330,10 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @State private var query = ""
     @State private var adding = false
+    let followUpToday: String
     @State private var filter: NativeSavedFilter
-    init(showFollowUps: Bool = false) {
+    init(showFollowUps: Bool = false, followUpToday: String) {
+        self.followUpToday = followUpToday
         _filter = State(initialValue: showFollowUps ? .followUps : .all)
     }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
@@ -420,7 +423,7 @@ private struct NativeSavedScreen: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 if let day = applications.followUpDay(for: row.value) {
-                                    Text(l10n.format(day < PhoneRecordDay.string(Date()) ? "Overdue follow-up · {0}" : day == PhoneRecordDay.string(Date()) ? "Follow up today · {0}" : "Follow up · {0}", [l10n.civilDate(day)]))
+                                    Text(l10n.format(PhoneRecordDay.followUpCaption(day, today: followUpToday), [l10n.civilDate(day)]))
                                         .font(.caption).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
