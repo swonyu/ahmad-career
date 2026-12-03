@@ -1455,6 +1455,27 @@ private final class LifecycleSuite {
             try check(store.linkedInProfileSupported == nil && store.profile.linkedin == link, "Disconnect clears LinkedIn service capability while keeping the person's draft")
             scenarios += 1
         }
+        // A resumed review may be read for inspection even when its two posting links disagree.
+        do {
+            let service = TestService()
+            let first = "https://jobs.example/first", other = "https://jobs.example/other"
+            let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string(first),
+                "title": .string("Role"), "company": .string("Fixture")]
+            var crossed = review("crossed-posting")
+            var item = crossed["items"]!.array[0].object, nested = job
+            item["url"] = .string(first); nested["url"] = .string(other); item["job"] = .object(nested)
+            crossed["items"] = .array([.object(item)])
+            let snapshot = workspace(3, jobs: [job], plans: [crossed])
+            service.handle = { _ in snapshot }
+            let (store, _, _) = try fixture(try initial(), service: service)
+            await store.refresh()
+            try check(store.resumeReview(crossed), "The synthetic review can be inspected")
+            let submitted = await store.submitReviewed()
+            try check(!submitted && store.message == "This review no longer matches the prepared jobs. No application was sent."
+                      && !service.calls.contains { $0.route == "submit" },
+                      "Direct approval of contradictory posting links makes no submission request")
+            scenarios += 1
+        }
         // Reviews must display the exact link and both prepare and approval negotiate schema three.
         do {
             let link = "https://www.linkedin.com/in/example-profile", ready = linkedInReview(.string("https://www.linkedin.com/in/example-profile"))
@@ -2781,6 +2802,8 @@ private final class LifecycleSuite {
             let nestedURL = "https://jobs.example/nested"
             let swappedURL = "https://jobs.example/swapped-link"
             let swappedSavedURL = "https://jobs.example/swapped-saved"
+            let conflictingTop = "https://jobs.example/conflicting-top"
+            let conflictingNested = "https://jobs.example/conflicting-nested"
             let otherURL = "https://jobs.example/other"
             let jobs = [job("job-rejected", rejectedURL), job("job-sent", sentURL), job("job-omitted", omittedCountURL),
                         job("job-linked", linkedURL), job("job-nested", nestedURL), job("job-swapped", swappedSavedURL)]
@@ -2791,6 +2814,8 @@ private final class LifecycleSuite {
                 ["id": .string("attempt-omitted-count"), "state": .string("cancelled"), "url": .string(omittedCountURL), "jobId": .string("job-omitted")],
                 ["id": .string("attempt-linked"), "state": .string("rejected"), "jobId": .string("job-linked")],
                 ["id": .string("attempt-nested"), "state": .string("cancelled"), "job": .object(["url": .string(nestedURL)]), "dispatchCount": .number(1)],
+                ["id": .string("attempt-crossed"), "state": .string("rejected"), "url": .string(conflictingTop),
+                 "job": .object(["url": .string(conflictingNested)])],
                 ["id": .string("attempt-swapped"), "state": .string("rejected"), "url": .string(swappedURL), "jobId": .string("job-swapped")],
                 ["id": .string("attempt-unknown"), "state": .string("rejected"), "jobId": .string("missing-job")]
             ]
@@ -2806,6 +2831,8 @@ private final class LifecycleSuite {
             try check(store.hasPriorApplicationOrMarked(url: nestedURL), "A receipt URL nested on the job still blocks that posting")
             try check(store.hasPriorApplicationOrMarked(url: swappedURL) && store.hasPriorApplicationOrMarked(url: swappedSavedURL),
                       "A receipt whose link contradicts its saved job blocks both postings")
+            try check(store.hasPriorApplicationOrMarked(url: conflictingTop) && store.hasPriorApplicationOrMarked(url: conflictingNested),
+                      "Both posting links in an ambiguous service record are excluded from the next automatic batch")
             try check(store.applicationHistoryIdentities == Set([rejectedURL, sentURL, omittedCountURL, linkedURL, nestedURL].map(MobileApplicationPolicy.jobIdentity)),
                       "Search review attributes only matching receipts to a result, including supported and employer-site jobs")
             try check(!store.hasPriorApplicationOrMarked(url: otherURL), "An unrelated posting is not blocked by another job's receipt")

@@ -654,6 +654,16 @@ private final class DiscoverySuite {
             ]
             try check(ApplicationPostingIdentity.matchesPreparedBatch(opened, batchIdentities: batch, jobs: jobs),
                       "The review opens when one eligible job omits its link and the saved job is that posting")
+            var crossedPrepared = opened
+            crossedPrepared[0]["url"] = .string(urlA)
+            crossedPrepared[0]["job"] = .object(["url": .string(urlB)])
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(crossedPrepared, batchIdentities: batch, jobs: jobs)
+                      && ApplicationPostingIdentity.reviewSplit(crossedPrepared, jobs: jobs).unidentifiedEligible == 1,
+                      "A prepared row naming two different public links cannot open or authorize that application")
+            var explicitEmpty = opened
+            explicitEmpty[1]["job"] = .object(["url": .string("")])
+            try check(ApplicationPostingIdentity.matchesPreparedBatch(explicitEmpty, batchIdentities: batch, jobs: jobs),
+                      "A blank service link may resolve to the exact saved posting")
             let split = ApplicationPostingIdentity.reviewSplit(opened, jobs: jobs)
             let accepted = split.ready
             try check(accepted == Set([urlA, urlB].map(MobileApplicationPolicy.jobIdentity))
@@ -734,6 +744,9 @@ private final class DiscoverySuite {
             try check(!gate([crossed], acceptedIDs: onlyA, saved: jobs)
                       && !gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "test", application: "crossed-saved")], acceptedIDs: onlyA, saved: jobs),
                       "A direct link and a nested job link that name different postings do not settle either one")
+            try check(!gate([currentLive, receipt("uncertain", url: urlB, nested: urlA)], acceptedIDs: onlyA, saved: jobs)
+                      && gate([currentLive, receipt("uncertain", url: urlB, nested: urlC)], acceptedIDs: onlyA, saved: jobs),
+                      "Only an unresolved row that actually names the accepted role postpones the next batch")
             let jobsWithoutA = jobs.filter { $0["id"]?.string != "job-a" }
             try check(gate([receipt("confirmed", url: urlA, nested: urlA, jobID: "job-a", evidence: "live", application: "recovered")],
                            acceptedIDs: onlyA, saved: jobsWithoutA),
