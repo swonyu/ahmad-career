@@ -1299,6 +1299,65 @@ private final class LifecycleSuite {
                       "Relaunch restores the replaced pending PDF's exact name, bytes and fingerprint")
             scenarios += 1
         }
+        // A reviewed CV keeps A's filename and fingerprint after the current profile is replaced with a different valid PDF B.
+        do {
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+            var cvA = PhoneApplicationProfile(); try cvA.selectResume(pdfA, filename: "Reviewed-A.pdf")
+            var cvB = PhoneApplicationProfile(); try cvB.selectResume(pdfB, filename: "Current-B.pdf")
+            try check(cvA.resumeData == pdfA && cvB.resumeData == pdfB && cvA.resumeSHA256 != cvB.resumeSHA256,
+                      "Reviewed PDF A and replacement PDF B are different valid files")
+            let service = TestService(); var savedB = false
+            service.handle = { call in
+                switch call.route {
+                case "workspace":
+                    let current = savedB ? cvB : cvA
+                    return self.workspace(savedB ? 4 : 3, resume: self.metadata(current), attempts: [[
+                        "id": .string("reviewed-a"), "state": .string("ready"), "resumeName": .string("Reviewed-A.pdf"),
+                        "resumeSHA256": .string(cvA.resumeSHA256!), "profileRevision": .number(3), "evidenceMode": .string("test")
+                    ]])
+                case "profile":
+                    let resume = call.body?["profile"]?.object["resume"]?.object
+                    guard call.method == "PUT", call.body?["expectedRevision"] == .number(3),
+                          resume?["name"]?.string == "Current-B.pdf",
+                          resume?["dataBase64"]?.string == pdfB.base64EncodedString(),
+                          resume?["dataBase64"]?.string != pdfA.base64EncodedString() else {
+                        throw MobileApplicationError(message: "The replacement upload did not carry PDF B's own bytes")
+                    }
+                    savedB = true
+                    return ["ok": .bool(true), "profile": .object(self.server(4, resume: self.metadata(cvB)))]
+                default: throw MobileApplicationError(message: "Reviewed CV replacement must not use another route")
+                }
+            }
+            let (store, folder, tokens) = try fixture(initial(), service: service)
+            try check(await store.refresh() && store.profile.resumeName == "Reviewed-A.pdf" && store.profile.resumeSHA256 == cvA.resumeSHA256,
+                      "The reviewed workspace loads PDF A's filename and fingerprint")
+            var replacement = store.profile
+            try replacement.selectResume(pdfB, filename: "Current-B.pdf")
+            try check(await store.saveProfile(replacement, context: store.editContext) && savedB,
+                      "Saving the different PDF uploads B's bytes and confirms B's filename")
+            try check(await store.refresh(), "The workspace can be read again after the CV replacement")
+            let attempt = store.attempts.first { $0["id"]?.string == "reviewed-a" }
+            try check(attempt.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
+                      && attempt?["resumeSHA256"]?.string == cvA.resumeSHA256
+                      && attempt?["profileRevision"]?.integer == 3
+                      && store.profile.resumeName == "Current-B.pdf"
+                      && store.profile.resumeSHA256 == cvB.resumeSHA256
+                      && store.profile.resumeData == nil,
+                      "The reviewed attempt keeps A's name, fingerprint and revision while the current profile is B")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(await reopened.refresh(), "Relaunch can read the same workspace")
+            let restored = reopened.attempts.first { $0["id"]?.string == "reviewed-a" }
+            try check(restored.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
+                      && restored?["resumeSHA256"]?.string == cvA.resumeSHA256
+                      && restored?["resumeSHA256"]?.string != cvB.resumeSHA256
+                      && reopened.profile.resumeName == "Current-B.pdf"
+                      && reopened.profile.resumeSHA256 == cvB.resumeSHA256
+                      && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                      "Relaunch still shows reviewed PDF A and current PDF B, and sends no application")
+            scenarios += 1
+        }
         // Failed disk writes must never report a durable profile confirmation; corrupted drafts remain untouched.
         do {
             let service = TestService(); let (store, folder, _) = try fixture(initial(), service: service)
