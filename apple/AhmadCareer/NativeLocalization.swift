@@ -36,6 +36,60 @@ enum NativeSavedSearch {
     }
 }
 
+/// Saved list filters. The visible choice stays on screen; this value is not stored with a record.
+enum NativeSavedFilter: String, CaseIterable, Identifiable {
+    case all = "All", applied = "Applied", followUps = "Follow-ups"
+    var id: String { rawValue }
+}
+
+/// How an empty Saved list recovers. The decision reads the query and filter only.
+enum NativeSavedEmptyRecovery: Equatable {
+    /// Follow-ups is selected and this filter has no dated follow-up, even with the query removed.
+    case noSavedFollowUps
+    /// A search is hiding dated follow-ups. Clearing it leaves Follow-ups selected.
+    case noFollowUpsMatch
+    /// A search is hiding rows in All or Applied. Clearing it leaves that filter selected.
+    case noMatchesClearQuery
+    /// The current filter has nothing to show once the query is empty, so recovery returns to every saved row.
+    case noMatchesShowAll
+
+    var title: String {
+        switch self {
+        case .noSavedFollowUps: return "No follow-ups to show."
+        case .noFollowUpsMatch: return "No follow-ups match."
+        case .noMatchesClearQuery, .noMatchesShowAll: return "No saved roles match this view."
+        }
+    }
+    var message: String {
+        switch self {
+        case .noSavedFollowUps: return "Open an opportunity and add a follow-up date to Your record."
+        case .noFollowUpsMatch, .noMatchesClearQuery, .noMatchesShowAll:
+            return "Your opportunities are still here. Try another term or show all records."
+        }
+    }
+    var buttonTitle: String {
+        switch self {
+        case .noFollowUpsMatch, .noMatchesClearQuery: return "Show all results"
+        case .noSavedFollowUps, .noMatchesShowAll: return "Show all opportunities"
+        }
+    }
+    /// False when the button clears only the query. That action must not change the selected filter.
+    var resetsFilterToAll: Bool {
+        switch self {
+        case .noFollowUpsMatch, .noMatchesClearQuery: return false
+        case .noSavedFollowUps, .noMatchesShowAll: return true
+        }
+    }
+
+    static func decide(filter: NativeSavedFilter, query: String, currentFilterHasRowsWithoutQuery: Bool) -> NativeSavedEmptyRecovery {
+        if filter == .followUps && !currentFilterHasRowsWithoutQuery { return .noSavedFollowUps }
+        if !NativeSavedSearch.terms(query).isEmpty && currentFilterHasRowsWithoutQuery {
+            return filter == .followUps ? .noFollowUpsMatch : .noMatchesClearQuery
+        }
+        return .noMatchesShowAll
+    }
+}
+
 #if os(iOS)
 import SwiftUI
 
