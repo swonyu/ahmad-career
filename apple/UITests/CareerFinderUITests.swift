@@ -2492,7 +2492,7 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false) -> XCUIApplication {
+    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false, expectedCount: Int = 25) -> XCUIApplication {
         let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: mode)
         tab(arabic ? "البحث" : "Search", in: app)
         let search = app.buttons["discovery.search"]
@@ -2505,8 +2505,8 @@ final class CareerFinderUITests: XCTestCase {
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
         let results = app.staticTexts["discovery.currentSearchApply.results"]
-        let expectedCount = mode == "prefilled-choices" ? (arabic ? "١" : "1") : (arabic ? "٢٥" : "25")
-        XCTAssertTrue(results.exists && results.label.contains(expectedCount),
+        let expected = expectedCount.formatted(.number.locale(Locale(identifier: arabic ? "ar@numbers=arab" : "en")))
+        XCTAssertTrue(results.exists && results.label.contains(expected),
                       "The frozen search must include the expected synthetic postings")
         return app
     }
@@ -2546,6 +2546,29 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(consentField.isHittable, "The expanded consent control must belong to the advertised job")
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testReviewRequiresNewConsentWhenAnotherJobBecomesEligible() {
+        let app = openSyntheticCurrentSearchApply("cooldown-review", expectedCount: 2)
+        enableSyntheticApproval(app.switches["discovery.currentSearchApply.consent"], in: app)
+        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        reveal(prepare, in: app)
+        prepare.tap()
+        XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 15))
+        let approve = app.switches["application.review.approval"]
+        let submit = app.buttons["application.review.submit"]
+        reveal(approve, in: app, swipes: 25)
+        enableSyntheticApproval(approve, in: app)
+        reveal(submit, in: app)
+        XCTAssertTrue(submit.isEnabled && submit.label.contains("1"), "The visible approval covers the first job")
+        XCTAssertEqual(waitForObservation(timeout: 90) {
+            submit.exists && submit.label.contains("2") && !submit.isEnabled
+        }, .completed, "The same open review updates at the retry deadline and requires fresh consent")
+        XCTAssertNotEqual(approve.value as? String, "1")
+        enableSyntheticApproval(approve, in: app)
+        XCTAssertTrue(submit.isEnabled)
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     @MainActor
