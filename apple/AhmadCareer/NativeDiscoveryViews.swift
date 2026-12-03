@@ -384,6 +384,8 @@ struct NativeDiscoveryScreen: View {
                     }
                 } header: {
                     Text(l10n("New job alerts"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.alerts.heading")
                 } footer: {
                     Text(l10n("Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent."))
                         .fixedSize(horizontal: false, vertical: true)

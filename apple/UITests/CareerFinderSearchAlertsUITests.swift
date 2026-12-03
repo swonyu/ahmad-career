@@ -114,6 +114,10 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         for language in ["en", "ar"] {
             let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
             tap("discovery.search", in: app)
+            let heading = app.descendants(matching: .any).matching(identifier: "discovery.alerts.heading").firstMatch
+            reveal(heading, in: app)
+            XCTAssertTrue(heading.isHittable, heading.label)
+            XCTAssertTrue(heading.label.contains(language == "ar" ? "تنبيهات الوظائف الجديدة" : "New job alerts"), heading.label)
             let enable = app.buttons["discovery.alerts.enable"]
             reveal(enable, in: app)
             XCTAssertTrue(enable.isHittable, enable.label)
