@@ -650,7 +650,6 @@
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"الحصول على دعم خدمة التقديم"</string>
     <string name="c_7349a6f81256" formatted="false">"احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً."</string>
-    <string name="c_17544944d241" formatted="false">"يصلك تذكير واحد الساعة ٩ صباحًا بالتوقيت المحلي في كل يوم لديك فيه متابعة. عند فتح التطبيق، تُجدول التذكيرات لما يصل إلى ٥٠ موعدًا قادمًا."</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
@@ -981,7 +980,10 @@
     <string name="c_5b6ef13156d7" formatted="false">"خارج نطاق البلدان الحالي"</string>
     <string name="c_712afa80a899" formatted="false">"متابعة متأخرة · "</string>
     <string name="c_55c59944bfe0" formatted="false">"متابعة متأخرة · {0}"</string>
-    <string name="c_b96e6b4bf502" formatted="false">"تظهر المتابعات المتأخرة أولًا. فعّل تذكيرات المتابعة في الإعدادات ليصلك إشعار في الموعد المحدد."</string>
+    <string name="c_6fc7e6ab525b" formatted="false">"تظهر المتابعات المتأخرة أولًا. اسمح بالإشعارات في إعدادات iPhone لجدولة إشعار الساعة ٩ صباحًا لأيام المتابعة التي لم تمر فيها تلك الساعة."</string>
+    <string name="c_6d3cab62a884" formatted="false">"تظهر المتابعات المتأخرة أولًا. تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا. لا يمكن جدولة موعد الساعة ٩ صباحًا بعد مروره."</string>
+    <string name="c_73410215b020" formatted="false">"تظهر المتابعات المتأخرة أولًا. فعّل التذكيرات في الإعدادات لجدولة إشعار الساعة ٩ صباحًا لأيام المتابعة التي لم تمر فيها تلك الساعة."</string>
+    <string name="c_6db1730743f7" formatted="false">"تظهر المتابعات المتأخرة أولًا. عند السماح بالإشعارات، تُجدول تذكيرات لما يصل إلى ٥٠ يوم متابعة لم تمر فيه الساعة ٩ صباحًا."</string>
     <string name="c_04a9b172860b" formatted="false">"أُضيفت السيرة الذاتية بصيغة PDF"</string>
     <string name="c_4625a5c1f016" formatted="false">"السيرة الذاتية بصيغة PDF مطلوبة"</string>
     <string name="c_75fb3c94bb6d" formatted="false">"تم الاحتفاظ بملف PDF في مسودتك الخاصة. احفظ الملف الشخصي المتصل عندما تكون مستعدًا لمشاركته."</string>
@@ -1986,6 +1988,7 @@
     <string name="c_b19832280f3d" formatted="false">"الموقع الإلكتروني أو ملف الأعمال (اختياري)"</string>
     <string name="c_2975132481a7" formatted="false">"أسبوعي"</string>
     <string name="c_1afde71b02ce" formatted="false">"الخطوة التالية"</string>
+    <string name="c_63c19306d233" formatted="false">"عند تفعيل التذكيرات والسماح بالإشعارات، يُجدول هذا الـ iPhone إشعارًا واحدًا لكل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي إذا لم يمضِ ذلك الوقت، بحد أقصى ٥٠ يومًا."</string>
     <string name="c_189b4e11cdad" formatted="false">"نظام العمل"</string>
     <string name="c_d0a9fd643f5c" formatted="false">"تفضيلات العمل"</string>
     <string name="c_87bb59ba2f92" formatted="false">"مساحة العمل"</string>
