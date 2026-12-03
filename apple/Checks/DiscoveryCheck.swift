@@ -1551,6 +1551,12 @@ private final class DiscoverySuite {
             "A Greenhouse EU host is shown as the one canonical board")
         try check(DiscoveryPresentation.directoryBoardLine(name: "  ", boardUrl: europeURL) == europe.boardUrl,
             "A directory caption can show the canonical board without repeating a blank employer name")
+        let posting = "00000000-0000-4000-8000-000000000001"
+        try check(DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL + "/" + posting)
+            == "East Studio · " + global.boardUrl
+            && DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL + "/" + posting)
+            == "East Studio · " + europe.boardUrl,
+            "A posting URL keeps the EU and global boards distinct from the employer name")
         scenarios += 1
     }
 }

@@ -622,7 +622,7 @@ private struct NativeDiscoveryJobDetail: View {
                 Text(l10n("Saving copies this public link and role details into your application workspace. It does not send your profile or submit an application. Confirm qualifications, pay, work authorization and location with the employer."))
             }
             Section(l10n("Source and freshness")) {
-                LabeledContent(l10n("Employer board"), value: job.sourceName)
+                LabeledContent(l10n("Employer board"), value: DiscoveryPresentation.directoryBoardLine(name: job.sourceName, boardUrl: job.url))
                 LabeledContent(l10n("Provider"), value: job.provider == "greenhouse" ? "Greenhouse" : "Lever")
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
                     LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
