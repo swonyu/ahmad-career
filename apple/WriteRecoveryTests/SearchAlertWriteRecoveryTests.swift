@@ -573,6 +573,33 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertGreaterThan(discovery.jobs.count, 1)
     }
 
+    func testCancellingALaterPageDoesNotKeepTheAlertFilter() async throws {
+        let fixture = try await startedWatch()
+        let first = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        let extra = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000199"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [first, second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-cancel/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        let service = PagedDiscoveryHoldingSecondPageWithExtraRole(root: fixture.root)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-cancel-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        let opened = Task { await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000") }
+        await fulfillment(of: [service.gate.entered], timeout: 5)
+        discovery.cancelSearch()
+        service.gate.release()
+        await opened.value
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertEqual(discovery.query, watch.query)
+        XCTAssertTrue(discovery.visibleJobs.map(\.id).contains(extra))
+        XCTAssertTrue(discovery.visibleJobs.map(\.id).contains(first))
+    }
+
     func testStoppingTheWatchDuringALaterPageDoesNotKeepTheAlertFilter() async throws {
         let fixture = try await startedWatch()
         let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"

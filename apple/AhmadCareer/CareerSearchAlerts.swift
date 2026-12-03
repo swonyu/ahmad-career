@@ -602,6 +602,9 @@ final class CareerSearchAlerts: ObservableObject {
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved),
               discovery.currentScope == saved.scope, discovery.query == saved.query,
               discovery.lastQuery == saved.query else { return }
+        // A failed later page can still show the roles already loaded. Cancelling
+        // is the user stopping that open, so the loaded rows stay unfiltered.
+        if discovery.error == "Search stopped. Previous results and saved opportunities are kept." { return }
         discovery.focusAlertMatches(matches, query: saved.query)
     }
 
