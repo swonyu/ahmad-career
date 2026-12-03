@@ -491,6 +491,8 @@
     <string name="c_694553751644" formatted="false">"هل تريد قطع اتصال هذا الهاتف؟"</string>
     <string name="c_04dfac3671b4" formatted="false">"غير متصل"</string>
     <string name="c_a122dba2e7d4" formatted="false">"قُطع الاتصال لهذه الجلسة. "</string>
+    <string name="c_fb6e9ac44414" formatted="false">"قُطع الاتصال لهذه الجلسة. تعذر تسجيل هذا التغيير في ملف مسودة الهاتف. احتُفظ بمحتواه الحالي."</string>
+    <string name="c_268ac4986322" formatted="false">"قُطع الاتصال لهذه الجلسة. تعذر إزالة رمز الاتصال المحفوظ من هذا الهاتف."</string>
     <string name="c_ad2dbcac98fa" formatted="false">"قُطع الاتصال لهذه الجلسة. {0}"</string>
     <string name="c_32d87cef453c" formatted="false">"قُطع الاتصال على هذا الهاتف. تبقى الطلبات الحالية لدى الخدمة."</string>
     <string name="c_3472197b3cd1" formatted="false">"قُطع الاتصال على هذا الهاتف. تعذر على الخدمة تأكيد إلغاء الاتصال عن بُعد؛ وتبقى الطلبات الحالية والجلسة القديمة خاضعة لتلك الخدمة."</string>
@@ -997,6 +999,7 @@
     <string name="c_6bd563a5ce53" formatted="false">"بيانات الهاتف"</string>
     <string name="c_05c855c105b1" formatted="false">"بيانات الهاتف واستعادتها"</string>
     <string name="c_79005c2c8874" formatted="false">"مُسحت بيانات الهاتف وعُطلت إعادة الاتصال. تحتاج إزالة الرمز الآمن إلى محاولة أخرى: "</string>
+    <string name="c_652332b0dd98" formatted="false">"مُسحت بيانات الهاتف وعُطلت إعادة الاتصال. تحتاج إزالة الرمز الآمن إلى محاولة أخرى: تعذر إزالة رمز الاتصال المحفوظ من هذا الهاتف."</string>
     <string name="c_afd532f4eff5" formatted="false">"مُسحت بيانات الهاتف وعُطلت إعادة الاتصال. تحتاج إزالة الرمز الآمن إلى محاولة أخرى: {0}"</string>
     <string name="c_a38592bc05ca" formatted="false">"استُوردت بيانات الهاتف. راجع الملف الشخصي قبل حفظه عبر الإنترنت. دُمجت الروابط المحفوظة وسجل النسخ؛ ولم يُعتمد أو يُرسل أي طلب توظيف."</string>
     <string name="c_a19bf9db4056" formatted="false">"بيانات الهاتف والنسخ الاحتياطي والاسترجاع"</string>

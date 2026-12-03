@@ -489,6 +489,8 @@
 "Disconnect this phone?" = "Disconnect this phone?";
 "Disconnected" = "Disconnected";
 "Disconnected for this session. " = "Disconnected for this session. ";
+"Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved." = "Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved.";
+"Disconnected for this session. The saved connection token could not be removed from this phone." = "Disconnected for this session. The saved connection token could not be removed from this phone.";
 "Disconnected for this session. {0}" = "Disconnected for this session. {0}";
 "Disconnected on this phone. Existing applications remain with the service." = "Disconnected on this phone. Existing applications remain with the service.";
 "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service." = "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service.";
@@ -995,6 +997,7 @@
 "Phone data" = "Phone data";
 "Phone data and recovery" = "Phone data and recovery";
 "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: " = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: ";
+"Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone." = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone.";
 "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: {0}" = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: {0}";
 "Phone data imported. Review the profile before saving online. Saved links and record history were merged; no application was approved or sent." = "Phone data imported. Review the profile before saving online. Saved links and record history were merged; no application was approved or sent.";
 "Phone data, backup and recovery" = "Phone data, backup and recovery";
