@@ -17,6 +17,16 @@ enum CareerAppEnvironment {
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
 
     #if DEBUG
+    static func recordAcceptedExternalURL(_ url: URL) {
+        guard let root = acceptanceRoot else { return }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("external-link.txt")
+        let existing = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? Data((existing + url.absoluteString + "\n").utf8).write(to: file, options: .atomic)
+    }
+    #endif
+
+    #if DEBUG
     private static var currentSearchFixtures: [URL: AcceptanceCurrentSearchApply] = [:]
     private static func currentSearchFixture(_ root: URL) -> AcceptanceCurrentSearchApply {
         if let existing = currentSearchFixtures[root] { return existing }
@@ -601,7 +611,16 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
             attempts = attempts.map { row in
                 guard row["planId"]?.string == id else { return row }
-                var accepted = row; accepted["state"] = .string("confirmed"); return accepted
+                var accepted = row
+                accepted["state"] = .string("confirmed")
+                // The next batch waits for verified test evidence, the same distinction a custom service must meet.
+                accepted["provider"] = .string("lever")
+                accepted["evidenceMode"] = .string("test")
+                accepted["mode"] = .string("test")
+                if let attemptID = accepted["id"]?.string {
+                    accepted["applicationId"] = .string("synthetic-receipt-\(attemptID)")
+                }
+                return accepted
             }
             plans.removeAll { $0["id"]?.string == id }
             return ["ok": .bool(true), "plan": .object(plan),

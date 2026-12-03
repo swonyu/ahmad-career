@@ -63,13 +63,15 @@ enum NativeSavedEmptyRecovery: Equatable {
     var message: String {
         switch self {
         case .noSavedFollowUps: return "Open an opportunity and add a follow-up date to Your record."
-        case .noFollowUpsMatch, .noMatchesClearQuery, .noMatchesShowAll:
+        case .noFollowUpsMatch, .noMatchesClearQuery:
+            return "Your opportunities are still here. Try another term or clear the search."
+        case .noMatchesShowAll:
             return "Your opportunities are still here. Try another term or show all records."
         }
     }
     var buttonTitle: String {
         switch self {
-        case .noFollowUpsMatch, .noMatchesClearQuery: return "Show all results"
+        case .noFollowUpsMatch, .noMatchesClearQuery: return "Clear search"
         case .noSavedFollowUps, .noMatchesShowAll: return "Show all opportunities"
         }
     }

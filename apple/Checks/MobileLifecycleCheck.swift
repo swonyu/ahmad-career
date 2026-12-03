@@ -5,12 +5,21 @@ import Darwin
 private final class TestTokens: ApplicationTokenStore {
     var values: [String: String] = [:]
     var failLoad = false
+    var failRemoveAccount: String?
+    var onSave: ((String) throws -> Void)?
+    var onRemove: ((String) throws -> Void)?
     func load(account: String) throws -> String? {
         if failLoad { throw MobileApplicationError(message: "Keychain temporarily locked") }
         return values[account]
     }
-    func save(_ token: String, account: String) throws { values[account] = token }
-    func remove(account: String) throws { values.removeValue(forKey: account) }
+    func save(_ token: String, account: String) throws { values[account] = token; try onSave?(account) }
+    func remove(account: String) throws {
+        try onRemove?(account)
+        if failRemoveAccount == account {
+            throw MobileApplicationError(message: "The saved connection token could not be removed from this phone.")
+        }
+        values.removeValue(forKey: account)
+    }
 }
 
 @MainActor
@@ -56,8 +65,8 @@ private final class LifecycleSuite {
     var scenarios = 0
     var folders: [URL] = []
     let pdf = SyntheticPDF.onePage
-    func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
-        guard condition() else { throw MobileApplicationError(message: "FAILED: " + message) }
+    func check(_ condition: @autoclosure () throws -> Bool, _ message: String) throws {
+        guard try condition() else { throw MobileApplicationError(message: "FAILED: " + message) }
         checks += 1
     }
     func waitUntil(_ condition: () -> Bool) async throws {
@@ -583,6 +592,29 @@ private final class LifecycleSuite {
                       "Relaunch after expiry stays disconnected and restores the profile and note")
             scenarios += 1
         }
+        // Expiry still names the reconnect action when the keychain keeps the session token.
+        do {
+            let service = TestService(); service.handle = { _ in throw MobileApplicationError(message: expiry, statusCode: 401) }
+            let locked = TestTokens(); locked.failRemoveAccount = "fixture-account"
+            let (store, folder, tokens) = try fixture(try prepared(), service: service, tokens: locked)
+            var profile = store.profile; profile.firstName = "Kept locally"
+            try check(store.keepProfileDraft(profile, context: store.editContext), "The open profile edit is checkpointed before a locked expiry")
+            await store.refresh()
+            let notice = expiry + " Disconnected for this session. The saved connection token could not be removed from this phone."
+            try check(!store.connected && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == notice && store.needsDisconnectCleanup
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == notice
+                      && store.profile.firstName == "Kept locally" && store.profileNeedsSync
+                      && service.calls.allSatisfy { $0.route == "workspace" } && service.invalidations == 1,
+                      "A 401 that cannot remove the token keeps it, the draft, and both notices")
+            let persisted = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!persisted.connectionEnabled && persisted.credentialAccount == "fixture-account",
+                      "The expired phone file stays disconnected and still names the token account")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName == "Kept locally" && tokens.values == ["fixture-account": "synthetic-token"],
+                      "Relaunch after a locked expiry does not restore the session or drop the token")
+            scenarios += 1
+        }
         // Explicit disconnect keeps the same local edits and names the disconnected state.
         do {
             let service = TestService(); service.handle = { call in
@@ -605,6 +637,73 @@ private final class LifecycleSuite {
             try check(!reopened.connected && reopened.profile.firstName == profile.firstName
                       && reopened.restoredRecordDraft(for: restored)?.note == note.note,
                       "Relaunch after an explicit disconnect does not restore the session and keeps the note")
+            scenarios += 1
+        }
+        // A locked keychain disconnects the session but keeps the named token and tells the person.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(try prepared(), service: service, tokens: tokens)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing locked-disconnect context") }
+            var profile = store.profile; profile.firstName = "Kept after locked disconnect"
+            var note = PhoneRecordDraft(); note.note = "ملاحظة تبقى عندما يتعذر حذف الرمز"
+            try check(store.keepProfileDraft(profile, context: store.editContext) && store.keepRecordDraft(note, context: context),
+                      "The private profile and Arabic note are stored before a locked disconnect")
+            await store.disconnect()
+            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!store.connected && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Disconnected for this session. The saved connection token could not be removed from this phone."
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == store.message
+                      && NativeApplicationsStore.connectionFailureIssue(connected: store.connected, message: store.message) == nil
+                      && saved.credentialAccount == "fixture-account" && !saved.connectionEnabled
+                      && saved.profile.firstName == profile.firstName
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A locked keychain leaves the named token, disables the connection, and keeps the draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && reopened.profile.firstName == profile.firstName,
+                      "Relaunch keeps the retry action for the named token without restoring the session")
+            tokens.failRemoveAccount = nil
+            await store.disconnect()
+            let removed = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!store.connected && !store.needsDisconnectCleanup && tokens.values.isEmpty && removed.credentialAccount == nil
+                      && store.message?.hasPrefix("Disconnected on this phone") == true
+                      && store.profile.firstName == profile.firstName,
+                      "Disconnecting again removes the token that the locked attempt kept")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeApplicationsViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            try check(source.contains("if !model.connected && !model.needsDisconnectCleanup { dismiss() }")
+                      && source.contains("connection.retryDisconnect"),
+                      "The connection sheet stays open and can retry when the token remains")
+            scenarios += 1
+        }
+        // If the token was removed but the file remained enabled, retry must save even unchanged in-memory state.
+        do {
+            var legacy = try prepared()
+            legacy.credentialAccount = nil
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Synthetic offline service") }
+            let (store, folder, tokens) = try fixture(legacy, service: service)
+            let file = folder.appendingPathComponent("phone-draft.json")
+            let backup = folder.appendingPathComponent("original.json")
+            try FileManager.default.moveItem(at: file, to: backup)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+            await store.disconnect()
+            for _ in 0..<100 where service.invalidations == 0 { await Task.yield() }
+            try check(service.invalidations > 0 && !store.connected && store.needsDisconnectCleanup
+                      && tokens.values.isEmpty && store.message?.contains("could not record") == true,
+                      "The failed local write remains actionable even after remote revocation also fails")
+            try FileManager.default.removeItem(at: file)
+            try FileManager.default.moveItem(at: backup, to: file)
+            await store.disconnect()
+            let disk = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+            try check(!disk.connectionEnabled && disk.credentialAccount == nil && !store.needsDisconnectCleanup
+                      && disk.profile == legacy.profile && disk.jobs == legacy.jobs,
+                      "Retry durably disables the old connection and preserves the workspace")
             scenarios += 1
         }
         // Switching workspaces parks the unfinished note with its original workspace.
@@ -791,7 +890,210 @@ private final class LifecycleSuite {
         }
     }
 
+    private func blockedDraftFile(_ folder: URL) throws -> URL {
+        let file = folder.appendingPathComponent("phone-draft.json")
+        let backup = folder.appendingPathComponent("blocked-draft.json")
+        try FileManager.default.moveItem(at: file, to: backup)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        return backup
+    }
+    private func restoreBlockedDraftFile(_ folder: URL, backup: URL) throws {
+        let file = folder.appendingPathComponent("phone-draft.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: backup, to: file)
+    }
+    private func storedDraft(_ folder: URL) throws -> PhoneApplicationState {
+        try JSONDecoder().decode(PhoneApplicationState.self,
+            from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+    }
+    func tokenCleanupTransactions() async throws {
+        let second = PhoneRecordScope(origin: "https://second.example", workspaceID: "workspace-b")
+        func legacyWithParkedWorkspace() throws -> PhoneApplicationState {
+            var state = try initial()
+            state.credentialAccount = nil
+            var profile = PhoneApplicationProfile(); profile.firstName = "Other synthetic person"
+            state.workspaceDrafts = [PhoneWorkspaceDraft(scope: second, profile: profile, profileNeedsSync: false,
+                profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil,
+                jobs: [], opportunityDraft: PhoneOpportunityDraft())]
+            return state
+        }
+        func pairingService() -> TestService {
+            let service = TestService("https://second.example")
+            service.handle = { call in
+                if call.route == "session" {
+                    return ["sessionToken": .string("new-synthetic-token"), "workspaceId": .string("workspace-b"),
+                        "profile": .object(self.server(1, name: "Other synthetic person"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(1, name: "Other synthetic person", workspace: "workspace-b")
+            }
+            return service
+        }
+        // A legacy token uses the old origin as its account; switching origin must not lose that key.
+        do {
+            let state = try legacyWithParkedWorkspace(), service = TestService()
+            let tokens = TestTokens(); tokens.failRemoveAccount = state.tokenAccount
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            try check(store.openPhoneWorkspace(second, context: store.workspaceActionContext),
+                      "A workspace switch completes even when its old legacy token cannot be deleted")
+            let saved = try storedDraft(folder)
+            try check(!store.connected && store.needsDisconnectCleanup && saved.recordScope == second
+                      && saved.credentialAccount == "https://first.example" && !saved.connectionEnabled
+                      && tokens.values["https://first.example"] == "synthetic-token",
+                      "The changed origin retains the old legacy token locator and leaves private workspace data separated")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && reopened.profile.firstName == "Other synthetic person"
+                      && reopened.message == "Disconnected for this session. Open connection setup to finish local token cleanup.",
+                      "A relaunch stays in the selected workspace and offers token cleanup")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil,
+                      "Retry removes the old-origin token without reconnecting either workspace")
+            scenarios += 1
+        }
+        // Deletion may succeed while the second file write fails. The first write still records the result.
+        do {
+            var state = try legacyWithParkedWorkspace(); state.credentialAccount = "fixture-account"
+            let service = TestService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            var backup: URL?
+            tokens.onRemove = { account in
+                if account == "fixture-account" && backup == nil { backup = try self.blockedDraftFile(folder) }
+            }
+            try check(store.openPhoneWorkspace(second, context: store.workspaceActionContext) && store.needsDisconnectCleanup,
+                      "A switched workspace stays selected when its locator-clear write fails")
+            try check(tokens.values.isEmpty && store.message?.hasPrefix("Disconnected for this session.") == true,
+                      "A completed token deletion with failed second write is shown as unfinished cleanup")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && (try storedDraft(folder)).recordScope == second,
+                      "Relaunch reads the selected scope and the stale, retryable locator")
+            tokens.onRemove = nil; await reopened.disconnect()
+            try check(!reopened.needsDisconnectCleanup && (try storedDraft(folder)).credentialAccount == nil,
+                      "Retry clears a locator after the token was already removed")
+            scenarios += 1
+        }
+        do {
+            let service = TestService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(initial(), service: service, tokens: tokens)
+            var backup: URL?
+            tokens.onRemove = { account in
+                if account == "fixture-account" && backup == nil { backup = try self.blockedDraftFile(folder) }
+            }
+            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
+                      && store.profile.firstName.isEmpty && !store.connected && store.needsDisconnectCleanup,
+                      "Phone clear reports success and drops visible private data despite a failed locator-clear write")
+            try check(store.message == "Phone data cleared and reconnect disabled. The saved token was removed, but the phone file could not finish cleanup. Retry disconnect in connection setup."
+                      && NativeApplicationsStore.endedConnectionNotice(connected: false, message: store.message) == store.message,
+                      "A clear with completed token deletion gives the accurate retry action in the connection sheet")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName.isEmpty && reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch keeps the cleared data state and permits cleanup after the second write failed")
+            tokens.onRemove = nil; await reopened.disconnect()
+            try check(!reopened.needsDisconnectCleanup && tokens.values.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == nil,
+                      "A second disconnect finishes the local clear without restoring private data")
+            scenarios += 1
+        }
+        // A failed old-token deletion can restore the old connection before any new token is saved.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && store.connected && !store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && (try storedDraft(folder)).connectionEnabled,
+                      "Failed old-token deletion rolls back to the original connected file without saving the candidate token")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(reopened.connected && reopened.serviceAddress == "https://first.example",
+                      "Relaunch restores only the old connection after a successful pairing rollback")
+            scenarios += 1
+        }
+        // If the rollback file write also fails, the staged old locator survives for retry.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            var backup: URL?
+            tokens.onRemove = { account in
+                if account == "fixture-account" && backup == nil { backup = try self.blockedDraftFile(folder) }
+            }
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && !store.connected && store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again.",
+                      "A failed rollback detaches the old client and keeps the old token named")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch from the interrupted rollback stays disconnected with the old token locator")
+            tokens.onRemove = nil; tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup,
+                      "Retry clears the old token after the rollback write failure")
+            scenarios += 1
+        }
+        // A new token saved just before the final file write is still named by the staged file.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            var backup: URL?, newAccount: String?
+            tokens.onSave = { account in
+                newAccount = account; tokens.failRemoveAccount = account
+                backup = try self.blockedDraftFile(folder)
+            }
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && !store.connected && store.needsDisconnectCleanup && newAccount != nil
+                      && tokens.values == [newAccount!: "new-synthetic-token"]
+                      && store.message == "Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again.",
+                      "Failed final write and failed cleanup retain only the newly saved token with its locator")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == newAccount
+                      && reopened.serviceAddress == "https://first.example",
+                      "Relaunch from a saved but uncommitted new token stays on the original disconnected workspace")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil,
+                      "Retry removes the interrupted candidate token without activating it")
+            scenarios += 1
+        }
+        // A failed final pairing write can clean the new token and locator immediately;
+        // the screen must still say that the requested pairing did not finish.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            var backup: URL?
+            tokens.onSave = { _ in backup = try self.blockedDraftFile(folder) }
+            tokens.onRemove = { account in
+                if account != "fixture-account", let saved = backup {
+                    try self.restoreBlockedDraftFile(folder, backup: saved)
+                    backup = nil
+                }
+            }
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && !store.connected && !store.needsDisconnectCleanup && tokens.values.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == nil
+                      && store.message == "Disconnected on this phone. The new connection was not saved. Try pairing again.",
+                      "A cleaned pairing failure names the unfinished connection instead of showing only a generic disconnect")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(!reopened.connected && !reopened.needsDisconnectCleanup
+                      && reopened.profile.firstName == "Example",
+                      "Relaunch after successful candidate cleanup preserves only the original disconnected draft")
+            scenarios += 1
+        }
+    }
+
     func run() async throws {
+        try await tokenCleanupTransactions()
         try await blankPairingCodeRejection()
         try await expiredConnectionKeepsDrafts()
         try await linkedInSuggestionLifecycle()
@@ -2028,6 +2330,120 @@ private final class LifecycleSuite {
                   && !bytesService.calls.contains { $0.route == "submit" || $0.route == "advance" },
                   "The next prepare snapshots PDF B, leaves PDF A's snapshot unchanged, and sends no application")
         scenarios += 1
+        // A failed read keeps PDF A. A later file with the same name and different bytes is the next explicit review.
+        let sameName = "Same.pdf"
+        let sameA = pdf
+        let sameB = Data(String(decoding: sameA, as: UTF8.self)
+            .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 612 1008]").utf8)
+        var sameFileA = PhoneApplicationProfile(); try sameFileA.selectResume(sameA, filename: sameName)
+        var sameFileB = PhoneApplicationProfile(); try sameFileB.selectResume(sameB, filename: sameName)
+        try check(sameA != sameB && sameA.starts(with: Data("%PDF-".utf8)) && sameB.starts(with: Data("%PDF-".utf8))
+                  && sameFileA.resumeName == sameFileB.resumeName
+                  && sameFileA.resumeSHA256 != sameFileB.resumeSHA256,
+                  "The same-name replacement is a different valid PDF from the file already prepared")
+        let sameService = TestService()
+        var sameRevision = 3
+        var sameResume = try acceptedPublicResume([
+            "name": .string(sameName), "mime": .string("application/pdf"),
+            "dataBase64": .string(sameA.base64EncodedString())
+        ])
+        var samePlans: [[String: ApplicationValue]] = []
+        var sameAttempts: [[String: ApplicationValue]] = []
+        var sameUploads = 0
+        sameService.handle = { call in
+            switch call.route {
+            case "profile":
+                guard call.method == "PUT", call.body?["expectedRevision"]?.integer == sameRevision,
+                      let upload = call.body?["profile"]?.object["resume"]?.object,
+                      upload["name"]?.string == sameName,
+                      let encoded = upload["dataBase64"]?.string,
+                      ApplicationReadWire.canonicalBase64(encoded) == sameB else {
+                    throw MobileApplicationError(message: "The same-name replacement did not upload PDF B")
+                }
+                sameUploads += 1
+                let accepted = try self.acceptedPublicResume(upload)
+                sameRevision += 1
+                sameResume = accepted
+                return ["ok": .bool(true), "profile": .object(self.server(sameRevision, resume: .object(accepted)))]
+            case "prepare":
+                let ids = call.body?["jobIds"]?.array.compactMap(\.string) ?? []
+                guard call.method == "POST", ids.count == 1,
+                      let job = [jobA, jobB].first(where: { $0["id"]?.string == ids[0] }) else {
+                    throw MobileApplicationError(message: "Prepare did not start from the selected opportunity")
+                }
+                let label = ids[0] == "cv-job-b" ? "b" : "a"
+                let planID = "same-plan-" + label
+                var plan = self.review(planID, revision: sameRevision)
+                var item = self.review(planID, revision: sameRevision)["items"]!.array[0].object
+                item["jobId"] = job["id"]; item["job"] = .object(job); item["resume"] = .object(sameResume)
+                plan["items"] = .array([.object(item)])
+                samePlans.append(plan)
+                sameAttempts.append([
+                    "id": .string("same-attempt-" + label),
+                    "planId": .string(planID), "state": .string("ready"), "jobId": job["id"]!,
+                    "resumeName": sameResume["name"]!, "resumeSHA256": sameResume["sha256"]!,
+                    "profileRevision": .number(Double(sameRevision)), "evidenceMode": .string("test")
+                ])
+                return ["ok": .bool(true), "plan": .object(plan)]
+            case "workspace":
+                return self.workspace(sameRevision, jobs: [jobA, jobB], attempts: sameAttempts,
+                                      plans: samePlans, resume: .object(sameResume))
+            default:
+                throw MobileApplicationError(message: "A same-name CV replacement must not submit or advance")
+            }
+        }
+        let (sameStore, sameFolder, _) = try fixture(initial(), service: sameService)
+        let sameOpened = await sameStore.refresh()
+        try check(sameOpened && sameStore.profile.resumeName == sameName
+                  && sameStore.profile.resumeSHA256 == sameFileA.resumeSHA256
+                  && sameStore.profile.resumeData == nil,
+                  "The saved workspace loads the same filename with PDF A's fingerprint")
+        sameStore.selected = ["cv-job-a"]; await sameStore.prepare()
+        let sameFirst = sameStore.plan?["items"]?.array.first?.object["resume"]?.object
+        try check(sameStore.plan?["id"]?.string == "same-plan-a"
+                  && sameFirst?["name"]?.string == sameName
+                  && sameFirst?["sha256"]?.string == sameFileA.resumeSHA256,
+                  "The first explicit review records PDF A's fingerprint under the shared filename")
+        let missingReplacement = sameFolder.appendingPathComponent(sameName)
+        var failedRead: Error?
+        do { _ = try MobileApplicationPolicy.readResume(at: missingReplacement) } catch { failedRead = error }
+        try check((failedRead as? MobileApplicationError)?.message == MobileApplicationPolicy.unavailableResumeMessage
+                  && sameStore.profile.resumeName == sameName
+                  && sameStore.profile.resumeSHA256 == sameFileA.resumeSHA256
+                  && sameUploads == 0
+                  && sameService.calls.filter { $0.route == "profile" }.isEmpty,
+                  "A failed read of the replacement file leaves PDF A unsaved and unuploaded")
+        try sameB.write(to: missingReplacement)
+        let readReplacement = try MobileApplicationPolicy.readResume(at: missingReplacement)
+        var sameDraft = sameStore.profile
+        try sameDraft.selectResume(readReplacement, filename: missingReplacement.lastPathComponent)
+        let sameSaved = await sameStore.saveProfile(sameDraft, context: sameStore.editContext)
+        try check(sameSaved && sameUploads == 1
+                  && sameStore.profile.resumeName == sameName
+                  && sameStore.profile.resumeSHA256 == sameFileB.resumeSHA256
+                  && sameStore.profile.resumeSHA256 != sameFileA.resumeSHA256,
+                  "The same filename now identifies PDF B after one upload")
+        let sameReread = await sameStore.refresh()
+        let sameKept = sameStore.attempts.first { $0["id"]?.string == "same-attempt-a" }
+        try check(sameReread && sameKept?["resumeName"]?.string == sameName
+                  && sameKept?["resumeSHA256"]?.string == sameFileA.resumeSHA256,
+                  "The earlier review still records PDF A's fingerprint under the shared filename")
+        sameStore.selected = ["cv-job-b"]; await sameStore.prepare()
+        let sameNext = sameStore.plan?["items"]?.array.first?.object["resume"]?.object
+        let sameOld = sameStore.attempts.first { $0["id"]?.string == "same-attempt-a" }
+        let sameNew = sameStore.attempts.first { $0["id"]?.string == "same-attempt-b" }
+        try check(sameStore.plan?["id"]?.string == "same-plan-b"
+                  && sameNext?["name"]?.string == sameName
+                  && sameNext?["sha256"]?.string == sameFileB.resumeSHA256
+                  && sameNext?["sha256"]?.string != sameFileA.resumeSHA256
+                  && sameOld?["resumeSHA256"]?.string == sameFileA.resumeSHA256
+                  && sameNew?["resumeName"]?.string == sameName
+                  && sameNew?["resumeSHA256"]?.string == sameFileB.resumeSHA256
+                  && sameNew?["profileRevision"]?.integer == 4
+                  && sameUploads == 1
+                  && !sameService.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                  "The next explicit review records PDF B under the same filename and leaves PDF A's review unchanged")
+        scenarios += 1
     }
 
     func runPrivateRecords() async throws {
@@ -2114,8 +2530,17 @@ private final class LifecycleSuite {
                 && !saved.contains("significantTimeChangeNotification"),
                 "Saved uses the refreshed day and does not add a second midnight subscription")
             try check(saved.contains("record.useKeptDraft")
-                && saved.contains("model.recoverableRecordDraft(for: job)"),
-                "The record editor can restore a follow-up kept from a refused save")
+                && saved.contains("model.recoverableRecordDraft(for: job)")
+                && saved.contains("Text(l10n(\"Use this unfinished edit\"))")
+                && !saved.contains("Button(l10n(\"Use this unfinished edit\"))"),
+                "The record editor can restore a follow-up kept from a refused save, and its action wraps")
+            let phoneData = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeApplicationsViews.swift")
+            let phone = try String(contentsOf: phoneData, encoding: .utf8)
+            try check(phone.components(separatedBy: "Text(l10n(\"Use this unfinished edit\"))").count == 3
+                && !phone.contains("Button(l10n(\"Use this unfinished edit\"))")
+                && phone.contains("Text(l10n(\"Other recovered edit versions\")).font(.subheadline.weight(.semibold))\n                            .fixedSize(horizontal: false, vertical: true)"),
+                "Phone data wraps the kept follow-up action in English and Arabic")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.
@@ -2145,6 +2570,24 @@ private final class LifecycleSuite {
                 && store.restoredRecordDraft(for: current) == nil
                 && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25",
                 "A changed record keeps the newer follow-up and holds the refused date for review")
+            let latest = store.recordEditContext(for: localJob)!
+            try check(store.discardRecordDraft(context: latest)
+                && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25"
+                && store.followUpDay(for: localJob) == "2026-12-01"
+                && store.activeFollowUpDays == ["2026-12-01"],
+                "Discarding the current editor leaves the refused follow-up available and the saved day unchanged")
+            var beside = draft
+            beside.note = "Note typed beside the refused follow-up"
+            try check(store.keepRecordDraft(beside, context: latest)
+                && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25"
+                && store.followUpDay(for: localJob) == "2026-12-01"
+                && store.activeFollowUpDays == ["2026-12-01"],
+                "A later checkpoint keeps the refused follow-up available in the editor")
+            try check(store.saveRecord(moved, context: latest, now: now)
+                && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25"
+                && store.followUpDay(for: localJob) == "2026-12-01"
+                && store.activeFollowUpDays == ["2026-12-01"],
+                "Saving the current record leaves the refused follow-up available and the saved day unchanged")
             let kept = store.recoverableRecordDraft(for: localJob)!
             try check(store.useRecoveredRecordDraft(kept)
                 && store.restoredRecordDraft(for: store.recordEditContext(for: localJob)!)?.followUpOn == "2026-12-25"
@@ -2176,12 +2619,23 @@ private final class LifecycleSuite {
                 && CareerNotificationRoute.destination(for: newSearchNotification, activeWatchID: replacementWatchID) == .watchedSearch,
                 "An old notification cannot open a replacement watched search")
             let restoredWatchID = UUID(uuidString: warmWatchID.uuidString)!
-            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil) == .none
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil,
+                    watchFileCanRestore: true) == .waitingForWatch
                 && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: restoredWatchID) == .watchedSearch,
-                "Cold launch waits for the matching restored watch before routing")
+                "A cold tap stays pending until its matching watch restores, then routes normally")
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil) == .none
+                && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil,
+                    watchFileCanRestore: false) == .none
+                && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: replacementWatchID,
+                    watchFileCanRestore: true) == .none,
+                "A deleted watch or a replacement ID cannot open the old notification")
             try check(CareerNotificationRoute.destination(for: oldSearchNotification + "extra", activeWatchID: restoredWatchID) == .none
-                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: restoredWatchID) == .none,
-                "Only the current watch's complete numeric notification identifier routes")
+                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: restoredWatchID) == .none
+                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: nil,
+                    watchFileCanRestore: true) == .none
+                && CareerNotificationRoute.destination(for: "career.search.not-a-uuid.1733184000000", activeWatchID: nil,
+                    watchFileCanRestore: true) == .none,
+                "Only a complete numeric notification identifier can wait for or open its watch")
             try check(CareerNotificationRoute.destination(for: "career.followup.2026-11-20", activeWatchID: nil) == .savedFollowUp
                 && CareerNotificationRoute.destination(for: "career.followup.2026-11-20", activeWatchID: replacementWatchID) == .savedFollowUp,
                 "Follow-up routing is independent of the watched search on warm and cold launches")
@@ -2201,6 +2655,12 @@ private final class LifecycleSuite {
                 && time?.hour == 9 && time?.minute == 0 && time?.timeZone == nil
                 && time?.calendar?.timeZone.identifier == TimeZone.autoupdatingCurrent.identifier,
                 "The stored Saudi follow-up remains a Gregorian civil day at 9 AM in the current time zone")
+            let cutoff = ISO8601DateFormatter().date(from: "2026-06-15T06:00:00Z")! // 9 AM in Riyadh
+            let dueDate = ["2026-06-15"]
+            try check(FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(-1), zone: riyadh, limit: 50).count == 1
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff, zone: riyadh, limit: 50).isEmpty
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(1), zone: riyadh, limit: 50).isEmpty,
+                "A Saudi follow-up is schedulable until its local 9 AM deadline")
             let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
@@ -2234,6 +2694,144 @@ private final class LifecycleSuite {
                 && !store.hasPriorApplicationOrMarked(url: localJob["url"]!.string!),
                 "An explicit not-applied correction clears the current-search local duplicate mark")
             try check(!store.saveRecord(draft, context: context, now: now), "An earlier editor revision cannot overwrite a newer saved record")
+            scenarios += 1
+        }
+        // Current-search selection uses the same identity as review and receipts.
+        do {
+            func job(_ id: String, _ url: String) -> [String: ApplicationValue] {
+                ["id": .string(id), "url": .string(url), "title": .string("Synthetic role"), "company": .string("Fixture")]
+            }
+            let rejectedURL = "https://jobs.example/rejected"
+            let sentURL = "https://jobs.example/sent"
+            let omittedCountURL = "https://jobs.example/omitted-count"
+            let linkedURL = "https://jobs.example/linked-only"
+            let nestedURL = "https://jobs.example/nested"
+            let swappedURL = "https://jobs.example/swapped-link"
+            let swappedSavedURL = "https://jobs.example/swapped-saved"
+            let otherURL = "https://jobs.example/other"
+            let jobs = [job("job-rejected", rejectedURL), job("job-sent", sentURL), job("job-omitted", omittedCountURL),
+                        job("job-linked", linkedURL), job("job-nested", nestedURL), job("job-swapped", swappedSavedURL)]
+            let attempts: [[String: ApplicationValue]] = [
+                ["id": .string("attempt-rejected"), "state": .string("rejected"), "url": .string(rejectedURL), "jobId": .string("job-rejected")],
+                ["id": .string("attempt-sent"), "state": .string("cancelled"), "url": .string(sentURL), "jobId": .string("job-sent"),
+                 "dispatchCount": .number(1), "dispatchedAt": .string("2026-12-01T00:00:00Z")],
+                ["id": .string("attempt-omitted-count"), "state": .string("cancelled"), "url": .string(omittedCountURL), "jobId": .string("job-omitted")],
+                ["id": .string("attempt-linked"), "state": .string("rejected"), "jobId": .string("job-linked")],
+                ["id": .string("attempt-nested"), "state": .string("cancelled"), "job": .object(["url": .string(nestedURL)]), "dispatchCount": .number(1)],
+                ["id": .string("attempt-swapped"), "state": .string("rejected"), "url": .string(swappedURL), "jobId": .string("job-swapped")],
+                ["id": .string("attempt-unknown"), "state": .string("rejected"), "jobId": .string("missing-job")]
+            ]
+            let service = TestService()
+            service.handle = { _ in self.workspace(3, jobs: jobs, attempts: attempts) }
+            let (store, _, _) = try fixture(try initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded, "The prior-attempt fixture loads through the workspace parser")
+            try check(store.hasPriorApplicationOrMarked(url: rejectedURL), "A rejected receipt keeps that posting out of the next batch")
+            try check(store.hasPriorApplicationOrMarked(url: sentURL), "A cancellation that already sent keeps that posting out of the next batch")
+            try check(store.hasPriorApplicationOrMarked(url: omittedCountURL), "A cancellation with no dispatch count still keeps that posting out of the next batch")
+            try check(store.hasPriorApplicationOrMarked(url: linkedURL), "A receipt that names the saved job still blocks that posting when its own URL is absent")
+            try check(store.hasPriorApplicationOrMarked(url: nestedURL), "A receipt URL nested on the job still blocks that posting")
+            try check(store.hasPriorApplicationOrMarked(url: swappedURL) && store.hasPriorApplicationOrMarked(url: swappedSavedURL),
+                      "A receipt whose link contradicts its saved job blocks both postings")
+            try check(!store.hasPriorApplicationOrMarked(url: otherURL), "An unrelated posting is not blocked by another job's receipt")
+            try check(!service.calls.contains { ["prepare", "submit", "advance", "stop"].contains($0.route) },
+                      "Recognizing a prior attempt does not prepare or send an application")
+            scenarios += 1
+        }
+        // Parse malformed historical evidence through the same typed workspace boundary as a service read.
+        do {
+            let fields = ["dispatchedAt", "confirmedAt", "applicationId"]
+            let jobs = (0..<fields.count + 2).map { index -> [String: ApplicationValue] in
+                ["id": .string("job-\(index)"), "url": .string("https://jobs.example/receipt-\(index)"),
+                 "title": .string("Synthetic role"), "company": .string("Fixture")]
+            }
+            var attempts = fields.enumerated().map { index, field -> [String: ApplicationValue] in
+                ["id": .string("attempt-\(index)"), "jobId": .string("job-\(index)"),
+                 "url": jobs[index]["url"]!, "planId": .string("plan-\(index)"),
+                 "state": .string("cancelled"), "dispatchCount": .number(0),
+                 "error": .object(["message": .string(MobileApplicationPolicy.stoppedBeforeSendMessage)]),
+                 field: .object(["unexpected": .string("value")])]
+            }
+            attempts.append(["id": .string("attempt-3"), "jobId": .string("job-3"), "url": jobs[3]["url"]!,
+                             "planId": .string("plan-3"), "state": .string("cancelled"),
+                             "dispatchCount": .number(0), "dispatchedAt": .null,
+                             "error": .object(["message": .string(MobileApplicationPolicy.stoppedBeforeSendMessage)])])
+            attempts.append(["id": .string("attempt-4"), "jobId": .string("job-4"), "url": jobs[4]["url"]!,
+                             "planId": .string("plan-4"), "state": .string("cancelled"),
+                             "dispatchCount": .number(0), "applicationId": .string("projected-legacy-id"),
+                             "_careerHistoricalApplicationId": .bool(true)])
+            let wire = try JSONEncoder().encode(workspace(3, jobs: jobs, attempts: attempts))
+            let parsed = try JSONDecoder().decode([String: ApplicationValue].self, from: wire)
+            let parsedRows = parsed["attempts"]?.array.map(\.object) ?? []
+            try check(parsedRows.count == attempts.count && fields.enumerated().allSatisfy { index, field in
+                parsedRows[index][field] == .object(["unexpected": .string("value")])
+            }, "The actual JSON decoder preserves malformed receipt fields as objects")
+            let service = TestService(); service.handle = { _ in parsed }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded && store.displayAttempts.count == attempts.count,
+                      "The synthetic service workspace reaches the normal phone receipt projection")
+            try check(store.displayUncertainApplicationCount == fields.count
+                      && store.displayConfirmedApplicationCount == 0,
+                      "Malformed receipt evidence appears as uncertain and never inflates confirmed activity")
+            for index in jobs.indices {
+                let url = jobs[index]["url"]!.string!
+                let row = store.displayAttempts.first { $0["id"]?.string == "attempt-\(index)" }!
+                let settled = ApplicationPostingIdentity.everyAcceptedPostingSettled(
+                    accepted: [MobileApplicationPolicy.jobIdentity(url)], receipts: store.attempts,
+                    jobs: store.jobs, planIDs: ["plan-\(index)"])
+                try check(store.hasPriorApplicationOrMarked(url: url)
+                          && (index < fields.count
+                              ? MobileApplicationPolicy.displayState(row) == "uncertain"
+                                && !MobileApplicationPolicy.stoppedBeforeSend(row)
+                                && !MobileApplicationPolicy.showsRenderedReason(row, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+                                && !settled
+                              : MobileApplicationPolicy.displayState(row) == "cancelled"
+                                && MobileApplicationPolicy.stoppedBeforeSend(row)
+                                && (index != fields.count || MobileApplicationPolicy.showsRenderedReason(row, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage))
+                                && settled),
+                          "Malformed evidence holds the posting; valid zero-dispatch and historical stops retain their rule")
+            }
+            try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" },
+                      "Reading malformed receipt evidence never prepares, stops, advances or sends")
+            scenarios += 1
+        }
+        // Putting the follow-up editor back on the saved day drops that revision's checkpoint.
+        do {
+            var state = PhoneApplicationState(); state.jobs = [localJob]
+            let service = TestService(); let (store, folder, tokens) = try fixture(state, service: service)
+            let created = store.recordEditContext(for: localJob)!
+            var saved = PhoneRecordDraft(); saved.followUpOn = "2026-12-20"; saved.note = "Synthetic follow-up"
+            try check(store.saveRecord(saved, context: created, now: now), "A dated follow-up exists before an editor revert")
+            let current = store.recordEditContext(for: localJob)!
+            var moved = saved; moved.followUpOn = "2026-12-25"
+            var movedAgain = saved; movedAgain.followUpOn = "2026-12-26"
+            try check(store.keepRecordDraft(moved, context: current) && store.keepRecordDraft(movedAgain, context: current), "Two unfinished follow-up edits checkpoint before the editor returns to the saved day")
+            try check(store.unfinishedRecordDrafts.map(\.draft.followUpOn) == ["2026-12-26"]
+                      && store.recoveredRecordDrafts.map(\.draft.followUpOn) == ["2026-12-25"],
+                      "The newer unfinished follow-up is current and the previous one is retained")
+            try check(store.releaseUnchangedRecordDraft(context: current)
+                      && store.unfinishedRecordDrafts.isEmpty && store.recoveredRecordDrafts.isEmpty
+                      && store.followUpDay(for: localJob) == "2026-12-20",
+                      "Returning to the saved day drops both checkpoints for that revision without changing the schedule")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.restoredRecordDraft(for: reopened.recordEditContext(for: localJob)!) == nil
+                      && reopened.activeFollowUpDays == ["2026-12-20"],
+                      "The reverted follow-up stays unsaved after relaunch")
+            let latest = store.recordEditContext(for: localJob)!
+            var refused = saved; refused.followUpOn = "2026-12-30"
+            try check(!store.saveRecord(refused, context: created, now: now)
+                      && store.releaseUnchangedRecordDraft(context: latest)
+                      && store.restoredRecordDraft(for: created)?.followUpOn == "2026-12-30"
+                      && store.restoredRecordDraft(for: latest) == nil
+                      && store.followUpDay(for: localJob) == "2026-12-20",
+                      "Clearing the current editor revision leaves a refused follow-up from the older revision")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeCareerViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            try check(source.contains("model.releaseUnchangedRecordDraft(context: context)")
+                      && source.contains(".onChange(of: changed)") && source.contains("else if needsRevertCleanup"),
+                      "The record editor drops a follow-up checkpoint when the open draft matches the saved record")
             scenarios += 1
         }
         // Bad dates/notes and unreadable future record formats never overwrite existing phone data.
@@ -2459,6 +3057,306 @@ private final class LifecycleSuite {
             destination = first; let returned = await store.connect(address: first.origin.absoluteString, code: "PAIR-A")
             try check(returned && store.currentRecord(for: remoteJob)?.note == record.note && store.isMarkedApplied(remoteJob), "Returning to the original workspace restores its private record without re-creating it")
             try check(store.currentRecord(for: remoteJob)?.manualResumeName == "Private-CV-A.pdf", "The private filename returns only with its original record scope")
+            scenarios += 1
+        }
+        // The same posting can already have a workspace note. Linking must not replace either saved note.
+        do {
+            let tracked = publicURL + "?utm_source=phone&b=2&a=1"
+            let ordered = publicURL + "?a=1&b=2&lever-source=board"
+            let serviceURL = publicURL + "?fbclid=synthetic&b=2&a=1"
+            try check(MobileApplicationPolicy.savedPresentationIdentity(tracked) == MobileApplicationPolicy.savedPresentationIdentity(ordered)
+                && MobileApplicationPolicy.savedPresentationIdentity(ordered) == MobileApplicationPolicy.savedPresentationIdentity(serviceURL),
+                "Tracking parameters and query order are the same posting")
+            var phoneJob = localJob; phoneJob["url"] = .string(tracked)
+            var workspaceJob = localJob; workspaceJob["id"] = .string("workspace-copy"); workspaceJob["url"] = .string(ordered); workspaceJob.removeValue(forKey: "localOnly")
+            var otherJob = localJob; otherJob["id"] = .string("other-posting"); otherJob["url"] = .string("https://careers.example.com/roles/another-role")
+            var state = PhoneApplicationState(); state.jobs = [phoneJob]
+            var local = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(phoneJob))
+            local.stage = .interview; local.appliedElsewhere = true; local.note = "Local interview note"; local.followUpOn = "2026-12-20"
+            let destinationScope = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            var existing = PhoneOpportunityRecord(scope: destinationScope, job: PhoneRecordJob(workspaceJob))
+            existing.stage = .offer; existing.appliedElsewhere = true; existing.note = "Workspace offer note"; existing.followUpOn = "2026-12-01"
+            var unrelated = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(otherJob)); unrelated.note = "Other posting note"
+            state.applicationRecords = [local, existing, unrelated]
+            var unfinished = PhoneRecordDraft(); unfinished.note = "Unfinished local edit"; unfinished.stage = .interview
+            var unrelatedDraft = PhoneRecordDraft(); unrelatedDraft.note = "Different posting draft"
+            state.recordDrafts = [
+                PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: local.identity, job: local.job, recordID: local.id, revision: local.revision, draft: unfinished),
+                PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: unrelated.identity, job: unrelated.job, recordID: unrelated.id, revision: unrelated.revision, draft: unrelatedDraft)
+            ]
+            var serviceJob = workspaceJob; serviceJob["id"] = .string("service-designer"); serviceJob["url"] = .string(serviceURL)
+            let service = TestService()
+            service.handle = { call in
+                if call.route == "session" { return ["ok": .bool(true), "sessionToken": .string("linked-token"), "workspaceId": .string("workspace-a"), "profile": .object(self.server(3))] }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3, jobs: [serviceJob])
+            }
+            let (store, folder, _) = try fixture(state, service: service)
+            let linked = await store.connect(address: service.origin.absoluteString, code: "PAIR")
+            let serviceRow = store.savedOpportunities.first { $0["id"]?.string == "service-designer" }!
+            let localRow = store.savedOpportunities.first { $0["id"]?.string == "record-" + local.id }!
+            try check(linked && store.currentRecord(for: serviceRow)?.note == existing.note && store.currentRecord(for: serviceRow)?.stage == .offer
+                && store.currentRecord(for: localRow)?.note == local.note && store.currentRecord(for: localRow)?.stage == .interview,
+                "Connecting and its refresh keep both saved notes and stages for one posting")
+            try check(store.savedDetailOpportunity(id: "local-record-job", rememberedIdentity: local.identity) == nil,
+                "An open phone bookmark does not switch to the workspace note while both records remain")
+            var edited = PhoneRecordDraft(store.currentRecord(for: serviceRow)); edited.note = "Saved only on the workspace row"
+            try check(store.saveRecord(edited, context: store.recordEditContext(for: serviceRow)!, now: now)
+                && store.currentRecord(for: serviceRow)?.note == edited.note
+                && store.currentRecord(for: localRow)?.note == local.note && store.currentRecord(for: localRow)?.stage == .interview,
+                "Saving the workspace record does not replace the separate phone note")
+            let refreshed = await store.refresh()
+            try check(refreshed && store.currentRecord(for: serviceRow)?.note == edited.note && store.currentRecord(for: localRow)?.note == local.note,
+                "A later refresh still leaves both saved notes in place")
+            let phoneEditor = store.recordEditContext(for: localRow)!
+            try check(store.unfinishedRecordDrafts.isEmpty && store.restoredRecordDraft(for: phoneEditor)?.note == unfinished.note,
+                "Before association, the unfinished phone edit is recovered from its own row rather than the workspace note")
+            let adopted = store.adoptUnpairedRecord(store.recordAdoptionContext(for: localRow)!)
+            let shared = store.savedOpportunities.first { $0["id"]?.string == "service-designer" }!
+            let notes = Set(store.recordVersions(for: shared).map { "\($0.archived):\($0.stage.rawValue):\($0.note)" })
+            try check(adopted && store.recordEditContext(for: shared) == nil && notes == ["false:offer:\(edited.note)", "false:interview:\(local.note)"],
+                "Associating the phone record keeps both saved notes and blocks a silent replacement")
+            let sameOwner = store.savedComparisonOwner
+            try check(store.savedDetailOpportunity(id: "local-record-job", rememberedIdentity: local.identity, rememberedOwner: sameOwner)?["id"]?.string == "service-designer",
+                "Once both records share one row, the open bookmark shows that comparison")
+            try check(!store.saveRecord(PhoneRecordDraft(), context: phoneEditor, now: now),
+                "An editor captured before association cannot write over either saved note")
+            try check(store.recoveredRecordDrafts.map(\.draft.note) == [unfinished.note] && store.unfinishedRecordDrafts.isEmpty,
+                "The unfinished phone edit is offered for recovery beside the two saved notes")
+            try check(store.useRecordVersion(local.id, context: store.recordChoiceContext(for: shared))
+                && store.currentRecord(for: shared)?.note == local.note
+                && store.recordVersions(for: shared).contains { $0.archived && $0.note == edited.note },
+                "Choosing the phone note archives the workspace note instead of deleting it")
+            let recovered = store.recoveredRecordDrafts.first { $0.draft.note == unfinished.note }!
+            try check(store.useRecoveredRecordDraft(recovered) && store.unfinishedRecordDrafts.map(\.draft.note) == [unfinished.note]
+                && store.currentRecord(for: shared)?.note == local.note,
+                "Using the unfinished edit restores it for review without replacing the saved note")
+            let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(stored.recordDrafts.contains { $0.scope.isLocal && $0.draft.note == unrelatedDraft.note }
+                && stored.applicationRecords.contains { $0.scope.isLocal && $0.note == unrelated.note },
+                "A different posting's note and unfinished edit stay on the phone")
+            scenarios += 1
+        }
+        // Choosing either shown version, or canceling that choice, must not delete the other note. Another account cannot see it.
+        do {
+            let tracked = publicURL + "?utm_source=phone&b=2&a=1"
+            let ordered = publicURL + "?a=1&b=2&lever-source=board"
+            var phoneJob = localJob; phoneJob["url"] = .string(tracked)
+            var workspaceJob = localJob; workspaceJob["id"] = .string("workspace-copy"); workspaceJob["url"] = .string(ordered); workspaceJob.removeValue(forKey: "localOnly")
+            var state = PhoneApplicationState(); state.jobs = [phoneJob]
+            var local = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(phoneJob))
+            local.stage = .interview; local.appliedElsewhere = true; local.note = "Phone copy note"; local.followUpOn = "2026-12-20"
+            let workspaceScope = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            var workspace = PhoneOpportunityRecord(scope: workspaceScope, job: PhoneRecordJob(workspaceJob))
+            workspace.stage = .offer; workspace.appliedElsewhere = true; workspace.note = "Workspace copy note"; workspace.followUpOn = "2026-12-01"
+            state.applicationRecords = [local, workspace]
+            var serviceJob = workspaceJob; serviceJob["id"] = .string("service-designer"); serviceJob["url"] = .string(publicURL + "?fbclid=synthetic&b=2&a=1")
+            let first = TestService(), second = TestService(); var destination = first
+            first.handle = { call in
+                if call.route == "session" { return ["ok": .bool(true), "sessionToken": .string("workspace-a-token"), "workspaceId": .string("workspace-a"), "profile": .object(self.server(3))] }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3, jobs: [serviceJob])
+            }
+            second.handle = { call in
+                if call.route == "session" { return ["ok": .bool(true), "sessionToken": .string("workspace-b-token"), "workspaceId": .string("workspace-b"), "profile": .object(self.server(3))] }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3, jobs: [serviceJob], workspace: "workspace-b")
+            }
+            let (store, folder, tokens) = try fixture(state, service: first, factory: { _, token in destination.token = token; return destination })
+            let path = folder.appendingPathComponent("phone-draft.json")
+            let linked = await store.connect(address: first.origin.absoluteString, code: "PAIR")
+            try check(linked, "The first workspace connects")
+            let localRow = store.savedOpportunities.first { $0["id"]?.string == "record-" + local.id }!
+            try check(store.adoptUnpairedRecord(store.recordAdoptionContext(for: localRow)!), "Both versions are shown on one posting")
+            let shared = store.savedOpportunities.first { $0["id"]?.string == "service-designer" }!
+            let shown = store.recordVersions(for: shared).filter { !$0.archived }
+            try check(Set(shown.map(\.note)) == ["Phone copy note", "Workspace copy note"], "Both the phone and workspace copies are the versions offered")
+            let captured = store.recordChoiceContext(for: shared)
+            let beforeCancel = try Data(contentsOf: path)
+            // The confirmation's Keep current records action dismisses without calling useRecordVersion.
+            let afterCancel = try Data(contentsOf: path)
+            try check(beforeCancel == afterCancel && store.recordVersions(for: shared).filter { !$0.archived }.count == 2,
+                "Canceling the workspace choice leaves both notes and the saved file unchanged")
+            try check(store.useRecordVersion(workspace.id, context: captured)
+                && store.currentRecord(for: shared)?.note == "Workspace copy note"
+                && store.recordVersions(for: shared).contains { $0.id == local.id && $0.archived && $0.note == "Phone copy note" },
+                "The confirmed workspace choice keeps the phone note as an earlier version")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, token in destination.token = token; return destination })
+            let revived = await reopened.refresh()
+            let reopenedRow = reopened.savedOpportunities.first { $0["id"]?.string == "service-designer" }!
+            try check(revived && reopened.currentRecord(for: reopenedRow)?.note == "Workspace copy note"
+                && reopened.recordVersions(for: reopenedRow).contains { $0.id == local.id && $0.note == "Phone copy note" },
+                "Relaunch keeps the unchosen phone note")
+            let phoneHistory = reopened.recordVersions(for: reopenedRow).first { $0.id == local.id }!
+            try check(reopened.useRecordVersion(local.id, context: reopened.recordChoiceContext(for: reopenedRow))
+                && reopened.currentRecord(for: reopenedRow)?.note == "Phone copy note"
+                && reopened.recordVersions(for: reopenedRow).contains { $0.id == workspace.id && $0.archived && $0.note == "Workspace copy note" }
+                && reopened.recordVersions(for: reopenedRow).contains { $0.id == phoneHistory.id && $0.note == phoneHistory.note && $0.archived }
+                && reopened.activeFollowUpDays == ["2026-12-20"],
+                "Choosing the phone copy afterward keeps the workspace note and the original phone version")
+            destination = second
+            let switched = await reopened.connect(address: second.origin.absoluteString, code: "PAIR-B")
+            let visibleNotes = reopened.savedOpportunities.flatMap { reopened.recordVersions(for: $0).map(\.note) }
+            let comparisonNotes = reopened.savedOpportunities.compactMap { job -> String? in
+                guard let key = reopened.savedComparisonKey(for: job), let item = reopened.savedComparisonItem(for: key) else { return nil }
+                return item.stage?.title
+            }
+            let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: path))
+            try check(switched && !visibleNotes.contains("Phone copy note") && !visibleNotes.contains("Workspace copy note")
+                && reopened.currentRecord(for: serviceJob) == nil
+                && reopened.recordVersions(for: serviceJob).isEmpty
+                && reopened.followUpDay(for: serviceJob) == nil
+                && !reopened.activeFollowUpDays.contains("2026-12-20") && !reopened.activeFollowUpDays.contains("2026-12-01")
+                && !comparisonNotes.contains("Interview") && !comparisonNotes.contains("Offer")
+                && reopened.unfinishedRecordDrafts.isEmpty && reopened.recoveredRecordDrafts.isEmpty
+                && stored.applicationRecords.contains { $0.scope.workspaceID == "workspace-a" && $0.note == "Phone copy note" }
+                && stored.applicationRecords.contains { $0.scope.workspaceID == "workspace-a" && $0.note == "Workspace copy note" },
+                "A different workspace cannot see the previous account's record versions, and both notes remain stored with that account")
+            scenarios += 1
+        }
+        // A refusal that says the note was kept must actually store it.
+        do {
+            var state = PhoneApplicationState(); state.jobs = [localJob]
+            let service = TestService()
+            let (store, _, _) = try fixture(state, service: service)
+            let context = store.recordEditContext(for: localJob)!
+            let removal = store.removalContext("local-record-job")!
+            try check(store.removeLocalJob(removal), "The saved link can be removed before the open note is saved")
+            var kept = PhoneRecordDraft(); kept.note = "Note kept after the saved link was removed"
+            try check(!store.saveRecord(kept, context: context, now: now)
+                && store.restoredRecordDraft(for: context)?.note == kept.note
+                && store.message == "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+                && store.currentRecord(for: localJob) == nil && service.calls.isEmpty,
+                "Removing the saved link still checkpoints the open private note")
+            var fresh = PhoneApplicationState(); fresh.jobs = [localJob]
+            let (editor, _, _) = try fixture(fresh, service: TestService())
+            let stale = editor.recordEditContext(for: localJob)!
+            var saved = PhoneRecordDraft(); saved.note = "Saved note"; saved.stage = .interview
+            try check(editor.saveRecord(saved, context: stale, now: now) && editor.currentRecord(for: localJob)?.note == saved.note,
+                "The first save stores the private note")
+            var newer = PhoneRecordDraft(); newer.note = "Newer unsaved note"; newer.stage = .interview
+            try check(!editor.saveRecord(newer, context: stale, now: now)
+                && editor.restoredRecordDraft(for: stale)?.note == newer.note
+                && editor.currentRecord(for: localJob)?.note == saved.note
+                && editor.message == "This record changed. Your draft is kept; compare the saved version before replacing it.",
+                "A stale editor checkpoints the newer note without replacing the saved one")
+            scenarios += 1
+        }
+        // An open detail keeps the same owner. Switching workspaces must not show the other account's note.
+        do {
+            let posting = publicURL + "?a=1&b=2"
+            var jobA = localJob; jobA["id"] = .string("row-a"); jobA["url"] = .string(posting); jobA.removeValue(forKey: "localOnly")
+            var jobB = jobA; jobB["id"] = .string("row-b")
+            let scopeA = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            let scopeB = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            var recordA = PhoneOpportunityRecord(scope: scopeA, job: PhoneRecordJob(jobA))
+            recordA.stage = .interview; recordA.appliedElsewhere = true; recordA.note = "Note A"
+            var recordB = PhoneOpportunityRecord(scope: scopeB, job: PhoneRecordJob(jobB))
+            recordB.stage = .offer; recordB.appliedElsewhere = true; recordB.note = "Note B"
+            var state = PhoneApplicationState(); state.applicationRecords = [recordA, recordB]
+            let first = TestService(), second = TestService(); var destination = first
+            first.handle = { call in
+                if call.route == "session" { return ["ok": .bool(true), "sessionToken": .string("workspace-a-token"), "workspaceId": .string("workspace-a"), "profile": .object(self.server(3))] }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3, jobs: [jobA])
+            }
+            second.handle = { call in
+                if call.route == "session" { return ["ok": .bool(true), "sessionToken": .string("workspace-b-token"), "workspaceId": .string("workspace-b"), "profile": .object(self.server(3))] }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3, jobs: [jobB], workspace: "workspace-b")
+            }
+            let (store, _, _) = try fixture(state, service: first, factory: { _, token in destination.token = token; return destination })
+            let opened = await store.connect(address: first.origin.absoluteString, code: "PAIR")
+            let rowA = store.savedOpportunities.first { $0["id"]?.string == "row-a" }!
+            let ownerA = store.savedComparisonOwner
+            let identity = MobileApplicationPolicy.savedPresentationIdentity(posting)
+            let comparisonKey = store.savedComparisonKey(for: rowA)
+            try check(opened && store.currentRecord(for: rowA)?.note == "Note A"
+                && store.savedDetailOpportunity(id: "row-a", rememberedIdentity: identity, rememberedOwner: ownerA)?["id"]?.string == "row-a",
+                "Workspace A opens its own saved note")
+            destination = second
+            let switched = await store.connect(address: second.origin.absoluteString, code: "PAIR-B")
+            let rowB = store.savedOpportunities.first { $0["id"]?.string == "row-b" }
+            try check(switched && rowB != nil && store.currentRecord(for: rowB!)?.note == "Note B",
+                "Workspace B shows its own note after the switch")
+            try check(store.savedDetailOpportunity(id: "row-a", rememberedIdentity: identity, rememberedOwner: ownerA) == nil,
+                "The open detail from workspace A does not retarget to B's row")
+            try check(comparisonKey != nil && comparisonKey.flatMap { store.savedComparisonItem(for: $0) } == nil,
+                "The comparison key captured in workspace A does not resolve in workspace B")
+            scenarios += 1
+        }
+        // Two historical links that differ only by query order survive relaunch and stay separate choices.
+        do {
+            let reversed = publicURL + "?b=2&a=1"
+            let forward = publicURL + "?a=1&b=2"
+            let serviceURL = forward + "&lever-source=board"
+            var jobA = localJob; jobA["id"] = .string("local-a"); jobA["url"] = .string(reversed)
+            jobA["sourceName"] = .string("Board A"); jobA["checkedAt"] = .string("2026-11-21T18:00:00Z")
+            var jobB = localJob; jobB["id"] = .string("local-b"); jobB["url"] = .string(forward)
+            jobB["sourceName"] = .string("Board B"); jobB["checkedAt"] = .string("2026-11-21T19:00:00Z")
+            var state = PhoneApplicationState(); state.jobs = [jobA, jobB]
+            let service = TestService()
+            let (store, folder, tokens) = try fixture(state, service: service)
+            try check(store.jobs.count == 2, "Both historical links are present before relaunch")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let keptA = reopened.jobs.first { $0["id"]?.string == "local-a" }
+            let keptB = reopened.jobs.first { $0["id"]?.string == "local-b" }
+            try check(reopened.jobs.count == 2 && keptA?["sourceName"]?.string == "Board A" && keptA?["checkedAt"]?.string == "2026-11-21T18:00:00Z"
+                && keptB?["sourceName"]?.string == "Board B" && keptB?["checkedAt"]?.string == "2026-11-21T19:00:00Z",
+                "Relaunch keeps both links and their source and check annotations")
+            try check(MobileApplicationPolicy.savedPresentationIdentity(reversed) == MobileApplicationPolicy.savedPresentationIdentity(serviceURL)
+                && MobileApplicationPolicy.jobIdentity(reversed) != MobileApplicationPolicy.jobIdentity(forward)
+                && MobileApplicationPolicy.jobIdentity(forward) != MobileApplicationPolicy.jobIdentity(serviceURL),
+                "Saved presentation matches the posting while application identity does not")
+            let remote: [String: ApplicationValue] = ["id": .string("service"), "url": .string(serviceURL), "title": .string("Product designer"), "company": .string("Example employer")]
+            let answers: [String: [String: ApplicationValue]] = [
+                "local-a": ["comments": .string("A private answer")],
+                "local-b": ["comments": .string("B private answer")]
+            ]
+            let merged = ApplicationJobMerge(remote: [remote], local: reopened.jobs, selected: ["local-b"], answers: answers)
+            let mergedA = merged.jobs.first { $0["id"]?.string == "local-a" }
+            let mergedB = merged.jobs.first { $0["id"]?.string == "local-b" }
+            try check(merged.jobs.count == 3 && merged.selected == ["local-b"]
+                && merged.answers["service"] == nil
+                && merged.answers["local-a"]?["comments"]?.string == "A private answer"
+                && merged.answers["local-b"]?["comments"]?.string == "B private answer"
+                && mergedA?["sourceName"]?.string == "Board A" && mergedB?["sourceName"]?.string == "Board B"
+                && merged.jobs.first { $0["id"]?.string == "service" }?["sourceName"] == nil,
+                "Associating a service job does not prefill A's answer or drop either source annotation")
+            let exactRemote: [String: ApplicationValue] = ["id": .string("service"), "url": .string(forward), "title": .string("Product designer"), "company": .string("Example employer")]
+            let exact = ApplicationJobMerge(remote: [exactRemote], local: reopened.jobs, selected: ["local-b"], answers: answers)
+            try check(exact.selected == ["service"] && exact.answers["service"]?["comments"]?.string == "B private answer"
+                && exact.answers["local-a"]?["comments"]?.string == "A private answer"
+                && exact.jobs.contains { $0["id"]?.string == "local-a" && $0["sourceName"]?.string == "Board A" }
+                && exact.jobs.contains { $0["id"]?.string == "service" && $0["sourceName"]?.string == "Board B" },
+                "When the service link matches only B, B's answer and source follow that selection")
+            let compared = reopened.savedComparisonKey(for: keptA ?? [:]).flatMap { keyA in
+                reopened.savedComparisonKey(for: keptB ?? [:]).flatMap { keyB in reopened.savedComparisonItems([keyA, keyB]) }
+            }
+            try check(compared?.map { $0.job.sourceName ?? "" } == ["Board A", "Board B"]
+                && compared?.map(\.job.url) == [reversed, forward]
+                && reopened.answers.isEmpty,
+                "Two historical links can be compared while their application identities stay distinct")
+            scenarios += 1
+        }
+        // The Saved Applied filter uses the record shown on each row. Application duplicate protection does not.
+        do {
+            let reversed = publicURL + "?b=2&a=1"
+            let forward = publicURL + "?a=1&b=2"
+            var jobA = localJob; jobA["id"] = .string("local-a"); jobA["url"] = .string(reversed)
+            var jobB = localJob; jobB["id"] = .string("local-b"); jobB["url"] = .string(forward)
+            var state = PhoneApplicationState(); state.jobs = [jobA, jobB]
+            let service = TestService()
+            let (store, _, _) = try fixture(state, service: service)
+            guard let context = store.recordEditContext(for: jobA) else { throw MobileApplicationError(message: "Missing historical applied-record context") }
+            var draft = PhoneRecordDraft(); draft.stage = .applied; draft.appliedOn = "2026-11-16"; draft.note = "Applied from link A"
+            try check(store.saveRecord(draft, context: context, now: now)
+                && store.currentRecord(for: jobA)?.note == draft.note
+                && store.currentRecord(for: jobB)?.note == draft.note
+                && store.hasVisibleAppliedRecord(jobA) && store.hasVisibleAppliedRecord(jobB)
+                && store.isMarkedApplied(jobA) && !store.isMarkedApplied(jobB)
+                && store.answers.isEmpty && service.calls.isEmpty,
+                "Both Saved rows keep the applied record visible while only the marked link blocks a duplicate application")
             scenarios += 1
         }
         // Conflicting copies retain both versions and conservatively keep the applied mark until explicit correction.
@@ -3072,6 +3970,66 @@ private final class LifecycleSuite {
             try check(restored.keepOpportunityDraft(other), "Another unfinished draft can be retained")
             let second = await restored.addJob(url: "https://careers.example.com/jobs/two", title: "Analyst", company: "Example", location: "", country: "")
             try check(second && restored.opportunityDraft == other, "Saving a discovered opportunity cannot erase a different unfinished manual draft")
+            scenarios += 1
+        }
+        // Saved and Apply open one unsubmitted draft. A repeated Add keeps one canonical job and each workspace's notes.
+        do {
+            let savedURL = "https://careers.example.com/jobs/relaunch?utm_source=saved"
+            let draftURL = "https://careers.example.com/jobs/relaunch"
+            var state = PhoneApplicationState()
+            var savedNote = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob([
+                "url": .string(savedURL), "title": .string("Designer"), "company": .string("Old employer"),
+                "location": .string("Riyadh"), "country": .string("SA")
+            ]))
+            savedNote.note = "Saved workspace note"
+            var applyScope = PhoneRecordScope(); applyScope.origin = "https://apply.example"; applyScope.workspaceID = "workspace-apply"
+            var applyNote = PhoneOpportunityRecord(scope: applyScope, job: PhoneRecordJob([
+                "url": .string(draftURL), "title": .string("Designer"), "company": .string("Old employer"),
+                "location": .string("Riyadh"), "country": .string("SA")
+            ]))
+            applyNote.note = "Apply workspace note"
+            let parkedDraft = PhoneOpportunityDraft(url: "https://careers.example.com/jobs/parked", title: "Parked role", company: "Other employer", location: "", country: "")
+            let parked = PhoneWorkspaceDraft(scope: applyScope, profile: PhoneApplicationProfile(), profileNeedsSync: false,
+                profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil, jobs: [], opportunityDraft: parkedDraft)
+            state.applicationRecords = [savedNote, applyNote]
+            state.workspaceDrafts = [parked]
+            state.opportunityDraft = PhoneOpportunityDraft(url: draftURL, title: "Designer", company: "Old employer", location: "Riyadh", country: "SA")
+            let service = TestService(); let (store, folder, tokens) = try fixture(state, service: service)
+            let savedSeed = PhoneOpportunityDraft(url: savedURL, title: "Designer", company: "Old employer", location: "Riyadh", country: "SA")
+            let openedFromSaved = store.opportunityDraft.hasContent ? store.opportunityDraft : savedSeed
+            let openedFromApply = store.opportunityDraft.hasContent ? store.opportunityDraft : PhoneOpportunityDraft()
+            try check(openedFromSaved == openedFromApply && openedFromSaved.url == draftURL,
+                      "Saved and Apply both reopen the unsubmitted draft, not the tracking link on the saved record")
+            var edited = openedFromApply; edited.company = "New employer"
+            try check(store.keepOpportunityDraft(edited), "The employer edit is kept before Add")
+            async let firstAdd = store.addJob(url: edited.url, title: edited.title, company: edited.company, location: edited.location, country: edited.country)
+            async let secondAdd = store.addJob(url: edited.url, title: edited.title, company: edited.company, location: edited.location, country: edited.country)
+            let (first, second) = await (firstAdd, secondAdd)
+            let canonical = MobileApplicationPolicy.newJobURL(edited.url)?.absoluteString
+            try check(first != second && store.jobs.count == 1 && canonical != nil && store.jobs[0]["url"]?.string == canonical && canonical != savedURL,
+                      "One Add wins, and the stored link is the draft's canonical URL rather than the Saved tracking link")
+            try check(store.jobs[0]["company"]?.string == "New employer" && !store.opportunityDraft.hasContent,
+                      "The added job keeps the edited employer and the consumed draft stays clear")
+            try check(store.keepOpportunityDraft(edited) && !store.opportunityDraft.hasContent,
+                      "The repeated Add cannot write the consumed draft back")
+            let replay = await store.addJob(url: edited.url, title: edited.title, company: edited.company, location: edited.location, country: edited.country)
+            try check(!replay && store.jobs.count == 1 && store.message == MobileApplicationPolicy.duplicateOpportunityMessage,
+                      "A repeated Add is rejected as a duplicate and does not create a second record")
+            let other = PhoneOpportunityDraft(url: "https://careers.example.com/jobs/after", title: "After", company: "After Co", location: "", country: "")
+            try check(store.keepOpportunityDraft(other) && store.opportunityDraft == other,
+                      "A different unfinished draft can still be saved after the consumed one")
+            try check(store.keepOpportunityDraft(PhoneOpportunityDraft()) && !store.opportunityDraft.hasContent,
+                      "Discard still clears that later draft")
+            let reloaded = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(reloaded.jobs.count == 1 && !reloaded.opportunityDraft.hasContent && reloaded.jobs[0]["url"]?.string == canonical
+                      && reloaded.jobs[0]["company"]?.string == "New employer" && service.calls.isEmpty,
+                      "Cold relaunch keeps one local job from the draft URL and does not contact a service")
+            try check(stored.applicationRecords == [savedNote, applyNote] && stored.workspaceDrafts == [parked],
+                      "Saved and Apply notes, and the other workspace's parked draft, stay isolated")
+            let later = PhoneOpportunityDraft(url: "https://careers.example.com/jobs/after-relaunch", title: "Later role", company: "Later employer", location: "", country: "")
+            try check(reloaded.keepOpportunityDraft(later) && reloaded.opportunityDraft == later,
+                      "Cold relaunch can save a different unfinished draft")
             scenarios += 1
         }
         // Pending account deletion stops continuation immediately; later token revocation retains the phone draft.

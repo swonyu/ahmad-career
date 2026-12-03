@@ -141,6 +141,7 @@ struct NativeCareerRoot: View {
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
+    @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var followUpToday = PhoneRecordDay.string(Date())
     private var followUpSchedule: FollowUpSchedule {
@@ -150,8 +151,28 @@ struct NativeCareerRoot: View {
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     private var savedCount: Int {
-        Set(store.savedJobs.map { MobileApplicationPolicy.jobIdentity($0.url) }
-            + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity)).count
+        Set(store.savedJobs.map { MobileApplicationPolicy.savedPresentationIdentity($0.url) }
+            + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.savedPresentationIdentity)).count
+    }
+
+    private func openStoredNotification(_ id: String) {
+        guard notificationRoutes.identifier == id else { return }
+        switch CareerNotificationRoute.destination(for: id, activeWatchID: searchAlerts.activeNotificationWatchID,
+            watchFileCanRestore: searchAlerts.canStillRestoreWatch) {
+        case .savedFollowUp:
+            notificationRoutes.identifier = nil
+            navigation.savedNavigationID = UUID()
+            navigation.selectedTab = 3
+        case .watchedSearch:
+            notificationRoutes.identifier = nil
+            navigation.searchNavigationID = UUID()
+            navigation.selectedTab = 1
+            Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
+        case .waitingForWatch:
+            break
+        case .none:
+            notificationRoutes.identifier = nil
+        }
     }
 
     var body: some View {
@@ -178,19 +199,7 @@ struct NativeCareerRoot: View {
         .environmentObject(navigation)
         .environmentObject(reminders)
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
-            switch CareerNotificationRoute.destination(for: id,
-                activeWatchID: CareerSearchAlerts.shared.activeNotificationWatchID) {
-            case .savedFollowUp:
-                navigation.savedNavigationID = UUID()
-                navigation.selectedTab = 3
-            case .watchedSearch:
-                navigation.searchNavigationID = UUID()
-                navigation.selectedTab = 1
-                Task { await CareerSearchAlerts.shared.openWatchedSearch(in: discovery, notificationID: id) }
-            case .none:
-                break
-            }
-            notificationRoutes.identifier = nil
+            openStoredNotification(id)
         }
         .onAppear { reminders.update(followUpSchedule) }
         .onChange(of: followUpSchedule) { reminders.update($0) }
@@ -204,7 +213,14 @@ struct NativeCareerRoot: View {
         .environment(\.locale, (NativeLanguage(rawValue: language) ?? .system).locale)
         .environment(\.layoutDirection, (NativeLanguage(rawValue: language) ?? .system).direction)
         .environment(\.calendar, Calendar(identifier: .gregorian))
-        .onAppear { discovery.attach(to: applications.workspaceScope) }
+        .onAppear {
+            discovery.attach(to: applications.workspaceScope)
+            if let id = notificationRoutes.identifier { openStoredNotification(id) }
+        }
+        // Reload and discard publish even when the watch stays nil; retry after that file decision.
+        .onReceive(searchAlerts.$watch.receive(on: RunLoop.main)) { _ in
+            if let id = notificationRoutes.identifier { openStoredNotification(id) }
+        }
         .onChange(of: applications.workspaceScope) { discovery.attach(to: $0) }
         .onChange(of: scenePhase) { phase in if phase != .active { discovery.saveDraft() } }
         .task(id: scenePhase == .active) {
@@ -231,12 +247,13 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, resume, opportunity, boards
+    case profile, resume, opportunity, boards, connection
     var id: String { rawValue }
 }
 
 private struct NativeShortlistScreen: View {
     @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
@@ -245,14 +262,21 @@ private struct NativeShortlistScreen: View {
 
     var body: some View {
         NativeList {
+            if !applications.connected && applications.offersHostedLinkedInSignIn {
+                NativeStartLogin { sheet = .connection }
+            }
             Section {
                 Button { navigation.selectedTab = 1 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
-                        Text(l10n("Find opportunities")).font(.title2.weight(.semibold))
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
+                        }
+                        Text(l10n("Search jobs")).font(.title2.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                        Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                        }
                     }
                     .padding(20).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
                     .foregroundStyle(NativeDesign.actionText)
@@ -271,7 +295,9 @@ private struct NativeShortlistScreen: View {
             }
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
-                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"), systemImage: "link")
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }.accessibilityIdentifier("home.addOpportunity")
                 if !applications.availableReviews.isEmpty {
                     Button { navigation.selectedTab = 2 } label: {
@@ -297,6 +323,7 @@ private struct NativeShortlistScreen: View {
             case .profile: NativeApplicationProfileEditor(model: applications)
             case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
+            case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
             case .boards: NativeDiscoveryBoards()
             }
         }
@@ -312,7 +339,7 @@ private struct NativeCriteriaSection: View {
             Text(l10n.criteriaSummary(store.workspace.profile)).font(.subheadline)
             Button(l10n("Edit criteria")) { editing = true }
         } header: { Text(l10n("Local planning preferences")) } footer: {
-            Text(l10n("These preferences stay on this device for your planning notes and earlier records. Search uses the role, location and board choices you enter on the Search tab. Salary and pay basis still need confirmation."))
+            Text(l10n("These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately."))
         }
         .sheet(isPresented: $editing) { NativeProfileEditor(profile: store.workspace.profile) }
     }
@@ -323,6 +350,8 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @EnvironmentObject private var reminders: FollowUpReminders
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var query = ""
     @State private var adding = false
     let followUpToday: String
@@ -335,17 +364,24 @@ private struct NativeSavedScreen: View {
     @State private var comparisonSheet: NativeSavedComparisonSelection?
     private var jobs: [CareerJob] { legacyJobs(matching: NativeSavedSearch.terms(query)) }
     private func legacyJobs(matching requested: [String]) -> [CareerJob] {
-        store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
-            && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(store.status(for: $0))) }
+        store.savedJobs.filter { job in
+            let status = store.status(for: job)
+            let spoken = status == "Not started" ? "" : l10n(status)
+            return nativeMatches(job, terms: requested, note: store.applicationRecords[job.id]?.receiptNote ?? "", status: spoken)
+                && filter != .followUps
+                && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(status))
+        }
     }
     private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
     private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
         applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
-            let notes = applications.recordVersions(for: row.value).filter { !$0.archived }.map(\.note)
+            let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+            let notes = active.map(\.note)
+            let stages = active.map { l10n($0.stage.title) }
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
-            return NativeSavedSearch.matches(metadata + notes, terms: requested)
-                && (filter != .applied || applications.isMarkedApplied(row.value))
+            return NativeSavedSearch.matches(metadata + notes + stages, terms: requested)
+                && (filter != .applied || applications.hasVisibleAppliedRecord(row.value))
                 && (filter != .followUps || applications.followUpDay(for: row.value) != nil)
         }.sorted { left, right in
             if filter == .followUps {
@@ -354,6 +390,18 @@ private struct NativeSavedScreen: View {
             }
             return (left.value["title"]?.string ?? "").localizedStandardCompare(right.value["title"]?.string ?? "") == .orderedAscending
         }
+    }
+    private var followUpFootnote: String {
+        if !remind {
+            return "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
+        }
+        if reminders.denied {
+            return "Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts."
+        }
+        if reminders.schedulingFailed {
+            return "Overdue first. Some reminders could not be scheduled. Reopen the app to retry."
+        }
+        return "Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped."
     }
     private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
         guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
@@ -366,9 +414,10 @@ private struct NativeSavedScreen: View {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
                 if filter == .followUps {
-                    Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date."))
+                    Text(l10n(followUpFootnote))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("saved.followUpReminderNote")
                 }
             }
             if !applications.savedOpportunities.isEmpty {
@@ -387,7 +436,11 @@ private struct NativeSavedScreen: View {
                 Section {
                     NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
                     Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
-                    Button(l10n("Add a job link")) { adding = true }
+                    Button { adding = true } label: {
+                        Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("saved.addJobLink")
                 }
             } else if let recovery = savedEmptyRecovery {
                 Section {
@@ -431,11 +484,12 @@ private struct NativeSavedScreen: View {
                         }
                         if let key = applications.savedComparisonKey(for: row.value) {
                             let chosen = comparisonSelection.contains(key)
+                            let repeatsLink = applications.savedComparisonRepeatsApplicationLink(key, among: comparisonSelection)
                             let storedPlace = row.value["location"]?.string ?? ""
                             let spokenPlace = storedPlace.isEmpty ? l10n("Location not specified") : spokenListingLocation(storedPlace, l10n)
                             Button {
                                 if chosen { comparisonSelection.removeAll { $0 == key } }
-                                else if comparisonSelection.count < 2 && !comparisonSelection.contains(where: { $0.identity == key.identity }) {
+                                else if comparisonSelection.count < 2 && !repeatsLink {
                                     comparisonSelection.append(key)
                                 }
                             } label: {
@@ -444,7 +498,7 @@ private struct NativeSavedScreen: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
-                            .disabled(!chosen && (comparisonSelection.count >= 2 || comparisonSelection.contains { $0.identity == key.identity }))
+                            .disabled(!chosen && (comparisonSelection.count >= 2 || repeatsLink))
                             .accessibilityLabel(l10n.format("Compare {0} at {1} in {2}", [row.value["title"]?.string ?? l10n("Opportunity"),
                                 row.value["company"]?.string ?? l10n("Not recorded"), spokenPlace]))
                             .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -465,13 +519,18 @@ private struct NativeSavedScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: Text(l10n("Search saved opportunities")))
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) {
-                Button { adding = true } label: { Label(l10n("Add opportunity"), systemImage: "plus") }.accessibilityIdentifier("saved.addOpportunity")
+                Button { adding = true } label: {
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add opportunity"), systemImage: "plus")
+                }.accessibilityIdentifier("saved.addOpportunity")
             } }
             .sheet(isPresented: $adding) { NativeOpportunityEditor(model: applications) }
             .sheet(item: $comparisonSheet) { selection in
                 NativeSavedComparisonSheet(model: applications, keys: selection.keys) { comparisonSheet = nil }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
+            .onChange(of: applications.savedOpportunities.map { $0["id"]?.string ?? "" }) { _ in
+                comparisonSelection.removeAll { applications.savedComparisonItem(for: $0) == nil }
+            }
             .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
     }
 }
@@ -671,7 +730,9 @@ struct NativeSavedApplicationDetail: View {
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     let id: String
+    @Environment(\.dismiss) private var dismiss
     @State private var rememberedIdentity: String?
+    @State private var rememberedOwner: PhoneSavedComparisonOwner?
     @State private var editingRecord = false
     @State private var reviewingVersions = false
     @State private var removing: PhoneLocalRemovalContext?
@@ -679,9 +740,7 @@ struct NativeSavedApplicationDetail: View {
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
     private var job: [String: ApplicationValue]? {
-        applications.savedOpportunity(id) ?? applications.savedOpportunities.first {
-            rememberedIdentity != nil && MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == rememberedIdentity
-        }
+        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner)
     }
     var body: some View {
         NativeList {
@@ -701,8 +760,10 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("Application record · bookmark removed"))
                             .font(.footnote).foregroundStyle(.secondary)
                         if let link = job["url"]?.string, !applications.containsOpportunity(url: link) {
-                            Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
-                                addingLink = true
+                            Button { addingLink = true } label: {
+                                Text(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }.accessibilityIdentifier("record.addSavedLink")
                         }
                     } else {
@@ -744,7 +805,18 @@ struct NativeSavedApplicationDetail: View {
                 if let message = applications.message { Section { Text(l10n(message)).font(.footnote).foregroundStyle(.secondary) } }
             } else { NativeEmpty(title: "This opportunity is no longer available here.", message: "Return to Saved to see your current opportunities.", icon: "bookmark") }
         }.nativeList().navigationTitle(l10n("Saved opportunity")).navigationBarTitleDisplayMode(.inline)
-            .onAppear { if let url = job?["url"]?.string { rememberedIdentity = MobileApplicationPolicy.jobIdentity(url) } }
+            .onAppear {
+                if rememberedOwner == nil { rememberedOwner = applications.savedComparisonOwner }
+                if rememberedIdentity == nil {
+                    let url = applications.savedOpportunity(id)?["url"]?.string ?? job?["url"]?.string
+                    if let url { rememberedIdentity = MobileApplicationPolicy.savedPresentationIdentity(url) }
+                }
+            }
+            .onChange(of: applications.savedComparisonOwner) { _ in
+                if applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner) == nil {
+                    dismiss()
+                }
+            }
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
             .sheet(item: $removing) { NativeSavedLinkRemoval(model: applications, context: $0) }
@@ -800,6 +872,7 @@ private struct NativeModernRecordEditor: View {
     @State private var discard = false
     @State private var clearApplied = false
     @State private var closingIntentionally = false
+    @State private var needsRevertCleanup = false
     @FocusState private var noteFocused: Bool
     @FocusState private var filenameFocused: Bool
     init(model: NativeApplicationsStore, job: [String: ApplicationValue]) {
@@ -847,9 +920,12 @@ private struct NativeModernRecordEditor: View {
                             Text(kept.draft.note).font(.footnote).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Button(l10n("Use this unfinished edit")) { useKeptDraft(kept) }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .accessibilityIdentifier("record.useKeptDraft")
+                        Button { useKeptDraft(kept) } label: {
+                            Text(l10n("Use this unfinished edit"))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("record.useKeptDraft")
                     } header: { Text(l10n("Unfinished record edits")) }
                 }
                 if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true) } }
@@ -929,6 +1005,10 @@ private struct NativeModernRecordEditor: View {
         }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
             .onChange(of: scenePhase) { phase in if phase != .active { checkpoint() } }
             .onDisappear { if !closingIntentionally { checkpoint() } }
+            .onChange(of: changed) { hasChanges in
+                needsRevertCleanup = !hasChanges
+                if !hasChanges { releaseRevertedDraft() }
+            }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
@@ -939,7 +1019,17 @@ private struct NativeModernRecordEditor: View {
             }
     }
     private func checkpoint() {
-        if changed, let context, !model.keepRecordDraft(draft, context: context) { issue = model.message }
+        guard let context else { return }
+        if changed {
+            if !model.keepRecordDraft(draft, context: context) { issue = model.message }
+        } else if needsRevertCleanup {
+            releaseRevertedDraft()
+        }
+    }
+    private func releaseRevertedDraft() {
+        guard let context else { return }
+        if model.releaseUnchangedRecordDraft(context: context) { needsRevertCleanup = false }
+        else { issue = model.message }
     }
     private func dayBinding(_ path: WritableKeyPath<PhoneRecordDraft, String>) -> Binding<Date> {
         Binding(get: { PhoneRecordDay.date(draft[keyPath: path]) ?? Date() }, set: { draft[keyPath: path] = PhoneRecordDay.string($0) })
@@ -1522,7 +1612,9 @@ private struct NativeSettingsScreen: View {
                     Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
                 }
             } header: { Text(l10n("Reminders")) } footer: {
-                Text(l10n("Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates."))
+                Text(l10n("With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.followUpScheduleNote")
             }
             Section(l10n("Your workspace")) {
                 Button { connectionSheet = true } label: {
@@ -1635,7 +1727,7 @@ private struct NativePrivacyScreen: View {
                 Text(l10n("Approving an eligible application permits the service to send the reviewed fields and PDF to that employer's application provider. Provider acceptance is recorded only when the provider returns a valid receipt. Employer copies remain subject to the employer's own privacy policy."))
             }
             Section(l10n("Employer searches and links")) {
-                Text(l10n("Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs."))
+                Text(l10n("Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV."))
                 Text(l10n("Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider."))
                 Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
             }
@@ -1741,7 +1833,7 @@ private struct NativeProfileEditor: View {
                     if let error = draft.preferenceError, !planningPreference(error), !["Choose a country or region from the list.", "These preferences use an unsupported version. Original data is preserved.", "Use up to 100 characters for the city.", "Use up to 200 characters for role keywords."].contains(error) { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                     if let error = draft.criteriaError, draft.preferenceError == nil, !salaryCriteriaVisible { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                 } header: { Text(l10n("Country, city and role preferences")) } footer: {
-                    Text(l10n("Preferences for your planning notes and earlier records. The Search tab uses its own explicit role, location and employer-board choices. These notes do not affect saved application records."))
+                    Text(l10n("These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications."))
                 }
                 Section {
                     Picker(l10n("Planning currency"), selection: Binding(get: { draft.effectiveCurrency }, set: { draft.planningCurrency = $0 })) {
@@ -2003,8 +2095,8 @@ private extension Color {
     static let careerAccent = NativeDesign.accent
 }
 
-private func nativeMatches(_ job: CareerJob, terms: [String], note: String) -> Bool {
-    NativeSavedSearch.matches([job.title, job.company, job.location, job.summary, job.subtitle ?? "", note] + job.requirements, terms: terms)
+private func nativeMatches(_ job: CareerJob, terms: [String], note: String, status: String) -> Bool {
+    NativeSavedSearch.matches([job.title, job.company, job.location, job.summary, job.subtitle ?? "", note, status] + job.requirements, terms: terms)
 }
 
 private func nativeHTTPS(_ value: String) -> URL? {
