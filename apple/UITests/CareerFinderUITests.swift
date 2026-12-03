@@ -2843,9 +2843,12 @@ final class CareerFinderUITests: XCTestCase {
             if keywords == "software" {
                 let broaden = app.buttons["discovery.broadenRoleWords"]
                 XCTAssertTrue(broaden.waitForExistence(timeout: 5), "A second completed zero needs a direct next action")
-                reveal(broaden, in: app)
-                XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, keywords,
+                top(app)
+                let words = app.textFields["discovery.keywords"]
+                XCTAssertTrue(words.waitForExistence(timeout: 5))
+                XCTAssertEqual(words.value as? String, keywords,
                                "The first action keeps the entered role words even when the second search is empty")
+                reveal(broaden, in: app)
                 XCTAssertEqual(broaden.label, language == "(ar)" ? "البحث دون مسمى وظيفي أو كلمات مفتاحية" : "Search without job title or keywords")
                 capture("riyadh-second-zero-\(language == "(ar)" ? "ar" : "en")", app: app)
                 broaden.tap()
