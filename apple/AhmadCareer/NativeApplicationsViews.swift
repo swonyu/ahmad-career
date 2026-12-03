@@ -1221,7 +1221,8 @@ struct NativeOpportunityEditor: View {
                             .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
                     }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
-                        TextField(l10n("Location or remote"), text: $draft.location).focused($focusedField, equals: "location")
+                        TextField(l10n("Location or remote"), text: $draft.location)
+                            .focused($focusedField, equals: "location").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("opportunity.location")
                     }
                     Picker(l10n("Country or region"), selection: $draft.country) {

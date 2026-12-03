@@ -941,6 +941,12 @@ final class CareerFinderUITests: XCTestCase {
         choice.tap()
     }
     @MainActor
+    private func submitKey(named name: String, in app: XCUIApplication) -> XCUIElement? {
+        let wanted = name.lowercased()
+        let keys = app.keyboards.keys.allElementsBoundByIndex + app.keyboards.buttons.allElementsBoundByIndex
+        return keys.first { $0.identifier.lowercased() == wanted || $0.label.lowercased() == wanted }
+    }
+    @MainActor
     private func searchFromKeyboard(in app: XCUIApplication, usingReturnKey: Bool = false) {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         let keyReadiness = waitForTypingKey(in: app, observationName: "search submit keyboard readiness")
@@ -1529,6 +1535,50 @@ final class CareerFinderUITests: XCTestCase {
         app.buttons["home.addOpportunity"].tap()
         XCTAssertTrue(["", "Role title"].contains(app.textFields["opportunity.title"].value as? String ?? ""))
         XCTAssertFalse(app.staticTexts["Discard this synthetic draft"].exists)
+    }
+
+    /// Hardware Return follows the same Next and Done actions as the software keyboard.
+    /// The last Return only leaves the field; it must not add, save, or discard the draft.
+    @MainActor
+    func testHardwareReturnMovesOpportunityFocusAndDoneDoesNotSave() {
+        let app = launch()
+        app.buttons["home.addOpportunity"].tap()
+        let steps: [(field: String, text: String, next: String, key: String)] = [
+            ("opportunity.url", "https://careers.example.com/jobs/keyboard", "opportunity.title", "next"),
+            ("opportunity.title", "Keyboard designer", "opportunity.company", "next"),
+            ("opportunity.company", "Synthetic employer", "opportunity.location", "next")
+        ]
+        var current = app.textFields["opportunity.url"]
+        reveal(current, in: app)
+        current.tap()
+        for step in steps {
+            XCTAssertEqual(waitForObservation(timeout: 5) { current.hasFocus && self.submitKey(named: step.key, in: app) != nil }, .completed,
+                           "\(step.field) must offer \(step.key) before hardware Return")
+            current.typeText(step.text)
+            current.typeKey(XCUIKeyboardKey.return, modifierFlags: [])
+            let next = app.textFields[step.next]
+            XCTAssertEqual(waitForObservation(timeout: 5) { next.hasFocus }, .completed,
+                           "Hardware Return must move from \(step.field) to \(step.next)")
+            XCTAssertEqual(current.value as? String, step.text, "Hardware Return must leave the typed value unchanged")
+            current = next
+        }
+        XCTAssertEqual(waitForObservation(timeout: 5) { current.hasFocus && self.submitKey(named: "done", in: app) != nil }, .completed,
+                       "Location must offer Done before the final hardware Return")
+        current.typeText("Riyadh")
+        current.typeKey(XCUIKeyboardKey.return, modifierFlags: [])
+        let dismissed = waitForObservation(timeout: 5) {
+            !current.hasFocus && !app.keyboards.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) }
+        }
+        if dismissed != .completed { captureObservation("opportunity-return-did-not-dismiss", app: app, details: "Location focus and keyboard remained") }
+        XCTAssertEqual(dismissed, .completed, "The final Done Return must dismiss the keyboard")
+        XCTAssertTrue(app.navigationBars["Add opportunity"].exists, "Done must leave the manual form open")
+        XCTAssertTrue(app.buttons["opportunity.save"].exists, "Done must not activate Add")
+        XCTAssertFalse(app.buttons["Save draft on this phone"].exists, "Done must not save the draft")
+        XCTAssertFalse(app.buttons["Discard draft"].exists, "Done must not discard the draft")
+        XCTAssertEqual(app.textFields["opportunity.url"].value as? String, "https://careers.example.com/jobs/keyboard")
+        XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "Keyboard designer")
+        XCTAssertEqual(app.textFields["opportunity.company"].value as? String, "Synthetic employer")
+        XCTAssertEqual(current.value as? String, "Riyadh")
     }
 
     @MainActor
