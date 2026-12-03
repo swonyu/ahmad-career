@@ -458,7 +458,9 @@ private struct NativeSavedScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: Text(l10n("Search saved opportunities")))
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) {
-                Button { adding = true } label: { Label(l10n("Add opportunity"), systemImage: "plus") }.accessibilityIdentifier("saved.addOpportunity")
+                Button { adding = true } label: {
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add opportunity"), systemImage: "plus")
+                }.accessibilityIdentifier("saved.addOpportunity")
             } }
             .sheet(isPresented: $adding) { NativeOpportunityEditor(model: applications) }
             .sheet(item: $comparisonSheet) { selection in

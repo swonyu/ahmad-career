@@ -1545,6 +1545,49 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedAndApplyEntriesNameAnExistingDraft() {
+        let cases: [(languages: String, saved: String, apply: String, continued: String, editor: String)] = [
+            ("(en)", "Saved", "Apply", "Continue your saved job draft", "Add opportunity"),
+            ("(ar)", "المحفوظات", "التقديم", "متابعة مسودة الوظيفة المحفوظة", "إضافة فرصة")
+        ]
+        for item in cases {
+            let id = UUID().uuidString
+            let app = launch(id: id, languages: item.languages, largeText: true)
+            addLocalOpportunity(in: app, title: "Existing role", company: "Synthetic employer")
+            tab(item.saved, in: app)
+            let add = app.buttons["saved.addOpportunity"]
+            reveal(add, in: app)
+            XCTAssertTrue(add.isHittable)
+            XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+            add.tap()
+            replace(app.textFields["opportunity.url"], with: "https://careers.example.com/jobs/draft-entry", in: app)
+            replace(app.textFields["opportunity.title"], with: "مصمم منتجات", in: app)
+            app.navigationBars.buttons[item.languages == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            let saveDraft = app.buttons[item.languages == "(ar)" ? "حفظ المسودة على هذا الهاتف" : "Save draft on this phone"]
+            XCTAssertTrue(saveDraft.waitForExistence(timeout: 5))
+            saveDraft.tap()
+            let continued = app.buttons["saved.addOpportunity"]
+            reveal(continued, in: app)
+            XCTAssertTrue(continued.isHittable)
+            XCTAssertGreaterThanOrEqual(continued.frame.height, 44)
+            XCTAssertEqual(continued.label, item.continued)
+            continued.tap()
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "مصمم منتجات")
+            app.navigationBars.buttons[item.languages == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            tab(item.apply, in: app)
+            let header = app.buttons["applications.addOpportunity"]
+            reveal(header, in: app)
+            XCTAssertTrue(header.isHittable)
+            XCTAssertGreaterThanOrEqual(header.frame.height, 44)
+            XCTAssertEqual(header.label, item.continued)
+            header.tap()
+            XCTAssertTrue(app.navigationBars[item.editor].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "مصمم منتجات")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testOpportunityDiscardRequiresExplicitChoice() {
         let app = launch()
         app.buttons["home.addOpportunity"].tap()

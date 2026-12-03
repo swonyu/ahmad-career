@@ -440,7 +440,9 @@ struct NativeApplicationsScreen: View {
                 Text(l10n("Your opportunities")).font(.title3.weight(.semibold))
                 Spacer()
                 Button { addSheet = true } label: { Label(l10n("Add"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.vertical, 10) }
-                    .disabled(model.busy).accessibilityLabel(l10n("Add an opportunity")).accessibilityIdentifier("applications.addOpportunity")
+                    .disabled(model.busy)
+                    .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add an opportunity"))
+                    .accessibilityIdentifier("applications.addOpportunity")
             }
             if model.jobs.isEmpty {
                 empty(icon: "square.stack.3d.up", title: "No saved jobs yet",
