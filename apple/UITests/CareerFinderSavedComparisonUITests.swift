@@ -151,7 +151,11 @@ class SavedComparisonUITestCase: XCTestCase {
             if disabledObservation ? fits(element, app: app) : whole(element, app: app) { return }
             let bounds = viewport(app), frame = element.exists ? element.frame : .zero
             let known = finite(frame)
-            try scroll((known ? (frame.midY < bounds.midY ? -1 : 1) : (forward ? 1 : -1)) * 170, app: app)
+            let overflow = frame.minY < bounds.minY ? frame.minY - bounds.minY
+                : frame.maxY > bounds.maxY ? frame.maxY - bounds.maxY : frame.midY - bounds.midY
+            let distance = known ? min(80, max(25, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
+                : (forward ? 80 : -80)
+            try scroll(distance, app: app)
         }
         try require(false, "The exact requested element must be wholly observable", app: app)
     }
