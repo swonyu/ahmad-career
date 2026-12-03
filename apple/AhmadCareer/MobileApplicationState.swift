@@ -213,6 +213,12 @@ enum PhoneRecordDay {
         let parts = calendar(zone: zone).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
+    /// Saved row wording for one stored follow-up day. The day itself is not changed.
+    static func followUpCaption(_ day: String, today: String) -> String {
+        if day < today { return "Overdue follow-up · {0}" }
+        if day == today { return "Follow up today · {0}" }
+        return "Follow up · {0}"
+    }
 }
 
 struct PhoneRecordScope: Codable, Hashable {

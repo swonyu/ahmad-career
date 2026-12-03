@@ -143,6 +143,7 @@ struct NativeCareerRoot: View {
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
+    @State private var followUpToday = PhoneRecordDay.string(Date())
     private var followUpSchedule: FollowUpSchedule {
         let days = remind ? applications.activeFollowUpDays : []
         return FollowUpSchedule(enabled: remind, days: days, locale: l10n.locale)
@@ -184,7 +185,7 @@ struct NativeCareerRoot: View {
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
-            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil).settingsShortcut() }
+            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil, followUpToday: followUpToday).settingsShortcut() }
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
@@ -204,9 +205,9 @@ struct NativeCareerRoot: View {
         .onAppear { reminders.update(followUpSchedule) }
         .onChange(of: followUpSchedule) { reminders.update($0) }
         .onChange(of: reminders.permissionRevision) { _ in reminders.update(followUpSchedule) }
-        .onChange(of: scenePhase) { if $0 == .active { reminders.update(followUpSchedule) } }
+        .onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            reminders.update(followUpSchedule)
+            followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)
         }
         .tint(.careerAccent)
         .preferredColorScheme(NativeAppearance(rawValue: appearance)?.colorScheme)
@@ -334,11 +335,6 @@ private struct NativeCriteriaSection: View {
     }
 }
 
-private enum NativeSavedFilter: String, CaseIterable, Identifiable {
-    case all = "All", applied = "Applied", followUps = "Follow-ups"
-    var id: String { rawValue }
-}
-
 private struct NativeSavedScreen: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var store: NativeCareerStore
@@ -346,20 +342,22 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @State private var query = ""
     @State private var adding = false
+    let followUpToday: String
     @State private var filter: NativeSavedFilter
-    init(showFollowUps: Bool = false) {
+    init(showFollowUps: Bool = false, followUpToday: String) {
+        self.followUpToday = followUpToday
         _filter = State(initialValue: showFollowUps ? .followUps : .all)
     }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
-    private var jobs: [CareerJob] {
-        let requested = NativeSavedSearch.terms(query)
-        return store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
+    private var jobs: [CareerJob] { legacyJobs(matching: NativeSavedSearch.terms(query)) }
+    private func legacyJobs(matching requested: [String]) -> [CareerJob] {
+        store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
             && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(store.status(for: $0))) }
     }
-    private var applicationJobs: [NativeApplicationRow] {
-        let requested = NativeSavedSearch.terms(query)
-        return applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
+    private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
+    private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
+        applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
             let notes = applications.recordVersions(for: row.value).filter { !$0.archived }.map(\.note)
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
@@ -373,6 +371,11 @@ private struct NativeSavedScreen: View {
             }
             return (left.value["title"]?.string ?? "").localizedStandardCompare(right.value["title"]?.string ?? "") == .orderedAscending
         }
+    }
+    private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
+        guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
+        return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
+            currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
     var body: some View {
         NativeList {
@@ -403,10 +406,14 @@ private struct NativeSavedScreen: View {
                     Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
                     Button(l10n("Add a job link")) { adding = true }
                 }
-            } else if applicationJobs.isEmpty && jobs.isEmpty {
+            } else if let recovery = savedEmptyRecovery {
                 Section {
-                    NativeEmpty(title: filter == .followUps ? "No follow-ups to show." : "No saved roles match this view.", message: filter == .followUps ? "Open an opportunity and add a follow-up date to Your record." : "Your opportunities are still here. Try another term or show all records.", icon: filter == .followUps ? "calendar" : "magnifyingglass")
-                    Button(l10n("Show all opportunities")) { query = ""; filter = .all }
+                    NativeEmpty(title: recovery.title, message: recovery.message, icon: recovery == .noSavedFollowUps ? "calendar" : "magnifyingglass")
+                    Button(l10n(recovery.buttonTitle)) {
+                        query = ""
+                        if recovery.resetsFilterToAll { filter = .all }
+                    }
+                    .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
             }
             if !applicationJobs.isEmpty {
@@ -433,7 +440,7 @@ private struct NativeSavedScreen: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 if let day = applications.followUpDay(for: row.value) {
-                                    Text(l10n.format(day < PhoneRecordDay.string(Date()) ? "Overdue follow-up · {0}" : day == PhoneRecordDay.string(Date()) ? "Follow up today · {0}" : "Follow up · {0}", [l10n.civilDate(day)]))
+                                    Text(l10n.format(PhoneRecordDay.followUpCaption(day, today: followUpToday), [l10n.civilDate(day)]))
                                         .font(.caption).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }

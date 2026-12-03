@@ -63,7 +63,8 @@ python3 "$task_root/Checks/check-profile-pdf-checkpoint.py"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/NativeLocalization.swift" \
   "$task_root/Checks/SavedSearchCheck.swift" -o "$check_dir/saved-search-check"
-"$check_dir/saved-search-check" "$task_root/../android/app/src/androidTest/assets/native-saved-search-v1.json"
+"$check_dir/saved-search-check" "$task_root/../android/app/src/androidTest/assets/native-saved-search-v1.json" \
+  "$task_root/../localization/native-copy.json"
 
 # Published-branch compatibility: restored data, sidecar tombstones and stale-file protection.
 for compatibility_check in NextActionCheck NativeBackupCheck NativeMergeCompatibilityCheck; do
