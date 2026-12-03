@@ -2136,6 +2136,10 @@
     "The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies.": "رفض المزوّد الطلب السابق بسبب الحد الأقصى للمعدل. أُوقفت إعادة المحاولة التي كانت في الانتظار، وما زالت فترة الانتظار سارية.",
     "Stopped before this application was sent.": "توقف قبل إرسال طلب التقديم هذا.",
     "The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred.": "انتهت فترة الانتظار بعد رفض الطلب، وأُلغيت مراجعة لم تعد صالحة. لم تحدث إعادة إرسال تلقائية.",
-    "Blocked": "محظور"
+    "Blocked": "محظور",
+    "Roles from this alert": "الوظائف المذكورة في هذا التنبيه",
+    "These roles matched when this alert was sent. The employer may have changed or closed a posting.": "طابقت هذه الوظائف بحثك عند إرسال التنبيه. ربما غيّرت جهة العمل الإعلان أو أغلقته.",
+    "Check original employer posting": "تحقق من إعلان جهة العمل الأصلي",
+    "This older alert’s original roles are no longer saved. Review the watched search’s current results.": "لم تعد الوظائف الأصلية لهذا التنبيه القديم محفوظة. راجع النتائج الحالية للبحث المتابَع."
   }
 }
