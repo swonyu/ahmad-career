@@ -2365,6 +2365,7 @@ private final class LifecycleSuite {
         try await runLiveSubmissionCapability()
         try await runHostedContinuation()
         try await runReviewedCVHistory()
+        try await runSameJobCVRereview()
         try await runPrivateRecords()
     }
 
@@ -2646,6 +2647,119 @@ private final class LifecycleSuite {
                   && sameUploads == 1
                   && !sameService.calls.contains { $0.route == "submit" || $0.route == "advance" },
                   "The next explicit review records PDF B under the same filename and leaves PDF A's review unchanged")
+        scenarios += 1
+    }
+
+    func runSameJobCVRereview() async throws {
+        var cvA = PhoneApplicationProfile(); try cvA.selectResume(pdf, filename: "CV-A.pdf")
+        var cvB = PhoneApplicationProfile(); try cvB.selectResume(pdf, filename: "CV-B.pdf")
+        let jobA: [String: ApplicationValue] = ["id": .string("cv-job-a"), "url": .string("https://jobs.example/cv-a"),
+            "title": .string("Designer A"), "company": .string("Synthetic Studio")]
+        func cvReview(_ id: String, profile: PhoneApplicationProfile, revision: Int,
+                      comment: String, marketing: Bool) -> [String: ApplicationValue] {
+            var plan = review(id, revision: revision), item = review(id, revision: revision)["items"]!.array[0].object
+            item["jobId"] = jobA["id"]; item["job"] = .object(jobA); item["resume"] = metadata(profile)
+            item["payloadSummary"] = .object(["comments": .string(comment), "consentStore": .bool(true),
+                                               "consentMarketing": .bool(marketing)])
+            plan["items"] = .array([.object(item)]); return plan
+        }
+        let planA = cvReview("cv-plan-a", profile: cvA, revision: 3, comment: "CV-A note", marketing: true)
+        let planAgain = cvReview("cv-plan-a-again", profile: cvB, revision: 4, comment: "CV-B note", marketing: false)
+        let service = TestService(); var savedB = false, preparedA = false, stopped = false, preparedAgain = false
+        service.handle = { call in
+            switch call.route {
+            case "profile":
+                guard call.method == "PUT", call.body?["expectedRevision"] == .number(3),
+                      call.body?["profile"]?.object["resume"]?.object["name"]?.string == "CV-B.pdf" else {
+                    throw MobileApplicationError(message: "Unexpected synthetic CV profile update")
+                }
+                savedB = true
+                return ["ok": .bool(true), "profile": .object(self.server(4, resume: self.metadata(cvB)))]
+            case "prepare":
+                guard call.body?["jobIds"] == .array([.string("cv-job-a")]),
+                      let answers = call.body?["answers"]?.object["cv-job-a"]?.object,
+                      answers["comments"]?.string == (savedB ? "CV-B note" : "CV-A note"),
+                      answers["consentStore"] == .bool(true),
+                      answers["consentMarketing"] == .bool(!savedB) else {
+                    throw MobileApplicationError(message: "The replacement review did not use the current choices")
+                }
+                if savedB { preparedAgain = true } else { preparedA = true }
+                return ["ok": .bool(true), "plan": .object(savedB ? planAgain : planA)]
+            case "stop":
+                guard call.body?["planId"]?.string == "cv-plan-a",
+                      call.body?["onlyIfUnapproved"] == .bool(true) else {
+                    throw MobileApplicationError(message: "Unexpected synthetic stop")
+                }
+                stopped = true
+                return ["ok": .bool(true)]
+            case "workspace":
+                var attempts: [[String: ApplicationValue]] = []
+                if preparedA {
+                    attempts.append(["id": .string("cv-attempt-a"), "planId": .string("cv-plan-a"),
+                        "state": .string(stopped || preparedAgain ? "cancelled" : "ready"),
+                        "url": jobA["url"]!, "jobId": jobA["id"]!, "resumeName": .string("CV-A.pdf"),
+                        "profileRevision": .number(3), "dispatchCount": .number(0), "evidenceMode": .string("test")])
+                }
+                var plans: [[String: ApplicationValue]] = preparedA && !savedB ? [planA] : []
+                if preparedAgain {
+                    attempts.append(["id": .string("cv-attempt-again"), "planId": .string("cv-plan-a-again"),
+                        "state": .string("ready"), "url": jobA["url"]!, "jobId": jobA["id"]!,
+                        "resumeName": .string("CV-B.pdf"), "profileRevision": .number(4),
+                        "dispatchCount": .number(0), "evidenceMode": .string("test")])
+                    plans = [planAgain]
+                }
+                return self.workspace(savedB ? 4 : 3, jobs: [jobA], attempts: attempts, plans: plans,
+                    resume: self.metadata(savedB ? cvB : cvA))
+            default: throw MobileApplicationError(message: "Unexpected synthetic re-review request")
+            }
+        }
+        let (store, _, _) = try fixture(initial(), service: service)
+        let loaded = await store.refresh()
+        try check(loaded, "The same-job CV fixture loads through the real workspace parser")
+        store.answers["cv-job-a"] = ["comments": .string("CV-A note"), "consentStore": .bool(true),
+                                      "consentMarketing": .bool(true)]
+        store.selected = ["cv-job-a"]; await store.prepare()
+        let prepared = store.plan.flatMap { plan in
+            plan["items"]?.array.first.map { ApplicationCVDetails(reviewItem: $0.object, plan: plan) }
+        }
+        try check(store.plan?["id"]?.string == "cv-plan-a" && prepared?.resumeName == "CV-A.pdf",
+                  "The prepared review shows CV-A before approval")
+        var selectedB = store.profile; try selectedB.selectResume(pdf, filename: "CV-B.pdf")
+        let savedReplacement = await store.saveProfile(selectedB, context: store.editContext)
+        try check(savedReplacement && store.plan == nil && store.revision == 4,
+                  "Saving CV-B closes the unapproved review")
+        await store.refresh()
+        try check(store.attempts.first { $0["id"]?.string == "cv-attempt-a" }.map(ApplicationCVDetails.init(attempt:))?.resumeName == "CV-A.pdf",
+                  "The unsent attempt keeps the CV-A filename after the profile becomes CV-B")
+        let staleResume = store.resumeReview(planA)
+        let staleSubmit = await store.submitReviewed()
+        try check(!staleResume && !staleSubmit
+                  && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                  "The stale CV-A review cannot be approved or continued")
+        store.answers["cv-job-a"] = ["comments": .string("CV-B note"), "consentStore": .bool(true),
+                                      "consentMarketing": .bool(false)]
+        let stopAccepted = await store.stopReview("cv-plan-a", onlyIfUnapproved: true)
+        try check(stopAccepted,
+                  "The old plan is stopped only while it remains unapproved")
+        try check(stopped && store.plan == nil
+                  && store.attempts.first { $0["id"]?.string == "cv-attempt-a" }?["state"]?.string == "cancelled"
+                  && store.availableReviews.isEmpty,
+                  "Stopping the unsent plan cancels CV-A without leaving it open for approval")
+        store.selected = ["cv-job-a"]; await store.prepare()
+        let replacement = store.plan.flatMap { plan in
+            plan["items"]?.array.first.map { ApplicationCVDetails(reviewItem: $0.object, plan: plan) }
+        }
+        let original = store.attempts.first { $0["id"]?.string == "cv-attempt-a" }
+        try check(store.plan?["id"]?.string == "cv-plan-a-again" && replacement?.resumeName == "CV-B.pdf"
+                  && replacement?.profileRevision == 4
+                  && store.plan?["items"]?.array.first?.object["payloadSummary"]?.object["comments"] == .string("CV-B note")
+                  && store.plan?["items"]?.array.first?.object["payloadSummary"]?.object["consentMarketing"] == .bool(false)
+                  && store.plan?["approvedAt"]?.string == nil
+                  && original.map(ApplicationCVDetails.init(attempt:))?.resumeName == "CV-A.pdf"
+                  && original?["state"]?.string == "cancelled"
+                  && service.calls.filter { $0.route == "prepare" }.count == 2
+                  && !service.calls.contains { ["jobs", "submit", "advance"].contains($0.route) },
+                  "The same saved job uses CV-B and current answers in a new unapproved review without a job add or submission")
         scenarios += 1
     }
 
