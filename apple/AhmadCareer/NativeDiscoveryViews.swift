@@ -453,6 +453,11 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                                if let employerType = DiscoveryPresentation.employerType(job) {
+                                    Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("discovery.employerType.\(job.id)")
+                                }
                                 if let board = boardCaptions.caption(at: index, isolate: arabicResults) {
                                     Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
@@ -860,6 +865,11 @@ private struct NativeDiscoveryJobDetail: View {
             Section {
                 Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                 Text(job.company).font(.headline)
+                if let employerType = DiscoveryPresentation.employerType(job) {
+                    Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("discovery.detail.employerType")
+                }
                 Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
                 if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {

@@ -545,17 +545,20 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             throw URLError(.notConnectedToInternet)
         }
         let checked = ISO8601DateFormatter().string(from: Date())
+        let employerLabels = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_EMPLOYER_LABELS"] == "1"
         var all = [
             DiscoveryJob(id: "fixture-design", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
                 location: "Remote · eligible locations to confirm", country: nil, remote: true,
-                summary: "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.",
+                summary: employerLabels ? "We are a startup building accessible planning tools. Synthetic offline posting."
+                    : "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.",
                 publishedAt: resultDates ? "2026-11-15T12:00:00.000Z" : nil,
                 updatedAt: resultDates ? "2026-11-17T12:00:00.000Z" : nil, checkedAt: checked, stale: false),
             DiscoveryJob(id: "fixture-engineer", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Software engineer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/22222222-2222-4222-8222-222222222222",
                 location: "Toronto, Canada", country: "CA", remote: nil,
-                summary: "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
+                summary: employerLabels ? "We are a government agency providing public services. Synthetic offline posting."
+                    : "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
                 publishedAt: nil, updatedAt: resultDates ? "2026-11-16T12:00:00.000Z" : nil,
                 checkedAt: checked, stale: false)
         ]
@@ -563,7 +566,8 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             all += [
                 DiscoveryJob(id: "fixture-no-date", sourceId: source.id, sourceName: source.name, provider: "lever",
                     title: "No date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/33333333-3333-4333-8333-333333333333",
-                    location: "Jeddah", country: "SA", remote: nil, summary: "Synthetic missing date",
+                    location: "Jeddah", country: "SA", remote: nil,
+                    summary: employerLabels ? "We serve government clients and startup founders. Synthetic offline posting." : "Synthetic missing date",
                     publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false),
                 DiscoveryJob(id: "fixture-invalid-date", sourceId: source.id, sourceName: source.name, provider: "lever",
                     title: "Invalid date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/44444444-4444-4444-8444-444444444444",

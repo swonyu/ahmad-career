@@ -68,6 +68,24 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     var stale: Bool
     var autoApplySupported: Bool? = nil
 }
+
+enum DiscoveryEmployerType: Equatable {
+    case startup, government
+
+    var labelKey: String {
+        switch self {
+        case .startup: return "Startup · employer posting"
+        case .government: return "Government employer · employer posting"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .startup: return "building.2"
+        case .government: return "building.columns"
+        }
+    }
+}
 struct DiscoveryPage: Codable {
     let ok: Bool
     let version: Int
@@ -172,6 +190,31 @@ struct DiscoveryBoardIdentity: Identifiable, Equatable {
 }
 
 enum DiscoveryPresentation {
+    /// The board directory has no employer-type metadata. The available Lever
+    /// summary is employer posting text; Greenhouse currently supplies none.
+    /// Require the employer to describe itself, rather than interpreting its
+    /// name, role, clients, funding, or company size as a classification.
+    static func employerType(_ job: DiscoveryJob) -> DiscoveryEmployerType? {
+        let text = String(job.summary.prefix(1_000))
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        guard !text.isEmpty else { return nil }
+        func says(_ patterns: [String]) -> Bool {
+            patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+        }
+        let startup = says([
+            #"\b(?:we are|we['’]re|our (?:company|organization|organisation) is)\s+an?\s+(?:(?:early|seed)[ -]stage\s+|venture[ -]backed\s+)?start[ -]?up\b(?![ -](?:incubator|accelerator|client|partner|ecosystem|program|community|focused))"#,
+            #"\b(?:employer|company|organization|organisation) type\s*[:：]\s*(?:an?\s+)?start[ -]?up\b"#,
+            #"(?:نحن\s+شركة\s+ناشئة|نوع\s+(?:الشركة|جهة\s+العمل)\s*[:：]\s*شركة\s+ناشئة)(?:\s|[.,،؛]|$)"#
+        ])
+        let government = says([
+            #"\b(?:we are|we['’]re|our (?:agency|department|organization|organisation|employer) is)\s+(?:an?\s+|the\s+)?(?:(?:saudi|federal|state|local)\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b"#,
+            #"\b(?:employer|organization|organisation) type\s*[:：]\s*(?:government\s+(?:agency|department|entity|body|authority)|government)\b"#,
+            #"(?:نحن\s+(?:جهة|هيئة|مؤسسة)\s+حكومية|نوع\s+جهة\s+العمل\s*[:：]\s*(?:جهة|هيئة|مؤسسة)\s+حكومية)(?:\s|[.,،؛]|$)"#
+        ])
+        guard startup != government else { return nil }
+        return startup ? .startup : .government
+    }
+
     static func employerDate(_ job: DiscoveryJob, now: Date = Date()) -> (date: Date, published: Bool)? {
         func valid(_ value: String?) -> Date? {
             guard let value, let date = CareerFeed.parsedDate(value),

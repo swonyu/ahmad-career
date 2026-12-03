@@ -657,6 +657,7 @@
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"الحصول على دعم خدمة التقديم"</string>
     <string name="c_7349a6f81256" formatted="false">"احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً."</string>
+    <string name="c_98797ae75385" formatted="false">"جهة عمل حكومية · وفق إعلان جهة العمل"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
@@ -1493,6 +1494,7 @@
     <string name="c_07595e0d7d72" formatted="false">"بدء مساحة عمل منفصلة على الهاتف"</string>
     <string name="c_2d00f171174a" formatted="false">"ابدأ بفرصة"</string>
     <string name="c_e5f625beda4f" formatted="false">"ابدأ بالأساسيات. كل ما عداها اختياري، ويمكنك حفظ مسودة غير مكتملة."</string>
+    <string name="c_7610422fa308" formatted="false">"شركة ناشئة · وفق إعلان جهة العمل"</string>
     <string name="c_920e413c7d41" formatted="false">"الحالة"</string>
     <string name="c_7eb5af92e49c" formatted="false">"الحالة غير متاحة"</string>
     <string name="c_cae7d57bc067" formatted="false">"إيقاف"</string>
