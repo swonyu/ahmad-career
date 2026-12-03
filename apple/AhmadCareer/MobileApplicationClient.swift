@@ -210,7 +210,7 @@ enum MobileApplicationPolicy {
         guard canonical.utf8.count <= 2_048 else { return nil }
         return URL(string: canonical)
     }
-    /// Only the search words the user entered are included in this external handoff.
+    /// The external LinkedIn link contains only the keyword and location the user entered.
     static func linkedInJobSearchURL(keywords: String, location: String) -> URL? {
         let words = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
         let place = location.trimmingCharacters(in: .whitespacesAndNewlines)
