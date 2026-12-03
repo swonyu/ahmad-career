@@ -2112,22 +2112,31 @@ struct NativeApplicationReview: View {
     let manualAppliedURLs: Set<String>
     var onSubmitted: ((String, Set<String>, [String: String]) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
-    @State private var approved = false
+    @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
     @State private var discardChoices = false
     private var items: [[String: ApplicationValue]] { model.plan?["items"]?.array.map(\.object) ?? [] }
     private var previouslyApproved: Bool { model.plan?["approvedAt"]?.string != nil }
-    private func eligible(_ item: [String: ApplicationValue]) -> Bool {
-        ApplicationReviewPolicy.eligible(item)
-    }
-    private var postingSplit: ApplicationPostingIdentity.ReviewSplit {
-        ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs)
-    }
-    private var ready: Int { items.filter(eligible).count }
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
                                "consentStore": "Application data permission", "consentMarketing": "Future opportunities"]
     var body: some View {
-        NavigationStack {
+        let expiry = ApplicationReviewPolicy.date(model.plan?["expiresAt"]?.string)
+        let deadlines = (ApplicationReviewPolicy.retryDates(items) + [expiry].compactMap { $0 }).sorted()
+        return TimelineView(.explicit([.distantPast] + deadlines)) { _ in
+            review(at: Date())
+        }
+    }
+
+    private func review(at now: Date) -> some View {
+        let scope = model.plan.flatMap { ApplicationReviewPolicy.approval(for: $0, revision: model.revision, at: now) }
+        let postingSplit = ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs, at: now)
+        let ready = items.filter { ApplicationReviewPolicy.eligible($0, at: now) }.count
+        let legacyWait = !model.supportsApprovedJobIDs && ApplicationReviewPolicy.retryDates(items).contains { $0 > now }
+        let canApprove = scope != nil && !legacyWait && model.submissionAvailable && !changed && !model.profileNeedsSync
+        let consent = Binding<Bool>(
+            get: { canApprove && approved != nil && approved == scope },
+            set: { approved = $0 && canApprove ? scope : nil })
+        return NavigationStack {
             NativeList {
                 if model.approvalResultUnconfirmed {
                     Section {
@@ -2167,7 +2176,7 @@ struct NativeApplicationReview: View {
                     Section {
                         Text(jobTitle).font(.headline).accessibilityAddTraits(.isHeader)
                         Text(job["company"]?.string ?? "").foregroundStyle(.secondary)
-                        if eligible(item) {
+                        if ApplicationReviewPolicy.eligible(item, at: now) {
                             Label(l10n("Ready for your approval"), systemImage: "checkmark.circle").foregroundStyle(ApplyDesign.accent)
                         } else {
                             Label(OfficialReceiptCopy.display(item["reason"]?.string ?? "Complete this application on the employer's website.", arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) }), systemImage: "exclamationmark.circle")
@@ -2207,7 +2216,7 @@ struct NativeApplicationReview: View {
                         if !previouslyApproved { DisclosureGroup {
                             TextField(l10n("Message to this employer (optional)"), text: Binding(
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
-                                set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = false }
+                                set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = nil }
                             ), axis: .vertical)
                                 .accessibilityLabel(l10n("Message to this employer (optional)") + " · " + jobContext)
                                 .accessibilityIdentifier("application.review.message." + jobID)
@@ -2229,8 +2238,8 @@ struct NativeApplicationReview: View {
                             Text(l10n("Application choices"))
                                 .accessibilityLabel(l10n("Application choices") + " · " + jobContext)
                         } }
-                        if item["state"]?.string == "rate_limited", let retry = ApplicationReviewPolicy.date(item["retryAt"]?.string) {
-                            Text(l10n.format("Retry becomes available after {0}. Refresh this review when the waiting period ends.", [String(describing: l10n.date(retry, includeTime: true))]))
+                        if item["state"]?.string == "rate_limited", let retry = ApplicationReviewPolicy.date(item["retryAt"]?.string), retry > now {
+                            Text(l10n.format("Retry becomes available after {0}.", [String(describing: l10n.date(retry, includeTime: true))]))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -2241,7 +2250,7 @@ struct NativeApplicationReview: View {
                             Task {
                                 let previous = model.plan?["digest"]?.string
                                 await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true)
-                                if let current = model.plan?["digest"]?.string, current != previous { changed = false; approved = false }
+                                if let current = model.plan?["digest"]?.string, current != previous { changed = false; approved = nil }
                             }
                         }.disabled(model.busy)
                         if let message = model.message { Text(l10n(message)).font(.caption).foregroundStyle(.secondary) }
@@ -2252,10 +2261,20 @@ struct NativeApplicationReview: View {
                         Text(l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Toggle(l10n("I approve sending these details and my selected CV to the listed eligible employers."), isOn: $approved)
+                    Toggle(l10n("I approve sending these details and my selected CV to the listed eligible employers."), isOn: consent)
                         .font(.subheadline)
-                        .disabled(!model.submissionAvailable)
+                        .disabled(!canApprove || postingSplit.unidentifiedEligible > 0)
                         .accessibilityIdentifier("application.review.approval")
+                    if legacyWait {
+                        Text(l10n("This connection can approve these jobs after the remaining retry wait ends."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    } else if let expiry = ApplicationReviewPolicy.date(model.plan?["expiresAt"]?.string), expiry <= now {
+                        Text(l10n("Refresh this review before approving it."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let message = model.message, message == "The eligible jobs changed. Review them and approve again." {
+                        Text(l10n(message)).font(.caption).foregroundStyle(.secondary)
+                    }
                     if model.profileNeedsSync {
                         Text(l10n("Save your current application details before approving this review."))
                             .font(.caption).foregroundStyle(.orange)
@@ -2275,12 +2294,11 @@ struct NativeApplicationReview: View {
                             .accessibilityIdentifier("application.review.unidentified")
                     }
                     Button {
+                        guard let captured = approved, captured == scope, postingSplit.unidentifiedEligible == 0 else { return }
+                        approved = nil
                         Task {
-                            let reviewedID = model.plan?["id"]?.string
-                            let split = postingSplit
-                            guard split.unidentifiedEligible == 0 else { return }
-                            if await model.submitReviewed() {
-                                if let reviewedID { onSubmitted?(reviewedID, split.ready, split.blocked) }
+                            if await model.submitReviewed(approval: captured) {
+                                onSubmitted?(captured.planID, postingSplit.ready, postingSplit.blocked)
                                 dismiss()
                             }
                         }
@@ -2288,7 +2306,7 @@ struct NativeApplicationReview: View {
                         Label(l10n.format("Auto Apply · jobs: {0}", [String(describing: ready)]), systemImage: "paperplane.fill")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
-                        .disabled(!approved || changed || ready == 0 || postingSplit.unidentifiedEligible > 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
+                        .disabled(!consent.wrappedValue || ready == 0 || postingSplit.unidentifiedEligible > 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
                         .accessibilityIdentifier("application.review.submit")
                 }
@@ -2329,8 +2347,11 @@ struct NativeApplicationReview: View {
                 Button(l10n("Keep editing")) { discardChoices = false }
             } message: { Text(l10n("The saved review remains available. Your unreviewed message and permission changes will be discarded.")) }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed || model.approvalResultUnconfirmed)
-            .onChange(of: model.plan?["digest"]?.string) { _ in approved = false }
-            .onChange(of: model.plan?["approvedAt"]?.string) { _ in approved = false; changed = false }
+            .onChange(of: scope) { current in
+                if approved != current { approved = nil }
+            }
+            .onChange(of: model.plan?["digest"]?.string) { _ in approved = nil }
+            .onChange(of: model.plan?["approvedAt"]?.string) { _ in approved = nil; changed = false }
             .onChange(of: model.plan?["id"]?.string) { id in if id == nil && !model.approvalResultUnconfirmed { dismiss() } }
             .onChange(of: model.approvalResultUnconfirmed) { uncertain in
                 if uncertain {
@@ -2363,7 +2384,7 @@ struct NativeApplicationReview: View {
         }, set: { choice in
             if choice.isEmpty { model.answers[jobID, default: [:]].removeValue(forKey: field) }
             else { model.answers[jobID, default: [:]][field] = .bool(choice == "yes") }
-            changed = true; approved = false
+            changed = true; approved = nil
         })
     }
 }

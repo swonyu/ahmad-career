@@ -548,7 +548,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         let checked = ISO8601DateFormatter().string(from: Date())
-        let all = (1...25).map { number in
+        let all = (1...(mode == "cooldown-review" ? 2 : 25)).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
                 url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
@@ -578,6 +578,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "activePlanIds": .array([]), "mode": .string("test"),
                 "capabilities": .object(["liveEnabled": .bool(false)])
             ]
+            if mode == "cooldown-review" {
+                result["capabilities"] = .object(["liveEnabled": .bool(false), "approvedJobIds": .bool(true)])
+            }
             if mode != "missing" {
                 result["workspaceUsage"] = .object([
                     "jobs": .number(Double(mode == "insufficient" ? 199 : savedJobs.count)),
@@ -603,10 +606,14 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
             planCount += 1
             let id = "synthetic-plan-\(planCount)"
-            let items: [[String: ApplicationValue]] = ids.compactMap { jobID in
+            var items: [[String: ApplicationValue]] = ids.compactMap { jobID in
                 guard let job = savedJobs.first(where: { $0["id"]?.string == jobID }) else { return nil }
                 return ["jobId": .string(jobID), "state": .string("ready"), "job": .object(job),
                         "payloadSummary": .object(["name": .string("Synthetic candidate")])]
+            }
+            if mode == "cooldown-review", items.count == 2 {
+                items[1]["state"] = .string("rate_limited")
+                items[1]["retryAt"] = .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(60)))
             }
             let plan: [String: ApplicationValue] = ["id": .string(id), "digest": .string("synthetic-digest-\(planCount)"),
                 "profileRevision": .number(Double(profileRevision)),

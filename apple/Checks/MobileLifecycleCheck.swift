@@ -1476,6 +1476,68 @@ private final class LifecycleSuite {
                       "Direct approval of contradictory posting links makes no submission request")
             scenarios += 1
         }
+        // A retry becoming eligible changes the approved jobs even if the plan digest stays the same.
+        do {
+            let now = Date(), clock = ISO8601DateFormatter()
+            let service = TestService()
+            var plan = review("approved-jobs")
+            let first = plan["items"]!.array[0].object
+            var retry = first
+            retry["jobId"] = .string("job-2")
+            retry["state"] = .string("rate_limited")
+            retry["retryAt"] = .string(clock.string(from: now.addingTimeInterval(-10)))
+            plan["items"] = .array([.object(first), .object(retry)])
+            let initialConsent = ApplicationReviewPolicy.approval(for: plan, revision: 3, at: now.addingTimeInterval(-30))
+            let latestConsent = ApplicationReviewPolicy.approval(for: plan, revision: 3, at: now)
+            try check(initialConsent?.jobIDs == ["job-1"] && latestConsent?.jobIDs == ["job-1", "job-2"]
+                      && initialConsent?.digest == latestConsent?.digest
+                      && ApplicationReviewPolicy.approval(for: plan, revision: 3, at: now.addingTimeInterval(7200)) == nil,
+                      "Eligible job IDs and review expiry both bound the iPhone approval")
+            var view = workspace(3, plans: [plan])
+            view["capabilities"] = .object(["approvedJobIds": .bool(true)])
+            var rejectOnce = true
+            service.handle = { call in
+                if call.route == "submit" {
+                    if rejectOnce {
+                        rejectOnce = false
+                        throw MobileApplicationError(message: "Changed fixture.", statusCode: 409, code: "approval_scope_changed")
+                    }
+                    return ["ok": .bool(true)]
+                }
+                return view
+            }
+            let (store, _, _) = try fixture(try initial(), service: service)
+            await store.refresh()
+            try check(store.supportsApprovedJobIDs && store.resumeReview(plan), "The iPhone reads the exact-job approval capability")
+            let stale = await store.submitReviewed(approval: initialConsent)
+            let empty = await store.submitReviewed()
+            try check(!stale && !empty && !service.calls.contains { $0.route == "submit" },
+                      "An earlier or absent consent sends no request after the eligible set changes")
+            let declined = await store.submitReviewed(approval: latestConsent)
+            try check(!declined && !store.approvalResultUnconfirmed && store.plan?["id"] == plan["id"]
+                      && store.message == "The eligible jobs changed. Review them and approve again.",
+                      "A documented server scope conflict keeps the review available without an automatic retry")
+            let accepted = await store.submitReviewed(approval: latestConsent)
+            let posts = service.calls.filter { $0.route == "submit" }
+            try check(accepted && posts.count == 2 && posts.allSatisfy {
+                $0.body?["approvedJobIds"] == .array([.string("job-1"), .string("job-2")])
+            }, "Each explicit approval sends exactly the two visible job IDs after the cooldown")
+            retry["retryAt"] = .string(clock.string(from: now.addingTimeInterval(600)))
+            plan["items"] = .array([.object(first), .object(retry)])
+            view = workspace(3, plans: [plan])
+            await store.refresh()
+            try check(!store.supportsApprovedJobIDs && store.resumeReview(plan), "A legacy service clears the new capability")
+            let legacy = await store.submitReviewed(approval: ApplicationReviewPolicy.approval(for: plan, revision: 3))
+            try check(!legacy && service.calls.filter { $0.route == "submit" }.count == 2,
+                      "An older connection cannot authorize a job that may become eligible during the request")
+            plan["expiresAt"] = .string(clock.string(from: now.addingTimeInterval(-1)))
+            view = workspace(3, plans: [plan])
+            await store.refresh()
+            let expired = await store.submitReviewed(approval: latestConsent)
+            try check(!expired && store.plan == nil && service.calls.filter { $0.route == "submit" }.count == 2,
+                      "An expired review rejects its previously captured approval without an outgoing request")
+            scenarios += 1
+        }
         // Reviews must display the exact link and both prepare and approval negotiate schema three.
         do {
             let link = "https://www.linkedin.com/in/example-profile", ready = linkedInReview(.string("https://www.linkedin.com/in/example-profile"))

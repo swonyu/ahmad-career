@@ -1213,6 +1213,7 @@
     <string name="c_89dd272e712b" formatted="false">"استئناف تعديل السجل"</string>
     <string name="c_f9e860522911" formatted="false">"الاحتفاظ بالبيانات وإزالتها"</string>
     <string name="c_b2a8bf9c9108" formatted="false">"إعادة محاولة الإيقاف"</string>
+    <string name="c_4848035c3fa5" formatted="false">"يمكنك إعادة المحاولة بعد {0}."</string>
     <string name="c_9a23f8a730f9" formatted="false">"تتاح إعادة المحاولة بعد {0}. حدّث هذه المراجعة عند انتهاء فترة الانتظار."</string>
     <string name="c_c59807cf2990" formatted="false">"إعادة محاولة تحميل دليل جهات العمل"</string>
     <string name="c_460450c1855e" formatted="false">"إعادة محاولة تحميل دليل جهات العمل"</string>
@@ -1248,6 +1249,7 @@
     <string name="c_6ef0d02f497f" formatted="false">"مراجعة مسودة الهاتف المحفوظة"</string>
     <string name="c_828f66ca967c" formatted="false">"مراجعة متطلبات الدور المختار"</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"راجع الإضافات قبل الاستعادة. تُحفظ السجلات والملف وقائمة التحقق الحالية كما هي. لا يُنسخ شيء إلى حساب ولا يُرفَع أو يُقدَّم."</string>
+    <string name="c_686cbf9182ae" formatted="false">"راجع الوظائف المتاحة للتقديم قبل الموافقة."</string>
     <string name="c_a67aca1bebfd" formatted="false">"راجع متطلبات جهة العمل الحالية. يُتحقق من إمكانية التقديم التلقائي في مساحة عمل التقديم؛ فتح هذا الرابط أو مشاركته لا يُحتسب إرسال طلب."</string>
     <string name="c_1e177e6c4a02" formatted="false">"راجع التفاصيل الدقيقة أدناه. ستُرسل فقط الطلبات المؤهلة ضمن هذه المراجعة."</string>
     <string name="c_136d510eb21d" formatted="false">"راجع تفاصيل الوظيفة والرابط أدناه قبل المشاركة. شارك روابط إعلانات الوظائف العامة فقط، وليس الدعوات الشخصية. لا يتضمن النص سجل تقديمك أو سيرتك الذاتية."</string>
@@ -1571,6 +1573,7 @@
     <string name="c_d5d06613a2ed" formatted="false">"تم حفظ الملف الشخصي السابق. تعديلاتك الأحدث ما تزال مسودة."</string>
     <string name="c_53f2b0c42de9" formatted="false">"مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل."</string>
     <string name="c_5a8f0838e3b8" formatted="false">"تعذرت قراءة ملف البحث السابق، وقد احتُفظ به ولم تستبدله النسخة الاحتياطية."</string>
+    <string name="c_b607bffc72b4" formatted="false">"تغيّرت الوظائف المتاحة للتقديم. راجعها ثم أكّد موافقتك مجددًا."</string>
     <string name="c_8ffacb178f65" formatted="false">"دليل جهات العمل غير مكتمل. لم تتغير اللوحات المحفوظة."</string>
     <string name="c_291efa1bcc2f" formatted="false">"لم تعد جهة العمل تعرض هذه الوظيفة. لم يُرسل أي طلب تقديم."</string>
     <string name="c_90df3502130c" formatted="false">"انتهت صلاحية متطلبات جهة العمل قبل الإرسال. لم يُرسل شيء."</string>
@@ -1771,6 +1774,7 @@
     <string name="c_325f1000dd9b" formatted="false">"تعذّر حفظ هذا التغيير. سجلاتك السابقة سليمة. تحقق من مساحة تخزين الجهاز ثم حاول مجددًا."</string>
     <string name="c_95c02245fb17" formatted="false">"يتغيّر سجلك على هذا الهاتف فقط. تبقى الطلبات المرسلة وإيصالات الإرسال المؤكدة دون تغيير. قد تظهر الوظيفة في مراجعة جديدة للتقديم التلقائي. وتبقى النسخ السابقة من سجلك محفوظة."</string>
     <string name="c_eb3953fe306f" formatted="false">"يغيّر هذا سجلك الخاص ويتيح مراجعة تقديم جديدة. لا يسحب أي طلب لدى جهة العمل أو يغيّر شيئًا لديها. تبقى نسخك السابقة على هذا الهاتف."</string>
+    <string name="c_b046ca255d50" formatted="false">"يمكنك الموافقة على هذه الوظائف عبر هذا الاتصال بعد انتهاء مدة الانتظار المتبقية."</string>
     <string name="c_f1e3a981844d" formatted="false">"لا يمكن تنزيل ملف استرداد كامل عبر هذا الاتصال."</string>
     <string name="c_b593f0e8f15b" formatted="false">"انتهت صلاحية هذا الاتصال. اربط هذا الهاتف مجددًا لإعادة الاتصال بمساحة عملك."</string>
     <string name="c_5191cce5b502" formatted="false">"يشمل العدد صفحات جهات العمل التي أمكن مقارنتها. قد تحتاج النتائج الأخرى إلى فحص كامل أولًا."</string>
