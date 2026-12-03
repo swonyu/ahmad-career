@@ -230,6 +230,9 @@ enum CareerAppEnvironment {
         }
     }
     #endif
+    static let career = makeCareerStore()
+    static let applications = makeApplicationsStore()
+
     static func makeCareerStore() -> NativeCareerStore {
         NativeCareerStore(storageURL: acceptanceRoot?.appendingPathComponent("planning.json"))
     }
@@ -331,6 +334,9 @@ enum CareerAppEnvironment {
                     "title": .string("Record without a bookmark"), "company": .string("Synthetic employer")]
                 var record = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(job))
                 record.stage = .applied; record.appliedElsewhere = true; record.note = "My private retained note"
+                if ProcessInfo.processInfo.environment["CAREER_UI_DUE_FOLLOWUP"] == "today" {
+                    record.followUpOn = PhoneRecordDay.string(Date())
+                }
                 state.applicationRecords = [record]
             }
             do {

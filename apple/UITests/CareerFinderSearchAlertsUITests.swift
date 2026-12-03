@@ -280,3 +280,30 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
     }
 }
+
+#if CAREER_SYSTEM_INTENT_TESTS && canImport(AppIntentsTesting)
+// Run on a runtime matching the Xcode SDK with CAREER_SYSTEM_INTENT_TESTS enabled.
+import AppIntentsTesting
+
+final class CareerFinderSystemIntentTests: XCTestCase {
+    @MainActor
+    func testCountDueFollowUpsThroughShortcuts() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = "disabled"
+        app.launchEnvironment["CAREER_UI_ORPHAN_RECORD"] = "1"
+        app.launchEnvironment["CAREER_UI_DUE_FOLLOWUP"] = "today"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
+        let definitions = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+        let intent = definitions.intents["CountDueFollowUpsIntent"].makeIntent()
+        let result = try await intent.run()
+        let count: Int = try result.value
+        XCTAssertEqual(count, 1)
+        let second: Int = try await intent.run().value
+        XCTAssertEqual(second, count)
+    }
+}
+#endif

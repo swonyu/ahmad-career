@@ -111,6 +111,7 @@
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "عولجت جميع النتائج المؤهلة ضمن دفعات راجعتها. تحقّق من الإيصالات لمعرفة النتائج الفعلية.";
 "All roles" = "جميع الوظائف";
 "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied." = "جميع النسخ محفوظة. اختيار الملاحظات أو التواريخ لا يغيّر طلبًا سابقًا إلى «لم يتم التقديم».";
+"Allow Career Finder notifications in iPhone Settings to receive follow-up reminders." = "اسمح بإشعارات Career Finder من إعدادات iPhone لتصلك تذكيرات المتابعة.";
 "Allow contact about future opportunities (optional)" = "أسمح بالتواصل معي بشأن فرص مستقبلية (اختياري)";
 "Allow notifications in iPhone Settings" = "السماح بالإشعارات في إعدادات iPhone";
 "Allow this employer to store and process my application" = "أسمح لجهة العمل هذه بتخزين طلبي ومعالجته";
@@ -452,6 +453,7 @@
 "Copying never applies to an employer. Your application review and approval are still required." = "النسخ لا يقدّم طلبًا إلى جهة عمل. ما تزال مراجعتك للطلب وموافقتك عليه مطلوبة.";
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة.";
 "Could not be reached" = "تعذّر الوصول";
+"Count due job follow-ups" = "عدّ الوظائف المستحقة للمتابعة";
 "Country" = "الدولة";
 "Country (optional)" = "البلد (اختياري)";
 "Country or region" = "الدولة أو المنطقة";
@@ -653,6 +655,8 @@
 "Follow-up date · {0}" = "تاريخ المتابعة · {0}";
 "Follow-up due:" = "حان موعد المتابعة:";
 "Follow-up reminders" = "تذكيرات المتابعة";
+"Follow-up reminders are off." = "تذكيرات المتابعة متوقفة.";
+"Follow-up reminders are on for upcoming dates at 9 AM local time." = "تذكيرات المتابعة مفعّلة للمواعيد القادمة عند التاسعة صباحاً بالتوقيت المحلي.";
 "Follow-up: " = "المتابعة: ";
 "Follow-up: {0}" = "المتابعة: {0}";
 "Follow-ups" = "المتابعات";
@@ -1371,6 +1375,7 @@
 "Saved in your application workspace" = "محفوظ في مساحة عمل التقديم";
 "Saved job details in this backup exceed the common 500-character limit." = "تتجاوز تفاصيل الوظائف المحفوظة في هذه النسخة الاحتياطية الحد المشترك البالغ 500 حرف.";
 "Saved jobs" = "الوظائف المحفوظة";
+"Saved jobs due for follow-up today or earlier: {0}." = "عدد الوظائف المحفوظة المستحقة للمتابعة اليوم أو قبله: {0}.";
 "Saved link removed." = "أُزيل الرابط المحفوظ.";
 "Saved link removed. Your application record is kept on this phone." = "أُزيل الرابط المحفوظ. احتُفظ بسجل التقديم على هذا الهاتف.";
 "Saved link removed. Your private application record, connected records and receipts are kept." = "تمت إزالة الرابط المحفوظ. سجل تقديمك الخاص والسجلات المتصلة وإيصالات الإرسال محفوظة.";
@@ -1494,6 +1499,7 @@
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية.";
 "Some employer checks were incomplete: " = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: ";
 "Some employer checks were incomplete: {0}" = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}";
+"Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم.";
@@ -1954,6 +1960,7 @@
 "Try again after {0}." = "حاول مجددًا بعد {0}.";
 "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." = "جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي.";
 "Try storage again" = "إعادة محاولة الوصول إلى التخزين";
+"Turn on job follow-up reminders" = "تفعيل تذكيرات متابعة الوظائف";
 "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." = "يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة.";
 "UTC" = "UTC";
 "Unable to complete this action. Check your connection and try again." = "تعذّر إكمال هذا الإجراء. تحقق من اتصالك ثم حاول مجددًا.";
@@ -2162,6 +2169,7 @@
 "Your request to remove the PDF is kept." = "تم الاحتفاظ بطلبك لإزالة ملف PDF.";
 "Your résumé" = "سيرتك الذاتية";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل.";
+"Your saved follow-ups could not be read. Open Career Finder and try again." = "تعذّرت قراءة المتابعات المحفوظة. افتح Career Finder وحاول مجدداً.";
 "Your saved profile and CV do not start a search. Choose how to search below." = "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر طريقة البحث أدناه.";
 "Your saved roles are still here. Clear the search to see them again." = "وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة.";

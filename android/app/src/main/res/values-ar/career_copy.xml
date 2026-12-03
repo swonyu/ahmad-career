@@ -113,6 +113,7 @@
     <string name="c_e5a88af43d86" formatted="false">"عولجت جميع النتائج المؤهلة ضمن دفعات راجعتها. تحقّق من الإيصالات لمعرفة النتائج الفعلية."</string>
     <string name="c_78f133afd3ec" formatted="false">"جميع الوظائف"</string>
     <string name="c_f1be7064f0c4" formatted="false">"جميع النسخ محفوظة. اختيار الملاحظات أو التواريخ لا يغيّر طلبًا سابقًا إلى «لم يتم التقديم»."</string>
+    <string name="c_827e0594d185" formatted="false">"اسمح بإشعارات Career Finder من إعدادات iPhone لتصلك تذكيرات المتابعة."</string>
     <string name="c_26067fdb31c5" formatted="false">"أسمح بالتواصل معي بشأن فرص مستقبلية (اختياري)"</string>
     <string name="c_86da4b5fd4a5" formatted="false">"السماح بالإشعارات في إعدادات iPhone"</string>
     <string name="c_b681cd8da93f" formatted="false">"أسمح لجهة العمل هذه بتخزين طلبي ومعالجته"</string>
@@ -454,6 +455,7 @@
     <string name="c_3462476741de" formatted="false">"النسخ لا يقدّم طلبًا إلى جهة عمل. ما تزال مراجعتك للطلب وموافقتك عليه مطلوبة."</string>
     <string name="c_262150f42fe7" formatted="false">"صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة."</string>
     <string name="c_45233e05791b" formatted="false">"تعذّر الوصول"</string>
+    <string name="c_0532de66cb68" formatted="false">"عدّ الوظائف المستحقة للمتابعة"</string>
     <string name="c_701d021d08c5" formatted="false">"الدولة"</string>
     <string name="c_e54c6306e0cf" formatted="false">"البلد (اختياري)"</string>
     <string name="c_8d2360ed55e0" formatted="false">"الدولة أو المنطقة"</string>
@@ -655,6 +657,8 @@
     <string name="c_8f595167565b" formatted="false">"تاريخ المتابعة · {0}"</string>
     <string name="c_0a8163f2829e" formatted="false">"حان موعد المتابعة:"</string>
     <string name="c_ead46b281c81" formatted="false">"تذكيرات المتابعة"</string>
+    <string name="c_66965a0c616a" formatted="false">"تذكيرات المتابعة متوقفة."</string>
+    <string name="c_9359078d3210" formatted="false">"تذكيرات المتابعة مفعّلة للمواعيد القادمة عند التاسعة صباحاً بالتوقيت المحلي."</string>
     <string name="c_73bfd34e62c8" formatted="false">"المتابعة: "</string>
     <string name="c_56bccb4701c3" formatted="false">"المتابعة: {0}"</string>
     <string name="c_d09baf6b5773" formatted="false">"المتابعات"</string>
@@ -1373,6 +1377,7 @@
     <string name="c_877f83719c96" formatted="false">"محفوظ في مساحة عمل التقديم"</string>
     <string name="c_18eff33b2140" formatted="false">"تتجاوز تفاصيل الوظائف المحفوظة في هذه النسخة الاحتياطية الحد المشترك البالغ 500 حرف."</string>
     <string name="c_d17ee414245c" formatted="false">"الوظائف المحفوظة"</string>
+    <string name="c_be5689479307" formatted="false">"عدد الوظائف المحفوظة المستحقة للمتابعة اليوم أو قبله: {0}."</string>
     <string name="c_9a172015ae6f" formatted="false">"أُزيل الرابط المحفوظ."</string>
     <string name="c_432d88dd0c92" formatted="false">"أُزيل الرابط المحفوظ. احتُفظ بسجل التقديم على هذا الهاتف."</string>
     <string name="c_f9bb3aa434ec" formatted="false">"تمت إزالة الرابط المحفوظ. سجل تقديمك الخاص والسجلات المتصلة وإيصالات الإرسال محفوظة."</string>
@@ -1496,6 +1501,7 @@
     <string name="c_fc01531d66ba" formatted="false">"تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية."</string>
     <string name="c_84b2cc451e6c" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: "</string>
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
+    <string name="c_29da179406b7" formatted="false">"تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها."</string>
     <string name="c_4aaaf8f21651" formatted="false">"تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد."</string>
     <string name="c_f32e7c519b0f" formatted="false">"تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم."</string>
@@ -1956,6 +1962,7 @@
     <string name="c_a0bef0a0181e" formatted="false">"حاول مجددًا بعد {0}."</string>
     <string name="c_54a7cd462933" formatted="false">"جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي."</string>
     <string name="c_4b5a05139376" formatted="false">"إعادة محاولة الوصول إلى التخزين"</string>
+    <string name="c_10edc6ecd388" formatted="false">"تفعيل تذكيرات متابعة الوظائف"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة."</string>
     <string name="c_7e5f76c94a63" formatted="false">"UTC"</string>
     <string name="c_cdce7f7d4251" formatted="false">"تعذّر إكمال هذا الإجراء. تحقق من اتصالك ثم حاول مجددًا."</string>
@@ -2164,6 +2171,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"تم الاحتفاظ بطلبك لإزالة ملف PDF."</string>
     <string name="c_a82531eee3b8" formatted="false">"سيرتك الذاتية"</string>
     <string name="c_86bb11a14a61" formatted="false">"تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل."</string>
+    <string name="c_6103e57517de" formatted="false">"تعذّرت قراءة المتابعات المحفوظة. افتح Career Finder وحاول مجدداً."</string>
     <string name="c_2df66aa68d37" formatted="false">"لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر طريقة البحث أدناه."</string>
     <string name="c_7e7fe020655d" formatted="false">"وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا."</string>
     <string name="c_291d6b97d167" formatted="false">"تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة."</string>

@@ -113,6 +113,7 @@
     <string name="c_e5a88af43d86" formatted="false">"All eligible results were handled in reviewed batches. Check receipts for actual outcomes."</string>
     <string name="c_78f133afd3ec" formatted="false">"All roles"</string>
     <string name="c_f1be7064f0c4" formatted="false">"All versions are saved. Choosing notes or dates does not mark an earlier application as not applied."</string>
+    <string name="c_827e0594d185" formatted="false">"Allow Career Finder notifications in iPhone Settings to receive follow-up reminders."</string>
     <string name="c_26067fdb31c5" formatted="false">"Allow contact about future opportunities (optional)"</string>
     <string name="c_86da4b5fd4a5" formatted="false">"Allow notifications in iPhone Settings"</string>
     <string name="c_b681cd8da93f" formatted="false">"Allow this employer to store and process my application"</string>
@@ -454,6 +455,7 @@
     <string name="c_3462476741de" formatted="false">"Copying never applies to an employer. Your application review and approval are still required."</string>
     <string name="c_262150f42fe7" formatted="false">"Correct incomplete characters before sending this information. Your historical records are preserved."</string>
     <string name="c_45233e05791b" formatted="false">"Could not be reached"</string>
+    <string name="c_0532de66cb68" formatted="false">"Count due job follow-ups"</string>
     <string name="c_701d021d08c5" formatted="false">"Country"</string>
     <string name="c_e54c6306e0cf" formatted="false">"Country (optional)"</string>
     <string name="c_8d2360ed55e0" formatted="false">"Country or region"</string>
@@ -655,6 +657,8 @@
     <string name="c_8f595167565b" formatted="false">"Follow-up date · {0}"</string>
     <string name="c_0a8163f2829e" formatted="false">"Follow-up due:"</string>
     <string name="c_ead46b281c81" formatted="false">"Follow-up reminders"</string>
+    <string name="c_66965a0c616a" formatted="false">"Follow-up reminders are off."</string>
+    <string name="c_9359078d3210" formatted="false">"Follow-up reminders are on for upcoming dates at 9 AM local time."</string>
     <string name="c_73bfd34e62c8" formatted="false">"Follow-up: "</string>
     <string name="c_56bccb4701c3" formatted="false">"Follow-up: {0}"</string>
     <string name="c_d09baf6b5773" formatted="false">"Follow-ups"</string>
@@ -1373,6 +1377,7 @@
     <string name="c_877f83719c96" formatted="false">"Saved in your application workspace"</string>
     <string name="c_18eff33b2140" formatted="false">"Saved job details in this backup exceed the common 500-character limit."</string>
     <string name="c_d17ee414245c" formatted="false">"Saved jobs"</string>
+    <string name="c_be5689479307" formatted="false">"Saved jobs due for follow-up today or earlier: {0}."</string>
     <string name="c_9a172015ae6f" formatted="false">"Saved link removed."</string>
     <string name="c_432d88dd0c92" formatted="false">"Saved link removed. Your application record is kept on this phone."</string>
     <string name="c_f9bb3aa434ec" formatted="false">"Saved link removed. Your private application record, connected records and receipts are kept."</string>
@@ -1496,6 +1501,7 @@
     <string name="c_fc01531d66ba" formatted="false">"Some boards have more openings than this search can include. Narrow your search or open the original board."</string>
     <string name="c_84b2cc451e6c" formatted="false">"Some employer checks were incomplete: "</string>
     <string name="c_b2a61242bb56" formatted="false">"Some employer checks were incomplete: {0}"</string>
+    <string name="c_29da179406b7" formatted="false">"Some follow-up reminders could not be scheduled. Check notification settings in Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued."</string>
     <string name="c_4aaaf8f21651" formatted="false">"Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application."</string>
     <string name="c_f32e7c519b0f" formatted="false">"Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying."</string>
@@ -1956,6 +1962,7 @@
     <string name="c_a0bef0a0181e" formatted="false">"Try again after {0}."</string>
     <string name="c_54a7cd462933" formatted="false">"Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged."</string>
     <string name="c_4b5a05139376" formatted="false">"Try storage again"</string>
+    <string name="c_10edc6ecd388" formatted="false">"Turn on job follow-up reminders"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted."</string>
     <string name="c_7e5f76c94a63" formatted="false">"UTC"</string>
     <string name="c_cdce7f7d4251" formatted="false">"Unable to complete this action. Check your connection and try again."</string>
@@ -2164,6 +2171,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"Your request to remove the PDF is kept."</string>
     <string name="c_a82531eee3b8" formatted="false">"Your résumé"</string>
     <string name="c_86bb11a14a61" formatted="false">"Your saved application draft could not be read. It has been preserved and will not be overwritten."</string>
+    <string name="c_6103e57517de" formatted="false">"Your saved follow-ups could not be read. Open Career Finder and try again."</string>
     <string name="c_2df66aa68d37" formatted="false">"Your saved profile and CV do not start a search. Choose how to search below."</string>
     <string name="c_7e7fe020655d" formatted="false">"Your saved roles are still here. Clear the search to see them again."</string>
     <string name="c_291d6b97d167" formatted="false">"Your search changed. Search again to use the current fields; previous results are kept."</string>

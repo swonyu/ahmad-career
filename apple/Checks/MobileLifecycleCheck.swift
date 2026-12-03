@@ -3105,6 +3105,10 @@ private final class LifecycleSuite {
                 "Saving the reviewed record restores the earlier follow-up day")
             let deliveredIDs = ["career.followup.2026-11-20", "career.followup.2026-11-19", "career.followup.bad",
                                 "career.search.2026-11-19", "another.app.2026-11-19"]
+            try check(store.dueFollowUpCount(on: "2026-11-19") == 0
+                && store.dueFollowUpCount(on: "2026-11-20") == 1
+                && store.dueFollowUpCount(on: "2026-11-21") == 1,
+                "Siri counts this saved job when due or overdue, and omits future follow-ups")
             let activeReminders = FollowUpSchedule(enabled: true, days: restored.activeFollowUpDays + restored.activeFollowUpDays,
                                                    locale: Locale(identifier: "ar_SA"))
             try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs, schedule: activeReminders, allowed: true)
@@ -3186,7 +3190,7 @@ private final class LifecycleSuite {
             try check(store.saveRecord(closed, context: store.recordEditContext(for: localJob)!, now: now) && store.isMarkedApplied(localJob)
                 && store.hasPriorApplicationOrMarked(url: localJob["url"]!.string!),
                 "Current-search batching excludes an opportunity already marked applied, including after it closes")
-            try check(store.followUpDay(for: localJob) == nil && store.activeFollowUpDays.isEmpty, "Closed records do not appear as active follow-ups")
+            try check(store.followUpDay(for: localJob) == nil && store.activeFollowUpDays.isEmpty && store.dueFollowUpCount(on: "2026-12-04") == 0, "Closed records do not appear as active follow-ups")
             try check(FollowUpSchedule.obsoleteDelivered(deliveredIDs,
                 schedule: FollowUpSchedule(enabled: true, days: store.activeFollowUpDays, locale: activeReminders.locale), allowed: true)
                 == Array(deliveredIDs.prefix(3)), "A closed last owner removes its delivered day on reconciliation")

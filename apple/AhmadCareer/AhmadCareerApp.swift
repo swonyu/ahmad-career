@@ -5,7 +5,7 @@ struct AhmadCareerApp: App {
     #if os(iOS)
     @UIApplicationDelegateAdaptor(CareerNotificationAppDelegate.self) private var notificationDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var nativeStore = CareerAppEnvironment.makeCareerStore()
+    @StateObject private var nativeStore = CareerAppEnvironment.career
 
     init() { CareerSearchAlerts.registerBackgroundRefresh() }
     #endif
