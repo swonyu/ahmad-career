@@ -232,6 +232,7 @@
 "CV in your profile" = "CV in your profile";
 "CV not recorded" = "CV not recorded";
 "CV stored in this application workspace." = "CV stored in this application workspace.";
+"CV-filled details were removed. Your other edits were kept." = "CV-filled details were removed. Your other edits were kept.";
 "Cancel" = "Cancel";
 "Cancel preview" = "Cancel preview";
 "Cancel recovery download" = "Cancel recovery download";
@@ -473,6 +474,7 @@
 "Destination: {0}" = "Destination: {0}";
 "Destination: {0}. Review whose information this is. The local profile will be replaced, saved records merged, and the original unpaired draft kept. Nothing will be uploaded." = "Destination: {0}. Review whose information this is. The local profile will be replaced, saved records merged, and the original unpaired draft kept. Nothing will be uploaded.";
 "Destination: {0}. The backup's profile replaces the local draft; links and history are merged. A cloud-only PDF must be selected again. Nothing is uploaded or submitted." = "Destination: {0}. The backup's profile replaces the local draft; links and history are merged. A cloud-only PDF must be selected again. Nothing is uploaded or submitted.";
+"Details found in the CV are already filled in your profile. Your entries were kept." = "Details found in the CV are already filled in your profile. Your entries were kept.";
 "Device language" = "Device language";
 "Device time zone (" = "Device time zone (";
 "Device time zone ({0})" = "Device time zone ({0})";
@@ -567,6 +569,7 @@
 "Employer searches and links" = "Employer searches and links";
 "Employer updated" = "Employer updated";
 "Employer website" = "Employer website";
+"Empty profile fields were filled from this CV on your phone. Check them before Save." = "Empty profile fields were filled from this CV on your phone. Check them before Save.";
 "English" = "English";
 "Enter a connection code" = "Enter a connection code";
 "Enter a number from 0 to 60, or leave blank." = "Enter a number from 0 to 60, or leave blank.";
@@ -872,6 +875,8 @@
 "No private note" = "No private note";
 "No receipts match these filters." = "No receipts match these filters.";
 "No receipts yet" = "No receipts yet";
+"No reliable details were found in this scanned PDF. Try a clearer or text-based PDF, or enter details yourself." = "No reliable details were found in this scanned PDF. Try a clearer or text-based PDF, or enter details yourself.";
+"No reliable profile details were found in this PDF. Enter details yourself or choose another PDF." = "No reliable profile details were found in this PDF. Enter details yourself or choose another PDF.";
 "No roles match this search." = "No roles match this search.";
 "No résumé in backup" = "No résumé in backup";
 "No saved jobs yet" = "No saved jobs yet";
@@ -920,10 +925,12 @@
 "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization." = "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization.";
 "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page." = "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page.";
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded.";
+"Only part of this CV could be read on this device. Check details against the PDF yourself." = "Only part of this CV could be read on this device. Check details against the PDF yourself.";
 "Only part of this board was included." = "Only part of this board was included.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
 "Only the results in this search are included." = "Only the results in this search are included.";
 "Only this frozen search is included. New alerts and later searches are excluded." = "Only this frozen search is included. New alerts and later searches are excluded.";
+"Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details." = "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
 "Open" = "Open";
 "Open LinkedIn profile" = "Open LinkedIn profile";
@@ -992,6 +999,7 @@
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "PDF kept in your private draft. Save the connected profile when you are ready to share it.";
 "PDF readability checks are unavailable on this platform. Choose this file in the iPhone app before using it for an application." = "PDF readability checks are unavailable on this platform. Choose this file in the iPhone app before using it for an application.";
 "PDF résumé" = "PDF résumé";
+"PDF text was read on this device. Check the profile fields before saving." = "PDF text was read on this device. Check the profile fields before saving.";
 "PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection." = "PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection.";
 "PREPARATION" = "PREPARATION";
 "PRIORITY {0}" = "PRIORITY {0}";
@@ -1100,6 +1108,7 @@
 "Read the official description" = "Read the official description";
 "Read this employer's privacy policy" = "Read this employer's privacy policy";
 "Read this employer’s privacy policy" = "Read this employer’s privacy policy";
+"Read {0} of {1} PDF pages on this device. Check the remaining pages yourself." = "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.";
 "Read-only recovery area" = "Read-only recovery area";
 "Reading backup…" = "Reading backup…";
 "Reading your selected PDF" = "Reading your selected PDF";
@@ -1236,6 +1245,8 @@
 "Review applications: {0}" = "Review applications: {0}";
 "Review copying my unpaired draft here" = "Review copying my unpaired draft here";
 "Review current results" = "Review current results";
+"Review details found in CV" = "Review details found in CV";
+"Review details from this CV" = "Review details from this CV";
 "Review each application yourself" = "Review each application yourself";
 "Review earlier records and backups" = "Review earlier records and backups";
 "Review earlier recovery copy" = "Review earlier recovery copy";
@@ -1362,6 +1373,7 @@
 "Saving is paused while this phone’s encrypted storage is unavailable." = "Saving is paused while this phone’s encrypted storage is unavailable.";
 "Saving keeps a private record. It does not verify the vacancy or send an application. Unsupported employers remain available for manual application." = "Saving keeps a private record. It does not verify the vacancy or send an application. Unsupported employers remain available for manual application.";
 "Saving this change will ask you to confirm that the job should be marked as not applied." = "Saving this change will ask you to confirm that the job should be marked as not applied.";
+"Scanned PDF details were read on this device. Check the profile fields before saving." = "Scanned PDF details were read on this device. Check the profile fields before saving.";
 "Search" = "Search";
 "Search LinkedIn" = "Search LinkedIn";
 "Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt." = "Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt.";
@@ -1541,6 +1553,7 @@
 "The application data is too large." = "The application data is too large.";
 "The application review could not be prepared with your current profile." = "The application review could not be prepared with your current profile.";
 "The application service must use a secure HTTPS address." = "The application service must use a secure HTTPS address.";
+"The application workspace changed while reading this PDF. Choose it again in the current profile." = "The application workspace changed while reading this PDF. Choose it again in the current profile.";
 "The backup CV does not match its fingerprint." = "The backup CV does not match its fingerprint.";
 "The backup CV encoding is invalid." = "The backup CV encoding is invalid.";
 "The backup contains an invalid {0} field." = "The backup contains an invalid {0} field.";
@@ -1784,6 +1797,7 @@
 "This connection has expired. Pair this phone again to reconnect to your workspace." = "This connection has expired. Pair this phone again to reconnect to your workspace.";
 "This count covers the boards we could compare. Other results may need a complete check first." = "This count covers the boards we could compare. Other results may need a complete check first.";
 "This device cannot load this saved information safely." = "This device cannot load this saved information safely.";
+"This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself." = "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself.";
 "This document could not be opened. Choose it again from Files." = "This document could not be opened. Choose it again from Files.";
 "This draft list changed. Open it again." = "This draft list changed. Open it again.";
 "This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data." = "This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data.";
@@ -1914,6 +1928,7 @@
 "Unavailable — this does not mean there are no openings" = "Unavailable — this does not mean there are no openings";
 "Uncertain" = "Uncertain";
 "Uncertain results · {0}" = "Uncertain results · {0}";
+"Undo CV-filled details" = "Undo CV-filled details";
 "Unexpected mutation acknowledgment." = "Unexpected mutation acknowledgment.";
 "Unfinished changes discarded. Saved notes, history and application status are kept." = "Unfinished changes discarded. Saved notes, history and application status are kept.";
 "Unfinished opportunity" = "Unfinished opportunity";
@@ -2050,6 +2065,7 @@
 "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone. The phone draft file could not record this change. Its existing contents are preserved." = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone. The phone draft file could not record this change. Its existing contents are preserved.";
 "Your country (optional)" = "Your country (optional)";
 "Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application." = "Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application.";
+"Your current profile entry was kept." = "Your current profile entry was kept.";
 "Your custom service" = "Your custom service";
 "Your details changed while preparing. Prepare a new review before applying." = "Your details changed while preparing. Prepare a new review before applying.";
 "Your details, résumé and preferences" = "Your details, résumé and preferences";

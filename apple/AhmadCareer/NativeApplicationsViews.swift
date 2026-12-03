@@ -640,6 +640,44 @@ private struct ProfilePDFChoiceLabelStyle: LabelStyle {
     }
 }
 
+private struct CVImportPatch {
+    private struct Entry {
+        let previous: String
+        let imported: String
+    }
+
+    let fingerprint: String
+    private var entries: [CVProfileSuggestions.Field: Entry]
+
+    init(fingerprint: String, before: PhoneApplicationProfile, after: PhoneApplicationProfile,
+         fields: Set<CVProfileSuggestions.Field>) {
+        self.fingerprint = fingerprint
+        entries = Dictionary(uniqueKeysWithValues: fields.compactMap { field in
+            let previous = field.current(in: before)
+            let imported = field.current(in: after)
+            return previous == imported ? nil : (field, Entry(previous: previous, imported: imported))
+        })
+    }
+
+    var hasChanges: Bool { !entries.isEmpty }
+    func contains(_ field: CVProfileSuggestions.Field) -> Bool { entries[field] != nil }
+
+    /// Once a person edits an imported value, later undo/replacement leaves that field alone.
+    mutating func forgetEditedFields(in profile: PhoneApplicationProfile) -> Bool {
+        let count = entries.count
+        entries = entries.filter { field, entry in field.current(in: profile) == entry.imported }
+        return entries.count != count
+    }
+
+    func revertingUntouched(in profile: PhoneApplicationProfile) -> PhoneApplicationProfile {
+        var result = profile
+        for (field, entry) in entries where field.current(in: result) == entry.imported {
+            field.assign(entry.previous, to: &result)
+        }
+        return result
+    }
+}
+
 struct NativeApplicationProfileEditor: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
@@ -671,6 +709,13 @@ struct NativeApplicationProfileEditor: View {
     @State private var linkedInScopeChanged = false
     @State private var reviewingLinkedIn: LinkedInProfileSuggestion?
     @State private var selectedLinkedInFields = Set<LinkedInProfileSuggestion.Field>()
+    @State private var cvReadGate = CVReviewGate()
+    @State private var cvReview: CVProfileSuggestions?
+    @State private var cvReviewExpanded = false
+    @State private var cvImportPatch: CVImportPatch?
+    @State private var cvReadMessage: String?
+    @State private var cvWasScanned = false
+    @State private var cvReadCoverage: CVProfileReader.Coverage?
     private var layoutDirection: LayoutDirection {
         l10n.locale.language.languageCode?.identifier == "ar" ? .rightToLeft : .leftToRight
     }
@@ -780,7 +825,7 @@ struct NativeApplicationProfileEditor: View {
                         ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
                             Text(l10n(countryName(code))).tag(code)
                         }
-                    }
+                    }.accessibilityIdentifier("application.country")
                 } header: {
                     Text(l10n("About you"))
                 } footer: {
@@ -840,7 +885,87 @@ struct NativeApplicationProfileEditor: View {
                                 Text(hash).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        Button(l10n("Remove CV"), role: .destructive) { draft.removeResume() }.disabled(occupied)
+                        if let bytes = draft.resumeData, let fingerprint = draft.resumeSHA256 {
+                            if cvReview == nil && !readingPDF {
+                                Button(l10n("Review details from this CV")) {
+                                    Task {
+                                        readingPDF = true
+                                        defer { readingPDF = false; checkpointBackgroundDraftIfReady() }
+                                        await readCVDetails(bytes, fingerprint: fingerprint)
+                                    }
+                                }.disabled(occupied || conflicts)
+                                    .accessibilityIdentifier("profile.cvReview.read")
+                            }
+                            if let review = cvReview, review.fingerprint == fingerprint {
+                                Button(l10n("Review details found in CV")) {
+                                    focusedField = nil
+                                    cvReviewExpanded.toggle()
+                                }.disabled(occupied || conflicts)
+                                    .accessibilityIdentifier("profile.cvReview.expand")
+                                if cvReviewExpanded {
+                                    Text(l10n(cvWasScanned
+                                        ? "Scanned PDF details were read on this device. Check the profile fields before saving."
+                                        : "PDF text was read on this device. Check the profile fields before saving."))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                    ForEach(CVProfileSuggestions.Field.allCases, id: \.self) { field in
+                                        if let value = review.values[field] {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(l10n(field.label)).font(.subheadline.weight(.semibold))
+                                                Text(cvDisplayValue(value, for: field))
+                                                    .fixedSize(horizontal: false, vertical: true)
+                                                if cvImportPatch?.contains(field) != true {
+                                                    Text(l10n("Your current profile entry was kept."))
+                                                        .font(.caption).foregroundStyle(.secondary)
+                                                }
+                                            }
+                                                .accessibilityIdentifier("profile.cvReview.\(field.rawValue)")
+                                        }
+                                    }
+                                }
+                            }
+                            if let patch = cvImportPatch, patch.fingerprint == fingerprint, patch.hasChanges {
+                                Button(l10n("Undo CV-filled details")) {
+                                    guard !conflicts, patch.fingerprint == draft.resumeSHA256 else { return }
+                                    draft = patch.revertingUntouched(in: draft)
+                                    cvImportPatch = nil; cvReview = nil; cvReviewExpanded = false
+                                    cvReadMessage = "CV-filled details were removed. Your other edits were kept."
+                                }.disabled(occupied || conflicts)
+                                    .accessibilityIdentifier("profile.cvImport.undo")
+                            }
+                        } else {
+                            Text(l10n("Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details."))
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("profile.cvReview.reselect")
+                        }
+                        if let cvReadMessage {
+                            Text(l10n(cvReadMessage)).font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("profile.cvReview.message")
+                        }
+                        if let coverage = cvReadCoverage, coverage.isPartial {
+                            Text(l10n("Only part of this CV could be read on this device. Check details against the PDF yourself."))
+                                .font(.footnote).foregroundStyle(NativeDesign.danger)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("profile.cvReview.partial")
+                            if coverage.limitations.contains(.pageLimit), let total = coverage.totalPages {
+                                Text(l10n.format("Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.", [
+                                    coverage.pagesInspected.formatted(.number.locale(l10n.locale)),
+                                    total.formatted(.number.locale(l10n.locale))
+                                ]))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("profile.cvReview.partialPages")
+                            }
+                        }
+                        Button(l10n("Remove CV"), role: .destructive) {
+                            _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
+                            if let patch = cvImportPatch, patch.fingerprint == draft.resumeSHA256 {
+                                draft = patch.revertingUntouched(in: draft)
+                            }
+                            cvImportPatch = nil
+                            draft.removeResume()
+                        }.disabled(occupied)
                     }
                 } header: { Text(l10n("Your CV")) } footer: {
                     Text(l10n("PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection."))
@@ -937,7 +1062,12 @@ struct NativeApplicationProfileEditor: View {
                 }
             }
             .disabled(occupied)
-            .onChange(of: draft) { _ in contactCopied = false }
+            .onChange(of: draft) { _ in
+                contactCopied = false
+                if var patch = cvImportPatch, patch.forgetEditedFields(in: draft) {
+                    cvImportPatch = patch.hasChanges ? patch : nil
+                }
+            }
             .navigationTitle(l10n("Application profile")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -961,6 +1091,7 @@ struct NativeApplicationProfileEditor: View {
             .fileImporter(isPresented: $pickingPDF, allowedContentTypes: [.pdf]) { result in
                 do {
                     let url = try result.get()
+                    let selectionContext = context
                     Task {
                         readingPDF = true
                         let scoped = url.startAccessingSecurityScopedResource()
@@ -971,7 +1102,23 @@ struct NativeApplicationProfileEditor: View {
                         }
                         do {
                             let bytes = try await Task.detached(priority: .userInitiated) { try MobileApplicationPolicy.readResume(at: url) }.value
-                            try draft.selectResume(bytes, filename: url.lastPathComponent); issue = nil
+                            guard selectionContext == context, selectionContext == model.editContext,
+                                  !closingIntentionally else {
+                                issue = "The application workspace changed while reading this PDF. Choose it again in the current profile."
+                                return
+                            }
+                            var replacement = draft
+                            if let patch = cvImportPatch, patch.fingerprint == draft.resumeSHA256 {
+                                replacement = patch.revertingUntouched(in: replacement)
+                            }
+                            // Validate the new snapshot before changing either the old CV or its imported fields.
+                            try replacement.selectResume(bytes, filename: url.lastPathComponent)
+                            _ = cvReadGate.next(); cvReview = nil; cvReviewExpanded = false
+                            cvImportPatch = nil; cvReadMessage = nil; cvReadCoverage = nil
+                            draft = replacement; issue = nil
+                            if let fingerprint = replacement.resumeSHA256 {
+                                await readCVDetails(bytes, fingerprint: fingerprint)
+                            }
                         } catch {
                             if !MobileApplicationPolicy.isFileSelectionCancelled(error) { issue = error.localizedDescription }
                         }
@@ -1026,6 +1173,7 @@ struct NativeApplicationProfileEditor: View {
             }
         }
         .onDisappear {
+            _ = cvReadGate.next()
             model.profileEditing = false
             if changed && !closingIntentionally && !saving && !model.busy {
                 _ = model.keepProfileDraft(draft, context: context)
@@ -1251,8 +1399,43 @@ struct NativeApplicationProfileEditor: View {
         }
     }
     private func resetFromModel() {
+        _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
+        cvReviewExpanded = false; cvImportPatch = nil
         draft = model.profile; original = draft; originallyDirty = model.profileNeedsSync
         context = model.editContext; checkpointed = false; issue = nil
+    }
+    private func readCVDetails(_ bytes: Data, fingerprint: String) async {
+        let ticket = cvReadGate.next()
+        cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil
+        let result = await Task.detached(priority: .userInitiated) {
+            CVProfileReader.inspect(bytes, fingerprint: fingerprint)
+        }.value
+        guard cvReadGate.accepts(ticket, expectedFingerprint: fingerprint, profile: draft),
+              context == model.editContext, !conflicts else { return }
+        cvReadCoverage = result.coverage
+        switch result.outcome {
+        case .suggestions(let suggestion, let scanned):
+            cvWasScanned = scanned
+            let allowDefaultPreferences = !original.hasContent
+            let available = suggestion.availableFields(in: draft, allowDefaultPreferences: allowDefaultPreferences)
+            if available.isEmpty {
+                cvReadMessage = "Details found in the CV are already filled in your profile. Your entries were kept."
+            } else {
+                let before = draft
+                let after = suggestion.applying(available, to: before, allowDefaultPreferences: allowDefaultPreferences)
+                let patch = CVImportPatch(fingerprint: fingerprint, before: before, after: after, fields: available)
+                draft = after
+                cvImportPatch = patch.hasChanges ? patch : nil
+                cvReadMessage = "Empty profile fields were filled from this CV on your phone. Check them before Save."
+            }
+            cvReview = suggestion
+        case .noRecognizableDetails(let scanned):
+            cvReadMessage = scanned
+                ? "No reliable details were found in this scanned PDF. Try a clearer or text-based PDF, or enter details yourself."
+                : "No reliable profile details were found in this PDF. Enter details yourself or choose another PDF."
+        case .scanLanguageUnavailable:
+            cvReadMessage = "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself."
+        }
     }
     private func serverProfile(_ profile: PhoneApplicationProfile) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1286,6 +1469,19 @@ struct NativeApplicationProfileEditor: View {
             .map { l10n($0) }.joined(separator: ", ")
     }
     private func countryName(_ code: String) -> String { l10n.locale.localizedString(forRegionCode: code) ?? code }
+    private func cvDisplayValue(_ value: String, for field: CVProfileSuggestions.Field) -> String {
+        switch field {
+        case .country: return countryName(value)
+        case .experienceLevel: return careerStageTitle(value)
+        case .workModes:
+            var display = PhoneApplicationProfile()
+            field.assign(value, to: &display)
+            return displayedWorkPreferences(display)
+        case .targetCountries:
+            return MobileApplicationPolicy.profileListItems(value).map(countryName).joined(separator: ", ")
+        default: return value
+        }
+    }
 }
 
 #if DEBUG

@@ -234,6 +234,7 @@
     <string name="c_c6bfdb73164d" formatted="false">"CV in your profile"</string>
     <string name="c_02ec5f9a81c0" formatted="false">"CV not recorded"</string>
     <string name="c_923d88251c36" formatted="false">"CV stored in this application workspace."</string>
+    <string name="c_7f5defad1d30" formatted="false">"CV-filled details were removed. Your other edits were kept."</string>
     <string name="c_19766ed6ccb2" formatted="false">"Cancel"</string>
     <string name="c_f657ed08c403" formatted="false">"Cancel preview"</string>
     <string name="c_afbab403bb23" formatted="false">"Cancel recovery download"</string>
@@ -475,6 +476,7 @@
     <string name="c_20783c91d943" formatted="false">"Destination: {0}"</string>
     <string name="c_0b193532a3d3" formatted="false">"Destination: {0}. Review whose information this is. The local profile will be replaced, saved records merged, and the original unpaired draft kept. Nothing will be uploaded."</string>
     <string name="c_76f882d1ba55" formatted="false">"Destination: {0}. The backup\'s profile replaces the local draft; links and history are merged. A cloud-only PDF must be selected again. Nothing is uploaded or submitted."</string>
+    <string name="c_f8cf7f670ffb" formatted="false">"Details found in the CV are already filled in your profile. Your entries were kept."</string>
     <string name="c_1dd6611ca85c" formatted="false">"Device language"</string>
     <string name="c_6088d278f8a0" formatted="false">"Device time zone ("</string>
     <string name="c_28366ced6c79" formatted="false">"Device time zone ({0})"</string>
@@ -569,6 +571,7 @@
     <string name="c_7a5c0d660620" formatted="false">"Employer searches and links"</string>
     <string name="c_4e32735e0792" formatted="false">"Employer updated"</string>
     <string name="c_01b54baade0a" formatted="false">"Employer website"</string>
+    <string name="c_70bdd5fe2f67" formatted="false">"Empty profile fields were filled from this CV on your phone. Check them before Save."</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>
     <string name="c_01ad75e05779" formatted="false">"Enter a connection code"</string>
     <string name="c_326f70c7285f" formatted="false">"Enter a number from 0 to 60, or leave blank."</string>
@@ -874,6 +877,8 @@
     <string name="c_22142ba328eb" formatted="false">"No private note"</string>
     <string name="c_185e34f87d3d" formatted="false">"No receipts match these filters."</string>
     <string name="c_3b7e971c4d92" formatted="false">"No receipts yet"</string>
+    <string name="c_373cb54d3892" formatted="false">"No reliable details were found in this scanned PDF. Try a clearer or text-based PDF, or enter details yourself."</string>
+    <string name="c_1998e4be9dc9" formatted="false">"No reliable profile details were found in this PDF. Enter details yourself or choose another PDF."</string>
     <string name="c_864fc63bc631" formatted="false">"No roles match this search."</string>
     <string name="c_8e30f88ebfa4" formatted="false">"No résumé in backup"</string>
     <string name="c_8f1592f00857" formatted="false">"No saved jobs yet"</string>
@@ -922,10 +927,12 @@
     <string name="c_93d35841b2d2" formatted="false">"Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."</string>
     <string name="c_7717b108c454" formatted="false">"Only change this if you use another Career Finder service. Get a new code from that service’s own setup page."</string>
     <string name="c_26b16bd7a7a7" formatted="false">"Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded."</string>
+    <string name="c_b40c2591a3bd" formatted="false">"Only part of this CV could be read on this device. Check details against the PDF yourself."</string>
     <string name="c_cbac18f78ee3" formatted="false">"Only part of this board was included."</string>
     <string name="c_6c06962f3043" formatted="false">"Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."</string>
     <string name="c_ff850ef0a95f" formatted="false">"Only the results in this search are included."</string>
     <string name="c_e008bacf674d" formatted="false">"Only this frozen search is included. New alerts and later searches are excluded."</string>
+    <string name="c_a8ab26bbe9cf" formatted="false">"Only this saved CV\'s name and fingerprint are available on this phone. Choose the PDF again to review its details."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
     <string name="c_ed077f3d8125" formatted="false">"Open"</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
@@ -994,6 +1001,7 @@
     <string name="c_75fb3c94bb6d" formatted="false">"PDF kept in your private draft. Save the connected profile when you are ready to share it."</string>
     <string name="c_39473ff27813" formatted="false">"PDF readability checks are unavailable on this platform. Choose this file in the iPhone app before using it for an application."</string>
     <string name="c_1d38e649fd1a" formatted="false">"PDF résumé"</string>
+    <string name="c_b7ce23a09a3c" formatted="false">"PDF text was read on this device. Check the profile fields before saving."</string>
     <string name="c_dac76a5b3b45" formatted="false">"PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection."</string>
     <string name="c_a76d15d99b02" formatted="false">"PREPARATION"</string>
     <string name="c_e42514c30643" formatted="false">"PRIORITY {0}"</string>
@@ -1102,6 +1110,7 @@
     <string name="c_ad8c3b069dc1" formatted="false">"Read the official description"</string>
     <string name="c_c8450979e2a6" formatted="false">"Read this employer\'s privacy policy"</string>
     <string name="c_6d8980bd5d22" formatted="false">"Read this employer’s privacy policy"</string>
+    <string name="c_b5c3b949edad" formatted="false">"Read {0} of {1} PDF pages on this device. Check the remaining pages yourself."</string>
     <string name="c_ec9351bb95fe" formatted="false">"Read-only recovery area"</string>
     <string name="c_e72fbb36b74a" formatted="false">"Reading backup…"</string>
     <string name="c_98547e5d81b8" formatted="false">"Reading your selected PDF"</string>
@@ -1238,6 +1247,8 @@
     <string name="c_da9bc16950a3" formatted="false">"Review applications: {0}"</string>
     <string name="c_4cb99c8e482b" formatted="false">"Review copying my unpaired draft here"</string>
     <string name="c_5cc8fa61493a" formatted="false">"Review current results"</string>
+    <string name="c_92baf34c79f2" formatted="false">"Review details found in CV"</string>
+    <string name="c_7bcf67f55915" formatted="false">"Review details from this CV"</string>
     <string name="c_e438de8e71fa" formatted="false">"Review each application yourself"</string>
     <string name="c_1d306aea7692" formatted="false">"Review earlier records and backups"</string>
     <string name="c_e38f21d67be8" formatted="false">"Review earlier recovery copy"</string>
@@ -1364,6 +1375,7 @@
     <string name="c_368ed3696976" formatted="false">"Saving is paused while this phone’s encrypted storage is unavailable."</string>
     <string name="c_bd4320903fe8" formatted="false">"Saving keeps a private record. It does not verify the vacancy or send an application. Unsupported employers remain available for manual application."</string>
     <string name="c_a39b45b77e6c" formatted="false">"Saving this change will ask you to confirm that the job should be marked as not applied."</string>
+    <string name="c_d106690c50c5" formatted="false">"Scanned PDF details were read on this device. Check the profile fields before saving."</string>
     <string name="c_49c266baaaa7" formatted="false">"Search"</string>
     <string name="c_64610fc16682" formatted="false">"Search LinkedIn"</string>
     <string name="c_7a625c43920c" formatted="false">"Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."</string>
@@ -1543,6 +1555,7 @@
     <string name="c_84f39050345f" formatted="false">"The application data is too large."</string>
     <string name="c_359732316329" formatted="false">"The application review could not be prepared with your current profile."</string>
     <string name="c_b3c916912d52" formatted="false">"The application service must use a secure HTTPS address."</string>
+    <string name="c_a118a6e0119e" formatted="false">"The application workspace changed while reading this PDF. Choose it again in the current profile."</string>
     <string name="c_644c9a3da353" formatted="false">"The backup CV does not match its fingerprint."</string>
     <string name="c_e5c62ef3c5ea" formatted="false">"The backup CV encoding is invalid."</string>
     <string name="c_eec42e9fb9d8" formatted="false">"The backup contains an invalid {0} field."</string>
@@ -1786,6 +1799,7 @@
     <string name="c_b593f0e8f15b" formatted="false">"This connection has expired. Pair this phone again to reconnect to your workspace."</string>
     <string name="c_5191cce5b502" formatted="false">"This count covers the boards we could compare. Other results may need a complete check first."</string>
     <string name="c_84307d450ecc" formatted="false">"This device cannot load this saved information safely."</string>
+    <string name="c_3a0201fbf5f3" formatted="false">"This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself."</string>
     <string name="c_f1f6034bd9e7" formatted="false">"This document could not be opened. Choose it again from Files."</string>
     <string name="c_d8978f97935d" formatted="false">"This draft list changed. Open it again."</string>
     <string name="c_c455126216ae" formatted="false">"This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data."</string>
@@ -1916,6 +1930,7 @@
     <string name="c_708daefcbdb8" formatted="false">"Unavailable — this does not mean there are no openings"</string>
     <string name="c_4e313210bf91" formatted="false">"Uncertain"</string>
     <string name="c_46ac58c6edae" formatted="false">"Uncertain results · {0}"</string>
+    <string name="c_80f478768ef7" formatted="false">"Undo CV-filled details"</string>
     <string name="c_1415d3aac597" formatted="false">"Unexpected mutation acknowledgment."</string>
     <string name="c_573474575b30" formatted="false">"Unfinished changes discarded. Saved notes, history and application status are kept."</string>
     <string name="c_676b3ed833c8" formatted="false">"Unfinished opportunity"</string>
@@ -2052,6 +2067,7 @@
     <string name="c_62049e2bd59c" formatted="false">"Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone. The phone draft file could not record this change. Its existing contents are preserved."</string>
     <string name="c_3fbddbd2d9a9" formatted="false">"Your country (optional)"</string>
     <string name="c_dd2761374f4e" formatted="false">"Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application."</string>
+    <string name="c_81f64e93ec92" formatted="false">"Your current profile entry was kept."</string>
     <string name="c_d1063fb5b950" formatted="false">"Your custom service"</string>
     <string name="c_dd9d8159c0e6" formatted="false">"Your details changed while preparing. Prepare a new review before applying."</string>
     <string name="c_b57a3f7a537a" formatted="false">"Your details, résumé and preferences"</string>

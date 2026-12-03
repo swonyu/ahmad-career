@@ -1,0 +1,189 @@
+import AppKit
+import Foundation
+import PDFKit
+import Vision
+
+@main
+struct CVProfileReaderCheck {
+    static func check(_ condition: @autoclosure () -> Bool, _ message: String) {
+        precondition(condition(), message)
+    }
+
+    static func textPDF(_ body: String) -> Data {
+        var bytes = Data("%PDF-1.4\n".utf8), offsets = [0]
+        let commands = body.components(separatedBy: "\n").enumerated().map { index, line in
+            "1 0 0 1 40 \(740 - index * 22) Tm (\(line)) Tj"
+        }.joined(separator: "\n")
+        let stream = "BT /F1 14 Tf\n\(commands)\nET"
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            "<< /Length \(stream.utf8.count) >>\nstream\n\(stream)\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+        ]
+        for (index, object) in objects.enumerated() {
+            offsets.append(bytes.count)
+            bytes.append(Data("\(index + 1) 0 obj\n\(object)\nendobj\n".utf8))
+        }
+        let xref = bytes.count
+        bytes.append(Data("xref\n0 6\n0000000000 65535 f \n".utf8))
+        for offset in offsets.dropFirst() { bytes.append(Data(String(format: "%010d 00000 n \n", offset).utf8)) }
+        bytes.append(Data("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n".utf8))
+        return bytes
+    }
+
+    static func scanPDF(_ lines: [String]) -> Data {
+        let image = NSImage(size: NSSize(width: 1200, height: 1600), flipped: false) { rect in
+            NSColor.white.setFill(); rect.fill()
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 44), .foregroundColor: NSColor.black]
+            for (index, line) in lines.enumerated() {
+                (line as NSString).draw(at: NSPoint(x: 80, y: 1400 - index * 80), withAttributes: attributes)
+            }
+            return true
+        }
+        let document = PDFDocument()
+        document.insert(PDFPage(image: image)!, at: 0)
+        return document.dataRepresentation()!
+    }
+
+    static func main() throws {
+        let a = textPDF("Full name: Ada Example\nEmail: ada@example.test\nPhone: +966 501234567\nCity: Riyadh\nProfessional headline: Software Engineer\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
+        let b = textPDF("Full name: Bea Example\nEmail: bea@example.test\nPhone: +966 509876543")
+        let realistic = textPDF("Career Finder Profile · 1\nAda Noor Example\nSoftware Engineer\nRiyadh, Saudi Arabia (UTC+3) · Available for synthetic roles\na.example@example.test | +966 501234567\nlinkedin.com/in/ada-noor-example\nProfessional Summary\nBuilt synthetic systems for testing.\nReferences\nBea Reviewer\nbea.reviewer@example.test | +966 509876543")
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try a.write(to: folder.appendingPathComponent("CV-Reader-A.pdf"), options: .withoutOverwriting)
+            try b.write(to: folder.appendingPathComponent("CV-Reader-B.pdf"), options: .withoutOverwriting)
+            try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
+            try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
+                .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
+            print("Synthetic text and scan-only PDF fixtures created")
+            return
+        }
+        check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
+        var initial = PhoneApplicationProfile()
+        try initial.selectResume(a, filename: "A.pdf")
+        let first: CVProfileSuggestions
+        switch CVProfileReader.read(a, fingerprint: initial.resumeSHA256!) {
+        case .suggestions(let value, scanned: false): first = value
+        default: preconditionFailure("text PDF did not yield reviewable suggestions")
+        }
+        check(first.values[.firstName] == "Ada" && first.values[.lastName] == "Example", "explicit name")
+        check(first.values[.email] == "ada@example.test" && first.values[.phone] == "+966 501234567", "contact details")
+        check(first.values[.city] == "Riyadh" && first.values[.headline] == "Software Engineer", "labeled profile details")
+        check(first.values[.linkedin] != nil && first.values[.website] != nil, "validated public links")
+        let complete = CVProfileSuggestions(text: """
+            Lina Noor
+            Software Engineer
+            Jeddah, Saudi Arabia
+            Email: tester@example.test
+            Phone: +966 501234568
+            Portfolio: github.com/lina-fixture
+            linkedin.com/in/lina-fixture
+            Technical Skills
+            Languages: Swift, SQL
+            Tools: Git, XCTest
+            Target roles: iOS Developer, QA Engineer
+            Target countries: KSA, United Kingdom
+            Experience level: Mid-level
+            Work preferences: Remote and hybrid
+            References
+            Email: reviewer@example.test
+            """, fingerprint: "public-synthetic")
+        let newProfile = complete.applying(Set(CVProfileSuggestions.Field.allCases), to: PhoneApplicationProfile(),
+                                           allowDefaultPreferences: true)
+        check(newProfile.firstName == "Lina" && newProfile.lastName == "Noor" && newProfile.headline == "Software Engineer", "name and title from CV layout")
+        check(newProfile.city == "Jeddah" && newProfile.country == "SA" && newProfile.email == "tester@example.test"
+            && newProfile.phone == "+966 501234568", "contact and location only from the primary candidate")
+        check(newProfile.website == "https://github.com/lina-fixture" && newProfile.linkedin.contains("/in/lina-fixture"), "both profile links")
+        check(newProfile.skills == "Swift, SQL, Git, XCTest" && newProfile.targetRoles == "iOS Developer, QA Engineer"
+            && newProfile.targetCountries == "SA, GB" && newProfile.experienceLevel == "mid"
+            && newProfile.remote && newProfile.hybrid && !newProfile.onsite, "explicit skills and preferences across every supported profile field")
+        let existingDefaults = complete.applying(Set(CVProfileSuggestions.Field.allCases), to: PhoneApplicationProfile())
+        check(existingDefaults.experienceLevel == "any" && existingDefaults.onsite, "existing broad preferences kept")
+        let arabic = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            المسمى المهني: مهندسة برمجيات
+            المهارات التقنية:
+            سويفت، تحليل البيانات
+            الوظائف المستهدفة: مهندسة برمجيات، محللة نظم
+            الدول المستهدفة: السعودية، الإمارات
+            مستوى الخبرة: متوسط
+            نمط العمل: عن بعد، هجين
+            """, fingerprint: "arabic")
+        check(arabic.values[.skills] == "سويفت, تحليل البيانات" && arabic.values[.targetCountries] == "SA, AE"
+            && arabic.values[.experienceLevel] == "mid" && arabic.values[.workModes] == "hybrid, remote"
+            && arabic.values[.headline] == "مهندسة برمجيات", "Arabic headings, lists and explicit preferences")
+        let missing = CVProfileSuggestions(text: "Curriculum Vitae\nSoftware Engineer\nExperience\nPreviously led a remote project abroad.", fingerprint: "missing")
+        check(missing.values[.targetRoles] == nil && missing.values[.targetCountries] == nil && missing.values[.workModes] == nil
+            && missing.values[.experienceLevel] == nil && missing.values[.firstName] == nil, "occupation and past work do not imply name, job goals or seniority")
+        let realisticValue = CVProfileSuggestions(text: PDFDocument(data: realistic)!.page(at: 0)!.string!, fingerprint: "synthetic-realistic")
+        check(realisticValue.values[.firstName] == "Ada" && realisticValue.values[.lastName] == "Example",
+              "unlabeled three-word header yields given and email-corroborated family fields")
+        check(realisticValue.values[.email] == "a.example@example.test"
+              && realisticValue.values[.phone] == "+966 501234567"
+              && realisticValue.values[.linkedin] == "https://www.linkedin.com/in/ada-noor-example",
+              "corroborated name, compact contact line and bare LinkedIn are reviewable")
+        check(realisticValue.values[.city] == "Riyadh" && realisticValue.values[.country] == "SA"
+              && realisticValue.values.values.allSatisfy({ !$0.contains("bea.reviewer") && !$0.contains("509876543") }),
+              "standalone city-country header is recognized and reference contacts are omitted")
+        let targetSentence = CVProfileSuggestions(text: "Target jobs in Riyadh, Saudi Arabia (UTC+3) · Preferred location\nContact: a.example@example.test",
+                                                  fingerprint: "synthetic-negative")
+        check(targetSentence.values[.city] == nil && targetSentence.values[.country] == nil,
+              "target-jobs sentence is not a current city")
+        var kept = initial
+        kept.email = "my-entered@example.test"; kept.city = "Jeddah"
+        let applied = first.applying(Set(CVProfileSuggestions.Field.allCases), to: kept)
+        check(applied.email == kept.email && applied.city == kept.city, "existing entries never overwritten")
+        check(applied.firstName == "Ada" && applied.resumeSHA256 == kept.resumeSHA256 && applied.resumeData == a,
+              "review fills empty fields and preserves exact CV bytes")
+        var metadataOnly = PhoneApplicationProfile()
+        metadataOnly.adoptResumeMetadata(from: initial)
+        check(metadataOnly.resumeData == nil && metadataOnly.resumeName == "A.pdf"
+              && metadataOnly.resumeSHA256 == initial.resumeSHA256,
+              "a saved cloud CV exposes metadata only and must be reselected for local reading")
+        let noDetails = textPDF("Synthetic document with no explicit profile fields or contact details")
+        var retained = initial
+        try retained.selectResume(noDetails, filename: "No-details.pdf")
+        if case .noRecognizableDetails(scanned: false) = CVProfileReader.read(noDetails, fingerprint: retained.resumeSHA256!) {
+            check(retained.resumeData == noDetails, "unrecognized text leaves selected CV intact")
+        } else { preconditionFailure("unrecognized text must not invent suggestions") }
+
+        var gate = CVReviewGate()
+        let pendingA = gate.next()
+        check(gate.accepts(pendingA, expectedFingerprint: initial.resumeSHA256!, profile: initial), "current read")
+        // File-picker cancellation neither changes the selected CV nor invalidates its review.
+        check(gate.accepts(pendingA, expectedFingerprint: initial.resumeSHA256!, profile: initial), "cancel keeps earlier result")
+        try initial.selectResume(b, filename: "B.pdf")
+        let pendingB = gate.next()
+        check(!gate.accepts(pendingA, expectedFingerprint: first.fingerprint, profile: initial), "replacement rejects old read")
+        check(gate.accepts(pendingB, expectedFingerprint: initial.resumeSHA256!, profile: initial), "new read accepted")
+        _ = gate.next()
+        check(!gate.accepts(pendingB, expectedFingerprint: initial.resumeSHA256!, profile: initial), "dismiss/reset rejects late completion")
+
+        let ambiguous = CVProfileSuggestions(text: "Email: one@example.test\nEmail: two@example.test\nName: Ada Example\nName: Bea Example", fingerprint: "test")
+        check(ambiguous.values[.email] == nil && ambiguous.values[.firstName] == nil, "ambiguous identity omitted")
+
+        let scan = scanPDF(["Email: scan@example.test", "Phone: +966 501234567"])
+        check((PDFDocument(data: scan)?.page(at: 0)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              "scan fixture has no PDF text layer")
+        let recognition = VNRecognizeTextRequest(); recognition.recognitionLevel = .accurate
+        let supported = try recognition.supportedRecognitionLanguages()
+        check(supported.contains { $0.hasPrefix("en") }, "English OCR language advertised")
+        switch CVProfileReader.read(scan, fingerprint: "synthetic-scan") {
+        case .suggestions(let value, scanned: true):
+            check(value.values[.email] == "scan@example.test", "Vision extracted scan email on-device")
+        default: preconditionFailure("scan-only PDF did not reach Vision review")
+        }
+        check(supported.contains { $0.hasPrefix("ar") }, "Arabic OCR language advertised")
+        let arabicScan = scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
+        switch CVProfileReader.read(arabicScan, fingerprint: "synthetic-arabic-scan") {
+        case .suggestions(let value, scanned: true):
+            check(value.values[.city] == "الرياض", "Vision extracted Arabic city label on-device")
+        default: preconditionFailure("Arabic scan-only PDF did not reach Vision review")
+        }
+        print("CV PDF text, on-device scan, language support, replacement, cancel, stale and existing-field checks passed")
+    }
+}
