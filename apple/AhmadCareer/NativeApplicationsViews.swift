@@ -617,6 +617,23 @@ private struct NativeLabeledInput<Content: View>: View {
     }
 }
 
+private struct ProfilePDFChoiceLabelStyle: LabelStyle {
+    var stacksIcon: Bool
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if stacksIcon {
+            VStack(alignment: .leading, spacing: 8) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                configuration.icon
+                configuration.title
+            }
+        }
+    }
+}
+
 struct NativeApplicationProfileEditor: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
@@ -759,18 +776,51 @@ struct NativeApplicationProfileEditor: View {
                 if !contactReuseFields.isEmpty { contactReuseSection }
                 Section {
                     if !draft.resumeName.isEmpty {
-                        Text(draft.resumeName).fixedSize(horizontal: false, vertical: true)
+                        // Isolate the filename so Arabic and English names keep their own order inside either layout.
+                        Text(verbatim: "\u{2068}" + draft.resumeName + "\u{2069}")
+                            .font(.body)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel(draft.resumeName)
                             .accessibilityIdentifier("application.resume.currentFilename")
                     }
                     Button { pickingPDF = true } label: {
-                        Label(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"), systemImage: "doc.badge.plus")
-                            .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+                        Label {
+                            Text(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } icon: {
+                            Image(systemName: "doc.badge.plus")
+                        }
+                        .labelStyle(ProfilePDFChoiceLabelStyle(stacksIcon: dynamicTypeSize.isAccessibilitySize))
+                        .padding(.vertical, 8)
                     }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
-                    if readingPDF { ProgressView(l10n("Reading your selected PDF")) }
+                    if readingPDF {
+                        ProgressView {
+                            Text(l10n("Reading your selected PDF"))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     if !draft.resumeName.isEmpty {
-                        if let size = draft.resumeSize { Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary) }
+                        if let size = draft.resumeSize {
+                            Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .multilineTextAlignment(.leading).lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
                             .font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading).lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if let hash = draft.resumeSHA256 {
                             DisclosureGroup(l10n("CV fingerprint")) {
                                 Text(hash).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)

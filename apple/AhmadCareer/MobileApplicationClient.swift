@@ -208,11 +208,11 @@ enum MobileApplicationPolicy {
     static func resumeError(_ data: Data, filename: String) -> String? {
         if data.count > maximumResumeBytes { return "Choose a PDF no larger than 5 MB." }
         if data.count < 8 || !data.starts(with: Data("%PDF-".utf8)) { return "This file is not a readable PDF. Choose your CV as a PDF." }
-        // Hosted validation.resume passes the name through text(), whose length is JavaScript
-        // string length: UTF-16 code units. Swift String.count is grapheme clusters and would
-        // accept a non-BMP name that the service then rejects as too long.
+        // Hosted validation.resume passes the name through text(). That length is JavaScript
+        // string length (UTF-16 code units), and the same check rejects C0 controls and DEL.
+        let hasControl = filename.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7f }
         if filename.isEmpty || filename.contains("/") || filename.contains("\\") || filename.contains(":")
-            || filename.hasPrefix(".") || !filename.lowercased().hasSuffix(".pdf") || filename.utf16.count > 180 {
+            || filename.hasPrefix(".") || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
             return "Use a short PDF filename without path characters."
         }
         #if canImport(PDFKit)

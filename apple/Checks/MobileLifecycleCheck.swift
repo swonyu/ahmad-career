@@ -2183,6 +2183,15 @@ private final class LifecycleSuite {
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
                 "Past due times and exhausted notification capacity never schedule")
+            let openCenter = FollowUpSchedule.notificationCapacity(otherCount: 0, searchCount: 0)
+            let reservedSearch = FollowUpSchedule.notificationCapacity(otherCount: 0, searchCount: 20)
+            let fullCenter = FollowUpSchedule.notificationCapacity(otherCount: 60, searchCount: 0)
+            try check(openCenter == 50 && reservedSearch == 44 && fullCenter == -6
+                && FollowUpSchedule.reportsCapacityFailure(capacity: fullCenter, futureCount: later.count)
+                && FollowUpSchedule.reportsCapacityFailure(capacity: reservedSearch, futureCount: 50)
+                && !FollowUpSchedule.reportsCapacityFailure(capacity: fullCenter, futureCount: 0)
+                && !FollowUpSchedule.reportsCapacityFailure(capacity: openCenter, futureCount: 50),
+                "A notification center with less room than the future follow-ups reports that they could not be scheduled")
             try check(restored.currentRecord(for: localJob)?.manualResumeName == "Manual-CV-A.pdf", "An applied record retains its self-entered filename on reload")
             try check(restored.opportunityDraft.title == "Unrelated draft", "Saving an application record preserves an unrelated opportunity draft")
             var closed = draft; closed.stage = .closed
