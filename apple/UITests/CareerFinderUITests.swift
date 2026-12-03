@@ -1690,6 +1690,32 @@ final class CareerFinderUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testApplyKeepsItsLocalizedConfirmationAfterEachManualAdd() {
+        for (language, apply, confirmation) in [("(en)", "Apply", "Opportunity saved on this phone."),
+                                                ("(ar)", "التقديم", "حُفظت الفرصة على هذا الهاتف.")] {
+            let app = launch(languages: language)
+            tab(apply, in: app)
+            for number in 1...2 {
+                let open = app.buttons["applications.addOpportunity"]
+                reveal(open, in: app)
+                open.tap()
+                typeReturn(on: app.textFields["opportunity.url"], text: "https://example.com/jobs/\(number)", begin: true, in: app)
+                typeReturn(on: app.textFields["opportunity.title"], text: "Role \(number)", in: app)
+                typeReturn(on: app.textFields["opportunity.company"], text: "Example", in: app)
+                typeReturn(on: app.textFields["opportunity.location"], text: "Riyadh", in: app)
+                let save = app.navigationBars.buttons["opportunity.save"]
+                XCTAssertTrue(save.isHittable)
+                save.tap()
+                XCTAssertTrue(save.waitForNonExistence(timeout: 8))
+                let message = element("applications.message", app: app)
+                reveal(message, in: app)
+                XCTAssertEqual(message.label, confirmation)
+            }
+            app.terminate()
+        }
+    }
+
     /// One manual job-entry pass: Next and Done, correction clearing, leaving and returning, then dismissal.
     @MainActor
     func testManualOpportunityJourneyInEnglishAndArabic() {
