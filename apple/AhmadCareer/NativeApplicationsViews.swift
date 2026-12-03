@@ -797,7 +797,9 @@ struct NativeApplicationProfileEditor: View {
                             .focused($focusedField, equals: "linkedin").accessibilityIdentifier("application.linkedin")
                     }
                     if let url = MobileApplicationPolicy.linkedInProfileURL(draft.linkedin) {
-                        Link(destination: url) { Label(l10n("Open LinkedIn profile"), systemImage: "arrow.up.right.square") }
+                        Link(destination: url) {
+                            Label { linkedInActionLabel("Open LinkedIn profile") } icon: { Image(systemName: "arrow.up.right.square") }
+                        }
                             .accessibilityIdentifier("application.openLinkedIn")
                     }
                 } header: { Text(l10n("LinkedIn")) } footer: {
@@ -1455,13 +1457,17 @@ struct NativeApplicationConnection: View {
                         Section(l10n(signInIsNextAction ? "Sign in and get a code" : "1. Sign in and get a code")) {
                             Text(l10n("Career Finder")).font(.headline)
                             NativeHostedServiceLink(url: setup, prepare: { focusedField = nil }) {
-                                Label(l10n("Sign in and get a code"), systemImage: "safari")
-                                    .font(signInIsNextAction ? .headline : .body)
-                                    .foregroundStyle(signInIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent)
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
-                                    .frame(maxWidth: .infinity, minHeight: signInIsNextAction ? 44 : 0, alignment: .leading)
+                                Label {
+                                    Text(l10n("Sign in and get a code"))
+                                        .multilineTextAlignment(.leading)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                } icon: {
+                                    Image(systemName: "safari")
+                                }
+                                .font(signInIsNextAction ? .headline : .body)
+                                .foregroundStyle(signInIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent)
+                                .frame(maxWidth: .infinity, minHeight: signInIsNextAction ? 44 : 0, alignment: .leading)
                             }
                                 .accessibilityIdentifier("connection.signIn")
                                 .disabled(model.busy)
