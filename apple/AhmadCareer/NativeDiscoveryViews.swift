@@ -903,7 +903,9 @@ private struct NativeCurrentSearchApply: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             metricPair {
                                 metric(snapshot.totalMatches, title: "Results",
-                                       spoken: l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
+                                       spoken: snapshot.limitsToShownMatches
+                                           ? l10n.format("{0} of {1} shown", [String(snapshot.totalMatches), String(max(snapshot.totalMatches, discovery.jobs.count))])
+                                           : l10n.format("Current search · {0} results", [String(snapshot.totalMatches)]),
                                        icon: "magnifyingglass", identifier: "discovery.currentSearchApply.results")
                                 metric(effectiveSupportedCount, title: "Auto Apply support",
                                        spoken: l10n.format("{0} with verified Auto Apply support", [String(effectiveSupportedCount)]),
@@ -945,7 +947,9 @@ private struct NativeCurrentSearchApply: View {
                                 .accessibilityElement(children: .combine)
                                 .accessibilityIdentifier("discovery.currentSearchApply.profileCV")
                             }
-                            Text(l10n("Only the results in this search are included."))
+                            Text(l10n(snapshot.limitsToShownMatches
+                                      ? "Only the shown matches are included."
+                                      : "Only the results in this search are included."))
                                 .font(.footnote)
                                 .foregroundStyle(reviewMuted)
                                 .fixedSize(horizontal: false, vertical: true)

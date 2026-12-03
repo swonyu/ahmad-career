@@ -112,6 +112,8 @@ struct CurrentSearchApplicationSnapshot {
     let searchRevision: UUID
     let jobs: [DiscoveryJob]
     let totalMatches: Int
+    /// True when this snapshot is the opened alert's shown roles, not the whole board.
+    var limitsToShownMatches = false
     var supported: [DiscoveryJob] { CurrentSearchApplicationPolicy.supported(jobs) }
     var manual: [DiscoveryJob] { jobs.filter { !CurrentSearchApplicationPolicy.canPrepare($0) } }
 }
@@ -851,7 +853,7 @@ final class CareerDiscoveryStore: ObservableObject {
                 throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
             }
             return CurrentSearchApplicationSnapshot(query: captured, scope: scope,
-                searchRevision: searchRevision, jobs: shown, totalMatches: shown.count)
+                searchRevision: searchRevision, jobs: shown, totalMatches: shown.count, limitsToShownMatches: true)
         }
         let capturedScope = scope
         let capturedRevision = searchRevision

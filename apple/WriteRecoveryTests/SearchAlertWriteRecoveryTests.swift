@@ -503,10 +503,12 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.jobs.count, 2)
         let shown = try await fixture.discovery.currentSearchApplicationSnapshot()
         XCTAssertEqual(shown.jobs.map(\.id), [role.id])
+        XCTAssertTrue(shown.limitsToShownMatches)
         fixture.discovery.clearAlertFocus()
         XCTAssertEqual(fixture.discovery.visibleJobs.count, 2)
         let all = try await fixture.discovery.currentSearchApplicationSnapshot()
         XCTAssertEqual(all.jobs.count, 2)
+        XCTAssertFalse(all.limitsToShownMatches)
     }
 
     func testOpeningTheAlertShowsBothRememberedRolesAndDropsOnlyMissingOnes() async throws {
