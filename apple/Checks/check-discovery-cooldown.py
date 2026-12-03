@@ -44,9 +44,10 @@ helper_marker = "private var waitingForRetry: Bool"
 helper = helper_marker + " {" + body_after(source, helper_marker) + "}" if helper_marker in source else ""
 search = re.findall(r'Button\(l10n\("Search again"\), action: beginSearch\)(.*?)\.accessibilityIdentifier\("discovery.retrySearch"\)', source, re.S)
 exact = re.findall(r'Button\(l10n\("Retry this search"\)\) \{ Task \{ await discovery.retrySubmittedSearch\(\) \} \}(.*?)\.accessibilityIdentifier\("discovery.retry"\)', source, re.S)
-if len(search) != 1 or len(exact) != 2:
-    raise ValueError("Expected Search again and both exact submitted-search retry controls.")
-predicates = [disabled_expression(modifiers) for modifiers in search + exact]
+load_more = re.findall(r'Button\(l10n\("Load more results"\)\) \{ Task \{ await discovery.search\(more: true\) \} \}(.*?)\.accessibilityIdentifier\("discovery.loadMore"\)', source, re.S)
+if len(search) != 1 or len(exact) != 2 or len(load_more) != 1:
+    raise ValueError("Expected Search again, both exact submitted-search retries, and Load more.")
+predicates = [disabled_expression(modifiers) for modifiers in search + exact + load_more]
 template = r'''
 import Foundation
 import Darwin
@@ -85,7 +86,7 @@ private final class Suite {
     }
     func controls(_ view: ViewClock, disabled: Bool, _ scenario: String) {
         for (index, actual) in view.disabled.enumerated() {
-            let names = ["Search again", "error-section exact retry", "coverage-section exact retry"]
+            let names = ["Search again", "error-section exact retry", "coverage-section exact retry", "load more"]
             check(actual, disabled, scenario + " / " + names[index])
         }
     }
@@ -96,7 +97,7 @@ private final class Suite {
         await zero.runDeadlineTask()
         controls(zero, disabled: false, "zero-second deadline")
 
-        // All three controls must block during a real future interval, then
+        // Search again, both exact retries, and Load more must block during a real future interval, then
         // become enabled when the actual asynchronous task finishes.
         let futureDeadline = Date().addingTimeInterval(0.10)
         let future = ViewClock(clock: Date().addingTimeInterval(-10), deadline: futureDeadline)

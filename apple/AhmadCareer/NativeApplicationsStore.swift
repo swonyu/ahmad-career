@@ -86,6 +86,10 @@ final class NativeApplicationsStore: ObservableObject {
     private var client: (any MobileApplicationServing)?
     private var storageReadable = true
     private var sessionGeneration = UUID()
+    /// Local note editors stay valid across expiry and disconnect. A scope change parks the old id;
+    /// clearing the active workspace drops it so a closed editor cannot rewrite removed notes.
+    private var retainedDraftConnection = UUID()
+    private var parkedDraftConnections: [UUID: Set<PhoneRecordScope>] = [:]
     private var linkedInSuggestionSession: UUID?
     private var linkedInSuggestionScope: PhoneRecordScope?
     private var contentGeneration = UUID()
@@ -161,6 +165,8 @@ final class NativeApplicationsStore: ObservableObject {
         state.recoveredOpportunityDrafts.filter { $0.scope == state.recordScope }.map(\.draft)
     }
     var profileReadiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    /// Hosted LinkedIn sign-in follows the saved service, including after that service disconnects.
+    var offersHostedLinkedInSignIn: Bool { MobileApplicationPolicy.isHostedService(state.serviceAddress) }
     func currentLinkedInSuggestion(for context: ApplicationProfileEditContext) -> LinkedInProfileSuggestion? {
         guard connected, hasFreshWorkspace, MobileApplicationPolicy.isHostedService(state.serviceAddress),
               !hasConflict(for: context),
@@ -370,17 +376,31 @@ final class NativeApplicationsStore: ObservableObject {
     }
     @discardableResult
     func saveRecord(_ draft: PhoneRecordDraft, context: PhoneRecordEditContext, confirmNotApplied: Bool = false, now: Date = Date()) -> Bool {
-        guard !busy, context.connection == sessionGeneration else {
-            message = "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."; return false
+        if busy || context.connection != sessionGeneration {
+            // Commit stays on the current session. An unfinished note for this phone is checkpointed first.
+            if context.scope == state.recordScope || context.scope.isLocal {
+                if keepRecordDraft(draft, context: context) {
+                    message = "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."
+                }
+            } else {
+                message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."
+            }
+            return false
         }
         guard savedOpportunities.contains(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == context.identity
             && recordScope(for: $0) == context.scope }) else {
-            message = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."; return false
+            if keepRecordDraft(draft, context: context) {
+                message = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+            }
+            return false
         }
         let active = state.applicationRecords.filter { $0.scope == context.scope && $0.identity == context.identity && !$0.archived }
         let base = active.first
         guard active.count <= 1, base?.id == context.recordID, base?.revision == context.revision else {
-            message = "This record changed. Your draft is kept; compare the saved version before replacing it."; return false
+            if keepRecordDraft(draft, context: context) {
+                message = "This record changed. Your draft is kept; compare the saved version before replacing it."
+            }
+            return false
         }
         guard PhoneRecordDay.valid(draft.appliedOn), PhoneRecordDay.valid(draft.followUpOn),
               draft.appliedOn.isEmpty || draft.appliedOn == base?.appliedOn || draft.appliedOn <= PhoneRecordDay.string(now) else {
@@ -392,7 +412,10 @@ final class NativeApplicationsStore: ObservableObject {
             message = "Confirm Mark as not applied before clearing your applied record."; return false
         }
         if applied != (base?.appliedElsewhere ?? false), activeApplicationBlocksRecordChange(context.identity) {
-            message = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."; return false
+            if keepRecordDraft(draft, context: context) {
+                message = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."
+            }
+            return false
         }
         var record = base ?? PhoneOpportunityRecord(scope: context.scope, job: context.job)
         let facts = PhoneSavedJobMetadata.preserving(context.job.applicationJob(id: "record"), from: record.job.applicationJob(id: "record"))
@@ -705,6 +728,7 @@ final class NativeApplicationsStore: ObservableObject {
         self.credentials = credentials ?? ApplicationKeychain()
         self.clientFactory = clientFactory ?? { try MobileApplicationClient(origin: $0, token: $1) }
         self.monotonicTime = monotonicTime
+        retainedDraftConnection = sessionGeneration
         do {
             #if os(iOS)
             try FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true,
@@ -863,7 +887,9 @@ final class NativeApplicationsStore: ObservableObject {
             message = "Enter the one-time pairing code from your service."; return false
         }
         guard let operation = beginOperation() else {
-            message = "Enter the HTTPS address from your application-service invitation."; return false
+            // A pairing request is already in flight. Leave the expiry or draft notice in place.
+            if message == nil { message = "Please wait before trying this action again." }
+            return false
         }
         defer { finishOperation(operation) }
         let generation = sessionGeneration
@@ -894,12 +920,14 @@ final class NativeApplicationsStore: ObservableObject {
             let server = try ApplicationServerProfile(profileObject)
             let account = "workspace/" + workspace + "/" + UUID().uuidString
             try credentials.save(token, account: account); savedAccount = account
+            let previousScope = state.recordScope
             var next = state
             next.connect(address: origin.absoluteString, workspace: workspace, account: account, server: server)
             if let initialWorkspace { try retainRecovery(initialWorkspace, into: &next, origin: origin.absoluteString) }
             let oldClient = client; let oldAccount = state.tokenAccount
             try persist(next)
             client = created; connected = true; rotateConnection(); clearRemoteViews(); reloadHistoricalEvidence()
+            if next.recordScope != previousScope { parkRetiredDraftConnection(scope: previousScope) }
             if oldAccount != account { try? credentials.remove(account: oldAccount) }
             if let oldClient { retireRemotely(oldClient, reportWhenDisconnected: false) }
             message = profileNeedsSync ? "Connected. Your phone draft is kept; review and save it before applying."
@@ -916,7 +944,8 @@ final class NativeApplicationsStore: ObservableObject {
             }
             if let candidate, candidate.token != nil { retireRemotely(candidate, reportWhenDisconnected: false) }
             else { candidate?.invalidate() }
-            if generation == sessionGeneration { message = error.localizedDescription }
+            // Cancellation leaves the existing notice, including the one reconnect action after expiry.
+            if generation == sessionGeneration, !(error is CancellationError) { message = error.localizedDescription }
             return false
         }
     }
@@ -1594,9 +1623,43 @@ final class NativeApplicationsStore: ObservableObject {
             next.recordDrafts.append(draft)
         }
     }
+    /// A 401, explicit disconnect, or workspace switch rotates the session. The unfinished note
+    /// remains local and is stored under the editor's original scope.
+    static func endedConnectionNotice(connected: Bool, message: String?) -> String? {
+        guard !connected, let message, !message.isEmpty else { return nil }
+        if message == "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+            || message.hasPrefix("Disconnected on this phone")
+            || message.hasPrefix("Disconnected for this session")
+            || message.hasPrefix("Opened the saved phone workspace.") {
+            return message
+        }
+        return nil
+    }
+    /// The connection sheet already shows an ended-session notice in its header.
+    /// A failed attempt should repeat that notice only when the failure is a different message.
+    static func connectionFailureIssue(connected: Bool, message: String?) -> String? {
+        guard endedConnectionNotice(connected: connected, message: message) == nil else { return nil }
+        return message
+    }
+    private func parkRetiredDraftConnection(scope: PhoneRecordScope) {
+        var scopes: Set<PhoneRecordScope> = [scope]
+        if !scope.isLocal { scopes.insert(PhoneRecordScope()) }
+        parkedDraftConnections[retainedDraftConnection] = scopes
+        retainedDraftConnection = sessionGeneration
+    }
+    private func acceptsRecordDraftContext(_ context: PhoneRecordEditContext) -> Bool {
+        if context.connection == sessionGeneration { return true }
+        if context.connection == retainedDraftConnection {
+            return context.scope == state.recordScope || context.scope.isLocal
+        }
+        return parkedDraftConnections[context.connection]?.contains(context.scope) == true
+    }
     @discardableResult
     func keepRecordDraft(_ draft: PhoneRecordDraft, context: PhoneRecordEditContext) -> Bool {
-        guard context.connection == sessionGeneration else { return false }
+        guard acceptsRecordDraftContext(context) else {
+            message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."
+            return false
+        }
         guard MobileApplicationPolicy.manualResumeNameIsValid(draft.manualResumeName) else {
             message = MobileApplicationPolicy.manualResumeNameError; return false
         }
@@ -1623,7 +1686,10 @@ final class NativeApplicationsStore: ObservableObject {
     }
     @discardableResult
     func discardRecordDraft(context: PhoneRecordEditContext) -> Bool {
-        guard context.connection == sessionGeneration else { return false }
+        guard acceptsRecordDraftContext(context) else {
+            message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."
+            return false
+        }
         do {
             var next = state
             next.recordDrafts.removeAll { $0.scope == context.scope && $0.identity == context.identity }
@@ -1711,6 +1777,7 @@ final class NativeApplicationsStore: ObservableObject {
             message = "The saved workspace changed. Reopen its current details."; return false
         }
         do {
+            let leaving = state.recordScope
             var next = state; let previous = next.activeDraft, account = next.tokenAccount, retired = client
             next.workspaceDrafts.removeAll { $0.scope == scope || $0.scope == previous.scope }
             next.workspaceDrafts.append(previous); next.loadDraft(restored)
@@ -1718,6 +1785,7 @@ final class NativeApplicationsStore: ObservableObject {
             next.connectionEnabled = false; next.credentialAccount = nil
             try persist(next)
             client = nil; connected = false; rotateConnection(); clearRemoteViews()
+            parkRetiredDraftConnection(scope: leaving)
             try? credentials.remove(account: account)
             if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
             message = "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces."
@@ -1896,6 +1964,13 @@ final class NativeApplicationsStore: ObservableObject {
             let account = state.tokenAccount, retired = client
             try persist(next)
             client = nil; connected = false; rotateConnection(); clearRemoteViews()
+            let cleared = context.scope
+            parkedDraftConnections = parkedDraftConnections.reduce(into: [:]) { result, entry in
+                var scopes = entry.value
+                scopes.remove(cleared)
+                if !scopes.isEmpty { result[entry.key] = scopes }
+            }
+            retainedDraftConnection = sessionGeneration
             do { try credentials.remove(account: account) }
             catch { message = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: " + error.localizedDescription; retired?.invalidate(); return true }
             if let retired { retireRemotely(retired, reportWhenDisconnected: false) }

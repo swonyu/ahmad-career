@@ -146,6 +146,51 @@ struct MobileApplicationCheck {
         check(MobileApplicationPolicy.stateTitle("confirmed", test: true) == "Test receipt", "Test receipts stay labeled")
         check(MobileApplicationPolicy.stateTitle("uncertain") == "Needs verification", "Uncertainty is visible")
         check(MobileApplicationPolicy.stateTitle("ready") == "Prepared draft", "A prepared draft never claims submission")
+        check(MobileApplicationPolicy.receiptIsSettled(good) && MobileApplicationPolicy.receiptIsSettled(testReceipt),
+              "Verified live and test receipts settle a batch")
+        check(MobileApplicationPolicy.receiptIsSettled(["state": .string("rejected")])
+              && MobileApplicationPolicy.receiptIsSettled(["state": .string("cancelled")]),
+              "A rejection or stop settles a batch without pretending to be a provider receipt")
+        var historicalReceipt = good; historicalReceipt["_careerHistoricalApplicationId"] = .bool(true)
+        let unsettled = [legacyReceipt, historicalReceipt, preparedReceipt, malformed]
+            + ["ready", "dispatching", "uncertain", "rate_limited", "blocked", "unknown"].map { state -> [String: ApplicationValue] in
+                var row = good; row["state"] = .string(state); return row
+            }
+        check(unsettled.allSatisfy { !MobileApplicationPolicy.receiptIsSettled($0) },
+              "Needs verification, pending, blocked and unknown rows keep the next batch waiting")
+        func receipt(_ id: String, at createdAt: String, state: String, resume: String) -> [String: ApplicationValue] {
+            ["id": .string(id), "attemptId": .string(id), "createdAt": .string(createdAt), "state": .string(state),
+             "resumeName": .string(resume), "profileRevision": .number(7)]
+        }
+        let late = receipt("late", at: "2026-12-03T02:00:00Z", state: "confirmed", resume: "CV-B.pdf")
+        let tieLow = receipt("aaa", at: "2026-12-03T01:00:00Z", state: "dispatching", resume: "CV-A.pdf")
+        let tieHigh = receipt("zzz", at: "2026-12-03T01:00:00Z", state: "uncertain", resume: "CV-A.pdf")
+        let early = receipt("early", at: "2026-12-02T01:00:00Z", state: "rejected", resume: "CV-A.pdf")
+        var undated = receipt("undated", at: "2026-12-03T01:00:00Z", state: "ready", resume: "CV-A.pdf")
+        undated.removeValue(forKey: "createdAt")
+        let serviceOrder = [early, tieHigh, tieLow, undated, late]
+        let shown = MobileApplicationPolicy.receiptDisplayOrder(serviceOrder)
+        check(shown.compactMap { $0["id"]?.string } == ["late", "aaa", "zzz", "early", "undated"],
+              "A late receipt stays first and equal timestamps keep ascending attempt IDs")
+        check(shown.compactMap { $0["id"]?.string } != serviceOrder.reversed().compactMap { $0["id"]?.string },
+              "Reversing the workspace list is not the receipt order")
+        var replaced = tieLow
+        replaced["state"] = .string("confirmed")
+        replaced["resumeName"] = .string("CV-B.pdf")
+        replaced["profileRevision"] = .number(8)
+        let reopened = MobileApplicationPolicy.receiptDisplayOrder([late, replaced, tieHigh, early])
+        check(reopened.compactMap { $0["id"]?.string } == ["late", "aaa", "zzz", "early"]
+            && reopened[1]["state"]?.string == "confirmed"
+            && ApplicationCVDetails(attempt: reopened[1]).resumeName == "CV-B.pdf"
+            && ApplicationCVDetails(attempt: reopened[1]).profileRevision == 8,
+              "A status and CV replacement keeps the same attempt in place")
+        let samePlain = receipt("aaa", at: "2026-12-03T00:30:00Z", state: "confirmed", resume: "CV-B.pdf")
+        let sameOffset = receipt("mmm", at: "2026-12-02T21:30:00-03:00", state: "uncertain", resume: "CV-A.pdf")
+        let sameMillis = receipt("zzz", at: "2026-12-03T00:30:00.000Z", state: "dispatching", resume: "CV-A.pdf")
+        let earlierUTC = receipt("early-utc", at: "2026-12-03T00:00:00.000Z", state: "ready", resume: "CV-A.pdf")
+        let acrossMidnight = MobileApplicationPolicy.receiptDisplayOrder([earlierUTC, sameOffset, sameMillis, samePlain])
+        check(acrossMidnight.compactMap { $0["id"]?.string } == ["aaa", "mmm", "zzz", "early-utc"],
+              "An offset after midnight stays with its UTC instant, ahead of an earlier UTC row")
         let historicalCV: [String: ApplicationValue] = ["resumeName": .string("CV-A.pdf"), "profileRevision": .number(7)]
         let historicalDetails = ApplicationCVDetails(attempt: historicalCV)
         check(historicalDetails.resumeName == "CV-A.pdf" && historicalDetails.profileRevision == 7,
@@ -304,6 +349,91 @@ struct MobileApplicationCheck {
         check(profile.resumeName == "Retry-B.pdf" && profile.resumeData == retried
             && profile.resumeSize == retried.count && profile.resumeSHA256 != previousPDF.resumeSHA256,
             "A successful retry replaces the saved CV only after the file opens")
+        let maximumBytes = MobileApplicationPolicy.maximumResumeBytes
+        // Hosted résumé validation allows dataBase64.length <= ceil(maxBytes / 3) * 4,
+        // which is larger than the decoded file. Integer (n + 2) / 3 is that ceiling.
+        let serviceBase64Ceiling = ((maximumBytes + 2) / 3) * 4
+        let exactFile = Self.syntheticPDF(byteCount: maximumBytes)
+        let exactURL = directory.appendingPathComponent("Exact-maximum.pdf")
+        try exactFile.write(to: exactURL)
+        let readExact = try MobileApplicationPolicy.readResume(at: exactURL)
+        let encodedExact = readExact.base64EncodedString()
+        check(readExact.count == maximumBytes && readExact == exactFile
+            && MobileApplicationPolicy.resumeError(readExact, filename: "Exact-maximum.pdf") == nil
+            && encodedExact.utf8.count > maximumBytes
+            && encodedExact.utf8.count == serviceBase64Ceiling
+            && Data(base64Encoded: encodedExact) == readExact,
+            "The exact 5 MiB PDF is accepted, and its longer base64 form meets the service ceiling")
+        var bounded = PhoneApplicationProfile()
+        try bounded.selectResume(pdf, filename: "Smaller.pdf")
+        let smallerCV = bounded
+        var oversizedRejectedBySelection = false
+        do { try bounded.selectResume(exactFile + Data([0x0A]), filename: "One-byte-over.pdf") }
+        catch { oversizedRejectedBySelection = true }
+        check(oversizedRejectedBySelection
+            && (exactFile + Data([0x0A])).count == maximumBytes + 1
+            && MobileApplicationPolicy.resumeError(exactFile + Data([0x0A]), filename: "One-byte-over.pdf") == "Choose a PDF no larger than 5 MB."
+            && bounded == smallerCV,
+            "One byte over the maximum leaves the previously saved smaller CV usable")
+        try bounded.selectResume(readExact, filename: "Exact-maximum.pdf")
+        let uploaded = bounded.payload()["resume"]?.object
+        let uploadedEncoded = uploaded?["dataBase64"]?.string
+        let uploadedBody = try JSONEncoder().encode(bounded.payload())
+        check(bounded.resumeData == readExact && bounded.resumeSize == maximumBytes
+            && uploaded?["name"]?.string == "Exact-maximum.pdf"
+            && uploaded?["mime"]?.string == "application/pdf"
+            && uploadedEncoded == encodedExact
+            && uploadedBody.count > maximumBytes,
+            "The upload body carries the exact file as base64 and is not rejected for being longer than 5 MiB")
+        let arabic = "سيرة ذاتية"
+        let fillerCount = 180 - (arabic.utf16.count + "-CV-".utf16.count + ".pdf".utf16.count)
+        let bilingual = arabic + "-CV-" + String(repeating: "ب", count: fillerCount) + ".pdf"
+        let overlongName = arabic + "-CV-" + String(repeating: "ب", count: fillerCount + 1) + ".pdf"
+        check(bilingual.utf16.count == 180 && bilingual.count == 180 && bilingual.hasSuffix(".pdf")
+            && overlongName.utf16.count == 181,
+            "The bilingual fixture uses the service's 180 UTF-16-unit filename boundary")
+        var named = PhoneApplicationProfile()
+        try named.selectResume(pdf, filename: "Smaller.pdf")
+        let beforeLongName = named
+        var overlongRejected = false
+        do { try named.selectResume(pdf, filename: overlongName) } catch { overlongRejected = true }
+        check(overlongRejected && named == beforeLongName, "A 181-unit bilingual filename keeps the previous CV")
+        try named.selectResume(pdf, filename: bilingual)
+        check(named.resumeName == bilingual && named.resumeData == pdf
+            && named.payload()["resume"]?.object["name"]?.string == bilingual,
+            "A 180-unit bilingual filename is uploaded unchanged")
+        let document = "\u{1F4C4}"
+        let serviceName = String(repeating: "a", count: 144) + String(repeating: document, count: 16) + ".pdf"
+        let serviceRejectedName = String(repeating: "a", count: 145) + String(repeating: document, count: 16) + ".pdf"
+        check(serviceName.utf16.count == 180 && serviceName.count == 164 && serviceName.utf8.count == 212
+            && serviceRejectedName.utf16.count == 181 && serviceRejectedName.count == 165
+            && serviceRejectedName.utf8.count == 213,
+            "The non-BMP filename is 144 or 145 ASCII letters, sixteen document emoji, and .pdf")
+        let acceptedURL = directory.appendingPathComponent(serviceName)
+        try pdf.write(to: acceptedURL)
+        let acceptedBytes = try MobileApplicationPolicy.readResume(at: acceptedURL)
+        let beforeNonBMP = named
+        var nonBMPRejected = false
+        var nonBMPRead: Error?
+        do { try named.selectResume(pdf, filename: serviceRejectedName) } catch { nonBMPRejected = true }
+        let rejectedURL = directory.appendingPathComponent(serviceRejectedName)
+        try pdf.write(to: rejectedURL)
+        do { _ = try MobileApplicationPolicy.readResume(at: rejectedURL) } catch { nonBMPRead = error }
+        check(nonBMPRejected && named == beforeNonBMP
+            && MobileApplicationPolicy.resumeError(pdf, filename: serviceRejectedName) == "Use a short PDF filename without path characters."
+            && (nonBMPRead as? MobileApplicationError)?.message == "Use a short PDF filename without path characters.",
+            "181 UTF-16 units are rejected at selection with the existing filename message and the previous CV stays")
+        try named.selectResume(acceptedBytes, filename: acceptedURL.lastPathComponent)
+        check(acceptedBytes == pdf && named.resumeName == serviceName && named.resumeData == pdf
+            && named.payload()["resume"]?.object["name"]?.string == serviceName,
+            "180 UTF-16 units open through readResume and selectResume and the filename is stored unchanged")
+        let directional = "CV-\u{202E}سيرة.pdf"
+        try named.selectResume(pdf, filename: directional)
+        check(named.resumeName == directional && named.resumeData == pdf
+            && named.payload()["resume"]?.object["name"]?.string == directional
+            && directional.unicodeScalars.contains { $0.value == 0x202E }
+            && named.resumeName.unicodeScalars.elementsEqual(directional.unicodeScalars),
+            "A valid PDF keeps U+202E in the uploaded filename with no rewriting")
         var expired: MobileApplicationError?
         do { _ = try MobileApplicationResponse.decode(Data("gateway error".utf8), statusCode: 401) }
         catch let error as MobileApplicationError { expired = error }
@@ -320,5 +450,41 @@ struct MobileApplicationCheck {
         check(deleting?.code == "account_deleting" && deleting?.message.contains("being deleted") == true,
               "Pending account deletion has an actionable explanation instead of a profile-conflict prompt")
         print("PASS \(checks) native application boundary checks")
+    }
+
+    /// A one-page PDF whose file length is exact. The content stream is spaces, which PDF
+    /// treats as whitespace, so selection can judge the size boundary rather than page structure.
+    private static func syntheticPDF(byteCount: Int) -> Data {
+        let header = Data("%PDF-1.4\n".utf8)
+        let objects = [
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n"
+        ].map { Data($0.utf8) }
+        var streamLength = byteCount
+        for _ in 0..<6 {
+            var body = header
+            var offsets = [0]
+            for object in objects {
+                offsets.append(body.count)
+                body.append(object)
+            }
+            offsets.append(body.count)
+            body.append(Data("4 0 obj\n<< /Length \(String(format: "%07d", streamLength)) >>\nstream\n".utf8))
+            body.append(Data(repeating: 0x20, count: streamLength))
+            body.append(Data("\nendstream\nendobj\n".utf8))
+            let xrefAt = body.count
+            var xref = Data("xref\n0 5\n0000000000 65535 f \n".utf8)
+            for offset in offsets.dropFirst() {
+                xref.append(Data(String(format: "%010d 00000 n \n", offset).utf8))
+            }
+            body.append(xref)
+            body.append(Data("trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n\(xrefAt)\n%%EOF\n".utf8))
+            let overhead = body.count - streamLength
+            let next = byteCount - overhead
+            if next == streamLength && body.count == byteCount { return body }
+            streamLength = next
+        }
+        preconditionFailure("The synthetic PDF did not reach \(byteCount) bytes")
     }
 }

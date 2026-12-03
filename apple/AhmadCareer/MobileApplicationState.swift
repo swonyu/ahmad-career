@@ -1307,14 +1307,7 @@ enum ApplicationReviewPolicy {
             return (item["payloadSummary"]?.object["linkedin"]?.string ?? "") == link
         } == true
     }
-    static func date(_ value: String?) -> Date? {
-        guard let value else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: value) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: value)
-    }
+    static func date(_ value: String?) -> Date? { MobileApplicationPolicy.date(value) }
     static func eligible(_ item: [String: ApplicationValue], at now: Date = Date()) -> Bool {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)

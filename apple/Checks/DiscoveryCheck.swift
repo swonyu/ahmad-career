@@ -734,6 +734,9 @@ private final class DiscoverySuite {
             await model.search(more: true)
             try check(model.jobs == [originalA, originalB] && model.restoredResults && model.needsNewSearch
                 && model.error != nil, "An empty unavailable continuation keeps the prior rows and marks the whole visible result historical")
+            try check(model.jobs.allSatisfy { !$0.stale }
+                && model.jobs.allSatisfy { DiscoveryPresentation.detailFreshnessKey(stale: $0.stale, restored: model.restoredResults) == "Previous result · check employer" },
+                "Those retained rows are not individually stale, so the posting detail still has to warn that the search is an earlier check")
             scenarios += 1
         }
         do {
@@ -746,6 +749,97 @@ private final class DiscoverySuite {
             try check(model.jobs == [originalA, originalB] && model.lastQuery == displayedQuery
                 && model.error != nil && model.canRetrySubmittedSearch && !model.restoredResults,
                 "A failed unrelated search cannot apply stale markers or replace an earlier query's rows")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let arrived = job(a, a + ":20000000-0000-4000-8000-000000000004", "New A result", laterChecked)
+            let next = DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "partial", jobs: [arrived],
+                sources: [source(a, "unavailable", 0), source(b, "fresh", 1)], nextCursor: nil,
+                totalMatches: 3, limited: false, notice: "Synthetic unavailable board still returned a row")
+            service.handle = { _, cursor in
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                return next
+            }
+            await model.search(more: true)
+            try check(model.jobs.count == 3 && model.jobs[0].stale && model.jobs[0].title == originalA.title
+                && model.jobs[1] == originalB && model.jobs[2].id == arrived.id && model.jobs[2].title == arrived.title
+                && model.jobs[2].url == arrived.url && model.jobs[2].stale && model.jobs[2].checkedAt == laterChecked,
+                "A new row from an unavailable board is kept as stale, and only that board's earlier row is weakened")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]
+            let held = DiscoveryPage(ok: true, version: 1, generatedAt: firstChecked, status: "partial",
+                jobs: [originalB], sources: [source(a, "unavailable", 0), source(b, "fresh", 1)],
+                nextCursor: "next", totalMatches: 2, limited: false, notice: "Synthetic retained posting while one board is down")
+            let recovered = job(a, a + ":20000000-0000-4000-8000-000000000009", "Recovered board result", laterChecked)
+            service.handle = { _, cursor in
+                if cursor == nil { return held }
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                let selected = originalB
+                let rewritten = DiscoveryJob(id: selected.id, sourceId: a, sourceName: "Recovered other employer", provider: "lever",
+                    title: "Replaced title", company: "Recovered other employer",
+                    url: "https://jobs.lever.co/synthetic-a/" + String(selected.id.split(separator: ":").last!),
+                    location: "Jeddah", country: "SA", remote: false, summary: "Synthetic employer swap", publishedAt: nil,
+                    updatedAt: nil, checkedAt: laterChecked, stale: false)
+                return DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete",
+                    jobs: [rewritten, recovered], sources: [source(a, "fresh", 1), source(b, "fresh", 1)],
+                    nextCursor: nil, totalMatches: 2, limited: false, notice: "Synthetic recovered board")
+            }
+            await model.search()
+            let selected = model.jobs[0]
+            await model.search(more: true)
+            let returned = model.jobs.first { $0.id == selected.id }
+            try check(returned?.company == selected.company && returned?.url == selected.url
+                && returned?.sourceId == selected.sourceId && returned?.title == selected.title
+                && returned?.sourceName == selected.sourceName
+                && model.jobs.contains { $0.id == recovered.id && $0.sourceId == a },
+                "After another board recovers, the selected retained posting still refers to the same employer")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; model.query.location = "Riyadh"; await model.search()
+            let submitted = model.lastQuery
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let request = Task { await model.search(more: true) }
+            try await waitUntil { gate.started }
+            model.query.location = "Jeddah"
+            gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete", jobs: [laterB],
+                sources: [source(a, "fresh", 1), source(b, "fresh", 2)], nextCursor: nil, totalMatches: 3,
+                limited: false, notice: "Synthetic page that arrived after the draft changed"))
+            await request.value
+            try check(service.calls.last?.0 == submitted && service.calls.last?.1 == "next"
+                && model.jobs == [originalA, originalB] && model.lastQuery == submitted
+                && model.query.location == "Jeddah" && model.error != nil && !model.isSearching,
+                "A later page that arrives after the location changes cannot replace the retained rows")
+            scenarios += 1
+        }
+        for (label, edit) in [
+            ("keywords", { (model: CareerDiscoveryStore) in model.query.keywords = "Analyst" }),
+            ("board selection", { (model: CareerDiscoveryStore) in model.query.sources = [a] }),
+            ("remote filter", { (model: CareerDiscoveryStore) in model.query.remoteOnly = true })
+        ] {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; model.query.keywords = "Designer"; await model.search()
+            let submitted = model.lastQuery
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let request = Task { await model.search(more: true) }
+            try await waitUntil { gate.started }
+            edit(model)
+            gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete", jobs: [laterB],
+                sources: [source(a, "fresh", 1), source(b, "fresh", 2)], nextCursor: nil, totalMatches: 3,
+                limited: false, notice: "Synthetic page that arrived after the draft changed"))
+            await request.value
+            try check(service.calls.last?.0 == submitted && service.calls.last?.1 == "next"
+                && model.jobs == [originalA, originalB] && model.lastQuery == submitted
+                && model.query != submitted && model.error != nil && !model.isSearching,
+                "A later page that arrives after the \(label) changes cannot replace the retained rows")
             scenarios += 1
         }
     }
@@ -1233,6 +1327,14 @@ private final class DiscoverySuite {
             }
             try check(DiscoveryPresentation.sourceAvailabilityKey(status: "fresh", restored: true) == "Saved result from an earlier check"
                 && DiscoveryPresentation.sourceAvailabilityKey(status: "fresh", restored: false) == "Fetched for this search", "A restored fresh source stays marked as an earlier check")
+            try check(DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: true) == "Saved result from an earlier check"
+                && DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: false) == "Recent cached result",
+                "A restored cached source is an earlier check, not a recent cache")
+            try check(DiscoveryPresentation.detailFreshnessKey(stale: false, restored: true) == "Previous result · check employer"
+                && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: true) == "Earlier result · confirm the posting is still open"
+                && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: false) == "Earlier result · confirm the posting is still open"
+                && DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false) == nil,
+                "A restored posting warns on its detail, and a stale posting keeps the stronger confirmation wording")
             try check(DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "complete") == "No matching jobs in these boards."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "partial") == "No matches in the results we could check."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "unavailable") == "Current openings could not be checked.", "Empty outcomes stay distinct")
@@ -1386,6 +1488,188 @@ private final class DiscoverySuite {
                       "Successful retry after cooldown preserves draft edits and attributes results to the submitted search")
             scenarios += 1
         }
+        try await runSaudiPartialOutageJourney()
+        try await runCollidingBoardLinkLabels()
+    }
+    private func saudiJob(_ source: String, _ provider: String, _ number: Int, _ title: String) -> DiscoveryJob {
+        let host = provider == "greenhouse" ? "job-boards.greenhouse.io" : "jobs.eu.lever.co"
+        let slug = String(source.split(separator: ":").last!)
+        let token = provider == "greenhouse" ? String(number) : "00000000-0000-4000-8000-" + String(format: "%012d", number)
+        return DiscoveryJob(id: source + ":" + token, sourceId: source, sourceName: "Retained synthetic employer", provider: provider,
+            title: title, company: "Retained synthetic employer", url: "https://\(host)/\(slug)/" + (provider == "greenhouse" ? "jobs/\(token)" : token),
+            location: "Riyadh", country: "SA", remote: false, summary: "Synthetic retained posting", publishedAt: nil, updatedAt: nil,
+            checkedAt: fixture.generatedAt, stale: false)
+    }
+    private func saudiStatus(_ id: String, _ name: String, _ provider: String, _ url: String, _ status: String, _ matched: Int, error: DiscoveryProviderIssue? = nil) -> DiscoverySourceStatus {
+        DiscoverySourceStatus(id: id, name: name, provider: provider, boardUrl: url, status: status, checkedAt: fixture.generatedAt,
+            availableCount: matched, matchedCount: matched, limited: false, error: error)
+    }
+    private func runSaudiPartialOutageJourney() async throws {
+        let north = "greenhouse:synthetic-north", east = "lever:eu:synthetic-east", south = "greenhouse:synthetic-south"
+        let northURL = "https://job-boards.greenhouse.io/synthetic-north"
+        let eastURL = "https://jobs.eu.lever.co/synthetic-east"
+        let southURL = "https://job-boards.greenhouse.io/synthetic-south"
+        let firstHit = saudiJob(south, "greenhouse", 1001, "Synthetic retained analyst")
+        let secondHit = saudiJob(south, "greenhouse", 1002, "Synthetic retained planner")
+        let down = DiscoveryProviderIssue(code: "synthetic_unavailable", message: "Synthetic board unavailable")
+        let partial = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "partial", jobs: [firstHit],
+            sources: [
+                saudiStatus(north, "North Studio", "greenhouse", northURL, "unavailable", 0, error: down),
+                saudiStatus(east, "East Studio", "lever", eastURL, "fresh", 0),
+                saudiStatus(south, "South Studio", "greenhouse", southURL, "fresh", 1)
+            ], nextCursor: "saudi-page-two", totalMatches: 2, limited: false, notice: "Synthetic partial Saudi coverage")
+        let more = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "partial", jobs: [secondHit],
+            sources: partial.sources, nextCursor: nil, totalMatches: 2, limited: false, notice: "Synthetic second Saudi page")
+        let plain = saudiSource("https://jobs.lever.co/synthetic-plain", name: "Plain Studio")
+        let service = DiscoveryStub(fixture)
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [plain.id],
+            sources: [
+                plain,
+                saudiSource(northURL, name: "North Studio", country: "SA"),
+                saudiSource(eastURL, name: "East Studio", country: "SA"),
+                saudiSource(southURL, name: "South Studio", country: "SA")
+            ], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic")
+        let (model, _) = store(service)
+        await model.loadCatalog()
+        model.query.keywords = "Designer"; model.query.location = "Riyadh"; model.query.remoteOnly = true
+        try check(model.selectSaudiEmployers() && model.query.sources == [north, east, south] && service.calls.isEmpty,
+            "Saudi selection stores the three canonical boards and does not search")
+        let submitted = model.query
+        service.handle = { _, cursor in cursor == nil ? partial : more }
+        await model.search()
+        try check(service.calls.count == 1 && service.calls[0].0 == submitted && service.calls[0].1 == nil,
+            "The first Saudi search sends the selected boards, keyword, city and remote filter")
+        try check(model.jobs == [firstHit] && model.jobs.allSatisfy { !$0.stale && $0.sourceId == south },
+            "The healthy board's hit is retained while the down and empty boards add none")
+        try check(model.page?.status == "partial" && model.page?.sources.map(\.id) == [north, east, south]
+            && model.canRetrySubmittedSearch && model.canLoadMore && model.error == nil && !model.needsNewSearch,
+            "A mixed outage stays partial, retryable and explicitly pageable")
+        try check(model.searchNewResult?.pendingSourceIds == [north]
+            && model.searchNewResult?.baselinedSourceIds == [south, east]
+            && model.searchNewResult?.newIds.isEmpty == true,
+            "The empty board is a baseline, the down board stays pending, and the first hit is not marked new")
+        await model.search(more: true)
+        try check(service.calls.count == 2 && service.calls[1].0 == submitted && service.calls[1].1 == "saudi-page-two"
+            && model.jobs == [firstHit, secondHit] && model.jobs.allSatisfy { !$0.stale },
+            "The next page appends the same board's hit and keeps the original search")
+        model.query.location = "Jeddah"
+        let retryPage = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "partial",
+            jobs: [firstHit, secondHit], sources: partial.sources, nextCursor: nil, totalMatches: 2, limited: false, notice: partial.notice)
+        service.handle = { _, _ in retryPage }
+        await model.retrySubmittedSearch()
+        try check(service.calls.count == 3 && service.calls[2].0 == submitted && service.calls[2].1 == nil
+            && model.query.location == "Jeddah" && model.lastQuery == submitted && model.jobs == [firstHit, secondHit],
+            "Retry after a filter edit resends the submitted Saudi search from the first page and keeps the draft")
+        service.handle = { _, _ in
+            DiscoveryPage(ok: true, version: 1, generatedAt: self.fixture.generatedAt, status: "unavailable", jobs: [],
+                sources: [north, east, south].map { id in
+                    self.saudiStatus(id, id, id.hasPrefix("lever:") ? "lever" : "greenhouse",
+                        id == east ? eastURL : (id == north ? northURL : southURL), "unavailable", 0, error: down)
+                }, nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic full Saudi outage")
+        }
+        await model.search()
+        try check(model.jobs == [firstHit, secondHit] && model.lastQuery == submitted && model.page?.status == "partial"
+            && model.needsNewSearch && model.restoredResults && model.error != nil && !model.canLoadMore,
+            "A later full outage keeps the retained hits and the partial page that produced them")
+        scenarios += 1
+    }
+    private func runCollidingBoardLinkLabels() async throws {
+        let globalURL = "https://jobs.lever.co/synthetic-east"
+        let europeURL = "https://jobs.eu.lever.co/synthetic-east"
+        let global = DiscoveryPolicy.canonicalBoard(globalURL)!
+        let europe = DiscoveryPolicy.canonicalBoard(europeURL)!
+        func render(_ identity: DiscoveryBoardIdentity, _ employer: String?, arabic: Bool) -> String {
+            DiscoveryPresentation.directBoardLinkLabel(employer: employer, identity: identity) { key, arguments in
+                let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
+                let value = arguments[0]
+                let visible = arabic ? "\u{2068}" + value + "\u{2069}" : value
+                return pattern.replacingOccurrences(of: "{0}", with: visible)
+            }
+        }
+        for employer in [nil as String?, "East Studio"] {
+            let english = [render(global, employer, arabic: false), render(europe, employer, arabic: false)]
+            let arabic = [render(global, employer, arabic: true), render(europe, employer, arabic: true)]
+            try check(english[0] != english[1] && arabic[0] != arabic[1]
+                && english[0].contains(global.id) && english[1].contains(europe.id)
+                && arabic[0].contains(global.id) && arabic[1].contains(europe.id)
+                && english.allSatisfy { !$0.contains("Open the employer board") }
+                && arabic.allSatisfy { !$0.contains("فتح لوحة وظائف جهة العمل") },
+                "English and Arabic direct links distinguish colliding EU and global tokens")
+        }
+        try check(global.boardUrl == globalURL && europe.boardUrl == europeURL,
+            "The distinguished labels keep the canonical public destinations")
+        let service = DiscoveryStub(fixture); let (model, _) = store(service)
+        model.query.sources = [globalURL, europeURL]
+        service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+        await model.search()
+        try check(model.page == nil && model.recoveryBoardFallbacks.map(\.id) == [global.id, europe.id]
+            && model.recoveryBoardFallbacks.map(\.boardUrl) == [globalURL, europeURL],
+            "A no-page outage keeps both colliding boards and their own destinations")
+        let globalLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL)
+        let europeLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL)
+        try check(globalLine == "East Studio · https://jobs.lever.co/synthetic-east"
+            && europeLine == "East Studio · https://jobs.eu.lever.co/synthetic-east"
+            && globalLine != europeLine,
+            "Employer chooser lines distinguish a shared name on the EU and global hosts")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "South Studio", boardUrl: "https://job-boards.eu.greenhouse.io/synthetic-south")
+            == "South Studio · https://job-boards.greenhouse.io/synthetic-south",
+            "A Greenhouse EU host is shown as the one canonical board")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "  ", boardUrl: europeURL) == europe.boardUrl,
+            "A directory caption can show the canonical board without repeating a blank employer name")
+        let posting = "00000000-0000-4000-8000-000000000001"
+        try check(DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL + "/" + posting)
+            == "East Studio · " + global.boardUrl
+            && DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL + "/" + posting)
+            == "East Studio · " + europe.boardUrl,
+            "A posting URL keeps the EU and global boards distinct from the employer name")
+        let arabicGlobal = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL, isolate: true)
+        let arabicEurope = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL, isolate: true)
+        try check(arabicGlobal != arabicEurope
+            && arabicGlobal.hasPrefix("\u{2068}") && arabicGlobal.hasSuffix("\u{2069}")
+            && arabicEurope.hasPrefix("\u{2068}") && arabicEurope.hasSuffix("\u{2069}")
+            && arabicGlobal.contains(global.boardUrl) && arabicEurope.contains(europe.boardUrl),
+            "Arabic board lines isolate each host so the shared name cannot reorder the URL")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
+            "An unrecognized posting adds no blank Arabic isolate to the result row")
+        let saudiNames = ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"]
+        let saudiURLs = ["https://job-boards.greenhouse.io/synthetic-north", europeURL, "https://job-boards.eu.greenhouse.io/synthetic-south"]
+        let saudiSummary = DiscoveryPresentation.compactEmployerSummary(names: saudiNames, boardURLs: saudiURLs, separator: ", ")
+        try check(saudiSummary == saudiNames.joined(separator: ", ") && !saudiSummary.contains("https://") && !saudiSummary.contains(" · "),
+            "Distinct Saudi employers stay human-readable names on the multi-select action")
+        let collided = DiscoveryPresentation.compactEmployerSummary(
+            names: ["East Studio", "East Studio"], boardURLs: [globalURL, europeURL], separator: ", ")
+        try check(collided == "East Studio · Lever, East Studio · Lever EU" && !collided.contains("https://"),
+            "A repeated employer name on the action uses Lever and Lever EU, not the board URLs")
+        let sameHost = DiscoveryPresentation.compactEmployerSummary(
+            names: ["Shared synthetic name", "Shared synthetic name"],
+            boardURLs: ["https://jobs.lever.co/synthetic-a", "https://jobs.lever.co/synthetic-b"], separator: ", ")
+        try check(sameHost == "Shared synthetic name · synthetic-a, Shared synthetic name · synthetic-b"
+            && !sameHost.contains("https://"),
+            "Two global Lever boards that share a name use the short board token")
+        try check(DiscoveryPresentation.resultBoardDiscriminator(company: "North Studio", url: saudiURLs[0], companies: saudiNames, urls: saudiURLs) == nil
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: globalURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever"
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: europeURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever EU"
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "Shared synthetic name", url: "https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", companies: ["Shared synthetic name", "Shared synthetic name"], urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"]) == "synthetic-a",
+            "A result card adds a short discriminator only when the visible employer name is shared by another board")
+        let collidedCaptions = DiscoveryPresentation.ResultBoardCaptions(companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL])
+        let sharedCaptions = DiscoveryPresentation.ResultBoardCaptions(
+            companies: ["Shared synthetic name", "Shared synthetic name"],
+            urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"])
+        let oneVisibleBoard = DiscoveryPresentation.ResultBoardCaptions(companies: ["East Studio"], urls: [globalURL])
+        try check(collidedCaptions.caption(at: 0) == "Lever" && collidedCaptions.caption(at: 1) == "Lever EU"
+            && collidedCaptions.caption(company: "east studio", url: globalURL + "/" + posting) == "Lever"
+            && collidedCaptions.caption(at: 0, isolate: true) == "\u{2068}Lever\u{2069}"
+            && collidedCaptions.caption(at: 1, isolate: true) == "\u{2068}Lever EU\u{2069}"
+            && sharedCaptions.caption(at: 0) == "synthetic-a" && sharedCaptions.caption(at: 1) == "synthetic-b"
+            && oneVisibleBoard.caption(at: 0) == nil,
+            "One visible-row index keeps Lever, Lever EU, board tokens, Arabic isolation, and hides a name that is no longer shared")
+        let firstToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
+        let nextToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001", "south:1002"], sourceKeys: ["north:unavailable", "south:fresh"])
+        try check(firstToken != nil && firstToken == DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
+            && firstToken != nextToken
+            && DiscoveryPresentation.coverageOpenToken(status: "complete", jobIDs: ["south:1001"], sourceKeys: ["south:fresh"]) == nil,
+            "A later partial page with the same clock still counts as a new coverage result, and a repeat does not")
+        scenarios += 1
     }
 }
 
