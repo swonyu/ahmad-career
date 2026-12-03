@@ -13,6 +13,16 @@ const { canonical, sha256 } = hostedValidation;
 const invalidText = ['\ud800', '\udfff', 'prefix\ud800suffix', 'prefix\udfffsuffix', '\ud800\ud800', '\udfff\udfff'];
 const target = { provider: 'lever', region: 'global', site: 'synthetic', postingId: '11111111-2222-4333-8444-555555555555', url: 'https://jobs.lever.co/synthetic/11111111-2222-4333-8444-555555555555', key: 'synthetic' };
 
+test('hosted résumé selection accepts 180 UTF-16 units of non-BMP text and rejects 181', () => {
+  const document = '\u{1F4C4}';
+  const accepted = 'a'.repeat(144) + document.repeat(16) + '.pdf';
+  const rejected = 'a'.repeat(145) + document.repeat(16) + '.pdf';
+  const pdf = { mime: 'application/pdf', dataBase64: 'JVBERi0xLjEK' };
+  const saved = hostedValidation.resume({ name: accepted, ...pdf });
+  assert.equal(saved.name, accepted);
+  assert.throws(() => hostedValidation.resume({ name: rejected, ...pdf }), error => error.code === 'invalid_field' && error.message.includes('too long'));
+});
+
 test('new hosted and companion writes reject unpaired surrogates without replacing characters', () => {
   for (const validation of [hostedValidation, companionValidation]) {
     for (const input of invalidText) assert.throws(() => validation.text(input, 'name', 500, false), error => error.code === 'invalid_field');
