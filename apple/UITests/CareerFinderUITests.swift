@@ -1682,10 +1682,58 @@ final class CareerFinderUITests: XCTestCase {
         capture("07-discovery-to-application-workspace", app: app)
     }
 
+    /// The posting is the SwiftUI link that owns this identifier. A button query
+    /// can name a different XCTest element, or none, and its frame is not the control.
+    @MainActor
+    private func revealEmployerPosting(_ id: String, in app: XCUIApplication) {
+        let identified = app.descendants(matching: .any).matching(identifier: id)
+        let viewportLimit = contentViewport(in: app).height
+        for _ in 0..<24 {
+            if identified.count == 1 {
+                let control = identified.element
+                let viewport = contentViewport(in: app)
+                let frame = control.frame
+                let finite = frame.minX.isFinite && frame.minY.isFinite && frame.width.isFinite && frame.height.isFinite
+                    && frame.width >= 44 && frame.height >= 44 && frame.height < app.frame.height
+                if control.isHittable && finite && employerPostingVisible(frame, in: viewport) { return }
+                if finite {
+                    let anchor = frame.height > viewport.height ? frame.minY : frame.midY
+                    let reference = frame.height > viewport.height ? viewport.minY : viewport.midY
+                    scrollReview(downward: anchor < reference, in: viewport, on: app)
+                    continue
+                }
+            } else if identified.count > 1 {
+                break
+            }
+            app.swipeUp()
+        }
+        capture("employer-posting-not-reachable", app: app)
+        print(app.debugDescription)
+        let observed = identified.count == 1 ? "\(identified.element.elementType) \(identified.element.frame)" : "count \(identified.count)"
+        XCTFail("Expected one employer link inside the visible review, not a button-query frame: \(id) \(observed) viewport \(viewportLimit)")
+    }
+
+    private func employerPostingVisible(_ frame: CGRect, in viewport: CGRect) -> Bool {
+        if frame.height <= viewport.height {
+            return frame.minY >= viewport.minY && frame.maxY <= viewport.maxY
+        }
+        let visible = frame.intersection(viewport)
+        return visible.height >= 44 && frame.minY >= viewport.minY - 1 && frame.minY <= viewport.minY + 24
+    }
+
+    @MainActor
+    private func scrollReview(downward: Bool, in viewport: CGRect, on app: XCUIApplication) {
+        let distance = min(180, max(44, viewport.height * 0.36))
+        let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
+        let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
+        from.press(forDuration: 0.05, thenDragTo: to)
+    }
+
     @MainActor
     func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
-        for language in ["(en)", "(ar)"] {
-            let app = launch(availability: "disabled", languages: language, discoverySupport: true)
+        for (language, largeText) in [("(en)", false), ("(ar)", false), ("(en)", true)] {
+            let app = launch(largeText: largeText, availability: "disabled", languages: language, discoverySupport: true)
             tab(language == "(ar)" ? "البحث" : "Search", in: app)
             app.buttons["discovery.search"].tap()
             let entry = app.buttons["discovery.currentSearchApply"]
@@ -1703,10 +1751,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(supported.exists && supported.label.contains("0"), "Posting support cannot override inactive workspace submission")
             XCTAssertFalse(element("discovery.currentSearchApply.profileCV", app: app).exists,
                            "Opening links on employer websites does not attach a profile CV")
-            let design = app.buttons["discovery.currentSearchApply.employer.fixture-design"]
-            let engineer = app.buttons["discovery.currentSearchApply.employer.fixture-engineer"]
-            reveal(design, in: app); XCTAssertTrue(design.exists && design.isHittable)
-            reveal(engineer, in: app); XCTAssertTrue(engineer.exists && engineer.isHittable)
+            revealEmployerPosting("discovery.currentSearchApply.employer.fixture-design", in: app)
+            revealEmployerPosting("discovery.currentSearchApply.employer.fixture-engineer", in: app)
             XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
                            "An inactive provider cannot present a submit or prepare action")
             app.terminate()
@@ -1899,7 +1945,7 @@ final class CareerFinderUITests: XCTestCase {
                       "Both batches must account for all 25 approved test attempts")
         XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
                        "A completed frozen set cannot be submitted again")
-        XCTAssertFalse(app.buttons["discovery.currentSearchApply.employer.fixture-bulk-25"].exists,
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.employer.fixture-bulk-25").count, 0,
                        "Completed test attempts must not reappear as manual work")
     }
 
