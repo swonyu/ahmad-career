@@ -6,12 +6,15 @@ private final class TestTokens: ApplicationTokenStore {
     var values: [String: String] = [:]
     var failLoad = false
     var failRemoveAccount: String?
+    var onSave: ((String) throws -> Void)?
+    var onRemove: ((String) throws -> Void)?
     func load(account: String) throws -> String? {
         if failLoad { throw MobileApplicationError(message: "Keychain temporarily locked") }
         return values[account]
     }
-    func save(_ token: String, account: String) throws { values[account] = token }
+    func save(_ token: String, account: String) throws { values[account] = token; try onSave?(account) }
     func remove(account: String) throws {
+        try onRemove?(account)
         if failRemoveAccount == account {
             throw MobileApplicationError(message: "The saved connection token could not be removed from this phone.")
         }
@@ -62,8 +65,8 @@ private final class LifecycleSuite {
     var scenarios = 0
     var folders: [URL] = []
     let pdf = SyntheticPDF.onePage
-    func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
-        guard condition() else { throw MobileApplicationError(message: "FAILED: " + message) }
+    func check(_ condition: @autoclosure () throws -> Bool, _ message: String) throws {
+        guard try condition() else { throw MobileApplicationError(message: "FAILED: " + message) }
         checks += 1
     }
     func waitUntil(_ condition: () -> Bool) async throws {
@@ -887,7 +890,183 @@ private final class LifecycleSuite {
         }
     }
 
+    private func blockedDraftFile(_ folder: URL) throws -> URL {
+        let file = folder.appendingPathComponent("phone-draft.json")
+        let backup = folder.appendingPathComponent("blocked-draft.json")
+        try FileManager.default.moveItem(at: file, to: backup)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        return backup
+    }
+    private func restoreBlockedDraftFile(_ folder: URL, backup: URL) throws {
+        let file = folder.appendingPathComponent("phone-draft.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: backup, to: file)
+    }
+    private func storedDraft(_ folder: URL) throws -> PhoneApplicationState {
+        try JSONDecoder().decode(PhoneApplicationState.self,
+            from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+    }
+    func tokenCleanupTransactions() async throws {
+        let second = PhoneRecordScope(origin: "https://second.example", workspaceID: "workspace-b")
+        func legacyWithParkedWorkspace() throws -> PhoneApplicationState {
+            var state = try initial()
+            state.credentialAccount = nil
+            var profile = PhoneApplicationProfile(); profile.firstName = "Other synthetic person"
+            state.workspaceDrafts = [PhoneWorkspaceDraft(scope: second, profile: profile, profileNeedsSync: false,
+                profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil,
+                jobs: [], opportunityDraft: PhoneOpportunityDraft())]
+            return state
+        }
+        func pairingService() -> TestService {
+            let service = TestService("https://second.example")
+            service.handle = { call in
+                if call.route == "session" {
+                    return ["sessionToken": .string("new-synthetic-token"), "workspaceId": .string("workspace-b"),
+                        "profile": .object(self.server(1, name: "Other synthetic person"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(1, name: "Other synthetic person", workspace: "workspace-b")
+            }
+            return service
+        }
+        // A legacy token uses the old origin as its account; switching origin must not lose that key.
+        do {
+            let state = try legacyWithParkedWorkspace(), service = TestService()
+            let tokens = TestTokens(); tokens.failRemoveAccount = state.tokenAccount
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            try check(store.openPhoneWorkspace(second, context: store.workspaceActionContext),
+                      "A workspace switch completes even when its old legacy token cannot be deleted")
+            let saved = try storedDraft(folder)
+            try check(!store.connected && store.needsDisconnectCleanup && saved.recordScope == second
+                      && saved.credentialAccount == "https://first.example" && !saved.connectionEnabled
+                      && tokens.values["https://first.example"] == "synthetic-token",
+                      "The changed origin retains the old legacy token locator and leaves private workspace data separated")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && reopened.profile.firstName == "Other synthetic person"
+                      && reopened.message == "Disconnected for this session. Open connection setup to finish local token cleanup.",
+                      "A relaunch stays in the selected workspace and offers token cleanup")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil,
+                      "Retry removes the old-origin token without reconnecting either workspace")
+            scenarios += 1
+        }
+        // Deletion may succeed while the second file write fails. The first write still records the result.
+        do {
+            var state = try legacyWithParkedWorkspace(); state.credentialAccount = "fixture-account"
+            let service = TestService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            var backup: URL?
+            tokens.onRemove = { account in
+                if account == "fixture-account" && backup == nil { backup = try self.blockedDraftFile(folder) }
+            }
+            try check(store.openPhoneWorkspace(second, context: store.workspaceActionContext) && store.needsDisconnectCleanup,
+                      "A switched workspace stays selected when its locator-clear write fails")
+            try check(tokens.values.isEmpty && store.message?.hasPrefix("Disconnected for this session.") == true,
+                      "A completed token deletion with failed second write is shown as unfinished cleanup")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && (try storedDraft(folder)).recordScope == second,
+                      "Relaunch reads the selected scope and the stale, retryable locator")
+            tokens.onRemove = nil; await reopened.disconnect()
+            try check(!reopened.needsDisconnectCleanup && (try storedDraft(folder)).credentialAccount == nil,
+                      "Retry clears a locator after the token was already removed")
+            scenarios += 1
+        }
+        do {
+            let service = TestService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(initial(), service: service, tokens: tokens)
+            var backup: URL?
+            tokens.onRemove = { account in
+                if account == "fixture-account" && backup == nil { backup = try self.blockedDraftFile(folder) }
+            }
+            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
+                      && store.profile.firstName.isEmpty && !store.connected && store.needsDisconnectCleanup,
+                      "Phone clear reports success and drops visible private data despite a failed locator-clear write")
+            try check(store.message == "Phone data cleared and reconnect disabled. The saved token was removed, but the phone file could not finish cleanup. Retry disconnect in connection setup."
+                      && NativeApplicationsStore.endedConnectionNotice(connected: false, message: store.message) == store.message,
+                      "A clear with completed token deletion gives the accurate retry action in the connection sheet")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName.isEmpty && reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch keeps the cleared data state and permits cleanup after the second write failed")
+            tokens.onRemove = nil; await reopened.disconnect()
+            try check(!reopened.needsDisconnectCleanup && tokens.values.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == nil,
+                      "A second disconnect finishes the local clear without restoring private data")
+            scenarios += 1
+        }
+        // A failed old-token deletion can restore the old connection before any new token is saved.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && store.connected && !store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && (try storedDraft(folder)).connectionEnabled,
+                      "Failed old-token deletion rolls back to the original connected file without saving the candidate token")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(reopened.connected && reopened.serviceAddress == "https://first.example",
+                      "Relaunch restores only the old connection after a successful pairing rollback")
+            scenarios += 1
+        }
+        // If the rollback file write also fails, the staged old locator survives for retry.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            var backup: URL?
+            tokens.onRemove = { account in
+                if account == "fixture-account" && backup == nil { backup = try self.blockedDraftFile(folder) }
+            }
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && !store.connected && store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"],
+                      "A failed rollback detaches the old client and keeps the old token named")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch from the interrupted rollback stays disconnected with the old token locator")
+            tokens.onRemove = nil; tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup,
+                      "Retry clears the old token after the rollback write failure")
+            scenarios += 1
+        }
+        // A new token saved just before the final file write is still named by the staged file.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            var backup: URL?, newAccount: String?
+            tokens.onSave = { account in
+                newAccount = account; tokens.failRemoveAccount = account
+                backup = try self.blockedDraftFile(folder)
+            }
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && !store.connected && store.needsDisconnectCleanup && newAccount != nil
+                      && tokens.values == [newAccount!: "new-synthetic-token"],
+                      "Failed final write and failed cleanup retain only the newly saved token with its locator")
+            try restoreBlockedDraftFile(folder, backup: backup!)
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == newAccount
+                      && reopened.serviceAddress == "https://first.example",
+                      "Relaunch from a saved but uncommitted new token stays on the original disconnected workspace")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil,
+                      "Retry removes the interrupted candidate token without activating it")
+            scenarios += 1
+        }
+    }
+
     func run() async throws {
+        try await tokenCleanupTransactions()
         try await blankPairingCodeRejection()
         try await expiredConnectionKeepsDrafts()
         try await linkedInSuggestionLifecycle()

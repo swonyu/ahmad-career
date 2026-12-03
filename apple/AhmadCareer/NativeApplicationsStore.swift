@@ -826,6 +826,9 @@ final class NativeApplicationsStore: ObservableObject {
         }
         reloadHistoricalEvidence()
         restoreConnection()
+        if storageReadable && !state.connectionEnabled && state.credentialAccount != nil && message == nil {
+            message = "Disconnected for this session. Open connection setup to finish local token cleanup."
+        }
     }
     private func restoreConnection() {
         guard storageReadable, client == nil, state.connectionEnabled,
@@ -981,7 +984,9 @@ final class NativeApplicationsStore: ObservableObject {
         defer { finishOperation(operation) }
         let generation = sessionGeneration
         var candidate: (any MobileApplicationServing)?
-        var savedAccount: String?
+        // The phone file names the token to clean up before a new token enters Keychain.
+        // An interrupted pairing can therefore use the existing disconnect retry path.
+        var staged = false
         do {
             let created = try clientFactory(origin, nil); candidate = created
             let response = try await created.response("session", method: "POST",
@@ -1006,23 +1011,45 @@ final class NativeApplicationsStore: ObservableObject {
             guard generation == sessionGeneration else { created.invalidate(); return false }
             let server = try ApplicationServerProfile(profileObject)
             let account = "workspace/" + workspace + "/" + UUID().uuidString
-            try credentials.save(token, account: account); savedAccount = account
             let previousScope = state.recordScope
             var next = state
             next.connect(address: origin.absoluteString, workspace: workspace, account: account, server: server)
             if let initialWorkspace { try retainRecovery(initialWorkspace, into: &next, origin: origin.absoluteString) }
             let oldClient = client; let oldAccount = state.tokenAccount
+            let previous = state
+            var pendingOld = previous
+            pendingOld.connectionEnabled = false
+            pendingOld.credentialAccount = oldAccount.isEmpty ? nil : oldAccount
+            pendingOld.savedApplicationHistory = nil
+            pendingOld.historicalWorkspaceProjectionSHA256 = nil
+            try persist(pendingOld)
+            staged = true
+            do { try credentials.remove(account: oldAccount) }
+            catch {
+                // Restore the old connection only when its token can still be read.
+                // Otherwise the disabled file keeps the old key for an idempotent retry.
+                if (try? credentials.load(account: oldAccount)) != nil,
+                   (try? persist(previous)) != nil { staged = false }
+                throw error
+            }
+            var pendingNew = state
+            pendingNew.credentialAccount = account
+            try persist(pendingNew)
+            try credentials.save(token, account: account)
             try persist(next)
+            staged = false
             client = created; connected = true; rotateConnection(); clearRemoteViews(); reloadHistoricalEvidence()
             if next.recordScope != previousScope { parkRetiredDraftConnection(scope: previousScope) }
-            if oldAccount != account { try? credentials.remove(account: oldAccount) }
             if let oldClient { retireRemotely(oldClient, reportWhenDisconnected: false) }
             message = profileNeedsSync ? "Connected. Your phone draft is kept; review and save it before applying."
                 : "Your application workspace is connected."
             await refresh()
             return true
         } catch {
-            if let savedAccount { try? credentials.remove(account: savedAccount) }
+            if staged {
+                let retired = detachLocally()
+                if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
+            }
             if let recovery = error as? ApplicationRecoveryRequiredError, let candidate, generation == sessionGeneration {
                 pendingRecoveryClient?.invalidate(); pendingRecoveryClient = candidate
                 acceptRecoveryFailure(recovery, origin: origin.absoluteString)
@@ -1032,7 +1059,9 @@ final class NativeApplicationsStore: ObservableObject {
             if let candidate, candidate.token != nil { retireRemotely(candidate, reportWhenDisconnected: false) }
             else { candidate?.invalidate() }
             // Cancellation leaves the existing notice, including the one reconnect action after expiry.
-            if generation == sessionGeneration, !(error is CancellationError) { message = error.localizedDescription }
+            if !staged && generation == sessionGeneration && !(error is CancellationError) {
+                message = error.localizedDescription
+            }
             return false
         }
     }
@@ -1728,6 +1757,7 @@ final class NativeApplicationsStore: ObservableObject {
         if message == expired || message.hasPrefix(expired + " ")
             || message.hasPrefix("Disconnected on this phone")
             || message.hasPrefix("Disconnected for this session")
+            || message.hasPrefix("Phone data cleared and reconnect disabled.")
             || message.hasPrefix("Opened the saved phone workspace.") {
             return message
         }
@@ -1880,11 +1910,19 @@ final class NativeApplicationsStore: ObservableObject {
             next.workspaceDrafts.removeAll { $0.scope == scope || $0.scope == previous.scope }
             next.workspaceDrafts.append(previous); next.loadDraft(restored)
             next.serviceAddress = scope.origin; next.workspaceID = scope.workspaceID
-            next.connectionEnabled = false; next.credentialAccount = nil
+            next.connectionEnabled = false; next.credentialAccount = account.isEmpty ? nil : account
             try persist(next)
             client = nil; connected = false; rotateConnection(); clearRemoteViews()
             parkRetiredDraftConnection(scope: leaving)
-            try? credentials.remove(account: account)
+            do {
+                try credentials.remove(account: account)
+                next.credentialAccount = nil
+                try persist(next)
+            } catch {
+                if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
+                message = "Disconnected for this session. " + error.localizedDescription
+                return true
+            }
             if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
             message = "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces."
             return true
@@ -2058,8 +2096,9 @@ final class NativeApplicationsStore: ObservableObject {
             next.recordDraftAlternatives.removeAll { $0.scope == context.scope }
             next.recoveredOpportunityDrafts.removeAll { $0.scope == context.scope }
             next.workspaceDrafts.removeAll { $0.scope == context.scope }
-            next.connectionEnabled = false; next.savedApplicationHistory = nil
             let account = state.tokenAccount, retired = client
+            next.connectionEnabled = false; next.credentialAccount = account.isEmpty ? nil : account
+            next.savedApplicationHistory = nil
             try persist(next)
             client = nil; connected = false; rotateConnection(); clearRemoteViews()
             let cleared = context.scope
@@ -2070,7 +2109,18 @@ final class NativeApplicationsStore: ObservableObject {
             }
             retainedDraftConnection = sessionGeneration
             do { try credentials.remove(account: account) }
-            catch { message = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: " + error.localizedDescription; retired?.invalidate(); return true }
+            catch {
+                message = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: " + error.localizedDescription
+                retired?.invalidate()
+                return true
+            }
+            next.credentialAccount = nil
+            do { try persist(next) }
+            catch {
+                if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
+                message = "Phone data cleared and reconnect disabled. The saved token was removed, but the phone file could not finish cleanup. Retry disconnect in connection setup."
+                return true
+            }
             if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
             message = "This workspace's private phone data was cleared and its phone connection disabled. Other workspaces, exported files and employer/cloud records are unchanged. Stop holds were retained."
             return true

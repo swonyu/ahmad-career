@@ -491,6 +491,7 @@
     <string name="c_694553751644" formatted="false">"Disconnect this phone?"</string>
     <string name="c_04dfac3671b4" formatted="false">"Disconnected"</string>
     <string name="c_a122dba2e7d4" formatted="false">"Disconnected for this session. "</string>
+    <string name="c_b2034caeacd7" formatted="false">"Disconnected for this session. Open connection setup to finish local token cleanup."</string>
     <string name="c_fb6e9ac44414" formatted="false">"Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved."</string>
     <string name="c_268ac4986322" formatted="false">"Disconnected for this session. The saved connection token could not be removed from this phone."</string>
     <string name="c_ad2dbcac98fa" formatted="false">"Disconnected for this session. {0}"</string>
@@ -1001,6 +1002,7 @@
     <string name="c_79005c2c8874" formatted="false">"Phone data cleared and reconnect disabled. Secure token removal needs another attempt: "</string>
     <string name="c_652332b0dd98" formatted="false">"Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone."</string>
     <string name="c_afd532f4eff5" formatted="false">"Phone data cleared and reconnect disabled. Secure token removal needs another attempt: {0}"</string>
+    <string name="c_9d44df3f039d" formatted="false">"Phone data cleared and reconnect disabled. The saved token was removed, but the phone file could not finish cleanup. Retry disconnect in connection setup."</string>
     <string name="c_a38592bc05ca" formatted="false">"Phone data imported. Review the profile before saving online. Saved links and record history were merged; no application was approved or sent."</string>
     <string name="c_a19bf9db4056" formatted="false">"Phone data, backup and recovery"</string>
     <string name="c_5904fe024859" formatted="false">"Phone disconnected. Your separate offline draft is available."</string>
