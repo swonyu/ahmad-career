@@ -2018,6 +2018,7 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Use copied details" to R.string.c_e94248aecc2f,
     "Use date" to R.string.c_020529f036bf,
     "Use recommended boards" to R.string.c_332623790ade,
+    "Use saved city: {0}" to R.string.c_3d62439b2bab,
     "Use selected boards" to R.string.c_f5c515497c7b,
     "Use selected countries" to R.string.c_0c80e4ba52e7,
     "Use selected details in my draft" to R.string.c_c44d7d53882a,
@@ -2160,10 +2161,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Your profile or workspace changed while saving jobs. Refresh before preparing another batch." to R.string.c_eabb02e5815d,
     "Your profile, CV, connection or search changed. Start this review again." to R.string.c_df79d030220d,
     "Your profile, application records and appearance preference remain separate. Connecting never submits an application." to R.string.c_c77b0f966aa1,
-    "Your progress" to R.string.c_433a720b7e1d,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "Your progress" to R.string.c_433a720b7e1d,
     "Your record stays on this phone. Saving it does not send an application or a message." to R.string.c_f2719592360e,
     "Your record versions" to R.string.c_bd85bc5af88c,
     "Your record · on this phone" to R.string.c_e188d56799ae,
@@ -2172,6 +2173,7 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "Your request to remove the PDF is kept." to R.string.c_9ea5d9826e96,
     "Your résumé" to R.string.c_a82531eee3b8,
     "Your saved application draft could not be read. It has been preserved and will not be overwritten." to R.string.c_86bb11a14a61,
+    "Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." to R.string.c_e7a4f0a83a5b,
     "Your saved roles are still here. Clear the search to see them again." to R.string.c_7e7fe020655d,
     "Your search changed. Search again to use the current fields; previous results are kept." to R.string.c_291d6b97d167,
     "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." to R.string.c_535e7dc1d850,

@@ -1958,6 +1958,7 @@
     <string name="c_e94248aecc2f" formatted="false">"Use copied details"</string>
     <string name="c_020529f036bf" formatted="false">"Use date"</string>
     <string name="c_332623790ade" formatted="false">"Use recommended boards"</string>
+    <string name="c_3d62439b2bab" formatted="false">"Use saved city: {0}"</string>
     <string name="c_f5c515497c7b" formatted="false">"Use selected boards"</string>
     <string name="c_0c80e4ba52e7" formatted="false">"Use selected countries"</string>
     <string name="c_c44d7d53882a" formatted="false">"Use selected details in my draft"</string>
@@ -2109,6 +2110,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"Your request to remove the PDF is kept."</string>
     <string name="c_a82531eee3b8" formatted="false">"Your résumé"</string>
     <string name="c_86bb11a14a61" formatted="false">"Your saved application draft could not be read. It has been preserved and will not be overwritten."</string>
+    <string name="c_e7a4f0a83a5b" formatted="false">"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs."</string>
     <string name="c_7e7fe020655d" formatted="false">"Your saved roles are still here. Clear the search to see them again."</string>
     <string name="c_291d6b97d167" formatted="false">"Your search changed. Search again to use the current fields; previous results are kept."</string>
     <string name="c_535e7dc1d850" formatted="false">"Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer."</string>

@@ -1956,6 +1956,7 @@
 "Use copied details" = "استخدام التفاصيل المنسوخة";
 "Use date" = "استخدام التاريخ";
 "Use recommended boards" = "استخدام الصفحات المقترحة";
+"Use saved city: {0}" = "استخدم المدينة المحفوظة: {0}";
 "Use selected boards" = "استخدام الصفحات المختارة";
 "Use selected countries" = "استخدام البلدان المختارة";
 "Use selected details in my draft" = "إضافة التفاصيل المحددة إلى مسودتي";
@@ -2107,6 +2108,7 @@
 "Your request to remove the PDF is kept." = "تم الاحتفاظ بطلبك لإزالة ملف PDF.";
 "Your résumé" = "سيرتك الذاتية";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل.";
+"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." = "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر معايير البحث هنا، ثم اضغط «البحث عن وظائف».";
 "Your saved roles are still here. Clear the search to see them again." = "وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة.";
 "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." = "المرحلة والتواريخ والملاحظات خاصة بك. تساعد علامة «تم التقديم» في تجنب الطلبات المكررة؛ ولا تنشئ إيصال إرسال من مزوّد الخدمة ولا تتواصل مع جهة العمل.";

@@ -1173,6 +1173,14 @@
     "arguments": 1
   },
   {
+    "key": "Use saved city: {0}",
+    "parts": [
+      "Use saved city: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} private records",
     "parts": [
       "",

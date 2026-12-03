@@ -1956,6 +1956,7 @@
 "Use copied details" = "Use copied details";
 "Use date" = "Use date";
 "Use recommended boards" = "Use recommended boards";
+"Use saved city: {0}" = "Use saved city: {0}";
 "Use selected boards" = "Use selected boards";
 "Use selected countries" = "Use selected countries";
 "Use selected details in my draft" = "Use selected details in my draft";
@@ -2107,6 +2108,7 @@
 "Your request to remove the PDF is kept." = "Your request to remove the PDF is kept.";
 "Your résumé" = "Your résumé";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "Your saved application draft could not be read. It has been preserved and will not be overwritten.";
+"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." = "Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs.";
 "Your saved roles are still here. Clear the search to see them again." = "Your saved roles are still here. Clear the search to see them again.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "Your search changed. Search again to use the current fields; previous results are kept.";
 "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." = "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer.";
