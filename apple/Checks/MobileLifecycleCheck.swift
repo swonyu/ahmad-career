@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import UserNotifications
 
 @MainActor
 private final class TestTokens: ApplicationTokenStore {
@@ -64,6 +65,7 @@ private final class LifecycleSuite {
     var checks = 0
     var scenarios = 0
     var folders: [URL] = []
+    var notificationFixture: URL?
     let pdf = SyntheticPDF.onePage
     func check(_ condition: @autoclosure () throws -> Bool, _ message: String) throws {
         guard try condition() else { throw MobileApplicationError(message: "FAILED: " + message) }
@@ -2840,7 +2842,13 @@ private final class LifecycleSuite {
             }
             let root = String(source[rootStart.lowerBound..<savedStart.lowerBound])
             let saved = String(source[savedStart.lowerBound...])
-            try check(root.contains(".onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }")
+            guard let activeStart = root.range(of: ".onChange(of: scenePhase) {"),
+                  let significantStart = root.range(of: ".onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))")
+            else { throw MobileApplicationError(message: "Saved follow-up day hooks moved") }
+            let activeHandler = String(root[activeStart.lowerBound..<significantStart.lowerBound])
+            try check(activeHandler.contains("if $0 == .active")
+                && activeHandler.contains("followUpToday = PhoneRecordDay.string(Date())")
+                && activeHandler.contains("reminders.update(followUpSchedule)")
                 && root.contains("UIApplication.significantTimeChangeNotification)) { _ in\n            followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)"),
                 "The existing active-scene and significant-time handlers refresh the Saved follow-up day")
             try check(saved.contains("PhoneRecordDay.followUpCaption(day, today: followUpToday)")
@@ -4376,7 +4384,85 @@ private final class LifecycleSuite {
             try check(service.calls.filter { $0.route == "advance" }.count == 1, "A deleted account cannot continue from cached authority")
             scenarios += 1
         }
+        // Gesture classification keeps the exact request id; the current watch policy chooses its destination.
+        do {
+            let activeWatchID = UUID(uuidString: "00000000-0000-4000-8000-0000000000AA")!
+            let watched = "career.search." + activeWatchID.uuidString + ".1733184000000"
+            let card = CareerNotificationDiagnostics.response(actionIdentifier: CareerNotificationActions.defaultTap, requestIdentifier: watched)
+            let opened = CareerNotificationDiagnostics.response(actionIdentifier: CareerNotificationActions.open, requestIdentifier: watched)
+            let shown = CareerNotificationDiagnostics.foreground(identifier: watched)
+            try check(card.signal == .cardTap && opened.signal == .openAction && shown.signal == .foreground
+                && card.identifier == watched && opened.identifier == watched && shown.identifier == watched,
+                "Card tap, Open action and foreground stay distinct while keeping the exact request id")
+            try check(card.routeIdentifier == watched && opened.routeIdentifier == watched
+                && shown.routeIdentifier == nil
+                && CareerNotificationRoute.destination(for: watched, activeWatchID: activeWatchID) == .watchedSearch,
+                "Card tap and Open pass the exact id to the active-watch router; foreground delivery does not navigate")
+            guard let fixtureURL = notificationFixture else {
+                throw MobileApplicationError(message: "Notification diagnostic fixture path was not set")
+            }
+            let fixture = try JSONDecoder().decode(NotificationTapFixture.self, from: Data(contentsOf: fixtureURL))
+            let names = Set(fixture.events.map(\.name))
+            try check(fixture.events.count == names.count && names == Set([
+                "saved search card tap", "saved search open action", "saved search foreground",
+                "follow-up card tap", "follow-up open action", "dismiss", "unknown action", "empty id", "unrelated card tap"
+            ]), "The notification diagnostic fixture names each gesture once")
+            for event in fixture.events {
+                let decision: CareerNotificationDiagnostic
+                switch event.event {
+                case "response":
+                    guard let action = event.action else { throw MobileApplicationError(message: "A response fixture needs an action identifier") }
+                    decision = CareerNotificationDiagnostics.response(actionIdentifier: action, requestIdentifier: event.id)
+                case "foreground":
+                    try check(event.action == nil, "Foreground delivery has no action identifier")
+                    decision = CareerNotificationDiagnostics.foreground(identifier: event.id)
+                default:
+                    throw MobileApplicationError(message: "Unknown notification diagnostic event")
+                }
+                let destination = decision.routeIdentifier.map {
+                    CareerNotificationRoute.destination(for: $0, activeWatchID: activeWatchID)
+                } ?? .none
+                try check(decision.signal.rawValue == event.signal && decision.identifier == event.id
+                    && decision.routeIdentifier == event.routeIdentifier && String(describing: destination) == event.destination,
+                    "Notification diagnostic fixture case: " + event.name)
+            }
+            let english = CareerNotificationPresentation.category(openTitle: "Open")
+            let arabic = CareerNotificationPresentation.category(openTitle: "فتح")
+            try check(english.identifier == CareerNotificationActions.category
+                && english.actions.count == 1 && english.actions[0].identifier == CareerNotificationActions.open
+                && english.actions[0].title == "Open" && english.actions[0].options.contains(.foreground)
+                && arabic.actions.count == 1 && arabic.actions[0].title == "فتح",
+                "The system notification category exposes one foreground Open action in both languages")
+            let searchContent = CareerNotificationPresentation.content(title: "New matching jobs", body: "Synthetic role")
+            let searchRequest = UNNotificationRequest(identifier: watched, content: searchContent, trigger: nil)
+            let followUpID = "career.followup.2026-12-25"
+            let followUpContent = CareerNotificationPresentation.content(title: "Job follow-up", body: "Synthetic follow-up")
+            let calendar = UNCalendarNotificationTrigger(dateMatching:
+                DateComponents(year: 2026, month: 12, day: 25, hour: 9), repeats: false)
+            let followUpRequest = UNNotificationRequest(identifier: followUpID, content: followUpContent, trigger: calendar)
+            try check(searchRequest.identifier == watched
+                && searchRequest.content.categoryIdentifier == english.identifier
+                && searchRequest.trigger == nil
+                && followUpRequest.identifier == followUpID
+                && followUpRequest.content.categoryIdentifier == english.identifier
+                && followUpRequest.trigger is UNCalendarNotificationTrigger,
+                "System-composed immediate search and calendar follow-up requests retain their exact ids and Open category")
+            scenarios += 1
+        }
     }
+}
+
+private struct NotificationTapFixture: Decodable {
+    struct Event: Decodable {
+        var name: String
+        var event: String
+        var action: String?
+        var id: String
+        var signal: String
+        var routeIdentifier: String?
+        var destination: String
+    }
+    var events: [Event]
 }
 
 @main
@@ -4387,7 +4473,11 @@ struct MobileLifecycleCheck {
             guard CommandLine.arguments.count == 2 else {
                 throw MobileApplicationError(message: "Pass the shared phone-workspace-v1.json fixture path to the lifecycle check.")
             }
-            try suite.sharedPortableFixture(URL(fileURLWithPath: CommandLine.arguments[1]))
+            let workspace = URL(fileURLWithPath: CommandLine.arguments[1])
+            try suite.sharedPortableFixture(workspace)
+            var root = workspace
+            for _ in 0..<6 { root.deleteLastPathComponent() }
+            suite.notificationFixture = root.appendingPathComponent("apple/Checks/Fixtures/notification-tap-diagnostic.json")
             try await suite.run()
             print("PASS \(suite.checks) application lifecycle assertions across \(suite.scenarios) scenarios")
         } catch {

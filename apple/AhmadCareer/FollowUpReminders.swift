@@ -1,30 +1,133 @@
 import Foundation
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 #if os(iOS)
 import SwiftUI
 import UIKit
-import UserNotifications
+#endif
 
+/// Host-testable classification of a local notification. The request identifier
+/// is kept whole. Notification title and body are never stored.
+enum CareerNotificationActions {
+    static let defaultTap = "com.apple.UNNotificationDefaultActionIdentifier"
+    static let dismiss = "com.apple.UNNotificationDismissActionIdentifier"
+    /// Explicit Open control. A body tap keeps the system default identifier.
+    static let open = "career.notification.open"
+    static let category = "career.notification"
+}
+
+enum CareerNotificationSignal: String, Equatable {
+    case cardTap, openAction, foreground, dismissed, ignored
+}
+
+struct CareerNotificationDiagnostic: Equatable {
+    var signal: CareerNotificationSignal
+    var identifier: String
+    /// Set only when the user chose to open. Foreground delivery does not navigate.
+    var routeIdentifier: String?
+}
+
+enum CareerNotificationDiagnostics {
+    static func foreground(identifier: String) -> CareerNotificationDiagnostic {
+        CareerNotificationDiagnostic(signal: .foreground, identifier: identifier, routeIdentifier: nil)
+    }
+
+    static func response(actionIdentifier: String, requestIdentifier: String) -> CareerNotificationDiagnostic {
+        let signal: CareerNotificationSignal
+        switch actionIdentifier {
+        case CareerNotificationActions.defaultTap: signal = .cardTap
+        case CareerNotificationActions.open: signal = .openAction
+        case CareerNotificationActions.dismiss: signal = .dismissed
+        default: signal = .ignored
+        }
+        let routes = (signal == .cardTap || signal == .openAction) && !requestIdentifier.isEmpty
+        return CareerNotificationDiagnostic(signal: signal, identifier: requestIdentifier,
+            routeIdentifier: routes ? requestIdentifier : nil)
+    }
+}
+
+#if canImport(UserNotifications)
+/// Build the same system category and content on iOS and in the Mac host check.
+enum CareerNotificationPresentation {
+    static func category(openTitle: String) -> UNNotificationCategory {
+        let open = UNNotificationAction(identifier: CareerNotificationActions.open,
+            title: openTitle, options: [.foreground])
+        return UNNotificationCategory(identifier: CareerNotificationActions.category,
+            actions: [open], intentIdentifiers: [], options: [])
+    }
+
+    static func content(title: String, body: String) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.categoryIdentifier = CareerNotificationActions.category
+        return content
+    }
+}
+#endif
+
+#if os(iOS)
 @MainActor
 final class CareerNotificationRoutes: ObservableObject {
     static let shared = CareerNotificationRoutes()
     @Published var identifier: String?
+    private(set) var lastDiagnostic: CareerNotificationDiagnostic?
+
+    func record(_ diagnostic: CareerNotificationDiagnostic) {
+        lastDiagnostic = diagnostic
+        if let route = diagnostic.routeIdentifier { identifier = route }
+    }
+}
+
+enum CareerNotificationCategories {
+    @MainActor static func install(locale: Locale) {
+        let category = CareerNotificationPresentation.category(openTitle: NativeCopy(locale: locale)("Open"))
+        UNUserNotificationCenter.current().setNotificationCategories([category])
+    }
+
+    @MainActor static func installForCurrentLanguage() {
+        let stored = UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? NativeLanguage.system.rawValue
+        install(locale: (NativeLanguage(rawValue: stored) ?? .system).locale)
+    }
 }
 
 final class CareerNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    // A cold notification response may arrive before didFinishLaunching returns.
+    // Register before launch callbacks so a killed app can receive the response.
+    override init() {
+        super.init()
+        UNUserNotificationCenter.current().delegate = self
+    }
+
     func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         return true
     }
 
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        #if DEBUG
+        assert(CareerNotificationActions.defaultTap == UNNotificationDefaultActionIdentifier)
+        assert(CareerNotificationActions.dismiss == UNNotificationDismissActionIdentifier)
+        #endif
+        Task { @MainActor in CareerNotificationCategories.installForCurrentLanguage() }
+        return true
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        let id = response.notification.request.identifier
-        await MainActor.run { CareerNotificationRoutes.shared.identifier = id }
+        let action = response.actionIdentifier
+        let normalized = action == UNNotificationDefaultActionIdentifier ? CareerNotificationActions.defaultTap
+            : action == UNNotificationDismissActionIdentifier ? CareerNotificationActions.dismiss : action
+        let decision = CareerNotificationDiagnostics.response(actionIdentifier: normalized,
+            requestIdentifier: response.notification.request.identifier)
+        await MainActor.run { CareerNotificationRoutes.shared.record(decision) }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        let decision = CareerNotificationDiagnostics.foreground(identifier: notification.request.identifier)
+        await MainActor.run { CareerNotificationRoutes.shared.record(decision) }
+        return [.banner, .list, .sound]
     }
 }
 
@@ -147,14 +250,14 @@ final class FollowUpReminders: ObservableObject {
         let stale = FollowUpSchedule.obsoleteDelivered(delivered.map(\.request.identifier), schedule: schedule, allowed: allowed)
         if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         let copy = NativeCopy(locale: schedule.locale)
-        let content = UNMutableNotificationContent()
-        content.title = copy("Job follow-up")
-        content.body = copy("Open your saved follow-ups for today.")
-        content.sound = .default
+        CareerNotificationCategories.install(locale: schedule.locale)
+        let content = CareerNotificationPresentation.content(title: copy("Job follow-up"),
+            body: copy("Open your saved follow-ups for today."))
         var failed = false
         for (id, time) in desired {
             if let existing = ours.first(where: { $0.identifier == id }),
                existing.content.title == content.title, existing.content.body == content.body,
+               existing.content.categoryIdentifier == content.categoryIdentifier,
                let trigger = existing.trigger as? UNCalendarNotificationTrigger,
                trigger.nextTriggerDate() == UNCalendarNotificationTrigger(dateMatching: time, repeats: false).nextTriggerDate() { continue }
             do {
