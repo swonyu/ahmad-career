@@ -2187,6 +2187,129 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedToolbarTouchTargetAtLargestTextInBothLanguages() {
+        for (language, saved, cancel, keep, continued) in [
+            ("(en)", "Saved", "Cancel", "Save draft on this phone", "Continue job draft"),
+            ("(ar)", "المحفوظات", "إلغاء", "حفظ المسودة على هذا الهاتف", "متابعة مسودة الوظيفة")
+        ] {
+            let app = launch(largeText: true, languages: language)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: "https://careers.example.com/jobs/toolbar-edge", begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: "Synthetic designer", in: app)
+            app.navigationBars.buttons[cancel].tap()
+            app.buttons[keep].tap()
+            tab(saved, in: app)
+
+            let toolbar = app.buttons["saved.addOpportunity"]
+            XCTAssertTrue(toolbar.waitForExistence(timeout: 5) && toolbar.isHittable)
+            XCTAssertEqual(toolbar.label, continued)
+            let frame = toolbar.frame, navigation = app.navigationBars.firstMatch.frame
+            let pointX = frame.midX
+            // The native capsule extends beyond its AX child; probe both ends of its touch area.
+            let top = frame.midY - 21, bottom = frame.midY + 21
+            print("Saved toolbar geometry: language=\(language) toolbar=\(frame) navigation=\(navigation) top=\(top) bottom=\(bottom)")
+            let geometry = XCTAttachment(string: "language=\(language) toolbar=\(frame) navigation=\(navigation) top=\(top) bottom=\(bottom)\n\n\(app.debugDescription)")
+            geometry.name = "saved-toolbar-edges-" + language; geometry.lifetime = .keepAlways; add(geometry)
+            capture("saved-toolbar-before-edges-" + language, app: app)
+            var reached: [Bool] = []
+            for y in [top, bottom] {
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: pointX - app.frame.minX, dy: y - app.frame.minY)).tap()
+                let editorCancel = app.navigationBars.buttons[cancel]
+                let opened = editorCancel.waitForExistence(timeout: 5)
+                reached.append(opened)
+                if opened {
+                    let editor = app.textFields["opportunity.title"]
+                    reveal(editor, in: app)
+                    XCTAssertEqual(editor.value as? String, "Synthetic designer")
+                    editorCancel.tap()
+                    let saveDraft = app.buttons[keep]
+                    if saveDraft.exists { saveDraft.tap() }
+                    XCTAssertTrue(toolbar.waitForExistence(timeout: 5))
+                }
+            }
+            XCTAssertEqual(reached, [true, true],
+                           "The Saved toolbar accepts touches near both edges of a 44 pt region")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testApplyAndSavedShowDraftContinuationAtLargestTextInBothLanguages() {
+        let link = "https://careers.example.com/jobs/draft-entry-label"
+        let title = "مصمم منتجات"
+        for (language, apply, saved, start, cancel, keep, add, empty, continued, heading) in [
+            ("(en)", "Apply", "Saved", "Start", "Cancel", "Save draft on this phone",
+             "Add an opportunity", "Add a job link", "Continue job draft", "Your opportunities"),
+            ("(ar)", "التقديم", "المحفوظات", "البداية", "إلغاء", "حفظ المسودة على هذا الهاتف",
+             "إضافة فرصة", "إضافة رابط وظيفة", "متابعة مسودة الوظيفة", "فرصك")
+        ] {
+            let id = UUID().uuidString
+            var app = launch(id: id, largeText: true, languages: language)
+            tab(apply, in: app)
+            let header = app.buttons["applications.addOpportunity"]
+            revealInApplicationContent(header, app: app)
+            XCTAssertEqual(header.label, add, "An empty Apply header still names Add")
+            let first = app.buttons["applications.addFirstOpportunity"]
+            revealInApplicationContent(first, app: app)
+            XCTAssertEqual(first.label, empty)
+            XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+            tab(saved, in: app)
+            let savedEmpty = app.buttons["saved.addJobLink"]
+            reveal(savedEmpty, in: app)
+            XCTAssertEqual(savedEmpty.label, empty)
+            XCTAssertGreaterThanOrEqual(savedEmpty.frame.height, 44)
+
+            tab(start, in: app)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: link, begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: title, in: app)
+            app.navigationBars.buttons[cancel].tap()
+            let saveDraft = app.buttons[keep]
+            XCTAssertTrue(saveDraft.waitForExistence(timeout: 5))
+            saveDraft.tap()
+            app.terminate()
+
+            app = launch(id: id, largeText: true, languages: language)
+            tab(apply, in: app)
+            let continuedHeader = app.buttons["applications.addOpportunity"]
+            revealInApplicationContent(continuedHeader, app: app)
+            let sectionTitle = app.staticTexts[heading]
+            XCTAssertTrue(sectionTitle.exists, "The Apply section title remains visible")
+            XCTAssertEqual(continuedHeader.label, continued)
+            XCTAssertTrue(continuedHeader.isHittable)
+            XCTAssertGreaterThanOrEqual(continuedHeader.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(continuedHeader.frame.minY, sectionTitle.frame.maxY,
+                                        "The complete continuation label gets its own large-text row")
+            XCTAssertLessThanOrEqual(continuedHeader.frame.maxX, app.frame.maxX,
+                                     "The continuation action fits inside the iPhone width")
+            capture("apply-draft-continuation-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            continuedHeader.tap()
+            let resumedTitle = app.textFields["opportunity.title"]
+            reveal(resumedTitle, in: app)
+            XCTAssertEqual(resumedTitle.value as? String, title)
+            app.navigationBars.buttons[cancel].tap()
+
+            tab(saved, in: app)
+            let savedContinued = app.buttons["saved.addJobLink"]
+            reveal(savedContinued, in: app)
+            XCTAssertEqual(savedContinued.label, continued)
+            XCTAssertGreaterThanOrEqual(savedContinued.frame.height, 44)
+            let toolbar = app.buttons["saved.addOpportunity"]
+            XCTAssertTrue(toolbar.isHittable)
+            XCTAssertEqual(toolbar.label, continued)
+            capture("saved-draft-continuation-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            savedContinued.tap()
+            let savedTitle = app.textFields["opportunity.title"]
+            reveal(savedTitle, in: app)
+            XCTAssertEqual(savedTitle.value as? String, title)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testOpportunityDiscardRequiresExplicitChoice() {
         let typed = "Discard this synthetic draft"
         for (language, cancel, discard, placeholder) in [

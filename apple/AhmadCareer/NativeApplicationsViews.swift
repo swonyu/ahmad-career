@@ -444,16 +444,38 @@ struct NativeApplicationsScreen: View {
             ? l10n("Location not specified") : location
         return titleAndCompany + ", " + locationLabel + ": \u{2068}" + spokenLocation + "\u{2069}"
     }
+    private var addOpportunityHeaderButton: some View {
+        Button { addSheet = true } label: {
+            Label(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add"), systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 8)
+                .contentShape(Rectangle())
+        }
+        .disabled(model.busy)
+        .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add an opportunity"))
+        .accessibilityIdentifier("applications.addOpportunity")
+    }
+    @ViewBuilder private var opportunitiesHeader: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(l10n("Your opportunities")).font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                addOpportunityHeaderButton.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            HStack(spacing: 8) {
+                Text(l10n("Your opportunities")).font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                addOpportunityHeaderButton
+            }
+        }
+    }
     private var opportunities: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(l10n("Your opportunities")).font(.title3.weight(.semibold))
-                Spacer()
-                Button { addSheet = true } label: { Label(l10n("Add"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.vertical, 10) }
-                    .disabled(model.busy)
-                    .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add an opportunity"))
-                    .accessibilityIdentifier("applications.addOpportunity")
-            }
+            opportunitiesHeader
             if model.jobs.isEmpty {
                 empty(icon: "square.stack.3d.up", title: "No saved jobs yet",
                       detail: "Save a job link from any industry or country to review it later.")
