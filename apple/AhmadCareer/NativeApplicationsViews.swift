@@ -813,6 +813,7 @@ struct NativeApplicationProfileEditor: View {
                     NativeLabeledInput(l10n("Target country codes (optional)"), fieldID: "application.targetCountries") {
                         TextField(l10n("Target country codes (optional)"), text: $draft.targetCountries)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "countries").accessibilityIdentifier("application.targetCountries")
                     }
                     Toggle(l10n("Remote"), isOn: $draft.remote); Toggle(l10n("Hybrid"), isOn: $draft.hybrid); Toggle(l10n("On site"), isOn: $draft.onsite)
@@ -1162,9 +1163,12 @@ struct NativeApplicationProfileEditor: View {
         }.padding(.vertical, 8)
     }
     private func profileField(_ title: String, _ value: String) -> some View {
+        let leftToRight = ["Email", "Phone", "Portfolio", "LinkedIn profile", "Target countries", "CV fingerprint"].contains(title)
         VStack(alignment: .leading, spacing: 3) {
             Text(l10n(title)).font(.caption).foregroundStyle(.secondary)
-            Text(value.isEmpty ? l10n("Not provided") : value).font(.subheadline).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(value.isEmpty ? l10n("Not provided") : value).font(.subheadline).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.layoutDirection, leftToRight ? .leftToRight : layoutDirection)
         }.accessibilityElement(children: .combine)
     }
     private func displayedExperience(_ stored: String) -> String {

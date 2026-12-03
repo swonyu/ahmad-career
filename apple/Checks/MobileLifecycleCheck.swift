@@ -634,6 +634,62 @@ private final class LifecycleSuite {
                       "A cleared workspace does not accept the editor that was open before the clear")
             scenarios += 1
         }
+        // Cancelled pairing keeps the expiry notice. A later valid code for the same custom workspace restores the session and the private draft.
+        do {
+            let service = TestService()
+            var phase = "expire"
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" {
+                    if phase == "cancel" { throw CancellationError() }
+                    return ["sessionToken": .string("renewed-synthetic-token"), "workspaceId": .string("workspace-a"),
+                            "profile": .object(self.server(3, name: "Server person"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                if phase == "expire" { throw MobileApplicationError(message: expiry, statusCode: 401) }
+                return self.workspace(3, name: "Server person")
+            }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing re-pair context") }
+            var profile = store.profile; profile.firstName = "Private before expiry"
+            var note = PhoneRecordDraft(); note.note = "ملاحظة تبقى بعد إعادة الربط"
+            try check(store.keepProfileDraft(profile, context: store.editContext) && store.keepRecordDraft(note, context: context),
+                      "The private profile and Arabic note are checkpointed before expiry")
+            await store.refresh()
+            try check(!store.connected && tokens.values.isEmpty
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && store.profile.firstName == "Private before expiry" && store.profileNeedsSync
+                      && store.restoredRecordDraft(for: context)?.note == note.note,
+                      "Expired fake auth disconnects the custom workspace and keeps the private draft")
+            phase = "cancel"
+            let cancelled = await store.connect(address: "https://first.example", code: "CANCELLED")
+            try check(!cancelled && !store.connected && tokens.values.isEmpty
+                      && store.message == expiry
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && store.profile.firstName == "Private before expiry"
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("CANCELLED") }
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "Cancelling fake pairing does not connect, upload, or replace the reconnect notice")
+            phase = "valid"
+            let paired = await store.connect(address: "https://first.example", code: " VALID ")
+            try check(paired && store.connected && !tokens.values.isEmpty
+                      && store.serviceAddress == "https://first.example" && !store.offersHostedLinkedInSignIn
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == nil
+                      && store.profile.firstName == "Private before expiry" && store.profileNeedsSync
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("VALID") }
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A valid code reconnects the same custom workspace and keeps the private draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing relaunched re-pair context") }
+            let resumed = await reopened.refresh()
+            try check(resumed && reopened.connected && reopened.serviceAddress == "https://first.example"
+                      && !reopened.offersHostedLinkedInSignIn
+                      && reopened.profile.firstName == "Private before expiry"
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note,
+                      "Relaunch after a valid re-pair restores the custom connection and the private draft")
+            scenarios += 1
+        }
     }
 
     func run() async throws {

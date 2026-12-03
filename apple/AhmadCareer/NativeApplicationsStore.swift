@@ -932,7 +932,8 @@ final class NativeApplicationsStore: ObservableObject {
             }
             if let candidate, candidate.token != nil { retireRemotely(candidate, reportWhenDisconnected: false) }
             else { candidate?.invalidate() }
-            if generation == sessionGeneration { message = error.localizedDescription }
+            // Cancellation leaves the existing notice, including the one reconnect action after expiry.
+            if generation == sessionGeneration, !(error is CancellationError) { message = error.localizedDescription }
             return false
         }
     }
