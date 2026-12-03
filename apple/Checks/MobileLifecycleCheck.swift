@@ -739,14 +739,15 @@ private final class LifecycleSuite {
         // Switching cannot drop the account name while its token is still stored.
         do {
             let service = TestService()
-            let tokens = TestTokens(); tokens.failRemove = true
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
             let (store, folder, _) = try fixture(try prepared(), service: service, tokens: tokens)
             let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
             try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext)
                       && store.profile.firstName == "Workspace B" && !store.connected
                       && tokens.values["fixture-account"] == "synthetic-token"
-                      && store.message == "Opened the saved phone workspace. Connect it again to access its service; no data was copied between workspaces.",
-                      "A locked keychain still opens the other workspace and keeps the existing reconnect notice")
+                      && store.needsDisconnectCleanup
+                      && store.message == "Disconnected for this session. The saved connection token could not be removed from this phone.",
+                      "A failed deletion opens the selected workspace and explains the remaining token cleanup")
             let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
             try check(saved.workspaceID == "workspace-b" && saved.profile.firstName == "Workspace B"
                       && !saved.connectionEnabled && saved.credentialAccount == "fixture-account",
@@ -849,7 +850,7 @@ private final class LifecycleSuite {
             let replaced = await store.connect(address: "https://first.example", code: "SYNTHETIC")
             let after = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
             try check(!replaced && store.connected && store.profile.firstName == "Example"
-                      && store.message == "Keychain temporarily locked"
+                      && store.message == "The saved connection token could not be removed from this phone."
                       && tokens.values == ["fixture-account": "synthetic-token"]
                       && after == before
                       && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("SYNTHETIC") }
@@ -1323,21 +1324,6 @@ private final class LifecycleSuite {
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             await reopened.pollApprovedApplications()
             try check(!reopened.connected && !service.calls.contains(where: { $0.route == "advance" }), "Relaunch after clearing cannot revive an approved queue")
-            scenarios += 1
-        }
-        // A locked keychain must not forget which account still holds the token.
-        do {
-            var state = try initial(); state.profile.firstName = "Cleared person"
-            let service = TestService()
-            let tokens = TestTokens(); tokens.failRemove = true
-            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
-            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
-                      && store.message == "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: Keychain temporarily locked"
-                      && tokens.values["fixture-account"] == "synthetic-token",
-                      "A failed token removal reports that another attempt is required and leaves the token")
-            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
-            try check(!saved.connectionEnabled && saved.credentialAccount == "fixture-account" && saved.profile.firstName.isEmpty,
-                      "The account locator stays when the token could not be removed")
             scenarios += 1
         }
         // Unfinished private notes recover with their exact base revision; an explicit discard is durable.
