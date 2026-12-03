@@ -693,7 +693,8 @@ final class CareerFinderUITests: XCTestCase {
     }
     @MainActor
     private func finishTyping(in app: XCUIApplication) {
-        let done = app.buttons["Done typing"]
+        let englishDone = app.buttons["Done typing"]
+        let done = englishDone.exists ? englishDone : app.buttons["انتهيت من الكتابة"]
         guard done.exists else {
             XCTAssertFalse(app.keyboards.keys.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) },
                            "An open editor keyboard must expose its Done action")
@@ -703,7 +704,7 @@ final class CareerFinderUITests: XCTestCase {
         done.tap()
         let keyboards = app.keyboards
         let keys = app.keyboards.keys
-        let actions = app.buttons.matching(identifier: "Done typing")
+        let actions = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Done typing", "انتهيت من الكتابة"))
         // Resolve current collections inside each bounded observation: an absent
         // retained firstMatch can retry while the keyboard is already gone.
         // Keep all three dismissal requirements as separate five-second gates.
@@ -2365,6 +2366,9 @@ final class CareerFinderUITests: XCTestCase {
     func testSavedFollowUpSearchDistinguishesNoMatchFromNoFollowUp() {
         let title = "Synthetic follow-up role"
         let note = "Private follow-up note"
+        let plain = { (text: String) in
+            text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+        }
         let cases: [(language: String, saved: String, followUps: String, all: String, applied: String, done: String, marked: String, none: String, missed: String)] = [
             ("(en)", "Saved", "Follow-ups", "All", "Applied", "Done typing", "You marked: Applied", "No follow-ups to show.", "No follow-ups match."),
             ("(ar)", "المحفوظات", "المتابعات", "الكل", "تم التقديم", "انتهيت من الكتابة", "وضعت علامة: تم التقديم", "لا توجد متابعات لعرضها.", "لا توجد متابعات مطابقة.")
@@ -2387,7 +2391,7 @@ final class CareerFinderUITests: XCTestCase {
             let restoredFilter = element("saved.filter", app: app)
             XCTAssertTrue((restoredFilter.label + " " + ((restoredFilter.value as? String) ?? "")).contains(item.all), "Showing every saved row leaves the private record in place")
             let restored = app.staticTexts[title]; reveal(restored, in: app); restored.tap()
-            XCTAssertEqual(element("record.stageSummary", app: app).label, item.marked)
+            XCTAssertEqual(plain(element("record.stageSummary", app: app).label), item.marked)
             XCTAssertTrue(app.staticTexts[note].exists, "Showing all saved rows keeps the private note")
             let followUpEdit = app.buttons["record.edit"]; reveal(followUpEdit, in: app); followUpEdit.tap()
             let followUp = app.switches["record.hasFollowUp"]; reveal(followUp, in: app)
@@ -2402,13 +2406,14 @@ final class CareerFinderUITests: XCTestCase {
             let search = app.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 5))
             replace(search, with: "nomatch-query", in: app)
+            search.typeText("\n")
             XCTAssertTrue(app.staticTexts[item.missed].waitForExistence(timeout: 5), "A query that hides a dated follow-up is a search miss")
             XCTAssertFalse(app.staticTexts[item.none].exists)
             let clearQuery = element("saved.empty.clearQuery", app: app); reveal(clearQuery, in: app); clearQuery.tap()
             let keptFilter = element("saved.filter", app: app)
             XCTAssertTrue((keptFilter.label + " " + ((keptFilter.value as? String) ?? "")).contains(item.followUps), "Clearing only the query keeps Follow-ups selected")
             let returned = app.staticTexts[title]; reveal(returned, in: app); returned.tap()
-            XCTAssertEqual(element("record.stageSummary", app: app).label, item.marked)
+            XCTAssertEqual(plain(element("record.stageSummary", app: app).label), item.marked)
             XCTAssertTrue(app.staticTexts[note].exists, "Clearing the query keeps the private note and stage")
             app.terminate()
         }
