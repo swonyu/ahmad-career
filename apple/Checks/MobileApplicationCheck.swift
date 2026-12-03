@@ -232,6 +232,13 @@ struct MobileApplicationCheck {
         var blocked = PhoneApplicationState(); blocked.recordDrafts = [wrong]
         check((try? JSONDecoder().decode(PhoneApplicationState.self, from: JSONEncoder().encode(blocked))) == nil,
               "A checkpoint for a different posting still blocks replacement of the saved draft")
+        check(PhoneSavedComparisonFacts.stage(activeRecords: 0, recorded: nil) == nil,
+              "A saved bookmark with no private record does not invent a Saved stage")
+        check(PhoneSavedComparisonFacts.stage(activeRecords: 1, recorded: .saved) == .saved,
+              "An explicit Saved stage remains distinct from a missing record")
+        check(PhoneSavedComparisonFacts.stage(activeRecords: 1, recorded: .interview) == .interview
+              && PhoneSavedComparisonFacts.stage(activeRecords: 2, recorded: .offer) == nil,
+              "One recorded stage is shown, and conflicting records stay unresolved")
         var profile = PhoneApplicationProfile()
         check([profile.firstName, profile.lastName, profile.email, profile.phone, profile.city, profile.country,
                profile.headline, profile.skills, profile.targetRoles, profile.targetCountries, profile.website, profile.linkedin, profile.resumeName].allSatisfy(\.isEmpty)

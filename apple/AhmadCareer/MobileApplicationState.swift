@@ -287,6 +287,13 @@ struct PhoneSavedComparisonItem {
     let conflictingRecords: Bool
 }
 
+enum PhoneSavedComparisonFacts {
+    /// A bookmark with no private record is not the explicit Saved stage. Several active records stay unresolved.
+    static func stage(activeRecords: Int, recorded: PhoneApplicationStage?) -> PhoneApplicationStage? {
+        activeRecords == 1 ? recorded : nil
+    }
+}
+
 struct PhoneRecordJob: Codable, Equatable {
     var url: String
     var title: String
