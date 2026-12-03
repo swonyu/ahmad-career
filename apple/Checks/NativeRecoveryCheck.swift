@@ -392,17 +392,11 @@ private final class RecoverySuite {
         withoutCheckpoint.recordDrafts = beforeStale.recordDrafts
         let expectedCheckpoint = PhoneRecordDraftCheckpoint(scope: staleEdit.scope, identity: staleEdit.identity,
             job: staleEdit.job, recordID: staleEdit.recordID, revision: staleEdit.revision, draft: older.draft)
-        let beforeRecords = try JSONEncoder().encode(beforeStale.applicationRecords)
-        let afterRecords = try JSONEncoder().encode(afterStale.applicationRecords)
-        let beforeAlternatives = try JSONEncoder().encode(beforeStale.recordDraftAlternatives)
-        let afterAlternatives = try JSONEncoder().encode(afterStale.recordDraftAlternatives)
         try check(beforeStale.recordDrafts.isEmpty
                   && beforeStale.applicationRecords.count == 1
                   && beforeStale.applicationRecords[0].revision == 4
                   && beforeStale.applicationRecords[0].note == "An intentional newer save"
                   && withoutCheckpoint == beforeStale
-                  && beforeRecords == afterRecords
-                  && beforeAlternatives == afterAlternatives
                   && afterStale.recordDrafts == [expectedCheckpoint]
                   && expectedCheckpoint.revision == 3
                   && expectedCheckpoint.recordID == beforeStale.applicationRecords[0].id
