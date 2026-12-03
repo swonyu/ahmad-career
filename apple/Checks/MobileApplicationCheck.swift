@@ -335,6 +335,60 @@ struct MobileApplicationCheck {
         let reloaded = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(stored))
         check(reloaded.resumeName == historicalName && reloaded.resumeData == pdf,
               "Reloading a saved phone draft keeps the Arabic filename and its PDF bytes")
+        let serviceSpaces = (UInt32(0)...UInt32(0xFFFF)).compactMap(Unicode.Scalar.init).filter {
+            MobileApplicationPolicy.serviceWhitespace.contains($0)
+        }
+        for scalar in serviceSpaces {
+            let hiddenName = String(scalar) + ".pdf"
+            var hiddenRejected = false
+            do { try profile.selectResume(pdf, filename: hiddenName) } catch { hiddenRejected = true }
+            check(hiddenRejected && profile == previousPDF
+                && MobileApplicationPolicy.resumeError(pdf, filename: hiddenName) == "Use a short PDF filename without path characters.",
+                "Whitespace that the service trims away cannot reveal a hidden PDF name")
+        }
+        let hiddenFile = directory.appendingPathComponent(" .pdf")
+        try pdf.write(to: hiddenFile)
+        var hiddenRead: Error?
+        do { _ = try MobileApplicationPolicy.readResume(at: hiddenFile) } catch { hiddenRead = error }
+        check((hiddenRead as? MobileApplicationError)?.message == "Use a short PDF filename without path characters."
+            && hiddenFile.lastPathComponent == " .pdf" && profile == previousPDF,
+            "A file named with one ordinary space and .pdf is refused before it replaces the saved CV")
+        let spacedArabic = " سيرة.pdf"
+        let spacedMark = " \u{200F}سيرة.pdf"
+        let keptNames = [
+            spacedArabic: "سيرة.pdf",
+            spacedMark: "\u{200F}سيرة.pdf",
+            "\u{200E}.pdf": "\u{200E}.pdf",
+            "\u{061C}سيرة.pdf": "\u{061C}سيرة.pdf"
+        ]
+        for (original, serviceName) in keptNames {
+            var selected = previousPDF
+            try selected.selectResume(pdf, filename: original)
+            let acknowledgedName = original.trimmingCharacters(in: MobileApplicationPolicy.serviceWhitespace)
+            var acknowledged = selected
+            acknowledged.resumeName = acknowledgedName
+            acknowledged.resumeData = nil
+            acknowledged.resumeChanged = false
+            check(MobileApplicationPolicy.resumeError(pdf, filename: original) == nil
+                && selected.resumeName == original
+                && selected.payload()["resume"]?.object["name"]?.string == original
+                && selected.resumeName.unicodeScalars.elementsEqual(original.unicodeScalars)
+                && selected.resumeData == pdf
+                && acknowledgedName == serviceName
+                && selected.confirmsResumeChange(in: acknowledged)
+                && profile == previousPDF,
+                "An accepted filename keeps its original characters, including a leading space or an Arabic direction mark")
+        }
+        var historicalDraft = PhoneApplicationProfile()
+        historicalDraft.resumeName = " .pdf"
+        historicalDraft.resumeData = pdf
+        let reloadedHidden = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(historicalDraft))
+        historicalDraft.resumeName = spacedMark
+        let reloadedSpaced = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(historicalDraft))
+        check(reloadedHidden.resumeName == " .pdf" && reloadedHidden.resumeData == pdf
+            && reloadedSpaced.resumeName.unicodeScalars.elementsEqual(spacedMark.unicodeScalars)
+            && reloadedSpaced.resumeData == pdf,
+            "Stored drafts keep a leading-space hidden name and an Arabic name with its direction mark")
         let replacementBytes = Data(String(decoding: pdf, as: UTF8.self)
             .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
         var replacedPDF = profile
