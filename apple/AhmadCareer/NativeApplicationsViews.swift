@@ -2147,6 +2147,13 @@ private struct NativeApplicationReceipt: View {
             if state == "uncertain" {
                 Text(l10n("The service could not establish whether the employer accepted this application. It will not be sent again automatically."))
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if MobileApplicationPolicy.stoppedBeforeSend(attempt) {
+                Text(l10n("Stopped before this application was sent."))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("application.stoppedBeforeSend." + contextID)
             }
             if state == "dispatching", let onStop,
                let planID = attempt["planId"]?.string, !planID.isEmpty, planID.utf16.count <= 200,

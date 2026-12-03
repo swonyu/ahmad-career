@@ -333,6 +333,12 @@ enum MobileApplicationPolicy {
         default: return "Status unavailable"
         }
     }
+    /// A stop with an explicit zero dispatch count and no send time. A missing count stays unlabeled so an omitted field cannot claim the application never left the phone.
+    static func stoppedBeforeSend(_ value: [String: ApplicationValue]) -> Bool {
+        guard displayState(value) == "cancelled", value["dispatchCount"]?.integer == 0 else { return false }
+        let sentAt = value["dispatchedAt"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return sentAt.isEmpty
+    }
     /// A self-entered filename is a private note, never a path, attachment or submission receipt.
     static func manualResumeNameIsValid(_ name: String?) -> Bool {
         guard let name else { return true }

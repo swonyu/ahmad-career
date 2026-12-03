@@ -146,6 +146,22 @@ struct MobileApplicationCheck {
         check(MobileApplicationPolicy.stateTitle("confirmed", test: true) == "Test receipt", "Test receipts stay labeled")
         check(MobileApplicationPolicy.stateTitle("uncertain") == "Needs verification", "Uncertainty is visible")
         check(MobileApplicationPolicy.stateTitle("ready") == "Prepared draft", "A prepared draft never claims submission")
+        check(MobileApplicationPolicy.stateTitle("cancelled") == "Stopped", "A stop stays distinct from a receipt that needs verification")
+        let stoppedBeforeSend: [String: ApplicationValue] = ["state": .string("cancelled"), "dispatchCount": .number(0)]
+        var stoppedAfterSend = stoppedBeforeSend
+        stoppedAfterSend["dispatchCount"] = .number(1)
+        stoppedAfterSend["dispatchedAt"] = .string("2026-12-01T00:00:00Z")
+        var countedButTimestamped = stoppedBeforeSend
+        countedButTimestamped["dispatchedAt"] = .string("2026-12-01T00:00:00Z")
+        let omittedCount: [String: ApplicationValue] = ["state": .string("cancelled")]
+        let uncertainUnsent: [String: ApplicationValue] = ["state": .string("uncertain"), "dispatchCount": .number(0)]
+        check(MobileApplicationPolicy.stoppedBeforeSend(stoppedBeforeSend)
+              && !MobileApplicationPolicy.stoppedBeforeSend(stoppedAfterSend)
+              && !MobileApplicationPolicy.stoppedBeforeSend(countedButTimestamped)
+              && !MobileApplicationPolicy.stoppedBeforeSend(omittedCount)
+              && !MobileApplicationPolicy.stoppedBeforeSend(uncertainUnsent)
+              && !MobileApplicationPolicy.stoppedBeforeSend(preparedReceipt),
+              "Only an explicit zero-dispatch stop says the application was never sent")
         check(MobileApplicationPolicy.receiptIsSettled(good) && MobileApplicationPolicy.receiptIsSettled(testReceipt),
               "Verified live and test receipts settle a batch")
         check(MobileApplicationPolicy.receiptIsSettled(["state": .string("rejected")])
