@@ -1351,6 +1351,7 @@ struct NativeApplicationConnection: View {
     @State private var disconnecting = false
     @State private var disconnectContext: ApplicationProfileEditContext?
     @FocusState private var focusedField: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(model: NativeApplicationsStore) {
         self.model = model; _address = State(initialValue: model.connectionSetupAddress)
         _advanced = State(initialValue: !MobileApplicationPolicy.isHostedService(model.connectionSetupAddress))
@@ -1417,6 +1418,9 @@ struct NativeApplicationConnection: View {
                                 Label(l10n("Sign in and get a code"), systemImage: "safari")
                                     .font(signInIsNextAction ? .headline : .body)
                                     .foregroundStyle(signInIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                                     .frame(maxWidth: .infinity, minHeight: signInIsNextAction ? 44 : 0, alignment: .leading)
                             }
                                 .accessibilityIdentifier("connection.signIn")
@@ -1450,6 +1454,9 @@ struct NativeApplicationConnection: View {
                                 Text(l10n("Connect this phone"))
                                     .font(connectIsNextAction ? .headline : .body)
                                     .foregroundStyle(connectIsNextAction ? ApplyDesign.actionText : Color.primary)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                             }
                             .frame(maxWidth: .infinity, minHeight: connectIsNextAction ? 44 : 0, alignment: .leading)
                             .opacity(connectIsNextAction && (model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil) ? 0.55 : 1)
