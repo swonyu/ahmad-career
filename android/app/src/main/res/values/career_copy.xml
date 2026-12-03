@@ -338,6 +338,7 @@
     <string name="c_50ad5f03e532" formatted="false">"Clear "</string>
     <string name="c_5776e776e527" formatted="false">"Clear date"</string>
     <string name="c_4010ae770b53" formatted="false">"Clear phone data"</string>
+    <string name="c_3b7ea51793e9" formatted="false">"Clear search"</string>
     <string name="c_53ea94e2a507" formatted="false">"Clear search filters"</string>
     <string name="c_cea4d2e010b8" formatted="false">"Clear selection"</string>
     <string name="c_3a036a95535d" formatted="false">"Clear service address"</string>
@@ -2053,6 +2054,7 @@
     <string name="c_6dc583b0911f" formatted="false">"Your newly selected PDF is kept: {0}"</string>
     <string name="c_8d9409b0a6ca" formatted="false">"Your next action"</string>
     <string name="c_8fbe41d88b16" formatted="false">"Your opportunities"</string>
+    <string name="c_72936eaf2996" formatted="false">"Your opportunities are still here. Try another term or clear the search."</string>
     <string name="c_519be8b72bdb" formatted="false">"Your opportunities are still here. Try another term or show all records."</string>
     <string name="c_6e7c9352fbc9" formatted="false">"Your other application records are still available."</string>
     <string name="c_6cfd4b339243" formatted="false">"Your phone draft"</string>

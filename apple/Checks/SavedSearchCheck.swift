@@ -49,14 +49,17 @@ private struct SearchCase: Decodable {
         let stage = "Applied"
         let hiddenFollowUps = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
         precondition(hiddenFollowUps == .noFollowUpsMatch && !hiddenFollowUps.resetsFilterToAll, "A query that hides dated follow-ups clears only the query")
-        precondition(hiddenFollowUps.title == "No follow-ups match." && hiddenFollowUps.buttonTitle == "Show all results", "Hidden follow-ups use the no-match copy")
+        precondition(hiddenFollowUps.title == "No follow-ups match." && hiddenFollowUps.buttonTitle == "Clear search", "Hidden follow-ups use the no-match copy")
+        precondition(hiddenFollowUps.message == "Your opportunities are still here. Try another term or clear the search.", "A search miss tells the reader to clear the search")
         let absentFollowUps = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "nomatch-query", currentFilterHasRowsWithoutQuery: false)
         precondition(absentFollowUps == .noSavedFollowUps && absentFollowUps.resetsFilterToAll, "No dated follow-up stays distinct from a search miss")
         precondition(absentFollowUps.title == "No follow-ups to show." && absentFollowUps.buttonTitle == "Show all opportunities", "An empty Follow-ups filter offers every saved row")
         let appliedHidden = NativeSavedEmptyRecovery.decide(filter: .applied, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
         precondition(appliedHidden == .noMatchesClearQuery && !appliedHidden.resetsFilterToAll && appliedHidden.title == "No saved roles match this view.", "Clearing a query keeps Applied selected")
+        precondition(appliedHidden.message == hiddenFollowUps.message, "Clearing a query uses the same search-miss explanation for Applied")
         let appliedEmpty = NativeSavedEmptyRecovery.decide(filter: .applied, query: "", currentFilterHasRowsWithoutQuery: false)
         precondition(appliedEmpty == .noMatchesShowAll && appliedEmpty.resetsFilterToAll, "An empty Applied filter can return to all saved rows")
+        precondition(appliedEmpty.message == "Your opportunities are still here. Try another term or show all records.", "Returning to every saved row says so")
         let allHidden = NativeSavedEmptyRecovery.decide(filter: .all, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
         precondition(allHidden == .noMatchesClearQuery && !allHidden.resetsFilterToAll, "Clearing a query on All does not change the filter")
         let marksOnly = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "ـَُ", currentFilterHasRowsWithoutQuery: false)
@@ -72,9 +75,10 @@ private struct SearchCase: Decodable {
             "No follow-ups match.": "لا توجد متابعات مطابقة.",
             "No saved roles match this view.": "لا توجد أدوار محفوظة تطابق هذا العرض.",
             "Open an opportunity and add a follow-up date to Your record.": "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».",
+            "Your opportunities are still here. Try another term or clear the search.": "فرصك ما تزال هنا. جرّب كلمة أخرى أو امسح البحث.",
             "Your opportunities are still here. Try another term or show all records.": "فرصك ما تزال هنا. جرّب كلمة أخرى أو اعرض جميع السجلات.",
             "Show all opportunities": "عرض جميع الفرص",
-            "Show all results": "عرض كل النتائج"
+            "Clear search": "مسح البحث"
         ]
         for (english, arabic) in expected {
             guard case .string(let translated)? = strings[english] else { fatalError("Missing Arabic copy for \(english)") }
