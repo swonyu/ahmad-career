@@ -231,7 +231,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, resume, opportunity, boards
+    case profile, resume, opportunity, boards, connection
     var id: String { rawValue }
 }
 
@@ -245,6 +245,9 @@ private struct NativeShortlistScreen: View {
 
     var body: some View {
         NativeList {
+            if !applications.connected && applications.offersHostedLinkedInSignIn {
+                NativeStartLogin { sheet = .connection }
+            }
             Section {
                 Button { navigation.selectedTab = 1 } label: {
                     HStack(spacing: 14) {
@@ -297,6 +300,7 @@ private struct NativeShortlistScreen: View {
             case .profile: NativeApplicationProfileEditor(model: applications)
             case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
+            case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
             case .boards: NativeDiscoveryBoards()
             }
         }
