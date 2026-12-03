@@ -121,6 +121,30 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             reveal(boards, in: app)
             XCTAssertTrue(boards.isHittable, boards.label)
             XCTAssertTrue(boards.label.contains(language == "ar" ? "صفحات وظائف جهات العمل · مجموعة مقترحة" : "Employer boards · suggested selection"), boards.label)
+            boards.tap()
+            let suggested = app.buttons["discovery.suggestedBoards"]
+            XCTAssertTrue(suggested.waitForExistence(timeout: 8), suggested.label)
+            reveal(suggested, in: app)
+            XCTAssertTrue(suggested.isHittable, suggested.label)
+            XCTAssertTrue(suggested.label.contains(language == "ar" ? "استخدام الصفحات المقترحة" : "Use suggested boards"), suggested.label)
+            let limit = app.descendants(matching: .any).matching(identifier: "discovery.boardLimit").firstMatch
+            reveal(limit, in: app)
+            XCTAssertTrue(limit.isHittable, limit.label)
+            XCTAssertTrue(limit.label.contains(language == "ar" ? "اختر حتى أربع صفحات بدلًا من الاقتراحات." : "Select up to four boards"), limit.label)
+            let choice = app.buttons["discovery.boardChoice.lever:global:synthetic-harbor-research"]
+            let choiceDeadline = Date().addingTimeInterval(18)
+            while Date() < choiceDeadline {
+                if choice.exists && choice.label.contains("Synthetic Harbor Research Studio") { break }
+                if !choice.exists { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(choice, in: app)
+            XCTAssertTrue(choice.isHittable, choice.label)
+            XCTAssertTrue(choice.label.contains("Synthetic Harbor Research Studio"), choice.label)
+            XCTAssertTrue(choice.label.contains(language == "ar" ? "صفحة وظائف Lever" : "Lever board"), choice.label)
+            let done = app.navigationBars.buttons[language == "ar" ? "تم" : "Done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 8), done.label)
+            done.tap()
             let privacy = app.descendants(matching: .any).matching(identifier: "discovery.searchPrivacy").firstMatch
             reveal(privacy, in: app)
             XCTAssertTrue(privacy.isHittable, privacy.label)

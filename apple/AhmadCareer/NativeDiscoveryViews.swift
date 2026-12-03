@@ -627,8 +627,15 @@ struct NativeDiscoveryBoards: View {
             NativeForm {
                 Section {
                     Button { discovery.useDefaultSources() } label: {
-                        Label(l10n("Use suggested boards"), systemImage: discovery.query.sources.isEmpty ? "checkmark.circle.fill" : "circle")
+                        Label {
+                            Text(l10n("Use suggested boards"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: discovery.query.sources.isEmpty ? "checkmark.circle.fill" : "circle")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
+                    .accessibilityIdentifier("discovery.suggestedBoards")
                     if let choice = discovery.saudiEmployerChoice() {
                         let title = l10n(discovery.query.sources.isEmpty ? "Select Saudi employers only" : "Add Saudi employers")
                         let arabic = l10n.locale.language.languageCode?.identifier == "ar"
@@ -636,7 +643,7 @@ struct NativeDiscoveryBoards: View {
                             .joined(separator: arabic ? "، " : ", ")
                         Button { discovery.selectSaudiEmployers() } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(title)
+                                Text(title).fixedSize(horizontal: false, vertical: true)
                                 Text(names).font(.footnote).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -648,6 +655,8 @@ struct NativeDiscoveryBoards: View {
                     }
                     Text(l10n("Select up to four boards to replace the suggestions."))
                         .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.boardLimit")
                 }
                 if let catalog = discovery.catalog {
                     Section(l10n("Choose employers")) {
@@ -656,12 +665,18 @@ struct NativeDiscoveryBoards: View {
                                 HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(source.name).foregroundStyle(.primary)
+                                            .fixedSize(horizontal: false, vertical: true)
                                         Text(l10n(source.provider == "greenhouse" ? "Greenhouse board" : "Lever board")).font(.caption).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
                                     }
                                     Spacer(minLength: 8)
                                     Image(systemName: discovery.boardSelected(source.id) ? "checkmark.circle.fill" : "circle")
-                                }.padding(.vertical, 4)
-                            }.accessibilityValue(l10n(discovery.boardSelected(source.id) ? "Selected" : "Not selected"))
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.vertical, 4)
+                            }
+                            .accessibilityValue(l10n(discovery.boardSelected(source.id) ? "Selected" : "Not selected"))
+                            .accessibilityIdentifier("discovery.boardChoice.\(source.id)")
                         }
                     }
                 } else if discovery.loadingCatalog { ProgressView(l10n("Loading employer directory")) }
@@ -683,8 +698,12 @@ struct NativeDiscoveryBoards: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("discovery.boardURL")
                     Button(l10n("Add this board"), action: addBoard)
                         .disabled(boardURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } header: { Text(l10n("Add an employer board")) } footer: {
+                } header: {
+                    Text(l10n("Add an employer board"))
+                        .fixedSize(horizontal: false, vertical: true)
+                } footer: {
                     Text(l10n("Paste a Greenhouse or Lever board or job link, then tap Search jobs."))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let issue = discovery.catalogError, discovery.catalog == nil {
                     Section {
