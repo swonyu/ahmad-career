@@ -1248,10 +1248,14 @@ struct NativeOpportunityEditor: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Add")) { Task {
                             guard model.keepOpportunityDraft(draft) else { issue = model.message; return }
+                            // A linked add clears this draft, then waits. Leaving the sheet marked
+                            // intentional stops a background from writing the open form back on top.
+                            closingIntentionally = true
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
-                                closingIntentionally = true; dismiss()
+                                dismiss()
                             }
                             else {
+                                closingIntentionally = false
                                 issue = model.message
                                 if invalidLink { focusedField = "url" }
                             }
@@ -1272,15 +1276,17 @@ struct NativeOpportunityEditor: View {
                         else { issue = model.message }
                     }
                     Button(l10n("Discard draft"), role: .destructive) {
-                        if model.keepOpportunityDraft(PhoneOpportunityDraft()) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        closingIntentionally = true
+                        if model.keepOpportunityDraft(PhoneOpportunityDraft()) { dismiss() }
+                        else { closingIntentionally = false; issue = model.message }
                     }
                     Button(l10n("Keep editing")) { dismissalChoice = false }
                         .accessibilityIdentifier("opportunity.keepEditing")
                 } message: { Text(l10n("Saving a draft does not add it to the service or submit an application.")) }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
             .onChange(of: scenePhase) { phase in
-                if phase != .active && changed { if !model.keepOpportunityDraft(draft) { issue = model.message } }
+                guard phase != .active, changed, !closingIntentionally else { return }
+                if !model.keepOpportunityDraft(draft) { issue = model.message }
             }
             .onDisappear {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
