@@ -2435,6 +2435,47 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoveryFirstSaveFocusesTranslatedFeedbackOnce() {
+        let cases = [
+            ("(en)", "Search", "Opportunity", "Opportunity saved on this phone.", "Saved for application review"),
+            ("(ar)", "البحث", "فرصة", "حُفظت الفرصة على هذا الهاتف.", "محفوظة لمراجعة التقديم")
+        ]
+        for (language, tabName, detailTitle, feedback, status) in cases {
+            let app = launch(languages: language)
+            tab(tabName, in: app)
+            app.buttons["discovery.search"].tap()
+            let role = element("discovery.job.fixture-design", app: app)
+            reveal(role, in: app); role.tap()
+            let save = app.buttons["discovery.saveOpportunity"]
+            reveal(save, in: app)
+            XCTAssertTrue(save.isHittable, "The first save starts as a button")
+            save.tap()
+            let saved = element("discovery.saved", app: app)
+            let spoken = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                saved.exists && saved.label == feedback && !app.buttons["discovery.saveOpportunity"].exists
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [spoken], timeout: 5), .completed,
+                           "First save moves the result onto the static status that replaced the button")
+            XCTAssertEqual(app.staticTexts.matching(identifier: "discovery.saved").count, 1)
+            XCTAssertFalse(app.staticTexts.matching(identifier: "discovery.saveFeedback").firstMatch.exists,
+                           "The visible feedback must not become a second spoken element")
+            app.navigationBars[detailTitle].buttons.firstMatch.tap()
+            let returned = element("discovery.job.fixture-design", app: app)
+            reveal(returned, in: app)
+            XCTAssertTrue(returned.waitForExistence(timeout: 5))
+            returned.tap()
+            let again = element("discovery.saved", app: app)
+            let stable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                again.exists && again.label == status && !app.buttons["discovery.saveOpportunity"].exists
+                    && !app.staticTexts.matching(identifier: "discovery.saveFeedback").firstMatch.exists
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [stable], timeout: 5), .completed,
+                           "Opening the saved role again keeps the status and does not repeat the save result")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
         for (language, largeText) in [("(en)", false), ("(ar)", false), ("(en)", true)] {
             let app = launch(largeText: largeText, availability: "disabled", languages: language, discoverySupport: true)

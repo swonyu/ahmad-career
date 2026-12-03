@@ -1807,8 +1807,10 @@ private final class DiscoverySuite {
     private func runCollidingBoardLinkLabels() async throws {
         let globalURL = "https://jobs.lever.co/synthetic-east"
         let europeURL = "https://jobs.eu.lever.co/synthetic-east"
+        let greenhouseURL = "https://job-boards.greenhouse.io/synthetic-east"
         let global = DiscoveryPolicy.canonicalBoard(globalURL)!
         let europe = DiscoveryPolicy.canonicalBoard(europeURL)!
+        let greenhouse = DiscoveryPolicy.canonicalBoard(greenhouseURL)!
         func render(_ identity: DiscoveryBoardIdentity, _ employer: String?, arabic: Bool) -> String {
             DiscoveryPresentation.directBoardLinkLabel(employer: employer, identity: identity) { key, arguments in
                 let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
@@ -1830,12 +1832,42 @@ private final class DiscoverySuite {
         try check(global.boardUrl == globalURL && europe.boardUrl == europeURL,
             "The distinguished labels keep the canonical public destinations")
         let service = DiscoveryStub(fixture); let (model, _) = store(service)
-        model.query.sources = [globalURL, europeURL]
+        model.query.sources = [globalURL, europeURL, greenhouseURL]
         service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
         await model.search()
-        try check(model.page == nil && model.recoveryBoardFallbacks.map(\.id) == [global.id, europe.id]
-            && model.recoveryBoardFallbacks.map(\.boardUrl) == [globalURL, europeURL],
-            "A no-page outage keeps both colliding boards and their own destinations")
+        let fallbacks = model.recoveryBoardFallbacks
+        try check(model.page == nil && model.error != nil
+            && fallbacks.map(\.id) == [global.id, europe.id, greenhouse.id]
+            && fallbacks.map(\.boardUrl) == [globalURL, europeURL, greenhouseURL]
+            && fallbacks.allSatisfy { URL(string: $0.boardUrl)?.scheme == "https" },
+            "A no-page outage keeps three distinct canonical public HTTPS destinations")
+        try check(fallbacks.allSatisfy { model.recoveryBoardEmployerName($0) == nil }
+            && Set(fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: false) }).count == 3
+            && Set(fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: true) }).count == 3,
+            "A fully offline first search names each board by its distinct canonical id")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [global.id], sources: [
+            DiscoverySource(id: global.id, name: "East Studio", provider: "lever", region: "global",
+                            board: global.board, boardUrl: globalURL),
+            DiscoverySource(id: europe.id, name: "East Studio", provider: "lever", region: "eu",
+                            board: europe.board, boardUrl: europeURL),
+            DiscoverySource(id: greenhouse.id, name: "West Studio", provider: "greenhouse", region: "global",
+                            board: greenhouse.board, boardUrl: greenhouseURL)
+        ], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic directory")
+        await model.loadCatalog()
+        let names = fallbacks.map { model.recoveryBoardEmployerName($0) }
+        let namedEnglish = fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: false) }
+        let namedArabic = fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: true) }
+        try check(model.page == nil && names == ["East Studio", "East Studio", "West Studio"]
+            && Set(namedEnglish).count == 3 && Set(namedArabic).count == 3
+            && zip(namedEnglish, fallbacks).allSatisfy { $0.0.contains($0.1.id) }
+            && zip(namedArabic, fallbacks).allSatisfy { $0.0.contains($0.1.id) }
+            && namedEnglish[0].contains("East Studio") && namedEnglish[2].contains("West Studio")
+            && namedArabic[0].contains("East Studio") && namedArabic[2].contains("West Studio"),
+            "A loaded directory adds real employer names without losing distinct board ids")
+        model.query.sources = []
+        await model.search()
+        try check(model.page == nil && model.recoveryBoardFallbacks.isEmpty,
+            "Suggested boards have no direct fallback when the offline search returns no page")
         let globalLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL)
         let europeLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL)
         try check(globalLine == "East Studio · https://jobs.lever.co/synthetic-east"
