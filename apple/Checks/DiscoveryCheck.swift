@@ -1566,6 +1566,12 @@ private final class DiscoverySuite {
             "Arabic board lines isolate each host so the shared name cannot reorder the URL")
         try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
             "An unrecognized posting adds no blank Arabic isolate to the result row")
+        let firstToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
+        let nextToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001", "south:1002"], sourceKeys: ["north:unavailable", "south:fresh"])
+        try check(firstToken != nil && firstToken == DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
+            && firstToken != nextToken
+            && DiscoveryPresentation.coverageOpenToken(status: "complete", jobIDs: ["south:1001"], sourceKeys: ["south:fresh"]) == nil,
+            "A later partial page with the same clock still counts as a new coverage result, and a repeat does not")
         scenarios += 1
     }
 }

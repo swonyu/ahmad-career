@@ -168,6 +168,12 @@ enum DiscoveryPresentation {
         }
     }
     static func offersSubmittedRetry(status: String?) -> Bool { status == "partial" || status == "unavailable" }
+    /// Identifies one incomplete result. The page time is not enough: a later
+    /// page can reuse it while the hits or board states change.
+    static func coverageOpenToken(status: String?, jobIDs: [String], sourceKeys: [String]) -> String? {
+        guard offersSubmittedRetry(status: status), let status else { return nil }
+        return status + "\u{0}" + jobIDs.joined(separator: "\u{1}") + "\u{0}" + sourceKeys.joined(separator: "\u{1}")
+    }
     /// Direct board links need a stable identity. A shared employer name or token
     /// does not distinguish Greenhouse from Lever, or the EU host from the global host.
     static func directBoardLinkLabel(employer: String?, identity: DiscoveryBoardIdentity, format: (String, [String]) -> String) -> String {

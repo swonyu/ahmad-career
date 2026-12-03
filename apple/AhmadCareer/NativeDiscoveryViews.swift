@@ -389,8 +389,7 @@ struct NativeDiscoveryScreen: View {
             linkedInOpenable = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) != nil
             openPartialCoverage()
         }
-        .onChange(of: discovery.page?.generatedAt) { _ in openPartialCoverage() }
-        .onChange(of: discovery.page?.status) { _ in openPartialCoverage() }
+        .onChange(of: coverageOpenToken) { _ in openPartialCoverage() }
         .task(id: discovery.retryAfter) {
             searchClock = Date()
             guard let retry = discovery.retryAfter else { return }
@@ -433,12 +432,15 @@ struct NativeDiscoveryScreen: View {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
     private func beginSearch() { focusedField = nil; Task { await discovery.search() } }
+    private var coverageOpenToken: String {
+        DiscoveryPresentation.coverageOpenToken(status: discovery.page?.status, jobIDs: discovery.jobs.map(\.id),
+            sourceKeys: discovery.page?.sources.map { $0.id + ":" + $0.status } ?? []) ?? ""
+    }
     /// A partial or unavailable result hides its board links until this group is open.
-    /// Open each new result once, then leave a later collapse alone.
+    /// Open each distinct result once, then leave a later collapse alone.
     private func openPartialCoverage() {
-        guard let page = discovery.page, DiscoveryPresentation.offersSubmittedRetry(status: page.status) else { return }
-        let token = page.generatedAt + "\u{0}" + page.status
-        guard openedCoverageToken != token else { return }
+        let token = coverageOpenToken
+        guard !token.isEmpty, openedCoverageToken != token else { return }
         openedCoverageToken = token
         coverageExpanded = true
     }
