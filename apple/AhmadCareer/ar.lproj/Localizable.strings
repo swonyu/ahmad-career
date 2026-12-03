@@ -336,6 +336,7 @@
 "Clarify the responsibilities, working hours, decision-making scope and expectations for this role." = "استوضح المسؤوليات وساعات العمل ونطاق اتخاذ القرار والتوقعات لهذا الدور.";
 "Clear " = "مسح ";
 "Clear date" = "مسح التاريخ";
+"Clear only the job title or keywords; keep the same boards, location and remote setting." = "امسح المسمى الوظيفي أو الكلمات المفتاحية فقط، مع الإبقاء على لوحات جهات العمل والموقع وخيار العمل عن بُعد كما هي.";
 "Clear phone data" = "مسح بيانات الهاتف";
 "Clear search" = "مسح البحث";
 "Clear search filters" = "مسح مرشحات البحث";
@@ -1373,6 +1374,7 @@
 "Search countries" = "البحث عن بلدان";
 "Search is temporarily busy. Wait before trying again." = "خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة.";
 "Search jobs" = "البحث عن وظائف";
+"Search listed Saudi employer boards" = "البحث في لوحات جهات العمل السعودية المذكورة";
 "Search privacy and data use" = "خصوصية البحث واستخدام البيانات";
 "Search receipts by role, employer or reference" = "البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي";
 "Search saved opportunities" = "البحث في الفرص المحفوظة";
@@ -1387,6 +1389,7 @@
 "Search target countries" = "البحث في البلدان المستهدفة";
 "Search the public employer board for " = "البحث في صفحة الوظائف العامة لدى ";
 "Search the public employer board for {0}" = "البحث في صفحة الوظائف العامة لدى {0}";
+"Search without job title or keywords" = "البحث دون مسمى وظيفي أو كلمات مفتاحية";
 "Searches titles, employers and available summaries." = "يشمل البحث المسميات وجهات العمل والملخصات المتاحة.";
 "Searching employer boards…" = "جارٍ البحث في صفحات وظائف جهات العمل…";
 "Select Saudi employers only" = "اختيار جهات العمل السعودية فقط";
@@ -1710,6 +1713,7 @@
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات.";
+"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting." = "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.";
 "The watched boards could not be checked completely. No alert was sent." = "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه.";
 "The workspace changed during its read." = "تغيّرت مساحة العمل أثناء قراءتها.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "تغيرت مساحة العمل أثناء اختيار ملف PDF. اختره مجددًا من الملف الشخصي المقصود.";
