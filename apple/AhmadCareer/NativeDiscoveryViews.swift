@@ -1129,6 +1129,7 @@ private struct NativeCurrentSearchApply: View {
                                 .font(.footnote)
                                 .foregroundStyle(reviewMuted)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("discovery.currentSearchApply.scope")
                             if duplicateCount > 0 {
                                 Text(l10n.format("Duplicate postings in this search · {0}", [String(duplicateCount)]))
                                     .font(.footnote)
@@ -1140,8 +1141,13 @@ private struct NativeCurrentSearchApply: View {
                     }
                     if !applications.submissionAvailable || !applications.hasFreshWorkspace {
                         Section {
-                            Label(l10n("No verified Auto Apply connection is active. Use the employer links below."), systemImage: "info.circle")
-                                .fixedSize(horizontal: false, vertical: true)
+                            Label {
+                                Text(l10n("No verified Auto Apply connection is active. Use the employer links below."))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "info.circle")
+                            }
+                            .accessibilityIdentifier("discovery.currentSearchApply.manualNotice")
                             if let issue {
                                 Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
                                     .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
@@ -1263,7 +1269,9 @@ private struct NativeCurrentSearchApply: View {
                                     Link(destination: url) {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(job.title).font(.subheadline.weight(.semibold))
+                                                .fixedSize(horizontal: false, vertical: true)
                                             Text(job.company).font(.caption).foregroundStyle(.secondary)
+                                                .fixedSize(horizontal: false, vertical: true)
                                             if let reason = blockedReasons[identity(job)] {
                                                 Text(OfficialReceiptCopy.display(reason, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) })).font(.caption).foregroundStyle(.secondary)
                                                     .fixedSize(horizontal: false, vertical: true)
@@ -1272,7 +1280,10 @@ private struct NativeCurrentSearchApply: View {
                                     }.accessibilityIdentifier("discovery.currentSearchApply.employer.\(job.id)")
                                 }
                             }
-                        } header: { Text(l10n("Open employer posting")) }
+                        } header: {
+                            Text(l10n("Open employer posting"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
             }

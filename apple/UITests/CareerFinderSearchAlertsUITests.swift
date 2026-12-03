@@ -267,6 +267,29 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             }
             XCTAssertTrue(review.isHittable, review.label)
             XCTAssertTrue(review.label.contains(language == "ar" ? "مراجعة التطابقات المعروضة" : "Review shown matches"), review.label)
+            review.tap()
+            let scope = app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.scope").firstMatch
+            let scopeDeadline = Date().addingTimeInterval(18)
+            while Date() < scopeDeadline {
+                if scope.exists && scope.label.contains(language == "ar" ? "التطابقات المعروضة فقط هي المضمّنة." : "Only the shown matches are included.") { break }
+                if !scope.exists { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(scope, in: app)
+            XCTAssertTrue(scope.isHittable, scope.label)
+            XCTAssertTrue(scope.label.contains(language == "ar" ? "التطابقات المعروضة فقط هي المضمّنة." : "Only the shown matches are included."), scope.label)
+            let notice = app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.manualNotice").firstMatch
+            reveal(notice, in: app)
+            XCTAssertTrue(notice.isHittable, notice.label)
+            XCTAssertTrue(notice.label.contains(language == "ar" ? "لا توجد جهة توظيف متصلة تتيح التقديم التلقائي حاليًا." : "No verified Auto Apply connection is active."), notice.label)
+            let employer = app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.employer.\(role)").firstMatch
+            reveal(employer, in: app)
+            XCTAssertTrue(employer.isHittable, employer.label)
+            XCTAssertTrue(employer.label.contains("Senior Service Designer"), employer.label)
+            XCTAssertTrue(employer.label.contains("Synthetic Harbor Research Studio"), employer.label)
+            let back = app.navigationBars.buttons[language == "ar" ? "البحث عن وظائف" : "Search jobs"]
+            XCTAssertTrue(back.waitForExistence(timeout: 8), back.label)
+            back.tap()
             let shownCount = app.descendants(matching: .any).matching(identifier: "discovery.results.heading").firstMatch
             for _ in 0..<16 {
                 if shownCount.exists && shownCount.isHittable { break }
