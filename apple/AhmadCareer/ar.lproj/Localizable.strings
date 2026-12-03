@@ -863,6 +863,7 @@
 "No follow-ups match." = "لا توجد متابعات مطابقة.";
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
 "No matches in the results we could check." = "لا توجد مطابقات في النتائج التي أمكن التحقق منها.";
+"No matches · View search options" = "لا توجد نتائج مطابقة · عرض خيارات البحث";
 "No matching jobs in these boards." = "لا توجد وظائف مطابقة في لوحات التوظيف هذه.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة.";
 "No new matches in the latest complete check." = "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل.";
@@ -1984,7 +1985,9 @@
 "Version saved" = "تاريخ حفظ النسخة";
 "View" = "عرض";
 "View employer / existing application" = "عرض جهة العمل / الطلب الحالي";
+"View employer board status" = "عرض حالة صفحات التوظيف";
 "View receipts" = "عرض إيصالات الإرسال";
+"View results · {0}" = "عرض النتائج · {0}";
 "View saved versions ({0})" = "عرض النسخ المحفوظة ({0})";
 "View watched search" = "عرض البحث الذي تراقبه";
 "Wait for current application receipts before preparing another batch." = "انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى.";

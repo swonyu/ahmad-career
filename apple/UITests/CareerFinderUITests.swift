@@ -2927,9 +2927,13 @@ final class CareerFinderUITests: XCTestCase {
             if !keywords.isEmpty { replace(app.textFields["discovery.keywords"], with: keywords, in: app) }
             replace(app.textFields["discovery.location"], with: city, in: app)
             searchFromKeyboard(in: app)
+            let outcome = app.buttons["discovery.searchOutcome"]
+            XCTAssertTrue(outcome.waitForExistence(timeout: 5))
+            XCTAssertEqual(outcome.label, language == "(ar)" ? "لا توجد نتائج مطابقة · عرض خيارات البحث" : "No matches · View search options")
+            XCTAssertTrue(outcome.isHittable, "The completed search needs a visible answer next to the Search button")
+            outcome.tap()
             let empty = element("discovery.empty", app: app)
-            reveal(empty, in: app)
-            XCTAssertTrue(empty.exists, "The four suggested boards should report a completed zero-result search")
+            XCTAssertTrue(empty.waitForExistence(timeout: 5) && empty.isHittable, "The shortcut opens the zero result without manually scrolling")
             XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
             reveal(suggestion, in: app)
             XCTAssertEqual(suggestion.label, buttonText)
@@ -2975,6 +2979,11 @@ final class CareerFinderUITests: XCTestCase {
         let laterID = "lever:global:synthetic-b:20000000-0000-4000-8000-000000000003"
         let a = element("discovery.job." + aID, app: app)
         let b = element("discovery.job." + bID, app: app)
+        let outcome = app.buttons["discovery.searchOutcome"]
+        XCTAssertTrue(outcome.waitForExistence(timeout: 5))
+        XCTAssertEqual(outcome.label, "View results · 2")
+        outcome.tap()
+        XCTAssertTrue(a.waitForExistence(timeout: 5) && a.isHittable, "The result shortcut brings the first opening into view")
         reveal(a, in: app)
         XCTAssertTrue(a.exists && a.label.contains("Original A title"))
         XCTAssertFalse(a.label.contains("Previous result · check employer"), "First-page result starts fresh")
@@ -2986,6 +2995,12 @@ final class CareerFinderUITests: XCTestCase {
         let later = element("discovery.job." + laterID, app: app)
         reveal(later, in: app)
         XCTAssertTrue(later.waitForExistence(timeout: 5), "The second page appends its new row")
+        top(app)
+        reveal(outcome, in: app)
+        XCTAssertEqual(outcome.label, "View employer board status")
+        outcome.tap()
+        let coverage = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Employer coverage and freshness")).firstMatch
+        XCTAssertTrue(coverage.waitForExistence(timeout: 5) && coverage.isHittable, "An incomplete search opens employer coverage")
         reveal(a, in: app)
         XCTAssertTrue(a.label.contains("Original A title") && a.label.contains("Previous result · check employer"),
                       "Only the retained row from the stale board receives the previous-result warning")

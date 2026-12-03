@@ -2163,6 +2163,9 @@
     "Search listed Saudi employer boards": "البحث في لوحات جهات العمل السعودية المذكورة",
     "Clear only the job title or keywords; keep the same boards, location and remote setting.": "امسح المسمى الوظيفي أو الكلمات المفتاحية فقط، مع الإبقاء على لوحات جهات العمل والموقع وخيار العمل عن بُعد كما هي.",
     "Search without job title or keywords": "البحث دون مسمى وظيفي أو كلمات مفتاحية",
-    "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.": "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد."
+    "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.": "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.",
+    "No matches · View search options": "لا توجد نتائج مطابقة · عرض خيارات البحث",
+    "View results · {0}": "عرض النتائج · {0}",
+    "View employer board status": "عرض حالة صفحات التوظيف"
   }
 }

@@ -865,6 +865,7 @@
     <string name="c_bb7c5884a81f" formatted="false">"لا توجد متابعات مطابقة."</string>
     <string name="c_0e29117dbc58" formatted="false">"لا توجد متابعات لعرضها."</string>
     <string name="c_b04e9a1f8968" formatted="false">"لا توجد مطابقات في النتائج التي أمكن التحقق منها."</string>
+    <string name="c_c6f48939003f" formatted="false">"لا توجد نتائج مطابقة · عرض خيارات البحث"</string>
     <string name="c_20686db7f8fa" formatted="false">"لا توجد وظائف مطابقة في لوحات التوظيف هذه."</string>
     <string name="c_3634c7282fa4" formatted="false">"لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة."</string>
     <string name="c_05f27908afdb" formatted="false">"لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل."</string>
@@ -1986,7 +1987,9 @@
     <string name="c_17efe3c4dec7" formatted="false">"تاريخ حفظ النسخة"</string>
     <string name="c_dcc839a4015c" formatted="false">"عرض"</string>
     <string name="c_0d108afe8965" formatted="false">"عرض جهة العمل / الطلب الحالي"</string>
+    <string name="c_9510f0022fe4" formatted="false">"عرض حالة صفحات التوظيف"</string>
     <string name="c_9d172d0159c4" formatted="false">"عرض إيصالات الإرسال"</string>
+    <string name="c_989c761f3c62" formatted="false">"عرض النتائج · {0}"</string>
     <string name="c_b1e26038a4a2" formatted="false">"عرض النسخ المحفوظة ({0})"</string>
     <string name="c_d895c99ca14a" formatted="false">"عرض البحث الذي تراقبه"</string>
     <string name="c_f81b5d2fd6fa" formatted="false">"انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى."</string>
