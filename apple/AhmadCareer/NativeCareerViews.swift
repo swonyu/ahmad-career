@@ -986,6 +986,7 @@ private struct NativeModernRecordEditor: View {
         }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
             .onChange(of: scenePhase) { phase in if phase != .active { checkpoint() } }
             .onDisappear { if !closingIntentionally { checkpoint() } }
+            .onChange(of: draft) { _ in releaseIfUnchanged() }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
@@ -996,7 +997,16 @@ private struct NativeModernRecordEditor: View {
             }
     }
     private func checkpoint() {
-        if changed, let context, !model.keepRecordDraft(draft, context: context) { issue = model.message }
+        guard let context else { return }
+        if changed {
+            if !model.keepRecordDraft(draft, context: context) { issue = model.message }
+        } else {
+            releaseIfUnchanged()
+        }
+    }
+    private func releaseIfUnchanged() {
+        guard !changed, let context else { return }
+        if !model.releaseUnchangedRecordDraft(context: context) { issue = model.message }
     }
     private func dayBinding(_ path: WritableKeyPath<PhoneRecordDraft, String>) -> Binding<Date> {
         Binding(get: { PhoneRecordDay.date(draft[keyPath: path]) ?? Date() }, set: { draft[keyPath: path] = PhoneRecordDay.string($0) })

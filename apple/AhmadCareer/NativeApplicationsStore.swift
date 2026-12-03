@@ -1794,6 +1794,27 @@ final class NativeApplicationsStore: ObservableObject {
             try persist(next); return true
         } catch { message = error.localizedDescription; return false }
     }
+    /// The open editor matches the saved record again. Drop checkpoints for this revision only.
+    /// A refused edit stored under an older revision stays available.
+    @discardableResult
+    func releaseUnchangedRecordDraft(context: PhoneRecordEditContext) -> Bool {
+        guard acceptsRecordDraftContext(context) else {
+            message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."
+            return false
+        }
+        let matches: (PhoneRecordDraftCheckpoint) -> Bool = {
+            $0.scope == context.scope && $0.identity == context.identity
+                && $0.recordID == context.recordID && $0.revision == context.revision
+        }
+        guard state.recordDrafts.contains(where: matches) || state.recordDraftAlternatives.contains(where: matches) else { return true }
+        do {
+            var next = state
+            next.recordDrafts.removeAll(where: matches)
+            next.recordDraftAlternatives.removeAll(where: matches)
+            try persist(next)
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
     @discardableResult
     func useRecoveredRecordDraft(_ checkpoint: PhoneRecordDraftCheckpoint) -> Bool {
         guard !busy, checkpoint.valid, checkpoint.scope == state.recordScope,
