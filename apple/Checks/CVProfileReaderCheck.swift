@@ -777,6 +777,50 @@ struct CVProfileReaderCheck {
         check(arabic.values[.skills] == "سويفت, تحليل البيانات" && arabic.values[.targetCountries] == "SA, AE"
             && arabic.values[.experienceLevel] == "mid" && arabic.values[.workModes] == "hybrid, remote"
             && arabic.values[.headline] == "مهندسة برمجيات", "Arabic headings, lists and explicit preferences")
+        let printedArabicHeader = CVProfileSuggestions(text: """
+            |نورة المثال
+            1
+            نورة المثال
+            مطوّرة برمجيات وذكاء اصطناعي تطبيقي
+            | |جدة، المملكة العربية السعودية سعودي متاح للبدء فورًا
+            noura@example.test | +966 501234567 | github.com/noura-example
+            نبذة مهنية
+            بنت نموذجًا تعليميًا خياليًا.
+            المراجع
+            ليلى المثال
+            مهندسة نظم
+            الرياض، المملكة العربية السعودية
+            """, fingerprint: "fictional-printed-arabic-header")
+        check(printedArabicHeader.values[.firstName] == "نورة"
+            && printedArabicHeader.values[.lastName] == "المثال"
+            && printedArabicHeader.values[.headline] == "مطوّرة برمجيات وذكاء اصطناعي تطبيقي"
+            && printedArabicHeader.values[.city] == "جدة"
+            && printedArabicHeader.values[.country] == "SA"
+            && printedArabicHeader.values[.workModes] == nil
+            && printedArabicHeader.values[.targetCountries] == nil,
+            "Arabic printed name, diacritized role, separator-prefixed location and explicit country remain distinct from availability and references")
+        let markedArabicName = CVProfileSuggestions(text: """
+            |نورة المثال
+            مطوّرة برمجيات
+            | |الرياض، المملكة العربية السعودية سعودية متاحة للبدء فورًا
+            noura@example.test
+            نبذة مهنية
+            بنت نموذجًا خياليًا.
+            """, fingerprint: "fictional-marked-arabic-name")
+        check(markedArabicName.values[.firstName] == "نورة"
+            && markedArabicName.values[.lastName] == "المثال"
+            && markedArabicName.values[.headline] == "مطوّرة برمجيات"
+            && markedArabicName.values[.city] == "الرياض"
+            && markedArabicName.values[.country] == "SA",
+            "a separator-prefixed Arabic name and feminine nationality/availability still yield only the explicit profile fields")
+        let ambiguousArabicLocation = CVProfileSuggestions(text: """
+            نورة المثال
+            مطوّرة برمجيات
+            | |جدة، المملكة العربية السعودية تفاصيل غير معروفة
+            noura@example.test
+            """, fingerprint: "fictional-arabic-location-unknown-tail")
+        check(ambiguousArabicLocation.values[.city] == nil && ambiguousArabicLocation.values[.country] == nil,
+              "unknown prose after an Arabic country is not silently treated as a location")
         let arabicSections = CVProfileSuggestions(text: """
             منى مثال
             مديرة عمليات الرعاية | القطاع الصحي
