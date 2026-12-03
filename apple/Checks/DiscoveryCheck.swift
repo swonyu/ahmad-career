@@ -785,6 +785,29 @@ private final class DiscoverySuite {
                 "A later page that arrives after the location changes cannot replace the retained rows")
             scenarios += 1
         }
+        for (label, edit) in [
+            ("keywords", { (model: CareerDiscoveryStore) in model.query.keywords = "Analyst" }),
+            ("board selection", { (model: CareerDiscoveryStore) in model.query.sources = [a] }),
+            ("remote filter", { (model: CareerDiscoveryStore) in model.query.remoteOnly = true })
+        ] {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; model.query.keywords = "Designer"; await model.search()
+            let submitted = model.lastQuery
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let request = Task { await model.search(more: true) }
+            try await waitUntil { gate.started }
+            edit(model)
+            gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete", jobs: [laterB],
+                sources: [source(a, "fresh", 1), source(b, "fresh", 2)], nextCursor: nil, totalMatches: 3,
+                limited: false, notice: "Synthetic page that arrived after the draft changed"))
+            await request.value
+            try check(service.calls.last?.0 == submitted && service.calls.last?.1 == "next"
+                && model.jobs == [originalA, originalB] && model.lastQuery == submitted
+                && model.query != submitted && model.error != nil && !model.isSearching,
+                "A later page that arrives after the \(label) changes cannot replace the retained rows")
+            scenarios += 1
+        }
     }
     private func saudiSource(_ url: String, name: String, country: String? = nil, id: String? = nil) -> DiscoverySource {
         guard let identity = DiscoveryPolicy.canonicalBoard(url) else { preconditionFailure("Invalid synthetic board URL") }
