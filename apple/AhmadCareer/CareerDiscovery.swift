@@ -189,7 +189,7 @@ enum DiscoveryPresentation {
         let visible = name.isEmpty || name == identity.id ? identity.id : name + " · " + identity.id
         return format("Open employer board for {0}", [visible])
     }
-    /// Chooser rows and the Saudi action share one visible identity.
+    /// An individual chooser row and the posting detail show the canonical board.
     /// A repeated employer name still has to show the public board that will be used.
     static func directoryBoardLine(name: String, boardUrl: String, isolate: Bool = false) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -201,6 +201,60 @@ enum DiscoveryPresentation {
         }
         guard isolate, !line.isEmpty else { return line }
         return "\u{2068}" + line + "\u{2069}"
+    }
+    /// The multi-select action and a result card use the employer name the
+    /// person can scan. A canonical URL stays on the individual chooser row,
+    /// the posting detail, and the fallback link.
+    static func compactEmployerSummary(names: [String], boardURLs: [String], separator: String, isolate: Bool = false) -> String {
+        zip(names, boardURLs).map { name, boardURL in
+            compactEmployerName(name: name, boardUrl: boardURL, names: names, boardURLs: boardURLs, isolate: isolate)
+        }.joined(separator: separator)
+    }
+    static func compactEmployerName(name: String, boardUrl: String, names: [String], boardURLs: [String], isolate: Bool = false) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line: String
+        if let caption = resultBoardDiscriminator(company: trimmed, url: boardUrl, companies: names, urls: boardURLs, isolate: false) {
+            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
+        } else {
+            line = trimmed
+        }
+        guard isolate, !line.isEmpty else { return line }
+        return "\u{2068}" + line + "\u{2069}"
+    }
+    /// A compact result already shows the employer. Add a short board name only
+    /// when another visible row uses that same name for a different board.
+    static func resultBoardDiscriminator(company: String, url: String, companies: [String], urls: [String], isolate: Bool = false) -> String? {
+        let key = employerMatchKey(company)
+        guard !key.isEmpty, let identity = DiscoveryPolicy.canonicalBoard(url) else { return nil }
+        var group: [DiscoveryBoardIdentity] = []
+        var seen = Set<String>()
+        for (rawName, rawURL) in zip(companies, urls) {
+            guard employerMatchKey(rawName) == key, let peer = DiscoveryPolicy.canonicalBoard(rawURL),
+                  seen.insert(peer.id).inserted else { continue }
+            group.append(peer)
+        }
+        guard group.count > 1, group.contains(where: { $0.id == identity.id }) else { return nil }
+        let caption = shortBoardCaption(identity, among: group)
+        guard !caption.isEmpty else { return nil }
+        return isolate ? "\u{2068}" + caption + "\u{2069}" : caption
+    }
+    private static func employerMatchKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
+    }
+    /// Greenhouse, Lever, and Lever EU are enough when that label occurs once.
+    /// Two boards that share both the employer name and that label use the
+    /// public board token, which is still shorter than the canonical URL.
+    private static func shortBoardCaption(_ identity: DiscoveryBoardIdentity, among group: [DiscoveryBoardIdentity]) -> String {
+        func brand(_ item: DiscoveryBoardIdentity) -> String {
+            switch item.provider {
+            case "greenhouse": return "Greenhouse"
+            case "lever": return item.region == "eu" ? "Lever EU" : "Lever"
+            default: return item.board
+            }
+        }
+        let mine = brand(identity)
+        let same = group.filter { brand($0) == mine }
+        return same.count <= 1 ? mine : identity.board
     }
 }
 

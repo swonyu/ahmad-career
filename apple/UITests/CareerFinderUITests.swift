@@ -70,6 +70,28 @@ final class CareerFinderUITests: XCTestCase {
         print(app.debugDescription)
         XCTFail("Expected a reachable control inside the visible content: \(element)")
     }
+    /// A lazy list drops the top row after the test scrolls down through long
+    /// employer rows. Swiping up looks further down. A short downward drag
+    /// brings the top action back without dismissing the sheet.
+    private func revealTowardTop(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4) {
+        for attempt in 0...swipes {
+            if element.exists {
+                let viewport = contentViewport(in: app)
+                let frame = element.frame
+                if element.isHittable && frame.minY >= viewport.minY && frame.maxY <= viewport.maxY { return }
+            }
+            if attempt == swipes { break }
+            let viewport = contentViewport(in: app)
+            let distance = min(180, max(viewport.height * 0.36, 1))
+            let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY - distance / 2))
+            let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + distance / 2))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        capture("top-control-not-reachable", app: app)
+        print(app.debugDescription)
+        XCTFail("Expected the top control after bounded downward swipes: \(element)")
+    }
     @MainActor
     private func tapVisibleText(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 25) {
         // A large Dynamic Type title can be taller than the visible text area.
@@ -2418,7 +2440,7 @@ final class CareerFinderUITests: XCTestCase {
                 XCTAssertEqual(row.value as? String, selected, "The actual directory row must be selected: \(name)")
             }
             let suggestedButton = app.buttons[suggested]
-            reveal(suggestedButton, in: app); suggestedButton.tap()
+            revealTowardTop(suggestedButton, in: app); suggestedButton.tap()
             let custom = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic employer")).element
             reveal(custom, in: app); custom.tap()
             reveal(action, in: app)

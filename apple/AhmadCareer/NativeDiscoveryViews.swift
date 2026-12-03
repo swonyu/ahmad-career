@@ -257,8 +257,11 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
-                                let board = DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar")
-                                if !board.isEmpty {
+                                let companies = discovery.visibleJobs.map(\.company)
+                                let urls = discovery.visibleJobs.map(\.url)
+                                if let board = DiscoveryPresentation.resultBoardDiscriminator(
+                                    company: job.company, url: job.url, companies: companies, urls: urls,
+                                    isolate: l10n.locale.language.languageCode?.identifier == "ar") {
                                     Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
@@ -511,10 +514,9 @@ struct NativeDiscoveryBoards: View {
                     if let choice = discovery.saudiEmployerChoice() {
                         let title = l10n(discovery.query.sources.isEmpty ? "Select Saudi employers only" : "Add Saudi employers")
                         let arabic = l10n.locale.language.languageCode?.identifier == "ar"
-                        let names = zip(choice.names, choice.sourceIDs).map { name, id in
-                            let boardUrl = discovery.catalog?.sources.first { $0.id == id }?.boardUrl ?? ""
-                            return DiscoveryPresentation.directoryBoardLine(name: name, boardUrl: boardUrl, isolate: arabic)
-                        }.joined(separator: arabic ? "، " : ", ")
+                        let boardURLs = choice.sourceIDs.map { id in discovery.catalog?.sources.first { $0.id == id }?.boardUrl ?? "" }
+                        let names = DiscoveryPresentation.compactEmployerSummary(
+                            names: choice.names, boardURLs: boardURLs, separator: arabic ? "، " : ", ", isolate: arabic)
                         Button { discovery.selectSaudiEmployers() } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(title)

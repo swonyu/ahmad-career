@@ -771,6 +771,37 @@ private final class DiscoverySuite {
         }
         do {
             let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]
+            let held = DiscoveryPage(ok: true, version: 1, generatedAt: firstChecked, status: "partial",
+                jobs: [originalB], sources: [source(a, "unavailable", 0), source(b, "fresh", 1)],
+                nextCursor: "next", totalMatches: 2, limited: false, notice: "Synthetic retained posting while one board is down")
+            let recovered = job(a, a + ":20000000-0000-4000-8000-000000000009", "Recovered board result", laterChecked)
+            service.handle = { _, cursor in
+                if cursor == nil { return held }
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                let selected = originalB
+                let rewritten = DiscoveryJob(id: selected.id, sourceId: a, sourceName: "Recovered other employer", provider: "lever",
+                    title: "Replaced title", company: "Recovered other employer",
+                    url: "https://jobs.lever.co/synthetic-a/" + String(selected.id.split(separator: ":").last!),
+                    location: "Jeddah", country: "SA", remote: false, summary: "Synthetic employer swap", publishedAt: nil,
+                    updatedAt: nil, checkedAt: laterChecked, stale: false)
+                return DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete",
+                    jobs: [rewritten, recovered], sources: [source(a, "fresh", 1), source(b, "fresh", 1)],
+                    nextCursor: nil, totalMatches: 2, limited: false, notice: "Synthetic recovered board")
+            }
+            await model.search()
+            let selected = model.jobs[0]
+            await model.search(more: true)
+            let returned = model.jobs.first { $0.id == selected.id }
+            try check(returned?.company == selected.company && returned?.url == selected.url
+                && returned?.sourceId == selected.sourceId && returned?.title == selected.title
+                && returned?.sourceName == selected.sourceName
+                && model.jobs.contains { $0.id == recovered.id && $0.sourceId == a },
+                "After another board recovers, the selected retained posting still refers to the same employer")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
             model.query.sources = [a, b]; model.query.location = "Riyadh"; await model.search()
             let submitted = model.lastQuery
             let gate = DiscoveryGate()
@@ -1600,6 +1631,26 @@ private final class DiscoverySuite {
             "Arabic board lines isolate each host so the shared name cannot reorder the URL")
         try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
             "An unrecognized posting adds no blank Arabic isolate to the result row")
+        let saudiNames = ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"]
+        let saudiURLs = ["https://job-boards.greenhouse.io/synthetic-north", europeURL, "https://job-boards.eu.greenhouse.io/synthetic-south"]
+        let saudiSummary = DiscoveryPresentation.compactEmployerSummary(names: saudiNames, boardURLs: saudiURLs, separator: ", ")
+        try check(saudiSummary == saudiNames.joined(separator: ", ") && !saudiSummary.contains("https://") && !saudiSummary.contains(" · "),
+            "Distinct Saudi employers stay human-readable names on the multi-select action")
+        let collided = DiscoveryPresentation.compactEmployerSummary(
+            names: ["East Studio", "East Studio"], boardURLs: [globalURL, europeURL], separator: ", ")
+        try check(collided == "East Studio · Lever, East Studio · Lever EU" && !collided.contains("https://"),
+            "A repeated employer name on the action uses Lever and Lever EU, not the board URLs")
+        let sameHost = DiscoveryPresentation.compactEmployerSummary(
+            names: ["Shared synthetic name", "Shared synthetic name"],
+            boardURLs: ["https://jobs.lever.co/synthetic-a", "https://jobs.lever.co/synthetic-b"], separator: ", ")
+        try check(sameHost == "Shared synthetic name · synthetic-a, Shared synthetic name · synthetic-b"
+            && !sameHost.contains("https://"),
+            "Two global Lever boards that share a name use the short board token")
+        try check(DiscoveryPresentation.resultBoardDiscriminator(company: "North Studio", url: saudiURLs[0], companies: saudiNames, urls: saudiURLs) == nil
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: globalURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever"
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: europeURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever EU"
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "Shared synthetic name", url: "https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", companies: ["Shared synthetic name", "Shared synthetic name"], urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"]) == "synthetic-a",
+            "A result card adds a short discriminator only when the visible employer name is shared by another board")
         let firstToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
         let nextToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001", "south:1002"], sourceKeys: ["north:unavailable", "south:fresh"])
         try check(firstToken != nil && firstToken == DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
