@@ -65,6 +65,7 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
     private var attempts: [[String: ApplicationValue]] {
         // The production activity list reverses service order, so old A is first.
         [attempt("legacy", title: "Legacy history without CV", state: "uncertain", filename: nil, revision: nil),
+         attempt("hidden", title: "Legacy receipt with hidden PDF name", state: "confirmed", filename: "\u{feff}.pdf"),
          attempt("confirmed", title: "Synthetic confirmed example", state: "confirmed", evidence: "live"),
          attempt("uncertain", title: "Uncertain history example", state: "uncertain"),
          attempt("test", title: "Synthetic test receipt", state: "confirmed"),

@@ -424,6 +424,7 @@ enum MobileApplicationPolicy {
             text = text.replacingOccurrences(of: mark, with: "")
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     /// The CV line withholds a stored name when service trimming, matching JavaScript
     /// trim(), leaves a leading dot. The receipt row itself stays valid.
     static func receiptResumeName(_ name: String?) -> String? {

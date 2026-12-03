@@ -75,7 +75,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let prefix = "cv-history-\(language)-\(phase)-\(name)"
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = prefix; image.lifetime = .keepAlways; add(image)
         let ax = XCTAttachment(string: app.debugDescription); ax.name = prefix + "-original-AX"; ax.lifetime = .keepAlways; add(ax)
-        let contexts = ["attempt.prepared", "attempt.test", "attempt.uncertain", "attempt.confirmed", "attempt.legacy",
+        let contexts = ["attempt.prepared", "attempt.test", "attempt.uncertain", "attempt.confirmed", "attempt.legacy", "attempt.hidden",
                         "review.cv-review-b.review-b", "record." + recordID]
         var identifiers: [String] = []
         for context in contexts {
@@ -382,6 +382,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
             ("test", "Synthetic test receipt", localized("Test receipt", "إيصال اختباري"), "CV-A.pdf", revisionText(7)),
             ("uncertain", "Uncertain history example", localized("Needs verification", "تحتاج إلى تحقق"), "CV-A.pdf", revisionText(7)),
             ("confirmed", "Synthetic confirmed example", localized("Confirmed", "تم تأكيد الإرسال"), "CV-A.pdf", revisionText(7)),
+            ("hidden", "Legacy receipt with hidden PDF name", localized("Test receipt", "إيصال اختباري"), nil, revisionText(7)),
             ("legacy", "Legacy history without CV", localized("Needs verification", "تحتاج إلى تحقق"), nil, nil)]
         for (id, title, status, name, revision) in cases {
             let state = item("application.state.attempt." + id, app: app)
