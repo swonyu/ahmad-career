@@ -129,6 +129,61 @@ struct CVProfileReaderCheck {
         check(realisticValue.values[.city] == "Riyadh" && realisticValue.values[.country] == "SA"
               && realisticValue.values.values.allSatisfy({ !$0.contains("bea.reviewer") && !$0.contains("509876543") }),
               "standalone city-country header is recognized and reference contacts are omitted")
+        let compactEnglish = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nEmail: testing@example.test | Mobile: 050 123 4567 | Location: Riyadh, Saudi Arabia",
+                                                  fingerprint: "compact-en")
+        check(compactEnglish.values[.email] == "testing@example.test" && compactEnglish.values[.phone] == "050 123 4567"
+              && compactEnglish.values[.city] == "Riyadh" && compactEnglish.values[.country] == "SA",
+              "English labeled contact segments retain the phone and location")
+        let compactArabic = CVProfileSuggestions(text: "منى مثال\nمهندسة برمجيات\nالموقع: الرياض، السعودية | الجوال: ٠٥٠ ١٢٣ ٤٥٦٧ | البريد: testing@example.test",
+                                                 fingerprint: "compact-ar")
+        check(compactArabic.values[.email] == "testing@example.test" && compactArabic.values[.phone] == "050 123 4567"
+              && compactArabic.values[.city] == "الرياض" && compactArabic.values[.country] == "SA",
+              "Arabic labeled contact segments retain the phone and location")
+        let saudiBarePhone = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\ntesting@example.test | 050 123 4567",
+                                                  fingerprint: "saudi-bare")
+        check(saudiBarePhone.values[.phone] == "050 123 4567" && saudiBarePhone.values[.city] == "Riyadh"
+              && saudiBarePhone.values[.country] == "SA", "standalone Saudi mobile requires an identified Saudi applicant location")
+        let foreignInvoice = CVProfileSuggestions(text: "Nom Exemple\nSoftware Engineer\nLocation: Paris, France\nInvoice ID: 0501234567",
+                                                  fingerprint: "foreign-invoice")
+        check(foreignInvoice.values[.city] == "Paris" && foreignInvoice.values[.country] == "FR"
+              && foreignInvoice.values[.phone] == nil, "invoice identifier is not an applicant phone")
+        let inlineInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\ntesting@example.test   +966 50 123 4567",
+                                                       fingerprint: "inline-international")
+        check(inlineInternational.values[.email] == "testing@example.test" && inlineInternational.values[.phone] == "+966 50 123 4567",
+              "email and international phone on one segment remain readable")
+        let glyphInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\n✉ testing@example.test   ☎ +966 50 123 4567",
+                                                      fingerprint: "glyph-international")
+        check(glyphInternational.values[.email] == "testing@example.test" && glyphInternational.values[.phone] == "+966 50 123 4567",
+              "email and telephone glyphs remain readable")
+        let telInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\nTel: +966 50 123 4567",
+                                                    fingerprint: "tel-international")
+        check(telInternational.values[.phone] == "+966 50 123 4567", "Tel label remains readable")
+        let invoiceInternational = CVProfileSuggestions(text: "Test Person\nSoftware Engineer\nParis, France\nInvoice ID: +966 50 123 4567",
+                                                        fingerprint: "invoice-international")
+        check(invoiceInternational.values[.phone] == nil, "same shaped number in an invoice label stays omitted")
+        let contactWithPrefix = CVProfileSuggestions(text: "Nom Exemple\nSoftware Engineer\nParis, France\nContact: +33 612345678",
+                                                     fingerprint: "contact-plus")
+        check(contactWithPrefix.values[.phone] == "+33 612345678", "explicit international contact remains supported")
+        let foreignBarePhone = CVProfileSuggestions(text: "Nom Exemple\nSoftware Engineer\nParis, France\nexample@example.test | 050 123 4567",
+                                                    fingerprint: "foreign-bare")
+        check(foreignBarePhone.values[.phone] == nil, "unlabeled Saudi mobile is not inferred for a foreign applicant location")
+        let conflictingCountries = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nParis, France\nCountry: Saudi Arabia | 050 123 4567",
+                                                        fingerprint: "country-conflict")
+        check(conflictingCountries.values[.phone] == nil, "conflicting country evidence cannot enable domestic phone inference")
+        let ambiguousBarePhones = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\n050 123 4567 | 059 123 4567",
+                                                       fingerprint: "ambiguous-bare")
+        check(ambiguousBarePhones.values[.phone] == nil, "distinct bare mobile candidates remain ambiguous")
+        let ambiguousLabeledPhones = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\nMobile: 050 123 4567 | Phone: 059 123 4567",
+                                                          fingerprint: "ambiguous-labeled")
+        check(ambiguousLabeledPhones.values[.phone] == nil, "conflicting labeled phone candidates remain ambiguous")
+        let dateAndReference = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\n05-12-2026-12\nReferences\n0501234567",
+                                                    fingerprint: "date-reference")
+        check(dateAndReference.values[.phone] == nil, "date-shaped and reference values are not applicant phones")
+        var enteredCompact = PhoneApplicationProfile()
+        enteredCompact.phone = "+971 501234567"; enteredCompact.city = "Dubai"; enteredCompact.country = "AE"
+        let preservedCompact = compactEnglish.applying(Set(CVProfileSuggestions.Field.allCases), to: enteredCompact)
+        check(preservedCompact.phone == enteredCompact.phone && preservedCompact.city == enteredCompact.city
+              && preservedCompact.country == enteredCompact.country, "CV contact suggestions preserve entered phone and location")
         let targetSentence = CVProfileSuggestions(text: "Target jobs in Riyadh, Saudi Arabia (UTC+3) · Preferred location\nContact: a.example@example.test",
                                                   fingerprint: "synthetic-negative")
         check(targetSentence.values[.city] == nil && targetSentence.values[.country] == nil,
