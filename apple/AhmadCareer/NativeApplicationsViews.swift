@@ -2394,6 +2394,7 @@ struct NativeApplicationServiceLinks: View {
 
 struct NativeStartLogin: View {
     @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let enterCode: () -> Void
     @State private var status: [String: ApplicationValue]?
 
@@ -2409,11 +2410,14 @@ struct NativeStartLogin: View {
                             .frame(width: google ? 20 : 24, height: 24)
                             .frame(width: 24)
                             .accessibilityHidden(true)
-                        Text(l10n(provider.title))
+                        Text(dynamicTypeSize.isAccessibilitySize
+                             ? (google ? "Google" : "LinkedIn")
+                             : l10n(provider.title))
                             .font(.body.weight(.medium))
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityLabel(l10n(provider.title))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)

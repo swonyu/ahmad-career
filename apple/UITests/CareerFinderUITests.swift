@@ -1473,6 +1473,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(li.label, linkedin)
             XCTAssertTrue(g.isHittable && li.isHittable)
             XCTAssertGreaterThanOrEqual(g.frame.height, 44)
+            XCTAssertLessThan(g.frame.height, 120, "The largest text size must keep both sign-in choices on the opening screen")
+            XCTAssertLessThan(li.frame.height, 120, "The largest text size must keep both sign-in choices on the opening screen")
             XCTAssertEqual(g.frame.width, li.frame.width, accuracy: 1)
             capture(languages == "(ar)" ? "login-large-ar" : "login-large-en", app: app)
             let code = app.buttons["home.login.code"]
