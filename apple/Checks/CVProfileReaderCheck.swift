@@ -279,6 +279,48 @@ struct CVProfileReaderCheck {
         check(arabicToolHeadline.values[.firstName] == "ليلى" && arabicToolHeadline.values[.lastName] == "مثال"
             && arabicToolHeadline.values[.headline] == "مطورة تطبيقات | Python · Swift",
             "an Arabic explicit role with Latin tools is retained without a translated guess")
+        for specialty in ["Studio QA | Web, Mobile & API Testing",
+                          "Arabic AI Training & Model Evaluation | Transcription · Data",
+                          "AI Training & Model Evaluation | Ruby · Lua · C++"] {
+            let value = CVProfileSuggestions(text: "MIRA QUILL\n\(specialty)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                                             fingerprint: "fictional-anchored-qa-training")
+            check(value.values[.firstName] == "MIRA" && value.values[.lastName] == "QUILL"
+                && value.values[.headline] == specialty,
+                "a verified name, professional specialty and adjacent contact anchor the complete headline")
+            check(value.values[.city] == "Jeddah" && value.values[.country] == "SA"
+                && value.values[.email] == "intake@example.test" && value.values[.phone] == "+966 501234567",
+                "the professional QA line does not create a false country before the actual contact location")
+        }
+        let qaPDF = renderedTextPDF("MIRA QUILL\nStudio QA | Web, Mobile & API Testing\nJeddah, Saudi Arabia | intake@example.test | +966 501234567")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(qaPDF, fingerprint: "fictional-qa-pdf").outcome {
+            check(value.values[.headline] == "Studio QA | Web, Mobile & API Testing"
+                && value.values[.city] == "Jeddah" && value.values[.country] == "SA",
+                "the actual PDFKit path distinguishes QA specialty from country")
+        } else { preconditionFailure("fictional QA PDF must be reviewable") }
+        let titlecaseSpecialty = CVProfileSuggestions(text: """
+            Mira Quill — Curriculum Vitae Page 1 of 2
+            Mira Quill
+            Studio QA | Web, Mobile & API Testing
+            Jeddah, Saudi Arabia
+            mira.quill@example.test | +966 501234567
+            """, fingerprint: "fictional-titlecase-qa")
+        check(titlecaseSpecialty.values[.firstName] == "Mira" && titlecaseSpecialty.values[.lastName] == "Quill"
+            && titlecaseSpecialty.values[.headline] == "Studio QA | Web, Mobile & API Testing"
+            && titlecaseSpecialty.values[.city] == "Jeddah" && titlecaseSpecialty.values[.country] == "SA",
+            "a repeated printed name and two-line contact block also anchor a QA specialty")
+        let genuineQALocation = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer | Python
+            Doha QA | intake@example.test | +966 501234567
+            """, fingerprint: "fictional-genuine-qa-location")
+        check(genuineQALocation.values[.city] == "Doha" && genuineQALocation.values[.country] == "QA",
+              "a genuine Doha QA contact location remains available")
+        for unanchored in ["MIRA QUILL\nStudio QA | Web, Mobile & API Testing\nJeddah, Saudi Arabia | intake@example.test",
+                           "MIRA QUILL\nStudio QA | Contact Details\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                           "MIRA QUILL\nAI Training & Model Evaluation | Find Your Next Opportunity\nJeddah, Saudi Arabia | intake@example.test | +966 501234567"] {
+            let value = CVProfileSuggestions(text: unanchored, fingerprint: "fictional-unanchored-specialty")
+            check(value.values[.headline] == nil, "an unverified or marketing specialty cannot become a headline")
+        }
         for falseTagline in ["References | Contact Details", "Open to Work | Find Your Next Opportunity",
                              "AI Application Developer | Contact Details", "AI Application Developer — Open to Work",
                              "AI Application Developer | Jeddah"] {
