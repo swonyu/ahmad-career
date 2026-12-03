@@ -53,8 +53,12 @@ struct NativeDiscoveryScreen: View {
                         .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
                         .accessibilityIdentifier("discovery.location")
                 }
-                Toggle(l10n("Remote roles only"), isOn: $discovery.query.remoteOnly)
-                    .accessibilityIdentifier("discovery.remote")
+                Toggle(isOn: $discovery.query.remoteOnly) {
+                    Text(l10n("Remote roles only"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("discovery.remote")
                 if discovery.isSearching {
                     ProgressView {
                         Text(l10n("Checking your employer boards…"))
@@ -202,6 +206,7 @@ struct NativeDiscoveryScreen: View {
                             Button { discovery.showNewOnly.toggle() } label: {
                                 HStack {
                                     Text(l10n("New only"))
+                                        .fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 8)
                                     Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(NativeDesign.accent)
@@ -210,6 +215,7 @@ struct NativeDiscoveryScreen: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .disabled(!discovery.alertMatchIDs.isEmpty)
                             .accessibilityLabel(l10n("New only"))
                             .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
                             .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])

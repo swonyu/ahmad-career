@@ -113,6 +113,10 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
     func testWatchedSearchStaysReachableAtLargestTextInEnglishAndArabic() {
         for language in ["en", "ar"] {
             let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
+            let remote = app.descendants(matching: .any).matching(identifier: "discovery.remote").firstMatch
+            reveal(remote, in: app)
+            XCTAssertTrue(remote.isHittable, remote.label)
+            XCTAssertTrue(remote.label.contains(language == "ar" ? "وظائف عن بُعد فقط" : "Remote roles only"), remote.label)
             let boards = app.buttons["discovery.chooseBoards"]
             reveal(boards, in: app)
             XCTAssertTrue(boards.isHittable, boards.label)
@@ -277,6 +281,14 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             }
             XCTAssertTrue(showAll.isHittable, showAll.label)
             XCTAssertTrue(showAll.label.contains(language == "ar" ? "عرض كل النتائج" : "Show all results"), showAll.label)
+            let newOnly = app.buttons["discovery.newOnly"]
+            for _ in 0..<12 {
+                if newOnly.exists && newOnly.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(newOnly.isHittable, newOnly.label)
+            XCTAssertTrue(newOnly.label.contains(language == "ar" ? "الجديد فقط" : "New only"), newOnly.label)
+            XCTAssertFalse(newOnly.isEnabled, "New only stays off while the watched matches are shown")
             let remembered = app.descendants(matching: .any).matching(identifier: "discovery.job.\(role)").firstMatch
             for _ in 0..<16 {
                 if remembered.exists && remembered.isHittable { break }
@@ -321,6 +333,12 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
                 app.swipeDown()
             }
             showAll.tap()
+            for _ in 0..<12 {
+                if newOnly.exists && newOnly.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(newOnly.isHittable, newOnly.label)
+            XCTAssertTrue(newOnly.isEnabled, "New only applies again after the watched matches are cleared")
             let prior = app.descendants(matching: .any).matching(identifier: "discovery.job.\(earlier)").firstMatch
             for _ in 0..<16 {
                 if prior.exists { break }
