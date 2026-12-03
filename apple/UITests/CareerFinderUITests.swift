@@ -1642,8 +1642,10 @@ final class CareerFinderUITests: XCTestCase {
             revealTowardTop(searchAgain, in: app)
             searchAgain.tap()
             let role = element("discovery.job.fixture-design", app: app)
-            reveal(role, in: app)
-            XCTAssertTrue(role.exists, "Search still returns the synthetic posting")
+            for _ in 0..<12 where !role.exists { app.swipeUp() }
+            XCTAssertTrue(role.exists && role.label.contains("Interface designer")
+                          && role.label.contains("Synthetic employer"),
+                          "Search still returns the selected synthetic posting")
             XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected, "Search stays on the Search tab")
             XCTAssertEqual(app.state, .runningForeground)
             app.terminate()
