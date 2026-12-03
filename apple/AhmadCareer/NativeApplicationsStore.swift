@@ -163,6 +163,8 @@ final class NativeApplicationsStore: ObservableObject {
         state.recoveredOpportunityDrafts.filter { $0.scope == state.recordScope }.map(\.draft)
     }
     var profileReadiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    /// Hosted LinkedIn sign-in follows the saved service, including after that service disconnects.
+    var offersHostedLinkedInSignIn: Bool { MobileApplicationPolicy.isHostedService(state.serviceAddress) }
     func currentLinkedInSuggestion(for context: ApplicationProfileEditContext) -> LinkedInProfileSuggestion? {
         guard connected, hasFreshWorkspace, MobileApplicationPolicy.isHostedService(state.serviceAddress),
               !hasConflict(for: context),
