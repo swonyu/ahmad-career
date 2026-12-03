@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -18,6 +18,7 @@ final class CareerFinderUITests: XCTestCase {
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
+        if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -2484,6 +2485,53 @@ final class CareerFinderUITests: XCTestCase {
                       "A different board with the same name remains fresh")
         app.terminate()
     }
+
+    @MainActor
+    private func verifyDiscoveryEmployerLink(arabic: Bool) {
+        let id = UUID().uuidString
+        print("Discovery external link acceptance ID: \(id)")
+        let app = launch(id: id, languages: arabic ? "(ar)" : "(en)", retainedStaleRows: true,
+                         externalPostingIntercept: true)
+        tab(arabic ? "البحث" : "Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let roleID = "lever:global:synthetic-a:20000000-0000-4000-8000-000000000001"
+        let role = element("discovery.job." + roleID, app: app)
+        reveal(role, in: app)
+        role.tap()
+
+        let link = element("discovery.externalPosting", app: app)
+        reveal(link, in: app)
+        XCTAssertEqual(link.label, arabic ? "التقديم عبر موقع جهة العمل" : "Apply on the employer’s website")
+        capture(arabic ? "manual-employer-link-fresh-dark-ar" : "manual-employer-link-fresh-dark-en", app: app)
+        link.tap()
+        XCTAssertEqual(app.state, .runningForeground, "The offline fixture must intercept the external link")
+        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].exists, "Opening a posting must not save or mark it applied")
+
+        let back = app.navigationBars[arabic ? "فرصة" : "Opportunity"].buttons.firstMatch
+        XCTAssertTrue(back.exists)
+        back.tap()
+        let load = app.buttons["discovery.loadMore"]
+        reveal(load, in: app)
+        load.tap()
+        reveal(role, in: app)
+        XCTAssertTrue(role.label.contains(arabic ? "نتيجة سابقة" : "Previous result"),
+                      "The later stale board must mark this same posting as historical")
+        role.tap()
+
+        reveal(link, in: app)
+        XCTAssertEqual(link.label, arabic ? "فتح إعلان جهة العمل" : "Open employer posting")
+        capture(arabic ? "manual-employer-link-stale-dark-ar" : "manual-employer-link-stale-dark-en", app: app)
+        link.tap()
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].exists)
+        app.terminate()
+    }
+
+    @MainActor
+    func testManualEmployerLinkFreshAndStaleEnglish() { verifyDiscoveryEmployerLink(arabic: false) }
+
+    @MainActor
+    func testManualEmployerLinkFreshAndStaleArabic() { verifyDiscoveryEmployerLink(arabic: true) }
 
     @MainActor
     func testSearchButtonIsAboveTabsAtLargestTextOnArrival() {
