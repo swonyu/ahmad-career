@@ -264,10 +264,15 @@ struct NativeDiscoveryScreen: View {
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 Section {
                     if let watch = searchAlerts.watch {
-                        Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
-                            .font(.subheadline.weight(.semibold))
-                        Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
-                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
+                                .font(.subheadline.weight(.semibold))
+                            Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
+                            Text(watchedEmployerNames(watch))
+                        }
+                        .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("discovery.alerts.watchedSummary")
                         Button(l10n("View watched search")) {
                             Task { await searchAlerts.openWatchedSearch(in: discovery) }
                         }
@@ -385,6 +390,14 @@ struct NativeDiscoveryScreen: View {
             }
         }
       }
+    }
+    private func watchedEmployerNames(_ watch: SearchAlertWatch) -> String {
+        let names = watch.sources.map { id in
+            let name = discovery.catalog?.sources.first { $0.id == id }?.name
+                ?? discovery.page?.sources.first { $0.id == id }?.name
+            return "\u{2068}" + (name ?? discovery.boardDisplay(id)) + "\u{2069}"
+        }
+        return names.formatted(.list(type: .and).locale(l10n.locale))
     }
     private var watchingCurrentSearch: Bool {
         guard let watch = searchAlerts.watch, watch.scope == discovery.currentScope,
