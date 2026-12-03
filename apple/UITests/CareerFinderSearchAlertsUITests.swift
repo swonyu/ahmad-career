@@ -331,6 +331,24 @@ final class CareerFinderSystemIntentTests: XCTestCase {
     }
 
     @MainActor
+    func testPostingAnalysisThroughShortcutsReturnsOnlySourceText() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        for posting in [
+            "Responsibilities include quality checks and clear handovers.\nA degree is optional.\nExperience with CAD is required.",
+            "تشمل المهام مراجعة تقارير الجودة.\nيُفضّل وجود خبرة في التحليل."
+        ] {
+            let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+                .intents["AnalyzeJobPostingIntent"].makeIntent(postingText: posting)
+            let excerpts: String = try await intent.run().value
+            let lines = excerpts.split(separator: "\n")
+            XCTAssertFalse(lines.isEmpty)
+            XCTAssertLessThanOrEqual(lines.count, 3)
+            XCTAssertTrue(lines.allSatisfy { posting.contains($0) }, "The intent must return verbatim posting excerpts.")
+        }
+    }
+
+    @MainActor
     func testWatchedSearchWithoutSavedWatchThrowsInsteadOfReturningZero() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
         _ = launchOfflineIntentHost()
