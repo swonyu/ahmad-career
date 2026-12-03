@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -21,6 +21,7 @@ final class CareerFinderUITests: XCTestCase {
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
+        if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -2273,6 +2274,77 @@ final class CareerFinderUITests: XCTestCase {
             revealEmployerPosting(linkID, in: app)
             XCTAssertEqual(element(linkID, app: app).label.contains("Previous application or attempt"), hasHistory)
         }
+        app.terminate()
+    }
+
+    @MainActor
+    func testSparseSearchAdPlacementAndDailyLimitOffline() {
+        let id = UUID().uuidString
+        let app = launch(id: id, currentSearchApply: "full", syntheticSearchAd: true)
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let ad = element("discovery.ad.inline", app: app)
+        reveal(ad, in: app)
+        let sixth = element("discovery.job.fixture-bulk-6", app: app)
+        let seventh = element("discovery.job.fixture-bulk-7", app: app)
+        XCTAssertTrue(sixth.exists && seventh.exists)
+        XCTAssertLessThanOrEqual(sixth.frame.maxY, ad.frame.minY + 2)
+        XCTAssertLessThanOrEqual(ad.frame.maxY, seventh.frame.minY + 2)
+        XCTAssertLessThan(ad.frame.height, 160, "The ad should remain a compact list card")
+        XCTAssertLessThan(ad.frame.maxY, app.tabBars.firstMatch.frame.minY - 8)
+        XCTAssertEqual(app.staticTexts["discovery.ad.label"].label, "Ad")
+        XCTAssertGreaterThanOrEqual(app.buttons["discovery.ad.report"].frame.width, 44)
+        XCTAssertGreaterThanOrEqual(app.buttons["discovery.ad.report"].frame.height, 44)
+        let beforeTap = ad.frame
+        app.buttons["discovery.ad.open"].tap()
+        XCTAssertEqual(element("discovery.ad.actions", app: app).label, "opened",
+                       "The creative tap must fire only its own action")
+        XCTAssertTrue(ad.exists && app.buttons["discovery.ad.open"].isHittable)
+        XCTAssertEqual(ad.frame.minY, beforeTap.minY, accuracy: 2, "An impression must not remove or move the card")
+        app.buttons["discovery.ad.report"].tap()
+        XCTAssertEqual(element("discovery.ad.actions", app: app).label, "opened,reported",
+                       "The report tap must fire only its own action once")
+        capture("search-inline-ad-en", app: app)
+
+        top(app)
+        revealTowardTop(app.buttons["discovery.search"], in: app)
+        app.buttons["discovery.search"].tap()
+        reveal(element("discovery.job.fixture-bulk-7", app: app), in: app)
+        XCTAssertFalse(ad.exists, "A new Search cannot create a second ad inside 24 hours")
+        app.terminate()
+
+        let relaunched = launch(id: id, currentSearchApply: "full", syntheticSearchAd: true)
+        tab("Search", in: relaunched)
+        relaunched.buttons["discovery.search"].tap()
+        reveal(element("discovery.job.fixture-bulk-7", app: relaunched), in: relaunched)
+        XCTAssertFalse(element("discovery.ad.inline", app: relaunched).exists,
+                       "The device-local cap must survive relaunch")
+        relaunched.terminate()
+
+        let empty = launch(currentSearchApply: "full")
+        tab("Search", in: empty)
+        empty.buttons["discovery.search"].tap()
+        let emptySeventh = element("discovery.job.fixture-bulk-7", app: empty)
+        reveal(emptySeventh, in: empty)
+        XCTAssertFalse(element("discovery.ad.inline", app: empty).exists)
+        let emptySixth = element("discovery.job.fixture-bulk-6", app: empty)
+        XCTAssertTrue(emptySixth.exists)
+        XCTAssertLessThan(emptySeventh.frame.minY - emptySixth.frame.maxY, 24,
+                          "No inventory should leave no spacer between jobs")
+        empty.terminate()
+    }
+
+    @MainActor
+    func testSparseSearchAdArabicLabelOffline() {
+        let app = launch(languages: "(ar)", currentSearchApply: "full", syntheticSearchAd: true)
+        tab("البحث", in: app)
+        app.buttons["discovery.search"].tap()
+        let ad = element("discovery.ad.inline", app: app)
+        reveal(ad, in: app)
+        XCTAssertEqual(app.staticTexts["discovery.ad.label"].label, "إعلان")
+        XCTAssertTrue(app.buttons["discovery.ad.report"].exists)
+        XCTAssertGreaterThanOrEqual(app.buttons["discovery.ad.report"].frame.height, 44)
+        capture("search-inline-ad-ar", app: app)
         app.terminate()
     }
 
