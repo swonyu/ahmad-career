@@ -256,6 +256,14 @@ enum MobileApplicationPolicy {
         let state = value["state"]?.string ?? ""
         return state == "confirmed" && !isVerified(value) ? "uncertain" : state
     }
+    /// The next application batch waits until this row is a verified receipt, a rejection, or a stop.
+    /// A confirmed row that still displays as needing verification is not settled.
+    static func receiptIsSettled(_ value: [String: ApplicationValue]) -> Bool {
+        switch displayState(value) {
+        case "confirmed", "rejected", "cancelled": return true
+        default: return false
+        }
+    }
     static func jobIdentity(_ text: String) -> String {
         guard var parts = URLComponents(string: text), let host = parts.host?.lowercased() else { return text }
         parts.scheme = parts.scheme?.lowercased(); parts.host = host; parts.fragment = nil

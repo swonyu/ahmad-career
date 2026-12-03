@@ -786,14 +786,14 @@ private struct NativeCurrentSearchApply: View {
         for planID in submittedPlanIDs {
             let rows = applications.attempts.filter { $0["planId"]?.string == planID }
             if rows.count < (submittedPlanExpected[planID] ?? 1)
-                || rows.contains(where: { !["confirmed", "rejected", "cancelled"].contains($0["state"]?.string ?? "") }) {
+                || rows.contains(where: { !MobileApplicationPolicy.receiptIsSettled($0) }) {
                 return true
             }
         }
         return applications.attempts.contains { row in
             guard let url = row["url"]?.string,
                   submittedIdentities.contains(MobileApplicationPolicy.jobIdentity(url)) else { return false }
-            return ["ready", "dispatching", "uncertain", "rate_limited"].contains(row["state"]?.string ?? "")
+            return !MobileApplicationPolicy.receiptIsSettled(row)
         }
     }
     private var canPrepare: Bool {

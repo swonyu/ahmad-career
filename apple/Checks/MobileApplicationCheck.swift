@@ -145,6 +145,18 @@ struct MobileApplicationCheck {
         check(MobileApplicationPolicy.stateTitle("confirmed", test: true) == "Test receipt", "Test receipts stay labeled")
         check(MobileApplicationPolicy.stateTitle("uncertain") == "Needs verification", "Uncertainty is visible")
         check(MobileApplicationPolicy.stateTitle("ready") == "Prepared draft", "A prepared draft never claims submission")
+        check(MobileApplicationPolicy.receiptIsSettled(good) && MobileApplicationPolicy.receiptIsSettled(testReceipt),
+              "Verified live and test receipts settle a batch")
+        check(MobileApplicationPolicy.receiptIsSettled(["state": .string("rejected")])
+              && MobileApplicationPolicy.receiptIsSettled(["state": .string("cancelled")]),
+              "A rejection or stop settles a batch without pretending to be a provider receipt")
+        var historicalReceipt = good; historicalReceipt["_careerHistoricalApplicationId"] = .bool(true)
+        let unsettled = [legacyReceipt, historicalReceipt, preparedReceipt, malformed]
+            + ["ready", "dispatching", "uncertain", "rate_limited", "blocked", "unknown"].map { state -> [String: ApplicationValue] in
+                var row = good; row["state"] = .string(state); return row
+            }
+        check(unsettled.allSatisfy { !MobileApplicationPolicy.receiptIsSettled($0) },
+              "Needs verification, pending, blocked and unknown rows keep the next batch waiting")
         let historicalCV: [String: ApplicationValue] = ["resumeName": .string("CV-A.pdf"), "profileRevision": .number(7)]
         let historicalDetails = ApplicationCVDetails(attempt: historicalCV)
         check(historicalDetails.resumeName == "CV-A.pdf" && historicalDetails.profileRevision == 7,
