@@ -229,7 +229,9 @@ struct NativeDiscoveryScreen: View {
                         focusedField = nil
                         showingCurrentSearchApply = true
                     } label: {
-                        Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
+                        Label(l10n(discovery.alertMatchIDs.isEmpty
+                                  ? (applications.submissionAvailable ? "Auto Apply to current results" : "Review current results")
+                                  : (applications.submissionAvailable ? "Auto Apply to shown matches" : "Review shown matches")),
                               systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

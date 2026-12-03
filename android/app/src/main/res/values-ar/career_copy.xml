@@ -203,6 +203,7 @@
     <string name="c_8d25a280d16f" formatted="false">"التقديم التلقائي متوقف مؤقتًا على هذا الهاتف لأن سجل تقديم يحتاج إلى مراجعة. أوقف العمل النشط وحدّث إيصالات الإرسال. لا يوقف هذا الخدمة أو هاتفًا آخر."</string>
     <string name="c_17a1531280ba" formatted="false">"تدعم التقديم التلقائي"</string>
     <string name="c_fd470dd7845b" formatted="false">"التقديم التلقائي على نتائج البحث الحالي"</string>
+    <string name="c_3f60ea34dafe" formatted="false">"التقديم التلقائي على التطابقات المعروضة"</string>
     <string name="c_94eed269b3a4" formatted="false">"التقديم التلقائي · الوظائف: {0}"</string>
     <string name="c_a28571e1bf0a" formatted="false">"الإرسال التلقائي إلى جهات العمل غير مفعّل لهذه الخدمة. لا يزال بإمكانك التقديم مباشرةً على موقع جهة العمل."</string>
     <string name="c_15780d63744d" formatted="false">"الإرسال التلقائي غير مفعّل"</string>
@@ -1228,6 +1229,7 @@
     <string name="c_17c769cbd62d" formatted="false">"مراجعة الطلبات المتبقية"</string>
     <string name="c_6ef0d02f497f" formatted="false">"مراجعة مسودة الهاتف المحفوظة"</string>
     <string name="c_828f66ca967c" formatted="false">"مراجعة متطلبات الدور المختار"</string>
+    <string name="c_91d1e41ec683" formatted="false">"مراجعة التطابقات المعروضة"</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"راجع الإضافات قبل الاستعادة. تُحفظ السجلات والملف وقائمة التحقق الحالية كما هي. لا يُنسخ شيء إلى حساب ولا يُرفَع أو يُقدَّم."</string>
     <string name="c_a67aca1bebfd" formatted="false">"راجع متطلبات جهة العمل الحالية. يُتحقق من إمكانية التقديم التلقائي في مساحة عمل التقديم؛ فتح هذا الرابط أو مشاركته لا يُحتسب إرسال طلب."</string>
     <string name="c_1e177e6c4a02" formatted="false">"راجع التفاصيل الدقيقة أدناه. ستُرسل فقط الطلبات المؤهلة ضمن هذه المراجعة."</string>

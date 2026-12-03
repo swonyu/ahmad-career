@@ -152,6 +152,13 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, language: language, largeText: true)
             waitFor("discovery.alerts.newCount", containing: language == "ar" ? "وظيفة مطابقة جديدة" : "One new match", in: app)
             tap("discovery.alerts.view", in: app)
+            let review = app.buttons["discovery.currentSearchApply"]
+            for _ in 0..<16 {
+                if review.exists && review.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(review.isHittable, review.label)
+            XCTAssertTrue(review.label.contains(language == "ar" ? "مراجعة التطابقات المعروضة" : "Review shown matches"), review.label)
             let showAll = app.buttons["discovery.alert.showAll"]
             for _ in 0..<16 {
                 if showAll.exists && showAll.isHittable { break }

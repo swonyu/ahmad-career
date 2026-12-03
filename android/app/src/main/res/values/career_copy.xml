@@ -203,6 +203,7 @@
     <string name="c_8d25a280d16f" formatted="false">"Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone."</string>
     <string name="c_17a1531280ba" formatted="false">"Auto Apply support"</string>
     <string name="c_fd470dd7845b" formatted="false">"Auto Apply to current results"</string>
+    <string name="c_3f60ea34dafe" formatted="false">"Auto Apply to shown matches"</string>
     <string name="c_94eed269b3a4" formatted="false">"Auto Apply · jobs: {0}"</string>
     <string name="c_a28571e1bf0a" formatted="false">"Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site."</string>
     <string name="c_15780d63744d" formatted="false">"Automatic sending is not enabled"</string>
@@ -1228,6 +1229,7 @@
     <string name="c_17c769cbd62d" formatted="false">"Review remaining applications"</string>
     <string name="c_6ef0d02f497f" formatted="false">"Review saved phone draft"</string>
     <string name="c_828f66ca967c" formatted="false">"Review selected role requirements"</string>
+    <string name="c_91d1e41ec683" formatted="false">"Review shown matches"</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted."</string>
     <string name="c_a67aca1bebfd" formatted="false">"Review the employer\'s current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."</string>
     <string name="c_1e177e6c4a02" formatted="false">"Review the exact details below. Only eligible applications in this review will be sent."</string>
