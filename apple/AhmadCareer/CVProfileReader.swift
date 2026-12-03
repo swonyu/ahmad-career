@@ -456,7 +456,7 @@ struct CVProfileSuggestions {
             return 1
         }()
         let roleLine = namedRoleLine ?? pairedSpecialtyLine
-        let nameFromLayout = roleLine.map { header[$0 - 1] }
+        let nameFromLayout = roleLine.map { Self.headerIdentityLine(header[$0 - 1]) }
         let inferredHeaderName = headerName ?? nameFromLayout
         let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
         let firstNameConflict = Set(firstNameValues.map { $0.lowercased() }).count > 1
@@ -740,8 +740,14 @@ struct CVProfileSuggestions {
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
               !line.contains("@"), !line.contains(":"), !line.contains("·"), !line.hasSuffix(".") else { return false }
+        let readable = String(String.UnicodeScalarView(line.unicodeScalars.filter {
+            !CharacterSet.nonBaseCharacters.contains($0)
+        }))
         let pattern = #"(?i)(?:^|[\s|/])(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?)(?:$|[\s|/,&،-])"#
-        return line.range(of: pattern, options: .regularExpression) != nil
+        return readable.range(of: pattern, options: .regularExpression) != nil
+    }
+    private static func headerIdentityLine(_ line: String) -> String {
+        line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "|·•")))
     }
     private static func isPairedProfessionalSpecialty(_ line: String) -> Bool {
         let parts = line.split(separator: "|", omittingEmptySubsequences: false)
@@ -762,10 +768,11 @@ struct CVProfileSuggestions {
         }
     }
     private static func isPossibleName(_ line: String) -> Bool {
-        let words = line.split(whereSeparator: { $0.isWhitespace })
-        guard (2...6).contains(words.count), line.count <= 100, !isProfessionalTitle(line),
-              !["curriculum vitae", "professional profile", "الاسم الكامل", "السيرة الذاتية", "سيرة ذاتية"].contains(heading(line)),
-              line.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil else { return false }
+        let name = headerIdentityLine(line)
+        let words = name.split(whereSeparator: { $0.isWhitespace })
+        guard (2...6).contains(words.count), name.count <= 100, !isProfessionalTitle(name),
+              !["curriculum vitae", "professional profile", "الاسم الكامل", "السيرة الذاتية", "سيرة ذاتية"].contains(heading(name)),
+              name.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil else { return false }
         return words.allSatisfy { $0.first?.isLowercase != true || ["al", "de", "del", "van", "von", "bin", "bint"].contains($0.lowercased()) }
     }
     private static func listParts(_ text: String) -> [String] {
@@ -1013,13 +1020,22 @@ struct CVProfileSuggestions {
             "أبحث", "وظائف", "أفضل", "العمل", "في", "مستعد"]
         for original in lines.prefix(8) {
             let firstSegment = original.replacingOccurrences(of: "´•", with: "·")
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "·•|—")))
                 .components(separatedBy: CharacterSet(charactersIn: "·•|—")).first ?? ""
             guard !firstSegment.contains("@"), !firstSegment.contains("://") else { continue }
             let line = firstSegment.replacingOccurrences(of: #"\s*\((?:UTC\s*[+-]\s*\d{1,2}(?::\d{2})?|[\p{L} -]{2,45} (?:national|citizen))\)\s*$"#,
                 with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
             for boundary in line.indices where line[boundary].isWhitespace || [",", "،", "-", "–"].contains(line[boundary]) {
                 let country = String(line[boundary...]).trimmingCharacters(in: separators)
-                guard let code = countryCodes[country.lowercased()], country.count > 2 || country == country.uppercased() else { continue }
+                let plainCountry = String(String.UnicodeScalarView(country.unicodeScalars.filter {
+                    !CharacterSet.nonBaseCharacters.contains($0)
+                }))
+                // Printed nationality and immediate availability can follow an explicit Saudi country name.
+                let qualifiedSaudi = plainCountry.range(of:
+                    #"^(?:المملكة العربية السعودية|السعودية)(?:\s+سعودي(?:ة)?)?(?:\s+متاح(?:ة)?\s+للبدء\s+فورا)?$"#,
+                    options: .regularExpression) != nil
+                guard let code = countryCodes[country.lowercased()] ?? (qualifiedSaudi ? "SA" : nil),
+                      country.count > 2 || country == country.uppercased() else { continue }
                 let city = String(line[..<boundary]).trimmingCharacters(in: separators)
                 let words = city.split(whereSeparator: { $0.isWhitespace })
                 // QA and IT are both country codes and common job-title abbreviations.
