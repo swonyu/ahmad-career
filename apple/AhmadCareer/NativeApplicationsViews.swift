@@ -1672,7 +1672,13 @@ struct NativeApplicationConnection: View {
                     Section(l10n("Connected service")) {
                         Text(l10n(MobileApplicationPolicy.isHostedService(model.serviceAddress) ? "Career Finder" : "Your custom service")).font(.headline)
                         Button(l10n("Refresh applications")) { Task { await model.refresh() } }
-                        Button(l10n("Disconnect this phone"), role: .destructive) { disconnectContext = model.editContext; disconnecting = true }
+                        Button(role: .destructive) { disconnectContext = model.editContext; disconnecting = true } label: {
+                            Text(l10n("Disconnect this phone"))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         DisclosureGroup(l10n("Connection details")) {
                             wrappedAddress(model.serviceAddress).accessibilityIdentifier("connection.serviceAddress")
                             Text(l10n("The connection token stays in this phone's Keychain. Disconnecting keeps your phone draft and service history."))
@@ -1681,6 +1687,23 @@ struct NativeApplicationConnection: View {
                         }
                     }
                 } else {
+                    if model.message?.hasPrefix("Disconnected for this session") == true {
+                        Section {
+                            Button(role: .destructive) {
+                                Task { await model.disconnect() }
+                            } label: {
+                                Text(l10n("Disconnect this phone"))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .accessibilityIdentifier("connection.retryDisconnect")
+                        } footer: {
+                            Text(l10n("The connection token stays in this phone's Keychain. Disconnecting keeps your phone draft and service history."))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if MobileApplicationPolicy.isHostedService(address),
                        let setup = MobileApplicationPolicy.servicePageURL(.connect, address: address) {
                         Section(l10n(signInIsNextAction ? "Sign in and get a code" : "1. Sign in and get a code")) {
@@ -1780,7 +1803,10 @@ struct NativeApplicationConnection: View {
                     guard let captured = disconnectContext,
                           captured.workspaceID == model.editContext.workspaceID,
                           captured.serviceAddress == model.editContext.serviceAddress else { issue = "The connection changed. It has been kept."; return }
-                    Task { await model.disconnect(); if !model.connected { dismiss() } }
+                    Task {
+                        await model.disconnect()
+                        if !model.connected, model.message?.hasPrefix("Disconnected for this session") != true { dismiss() }
+                    }
                 }
                 Button(l10n("Keep connected"), role: .cancel) { disconnectContext = nil }
             } message: { Text(l10n("Your phone draft and service application history will be kept. You can reconnect with a new code.")) }

@@ -5,12 +5,16 @@ import Darwin
 private final class TestTokens: ApplicationTokenStore {
     var values: [String: String] = [:]
     var failLoad = false
+    var failRemoveAccount: String?
     func load(account: String) throws -> String? {
         if failLoad { throw MobileApplicationError(message: "Keychain temporarily locked") }
         return values[account]
     }
     func save(_ token: String, account: String) throws { values[account] = token }
-    func remove(account: String) throws { values.removeValue(forKey: account) }
+    func remove(account: String) throws {
+        if failRemoveAccount == account { throw MobileApplicationError(message: "Keychain temporarily locked") }
+        values.removeValue(forKey: account)
+    }
 }
 
 @MainActor
@@ -605,6 +609,48 @@ private final class LifecycleSuite {
             try check(!reopened.connected && reopened.profile.firstName == profile.firstName
                       && reopened.restoredRecordDraft(for: restored)?.note == note.note,
                       "Relaunch after an explicit disconnect does not restore the session and keeps the note")
+            scenarios += 1
+        }
+        // A locked keychain disconnects the session but keeps the named token and tells the person.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(try prepared(), service: service, tokens: tokens)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing locked-disconnect context") }
+            var profile = store.profile; profile.firstName = "Kept after locked disconnect"
+            var note = PhoneRecordDraft(); note.note = "ملاحظة تبقى عندما يتعذر حذف الرمز"
+            try check(store.keepProfileDraft(profile, context: store.editContext) && store.keepRecordDraft(note, context: context),
+                      "The private profile and Arabic note are stored before a locked disconnect")
+            await store.disconnect()
+            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!store.connected && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Disconnected for this session. Keychain temporarily locked"
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == store.message
+                      && NativeApplicationsStore.connectionFailureIssue(connected: store.connected, message: store.message) == nil
+                      && saved.credentialAccount == "fixture-account" && !saved.connectionEnabled
+                      && saved.profile.firstName == profile.firstName
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A locked keychain leaves the named token, disables the connection, and keeps the draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName == profile.firstName,
+                      "Relaunch does not restore a session whose token could not be removed")
+            tokens.failRemoveAccount = nil
+            await store.disconnect()
+            let removed = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!store.connected && tokens.values.isEmpty && removed.credentialAccount == nil
+                      && store.message?.hasPrefix("Disconnected on this phone") == true
+                      && store.profile.firstName == profile.firstName,
+                      "Disconnecting again removes the token that the locked attempt kept")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeApplicationsViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            try check(source.contains("if !model.connected, model.message?.hasPrefix(\"Disconnected for this session\") != true { dismiss() }")
+                      && source.contains("connection.retryDisconnect"),
+                      "The connection sheet stays open and can retry when the token remains")
             scenarios += 1
         }
         // Switching workspaces parks the unfinished note with its original workspace.
