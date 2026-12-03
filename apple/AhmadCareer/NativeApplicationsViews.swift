@@ -445,18 +445,18 @@ struct NativeApplicationsScreen: View {
                 Spacer()
                 Button { addSheet = true } label: { Label(l10n("Add"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.vertical, 10) }
                     .disabled(model.busy)
-                    .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add an opportunity"))
+                    .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add an opportunity"))
                     .accessibilityIdentifier("applications.addOpportunity")
             }
             if model.jobs.isEmpty {
                 empty(icon: "square.stack.3d.up", title: "No saved jobs yet",
                       detail: "Save a job link from any industry or country to review it later.")
                 Button { addSheet = true } label: {
-                    Label(l10n(model.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add your first opportunity"), systemImage: "plus")
+                    Text(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44).padding(14)
                 }
-                    .buttonStyle(.bordered).tint(ApplyDesign.accent)
+                    .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14)).tint(ApplyDesign.accent)
                     .accessibilityIdentifier("applications.addFirstOpportunity")
             }
             ForEach(model.jobs.compactMap { NativeApplicationRow($0) }) { row in

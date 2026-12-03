@@ -145,7 +145,8 @@ final class CareerFinderUITests: XCTestCase {
             let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             let from = origin.withOffset(CGVector(dx: viewport.midX, dy: center + (downward ? -distance / 2 : distance / 2)))
             let to = origin.withOffset(CGVector(dx: viewport.midX, dy: center + (downward ? distance / 2 : -distance / 2)))
-            from.press(forDuration: 0.05, thenDragTo: to)
+            // Stop before lifting so momentum can't carry the row past the fixed bottom action.
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         capture("application-control-not-reachable", app: app)
         print(app.debugDescription)
@@ -957,7 +958,9 @@ final class CareerFinderUITests: XCTestCase {
     private func submitKey(named name: String, in app: XCUIApplication) -> XCUIElement? {
         let wanted = name.lowercased()
         let keys = app.keyboards.keys.allElementsBoundByIndex + app.keyboards.buttons.allElementsBoundByIndex
-        return keys.first { $0.identifier.lowercased() == wanted || $0.label.lowercased() == wanted }
+        // UIKit exposes “Next:” as the identifier and “التالي” as the label on an Arabic keyboard.
+        let names = [wanted, wanted + ":", wanted == "next" ? "التالي" : "تم"]
+        return keys.first { names.contains($0.identifier.lowercased()) || names.contains($0.label.lowercased()) }
     }
 
     /// Type through the active keyboard so the next field receives text only if
@@ -1608,8 +1611,8 @@ final class CareerFinderUITests: XCTestCase {
         let location = "الرياض"
         let laterTitle = "مسودة لاحقة"
         let cases: [(languages: String, apply: String, saved: String, editor: String, cancel: String, saveDraft: String, discard: String, addLink: String, continued: String, duplicate: String)] = [
-            ("(en)", "Apply", "Saved", "Add opportunity", "Cancel", "Save draft on this phone", "Discard draft", "Add a job link", "Continue your saved job draft", "This opportunity is already in your workspace."),
-            ("(ar)", "التقديم", "المحفوظات", "إضافة فرصة", "إلغاء", "حفظ المسودة على هذا الهاتف", "تجاهل المسودة", "إضافة رابط وظيفة", "متابعة مسودة الوظيفة المحفوظة", "هذه الفرصة موجودة بالفعل في مساحة عملك.")
+            ("(en)", "Apply", "Saved", "Add opportunity", "Cancel", "Save draft on this phone", "Discard draft", "Add a job link", "Continue job draft", "This opportunity is already in your workspace."),
+            ("(ar)", "التقديم", "المحفوظات", "إضافة فرصة", "إلغاء", "حفظ المسودة على هذا الهاتف", "تجاهل المسودة", "إضافة رابط وظيفة", "متابعة مسودة الوظيفة", "هذه الفرصة موجودة بالفعل في مساحة عملك.")
         ]
         for item in cases {
             let id = UUID().uuidString
@@ -1656,7 +1659,7 @@ final class CareerFinderUITests: XCTestCase {
 
             tab(item.apply, in: app)
             let first = app.buttons["applications.addFirstOpportunity"]
-            reveal(first, in: app)
+            revealInApplicationContent(first, app: app)
             XCTAssertTrue(first.isHittable)
             XCTAssertGreaterThanOrEqual(first.frame.height, 44)
             XCTAssertEqual(first.label, item.continued)
@@ -1820,8 +1823,8 @@ final class CareerFinderUITests: XCTestCase {
         let link = "https://careers.example.com/jobs/linked-offline-draft"
         let title = "Linked offline designer"
         for (language, cancel, saveDraft, continued, saved) in [
-            ("(en)", "Cancel", "Save draft on this phone", "Continue your saved job draft", "Saved"),
-            ("(ar)", "إلغاء", "حفظ المسودة على هذا الهاتف", "متابعة مسودة الوظيفة المحفوظة", "المحفوظات")
+            ("(en)", "Cancel", "Save draft on this phone", "Continue job draft", "Saved"),
+            ("(ar)", "إلغاء", "حفظ المسودة على هذا الهاتف", "متابعة مسودة الوظيفة", "المحفوظات")
         ] {
             let id = UUID().uuidString
             var app = launch(id: id, largeText: true, availability: "disabled", languages: language)
@@ -1904,7 +1907,7 @@ final class CareerFinderUITests: XCTestCase {
         let toolbar = app.buttons["saved.addOpportunity"]
         XCTAssertTrue(toolbar.waitForExistence(timeout: 5))
         XCTAssertTrue(toolbar.isHittable)
-        XCTAssertEqual(toolbar.label, "Continue your saved job draft")
+        XCTAssertEqual(toolbar.label, "Continue job draft")
         toolbar.tap()
         reveal(app.textFields["opportunity.title"], in: app)
         XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "Synthetic designer")
