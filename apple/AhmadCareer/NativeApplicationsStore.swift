@@ -1782,6 +1782,7 @@ final class NativeApplicationsStore: ObservableObject {
             try persist(next); return true
         } catch { message = error.localizedDescription; return false }
     }
+    /// Drops the checkpoint for this editor revision. A refused edit stored under another revision stays.
     @discardableResult
     func discardRecordDraft(context: PhoneRecordEditContext) -> Bool {
         guard acceptsRecordDraftContext(context) else {
@@ -1790,7 +1791,10 @@ final class NativeApplicationsStore: ObservableObject {
         }
         do {
             var next = state
-            next.recordDrafts.removeAll { $0.scope == context.scope && $0.identity == context.identity }
+            next.recordDrafts.removeAll {
+                $0.scope == context.scope && $0.identity == context.identity
+                    && $0.recordID == context.recordID && $0.revision == context.revision
+            }
             try persist(next); return true
         } catch { message = error.localizedDescription; return false }
     }
