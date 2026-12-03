@@ -137,7 +137,7 @@ struct NativeDiscoveryScreen: View {
                 }
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
-                    TextField(l10n("Job title or keyword"), text: $discovery.query.keywords,
+                    TextField(l10n("Job title or keyword"), text: searchKeywords,
                               axis: dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal)
                         .lineLimit(1...4)
                         .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
@@ -649,6 +649,23 @@ struct NativeDiscoveryScreen: View {
     private var boardLabel: String {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
+    private var searchKeywords: Binding<String> {
+        Binding(get: { discovery.query.keywords }, set: { value in
+            guard dynamicTypeSize.isAccessibilitySize, focusedField == .keywords, value.contains(where: \.isNewline) else {
+                discovery.query.keywords = value
+                return
+            }
+            // SwiftUI inserts Return into a vertical TextField instead of calling onSubmit.
+            let current = discovery.query.keywords
+            if value.count == current.count + 1, value.filter({ !$0.isNewline }) == current {
+                beginSearch()
+            } else {
+                discovery.query.keywords = value.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                    .joined(separator: " ")
+            }
+        })
+    }
+
     private func beginSearch() {
         focusedField = nil
         searchAlerts.clearOpenedAlert()
