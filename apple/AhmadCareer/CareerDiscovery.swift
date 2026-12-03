@@ -145,6 +145,22 @@ enum CurrentSearchApplicationPolicy {
     static func unsentAttemptCanBeReviewedAgain(state: String, dispatchCount: Int, hasDispatchTimestamp: Bool) -> Bool {
         (state == "ready" || state == "cancelled") && dispatchCount == 0 && !hasDispatchTimestamp
     }
+    static func unsentBatchCanBeReviewedAgain(planID: String, batchIdentities: Set<String>, readyIdentities: Set<String>,
+                                               attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> Bool {
+        guard !planID.isEmpty, !batchIdentities.isEmpty, !readyIdentities.isEmpty,
+              readyIdentities.isSubset(of: batchIdentities) else { return false }
+        var observed = Set<String>()
+        for attempt in attempts {
+            let linked = ApplicationPostingIdentity.postingIdentities(attempt, jobs: jobs)
+            if linked.isDisjoint(with: batchIdentities) { continue }
+            guard linked.count == 1, let identity = linked.first, readyIdentities.contains(identity),
+                  attempt["planId"]?.string == planID, let dispatchCount = attempt["dispatchCount"]?.integer,
+                  unsentAttemptCanBeReviewedAgain(state: attempt["state"]?.string ?? "", dispatchCount: dispatchCount,
+                      hasDispatchTimestamp: attempt["dispatchedAt"] != nil && attempt["dispatchedAt"] != .null),
+                  observed.insert(identity).inserted else { return false }
+        }
+        return observed == readyIdentities
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {

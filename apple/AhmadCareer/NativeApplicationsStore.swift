@@ -1349,6 +1349,10 @@ final class NativeApplicationsStore: ObservableObject {
         return attempts.contains { ApplicationPostingIdentity.postingIdentities($0, jobs: jobs).contains(identity) }
             || markedApplicationIdentities.contains(identity)
     }
+    func hasRecordedApplicationMark(url: String) -> Bool {
+        let identity = MobileApplicationPolicy.jobIdentity(url)
+        return !identity.isEmpty && (markedApplicationIdentities.contains(identity) || localAppliedIdentities.contains(identity))
+    }
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
         guard let valid = MobileApplicationPolicy.newJobURL(url) else {
@@ -1694,18 +1698,22 @@ final class NativeApplicationsStore: ObservableObject {
             answers[id] = (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
         }
     }
-    func stopReview(_ id: String) async {
-        guard retainStopHolds([id]), let client, let operation = beginOperation() else { return }
+    @discardableResult
+    func stopReview(_ id: String, onlyIfUnapproved: Bool = false) async -> Bool {
+        guard retainStopHolds([id]), let client, let operation = beginOperation() else { return false }
         defer { finishOperation(operation) }
         let generation = sessionGeneration
         do {
-            let result = try await client.response("stop", method: "POST", body: ["planId": .string(id)])
-            guard generation == sessionGeneration else { return }
+            var body: [String: ApplicationValue] = ["planId": .string(id)]
+            if onlyIfUnapproved { body["onlyIfUnapproved"] = .bool(true) }
+            let result = try await client.response("stop", method: "POST", body: body)
+            guard generation == sessionGeneration else { return false }
             try acceptMutationView(result); validated(result)
             if plan?["id"]?.string == id { plan = nil; searchPlanOwnership = nil }
             message = "This review was stopped. Provider cooldowns still apply to rejected attempts."
             finishOperation(operation); await refresh()
-        } catch { acceptError(error, generation: generation) }
+            return true
+        } catch { acceptError(error, generation: generation); return false }
     }
     /// Explicit receipt Stop. The hold is saved first. The receipt state changes only when a later workspace read says so.
     func stopAndCheckReceipt(planID: String, attemptID: String) async {

@@ -890,7 +890,9 @@ private struct NativeCurrentSearchApply: View {
     @State private var readyInBatch = 0
     @State private var reviewSheet = false
     @State private var restarting = false
-    @State private var rereviewIdentities = Set<String>()
+    @State private var activePlanID: String?
+    @State private var activeJobIDs: [String] = []
+    @State private var activeReadyIdentities = Set<String>()
 
     private var reviewSurface: Color {
         colorScheme == .dark ? Color(red: 21 / 255, green: 29 / 255, blue: 50 / 255) : NativeDesign.surface
@@ -1008,13 +1010,6 @@ private struct NativeCurrentSearchApply: View {
             searchHeld: searchStillHeld, savedProfileDiffers: savedProfileDiffers,
             batchPrepared: !activeBatch.isEmpty, planOpen: applications.plan != nil,
             runStopped: stopped, submissionBlocked: submissionBlocked)
-    }
-    private func attemptIdentity(_ row: [String: ApplicationValue]) -> String? {
-        if let url = row["url"]?.string, !url.isEmpty { return MobileApplicationPolicy.jobIdentity(url) }
-        guard let jobID = row["jobId"]?.string,
-              let job = applications.jobs.first(where: { $0["id"]?.string == jobID }),
-              let url = job["url"]?.string, !url.isEmpty else { return nil }
-        return MobileApplicationPolicy.jobIdentity(url)
     }
     private var unresolvedSubmission: Bool {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
@@ -1191,7 +1186,7 @@ private struct NativeCurrentSearchApply: View {
                                 Button(l10n("Refresh application status")) { Task { await applications.refresh() } }
                                     .disabled(applications.busy)
                             }
-                            if !frozenTargets.isEmpty && !frozenContextCurrent {
+                            if !frozenTargets.isEmpty && !frozenContextCurrent && !canRereview {
                                 Text(l10n("Your profile, CV, connection or search changed. Start this review again."))
                                     .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.issue")
@@ -1263,7 +1258,7 @@ private struct NativeCurrentSearchApply: View {
                                         || discovery.searchRevision != snapshot.searchRevision)))
                                 .accessibilityIdentifier("discovery.currentSearchApply.prepare")
                             }
-                            if let issue, frozenContextCurrent {
+                            if let issue, frozenContextCurrent || savedProfileDiffers {
                                 Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
                                     .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.issue")
@@ -1320,8 +1315,22 @@ private struct NativeCurrentSearchApply: View {
                     skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
                     blockedReasons.merge(reviewedBlocked) { _, new in new }
                     activeBatch = []; readyInBatch = 0
+                    activePlanID = nil; activeJobIDs = []; activeReadyIdentities = []
                     applications.selected = []
                 })
+            }
+            .onChange(of: applications.plan?["id"]?.string) { _ in
+                guard let current = applications.plan, let id = current["id"]?.string,
+                      !activeBatch.isEmpty, let items = current["items"]?.array.map(\.object),
+                      ApplicationPostingIdentity.matchesPreparedBatch(items,
+                          batchIdentities: Set(activeBatch.map(identity)), jobs: applications.jobs) else { return }
+                let savedIDs = activeBatch.compactMap { savedJob($0)?["id"]?.string }
+                guard savedIDs.count == activeBatch.count,
+                      Set(savedIDs) == Set(items.compactMap { $0["jobId"]?.string }) else { return }
+                activePlanID = id
+                activeJobIDs = savedIDs
+                activeReadyIdentities = Set(items.filter { $0["state"]?.string == "ready" }
+                    .compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: applications.jobs) })
             }
             .onChange(of: applications.approvalResultUnconfirmed) { uncertain in
                 if uncertain { stopped = true; reviewOwner.invalidate() }
@@ -1350,7 +1359,7 @@ private struct NativeCurrentSearchApply: View {
         }
     }
 
-    @MainActor private func prepareNext() async {
+    @MainActor private func prepareNext(reusingPreparedBatch: Bool = false) async {
         let owner = reviewOwner, ownerToken = reviewOwner.token
         func stillOwned() -> Bool { owner.token == ownerToken && !Task.isCancelled }
         guard let snapshot, consent, !stopped, !preparing, !applications.busy,
@@ -1381,7 +1390,7 @@ private struct NativeCurrentSearchApply: View {
               !applications.recoveryIntegrityFailed else {
             issue = "Your profile, CV, connection or search changed. Start this review again."; return
         }
-        let reviewingAgain = rereviewIdentities
+        let reviewingAgain = reusingPreparedBatch ? Set(activeBatch.map(identity)) : []
         for job in pending where applications.hasPriorApplicationOrMarked(url: job.url) && !reviewingAgain.contains(identity(job)) {
             completedIdentities.insert(identity(job))
             skippedIdentities.insert(identity(job))
@@ -1395,6 +1404,16 @@ private struct NativeCurrentSearchApply: View {
         }
         let batch = nextBatch
         guard !batch.isEmpty else { return }
+        if reusingPreparedBatch {
+            let saved = batch.compactMap(savedJob)
+            let savedIDs = saved.compactMap { $0["id"]?.string }
+            guard batch.map(identity) == activeBatch.map(identity), saved.count == batch.count,
+                  savedIDs == activeJobIDs, saved.allSatisfy({ $0["localOnly"]?.bool != true }),
+                  !batch.contains(where: { applications.hasRecordedApplicationMark(url: $0.url) }) else {
+                issue = "This batch could not be prepared. No application was sent."
+                return
+            }
+        }
         for job in batch where savedJob(job) == nil {
             guard stillOwned(), frozenContextCurrent, applications.hasFreshWorkspace else {
                 issue = "Your profile, CV, connection or search changed. Start this review again."; return
@@ -1434,6 +1453,10 @@ private struct NativeCurrentSearchApply: View {
             return
         }
         activeBatch = batch
+        activePlanID = planID
+        activeJobIDs = ids
+        activeReadyIdentities = Set(items.filter { $0["state"]?.string == "ready" }
+            .compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: applications.jobs) })
         readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
         if readyInBatch == 0 && !ApplicationReviewPolicy.waitsForRetry(items) {
             blockedReasons.merge(ApplicationPostingIdentity.reviewSplit(items, jobs: applications.jobs).blocked) { _, new in new }
@@ -1441,54 +1464,52 @@ private struct NativeCurrentSearchApply: View {
             guard applications.plan == nil else { issue = applications.message; stopped = true; return }
             completedIdentities.formUnion(batch.map(identity))
             skippedIdentities.formUnion(batch.map(identity))
-            activeBatch = []; applications.selected = []; rereviewIdentities = []
+            activeBatch = []; applications.selected = []
+            activePlanID = nil; activeJobIDs = []; activeReadyIdentities = []
         } else {
             reviewSheet = true
-            rereviewIdentities = []
         }
     }
 
     @MainActor private func rereviewPreparedBatch() async {
-        guard canRereview, !restarting, !preparing else { return }
+        guard canRereview, !restarting, !preparing, let planID = activePlanID else { return }
         restarting = true
         defer { restarting = false }
         issue = nil
         let identities = Set(activeBatch.map(identity))
-        var planIDs: [String] = []
-        var exempt: Set<String> = []
-        for row in applications.attempts {
-            guard let jobIdentity = attemptIdentity(row), identities.contains(jobIdentity) else { continue }
-            let state = row["state"]?.string ?? ""
-            let dispatched = !(row["dispatchedAt"]?.string ?? "").isEmpty
-            guard CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(
-                state: state, dispatchCount: row["dispatchCount"]?.integer ?? 0, hasDispatchTimestamp: dispatched) else {
-                issue = "This batch could not be prepared. No application was sent."
-                return
-            }
-            exempt.insert(jobIdentity)
-            if let planID = row["planId"]?.string, !planIDs.contains(planID) { planIDs.append(planID) }
-        }
-        guard !planIDs.isEmpty, exempt == identities else {
+        let saved = activeBatch.compactMap(savedJob)
+        guard identities.count == activeBatch.count, saved.count == activeBatch.count,
+              saved.compactMap({ $0["id"]?.string }) == activeJobIDs,
+              saved.allSatisfy({ $0["localOnly"]?.bool != true }),
+              applications.selected.isEmpty || applications.selected == Set(activeJobIDs),
+              !activeBatch.contains(where: { applications.hasRecordedApplicationMark(url: $0.url) }),
+              CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                  planID: planID, batchIdentities: identities, readyIdentities: activeReadyIdentities,
+                  attempts: applications.attempts, jobs: applications.jobs) else {
             issue = "This batch could not be prepared. No application was sent."
             return
         }
-        for id in planIDs { await applications.stopReview(id) }
-        let stillOpen = applications.attempts.contains { row in
-            guard let planID = row["planId"]?.string, planIDs.contains(planID) else { return false }
-            return ["ready", "dispatching", "uncertain", "rate_limited"].contains(row["state"]?.string ?? "")
-        }
-        guard !stillOpen, applications.plan == nil, searchStillHeld, savedProfileDiffers, !submissionBlocked,
-              applications.availableReviews.isEmpty else {
+        guard await applications.stopReview(planID, onlyIfUnapproved: true),
+              applications.plan == nil, searchStillHeld, savedProfileDiffers, !submissionBlocked,
+              CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                  planID: planID, batchIdentities: identities, readyIdentities: activeReadyIdentities,
+                  attempts: applications.attempts, jobs: applications.jobs),
+              applications.attempts.filter({ $0["planId"]?.string == planID }).allSatisfy({ $0["state"]?.string == "cancelled" }) else {
             issue = applications.message ?? "This batch could not be prepared. No application was sent."
             return
         }
         applications.selected = []
         applications.message = nil
+        let previousProfile = capturedProfile, previousRevision = capturedRevision, previousContext = capturedContext
         capturedProfile = applications.profile
         capturedRevision = applications.revision
         capturedContext = applications.workspaceActionContext
-        rereviewIdentities = exempt
-        await prepareNext()
+        await prepareNext(reusingPreparedBatch: true)
+        if applications.plan == nil && !activeBatch.isEmpty {
+            capturedProfile = previousProfile
+            capturedRevision = previousRevision
+            capturedContext = previousContext
+        }
     }
 
     @MainActor private func stopRun() async {
