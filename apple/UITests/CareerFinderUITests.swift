@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -18,6 +18,7 @@ final class CareerFinderUITests: XCTestCase {
         if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
+        if let savedSaudiCity { app.launchEnvironment["CAREER_UI_SAVED_SAUDI_CITY"] = savedSaudiCity }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
@@ -1487,6 +1488,40 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor func testEnglishSavedProfileSearchHandoff() { verifySavedProfileSearchHandoff(language: "(en)") }
     @MainActor func testArabicSavedProfileSearchHandoff() { verifySavedProfileSearchHandoff(language: "(ar)") }
+
+    @MainActor
+    private func verifySavedSaudiCityStartsOneSearch(language: String) {
+        let arabic = language == "(ar)"
+        let city = arabic ? "الرياض" : "Riyadh"
+        let app = launch(languages: language, riyadhBoardSuggestion: true, savedSaudiCity: city)
+        tab(arabic ? "البحث" : "Search", in: app)
+        let location = app.textFields["discovery.location"]
+        XCTAssertTrue(["", arabic ? "نص الموقع (اختياري)" : "Location text (optional)"].contains(location.value as? String ?? ""),
+                      "Saving the profile never silently fills or starts Search")
+        let savedCity = app.buttons["discovery.profileCity"]
+        revealTowardTop(savedCity, in: app)
+        let title = arabic ? "ابحث في صفحات وظائف جهات العمل السعودية المذكورة" : "Search listed Saudi employer boards"
+        XCTAssertEqual(waitForObservation(timeout: 10) { savedCity.label.contains(title) }, .completed,
+                       "The loaded directory offers the explicit Saudi board shortcut")
+        XCTAssertTrue(savedCity.label.contains(city))
+        XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists, "Opening Search still does not fetch roles")
+        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains(arabic ? "مجموعة مقترحة" : "suggested selection"))
+        savedCity.tap()
+        let outcome = app.buttons["discovery.searchOutcome"]
+        XCTAssertTrue(outcome.waitForExistence(timeout: 20), "One tap runs the offline public employer-board search")
+        revealTowardTop(location, in: app)
+        XCTAssertEqual(location.value as? String, city)
+        XCTAssertFalse(savedCity.exists, "The chosen city does not offer to replace itself")
+        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains(arabic ? "٣" : "3"),
+                      "Only the three validated Saudi boards are selected")
+        let result = app.buttons["discovery.job.fixture-tamara-riyadh"]
+        reveal(result, in: app)
+        XCTAssertTrue(result.exists, "The selected Saudi boards return the synthetic Riyadh role")
+        capture("saved-saudi-city-one-tap-" + (arabic ? "ar" : "en"), app: app)
+    }
+
+    @MainActor func testEnglishSavedSaudiCityStartsOneSearch() { verifySavedSaudiCityStartsOneSearch(language: "(en)") }
+    @MainActor func testArabicSavedSaudiCityStartsOneSearch() { verifySavedSaudiCityStartsOneSearch(language: "(ar)") }
 
     @MainActor
     func testCityOnlyProfileOffersExplicitSearchLocation() {
@@ -2959,12 +2994,17 @@ final class CareerFinderUITests: XCTestCase {
             reveal(futureContact, in: app)
             XCTAssertTrue(futureContact.staticTexts[arabic ? "لا" : "No"].exists,
                           "The editor must start with the displayed future-contact choice")
-            replace(message, with: "Updated message", in: app)
+            let clearMessage = app.buttons["application.review.clearMessage.synthetic-job-1"]
+            replace(message, with: "Updated message", in: app, clearWith: clearMessage)
             finishTyping(in: app)
             let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
             reveal(update, in: app); update.tap()
+            XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists }, .completed,
+                           "A new review must replace the edited choice state before checking its summary")
             let updated = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Updated message")).firstMatch
-            XCTAssertTrue(updated.waitForExistence(timeout: 20), "Updating a synthetic review shows the edited message")
+            revealTowardTop(updated, in: app, swipes: 8)
+            XCTAssertTrue(updated.exists && updated.isHittable,
+                          "Updating a synthetic review shows the edited message in the actual review summary")
             reveal(choices, in: app)
             if !message.exists { choices.tap() }
             XCTAssertEqual(message.value as? String, "Updated message")

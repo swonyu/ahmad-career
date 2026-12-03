@@ -13,7 +13,7 @@ enum CVProfileReader {
 
     enum Limitation: Hashable {
         case pageLimit, textLimit, ocrLimit, ocrUnavailable, ocrFailed
-        case unreadablePage, tooLarge, unreadableDocument, cancelled
+        case unreadablePage, corruptTextLayer, tooLarge, unreadableDocument, cancelled
     }
 
     struct Coverage {
@@ -65,9 +65,12 @@ enum CVProfileReader {
             if Task<Never, Never>.isCancelled { limitations.insert(.cancelled); break }
             guard let page = pdf.page(at: index) else { limitations.insert(.unreadablePage); continue }
             pagesInspected += 1
-            let text = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
+            let bounded = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
-            if text.clipped { limitations.insert(.textLimit) }
+            let text = limited(repairPDFKitMonthDateSeams(bounded.value), characters: maximumTextCharactersPerPage,
+                lines: maximumTextLinesPerPage)
+            if bounded.clipped || text.clipped { limitations.insert(.textLimit) }
+            if hasCorruptArabicTextLayer(text.value) { limitations.insert(.corruptTextLayer) }
             var pageLines = text.value.isEmpty ? [] : [text.value]
             let textLetters = text.value.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
             let needsOCR = textLetters < 20 || hasSubstantialRaster(on: page)
@@ -108,7 +111,7 @@ enum CVProfileReader {
             pages.append(pageLines.joined(separator: "\n"))
         }
         let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint)
-        let outcome: Outcome = suggestion.values.isEmpty
+        let outcome: Outcome = suggestion.values.isEmpty && suggestion.sections.isEmpty
             ? (needsUnavailableOCR ? .scanLanguageUnavailable : .noRecognizableDetails(scanned: scanned))
             : .suggestions(suggestion, scanned: scanned)
         return ReadResult(outcome: outcome, coverage: Coverage(totalPages: pdf.pageCount,
@@ -117,6 +120,41 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// PDFKit sometimes joins the last word of a role with a following month/year.
+    /// Limit the repair to an English word followed by a capitalized month and a plausible year;
+    /// acronyms, slash-separated names and ordinary compound words stay untouched.
+    static func repairPDFKitMonthDateSeams(_ text: String) -> String {
+        let pattern = #"(?<![A-Za-z])([A-Za-z][a-z]{2,})(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember|t)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?=[ \t]+(?:19|20)[0-9]{2}\b)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        return regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text),
+            withTemplate: "$1 $2")
+    }
+
+    /// Some system-font PDFs draw correct Arabic but map glyphs back to broken Unicode.
+    /// Shaped letters alone can be valid; repeated ASCII inserted inside Arabic words is not.
+    static func hasCorruptArabicTextLayer(_ text: String) -> Bool {
+        let forms = text.unicodeScalars.filter {
+            (0xFB50...0xFDFF).contains($0.value) || (0xFE70...0xFEFC).contains($0.value)
+        }.count
+        guard forms >= 4 else { return false }
+        let scalars = Array(text.precomposedStringWithCompatibilityMapping.unicodeScalars)
+        guard scalars.count >= 3 else { return false }
+        func arabicLetter(_ scalar: Unicode.Scalar) -> Bool {
+            (0x0600...0x06FF).contains(scalar.value) && CharacterSet.letters.contains(scalar)
+        }
+        var intrusions = 0
+        for index in 1..<(scalars.count - 1) {
+            let scalar = scalars[index]
+            let inserted = scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar)
+                || "#()[]".unicodeScalars.contains(scalar))
+            if inserted && arabicLetter(scalars[index - 1]) && arabicLetter(scalars[index + 1]) {
+                intrusions += 1
+                if intrusions >= 2 { return true }
+            }
+        }
+        return false
     }
 
     private static func limited(_ text: String, characters: Int, lines: Int) -> (value: String, clipped: Bool) {
@@ -261,11 +299,13 @@ struct CVProfileSuggestions {
 
     let fingerprint: String
     let values: [Field: String]
+    let sections: [CVProfileSection]
 
     init(text: String, fingerprint: String) {
         self.fingerprint = fingerprint
         let allLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        sections = Self.sections(from: allLines)
         let lines = Array(allLines.prefix { !["references", "professional references", "referees", "المراجع"].contains(Self.heading($0)) })
         let sectionTitles: Set<String> = ["summary", "professional summary", "experience", "work experience",
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
@@ -378,6 +418,83 @@ struct CVProfileSuggestions {
             if let value = values[field] { field.assign(value, to: &result) }
         }
         return result
+    }
+
+    /// Keep every bounded source line in reading order, including contact lines and references
+    /// that are deliberately excluded from the structured profile-field inference above.
+    private static func sections(from lines: [String]) -> [CVProfileSection] {
+        var result: [CVProfileSection] = []
+        var title = ""
+        var body: [String] = []
+        func finish() {
+            if !body.isEmpty { result.append(CVProfileSection(title: title, text: body.joined(separator: "\n"))) }
+            else if !title.isEmpty { result.append(CVProfileSection(title: "", text: title)) }
+            title = ""
+            body = []
+        }
+        for (index, line) in lines.enumerated() {
+            if let heading = sectionTitle(in: line, index: index) {
+                finish()
+                title = heading.title
+                if let firstLine = heading.firstLine { body.append(firstLine) }
+            } else {
+                body.append(line)
+            }
+        }
+        finish()
+        return result
+    }
+
+    private static let sectionHeadings: Set<String> = [
+        "profile", "professional profile", "personal profile", "about me", "summary", "professional summary",
+        "career summary", "career objective", "objective", "overview", "executive summary",
+        "skills", "core skills", "key skills", "technical skills", "clinical skills", "core competencies",
+        "competencies", "technologies", "expertise", "areas of expertise",
+        "experience", "professional experience", "work experience", "employment", "employment history",
+        "work history", "career history", "clinical experience", "leadership experience",
+        "education", "academic background", "qualifications", "academic qualifications",
+        "training", "certifications", "certificates", "licenses", "licences", "professional licenses",
+        "languages", "language skills", "projects", "research", "publications", "awards", "achievements",
+        "volunteering", "volunteer experience", "community service", "additional information", "other information",
+        "interests", "references", "professional references", "referees",
+        "الملف الشخصي", "الملخص", "الملخص المهني", "نبذة شخصية", "نبذة مهنية", "الهدف المهني",
+        "المهارات", "المهارات الأساسية", "المهارات الرئيسية", "المهارات الفنية", "المهارات التقنية",
+        "الخبرة", "الخبرات", "الخبرات المهنية", "الخبرة العملية", "الخبرات العملية", "التاريخ الوظيفي",
+        "التعليم", "المؤهلات", "المؤهلات العلمية", "التحصيل العلمي", "التدريب", "الدورات",
+        "الشهادات", "التراخيص", "اللغات", "المشاريع", "الأبحاث", "المنشورات", "الإنجازات",
+        "التطوع", "المعلومات الإضافية", "معلومات إضافية", "الاهتمامات", "المراجع"
+    ]
+
+    private static let contactHeadings: Set<String> = [
+        "name", "full name", "first name", "last name", "email", "e-mail", "phone", "mobile", "telephone",
+        "city", "country", "location", "address", "website", "portfolio", "linkedin", "job title",
+        "الاسم", "الاسم الكامل", "الاسم الأول", "اسم العائلة", "البريد", "البريد الإلكتروني",
+        "الهاتف", "الجوال", "المدينة", "الدولة", "الموقع", "العنوان", "المسمى الوظيفي"
+    ]
+
+    private static func sectionTitle(in line: String, index: Int) -> (title: String, firstLine: String?)? {
+        let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" })
+        let prefix = colon.map { String(line[..<$0]) } ?? line
+        let normalized = heading(prefix)
+        let inline = colon.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespacesAndNewlines) }
+        if sectionHeadings.contains(normalized) {
+            let sourceTitle = colon.map { String(line[...$0]) } ?? line
+            return (sourceTitle, inline?.isEmpty == false ? inline : nil)
+        }
+        guard colon == nil || inline?.isEmpty == true else { return nil }
+        guard !contactHeadings.contains(normalized), !line.contains("@"), !line.contains("://"),
+              !line.contains("|"), !line.contains("·"), !line.contains("•"),
+              line.rangeOfCharacter(from: .decimalDigits) == nil,
+              (3...72).contains(prefix.count), prefix.split(whereSeparator: \.isWhitespace).count <= 7 else { return nil }
+        if colon != nil { return (line, nil) }
+        // An uppercase unknown label after the opening contact block is a section heading.
+        // Do not split uppercase names or role/sector lines in the CV header.
+        let latin = prefix.unicodeScalars.filter { (65...90).contains($0.value) || (97...122).contains($0.value) }
+        guard index >= 2, prefix.split(whereSeparator: \.isWhitespace).count >= 2,
+              !prefix.contains(","), !prefix.contains("،"),
+              latin.count >= 3, latin.allSatisfy({ (65...90).contains($0.value) }),
+              !isProfessionalTitle(prefix) else { return nil }
+        return (line, nil)
     }
 
     private static let skillsHeadings: Set<String> = ["skills", "technical skills", "core skills", "core competencies", "technologies",

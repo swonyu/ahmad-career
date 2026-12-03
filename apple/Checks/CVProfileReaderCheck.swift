@@ -74,6 +74,67 @@ struct CVProfileReaderCheck {
         check(first.values[.email] == "ada@example.test" && first.values[.phone] == "+966 501234567", "contact details")
         check(first.values[.city] == "Riyadh" && first.values[.headline] == "Software Engineer", "labeled profile details")
         check(first.values[.linkedin] != nil && first.values[.website] != nil, "validated public links")
+        let healthcareText = """
+            Muna Example
+            Clinical Operations Director | Healthcare
+            Riyadh, Saudi Arabia | +966 501234567 | muna@example.test
+            PROFESSIONAL SUMMARY
+            Led patient services across three sites.
+            Built safe and responsive care processes.
+            CORE SKILLS
+            Clinical governance, patient safety,
+            service design, workforce planning
+            PROFESSIONAL EXPERIENCE
+            Director of Clinical Operations | 2021 - Present
+            - Led a 120-person care team.
+            - Improved referral turnaround.
+            EDUCATION
+            Bachelor of Nursing | 2014
+            LANGUAGES
+            Arabic - native; English - fluent
+            ADDITIONAL INFORMATION
+            Licensed nurse and quality trainer.
+            REFERENCES
+            Available on request.
+            """
+        let healthcare = CVProfileReader.inspect(textPDF(healthcareText), fingerprint: "synthetic-healthcare")
+        if case .suggestions(let value, scanned: false) = healthcare.outcome {
+            check(value.sections.map(\.title) == ["", "PROFESSIONAL SUMMARY", "CORE SKILLS", "PROFESSIONAL EXPERIENCE",
+                                                 "EDUCATION", "LANGUAGES", "ADDITIONAL INFORMATION", "REFERENCES"],
+                  "source-language section titles remain in CV order, including references")
+            check(value.sections[0].text.contains("Clinical Operations Director | Healthcare")
+                && value.sections[0].text.contains("Riyadh, Saudi Arabia | +966 501234567 | muna@example.test"),
+                  "role, sector and compact contact header are retained beyond flat fields")
+            check(value.sections[2].text == "Clinical governance, patient safety,\nservice design, workforce planning"
+                && value.sections[3].text.contains("2021 - Present\n- Led a 120-person care team.\n- Improved referral turnaround."),
+                  "wrapped core skills, experience dates and bullet points retain their source lines")
+            check(value.sections[4].text == "Bachelor of Nursing | 2014"
+                && value.sections[5].text == "Arabic - native; English - fluent"
+                && value.sections[6].text == "Licensed nurse and quality trainer.",
+                  "education, languages and additional information remain available")
+            check(value.values[.email] == "muna@example.test" && value.values[.phone] == "+966 501234567",
+                  "structured contact suggestions still use direct source evidence")
+        } else { preconditionFailure("synthetic healthcare PDF must expose its sections") }
+        let joinedDate = textPDF("""
+            PROFESSIONAL EXPERIENCE
+            Operations Lead, Orchard ToolsAug 2018 - Oct 2019
+            Built OpenAI/iOS tools for US/UK brands.
+            OTHER PARTNERSHIPS
+            Worked with a local team.
+            """)
+        check(PDFDocument(data: joinedDate)?.page(at: 0)?.string?.contains("ToolsAug 2018") == true,
+              "the PDF fixture reproduces PDFKit's missing date separator")
+        let repairedDate = CVProfileReader.inspect(joinedDate, fingerprint: "synthetic-pdfkit-month-seam")
+        if case .suggestions(let value, scanned: false) = repairedDate.outcome {
+            check(value.sections.map(\.title) == ["PROFESSIONAL EXPERIENCE", "OTHER PARTNERSHIPS"]
+                && value.sections[0].text.contains("Orchard Tools Aug 2018 - Oct 2019")
+                && value.sections[0].text.contains("OpenAI/iOS tools for US/UK brands.")
+                && value.sections[1].text == "Worked with a local team.",
+                "only the PDFKit month/year seam is separated while source headings and brand tokens survive")
+        } else { preconditionFailure("synthetic joined-month PDF must expose repaired sections") }
+        check(CVProfileReader.repairPDFKitMonthDateSeams("OrchardAug plan; USJul 2020; OpenAI/iOS; OrchardAugust 2018")
+            == "OrchardAug plan; USJul 2020; OpenAI/iOS; Orchard August 2018",
+            "month words require a following year and a lowercase word ending")
         let complete = CVProfileSuggestions(text: """
             Lina Noor
             Software Engineer
@@ -116,6 +177,41 @@ struct CVProfileReaderCheck {
         check(arabic.values[.skills] == "سويفت, تحليل البيانات" && arabic.values[.targetCountries] == "SA, AE"
             && arabic.values[.experienceLevel] == "mid" && arabic.values[.workModes] == "hybrid, remote"
             && arabic.values[.headline] == "مهندسة برمجيات", "Arabic headings, lists and explicit preferences")
+        let arabicSections = CVProfileSuggestions(text: """
+            منى مثال
+            مديرة عمليات الرعاية | القطاع الصحي
+            الرياض | ٠٥٠ ١٢٣ ٤٥٦٧ | testing@example.test
+            الملخص المهني
+            أدرت خدمات الرعاية في ثلاثة مواقع.
+            المهارات الأساسية
+            سلامة المرضى، الحوكمة السريرية،
+            تخطيط القوى العاملة
+            الخبرات المهنية
+            مديرة العمليات | ٢٠٢١ - الآن
+            • حسنت سرعة الإحالات.
+            التعليم
+            بكالوريوس التمريض | ٢٠١٤
+            اللغات
+            العربية، الإنجليزية
+            معلومات إضافية
+            مدربة جودة معتمدة.
+            مبادرات مجتمعية:
+            نظمت حملة توعية محلية.
+            """, fingerprint: "synthetic-arabic-sections")
+        check(arabicSections.sections.map(\.title) == ["", "الملخص المهني", "المهارات الأساسية", "الخبرات المهنية",
+                                                        "التعليم", "اللغات", "معلومات إضافية", "مبادرات مجتمعية:"],
+              "Arabic section headings keep their source wording and order")
+        check(arabicSections.sections[0].text.contains("الرياض | ٠٥٠ ١٢٣ ٤٥٦٧ | testing@example.test")
+            && arabicSections.sections[2].text == "سلامة المرضى، الحوكمة السريرية،\nتخطيط القوى العاملة"
+            && arabicSections.sections[3].text.contains("٢٠٢١ - الآن\n• حسنت سرعة الإحالات.")
+            && arabicSections.sections[7].text == "نظمت حملة توعية محلية.",
+              "Arabic compact contact, wrapped skills, dates and bullets remain intact")
+        let custom = CVProfileSuggestions(text: "Muna Example\nClinical Nurse | Healthcare\nCOMMUNITY HEALTH INITIATIVES:\nBuilt a local care program.\n\nOTHER PARTNERSHIPS\nLed volunteer teams.",
+                                          fingerprint: "synthetic-custom")
+        check(custom.sections.map(\.title) == ["", "COMMUNITY HEALTH INITIATIVES:", "OTHER PARTNERSHIPS"]
+            && custom.sections[1].text == "Built a local care program."
+            && custom.sections[2].text == "Led volunteer teams.",
+              "unknown source headings are preserved without inventing profile claims")
         let missing = CVProfileSuggestions(text: "Curriculum Vitae\nSoftware Engineer\nExperience\nPreviously led a remote project abroad.", fingerprint: "missing")
         check(missing.values[.targetRoles] == nil && missing.values[.targetCountries] == nil && missing.values[.workModes] == nil
             && missing.values[.experienceLevel] == nil && missing.values[.firstName] == nil, "occupation and past work do not imply name, job goals or seniority")
@@ -139,6 +235,12 @@ struct CVProfileReaderCheck {
         check(compactArabic.values[.email] == "testing@example.test" && compactArabic.values[.phone] == "050 123 4567"
               && compactArabic.values[.city] == "الرياض" && compactArabic.values[.country] == "SA",
               "Arabic labeled contact segments retain the phone and location")
+        check(CVProfileReader.hasCorruptArabicTextLayer("ﻣﲎ ﻣٮ#ﺎل\nﻣﻬٮ0ﺪﺳﺔ ٮ)ﺮﻣﺤ) ٮ(ﺎت"),
+              "repeated Latin glyphs inside shaped Arabic words signal a damaged PDF text layer")
+        check(!CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nاﻟﻤﻮﻗﻊ: اﻟﺮﻳﺎﺽ | اﻟﺒﺮﻳﺪ: testing@example.test")
+              && !CVProfileReader.hasCorruptArabicTextLayer("الموقع: الرياض | الجوال: ٠٥٠ ١٢٣ ٤٥٦٧ | البريد: testing@example.test")
+              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nمهندسAبيانات"),
+              "valid shaped Arabic, bilingual contact details and one mixed token do not warn")
         let saudiBarePhone = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\ntesting@example.test | 050 123 4567",
                                                   fingerprint: "saudi-bare")
         check(saudiBarePhone.values[.phone] == "050 123 4567" && saudiBarePhone.values[.city] == "Riyadh"
@@ -202,9 +304,11 @@ struct CVProfileReaderCheck {
         let noDetails = textPDF("Synthetic document with no explicit profile fields or contact details")
         var retained = initial
         try retained.selectResume(noDetails, filename: "No-details.pdf")
-        if case .noRecognizableDetails(scanned: false) = CVProfileReader.read(noDetails, fingerprint: retained.resumeSHA256!) {
-            check(retained.resumeData == noDetails, "unrecognized text leaves selected CV intact")
-        } else { preconditionFailure("unrecognized text must not invent suggestions") }
+        if case .suggestions(let value, scanned: false) = CVProfileReader.read(noDetails, fingerprint: retained.resumeSHA256!) {
+            check(value.values.isEmpty && value.sections == [CVProfileSection(title: "", text: "Synthetic document with no explicit profile fields or contact details")]
+                  && retained.resumeData == noDetails,
+                  "readable unclassified content remains available without invented profile fields")
+        } else { preconditionFailure("readable unclassified text must remain available as a section") }
 
         var gate = CVReviewGate()
         let pendingA = gate.next()

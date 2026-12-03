@@ -1213,6 +1213,85 @@ private final class DiscoverySuite {
             "An over-cap custom choice is preserved without a search")
         scenarios += 1
     }
+    private func runSavedSaudiCityFirstSearchChecks() async throws {
+        let local = saudiSource("https://job-boards.greenhouse.io/synthetic-local", name: "Local Studio", country: "SA")
+        let defaultBoard = saudiSource("https://jobs.lever.co/synthetic-default", name: "Default Studio")
+        let service = DiscoveryStub(fixture)
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [defaultBoard.id],
+            sources: [defaultBoard, local], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
+            notice: "Synthetic saved-city search")
+        let (model, _) = store(service)
+        try check(model.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil,
+            "A saved city waits for the validated directory")
+        await model.loadCatalog()
+        try check(model.savedSaudiCitySearchChoice(city: " Riyadh ", country: "SA")?.sourceIDs == [local.id],
+            "Only a canonical Saudi profile and a marked public employer board offer the shortcut")
+        for country in ["", "US", "Saudi Arabia", "sa"] {
+            try check(model.savedSaudiCitySearchChoice(city: "Riyadh", country: country) == nil,
+                "Unknown or noncanonical profile country keeps the city-only action")
+        }
+        try check(model.savedSaudiCitySearchChoice(city: " ", country: "SA") == nil
+            && model.savedSaudiCitySearchChoice(city: String(repeating: "R", count: 101), country: "SA") == nil,
+            "An empty or oversized saved city never enters the public query")
+        model.query.keywords = "Designer"
+        try check(model.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil, "Role words remain an edited search")
+        model.query = DiscoveryQuery(location: "Jeddah")
+        try check(model.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil, "An edited city remains intact")
+        model.query = DiscoveryQuery(remoteOnly: true)
+        try check(model.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil, "Remote preference remains intact")
+        model.query = DiscoveryQuery(sources: [defaultBoard.id])
+        try check(model.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil, "A chosen board remains intact")
+        model.query = DiscoveryQuery()
+
+        let gate = DiscoveryGate()
+        service.handle = { _, _ in try await gate.wait() }
+        let pending = Task { await model.searchSavedSaudiCity(city: " Riyadh ", country: "SA") }
+        try await waitUntil { gate.started }
+        try check(model.isSearching && model.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil
+            && service.calls.count == 1 && service.calls[0].0 == DiscoveryQuery(sources: [local.id], location: "Riyadh")
+            && service.calls[0].1 == nil,
+            "One tap sends exactly one public Saudi-board query with the saved city and no profile fields")
+        await model.searchSavedSaudiCity(city: "Riyadh", country: "SA")
+        try check(service.calls.count == 1, "A second tap during the first request never submits again")
+        let checked = ISO8601DateFormatter().string(from: Date())
+        gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [],
+            sources: [DiscoverySourceStatus(id: local.id, name: local.name, provider: local.provider,
+                boardUrl: local.boardUrl, status: "fresh", checkedAt: checked, availableCount: 0,
+                matchedCount: 0, limited: false, error: nil)], nextCursor: nil, totalMatches: 0,
+            limited: false, notice: "Synthetic public zero"))
+        await pending.value
+        try check(model.lastQuery == DiscoveryQuery(sources: [local.id], location: "Riyadh")
+            && model.query == model.lastQuery && !model.isSearching,
+            "The one-tap search finishes with the exact selected board and city")
+        scenarios += 1
+
+        let zeroService = DiscoveryStub(fixture)
+        zeroService.directory = service.directory
+        zeroService.handle = { _, _ in
+            DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [],
+                sources: [DiscoverySourceStatus(id: defaultBoard.id, name: defaultBoard.name,
+                    provider: defaultBoard.provider, boardUrl: defaultBoard.boardUrl, status: "fresh",
+                    checkedAt: checked, availableCount: 0, matchedCount: 0, limited: false, error: nil)],
+                nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic default zero")
+        }
+        let (zero, _) = store(zeroService)
+        await zero.loadCatalog(); await zero.search()
+        try check(zero.savedSaudiCitySearchChoice(city: "الرياض", country: "SA")?.sourceIDs == [local.id],
+            "A complete untouched default zero also offers the explicit saved-city action")
+        await zero.searchSavedSaudiCity(city: "الرياض", country: "SA")
+        try check(zeroService.calls.count == 2 && zeroService.calls[1].0 == DiscoveryQuery(sources: [local.id], location: "الرياض"),
+            "The second search keeps the Arabic saved city and selects only the marked board")
+        scenarios += 1
+
+        let failureService = DiscoveryStub(fixture)
+        failureService.directory = service.directory
+        failureService.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+        let (failed, _) = store(failureService)
+        await failed.loadCatalog(); await failed.search()
+        try check(failed.error != nil && failed.savedSaudiCitySearchChoice(city: "Riyadh", country: "SA") == nil,
+            "A failed default search keeps its retry controls instead of changing scope")
+        scenarios += 1
+    }
     func run() async throws {
         let sample = fixture.jobs[0]
         func dated(_ published: String?, _ updated: String?) -> DiscoveryJob {
@@ -1239,6 +1318,7 @@ private final class DiscoverySuite {
         try await runRetainedRowFreshnessChecks()
         try await runRiyadhSuggestionChecks()
         try await runSaudiEmployerChoiceChecks()
+        try await runSavedSaudiCityFirstSearchChecks()
         try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
         try await runPagingFailureChecks()

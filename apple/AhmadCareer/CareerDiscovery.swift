@@ -1192,6 +1192,23 @@ final class CareerDiscoveryStore: ObservableObject {
         guard !marked.isEmpty, marked.count <= catalog.limits.maxSources else { return nil }
         return SaudiEmployerChoice(names: marked.map(\.name), sourceIDs: marked.map(\.id))
     }
+    /// A saved Saudi city can start one public board search only from an untouched Search draft.
+    /// A complete default zero is also eligible; failures keep their existing retry route.
+    func savedSaudiCitySearchChoice(city: String, country: String) -> SaudiEmployerChoice? {
+        let savedCity = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard country == "SA", !savedCity.isEmpty, savedCity.count <= 100,
+              query == DiscoveryQuery(), jobs.isEmpty,
+              (page == nil && lastQuery == nil || hasCompleteCurrentZero),
+              !isSearching, !restoredResults, !needsNewSearch, !savedSearchRestoreBlocked,
+              error == nil, retryAfter == nil else { return nil }
+        return saudiEmployerChoice()
+    }
+    func searchSavedSaudiCity(city: String, country: String) async {
+        guard let choice = savedSaudiCitySearchChoice(city: city, country: country) else { return }
+        query = DiscoveryQuery(sources: choice.sourceIDs, keywords: "",
+            location: city.trimmingCharacters(in: .whitespacesAndNewlines), remoteOnly: false)
+        await search()
+    }
     /// An empty stored choice represents suggestions; custom choices keep their order and aliases.
     @discardableResult
     func selectSaudiEmployers() -> Bool {

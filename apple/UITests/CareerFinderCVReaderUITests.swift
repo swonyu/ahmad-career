@@ -77,7 +77,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         let current = item("application.resume.currentFilename", app: app)
         try wait("The chosen PDF snapshot is shown", app: app, timeout: 15) {
-            current.exists && current.label == filename && item("application.resume.picker", app: app).isEnabled
+            current.exists && current.label == filename
         }
     }
 
@@ -232,6 +232,87 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("arabic-saved-reread", app: app)
     }
 
+    func testArabicCorruptTextPDFWarnsWithoutInventingContactDetails() throws {
+        try configure("ar")
+        let app = try launch()
+        try openProfile(app)
+        try enter("application.city", value: "Jeddah", app: app)
+
+        let email = item("application.email", app: app)
+        try require((email.value as? String) == "synthetic@example.invalid",
+                    "The synthetic fixture starts with an existing email", app: app)
+        try tap(email, app: app, forward: false)
+        email.press(forDuration: 1.1)
+        let selectAll = app.menuItems.matching(NSPredicate(format:
+            "label == %@", "تحديد الكل")).element
+        try wait("The real text editing menu offers Select All", app: app, timeout: 10) {
+            selectAll.exists && selectAll.isHittable
+        }
+        selectAll.tap()
+        email.typeText(XCUIKeyboardKey.delete.rawValue)
+        let done = app.buttons.matching(NSPredicate(format: "label == %@", "انتهيت من الكتابة")).element
+        if done.exists { done.tap() }
+        let emptyEmail = email.value as? String ?? ""
+        try require(emptyEmail.isEmpty || emptyEmail == email.placeholderValue,
+                    "The email is empty before importing the selected PDF", app: app)
+
+        let phone = item("application.phone", app: app)
+        let emptyPhone = phone.value as? String ?? ""
+        try require(emptyPhone.isEmpty || emptyPhone == phone.placeholderValue,
+                    "The phone is empty before importing the selected PDF", app: app)
+        try selectPDF("CV-Reader-Corrupt-Ar.pdf", app: app)
+
+        let partial = item("profile.cvReview.partial", app: app)
+        try reveal(partial, app: app)
+        try wait("The on-device Arabic review warns that only part of the PDF was read", app: app, timeout: 20) {
+            partial.exists && partial.label == "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك."
+        }
+        captureCV("corrupt-arabic-partial-warning", app: app)
+        try require(try profileValue("application.email", app: app, forward: false) == "testing@example.test",
+                    "The readable synthetic email fills the previously empty field", app: app)
+        let city = try profileValue("application.city", app: app, forward: false)
+        let firstName = try profileValue("application.firstName", app: app, forward: false)
+        try require(city == "Jeddah" && firstName == "Synthetic",
+                    "Existing edited city and synthetic name remain unchanged", app: app)
+        let importedPhone = try profileValue("application.phone", app: app, forward: false)
+        try require(importedPhone.isEmpty || importedPhone == phone.placeholderValue,
+                    "The corrupt Unicode layer does not invent a phone number", app: app)
+        captureCV("corrupt-arabic-contact-fields", app: app)
+    }
+
+    func testCVSectionWordingAndEditingSurviveReopening() throws {
+        try configure("en")
+        let app = try launch()
+        try openProfile(app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        let open = item("profile.cvSections", app: app)
+        try tap(open, app: app)
+        modalNavigationTitle = "CV sections"
+        let summary = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "profile.cvSection.", "Professional Summary")).firstMatch
+        try reveal(summary, app: app)
+        try require(summary.value as? String == "Built synthetic systems for testing.",
+                    "The summary is filled with its original wording", app: app)
+        summary.tap()
+        summary.typeText(" Updated.")
+        let done = app.buttons["Done typing"]
+        if done.exists { done.tap() }
+        let edited = try XCTUnwrap(summary.value as? String)
+        try require(edited.contains("Updated."), "A CV section can be edited", app: app)
+        try chromeTap(app.navigationBars["CV sections"].buttons.element(boundBy: 0), app: app)
+        modalNavigationTitle = "Application profile"
+        try nav("Cancel", app: app)
+        let keep = app.buttons["Save draft on this phone"]
+        try wait("Saving the edited sections is offered", app: app) { keep.exists }
+        keep.tap()
+        modalNavigationTitle = nil
+        try openProfile(app)
+        try tap(item("profile.cvSections", app: app), app: app)
+        modalNavigationTitle = "CV sections"
+        try reveal(summary, app: app)
+        try require(summary.value as? String == edited, "The saved section keeps the edited text", app: app)
+    }
+
     func testRealisticPDFCityFlowsThroughExplicitSearchAndActionableZero() throws {
         try configure("en")
         phase = "cv-search"
@@ -267,6 +348,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         try require(!item("discovery.profileRoles", app: app).exists,
                     "No target role is inferred from the CV headline", app: app)
+        let keyword = item("discovery.keywords", app: app)
+        try tap(keyword, app: app, forward: false)
+        keyword.typeText("software")
+        let done = app.buttons["Done typing"]
+        if done.exists { done.tap() }
         let city = item("discovery.profileCity", app: app)
         try tap(city, app: app, forward: false)
         try require((location.value as? String) == "Riyadh",

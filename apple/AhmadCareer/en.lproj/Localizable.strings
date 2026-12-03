@@ -231,6 +231,7 @@
 "CV fingerprint" = "CV fingerprint";
 "CV in your profile" = "CV in your profile";
 "CV not recorded" = "CV not recorded";
+"CV sections" = "CV sections";
 "CV stored in this application workspace." = "CV stored in this application workspace.";
 "CV-filled details were removed. Your other edits were kept." = "CV-filled details were removed. Your other edits were kept.";
 "Cancel" = "Cancel";
@@ -1389,6 +1390,7 @@
 "Search is temporarily busy. Wait before trying again." = "Search is temporarily busy. Wait before trying again.";
 "Search jobs" = "Search jobs";
 "Search listed Saudi employer boards" = "Search listed Saudi employer boards";
+"Search listed Saudi employer boards in {0}" = "Search listed Saudi employer boards in {0}";
 "Search privacy and data use" = "Search privacy and data use";
 "Search receipts by role, employer or reference" = "Search receipts by role, employer or reference";
 "Search saved opportunities" = "Search saved opportunities";
@@ -2124,7 +2126,7 @@
 "Your request to remove the PDF is kept." = "Your request to remove the PDF is kept.";
 "Your résumé" = "Your résumé";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "Your saved application draft could not be read. It has been preserved and will not be overwritten.";
-"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." = "Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs.";
+"Your saved profile and CV do not start a search. Choose how to search below." = "Your saved profile and CV do not start a search. Choose how to search below.";
 "Your saved roles are still here. Clear the search to see them again." = "Your saved roles are still here. Clear the search to see them again.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "Your search changed. Search again to use the current fields; previous results are kept.";
 "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." = "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer.";
