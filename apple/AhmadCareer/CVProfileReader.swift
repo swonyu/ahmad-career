@@ -319,7 +319,9 @@ struct CVProfileSuggestions {
                                    pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#), email.count <= 254 {
             found[.email] = email.lowercased()
         }
-        let labeledName = Self.labeled(header, labels: ["Full name", "Name", "الاسم الكامل", "الاسم"])
+        let fullNameLabels = ["Full name", "Name", "الاسم الكامل", "الاسم"]
+        let explicitNames = Self.labeledValues(labeledContact, labels: fullNameLabels)
+        let labeledName = Set(explicitNames).count == 1 ? explicitNames.first : nil
         let headerName: String? = {
             guard labeledName == nil, let email = found[.email],
                   let localPart = email.split(separator: "@").first else { return nil }
@@ -343,7 +345,10 @@ struct CVProfileSuggestions {
                 && Self.isPossibleName(header[index - 1])
         }
         let nameFromLayout = roleLine.map { header[$0 - 1] }
-        if let name = labeledName ?? headerName ?? nameFromLayout,
+        let inferredHeaderName = headerName ?? nameFromLayout
+        let nameConflict = Set(explicitNames).count > 1
+            || (labeledName != nil && inferredHeaderName != nil && labeledName != inferredHeaderName)
+        if !nameConflict, let name = labeledName ?? inferredHeaderName,
            name.count <= 100, name.rangeOfCharacter(from: .decimalDigits) == nil,
            !name.contains("@"), !name.contains("/"), !name.contains("\\") {
             let parts = name.split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -355,15 +360,16 @@ struct CVProfileSuggestions {
         for (field, labels): (Field, [String]) in [
             (.firstName, ["First name", "Given name", "الاسم الأول"]),
             (.lastName, ["Last name", "Family name", "Surname", "اسم العائلة"])
-        ] {
-            if let value = Self.labeled(header, labels: labels), value.count <= 100,
+        ] where !nameConflict {
+            if let value = Self.labeled(labeledContact, labels: labels), value.count <= 100,
                value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
         }
         if let city = Self.labeled(labeledContact, labels: ["City", "المدينة"])
             ?? Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
            city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
         let labeledLocation = Self.labeled(labeledContact, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
-        let standaloneLocation = Self.headerLocation(header) ?? Self.headerLocation(contactHeader)
+        let locations = [Self.headerLocation(header), Self.headerLocation(contactHeader), Self.headerLocation(laterContact)].compactMap { $0 }
+        let standaloneLocation = Set(locations.map { $0.city + "|" + $0.country }).count == 1 ? locations.first : nil
         if let location = labeledLocation ?? standaloneLocation {
             if found[.city] == nil { found[.city] = location.city }
             found[.country] = location.country
@@ -665,8 +671,8 @@ struct CVProfileSuggestions {
         return unique.count == 1 ? unique.first : nil
     }
 
-    private static func labeled(_ lines: [String], labels: [String]) -> String? {
-        let candidates = lines.compactMap { line -> String? in
+    private static func labeledValues(_ lines: [String], labels: [String]) -> [String] {
+        lines.compactMap { line -> String? in
             for label in labels {
                 guard line.lowercased().hasPrefix(label.lowercased()) else { continue }
                 let suffix = line.dropFirst(label.count).trimmingCharacters(in: .whitespaces)
@@ -676,6 +682,9 @@ struct CVProfileSuggestions {
             }
             return nil
         }
+    }
+    private static func labeled(_ lines: [String], labels: [String]) -> String? {
+        let candidates = labeledValues(lines, labels: labels)
         return Set(candidates).count == 1 ? candidates.first : nil
     }
     private static func headerLocation(_ lines: [String]) -> (city: String, country: String)? {

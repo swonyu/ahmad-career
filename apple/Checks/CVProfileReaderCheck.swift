@@ -51,12 +51,29 @@ struct CVProfileReaderCheck {
         let a = textPDF("Full name: Ada Example\nEmail: ada@example.test\nPhone: +966 501234567\nCity: Riyadh\nProfessional headline: Software Engineer\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
         let b = textPDF("Full name: Bea Example\nEmail: bea@example.test\nPhone: +966 509876543")
         let realistic = textPDF("Career Finder Profile · 1\nAda Noor Example\nSoftware Engineer\nRiyadh, Saudi Arabia (UTC+3) · Available for synthetic roles\na.example@example.test | +966 501234567\nlinkedin.com/in/ada-noor-example\nProfessional Summary\nBuilt synthetic systems for testing.\nReferences\nBea Reviewer\nbea.reviewer@example.test | +966 509876543")
+        let laterContactNativeText = """
+            Education
+            Fictional Systems Institute
+            Contact Information
+            Full name: Mira Example
+            Email: mira@example.test
+            Phone: +966 501234567
+            Jeddah, Saudi Arabia
+            LinkedIn: https://www.linkedin.com/in/mira-example
+            Portfolio: https://example.com/portfolio/mira
+            References
+            Bea Reviewer
+            Email: bea@example.test
+            LinkedIn: https://www.linkedin.com/in/bea-reviewer
+            Portfolio: https://example.com/portfolio/bea
+            """
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try a.write(to: folder.appendingPathComponent("CV-Reader-A.pdf"), options: .withoutOverwriting)
             try b.write(to: folder.appendingPathComponent("CV-Reader-B.pdf"), options: .withoutOverwriting)
             try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
+            try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")
@@ -189,6 +206,24 @@ struct CVProfileReaderCheck {
             "an explicit later candidate contact section fills only its labeled contact and personal links")
         check(laterContactEnglish.values.values.allSatisfy { !$0.contains("bea-reviewer") && !$0.contains("bea@example") && !$0.contains("/jobs") },
               "later referee and employer links are excluded")
+        let laterContactNative = CVProfileSuggestions(text: laterContactNativeText, fingerprint: "later-contact-native")
+        check(laterContactNative.values[.firstName] == "Mira" && laterContactNative.values[.lastName] == "Example"
+            && laterContactNative.values[.city] == "Jeddah" && laterContactNative.values[.country] == "SA"
+            && laterContactNative.values[.linkedin] == "https://www.linkedin.com/in/mira-example"
+            && laterContactNative.values[.website] == "https://example.com/portfolio/mira",
+            "a later explicit full name and standalone city/country are candidate-only suggestions")
+        let conflictingNames = CVProfileSuggestions(text: """
+            Full name: Ava Example
+            Education
+            Fictional Systems Institute
+            Contact Details
+            Full name: Mira Example
+            Email: mira@example.test
+            References
+            Full name: Bea Reviewer
+            """, fingerprint: "conflicting-names")
+        check(conflictingNames.values[.firstName] == nil && conflictingNames.values[.lastName] == nil,
+              "conflicting explicit candidate names remain unfilled; the referee name is excluded")
         let laterContactPDF = textPDF(laterContactEnglishText)
         if case .suggestions(let value, scanned: false) = CVProfileReader.read(laterContactPDF, fingerprint: "later-contact-pdf") {
             check(value.values[.linkedin] == laterContactEnglish.values[.linkedin]

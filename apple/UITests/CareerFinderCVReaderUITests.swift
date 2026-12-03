@@ -27,6 +27,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    private func launchIsolatedGuest() throws -> XCUIApplication {
+        modalNavigationTitle = nil
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+        app.launch()
+        try wait("The fresh guest uses isolated offline acceptance", app: app, timeout: 15) {
+            item("acceptance.offline", app: app).exists
+        }
+        try tab("Apply", "التقديم", app: app)
+        return app
+    }
+
     private func selectPDF(_ filename: String, app: XCUIApplication) throws {
         let choose = item("application.resume.picker", app: app)
         try tap(choose, app: app, forward: !item("profile.cvReview.expand", app: app).exists)
@@ -230,6 +244,84 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             city.exists && (city.value as? String) == "الرياض"
         }
         captureCV("arabic-saved-reread", app: app)
+    }
+
+    func testLaterCandidateContactPDFPrimarySaveAndColdReload() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try openProfile(app)
+        let first = item("application.firstName", app: app)
+        try require((first.value as? String) != "Mira", "The isolated guest has no candidate profile", app: app)
+        try selectPDF("CV-Reader-Later-Contact.pdf", app: app)
+        try reveal(first, app: app, forward: false)
+        try wait("The real selected PDF fills its later candidate name", app: app, timeout: 20) {
+            first.exists && (first.value as? String) == "Mira"
+        }
+        let before = [
+            try profileValue("application.lastName", app: app, forward: false),
+            try profileValue("application.email", app: app, forward: true),
+            try profileValue("application.phone", app: app, forward: true),
+            try profileValue("application.city", app: app, forward: true),
+            try profileValue("application.country", app: app, forward: true),
+            try profileValue("application.linkedin", app: app, forward: true),
+            try profileValue("application.website", app: app, forward: false)
+        ]
+        try require(before[0] == "Example" && before[1] == "mira@example.test"
+            && before[2] == "+966 501234567" && before[3] == "Jeddah" && before[4].contains("Saudi")
+            && before[5] == "https://www.linkedin.com/in/mira-example"
+            && before[6] == "https://example.com/portfolio/mira",
+            "Only the candidate contact values appear before primary Save", app: app)
+        captureCV("later-contact-before-save", app: app)
+        try nav("Save", app: app)
+        try wait("Primary Save closes the guest profile", app: app, timeout: 15) {
+            modalIsClosed("Application profile", app: app)
+        }
+
+        app.terminate()
+        modalNavigationTitle = nil
+        app.launch()
+        try wait("The saved guest draft reloads offline", app: app, timeout: 15) {
+            item("acceptance.offline", app: app).exists
+        }
+        try tab("Apply", "التقديم", app: app)
+        try openProfile(app)
+        let after = [
+            try profileValue("application.firstName", app: app, forward: false),
+            try profileValue("application.lastName", app: app, forward: false),
+            try profileValue("application.email", app: app, forward: true),
+            try profileValue("application.phone", app: app, forward: true),
+            try profileValue("application.city", app: app, forward: true),
+            try profileValue("application.country", app: app, forward: true),
+            try profileValue("application.linkedin", app: app, forward: true),
+            try profileValue("application.website", app: app, forward: false)
+        ]
+        try require(after[0] == "Mira" && after[1] == "Example" && after[2] == "mira@example.test"
+            && after[3] == "+966 501234567" && after[4] == "Jeddah" && after[5].contains("Saudi")
+            && after[6] == "https://www.linkedin.com/in/mira-example"
+            && after[7] == "https://example.com/portfolio/mira",
+            "Primary Save retains the candidate fields after a cold reload", app: app)
+        let filename = item("application.resume.currentFilename", app: app)
+        try reveal(filename, app: app, forward: false)
+        try require(filename.label == "CV-Reader-Later-Contact.pdf",
+            "The exact selected PDF remains attached after primary Save", app: app)
+        captureCV("later-contact-after-reload", app: app)
+
+        try tap(item("profile.cvSections", app: app), app: app)
+        modalNavigationTitle = "CV sections"
+        let sectionFields = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "profile.cvSection."))
+        let candidate = sectionFields.matching(NSPredicate(format: "label == %@", "Contact Information")).element
+        let references = sectionFields.matching(NSPredicate(format: "label == %@", "References")).element
+        try reveal(candidate, app: app)
+        let candidateText = try XCTUnwrap(candidate.value as? String)
+        try reveal(references, app: app)
+        let referenceText = try XCTUnwrap(references.value as? String)
+        try require(referenceText.contains("bea-reviewer") && referenceText.contains("/portfolio/bea")
+            && !referenceText.contains("mira-example") && !referenceText.contains("/portfolio/mira")
+            && candidateText.contains("mira-example") && candidateText.contains("/portfolio/mira")
+            && !candidateText.contains("bea-reviewer") && !candidateText.contains("/portfolio/bea"),
+            "Recruiter links remain only in their original References section", app: app)
+        captureCV("later-contact-original-sections", app: app)
     }
 
     func testArabicCorruptTextPDFWarnsWithoutInventingContactDetails() throws {
