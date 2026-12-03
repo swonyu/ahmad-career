@@ -1651,6 +1651,18 @@ private final class DiscoverySuite {
             && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: europeURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever EU"
             && DiscoveryPresentation.resultBoardDiscriminator(company: "Shared synthetic name", url: "https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", companies: ["Shared synthetic name", "Shared synthetic name"], urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"]) == "synthetic-a",
             "A result card adds a short discriminator only when the visible employer name is shared by another board")
+        let collidedCaptions = DiscoveryPresentation.ResultBoardCaptions(companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL])
+        let sharedCaptions = DiscoveryPresentation.ResultBoardCaptions(
+            companies: ["Shared synthetic name", "Shared synthetic name"],
+            urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"])
+        let oneVisibleBoard = DiscoveryPresentation.ResultBoardCaptions(companies: ["East Studio"], urls: [globalURL])
+        try check(collidedCaptions.caption(at: 0) == "Lever" && collidedCaptions.caption(at: 1) == "Lever EU"
+            && collidedCaptions.caption(company: "east studio", url: globalURL + "/" + posting) == "Lever"
+            && collidedCaptions.caption(at: 0, isolate: true) == "\u{2068}Lever\u{2069}"
+            && collidedCaptions.caption(at: 1, isolate: true) == "\u{2068}Lever EU\u{2069}"
+            && sharedCaptions.caption(at: 0) == "synthetic-a" && sharedCaptions.caption(at: 1) == "synthetic-b"
+            && oneVisibleBoard.caption(at: 0) == nil,
+            "One visible-row index keeps Lever, Lever EU, board tokens, Arabic isolation, and hides a name that is no longer shared")
         let firstToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
         let nextToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001", "south:1002"], sourceKeys: ["north:unavailable", "south:fresh"])
         try check(firstToken != nil && firstToken == DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])

@@ -206,14 +206,18 @@ enum DiscoveryPresentation {
     /// person can scan. A canonical URL stays on the individual chooser row,
     /// the posting detail, and the fallback link.
     static func compactEmployerSummary(names: [String], boardURLs: [String], separator: String, isolate: Bool = false) -> String {
-        zip(names, boardURLs).map { name, boardURL in
-            compactEmployerName(name: name, boardUrl: boardURL, names: names, boardURLs: boardURLs, isolate: isolate)
+        let captions = ResultBoardCaptions(companies: names, urls: boardURLs)
+        return zip(names, boardURLs).map { name, boardURL in
+            compactEmployerLine(name: name, boardUrl: boardURL, captions: captions, isolate: isolate)
         }.joined(separator: separator)
     }
     static func compactEmployerName(name: String, boardUrl: String, names: [String], boardURLs: [String], isolate: Bool = false) -> String {
+        compactEmployerLine(name: name, boardUrl: boardUrl, captions: ResultBoardCaptions(companies: names, urls: boardURLs), isolate: isolate)
+    }
+    private static func compactEmployerLine(name: String, boardUrl: String, captions: ResultBoardCaptions, isolate: Bool) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let line: String
-        if let caption = resultBoardDiscriminator(company: trimmed, url: boardUrl, companies: names, urls: boardURLs, isolate: false) {
+        if let caption = captions.caption(company: trimmed, url: boardUrl) {
             line = trimmed.isEmpty ? caption : trimmed + " · " + caption
         } else {
             line = trimmed
@@ -221,25 +225,69 @@ enum DiscoveryPresentation {
         guard isolate, !line.isEmpty else { return line }
         return "\u{2068}" + line + "\u{2069}"
     }
+    /// Captions for one visible result set. Canonical board identity is read
+    /// once per row. Each drawn row then uses an index lookup. The four
+    /// selected sources are not a substitute: New-only filtering and the
+    /// company written on the posting decide which names are actually shared.
+    struct ResultBoardCaptions {
+        private struct BoardGroup { var ids = Set<String>(); var boards: [DiscoveryBoardIdentity] = [] }
+        private var captions: [String?]
+        private var resolved: [String: [String: String]]
+
+        init(companies: [String], urls: [String]) {
+            let count = min(companies.count, urls.count)
+            var captions = [String?](repeating: nil, count: count)
+            var groups: [String: BoardGroup] = [:]
+            var rows: [(index: Int, key: String, boardID: String)] = []
+            rows.reserveCapacity(count)
+            for index in 0..<count {
+                let key = DiscoveryPresentation.employerMatchKey(companies[index])
+                guard !key.isEmpty, let identity = DiscoveryPolicy.canonicalBoard(urls[index]) else { continue }
+                var group = groups[key] ?? BoardGroup()
+                if group.ids.insert(identity.id).inserted { group.boards.append(identity) }
+                groups[key] = group
+                rows.append((index, key, identity.id))
+            }
+            var resolved: [String: [String: String]] = [:]
+            for (key, group) in groups where group.boards.count > 1 {
+                var boardCaptions: [String: String] = [:]
+                for board in group.boards {
+                    let caption = DiscoveryPresentation.shortBoardCaption(board, among: group.boards)
+                    if !caption.isEmpty { boardCaptions[board.id] = caption }
+                }
+                if !boardCaptions.isEmpty { resolved[key] = boardCaptions }
+            }
+            for row in rows { captions[row.index] = resolved[row.key]?[row.boardID] }
+            self.captions = captions
+            self.resolved = resolved
+        }
+
+        /// Lookup for a row in this set. This does not parse the posting URL again.
+        func caption(at index: Int, isolate: Bool = false) -> String? {
+            guard captions.indices.contains(index), let text = captions[index] else { return nil }
+            return DiscoveryPresentation.isolateCaption(text, isolate)
+        }
+
+        /// Folded employer name plus canonical board. Used by the short action
+        /// and by a posting URL that was not the row used to build the index.
+        func caption(company: String, url: String, isolate: Bool = false) -> String? {
+            let key = DiscoveryPresentation.employerMatchKey(company)
+            guard !key.isEmpty, let identity = DiscoveryPolicy.canonicalBoard(url),
+                  let text = resolved[key]?[identity.id] else { return nil }
+            return DiscoveryPresentation.isolateCaption(text, isolate)
+        }
+    }
     /// A compact result already shows the employer. Add a short board name only
     /// when another visible row uses that same name for a different board.
     static func resultBoardDiscriminator(company: String, url: String, companies: [String], urls: [String], isolate: Bool = false) -> String? {
-        let key = employerMatchKey(company)
-        guard !key.isEmpty, let identity = DiscoveryPolicy.canonicalBoard(url) else { return nil }
-        var group: [DiscoveryBoardIdentity] = []
-        var seen = Set<String>()
-        for (rawName, rawURL) in zip(companies, urls) {
-            guard employerMatchKey(rawName) == key, let peer = DiscoveryPolicy.canonicalBoard(rawURL),
-                  seen.insert(peer.id).inserted else { continue }
-            group.append(peer)
-        }
-        guard group.count > 1, group.contains(where: { $0.id == identity.id }) else { return nil }
-        let caption = shortBoardCaption(identity, among: group)
-        guard !caption.isEmpty else { return nil }
-        return isolate ? "\u{2068}" + caption + "\u{2069}" : caption
+        ResultBoardCaptions(companies: companies, urls: urls).caption(company: company, url: url, isolate: isolate)
     }
+    private static let employerLocale = Locale(identifier: "en")
     private static func employerMatchKey(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
+        name.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: employerLocale)
+    }
+    private static func isolateCaption(_ text: String, _ isolate: Bool) -> String {
+        isolate ? "\u{2068}" + text + "\u{2069}" : text
     }
     /// Greenhouse, Lever, and Lever EU are enough when that label occurs once.
     /// Two boards that share both the employer name and that label use the

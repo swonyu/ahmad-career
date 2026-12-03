@@ -242,12 +242,16 @@ struct NativeDiscoveryScreen: View {
                     }
                     .disabled(discovery.isSearching)
                     .accessibilityIdentifier("discovery.currentSearchApply")
-                    if discovery.showNewOnly && discovery.visibleJobs.isEmpty {
+                    let visibleJobs = discovery.visibleJobs
+                    let arabicResults = l10n.locale.language.languageCode?.identifier == "ar"
+                    let boardCaptions = DiscoveryPresentation.ResultBoardCaptions(
+                        companies: visibleJobs.map(\.company), urls: visibleJobs.map(\.url))
+                    if discovery.showNewOnly && visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
                             .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
                     }
-                    ForEach(discovery.visibleJobs) { job in
+                    ForEach(Array(visibleJobs.enumerated()), id: \.element.id) { index, job in
                         NavigationLink { NativeDiscoveryJobDetail(job: job, restored: discovery.restoredResults) } label: {
                             VStack(alignment: .leading, spacing: 7) {
                                 if discovery.newJobIDs.contains(job.id) {
@@ -257,11 +261,7 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
-                                let companies = discovery.visibleJobs.map(\.company)
-                                let urls = discovery.visibleJobs.map(\.url)
-                                if let board = DiscoveryPresentation.resultBoardDiscriminator(
-                                    company: job.company, url: job.url, companies: companies, urls: urls,
-                                    isolate: l10n.locale.language.languageCode?.identifier == "ar") {
+                                if let board = boardCaptions.caption(at: index, isolate: arabicResults) {
                                     Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
