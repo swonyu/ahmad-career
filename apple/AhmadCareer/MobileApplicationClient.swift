@@ -23,6 +23,9 @@ enum LinkedInSignInStatus {
         return configured && signInSupported
     }
     static func fetch() async -> Bool? {
+        await fetchStatus().flatMap(available)
+    }
+    static func fetchStatus() async -> [String: ApplicationValue]? {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil; configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -42,8 +45,25 @@ enum LinkedInSignInStatus {
                 guard data.count < 16_384 else { return nil }
                 data.append(byte)
             }
-            return available(try JSONDecoder().decode([String: ApplicationValue].self, from: data))
+            return try JSONDecoder().decode([String: ApplicationValue].self, from: data)
         } catch { return nil }
+    }
+}
+
+enum PhoneLoginProvider: String, CaseIterable {
+    case google, linkedin
+
+    var title: String { self == .google ? "Log in with Google" : "Log in with LinkedIn" }
+
+    func isAvailable(in status: [String: ApplicationValue]?) -> Bool? {
+        guard let status, status["ok"] == .bool(true) else { return nil }
+        if self == .linkedin { return LinkedInSignInStatus.available(status) }
+        return status["providers"]?.object["google"]?.object["configured"]?.bool
+    }
+
+    var loginURL: URL {
+        let origin = MobileApplicationPolicy.hostedServiceOrigin
+        return URL(string: origin + "/auth/" + rawValue + "/start?return_to=%2Fconnect")!
     }
 }
 
