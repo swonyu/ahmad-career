@@ -1156,6 +1156,9 @@ private struct NativeJobDetail: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @State private var copiedMessage: String?
+    @State private var copyFocusRequest = 0
+    @AccessibilityFocusState private var copiedFocused: Bool
     private let inputJob: CareerJob
     init(job: CareerJob) { inputJob = job }
     private var job: CareerJob { store.current(inputJob) }
@@ -1256,15 +1259,20 @@ private struct NativeJobDetail: View {
             Section {
                 if applications.containsOpportunity(url: job.url) {
                     Label(l10n("Saved in your application workspace"), systemImage: "checkmark.circle")
+                        .accessibilityLabel(copiedMessage.map { l10n.message($0) } ?? l10n("Saved in your application workspace"))
+                        .accessibilityFocused($copiedFocused)
+                        .accessibilityIdentifier("legacy.copiedToApplications")
                     Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
                 } else if MobileApplicationPolicy.jobURL(job.url) != nil {
                     Button(l10n("Copy to application workspace")) {
-                        Task { _ = await applications.addJob(url: job.url, title: job.title, company: job.company,
-                                                            location: job.location, country: job.isSaudi ? "SA" : "") }
+                        Task { await copyToApplicationWorkspace() }
                     }.disabled(applications.busy).accessibilityIdentifier("legacy.copyToApplications")
                     Text(l10n("Copies this public job link and role details. Your original notes and status stay here. Saving does not apply."))
                         .font(.footnote).foregroundStyle(.secondary)
-                    if let message = applications.message { Text(l10n(message)).font(.footnote) }
+                    if let message = copiedMessage ?? applications.message {
+                        Text(l10n.message(message)).font(.footnote)
+                            .foregroundStyle(copiedMessage == nil ? .secondary : NativeDesign.danger)
+                    }
                 }
                 if let url = job.applicationURL {
                     Link(destination: url) {
@@ -1288,6 +1296,26 @@ private struct NativeJobDetail: View {
         .onChange(of: experienceGap) { gap in
             guard gap, !job.isExpired else { return }
             speakExperienceWarning()
+        }
+        .onChange(of: copyFocusRequest) { request in
+            guard request > 0 else { return }
+            Task { @MainActor in
+                guard request == copyFocusRequest else { return }
+                copiedFocused = true
+            }
+        }
+    }
+
+    private func copyToApplicationWorkspace() async {
+        let succeeded = await applications.addJob(url: job.url, title: job.title, company: job.company,
+                                                   location: job.location, country: job.isSaudi ? "SA" : "")
+        let feedback = applications.message
+        guard succeeded || feedback != nil else { return }
+        copiedMessage = feedback
+        if succeeded {
+            copyFocusRequest += 1
+        } else if let feedback {
+            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
     }
 }
