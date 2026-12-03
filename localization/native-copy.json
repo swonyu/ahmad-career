@@ -2189,6 +2189,14 @@
     "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.": "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.",
     "No matches · View search options": "لا توجد نتائج مطابقة · عرض خيارات البحث",
     "View results · {0}": "عرض النتائج · {0}",
-    "View employer board status": "عرض حالة صفحات التوظيف"
+    "View employer board status": "عرض حالة صفحات التوظيف",
+    "Allow Career Finder notifications in iPhone Settings to receive follow-up reminders.": "اسمح بإشعارات Career Finder من إعدادات iPhone لتصلك تذكيرات المتابعة.",
+    "Count due job follow-ups": "عدّ الوظائف المستحقة للمتابعة",
+    "Follow-up reminders are off.": "تذكيرات المتابعة متوقفة.",
+    "Follow-up reminders are on for upcoming dates at 9 AM local time.": "تذكيرات المتابعة مفعّلة للمواعيد القادمة عند التاسعة صباحاً بالتوقيت المحلي.",
+    "Saved jobs due for follow-up today or earlier: {0}.": "عدد الوظائف المحفوظة المستحقة للمتابعة اليوم أو قبله: {0}.",
+    "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder.": "تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder.",
+    "Turn on job follow-up reminders": "تفعيل تذكيرات متابعة الوظائف",
+    "Your saved follow-ups could not be read. Open Career Finder and try again.": "تعذّرت قراءة المتابعات المحفوظة. افتح Career Finder وحاول مجدداً."
   }
 }

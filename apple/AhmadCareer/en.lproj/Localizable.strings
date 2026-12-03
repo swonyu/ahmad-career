@@ -110,6 +110,7 @@
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "All eligible results were handled in reviewed batches. Check receipts for actual outcomes.";
 "All roles" = "All roles";
 "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied." = "All versions are saved. Choosing notes or dates does not mark an earlier application as not applied.";
+"Allow Career Finder notifications in iPhone Settings to receive follow-up reminders." = "Allow Career Finder notifications in iPhone Settings to receive follow-up reminders.";
 "Allow contact about future opportunities (optional)" = "Allow contact about future opportunities (optional)";
 "Allow notifications in iPhone Settings" = "Allow notifications in iPhone Settings";
 "Allow this employer to store and process my application" = "Allow this employer to store and process my application";
@@ -443,6 +444,7 @@
 "Copying never applies to an employer. Your application review and approval are still required." = "Copying never applies to an employer. Your application review and approval are still required.";
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "Correct incomplete characters before sending this information. Your historical records are preserved.";
 "Could not be reached" = "Could not be reached";
+"Count due job follow-ups" = "Count due job follow-ups";
 "Country" = "Country";
 "Country (optional)" = "Country (optional)";
 "Country or region" = "Country or region";
@@ -640,6 +642,8 @@
 "Follow-up date · {0}" = "Follow-up date · {0}";
 "Follow-up due:" = "Follow-up due:";
 "Follow-up reminders" = "Follow-up reminders";
+"Follow-up reminders are off." = "Follow-up reminders are off.";
+"Follow-up reminders are on for upcoming dates at 9 AM local time." = "Follow-up reminders are on for upcoming dates at 9 AM local time.";
 "Follow-up: " = "Follow-up: ";
 "Follow-up: {0}" = "Follow-up: {0}";
 "Follow-ups" = "Follow-ups";
@@ -1350,6 +1354,7 @@
 "Saved in your application workspace" = "Saved in your application workspace";
 "Saved job details in this backup exceed the common 500-character limit." = "Saved job details in this backup exceed the common 500-character limit.";
 "Saved jobs" = "Saved jobs";
+"Saved jobs due for follow-up today or earlier: {0}." = "Saved jobs due for follow-up today or earlier: {0}.";
 "Saved link removed." = "Saved link removed.";
 "Saved link removed. Your application record is kept on this phone." = "Saved link removed. Your application record is kept on this phone.";
 "Saved link removed. Your private application record, connected records and receipts are kept." = "Saved link removed. Your private application record, connected records and receipts are kept.";
@@ -1469,6 +1474,7 @@
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "Some boards have more openings than this search can include. Narrow your search or open the original board.";
 "Some employer checks were incomplete: " = "Some employer checks were incomplete: ";
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
+"Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying.";
@@ -1924,6 +1930,7 @@
 "Try again after {0}." = "Try again after {0}.";
 "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." = "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged.";
 "Try storage again" = "Try storage again";
+"Turn on job follow-up reminders" = "Turn on job follow-up reminders";
 "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." = "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted.";
 "UTC" = "UTC";
 "Unable to complete this action. Check your connection and try again." = "Unable to complete this action. Check your connection and try again.";
@@ -2129,6 +2136,7 @@
 "Your request to remove the PDF is kept." = "Your request to remove the PDF is kept.";
 "Your résumé" = "Your résumé";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "Your saved application draft could not be read. It has been preserved and will not be overwritten.";
+"Your saved follow-ups could not be read. Open Career Finder and try again." = "Your saved follow-ups could not be read. Open Career Finder and try again.";
 "Your saved profile and CV do not start a search. Choose how to search below." = "Your saved profile and CV do not start a search. Choose how to search below.";
 "Your saved roles are still here. Clear the search to see them again." = "Your saved roles are still here. Clear the search to see them again.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "Your search changed. Search again to use the current fields; previous results are kept.";

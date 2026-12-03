@@ -140,7 +140,7 @@ struct NativeCareerRoot: View {
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
     @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
     @StateObject private var navigation = NativeCareerNavigation()
-    @StateObject private var reminders = FollowUpReminders()
+    @StateObject private var reminders = FollowUpReminders.shared
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     #if DEBUG

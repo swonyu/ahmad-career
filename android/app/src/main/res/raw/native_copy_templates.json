@@ -383,6 +383,14 @@
     "arguments": 1
   },
   {
+    "key": "Saved jobs due for follow-up today or earlier: {0}.",
+    "parts": [
+      "Saved jobs due for follow-up today or earlier: ",
+      "."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Selected: {0} / 30 · Leave empty for no preference.",
     "parts": [
       "Selected: ",
