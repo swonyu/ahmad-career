@@ -628,8 +628,16 @@ private final class DiscoverySuite {
             let split = ApplicationPostingIdentity.reviewSplit(opened, jobs: jobs)
             let accepted = split.ready
             try check(accepted == Set([urlA, urlB].map(MobileApplicationPolicy.jobIdentity))
-                      && split.blocked == [MobileApplicationPolicy.jobIdentity(urlC): reason],
+                      && split.blocked == [MobileApplicationPolicy.jobIdentity(urlC): reason]
+                      && split.unidentifiedEligible == 0,
                       "The review submit button accepts both eligible jobs and keeps the blocked job off that set")
+            let lost = ApplicationPostingIdentity.reviewSplit([
+                item("ready", jobID: "job-a", url: urlB),
+                item("ready", jobID: "missing-job", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ], jobs: jobs)
+            try check(lost.unidentifiedEligible == 2 && lost.ready.isEmpty,
+                      "Eligible jobs with a swapped or missing identity are not accepted and are not sent")
             let swapped = [
                 item("ready", jobID: "job-a", url: urlB),
                 item("ready", jobID: "job-b", url: urlA),

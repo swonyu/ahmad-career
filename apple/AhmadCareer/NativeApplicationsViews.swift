@@ -1713,6 +1713,9 @@ struct NativeApplicationReview: View {
     private func eligible(_ item: [String: ApplicationValue]) -> Bool {
         ApplicationReviewPolicy.eligible(item)
     }
+    private var postingSplit: ApplicationPostingIdentity.ReviewSplit {
+        ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs)
+    }
     private var ready: Int { items.filter(eligible).count }
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
                                "consentStore": "Application data permission", "consentMarketing": "Future opportunities"]
@@ -1858,11 +1861,17 @@ struct NativeApplicationReview: View {
                     }
                 }
                 Section {
+                    if postingSplit.unidentifiedEligible > 0 {
+                        Text(l10n("This review no longer matches the prepared jobs. No application was sent."))
+                            .font(.subheadline).foregroundStyle(NativeDesign.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("application.review.unidentified")
+                    }
                     Button {
                         Task {
                             let reviewedID = model.plan?["id"]?.string
-                            let reviewedItems = model.plan?["items"]?.array.map(\.object) ?? []
-                            let split = ApplicationPostingIdentity.reviewSplit(reviewedItems, jobs: model.jobs)
+                            let split = postingSplit
+                            guard split.unidentifiedEligible == 0 else { return }
                             if await model.submitReviewed() {
                                 if let reviewedID { onSubmitted?(reviewedID, split.ready, split.blocked) }
                                 dismiss()
@@ -1872,7 +1881,7 @@ struct NativeApplicationReview: View {
                         Label(l10n.format("Auto Apply · jobs: {0}", [String(describing: ready)]), systemImage: "paperplane.fill")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
-                        .disabled(!approved || changed || ready == 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
+                        .disabled(!approved || changed || ready == 0 || postingSplit.unidentifiedEligible > 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
                         .accessibilityIdentifier("application.review.submit")
                 }

@@ -1389,21 +1389,27 @@ enum ApplicationPostingIdentity {
     struct ReviewSplit {
         var ready: Set<String>
         var blocked: [String: String]
+        /// Eligible rows whose link and saved job do not name one posting. The review must not send them.
+        var unidentifiedEligible: Int
     }
 
     /// The review submit button reports this split. Eligible jobs are the accepted set. The rest keep their employer reason.
     static func reviewSplit(_ items: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> ReviewSplit {
         var ready = Set<String>()
         var blocked: [String: String] = [:]
+        var unidentifiedEligible = 0
         for item in items {
-            guard let identity = agreedIdentity(item, jobs: jobs) else { continue }
+            guard let identity = agreedIdentity(item, jobs: jobs) else {
+                if ApplicationReviewPolicy.eligible(item) { unidentifiedEligible += 1 }
+                continue
+            }
             if ApplicationReviewPolicy.eligible(item) {
                 ready.insert(identity)
             } else if blocked[identity] == nil {
                 blocked[identity] = item["reason"]?.string ?? "Complete this application on the employer's website."
             }
         }
-        return ReviewSplit(ready: ready, blocked: blocked)
+        return ReviewSplit(ready: ready, blocked: blocked, unidentifiedEligible: unidentifiedEligible)
     }
 
     /// A later batch may open only when each accepted posting has its own settled receipt and no open receipt.
