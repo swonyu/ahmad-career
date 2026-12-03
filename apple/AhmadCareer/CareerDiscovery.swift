@@ -185,7 +185,8 @@ enum DiscoveryPresentation {
         } else {
             line = trimmed
         }
-        return isolate ? "\u{2068}" + line + "\u{2069}" : line
+        guard isolate, !line.isEmpty else { return line }
+        return "\u{2068}" + line + "\u{2069}"
     }
 }
 

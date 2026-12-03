@@ -20,6 +20,8 @@ struct NativeDiscoveryScreen: View {
     @State private var searchClock = Date()
     @State private var linkedInOpenable = true
     @State private var showingCurrentSearchApply = false
+    @State private var coverageExpanded = false
+    @State private var openedCoverageToken: String?
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
@@ -179,7 +181,13 @@ struct NativeDiscoveryScreen: View {
                         Text(l10n("Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    DisclosureGroup(l10n("Employer coverage and freshness")) {
+                    if discovery.error == nil && discovery.canRetrySubmittedSearch && DiscoveryPresentation.offersSubmittedRetry(status: page.status) {
+                        Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
+                            .frame(minHeight: 44)
+                            .disabled(waitingForRetry)
+                            .accessibilityIdentifier("discovery.retry")
+                    }
+                    DisclosureGroup(isExpanded: $coverageExpanded) {
                         ForEach(page.sources) { source in
                             VStack(alignment: .leading, spacing: 5) {
                                 VStack(alignment: .leading, spacing: 5) {
@@ -193,13 +201,9 @@ struct NativeDiscoveryScreen: View {
                                 }
                             }.padding(.vertical, 4)
                         }
-                        if discovery.error == nil && discovery.canRetrySubmittedSearch && (page.status == "partial" || page.status == "unavailable") {
-                            Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
-                                .frame(minHeight: 44)
-                                .disabled(waitingForRetry)
-                                .accessibilityIdentifier("discovery.retry")
-                        }
                         Text(l10n(page.notice)).font(.footnote).foregroundStyle(.secondary)
+                    } label: {
+                        Text(l10n("Employer coverage and freshness"))
                     }
                 } header: {
                     Text(discovery.showNewOnly ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
@@ -253,6 +257,10 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                                let board = DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar")
+                                if !board.isEmpty {
+                                    Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                                 Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
                                 if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
@@ -379,7 +387,10 @@ struct NativeDiscoveryScreen: View {
         .onChange(of: discovery.query.location) { _ in announceLinkedInLimit() }
         .onAppear {
             linkedInOpenable = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) != nil
+            openPartialCoverage()
         }
+        .onChange(of: discovery.page?.generatedAt) { _ in openPartialCoverage() }
+        .onChange(of: discovery.page?.status) { _ in openPartialCoverage() }
         .task(id: discovery.retryAfter) {
             searchClock = Date()
             guard let retry = discovery.retryAfter else { return }
@@ -422,6 +433,15 @@ struct NativeDiscoveryScreen: View {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
     private func beginSearch() { focusedField = nil; Task { await discovery.search() } }
+    /// A partial or unavailable result hides its board links until this group is open.
+    /// Open each new result once, then leave a later collapse alone.
+    private func openPartialCoverage() {
+        guard let page = discovery.page, DiscoveryPresentation.offersSubmittedRetry(status: page.status) else { return }
+        let token = page.generatedAt + "\u{0}" + page.status
+        guard openedCoverageToken != token else { return }
+        openedCoverageToken = token
+        coverageExpanded = true
+    }
     private var displayedEmptyStatus: String? {
         if let status = discovery.page?.status { return status }
         if discovery.page == nil, discovery.error != nil, discovery.canRetrySubmittedSearch { return "unavailable" }

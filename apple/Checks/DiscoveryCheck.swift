@@ -1564,6 +1564,8 @@ private final class DiscoverySuite {
             && arabicEurope.hasPrefix("\u{2068}") && arabicEurope.hasSuffix("\u{2069}")
             && arabicGlobal.contains(global.boardUrl) && arabicEurope.contains(europe.boardUrl),
             "Arabic board lines isolate each host so the shared name cannot reorder the URL")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
+            "An unrecognized posting adds no blank Arabic isolate to the result row")
         scenarios += 1
     }
 }
