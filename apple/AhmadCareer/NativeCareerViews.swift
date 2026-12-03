@@ -904,9 +904,12 @@ private struct NativeModernRecordEditor: View {
                             Text(kept.draft.note).font(.footnote).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Button(l10n("Use this unfinished edit")) { useKeptDraft(kept) }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .accessibilityIdentifier("record.useKeptDraft")
+                        Button { useKeptDraft(kept) } label: {
+                            Text(l10n("Use this unfinished edit"))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("record.useKeptDraft")
                     } header: { Text(l10n("Unfinished record edits")) }
                 }
                 if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true) } }
