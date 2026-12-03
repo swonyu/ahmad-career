@@ -600,7 +600,12 @@ struct PhoneWorkspaceBackup: Codable {
         var opportunityDraft: PhoneOpportunityDraft
         var continuationHolds: [String]
     }
-    private struct IOS: Codable { var discoverySnapshotBase64: String? }
+    private struct IOS: Codable {
+        var discoverySnapshotBase64: String?
+        /// Private iPhone-only CV text, bound to the selected PDF rather than the shared profile wire shape.
+        var cvSections: [CVProfileSection]?
+        var cvSectionsSHA256: String?
+    }
     private struct AndroidExtension: Codable {
         var recoveredOpportunityDrafts: [PhoneOpportunityDraft] = []
         init(recoveredOpportunityDrafts: [PhoneOpportunityDraft] = []) { self.recoveredOpportunityDrafts = recoveredOpportunityDrafts }
@@ -637,7 +642,17 @@ struct PhoneWorkspaceBackup: Codable {
         }
         schemaVersion = envelope.version; exportedAt = envelope.exportedAt
         let contents = envelope.data
-        draft = PhoneWorkspaceDraft(scope: scope, profile: try contents.profile.decoded(), profileNeedsSync: true,
+        var profile = try contents.profile.decoded()
+        if let sections = envelope.extensions?.ios?.cvSections, !sections.isEmpty,
+           let bytes = profile.resumeData {
+            guard let hash = envelope.extensions?.ios?.cvSectionsSHA256?.lowercased(),
+                  ApplicationReadWire.hash(hash), hash == profile.resumeSHA256?.lowercased(),
+                  ApplicationReadWire.sha256(bytes) == hash else {
+                throw MobileApplicationError(message: "The backup CV sections do not match its PDF. Existing phone data is unchanged.")
+            }
+            profile.cvSections = sections
+        }
+        draft = PhoneWorkspaceDraft(scope: scope, profile: profile, profileNeedsSync: true,
             profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil,
             jobs: contents.jobs.enumerated().map { $0.element.decoded(index: $0.offset) }, opportunityDraft: contents.opportunityDraft)
         records = contents.applicationRecords.map { $0.decoded(scope: scope) }
@@ -662,8 +677,14 @@ struct PhoneWorkspaceBackup: Codable {
             recordDrafts: recordDrafts.map { RecordDraft(job: $0.job, recordID: $0.recordID, revision: $0.revision, draft: $0.draft) },
             opportunityDraft: draft.opportunityDraft, continuationHolds: submissionHolds.map(\.planID))
         let android = recoveredOpportunityDrafts.isEmpty ? nil : AndroidExtension(recoveredOpportunityDrafts: recoveredOpportunityDrafts)
+        let profile = draft.profile
+        let hash = profile.resumeSHA256?.lowercased()
+        let sectionsMatchPDF = profile.resumeData.map { ApplicationReadWire.sha256($0) == hash } ?? true
+        let sections = !profile.resumeRemoved && !profile.cvSections.isEmpty && hash.map(ApplicationReadWire.hash) == true
+            && sectionsMatchPDF ? profile.cvSections : nil
         try Envelope(format: "career-finder-phone-workspace", version: schemaVersion, platform: "ios", exportedAt: exportedAt,
-            source: source, data: contents, extensions: Extensions(ios: IOS(discoverySnapshotBase64: discoverySnapshot?.base64EncodedString()), android: android)).encode(to: encoder)
+            source: source, data: contents, extensions: Extensions(ios: IOS(discoverySnapshotBase64: discoverySnapshot?.base64EncodedString(),
+                cvSections: sections, cvSectionsSHA256: sections == nil ? nil : hash), android: android)).encode(to: encoder)
     }
 }
 

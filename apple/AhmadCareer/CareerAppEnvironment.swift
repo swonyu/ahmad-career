@@ -271,6 +271,21 @@ enum CareerAppEnvironment {
                         includeLinkedInSuggestion: ProcessInfo.processInfo.environment["CAREER_UI_LINKEDIN_SUGGESTION"] == "1")
                 } catch { preconditionFailure("The isolated availability fixture could not be prepared.") }
             }
+            if let city = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_SAUDI_CITY"],
+               ["Riyadh", "الرياض"].contains(city) {
+                let folder = root.appendingPathComponent("applications", isDirectory: true)
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let path = folder.appendingPathComponent("phone-draft.json")
+                    if !FileManager.default.fileExists(atPath: path.path) {
+                        var state = PhoneApplicationState()
+                        state.profile.city = city
+                        state.profile.country = "SA"
+                        do { try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting) }
+                        catch let error as CocoaError where error.code == .fileWriteFileExists { }
+                    }
+                } catch { preconditionFailure("The isolated Saudi saved-city fixture could not be prepared.") }
+            }
             return NativeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true),
                 credentials: AcceptanceCredentials(), clientFactory: { _, _ in
                     throw MobileApplicationError(message: "UI acceptance is offline. No application connection was made.")
