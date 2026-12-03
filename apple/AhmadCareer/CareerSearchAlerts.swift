@@ -12,6 +12,14 @@ private enum SearchAlertSchedule {
     static let interval: TimeInterval = 6 * 60 * 60
     static let failedRetry: TimeInterval = 60 * 60
     static let maximumPending = 10
+    static let maximumSavedAlerts = 10
+    static let maximumSavedRoles = DiscoveryPolicy.maximumStoredJobs
+    static let maximumWatchBytes = 12 * 1_024 * 1_024
+
+    static func notificationID(watchID: UUID, checkedAt: Date) -> String {
+        notificationPrefix + watchID.uuidString + "."
+            + String(format: "%013lld", Int64(checkedAt.timeIntervalSince1970 * 1_000))
+    }
 
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
@@ -196,6 +204,44 @@ struct SearchAlertPendingSummary: Codable, Equatable {
     let checkedAt: Date
 }
 
+/// Private, bounded evidence of the roles named by a particular notification.
+/// The link is the original public employer URL and may no longer be live.
+struct SearchAlertAdvertisedRole: Codable, Equatable {
+    let id: String
+    let title: String
+    let company: String
+    let url: String?
+
+    init?(job: DiscoveryJob) {
+        guard job.title.utf8.count <= 1_024, job.company.utf8.count <= 1_024 else { return nil }
+        id = job.id
+        title = job.title
+        company = job.company
+        url = job.url.utf8.count <= 1_024 && DiscoveryPolicy.supportedBoardURL(job.url) != nil ? job.url : nil
+    }
+
+    func valid(sources: [String]) -> Bool {
+        !id.isEmpty && id.utf16.count <= 250
+            && !id.unicodeScalars.contains { $0.value <= 0x1f || $0.value == 0x7f }
+            && sources.contains { id.hasPrefix($0 + ":") }
+            && !title.isEmpty && !company.isEmpty
+            && title.utf8.count <= 1_024 && company.utf8.count <= 1_024
+            && (url == nil || (url!.utf8.count <= 1_024 && DiscoveryPolicy.supportedBoardURL(url!) != nil))
+    }
+}
+
+struct SearchAlertNotificationRecord: Codable, Equatable {
+    let id: String
+    let checkedAt: Date
+    let roles: [SearchAlertAdvertisedRole]
+}
+
+struct SearchAlertOpenedNotification: Equatable {
+    let id: String
+    /// Nil means an older or evicted notification has no saved role association.
+    let roles: [SearchAlertAdvertisedRole]?
+}
+
 struct SearchAlertWatch: Codable, Equatable {
     var schemaVersion = 1
     var id: UUID
@@ -206,6 +252,7 @@ struct SearchAlertWatch: Codable, Equatable {
     var lastCheckedAt: Date
     var nextEligibleAt: Date
     var pendingSummary: SearchAlertPendingSummary? = nil
+    var alertRecords: [SearchAlertNotificationRecord]? = nil
 
     var valid: Bool {
         guard schemaVersion == 1, scope.valid, query.validationError == nil,
@@ -216,10 +263,25 @@ struct SearchAlertWatch: Codable, Equatable {
               let search = history.searches.first, search.key == key,
               Set(search.boards.map(\.sourceId)) == Set(sources), search.boards.allSatisfy(\.ready),
               lastCheckedAt.timeIntervalSince1970.isFinite, nextEligibleAt.timeIntervalSince1970.isFinite,
-              lastCheckedAt.timeIntervalSince1970 >= 0, nextEligibleAt >= lastCheckedAt else { return false }
+              lastCheckedAt.timeIntervalSince1970 >= 0, lastCheckedAt.timeIntervalSince1970 <= 253_402_300_799,
+              nextEligibleAt >= lastCheckedAt else { return false }
         if let pendingSummary {
             guard pendingSummary.count > 0, pendingSummary.count <= DiscoveryPolicy.maximumStoredJobs,
                   pendingSummary.checkedAt == lastCheckedAt else { return false }
+        }
+        if let alertRecords {
+            guard alertRecords.count <= SearchAlertSchedule.maximumSavedAlerts,
+                  alertRecords.reduce(0, { $0 + $1.roles.count }) <= SearchAlertSchedule.maximumSavedRoles,
+                  Set(alertRecords.map(\.id)).count == alertRecords.count else { return false }
+            for record in alertRecords {
+                guard record.checkedAt.timeIntervalSince1970.isFinite,
+                      record.checkedAt.timeIntervalSince1970 >= 0,
+                      record.checkedAt <= lastCheckedAt,
+                      record.id == SearchAlertSchedule.notificationID(watchID: id, checkedAt: record.checkedAt),
+                      !record.roles.isEmpty,
+                      Set(record.roles.map(\.id)).count == record.roles.count,
+                      record.roles.allSatisfy({ $0.valid(sources: sources) }) else { return false }
+            }
         }
         return true
     }
@@ -243,6 +305,7 @@ final class CareerSearchAlerts: ObservableObject {
     @Published private(set) var statusKey: String?
     @Published private(set) var newCount: Int?
     @Published private(set) var storageProblem = false
+    @Published private(set) var openedAlert: SearchAlertOpenedNotification?
 
     private var file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CareerFinder/search-watch-v1.json")
@@ -251,6 +314,7 @@ final class CareerSearchAlerts: ObservableObject {
     private var delivery: any SearchAlertNotificationDelivering = SystemSearchAlertDelivery()
     private var now: () -> Date = Date.init
     private var generation = 0
+    private var openedAlertRequest = 0
     // Notification settings callbacks can arrive in a different order than the reads began.
     private var permissionRead = 0
     private var acceptedPermissionRead = 0
@@ -302,11 +366,11 @@ final class CareerSearchAlerts: ObservableObject {
         UserDefaults.standard.string(forKey: scopePreferenceKey) == scopeTag(state.scope)
     }
     private func reload() {
-        watch = nil; storageProblem = false; writeRecoveryPending = false; statusKey = nil; newCount = nil
+        watch = nil; storageProblem = false; writeRecoveryPending = false; statusKey = nil; newCount = nil; openedAlert = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         do {
             let bytes = try Data(contentsOf: file)
-            guard bytes.count <= 2 * 1_024 * 1_024 else { throw CocoaError(.coderInvalidValue) }
+            guard bytes.count <= SearchAlertSchedule.maximumWatchBytes else { throw CocoaError(.coderInvalidValue) }
             let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: bytes)
             guard saved.valid else { throw CocoaError(.coderInvalidValue) }
             if activeScopeMatches(saved) { watch = saved }
@@ -345,6 +409,7 @@ final class CareerSearchAlerts: ObservableObject {
         let ticket = generation
         invalidatePermissionReads()
         self.watch = nil
+        openedAlert = nil
         writeRecoveryPending = false
         statusKey = reason
         newCount = nil
@@ -421,6 +486,7 @@ final class CareerSearchAlerts: ObservableObject {
             guard replacement.valid else { throw SearchAlertCheckFailure.incomplete }
             try save(replacement)
             generation += 1; watch = replacement; storageProblem = false
+            openedAlert = nil
             statusKey = "Watching this search. Earlier matches will not trigger an alert."
             await clearOwnNotifications(ifCurrentGeneration: generation)
             scheduleBackgroundRefresh()
@@ -442,7 +508,7 @@ final class CareerSearchAlerts: ObservableObject {
             statusKey = "The search alert watch could not be cleared from this phone. Try again."
             return
         }
-        watch = nil; storageProblem = false; newCount = nil
+        watch = nil; storageProblem = false; newCount = nil; openedAlert = nil
         statusKey = "Search alerts are off."
         SearchAlertSchedule.cancel()
         await clearOwnNotifications(ifCurrentGeneration: generation)
@@ -453,11 +519,18 @@ final class CareerSearchAlerts: ObservableObject {
         return watch.id
     }
 
+    func clearOpenedAlert() {
+        openedAlertRequest += 1
+        openedAlert = nil
+    }
+
     /// The notification route and the visible Search action both use the
     /// ordinary public search path, with the exact board IDs frozen in the watch.
     func openWatchedSearch(in discovery: CareerDiscoveryStore, notificationID: String? = nil) async {
         guard let saved = watch, activeScopeMatches(saved),
               notificationID.map({ CareerNotificationRoute.matchesWatchedSearch($0, watchID: saved.id) }) ?? true else { return }
+        openedAlertRequest += 1
+        let request = openedAlertRequest
         let ticket = generation
         // A cold-start notification may arrive before the root view attaches
         // its restored application workspace to Discovery.
@@ -466,9 +539,12 @@ final class CareerSearchAlerts: ObservableObject {
             try? await Task.sleep(nanoseconds: 100_000_000)
             guard ticket == generation, watch?.id == saved.id else { return }
         }
-        guard ticket == generation, watch?.id == saved.id,
+        guard ticket == generation, request == openedAlertRequest, watch?.id == saved.id,
               discovery.currentScope == saved.scope, activeScopeMatches(saved) else { return }
         discovery.query = saved.query
+        openedAlert = notificationID.map { id in
+            SearchAlertOpenedNotification(id: id, roles: saved.alertRecords?.first(where: { $0.id == id })?.roles)
+        }
         await discovery.search()
     }
 
@@ -517,6 +593,20 @@ final class CareerSearchAlerts: ObservableObject {
             updated.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.interval)
             if !result.newIds.isEmpty {
                 updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
+                let jobsByID = Dictionary(uniqueKeysWithValues: snapshot.jobs.map { ($0.id, $0) })
+                let roles = result.newIds.compactMap { id in
+                    jobsByID[id].flatMap { SearchAlertAdvertisedRole(job: $0) }
+                }
+                guard roles.count == result.newIds.count else { throw SearchAlertCheckFailure.incomplete }
+                var records = updated.alertRecords ?? []
+                records.append(SearchAlertNotificationRecord(
+                    id: SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: stamp),
+                    checkedAt: stamp, roles: roles))
+                while records.count > SearchAlertSchedule.maximumSavedAlerts
+                    || records.reduce(0, { $0 + $1.roles.count }) > SearchAlertSchedule.maximumSavedRoles {
+                    records.removeFirst()
+                }
+                updated.alertRecords = records
             }
             guard updated.valid else { throw SearchAlertCheckFailure.incomplete }
             // Commit seen IDs and the retryable summary together before scheduling.
@@ -570,7 +660,7 @@ final class CareerSearchAlerts: ObservableObject {
         guard value.valid else { throw CocoaError(.coderInvalidValue) }
         if storageProblem, !recoverableStoredWatch(for: value) { throw CocoaError(.coderInvalidValue) }
         let bytes = try JSONEncoder().encode(value)
-        guard bytes.count <= 2 * 1_024 * 1_024 else { throw CocoaError(.coderInvalidValue) }
+        guard bytes.count <= SearchAlertSchedule.maximumWatchBytes else { throw CocoaError(.coderInvalidValue) }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -588,7 +678,7 @@ final class CareerSearchAlerts: ObservableObject {
         guard writeRecoveryPending, let current = watch, current.valid,
               current.id == value.id, current.scope == value.scope,
               activeScopeMatches(current),
-              let bytes = try? Data(contentsOf: file), bytes.count <= 2 * 1_024 * 1_024,
+              let bytes = try? Data(contentsOf: file), bytes.count <= SearchAlertSchedule.maximumWatchBytes,
               let saved = try? JSONDecoder().decode(SearchAlertWatch.self, from: bytes),
               saved.valid, saved == current else { return false }
         return true
@@ -635,8 +725,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     private func postPendingSummary(_ saved: SearchAlertWatch, ticket: Int) async throws -> Bool {
         guard let summary = saved.pendingSummary else { return true }
-        let identifier = SearchAlertSchedule.notificationPrefix + saved.id.uuidString + "."
-            + String(format: "%013lld", Int64(summary.checkedAt.timeIntervalSince1970 * 1_000))
+        let identifier = SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: summary.checkedAt)
         let pending = await delivery.pendingIDs()
             .filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }.sorted()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }

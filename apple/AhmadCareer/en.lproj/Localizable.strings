@@ -246,6 +246,7 @@
 "Check application options" = "Check application options";
 "Check employer status" = "Check employer status";
 "Check file fingerprint" = "Check file fingerprint";
+"Check original employer posting" = "Check original employer posting";
 "Check selected deadlines" = "Check selected deadlines";
 "Check that the position is open and compare all mandatory requirements." = "Check that the position is open and compare all mandatory requirements.";
 "Check the address under Use another service before connecting." = "Check the address under Use another service before connecting.";
@@ -1260,6 +1261,7 @@
 "Role words: {0}" = "Role words: {0}";
 "Role, skill or keyword" = "Role, skill or keyword";
 "Roles" = "Roles";
+"Roles from this alert" = "Roles from this alert";
 "Roles you want (separate with commas)" = "Roles you want (separate with commas)";
 "Run a complete current search before reviewing all results." = "Run a complete current search before reviewing all results.";
 "Run approved test applications" = "Run approved test applications";
@@ -1727,6 +1729,7 @@
 "These records are separate from every connected account. A backup includes saved roles, self-entered receipt notes, next actions and the saved planning profile. It contains no account credentials or application approvals." = "These records are separate from every connected account. A backup includes saved roles, self-entered receipt notes, next actions and the saved planning profile. It contains no account credentials or application approvals.";
 "These records changed. Review their latest versions before choosing." = "These records changed. Review their latest versions before choosing.";
 "These results changed while you were browsing. Start a new search; the previous results are still here." = "These results changed while you were browsing. Start a new search; the previous results are still here.";
+"These roles matched when this alert was sent. The employer may have changed or closed a posting." = "These roles matched when this alert was sent. The employer may have changed or closed a posting.";
 "These saved application records need a compatible app version. The original phone data has been preserved." = "These saved application records need a compatible app version. The original phone data has been preserved.";
 "These search fields exceed the supported limits. Earlier saved search data is kept." = "These search fields exceed the supported limits. Earlier saved search data is kept.";
 "These search results are available now, but could not be saved on this phone." = "These search results are available now, but could not be saved on this phone.";
@@ -1788,6 +1791,7 @@
 "This link is already saved. Your unfinished draft is kept so you can review its details or change the link." = "This link is already saved. Your unfinished draft is kept so you can review its details or change the link.";
 "This link is too long. Use a shorter link." = "This link is too long. Use a shorter link.";
 "This next action changed. Your draft is preserved. Export it before reloading the saved version." = "This next action changed. Your draft is preserved. Export it before reloading the saved version.";
+"This older alert’s original roles are no longer saved. Review the watched search’s current results." = "This older alert’s original roles are no longer saved. Review the watched search’s current results.";
 "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged." = "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged.";
 "This opportunity changed or is part of a review. It was kept; refresh before removing it." = "This opportunity changed or is part of a review. It was kept; refresh before removing it.";
 "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving." = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving.";
