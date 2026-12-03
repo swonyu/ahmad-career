@@ -10,6 +10,7 @@ import { assertPublicBundleInputs } from "./public-bundle-inputs.mjs";
 
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const publicFiles = [
+  "app-ads.txt",
   "favicon.ico", "apple-touch-icon.png", "favicon-16.png", "theme-init.js",
   "phone-icon.png", "phone-icon-maskable-192.png", "favicon-32.png",
   "phone-icon-maskable.png", "phone-icon-192.png", "phone.webmanifest", "favicon.svg",
