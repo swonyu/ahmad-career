@@ -9,7 +9,7 @@ import Foundation
 ///
 /// xcrun --sdk macosx swiftc -swift-version 5 -O -parse-as-library \
 ///   AhmadCareer/MobileApplicationClient.swift AhmadCareer/MobileApplicationState.swift \
-///   AhmadCareer/CareerDiscovery.swift Checks/DiscoveryCaptionTiming.swift \
+///   AhmadCareer/CareerFeed.swift AhmadCareer/CareerDiscovery.swift Checks/DiscoveryCaptionTiming.swift \
 ///   -o /tmp/discovery-caption-timing && /tmp/discovery-caption-timing
 @main
 struct DiscoveryCaptionTiming {

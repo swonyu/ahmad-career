@@ -565,6 +565,7 @@
     <string name="c_3264c5f18ed9" formatted="false">"Employer search reached its time limit; results may be incomplete."</string>
     <string name="c_34858c36b4b8" formatted="false">"Employer search was cancelled."</string>
     <string name="c_7a5c0d660620" formatted="false">"Employer searches and links"</string>
+    <string name="c_4e32735e0792" formatted="false">"Employer updated"</string>
     <string name="c_01b54baade0a" formatted="false">"Employer website"</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>
     <string name="c_01ad75e05779" formatted="false">"Enter a connection code"</string>
@@ -1049,6 +1050,7 @@
     <string name="c_7652c07ca193" formatted="false">"Preserved private workspace copy"</string>
     <string name="c_0110229df4fc" formatted="false">"Preserved with the earlier assessment from your records. Historical assessments are not personalized advice for your current profile. Recheck the employer and requirements."</string>
     <string name="c_eaac172efebe" formatted="false">"Preview canceled. Nothing was restored."</string>
+    <string name="c_d4c241747c6c" formatted="false">"Previous application or attempt"</string>
     <string name="c_0b4245306a36" formatted="false">"Previous result · check employer"</string>
     <string name="c_f6bcc7909eb7" formatted="false">"Previous results"</string>
     <string name="c_41fb96e5a3e5" formatted="false">"Previous results — search again to check availability."</string>
