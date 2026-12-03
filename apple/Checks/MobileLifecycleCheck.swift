@@ -1863,7 +1863,8 @@ private final class LifecycleSuite {
             let service = TestService()
             service.handle = { _ in self.workspace(3, jobs: jobs, attempts: attempts) }
             let (store, _, _) = try fixture(try initial(), service: service)
-            try check(await store.refresh(), "The prior-attempt fixture loads through the workspace parser")
+            let loaded = await store.refresh()
+            try check(loaded, "The prior-attempt fixture loads through the workspace parser")
             try check(store.hasPriorApplicationOrMarked(url: rejectedURL), "A rejected receipt keeps that posting out of the next batch")
             try check(store.hasPriorApplicationOrMarked(url: sentURL), "A cancellation that already sent keeps that posting out of the next batch")
             try check(store.hasPriorApplicationOrMarked(url: omittedCountURL), "A cancellation with no dispatch count still keeps that posting out of the next batch")

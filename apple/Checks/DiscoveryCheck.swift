@@ -682,6 +682,31 @@ private final class DiscoverySuite {
                       "An open duplicate of a settled posting keeps the next batch closed")
             scenarios += 1
         }
+        do {
+            let retryNow = Date(timeIntervalSince1970: 1_700_000_000)
+            let retryClock = ISO8601DateFormatter()
+            retryClock.formatOptions = [.withInternetDateTime]
+            let futureRetry = retryClock.string(from: retryNow.addingTimeInterval(3600))
+            let pastRetry = retryClock.string(from: retryNow.addingTimeInterval(-3600))
+            func retryItem(_ state: String, at retry: String?) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state)]
+                if let retry { row["retryAt"] = .string(retry) }
+                return row
+            }
+            try check(ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A batch whose cooldown is still in the future stays available for review")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: pastRetry)], at: retryNow),
+                      "A cooldown that has ended is ready instead of being held for a later retry")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: nil)], at: retryNow),
+                      "A cooldown without a retry time does not stay open")
+            try check(ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A blocked neighbor does not discard a job that is still waiting for its cooldown")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry)], at: retryNow),
+                      "A blocked batch with nothing waiting is not held open")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("ready", at: nil), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A ready job is reviewed immediately")
+            scenarios += 1
+        }
     }
     private func runRiyadhSuggestionChecks() async throws {
         let defaults = ["greenhouse:synthetic-a", "greenhouse:synthetic-b", "lever:global:synthetic-c", "greenhouse:synthetic-d"]

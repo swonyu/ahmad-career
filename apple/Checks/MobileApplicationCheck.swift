@@ -176,28 +176,6 @@ struct MobileApplicationCheck {
         for name in ["/Users/example/CV.pdf", "folder\\CV.pdf", "CV:copy.pdf", "CV\tcopy.pdf", "CV\u{007f}.pdf", String(repeating: "x", count: 181)] {
             check(!MobileApplicationPolicy.manualResumeNameIsValid(name), "Manual filename notes reject full paths, controls and overlong values")
         }
-        let retryNow = Date(timeIntervalSince1970: 1_700_000_000)
-        let retryClock = ISO8601DateFormatter()
-        retryClock.formatOptions = [.withInternetDateTime]
-        let futureRetry = retryClock.string(from: retryNow.addingTimeInterval(3600))
-        let pastRetry = retryClock.string(from: retryNow.addingTimeInterval(-3600))
-        func retryItem(_ state: String, at retry: String?) -> [String: ApplicationValue] {
-            var row: [String: ApplicationValue] = ["state": .string(state)]
-            if let retry { row["retryAt"] = .string(retry) }
-            return row
-        }
-        check(ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: futureRetry)], at: retryNow),
-              "A batch whose cooldown is still in the future stays available for review")
-        check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: pastRetry)], at: retryNow),
-              "A cooldown that has ended is ready instead of being held for a later retry")
-        check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: nil)], at: retryNow),
-              "A cooldown without a retry time does not stay open")
-        check(ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry), retryItem("rate_limited", at: futureRetry)], at: retryNow),
-              "A blocked neighbor does not discard a job that is still waiting for its cooldown")
-        check(!ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry)], at: retryNow),
-              "A blocked batch with nothing waiting is not held open")
-        check(!ApplicationReviewPolicy.waitsForRetry([retryItem("ready", at: nil), retryItem("rate_limited", at: futureRetry)], at: retryNow),
-              "A ready job is reviewed immediately")
         for state in ["ready", "dispatching", "uncertain", "rate_limited", "rejected", "blocked", "cancelled"] {
             var named = good; named["state"] = .string(state); named["resumeName"] = .string("CV-A.pdf"); named["profileRevision"] = .number(7)
             check(!MobileApplicationPolicy.isVerified(named), "A recorded CV filename cannot turn a non-confirmed state into a receipt")
