@@ -9,10 +9,12 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
                         denied: Bool = false, partial: Bool = false, parallel: Bool = false,
-                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en") -> XCUIApplication {
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en",
+                        largeText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
                                "-career.display.language.acceptance.\(fixture)", language]
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
         app.launchEnvironment["CAREER_UI_DISCOVERY_SEQUENCE"] = sequence
         app.launchEnvironment["CAREER_UI_SEARCH_ALERT_NOW"] = String(Int(time))
@@ -104,6 +106,29 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(summary.label.contains("Synthetic Harbor Research Studio"), summary.label)
             XCTAssertTrue(summary.label.contains(language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"), summary.label)
             XCTAssertTrue(app.buttons["discovery.alerts.view"].exists)
+            app.terminate()
+        }
+    }
+
+    func testWatchedSearchStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            let summary = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 8))
+            reveal(summary, in: app)
+            XCTAssertTrue(summary.isHittable, summary.label)
+            XCTAssertTrue(summary.label.contains("Synthetic Harbor Research Studio"), summary.label)
+            XCTAssertTrue(summary.label.contains(language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"), summary.label)
+            let view = app.buttons["discovery.alerts.view"]
+            reveal(view, in: app)
+            XCTAssertTrue(view.isHittable, view.label)
+            XCTAssertTrue(view.label.contains(language == "ar" ? "عرض البحث الذي تراقبه" : "View watched search"), view.label)
+            let stop = app.buttons["discovery.alerts.disable"]
+            reveal(stop, in: app)
+            XCTAssertTrue(stop.isHittable, stop.label)
+            XCTAssertTrue(stop.label.contains(language == "ar" ? "إيقاف المراقبة" : "Stop watching"), stop.label)
             app.terminate()
         }
     }

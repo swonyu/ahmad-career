@@ -446,6 +446,51 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.visibleJobs.count, 2)
     }
 
+    func testNewSummaryReplacesOlderSearchAlertsAndKeepsFollowUps() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let old = "career.search." + due.originalID.uuidString + ".1733184000000"
+        let older = (0..<10).map { "career.search." + due.originalID.uuidString + "." + String(format: "%013d", $0) }
+        delivery.pending = older + ["career.followup.2026-12-03"]
+        delivery.delivered = [old, "career.followup.2026-12-04"]
+        _ = await fixture.alerts.checkIfDue()
+        let searchDelivered = delivery.delivered.filter { $0.hasPrefix("career.search.") }
+        XCTAssertEqual(searchDelivered.count, 1)
+        XCTAssertFalse(searchDelivered.contains(old))
+        XCTAssertFalse(delivery.pending.contains { $0.hasPrefix("career.search.") })
+        XCTAssertEqual(delivery.pending, ["career.followup.2026-12-03"])
+        XCTAssertTrue(delivery.delivered.contains("career.followup.2026-12-04"))
+    }
+
+    func testOptInDuringAccountSwitchDoesNotKeepTheOldWatch() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        delivery.status = .unknown
+        let gate = Gate()
+        delivery.requestGate = gate
+        let oldAlert = "career.search." + oldID.uuidString + ".1733184000000"
+        delivery.pending = [oldAlert, "career.followup.2026-12-03"]
+        delivery.delivered = [oldAlert, "career.followup.2026-12-04"]
+        let optIn = Task { await fixture.alerts.startWatching(fixture.discovery) }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        delivery.status = .allowed
+        gate.release()
+        await optIn.value
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.discovery.currentScope, other)
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertFalse(delivery.pending.contains { $0.hasPrefix("career.search.") })
+        XCTAssertFalse(delivery.delivered.contains { $0.hasPrefix("career.search.") })
+        XCTAssertEqual(delivery.pending, ["career.followup.2026-12-03"])
+        XCTAssertTrue(delivery.delivered.contains("career.followup.2026-12-04"))
+    }
+
     func testPostedAlertPreviewOmitsEmployerRoleAndLocation() async throws {
         let fixture = try await startedWatch()
         _ = try makeDue(fixture)
@@ -480,6 +525,7 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         var permissionGate: Gate?
         var requestGate: Gate?
         var deliveredGate: Gate?
+        var pending: [String] = []
         var delivered: [String] = []
         func permission() async -> SearchAlertPermission {
             let sample = status, gate = permissionGate
@@ -493,14 +539,14 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
             await gate?.suspend()
             return status
         }
-        func pendingIDs() async -> [String] { [] }
+        func pendingIDs() async -> [String] { pending }
         func deliveredIDs() async -> [String] {
             let gate = deliveredGate
             deliveredGate = nil
             await gate?.suspend()
             return delivered
         }
-        func removePending(_ ids: [String]) {}
+        func removePending(_ ids: [String]) { pending.removeAll { ids.contains($0) } }
         func removeDelivered(_ ids: [String]) { delivered.removeAll { ids.contains($0) } }
         func post(id: String, title: String, body: String) async throws { delivered.append(id) }
     }

@@ -278,18 +278,30 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("discovery.alerts.watchedSummary")
-                        Button(l10n("View watched search")) {
+                        Button {
                             Task { await searchAlerts.openWatchedSearch(in: discovery) }
+                        } label: {
+                            Text(l10n("View watched search"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityIdentifier("discovery.alerts.view")
-                        Button(l10n("Stop watching"), role: .destructive) {
+                        Button(role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
+                        } label: {
+                            Text(l10n("Stop watching"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .disabled(searchAlerts.busy)
                         .accessibilityIdentifier("discovery.alerts.disable")
                         if discovery.watchableQuery != nil && !watchingCurrentSearch {
-                            Button(l10n("Watch these results instead")) {
+                            Button {
                                 Task { await searchAlerts.startWatching(discovery) }
+                            } label: {
+                                Text(l10n("Watch these results instead"))
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .disabled(searchAlerts.busy)
                             .accessibilityIdentifier("discovery.alerts.replace")
