@@ -138,6 +138,7 @@ struct NativeCareerRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var applications = CareerAppEnvironment.makeApplicationsStore()
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
+    @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
@@ -196,6 +197,7 @@ struct NativeCareerRoot: View {
         .environmentObject(store)
         .environmentObject(applications)
         .environmentObject(discovery)
+        .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
@@ -756,7 +758,10 @@ struct NativeSavedApplicationDetail: View {
                 }
                 Section {
                     if let link = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
-                        Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                        Link(destination: url) {
+                            Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
                                        sourceName: job["sourceName"]?.string, link: link)
                     }
@@ -1158,6 +1163,9 @@ private struct NativeJobDetail: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @State private var copiedMessage: String?
+    @State private var copyFocusRequest = 0
+    @AccessibilityFocusState private var copiedFocused: Bool
     private let inputJob: CareerJob
     init(job: CareerJob) { inputJob = job }
     private var job: CareerJob { store.current(inputJob) }
@@ -1258,18 +1266,26 @@ private struct NativeJobDetail: View {
             Section {
                 if applications.containsOpportunity(url: job.url) {
                     Label(l10n("Saved in your application workspace"), systemImage: "checkmark.circle")
+                        .accessibilityLabel(copiedMessage.map { l10n.message($0) } ?? l10n("Saved in your application workspace"))
+                        .accessibilityFocused($copiedFocused)
+                        .accessibilityIdentifier("legacy.copiedToApplications")
                     Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
                 } else if MobileApplicationPolicy.jobURL(job.url) != nil {
                     Button(l10n("Copy to application workspace")) {
-                        Task { _ = await applications.addJob(url: job.url, title: job.title, company: job.company,
-                                                            location: job.location, country: job.isSaudi ? "SA" : "") }
+                        Task { await copyToApplicationWorkspace() }
                     }.disabled(applications.busy).accessibilityIdentifier("legacy.copyToApplications")
                     Text(l10n("Copies this public job link and role details. Your original notes and status stay here. Saving does not apply."))
                         .font(.footnote).foregroundStyle(.secondary)
-                    if let message = applications.message { Text(l10n(message)).font(.footnote) }
+                    if let message = copiedMessage ?? applications.message {
+                        Text(l10n.message(message)).font(.footnote)
+                            .foregroundStyle(copiedMessage == nil ? .secondary : NativeDesign.danger)
+                    }
                 }
                 if let url = job.applicationURL {
-                    Link(destination: url) { Label(l10n(job.isExpired ? "Check employer status" : store.status(for: job) == "Not started" ? "Open official application" : "View employer / existing application"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        Label(l10n(job.isExpired ? "Check employer status" : store.status(for: job) == "Not started" ? "Open official application" : "View employer / existing application"), systemImage: "arrow.up.right.square")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
                 }
                 if CareerJob.safeURL(job.url) != nil {
                     NativeJobShare(title: job.title, company: job.company, sourceName: nil, link: job.url)
@@ -1287,6 +1303,26 @@ private struct NativeJobDetail: View {
         .onChange(of: experienceGap) { gap in
             guard gap, !job.isExpired else { return }
             speakExperienceWarning()
+        }
+        .onChange(of: copyFocusRequest) { request in
+            guard request > 0 else { return }
+            Task { @MainActor in
+                guard request == copyFocusRequest else { return }
+                copiedFocused = true
+            }
+        }
+    }
+
+    private func copyToApplicationWorkspace() async {
+        let succeeded = await applications.addJob(url: job.url, title: job.title, company: job.company,
+                                                   location: job.location, country: job.isSaudi ? "SA" : "")
+        let feedback = applications.message
+        guard succeeded || feedback != nil else { return }
+        copiedMessage = feedback
+        if succeeded {
+            copyFocusRequest += 1
+        } else if let feedback {
+            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
     }
 }

@@ -42,6 +42,31 @@ enum NativeSavedFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Apply's message can stay textually identical across separate successful Adds.
+/// Keep the visible-message dedupe, but deliver each editor completion once after its sheet closes.
+struct NativeApplyAnnouncementState {
+    private var lastVisibleMessage: String?
+    private var pendingAddResult: String?
+
+    mutating func observe(_ message: String?, addEditorPresented: Bool) -> String? {
+        if addEditorPresented { lastVisibleMessage = message; return nil }
+        guard let message else { lastVisibleMessage = nil; return nil }
+        guard message != lastVisibleMessage else { return nil }
+        lastVisibleMessage = message
+        return message
+    }
+
+    mutating func completedAdd(_ message: String?) {
+        lastVisibleMessage = message
+        pendingAddResult = message ?? "Saved in your application workspace"
+    }
+
+    mutating func dismissedAdd() -> String? {
+        defer { pendingAddResult = nil }
+        return pendingAddResult
+    }
+}
+
 /// How an empty Saved list recovers. The decision reads the query and filter only.
 enum NativeSavedEmptyRecovery: Equatable {
     /// Follow-ups is selected and this filter has no dated follow-up, even with the query removed.

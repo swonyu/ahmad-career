@@ -73,6 +73,7 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var mode = "local"
     @Published private(set) var liveSubmissionEnabled: Bool?
     @Published private(set) var linkedInProfileSupported: Bool?
+    @Published private(set) var supportsApprovedJobIDs = false
     @Published private(set) var linkedInProfileSuggestion: LinkedInProfileSuggestion?
     @Published private(set) var currentSearchWorkspaceUsage: CurrentSearchWorkspaceUsage?
     @Published private(set) var requiresClientContinuation = false
@@ -904,6 +905,7 @@ final class NativeApplicationsStore: ObservableObject {
         requiresClientContinuation = false
         liveSubmissionEnabled = nil
         linkedInProfileSupported = nil
+        supportsApprovedJobIDs = false
         linkedInProfileSuggestion = nil; linkedInSuggestionSession = nil; linkedInSuggestionScope = nil
         currentSearchWorkspaceUsage = nil
     }
@@ -941,7 +943,7 @@ final class NativeApplicationsStore: ObservableObject {
             }
         } else if !(error is CancellationError) {
             if (error as? MobileApplicationError)?.code == "account_deleting" {
-                activePlanIDs = []; recoverablePlans = []; plan = nil; requiresClientContinuation = false; liveSubmissionEnabled = nil; linkedInProfileSupported = nil
+                activePlanIDs = []; recoverablePlans = []; plan = nil; requiresClientContinuation = false; liveSubmissionEnabled = nil; linkedInProfileSupported = nil; supportsApprovedJobIDs = false
             }
             message = error.localizedDescription
         }
@@ -1132,6 +1134,7 @@ final class NativeApplicationsStore: ObservableObject {
             activePlanIDs = snapshot.activePlanIDs; recoverablePlans = snapshot.recoverablePlans; mode = snapshot.mode
             requiresClientContinuation = snapshot.requiresClientContinuation
             liveSubmissionEnabled = snapshot.liveSubmissionEnabled
+            supportsApprovedJobIDs = snapshot.supportsApprovedJobIDs
             linkedInProfileSupported = snapshot.linkedInProfileSupported
             linkedInProfileSuggestion = snapshot.linkedInProfileSuggestion
             currentSearchWorkspaceUsage = CurrentSearchWorkspaceUsage(value.value["workspaceUsage"])
@@ -1556,9 +1559,11 @@ final class NativeApplicationsStore: ObservableObject {
                 searchPlanOwnership = SearchPlanOwnership(id: preparedID, digest: preparedDigest, revision: revision,
                     generation: generation, current: searchStillCurrent)
                 plan = current; selected = Set(ids)
+                adoptShownChoices(from: current)
             } else {
                 searchPlanOwnership = nil
                 plan = prepared; selected = Set(ids)
+                adoptShownChoices(from: prepared)
                 finishOperation(operation); await refresh()
             }
         } catch {
@@ -1586,7 +1591,7 @@ final class NativeApplicationsStore: ObservableObject {
         return true
     }
     @discardableResult
-    func submitReviewed() async -> Bool {
+    func submitReviewed(approval: ApplicationReviewPolicy.Approval? = nil) async -> Bool {
         if let owner = searchPlanOwnership, plan?["id"]?.string == owner.id,
            plan?["digest"]?.string == owner.digest, !owner.current() {
             await retireLostSearchReview()
@@ -1608,6 +1613,21 @@ final class NativeApplicationsStore: ObservableObject {
             message = "This review no longer matches the prepared jobs. No application was sent."
             return false
         }
+        let now = Date()
+        if let approval {
+            guard let plan, approval == ApplicationReviewPolicy.approval(for: plan, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs) else {
+                message = "This review changed. Check the jobs and approve again."
+                return false
+            }
+        } else if supportsApprovedJobIDs {
+            message = "Review the eligible jobs before approving."
+            return false
+        }
+        if !supportsApprovedJobIDs, let items = plan?["items"]?.array,
+           ApplicationReviewPolicy.retryDates(items.map(\.object)).contains(where: { $0 > now }) {
+            message = "This connection can approve these jobs after the remaining retry wait ends."
+            return false
+        }
         guard let client, let plan, ApplicationReviewPolicy.current(plan, revision: revision),
               ApplicationReviewPolicy.linkedInMatchesProfile(plan, link: profile.linkedin),
               let id = plan["id"]?.string, let digest = plan["digest"]?.string,
@@ -1618,6 +1638,10 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         do {
             var body: [String: ApplicationValue] = ["planId": .string(id), "digest": .string(digest), "approved": .bool(true)]
+            if supportsApprovedJobIDs, let approval, let generation = approval.generation {
+                body["approvedJobIds"] = .array(approval.jobIDs.sorted().map(ApplicationValue.string))
+                body["expectedApprovalGeneration"] = .number(Double(generation))
+            }
             if ApplicationReviewPolicy.includesLinkedIn(plan) { body["reviewSchema"] = .number(3) }
             let result = try await client.response("submit", method: "POST", body: body)
             guard generation == sessionGeneration else { return false }
@@ -1628,6 +1652,14 @@ final class NativeApplicationsStore: ObservableObject {
             message = "Your approved applications are processing. Confirmed receipts will appear here."
         } catch {
             guard generation == sessionGeneration else { return false }
+            if let response = error as? MobileApplicationError, response.statusCode == 409, response.code == "approval_scope_changed" {
+                finishOperation(operation)
+                await refresh()
+                if generation == sessionGeneration {
+                    message = "This review changed. Check the jobs and approve again."
+                }
+                return false
+            }
             self.plan = nil; searchPlanOwnership = nil
             acceptError(error, generation: generation)
             approvalResultUnconfirmed = generation == sessionGeneration
@@ -1682,12 +1714,15 @@ final class NativeApplicationsStore: ObservableObject {
         if current["_careerHistoricalText"]?.bool == true {
             selected = []; answers = [:]; message = Self.historicalWriteMessage; return true
         }
-        for item in current["items"]?.array.map(\.object) ?? [] {
+        adoptShownChoices(from: current)
+        selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
+        return true
+    }
+    private func adoptShownChoices(from review: [String: ApplicationValue]) {
+        for item in review["items"]?.array.map(\.object) ?? [] {
             guard let id = item["jobId"]?.string else { continue }
             answers[id] = (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
         }
-        selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
-        return true
     }
     func stopReview(_ id: String) async {
         guard retainStopHolds([id]), let client, let operation = beginOperation() else { return }

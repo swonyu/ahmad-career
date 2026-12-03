@@ -969,24 +969,39 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     var canLoadMore: Bool { page?.nextCursor != nil && lastQuery == query && !isSearching && !restoredResults && !needsNewSearch }
     var criteriaChanged: Bool { lastQuery != nil && lastQuery != query }
-    var canSuggestRiyadhBoard: Bool {
-        let city = query.location.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard city == "riyadh" || city == "الرياض",
-              query.sources.isEmpty, lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
+    private var hasCompleteCurrentZero: Bool {
+        guard lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
               !submittedSearchFailed, storageReadable, error == nil,
-              let page, page.status == "complete", !page.limited, page.totalMatches == 0,
+              let page, page.status == "complete", !page.sources.isEmpty,
+              !page.limited, page.totalMatches == 0,
               page.jobs.isEmpty, jobs.isEmpty, page.nextCursor == nil,
-              let catalog, !catalog.defaultSources.isEmpty,
-              !catalog.defaultSources.contains("greenhouse:tamara"),
-              page.sources.map(\.id) == catalog.defaultSources,
-              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }),
-              catalog.sources.contains(where: { $0.id == "greenhouse:tamara" &&
-                  DiscoveryPolicy.canonicalBoard($0.boardUrl)?.id == $0.id }) else { return false }
+              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil })
+        else { return false }
         return true
     }
-    func searchSuggestedRiyadhBoard() async {
-        guard canSuggestRiyadhBoard else { return }
-        query.sources = ["greenhouse:tamara"]
+    var suggestedSaudiEmployerChoice: SaudiEmployerChoice? {
+        let city = query.location.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard city == "riyadh" || city == "الرياض",
+              query.sources.isEmpty, hasCompleteCurrentZero,
+              let page,
+              let catalog, !catalog.defaultSources.isEmpty,
+              page.sources.map(\.id) == catalog.defaultSources,
+              let choice = saudiEmployerChoice(), choice.sourceIDs != catalog.defaultSources else { return nil }
+        return choice
+    }
+    func searchSuggestedSaudiEmployers() async {
+        guard let choice = suggestedSaudiEmployerChoice else { return }
+        query.sources = choice.sourceIDs
+        await search()
+    }
+    var canBroadenWithoutRoleWords: Bool {
+        hasCompleteCurrentZero && (!query.sources.isEmpty || catalog != nil)
+            && suggestedSaudiEmployerChoice == nil
+            && !query.keywords.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    func searchWithoutRoleWords() async {
+        guard canBroadenWithoutRoleWords else { return }
+        query.keywords = ""
         await search()
     }
     /// Follow the exact cursor chain that belongs to the visible, complete search.
@@ -1106,6 +1121,11 @@ final class CareerDiscoveryStore: ObservableObject {
             guard let identity = DiscoveryPolicy.canonicalBoard(raw), seen.insert(identity.id).inserted else { return nil }
             return identity
         }
+    }
+    func recoveryBoardEmployerName(_ identity: DiscoveryBoardIdentity) -> String? {
+        catalog?.sources.first { source in
+            source.id == identity.id && DiscoveryPolicy.canonicalBoard(source.boardUrl)?.id == identity.id
+        }?.name
     }
     var canRetrySubmittedSearch: Bool {
         guard !isSearching, (submittedQuery ?? lastQuery) != nil else { return false }

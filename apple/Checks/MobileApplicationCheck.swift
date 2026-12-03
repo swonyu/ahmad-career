@@ -55,6 +55,11 @@ struct MobileApplicationCheck {
               "The complete run rejects a workspace-attempt shortage")
         check(!CurrentSearchWorkspaceUsage(workspaceUsage(jobs: 175, plans: 98, attempts: 475, service: 24))!.fits(newJobs: 25, candidates: 25),
               "The complete run rejects a service-attempt shortage")
+        for (label, rtl) in [("iOS (Apple)", false), ("iOS (السعودية)", false), ("٢٠٢٦ · مهندس iOS", true),
+                             ("2026 · (Software)", false), ("123 · שלום", true), ("42 —", false)] {
+            check(MobileApplicationPolicy.startsRightToLeft(label) == rtl,
+                  "Public job lines use their first strong character for display")
+        }
         func sharedJob(_ link: String, sourceName: String? = "Synthetic board") -> String? {
             MobileApplicationPolicy.jobShareText(title: "مهندس برمجيات", company: "Synthetic\r\nStudio", sourceName: sourceName, link: link)
         }

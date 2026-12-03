@@ -810,8 +810,16 @@ private final class DiscoverySuite {
                 boardUrl: id.hasPrefix("lever:") ? "https://jobs.lever.co/synthetic-c" :
                     "https://job-boards.greenhouse.io/\(id.split(separator: ":").last!)")
         }
-        let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse", region: "global",
-            board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+        let saudi = [
+            DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse", region: "global",
+                board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara", employerCountry: "SA"),
+            DiscoverySource(id: "greenhouse:brkz", name: "BRKZ", provider: "greenhouse", region: "global",
+                board: "brkz", boardUrl: "https://job-boards.greenhouse.io/brkz", employerCountry: "SA"),
+            DiscoverySource(id: "lever:global:soum", name: "Soum", provider: "lever", region: "global",
+                board: "soum", boardUrl: "https://jobs.lever.co/soum", employerCountry: "SA")
+        ]
+        let saudiIDs = saudi.map(\.id)
+        let tamara = saudi[0]
         let statuses = boards.map { board in
             DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider, boardUrl: board.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: 1, matchedCount: 0, limited: false, error: nil)
@@ -822,46 +830,81 @@ private final class DiscoverySuite {
             provider: "greenhouse", title: "Synthetic Riyadh role", company: tamara.name,
             url: tamara.boardUrl + "/jobs/1111111111", location: "Riyadh", country: "SA", remote: true,
             summary: "Synthetic data only", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
-        let tamaraPage = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [tamaraJob],
-            sources: [DiscoverySourceStatus(id: tamara.id, name: tamara.name, provider: tamara.provider,
-                boardUrl: tamara.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
-                matchedCount: 1, limited: false, error: nil)], nextCursor: nil, totalMatches: 1,
-            limited: false, notice: "Synthetic Tamara search")
+        let saudiStatuses = saudi.map { board in
+            DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider,
+                boardUrl: board.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
+                matchedCount: board.id == tamara.id ? 1 : 0, limited: false, error: nil)
+        }
+        let saudiPage = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [tamaraJob],
+            sources: saudiStatuses, nextCursor: nil, totalMatches: 1, limited: false, notice: "Synthetic Saudi board search")
+        let saudiZero = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [],
+            sources: saudiStatuses.map { status in
+                DiscoverySourceStatus(id: status.id, name: status.name, provider: status.provider,
+                    boardUrl: status.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
+                    matchedCount: 0, limited: false, error: nil)
+            }, nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic narrower zero")
         for (city, keywords) in [("Riyadh", ""), ("الرياض", ""),
-                                 ("Riyadh", "IT Manager"), ("الرياض", "IT Manager")] {
+                                 ("Riyadh", "IT Manager"), ("الرياض", "IT Manager"),
+                                 ("Riyadh", "software"), ("الرياض", "software")] {
             let service = DiscoveryStub(empty)
-            service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + [tamara],
+            service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + saudi,
                 limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic catalog")
-            service.handle = { query, _ in query.sources == [tamara.id] ? tamaraPage : empty }
+            service.handle = { query, _ in
+                guard query.sources == saudiIDs else { return empty }
+                return query.keywords == "software" ? saudiZero : saudiPage
+            }
             let (model, file) = store(service)
             model.query = DiscoveryQuery(keywords: keywords, location: city, remoteOnly: true)
             await model.loadCatalog(); await model.search()
-            try check(model.canSuggestRiyadhBoard, "Only a completed zero-result default search offers the separate Riyadh board")
+            try check(model.suggestedSaudiEmployerChoice?.sourceIDs == saudiIDs && !model.canBroadenWithoutRoleWords,
+                "A completed default Riyadh zero offers exactly the catalog's Saudi employers first")
             let restored = CareerDiscoveryStore(file: file, service: service)
             await restored.loadCatalog()
-            try check(!restored.canSuggestRiyadhBoard, "A restored saved search never starts a board change")
+            try check(restored.suggestedSaudiEmployerChoice == nil && !restored.canBroadenWithoutRoleWords,
+                "A restored saved search offers no automatic board or filter change")
             let oldQuery = model.query
             model.query.sources = [defaults[0]]
-            try check(!model.canSuggestRiyadhBoard, "An explicit board choice suppresses the suggestion")
+            try check(model.suggestedSaudiEmployerChoice == nil, "An explicit board choice suppresses the suggestion")
             model.query = oldQuery
             model.query.keywords = keywords + " changed"
-            try check(!model.canSuggestRiyadhBoard, "A changed search draft suppresses the old zero-result suggestion")
+            try check(model.suggestedSaudiEmployerChoice == nil && !model.canBroadenWithoutRoleWords,
+                "A changed search draft suppresses actions based on the old zero result")
             model.query = oldQuery
-            await model.searchSuggestedRiyadhBoard()
-            try check(service.calls.last?.0.sources == [tamara.id] && service.calls.last?.0.location == city &&
+            await model.searchSuggestedSaudiEmployers()
+            try check(service.calls.last?.0.sources == saudiIDs && service.calls.last?.0.location == city &&
                 service.calls.last?.0.keywords == keywords && service.calls.last?.0.remoteOnly == true,
-                "Opt-in reuses Search with only the board changed and preserves keywords, city and remote filter")
-            try check(model.query.sources == [tamara.id] && model.query.keywords == keywords &&
-                model.jobs.map(\.id) == [tamaraJob.id] &&
-                !model.canSuggestRiyadhBoard, "The new board is explicit and the previous zero result is replaced only after the action")
+                "The board opt-in preserves role words, city and remote setting")
+            try check(model.query.sources == saudiIDs && model.query.keywords == keywords &&
+                model.jobs.map(\.id) == (keywords == "software" ? [] : [tamaraJob.id]) &&
+                model.suggestedSaudiEmployerChoice == nil,
+                "The explicit Saudi selection replaces the earlier result only after search")
+            if keywords == "software" {
+                try check(model.canBroadenWithoutRoleWords, "A genuine second zero offers a separate role-word action")
+                await model.searchWithoutRoleWords()
+                try check(service.calls.last?.0.sources == saudiIDs && service.calls.last?.0.location == city &&
+                    service.calls.last?.0.keywords == "" && service.calls.last?.0.remoteOnly == true &&
+                    model.query.sources == saudiIDs && model.query.location == city && model.query.remoteOnly &&
+                    model.query.keywords.isEmpty && model.jobs.map(\.id) == [tamaraJob.id],
+                    "Explicit widening clears only role words; board, city and remote setting remain")
+            } else {
+                try check(!model.canBroadenWithoutRoleWords, "A nonempty result offers no widening action")
+            }
             scenarios += 1
         }
         let service = DiscoveryStub(empty)
-        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards,
-            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "No Tamara")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + [saudi[1]],
+            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "One Saudi board")
         let (model, _) = store(service)
         model.query.location = "Riyadh"; await model.loadCatalog(); await model.search()
-        try check(!model.canSuggestRiyadhBoard, "A catalog without a validated Tamara board offers no action")
+        try check(model.suggestedSaudiEmployerChoice?.sourceIDs == [saudi[1].id],
+            "The shortcut remains usable when the validated directory lists only one Saudi board")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards,
+            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "No Saudi boards")
+        let (none, _) = store(service)
+        none.query = DiscoveryQuery(keywords: "software", location: "Riyadh")
+        await none.loadCatalog(); await none.search()
+        try check(none.suggestedSaudiEmployerChoice == nil && none.canBroadenWithoutRoleWords,
+            "Without a validated Saudi board, a complete zero can still widen explicit role words")
         scenarios += 1
     }
     private func runRetainedRowFreshnessChecks() async throws {
@@ -1807,8 +1850,10 @@ private final class DiscoverySuite {
     private func runCollidingBoardLinkLabels() async throws {
         let globalURL = "https://jobs.lever.co/synthetic-east"
         let europeURL = "https://jobs.eu.lever.co/synthetic-east"
+        let greenhouseURL = "https://job-boards.greenhouse.io/synthetic-east"
         let global = DiscoveryPolicy.canonicalBoard(globalURL)!
         let europe = DiscoveryPolicy.canonicalBoard(europeURL)!
+        let greenhouse = DiscoveryPolicy.canonicalBoard(greenhouseURL)!
         func render(_ identity: DiscoveryBoardIdentity, _ employer: String?, arabic: Bool) -> String {
             DiscoveryPresentation.directBoardLinkLabel(employer: employer, identity: identity) { key, arguments in
                 let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
@@ -1830,12 +1875,42 @@ private final class DiscoverySuite {
         try check(global.boardUrl == globalURL && europe.boardUrl == europeURL,
             "The distinguished labels keep the canonical public destinations")
         let service = DiscoveryStub(fixture); let (model, _) = store(service)
-        model.query.sources = [globalURL, europeURL]
+        model.query.sources = [globalURL, europeURL, greenhouseURL]
         service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
         await model.search()
-        try check(model.page == nil && model.recoveryBoardFallbacks.map(\.id) == [global.id, europe.id]
-            && model.recoveryBoardFallbacks.map(\.boardUrl) == [globalURL, europeURL],
-            "A no-page outage keeps both colliding boards and their own destinations")
+        let fallbacks = model.recoveryBoardFallbacks
+        try check(model.page == nil && model.error != nil
+            && fallbacks.map(\.id) == [global.id, europe.id, greenhouse.id]
+            && fallbacks.map(\.boardUrl) == [globalURL, europeURL, greenhouseURL]
+            && fallbacks.allSatisfy { URL(string: $0.boardUrl)?.scheme == "https" },
+            "A no-page outage keeps three distinct canonical public HTTPS destinations")
+        try check(fallbacks.allSatisfy { model.recoveryBoardEmployerName($0) == nil }
+            && Set(fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: false) }).count == 3
+            && Set(fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: true) }).count == 3,
+            "A fully offline first search names each board by its distinct canonical id")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [global.id], sources: [
+            DiscoverySource(id: global.id, name: "East Studio", provider: "lever", region: "global",
+                            board: global.board, boardUrl: globalURL),
+            DiscoverySource(id: europe.id, name: "East Studio", provider: "lever", region: "eu",
+                            board: europe.board, boardUrl: europeURL),
+            DiscoverySource(id: greenhouse.id, name: "West Studio", provider: "greenhouse", region: "global",
+                            board: greenhouse.board, boardUrl: greenhouseURL)
+        ], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic directory")
+        await model.loadCatalog()
+        let names = fallbacks.map { model.recoveryBoardEmployerName($0) }
+        let namedEnglish = fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: false) }
+        let namedArabic = fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: true) }
+        try check(model.page == nil && names == ["East Studio", "East Studio", "West Studio"]
+            && Set(namedEnglish).count == 3 && Set(namedArabic).count == 3
+            && zip(namedEnglish, fallbacks).allSatisfy { $0.0.contains($0.1.id) }
+            && zip(namedArabic, fallbacks).allSatisfy { $0.0.contains($0.1.id) }
+            && namedEnglish[0].contains("East Studio") && namedEnglish[2].contains("West Studio")
+            && namedArabic[0].contains("East Studio") && namedArabic[2].contains("West Studio"),
+            "A loaded directory adds real employer names without losing distinct board ids")
+        model.query.sources = []
+        await model.search()
+        try check(model.page == nil && model.recoveryBoardFallbacks.isEmpty,
+            "Suggested boards have no direct fallback when the offline search returns no page")
         let globalLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL)
         let europeLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL)
         try check(globalLine == "East Studio · https://jobs.lever.co/synthetic-east"
