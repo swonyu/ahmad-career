@@ -338,6 +338,7 @@
     <string name="c_ae30a41fd374" formatted="false">"استوضح المسؤوليات وساعات العمل ونطاق اتخاذ القرار والتوقعات لهذا الدور."</string>
     <string name="c_50ad5f03e532" formatted="false">"مسح "</string>
     <string name="c_5776e776e527" formatted="false">"مسح التاريخ"</string>
+    <string name="c_f5edf2f048dd" formatted="false">"امسح المسمى الوظيفي أو الكلمات المفتاحية فقط، مع الإبقاء على لوحات جهات العمل والموقع وخيار العمل عن بُعد كما هي."</string>
     <string name="c_4010ae770b53" formatted="false">"مسح بيانات الهاتف"</string>
     <string name="c_3b7ea51793e9" formatted="false">"مسح البحث"</string>
     <string name="c_53ea94e2a507" formatted="false">"مسح مرشحات البحث"</string>
@@ -1375,6 +1376,7 @@
     <string name="c_320113ee29d0" formatted="false">"البحث عن بلدان"</string>
     <string name="c_84f88ea6f84d" formatted="false">"خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة."</string>
     <string name="c_989ecb5d07fd" formatted="false">"البحث عن وظائف"</string>
+    <string name="c_da850dcc501a" formatted="false">"البحث في لوحات جهات العمل السعودية المذكورة"</string>
     <string name="c_3e55dd3eacec" formatted="false">"خصوصية البحث واستخدام البيانات"</string>
     <string name="c_7ea99524fc86" formatted="false">"البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي"</string>
     <string name="c_a4d7f523fc25" formatted="false">"البحث في الفرص المحفوظة"</string>
@@ -1389,6 +1391,7 @@
     <string name="c_1d0e4ca4a3bc" formatted="false">"البحث في البلدان المستهدفة"</string>
     <string name="c_2a3434a07d45" formatted="false">"البحث في صفحة الوظائف العامة لدى "</string>
     <string name="c_26b602499c74" formatted="false">"البحث في صفحة الوظائف العامة لدى {0}"</string>
+    <string name="c_a8fa8ee37ff5" formatted="false">"البحث دون مسمى وظيفي أو كلمات مفتاحية"</string>
     <string name="c_fdc7ef4c67fa" formatted="false">"يشمل البحث المسميات وجهات العمل والملخصات المتاحة."</string>
     <string name="c_3005b9f6a1d3" formatted="false">"جارٍ البحث في صفحات وظائف جهات العمل…"</string>
     <string name="c_c1057c94555b" formatted="false">"اختيار جهات العمل السعودية فقط"</string>
@@ -1712,6 +1715,7 @@
     <string name="c_094deee4c2f5" formatted="false">"أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة."</string>
     <string name="c_fc0bc6aaf902" formatted="false">"حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم."</string>
     <string name="c_d2f236ac3a37" formatted="false">"لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات."</string>
+    <string name="c_7c8dff065992" formatted="false">"لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد."</string>
     <string name="c_7107257f5281" formatted="false">"تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه."</string>
     <string name="c_37716ef92b1a" formatted="false">"تغيّرت مساحة العمل أثناء قراءتها."</string>
     <string name="c_3db20a5e7e11" formatted="false">"تغيرت مساحة العمل أثناء اختيار ملف PDF. اختره مجددًا من الملف الشخصي المقصود."</string>

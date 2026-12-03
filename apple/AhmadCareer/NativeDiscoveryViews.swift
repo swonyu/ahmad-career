@@ -321,18 +321,37 @@ struct NativeDiscoveryScreen: View {
             Section {
                 if discovery.jobs.isEmpty {
                     emptyState
-                    if discovery.canSuggestRiyadhBoard {
+                    if let choice = discovery.suggestedSaudiEmployerChoice {
+                        let arabic = l10n.locale.language.languageCode?.identifier == "ar"
+                        let boardURLs = choice.sourceIDs.map { id in discovery.catalog?.sources.first { $0.id == id }?.boardUrl ?? "" }
+                        let names = DiscoveryPresentation.compactEmployerSummary(
+                            names: choice.names, boardURLs: boardURLs, separator: arabic ? "، " : ", ", isolate: arabic)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(l10n("The suggested boards found no matches. Search Tamara's public board with these filters."))
+                            Text(l10n("The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting."))
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text(names).font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            Button {
+                                focusedField = nil
+                                Task { await discovery.searchSuggestedSaudiEmployers() }
+                            } label: {
+                                Label(l10n("Search listed Saudi employer boards"), systemImage: "building.2")
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityIdentifier("discovery.saudiBoardSuggestion")
+                        }
+                    }
+                    if discovery.canBroadenWithoutRoleWords {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(l10n("Clear only the job title or keywords; keep the same boards, location and remote setting."))
                                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             Button {
                                 focusedField = nil
-                                Task { await discovery.searchSuggestedRiyadhBoard() }
+                                Task { await discovery.searchWithoutRoleWords() }
                             } label: {
-                                Label(l10n("Search Tamara's board"), systemImage: "building.2")
+                                Label(l10n("Search without job title or keywords"), systemImage: "magnifyingglass")
                                     .frame(minHeight: 44)
                             }
-                            .accessibilityIdentifier("discovery.riyadhBoardSuggestion")
+                            .accessibilityIdentifier("discovery.broadenRoleWords")
                         }
                     }
                     if displayedEmptyStatus != nil && !discovery.isSearching {
