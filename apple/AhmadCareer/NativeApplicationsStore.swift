@@ -915,16 +915,28 @@ final class NativeApplicationsStore: ObservableObject {
             guard generation == sessionGeneration else { created.invalidate(); return false }
             let server = try ApplicationServerProfile(profileObject)
             let account = "workspace/" + workspace + "/" + UUID().uuidString
-            try credentials.save(token, account: account); savedAccount = account
             let previousScope = state.recordScope
+            let previous = state
+            let oldClient = client
+            let oldAccount = state.tokenAccount
             var next = state
             next.connect(address: origin.absoluteString, workspace: workspace, account: account, server: server)
             if let initialWorkspace { try retainRecovery(initialWorkspace, into: &next, origin: origin.absoluteString) }
-            let oldClient = client; let oldAccount = state.tokenAccount
+            try credentials.save(token, account: account); savedAccount = account
             try persist(next)
+            if oldAccount != account, !oldAccount.isEmpty {
+                do { try credentials.remove(account: oldAccount) }
+                catch {
+                    // The new file already names the replacement. Put the previous connection back
+                    // and drop the replacement token so the previous account is never forgotten.
+                    try? credentials.remove(account: account)
+                    savedAccount = nil
+                    try persist(previous)
+                    throw error
+                }
+            }
             client = created; connected = true; rotateConnection(); clearRemoteViews(); reloadHistoricalEvidence()
             if next.recordScope != previousScope { parkRetiredDraftConnection(scope: previousScope) }
-            if oldAccount != account { try? credentials.remove(account: oldAccount) }
             if let oldClient { retireRemotely(oldClient, reportWhenDisconnected: false) }
             message = profileNeedsSync ? "Connected. Your phone draft is kept; review and save it before applying."
                 : "Your application workspace is connected."
