@@ -442,6 +442,7 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.alerts.newCount, 1)
         XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
         XCTAssertEqual(fixture.alerts.watch?.latestCheckFoundMatches, true)
+        let posted = try XCTUnwrap(sinkEvents(fixture.root).last { $0.kind == "post" })
         let relaunchedAlert = fixture.root.appendingPathComponent("relaunch-alert/search-watch-v1.json")
         try FileManager.default.createDirectory(at: relaunchedAlert.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(contentsOf: bcFile).write(to: relaunchedAlert)
@@ -480,9 +481,52 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         let card = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("cb-card-discovery.json"),
             service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb))
         card.attach(to: PhoneRecordScope())
-        await fixture.alerts.openWatchedSearch(in: card,
-            notificationID: "career.search." + quiet.id.uuidString + ".1733184000000")
+        await fixture.alerts.openWatchedSearch(in: card, notificationID: posted.id)
         XCTAssertEqual(card.visibleJobs.map(\.id), [senior])
+    }
+
+    func testFailedSummaryLeavesTheOlderCardOnItsAnnouncedRole() async throws {
+        let fixture = try await startedWatch()
+        let earlier = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
+        let senior = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        var due = saved
+        due.nextEligibleAt = saved.lastCheckedAt
+        due.latestMatchIDs = [earlier]
+        due.latestMatchCheckedAtMillis = 1_733_184_000_000
+        due.latestCheckFoundMatches = false
+        XCTAssertTrue(due.valid)
+        let file = fixture.root.appendingPathComponent("due-older-card/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(due).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        let delivery = DelayedDelivery()
+        delivery.postError = SummaryDeliveryError()
+        let olderCard = "career.search." + due.id.uuidString + ".1733184000000"
+        delivery.delivered = [olderCard, "career.followup.2026-12-04"]
+        fixture.alerts.useTestDelivery(delivery)
+        XCTAssertFalse(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [earlier])
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchCheckedAtMillis, 1_733_184_000_000)
+        XCTAssertEqual(fixture.alerts.watch?.pendingSummary?.matchIDs, [senior])
+        XCTAssertEqual(delivery.delivered, [olderCard, "career.followup.2026-12-04"])
+        let board = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("older-card-discovery.json"),
+            service: CombinedDiscovery(root: fixture.root))
+        board.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: board, notificationID: olderCard)
+        XCTAssertEqual(board.visibleJobs.map(\.id), [earlier])
+        let current = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("pending-role-discovery.json"),
+            service: CombinedDiscovery(root: fixture.root))
+        current.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: current)
+        XCTAssertEqual(current.visibleJobs.map(\.id), [senior])
+        let otherCard = "career.search." + due.id.uuidString + ".1733184000001"
+        let unrelated = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("other-card-discovery.json"),
+            service: CombinedDiscovery(root: fixture.root))
+        unrelated.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: unrelated, notificationID: otherCard)
+        XCTAssertEqual(unrelated.alertMatchIDs, [])
+        XCTAssertEqual(unrelated.visibleJobs.count, 3)
     }
 
     func testOpeningTheAlertLoadsALaterPageForTheRememberedRole() async throws {
@@ -886,6 +930,27 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
                     limited: page.limited, notice: page.notice)
             }
             throw DiscoveryFailure(message: "The next page of this watched search could not be loaded.")
+        }
+    }
+
+    @MainActor private final class CombinedDiscovery: CareerDiscoveryServing {
+        private let root: URL
+        init(root: URL) { self.root = root }
+        func catalog() async throws -> DiscoveryCatalog {
+            try await AcceptanceDiscoveryHistory(root: root, sequence: .ab).catalog()
+        }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let earlier = try await AcceptanceDiscoveryHistory(root: root, sequence: .ab).search(query, cursor: nil)
+            let later = try await AcceptanceDiscoveryHistory(root: root, sequence: .bc).search(query, cursor: nil)
+            let senior = try XCTUnwrap(later.jobs.first)
+            let source = try XCTUnwrap(earlier.sources.first)
+            let jobs = earlier.jobs + [senior]
+            let merged = DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: source.status, checkedAt: source.checkedAt,
+                availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)
+            return DiscoveryPage(ok: earlier.ok, version: earlier.version, generatedAt: earlier.generatedAt,
+                status: earlier.status, jobs: jobs, sources: [merged], nextCursor: nil, totalMatches: jobs.count,
+                limited: false, notice: earlier.notice)
         }
     }
 

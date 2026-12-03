@@ -76,10 +76,18 @@ enum CareerNotificationRoute: Equatable {
     static let searchPrefix = "career.search."
 
     static func matchesWatchedSearch(_ identifier: String, watchID: UUID) -> Bool {
+        watchedSearchMillis(identifier, watchID: watchID) != nil
+    }
+
+    /// The millisecond timestamp encoded after the watch id. Nil unless the
+    /// suffix is a non-empty decimal integer.
+    static func watchedSearchMillis(_ identifier: String, watchID: UUID) -> Int64? {
         let prefix = searchPrefix + watchID.uuidString + "."
-        guard identifier.hasPrefix(prefix) else { return false }
+        guard identifier.hasPrefix(prefix) else { return nil }
         let timestamp = identifier.utf8.dropFirst(prefix.utf8.count)
-        return !timestamp.isEmpty && timestamp.allSatisfy { (48...57).contains($0) }
+        guard !timestamp.isEmpty, timestamp.allSatisfy({ (48...57).contains($0) }),
+              let millis = Int64(String(decoding: timestamp, as: UTF8.self)) else { return nil }
+        return millis
     }
 
     static func destination(for identifier: String, activeWatchID: UUID?) -> Self {

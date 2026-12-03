@@ -712,8 +712,10 @@ final class CareerDiscoveryStore: ObservableObject {
         #else
         let acceptanceRoot: URL? = nil
         #endif
-        CareerSearchAlerts.shared.configure(file: baseFile.deletingLastPathComponent().appendingPathComponent("search-watch-v1.json"),
-            service: self.service, acceptanceRoot: acceptanceRoot)
+        let watchFile = baseFile.deletingLastPathComponent().appendingPathComponent("search-watch-v1.json")
+        if CareerSearchAlerts.shared.canAdoptWatchFile(watchFile) {
+            CareerSearchAlerts.shared.configure(file: watchFile, service: self.service, acceptanceRoot: acceptanceRoot)
+        }
         #endif
     }
     /// The legacy unscoped file remains the unpaired search; connecting never adopts it implicitly.

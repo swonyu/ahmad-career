@@ -191,8 +191,41 @@ private final class AcceptanceSearchAlertDelayedService: CareerDiscoveryServing 
 #endif
 
 struct SearchAlertPendingSummary: Codable, Equatable {
-    let count: Int
-    let checkedAt: Date
+    var count: Int
+    var checkedAt: Date
+    /// Roles this undelivered check found. Empty on a summary written before the
+    /// card and the roles were stored together.
+    var matchIDs: [String]
+    /// Milliseconds encoded in the notification id. Kept as an integer so a
+    /// later reload matches the card that was posted from this summary.
+    var checkedAtMillis: Int64?
+
+    init(count: Int, checkedAt: Date, matchIDs: [String] = [], checkedAtMillis: Int64? = nil) {
+        self.count = count
+        self.checkedAt = checkedAt
+        self.matchIDs = matchIDs
+        self.checkedAtMillis = checkedAtMillis
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case count, checkedAt, matchIDs, checkedAtMillis
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        count = try container.decode(Int.self, forKey: .count)
+        checkedAt = try container.decode(Date.self, forKey: .checkedAt)
+        matchIDs = try container.decodeIfPresent([String].self, forKey: .matchIDs) ?? []
+        checkedAtMillis = try container.decodeIfPresent(Int64.self, forKey: .checkedAtMillis)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(count, forKey: .count)
+        try container.encode(checkedAt, forKey: .checkedAt)
+        try container.encode(matchIDs, forKey: .matchIDs)
+        try container.encodeIfPresent(checkedAtMillis, forKey: .checkedAtMillis)
+    }
 }
 
 struct SearchAlertWatch: Codable, Equatable {
@@ -205,11 +238,16 @@ struct SearchAlertWatch: Codable, Equatable {
     var lastCheckedAt: Date
     var nextEligibleAt: Date
     var pendingSummary: SearchAlertPendingSummary? = nil
-    /// Roles from the latest alert. They stay on the watch after the summary is delivered
-    /// so opening the alert can show those roles instead of the whole board.
+    /// Roles from the latest alert whose card was accepted. They stay after delivery
+    /// so that card can show those roles. A newer check keeps its roles on the
+    /// pending summary until its own card is accepted.
     var latestMatchIDs: [String] = []
-    /// True only when the latest complete check found those roles. A later quiet
-    /// check clears it, while the older card can still open `latestMatchIDs`.
+    /// Notification timestamp, in milliseconds, for `latestMatchIDs`. A quiet
+    /// check does not move it. Absent on a watch saved before cards were tied to a check.
+    var latestMatchCheckedAtMillis: Int64? = nil
+    /// True only when the latest complete check found roles. A later quiet check
+    /// clears it. View uses the pending roles when a card is still waiting, and
+    /// otherwise uses `latestMatchIDs` only while this is true.
     var latestCheckFoundMatches = false
 
     var valid: Bool {
@@ -230,6 +268,16 @@ struct SearchAlertWatch: Codable, Equatable {
         if let pendingSummary {
             guard pendingSummary.count > 0, pendingSummary.count <= DiscoveryPolicy.maximumStoredJobs,
                   pendingSummary.checkedAt == lastCheckedAt else { return false }
+            if !pendingSummary.matchIDs.isEmpty {
+                guard let millis = pendingSummary.checkedAtMillis, millis >= 0,
+                      pendingSummary.matchIDs.count == pendingSummary.count,
+                      pendingSummary.matchIDs == pendingSummary.matchIDs.sorted(),
+                      Set(pendingSummary.matchIDs).count == pendingSummary.matchIDs.count,
+                      Set(pendingSummary.matchIDs).isSubset(of: seen) else { return false }
+            }
+        }
+        if let millis = latestMatchCheckedAtMillis {
+            guard millis >= 0, Double(millis) / 1_000 <= lastCheckedAt.timeIntervalSince1970 + 1 else { return false }
         }
         return true
     }
@@ -237,7 +285,7 @@ struct SearchAlertWatch: Codable, Equatable {
 
 extension SearchAlertWatch {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, scope, query, sources, history, lastCheckedAt, nextEligibleAt, pendingSummary, latestMatchIDs, latestCheckFoundMatches
+        case schemaVersion, id, scope, query, sources, history, lastCheckedAt, nextEligibleAt, pendingSummary, latestMatchIDs, latestMatchCheckedAtMillis, latestCheckFoundMatches
     }
 
     init(from decoder: Decoder) throws {
@@ -252,6 +300,7 @@ extension SearchAlertWatch {
         nextEligibleAt = try container.decode(Date.self, forKey: .nextEligibleAt)
         pendingSummary = try container.decodeIfPresent(SearchAlertPendingSummary.self, forKey: .pendingSummary)
         latestMatchIDs = try container.decodeIfPresent([String].self, forKey: .latestMatchIDs) ?? []
+        latestMatchCheckedAtMillis = try container.decodeIfPresent(Int64.self, forKey: .latestMatchCheckedAtMillis)
         latestCheckFoundMatches = try container.decodeIfPresent(Bool.self, forKey: .latestCheckFoundMatches) ?? false
     }
 
@@ -267,6 +316,7 @@ extension SearchAlertWatch {
         try container.encode(nextEligibleAt, forKey: .nextEligibleAt)
         try container.encodeIfPresent(pendingSummary, forKey: .pendingSummary)
         try container.encode(latestMatchIDs, forKey: .latestMatchIDs)
+        try container.encodeIfPresent(latestMatchCheckedAtMillis, forKey: .latestMatchCheckedAtMillis)
         try container.encode(latestCheckFoundMatches, forKey: .latestCheckFoundMatches)
     }
 }
@@ -290,8 +340,9 @@ final class CareerSearchAlerts: ObservableObject {
     @Published private(set) var newCount: Int?
     @Published private(set) var storageProblem = false
 
-    private var file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    private static let productionFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CareerFinder/search-watch-v1.json")
+    private var file = CareerSearchAlerts.productionFile
     private var scopePreferenceKey = "career.search.activeScope"
     private var service: any CareerDiscoveryServing = CareerDiscoveryClient()
     private var delivery: any SearchAlertNotificationDelivering = SystemSearchAlertDelivery()
@@ -309,6 +360,13 @@ final class CareerSearchAlerts: ObservableObject {
     #endif
 
     static func registerBackgroundRefresh() { SearchAlertSchedule.register() }
+
+    /// A second search store must not replace a watch file that a test or an
+    /// earlier store already selected. The production file can still move to
+    /// the store that owns the phone's search.
+    func canAdoptWatchFile(_ candidate: URL) -> Bool {
+        file == candidate || file == Self.productionFile
+    }
 
     func configure(file: URL, service: any CareerDiscoveryServing, acceptanceRoot: URL? = nil) {
         self.service = service
@@ -516,9 +574,10 @@ final class CareerSearchAlerts: ObservableObject {
         // A provider pause already blocks Search. Opening the alert must not
         // replace the draft query with a search that cannot run.
         if let deadline = discovery.retryAfter, deadline > Date() { return }
-        // The alert card still opens the roles it announced. View follows the
-        // latest saved check, including after a cold launch clears the in-memory count.
-        let matches = notificationID != nil || saved.latestCheckFoundMatches ? saved.latestMatchIDs : []
+        // A card opens only the roles recorded for its own timestamp. View follows
+        // the undelivered check, or the latest delivered check while that check
+        // still found roles. A cold launch keeps those saved fields.
+        let matches = rolesForOpen(notificationID: notificationID, saved: saved)
         let draft = discovery.query
         discovery.query = saved.query
         await discovery.search()
@@ -596,8 +655,9 @@ final class CareerSearchAlerts: ObservableObject {
             updated.lastCheckedAt = stamp
             updated.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.interval)
             if !result.newIds.isEmpty {
-                updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
-                updated.latestMatchIDs = result.newIds
+                // Leave the delivered card's roles in place until this card is accepted.
+                updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp,
+                    matchIDs: result.newIds, checkedAtMillis: Int64(stamp.timeIntervalSince1970 * 1_000))
                 updated.latestCheckFoundMatches = true
             } else {
                 updated.latestCheckFoundMatches = false
@@ -719,8 +779,9 @@ final class CareerSearchAlerts: ObservableObject {
 
     private func postPendingSummary(_ saved: SearchAlertWatch, ticket: Int) async throws -> Bool {
         guard let summary = saved.pendingSummary else { return true }
+        let millis = summary.checkedAtMillis ?? Int64(summary.checkedAt.timeIntervalSince1970 * 1_000)
         let identifier = SearchAlertSchedule.notificationPrefix + saved.id.uuidString + "."
-            + String(format: "%013lld", Int64(summary.checkedAt.timeIntervalSince1970 * 1_000))
+            + String(format: "%013lld", millis)
         let pending = await delivery.pendingIDs()
             .filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }.sorted()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
@@ -752,10 +813,34 @@ final class CareerSearchAlerts: ObservableObject {
 
     private func clearPendingSummary(_ saved: SearchAlertWatch) throws {
         var cleared = saved
+        if let pending = saved.pendingSummary, !pending.matchIDs.isEmpty {
+            cleared.latestMatchIDs = pending.matchIDs
+            cleared.latestMatchCheckedAtMillis = pending.checkedAtMillis
+        }
         cleared.pendingSummary = nil
         cleared.nextEligibleAt = max(cleared.nextEligibleAt, cleared.lastCheckedAt.addingTimeInterval(SearchAlertSchedule.interval))
         try save(cleared)
         watch = cleared
+    }
+
+    /// The notification id selects the roles recorded for that card. View selects
+    /// the check that has not been delivered yet, then the latest delivered check.
+    private func rolesForOpen(notificationID: String?, saved: SearchAlertWatch) -> [String] {
+        if let notificationID {
+            guard let stamp = CareerNotificationRoute.watchedSearchMillis(notificationID, watchID: saved.id) else { return [] }
+            if let pending = saved.pendingSummary, pending.checkedAtMillis == stamp, !pending.matchIDs.isEmpty {
+                return pending.matchIDs
+            }
+            if let recorded = saved.latestMatchCheckedAtMillis, recorded == stamp {
+                return saved.latestMatchIDs
+            }
+            if saved.latestMatchCheckedAtMillis == nil && saved.pendingSummary?.checkedAtMillis == nil {
+                return saved.latestMatchIDs
+            }
+            return []
+        }
+        if let pending = saved.pendingSummary, !pending.matchIDs.isEmpty { return pending.matchIDs }
+        return saved.latestCheckFoundMatches ? saved.latestMatchIDs : []
     }
 
     private func pauseForDeniedPermission() async -> Bool {
