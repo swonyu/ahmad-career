@@ -129,6 +129,10 @@ enum CurrentSearchApplicationPolicy {
             canPrepare(job) && seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted
         }.prefix(20).map { $0 }
     }
+    /// Visible and spoken batch counts follow the reader's number system, including Arabic-Indic digits.
+    static func countText(_ value: Int, locale: Locale) -> String {
+        value.formatted(.number.locale(locale))
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {
@@ -140,10 +144,20 @@ struct DiscoveryBoardIdentity: Identifiable, Equatable {
 }
 
 enum DiscoveryPresentation {
+    static func employerDate(_ job: DiscoveryJob, now: Date = Date()) -> (date: Date, published: Bool)? {
+        func valid(_ value: String?) -> Date? {
+            guard let value, let date = CareerFeed.parsedDate(value),
+                  date.timeIntervalSince1970 >= 0, date <= now.addingTimeInterval(60) else { return nil }
+            return date
+        }
+        if let date = valid(job.publishedAt) { return (date, true) }
+        if let date = valid(job.updatedAt) { return (date, false) }
+        return nil
+    }
     static func sourceAvailabilityKey(status: String, restored: Bool) -> String {
         switch status {
         case "fresh": return restored ? "Saved result from an earlier check" : "Fetched for this search"
-        case "cached": return "Recent cached result"
+        case "cached": return restored ? "Saved result from an earlier check" : "Recent cached result"
         case "stale": return "Earlier cached result — recheck employer"
         default: return "Unavailable — this does not mean there are no openings"
         }
@@ -168,6 +182,148 @@ enum DiscoveryPresentation {
         }
     }
     static func offersSubmittedRetry(status: String?) -> Bool { status == "partial" || status == "unavailable" }
+    /// The result list warns for every restored row. The posting detail only
+    /// receives the job, so a saved row that is not itself stale still needs
+    /// the earlier-check warning. A stale posting keeps the stronger wording.
+    static func detailFreshnessKey(stale: Bool, restored: Bool) -> String? {
+        if stale { return "Earlier result · confirm the posting is still open" }
+        if restored { return "Previous result · check employer" }
+        return nil
+    }
+    static func detailExternalLinkKey(job: DiscoveryJob, restored: Bool) -> String {
+        if !restored && !job.stale && !CurrentSearchApplicationPolicy.canPrepare(job) {
+            return "Apply on the employer’s website"
+        }
+        return "Open employer posting"
+    }
+    /// Identifies one incomplete result. The page time is not enough: a later
+    /// page can reuse it while the hits or board states change.
+    static func coverageOpenToken(status: String?, jobIDs: [String], sourceKeys: [String]) -> String? {
+        guard offersSubmittedRetry(status: status), let status else { return nil }
+        return status + "\u{0}" + jobIDs.joined(separator: "\u{1}") + "\u{0}" + sourceKeys.joined(separator: "\u{1}")
+    }
+    /// Direct board links need a stable identity. A shared employer name or token
+    /// does not distinguish Greenhouse from Lever, or the EU host from the global host.
+    static func directBoardLinkLabel(employer: String?, identity: DiscoveryBoardIdentity, format: (String, [String]) -> String) -> String {
+        let name = employer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let visible = name.isEmpty || name == identity.id ? identity.id : name + " · " + identity.id
+        return format("Open employer board for {0}", [visible])
+    }
+    /// An individual chooser row and the posting detail show the canonical board.
+    /// A repeated employer name still has to show the public board that will be used.
+    static func directoryBoardLine(name: String, boardUrl: String, isolate: Bool = false) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line: String
+        if let caption = DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, !caption.isEmpty {
+            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
+        } else {
+            line = trimmed
+        }
+        guard isolate, !line.isEmpty else { return line }
+        return "\u{2068}" + line + "\u{2069}"
+    }
+    /// The multi-select action and a result card use the employer name the
+    /// person can scan. A canonical URL stays on the individual chooser row,
+    /// the posting detail, and the fallback link.
+    static func compactEmployerSummary(names: [String], boardURLs: [String], separator: String, isolate: Bool = false) -> String {
+        let captions = ResultBoardCaptions(companies: names, urls: boardURLs)
+        return zip(names, boardURLs).map { name, boardURL in
+            compactEmployerLine(name: name, boardUrl: boardURL, captions: captions, isolate: isolate)
+        }.joined(separator: separator)
+    }
+    static func compactEmployerName(name: String, boardUrl: String, names: [String], boardURLs: [String], isolate: Bool = false) -> String {
+        compactEmployerLine(name: name, boardUrl: boardUrl, captions: ResultBoardCaptions(companies: names, urls: boardURLs), isolate: isolate)
+    }
+    private static func compactEmployerLine(name: String, boardUrl: String, captions: ResultBoardCaptions, isolate: Bool) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line: String
+        if let caption = captions.caption(company: trimmed, url: boardUrl) {
+            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
+        } else {
+            line = trimmed
+        }
+        guard isolate, !line.isEmpty else { return line }
+        return "\u{2068}" + line + "\u{2069}"
+    }
+    /// Captions for one visible result set. Canonical board identity is read
+    /// once per row. Each drawn row then uses an index lookup. The four
+    /// selected sources are not a substitute: New-only filtering and the
+    /// company written on the posting decide which names are actually shared.
+    struct ResultBoardCaptions {
+        private struct BoardGroup { var ids = Set<String>(); var boards: [DiscoveryBoardIdentity] = [] }
+        private var captions: [String?]
+        private var resolved: [String: [String: String]]
+
+        init(companies: [String], urls: [String]) {
+            let count = min(companies.count, urls.count)
+            var captions = [String?](repeating: nil, count: count)
+            var groups: [String: BoardGroup] = [:]
+            var rows: [(index: Int, key: String, boardID: String)] = []
+            rows.reserveCapacity(count)
+            for index in 0..<count {
+                let key = DiscoveryPresentation.employerMatchKey(companies[index])
+                guard !key.isEmpty, let identity = DiscoveryPolicy.canonicalBoard(urls[index]) else { continue }
+                var group = groups[key] ?? BoardGroup()
+                if group.ids.insert(identity.id).inserted { group.boards.append(identity) }
+                groups[key] = group
+                rows.append((index, key, identity.id))
+            }
+            var resolved: [String: [String: String]] = [:]
+            for (key, group) in groups where group.boards.count > 1 {
+                var boardCaptions: [String: String] = [:]
+                for board in group.boards {
+                    let caption = DiscoveryPresentation.shortBoardCaption(board, among: group.boards)
+                    if !caption.isEmpty { boardCaptions[board.id] = caption }
+                }
+                if !boardCaptions.isEmpty { resolved[key] = boardCaptions }
+            }
+            for row in rows { captions[row.index] = resolved[row.key]?[row.boardID] }
+            self.captions = captions
+            self.resolved = resolved
+        }
+
+        /// Lookup for a row in this set. This does not parse the posting URL again.
+        func caption(at index: Int, isolate: Bool = false) -> String? {
+            guard captions.indices.contains(index), let text = captions[index] else { return nil }
+            return DiscoveryPresentation.isolateCaption(text, isolate)
+        }
+
+        /// Folded employer name plus canonical board. Used by the short action
+        /// and by a posting URL that was not the row used to build the index.
+        func caption(company: String, url: String, isolate: Bool = false) -> String? {
+            let key = DiscoveryPresentation.employerMatchKey(company)
+            guard !key.isEmpty, let identity = DiscoveryPolicy.canonicalBoard(url),
+                  let text = resolved[key]?[identity.id] else { return nil }
+            return DiscoveryPresentation.isolateCaption(text, isolate)
+        }
+    }
+    /// A compact result already shows the employer. Add a short board name only
+    /// when another visible row uses that same name for a different board.
+    static func resultBoardDiscriminator(company: String, url: String, companies: [String], urls: [String], isolate: Bool = false) -> String? {
+        ResultBoardCaptions(companies: companies, urls: urls).caption(company: company, url: url, isolate: isolate)
+    }
+    private static let employerLocale = Locale(identifier: "en")
+    private static func employerMatchKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: employerLocale)
+    }
+    private static func isolateCaption(_ text: String, _ isolate: Bool) -> String {
+        isolate ? "\u{2068}" + text + "\u{2069}" : text
+    }
+    /// Greenhouse, Lever, and Lever EU are enough when that label occurs once.
+    /// Two boards that share both the employer name and that label use the
+    /// public board token, which is still shorter than the canonical URL.
+    private static func shortBoardCaption(_ identity: DiscoveryBoardIdentity, among group: [DiscoveryBoardIdentity]) -> String {
+        func brand(_ item: DiscoveryBoardIdentity) -> String {
+            switch item.provider {
+            case "greenhouse": return "Greenhouse"
+            case "lever": return item.region == "eu" ? "Lever EU" : "Lever"
+            default: return item.board
+            }
+        }
+        let mine = brand(identity)
+        let same = group.filter { brand($0) == mine }
+        return same.count <= 1 ? mine : identity.board
+    }
 }
 
 enum DiscoveryPolicy {
@@ -915,6 +1071,14 @@ final class CareerDiscoveryStore: ObservableObject {
     var newJobCount: Int { let ids = newJobIDs; return jobs.filter { ids.contains($0.id) }.count }
     var visibleJobs: [DiscoveryJob] { let ids = newJobIDs; return showNewOnly && hasSearchComparison ? jobs.filter { ids.contains($0.id) } : jobs }
     var hasSearchComparison: Bool { searchNewResult?.baselineReset != true && !(searchNewResult?.comparedSourceIds.isEmpty ?? true) }
+    var showsCompactZeroNewComparison: Bool {
+        guard let page, let searchNewResult else { return false }
+        return hasSearchComparison && page.status == "complete" && !page.limited && page.nextCursor == nil
+            && !searchNewResult.coverageLimited && searchNewResult.pendingSourceIds.isEmpty
+            && searchNewResult.baselinedSourceIds.isEmpty
+            && Set(searchNewResult.comparedSourceIds) == Set(lastSearchSourceIds ?? [])
+            && newJobCount == 0 && !showNewOnly && !restoredResults && !criteriaChanged
+    }
     func loadCatalog() async {
         guard catalog == nil, !loadingCatalog else { return }
         loadingCatalog = true; catalogError = nil; defer { loadingCatalog = false }
@@ -1034,7 +1198,11 @@ final class CareerDiscoveryStore: ObservableObject {
             return retained
         }
         var ids = Set(merged.map(\.id))
-        for job in page.jobs where ids.insert(job.id).inserted { merged.append(job) }
+        for job in page.jobs where ids.insert(job.id).inserted {
+            var added = job
+            if weakenedSources.contains(job.sourceId) { added.stale = true }
+            merged.append(added)
+        }
         return merged
     }
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {

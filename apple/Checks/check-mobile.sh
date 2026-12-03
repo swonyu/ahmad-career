@@ -8,6 +8,7 @@ compiler="$(xcrun --sdk macosx --find swiftc)"
 mac_sdk="$(xcrun --sdk macosx --show-sdk-path)"
 common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache")
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" \
   "$task_root/Checks/SyntheticPDF.swift" \
   "$task_root/Checks/MobileApplicationCheck.swift" -o "$check_dir/policy-check"
 "$check_dir/policy-check"
@@ -50,9 +51,16 @@ PY_FIXTURES
 # The preservation/import/export suite runs on the same source without an app target.
 bash "$task_root/Checks/check-native-recovery.sh"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
-  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/Checks/DiscoveryCheck.swift" -o "$check_dir/discovery-check"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
+# Release-optimized caption index. The printed times are the host comparison
+# for eight result captions over 20, 200, and 2000 rows.
+"$compiler" -swift-version 5 -O -parse-as-library -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache" \
+  "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
+  "$task_root/Checks/DiscoveryCaptionTiming.swift" -o "$check_dir/discovery-caption-timing"
+"$check_dir/discovery-caption-timing"
 # Execute the view's actual retry clock and all three retry modifiers on the host.
 python3 "$task_root/Checks/check-discovery-cooldown.py"
 # Exercise the editor's actual PDF completion and background checkpoint hooks.
