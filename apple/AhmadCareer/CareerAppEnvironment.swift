@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import SwiftUI
+#endif
 
 /// Release builds always use the existing production storage and services.
 /// Debug UI acceptance uses a UUID-scoped simulator folder and offline dependencies.
@@ -15,6 +18,37 @@ enum CareerAppEnvironment {
         #endif
     }
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
+
+    #if os(iOS)
+    static let searchAdLedger = SearchAdImpressionLedger(key: SearchAdImpressionLedger.storageKey
+        + (acceptanceRoot.map { "." + $0.lastPathComponent } ?? ""))
+
+    /// Production has no inventory until the owner selects and approves a
+    /// provider. The offline fixture exercises placement without an ad call,
+    /// an external URL, or a tracking identifier.
+    static func searchAdCandidate() -> SearchAdCandidate? {
+        #if DEBUG
+        guard isUIAcceptance, ProcessInfo.processInfo.environment["CAREER_UI_SYNTHETIC_SEARCH_AD"] == "1" else { return nil }
+        let actions = SyntheticSearchAdActions()
+        return SearchAdCandidate(render: { impression in
+            AnyView(SyntheticSearchAdCreative(actions: actions, onImpression: impression))
+        }, report: {
+            actions.sequence.append("reported")
+            recordSyntheticSearchAdAction("reported")
+        })
+        #else
+        return nil
+        #endif
+    }
+
+    #if DEBUG
+    fileprivate static func recordSyntheticSearchAdAction(_ action: String) {
+        guard let root = acceptanceRoot else { return }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try? Data((action + "\n").utf8).write(to: root.appendingPathComponent("search-ad-action.txt"), options: .atomic)
+    }
+    #endif
+    #endif
 
     #if DEBUG
     static func recordAcceptedExternalURL(_ url: URL) {
@@ -300,6 +334,37 @@ enum CareerAppEnvironment {
     }
 }
 
+#if os(iOS) && DEBUG
+@MainActor
+private final class SyntheticSearchAdActions: ObservableObject {
+    @Published var sequence: [String] = []
+}
+
+private struct SyntheticSearchAdCreative: View {
+    @ObservedObject var actions: SyntheticSearchAdActions
+    let onImpression: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Offline test sponsor").font(.subheadline.weight(.semibold))
+            Button("Open synthetic ad") {
+                actions.sequence.append("opened")
+                CareerAppEnvironment.recordSyntheticSearchAdAction("opened")
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("discovery.ad.open")
+            if !actions.sequence.isEmpty {
+                Text(actions.sequence.joined(separator: ","))
+                    .font(.caption2)
+                    .accessibilityIdentifier("discovery.ad.actions")
+            }
+        }
+        .onAppear(perform: onImpression)
+    }
+}
+#endif
+
 #if DEBUG
 @MainActor
 private final class AcceptanceCredentials: ApplicationTokenStore {
@@ -517,7 +582,31 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
 
-    init(mode: String) { self.mode = mode }
+    init(mode: String) {
+        self.mode = mode
+        if mode == "prefilled-review" {
+            // Open the actual Apply review without depending on Search consent
+            // geometry. This uses only a UUID-scoped offline test workspace.
+            let job: [String: ApplicationValue] = [
+                "id": .string("synthetic-job-1"), "title": .string("Synthetic role 01"),
+                "company": .string("Synthetic employer"),
+                "url": .string("https://jobs.lever.co/career-fixture/00000001-0000-4000-8000-000000000000")
+            ]
+            let item: [String: ApplicationValue] = [
+                "jobId": .string("synthetic-job-1"), "state": .string("ready"), "job": .object(job),
+                "payloadSummary": .object(["name": .string("Synthetic candidate"),
+                    "comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)])
+            ]
+            savedJobs = [job]
+            attempts = [["id": .string("synthetic-attempt-1-0"), "state": .string("ready"),
+                "url": job["url"] ?? .null, "planId": .string("synthetic-plan-1")]]
+            plans = [["id": .string("synthetic-plan-1"), "digest": .string("synthetic-digest-1"),
+                "profileRevision": .number(0),
+                "expiresAt": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))),
+                "items": .array([.object(item)])]]
+            planCount = 1
+        }
+    }
     private var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
         value["revision"] = .number(Double(profileRevision)); value["resume"] = .null
@@ -548,7 +637,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         let checked = ISO8601DateFormatter().string(from: Date())
-        let all = (1...(mode == "cooldown-review" ? 2 : 25)).map { number in
+        let resultCount = mode == "cooldown-review" ? 2 : (mode == "prefilled-choices" ? 1 : 25)
+        let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
                 url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
@@ -608,8 +698,15 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             let id = "synthetic-plan-\(planCount)"
             var items: [[String: ApplicationValue]] = ids.compactMap { jobID in
                 guard let job = savedJobs.first(where: { $0["id"]?.string == jobID }) else { return nil }
+                var summary: [String: ApplicationValue] = ["name": .string("Synthetic candidate")]
+                if ["prefilled-choices", "prefilled-review"].contains(mode) && jobID == "synthetic-job-1" {
+                    let shown: [String: ApplicationValue] = planCount == 1
+                        ? ["comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)]
+                        : body?["answers"]?.object[jobID]?.object ?? [:]
+                    summary.merge(shown) { _, updated in updated }
+                }
                 return ["jobId": .string(jobID), "state": .string("ready"), "job": .object(job),
-                        "payloadSummary": .object(["name": .string("Synthetic candidate")])]
+                        "payloadSummary": .object(summary)]
             }
             if mode == "cooldown-review", items.count == 2 {
                 items[1]["state"] = .string("rate_limited")

@@ -388,6 +388,30 @@ private final class LifecycleSuite {
                       "Neither owner gains approval from a replacement or connection transition")
             scenarios += 1
         }
+
+        do {
+            let service = TestService()
+            let shown: [String: ApplicationValue] = ["comments": .string("Shown message"),
+                "consentStore": .bool(true), "consentMarketing": .bool(false)]
+            var prepared = review("shown-choices")
+            var item = prepared["items"]!.array[0].object
+            item["job"] = .object(job); item["payloadSummary"] = .object(shown)
+            prepared["items"] = .array([.object(item)])
+            service.handle = { call in
+                if call.route == "prepare" { return ["ok": .bool(true), "plan": .object(prepared)] }
+                return self.workspace(3, jobs: [job], plans: [prepared])
+            }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let refreshed = await store.refresh()
+            try check(refreshed && store.answers.isEmpty, "The shown-choice fixture starts with no local draft")
+            store.selected = ["job-1"]
+            await store.prepare()
+            try check(store.plan?["id"]?.string == "shown-choices" && store.answers["job-1"] == shown,
+                      "The choice editor starts from the message and permissions shown on the prepared review")
+            try check(!service.calls.contains { ["submit", "advance", "stop"].contains($0.route) },
+                      "Opening shown choices does not send, advance, or stop an application")
+            scenarios += 1
+        }
     }
 
     func linkedInSuggestionLifecycle() async throws {

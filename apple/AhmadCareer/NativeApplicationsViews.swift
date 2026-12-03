@@ -2116,6 +2116,7 @@ struct NativeApplicationReview: View {
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
     @State private var discardChoices = false
+    @FocusState private var focusedMessage: String?
     private var items: [[String: ApplicationValue]] { model.plan?["items"]?.array.map(\.object) ?? [] }
     private var previouslyApproved: Bool { model.plan?["approvedAt"]?.string != nil }
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
@@ -2222,6 +2223,7 @@ struct NativeApplicationReview: View {
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
                                 set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = nil }
                             ), axis: .vertical)
+                                .focused($focusedMessage, equals: jobID)
                                 .accessibilityLabel(l10n("Message to this employer (optional)") + " · " + jobContext)
                                 .accessibilityIdentifier("application.review.message." + jobID)
                             Picker(l10n("Store and process this application"), selection: consentBinding(jobID, "consentStore")) {
@@ -2348,6 +2350,10 @@ struct NativeApplicationReview: View {
                                 await model.refresh()
                             }
                         }.disabled(model.busy)
+                    }
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(l10n("Done typing")) { focusedMessage = nil }
                     }
                 }
             .confirmationDialog(l10n("Discard changes to this review?"), isPresented: $discardChoices, titleVisibility: .visible) {
