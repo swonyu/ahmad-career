@@ -323,7 +323,7 @@ private struct NativeCriteriaSection: View {
             Text(l10n.criteriaSummary(store.workspace.profile)).font(.subheadline)
             Button(l10n("Edit criteria")) { editing = true }
         } header: { Text(l10n("Local planning preferences")) } footer: {
-            Text(l10n("These preferences stay on this device for your planning notes and earlier records. Search uses the remote filter, role, location and board choices you enter on the Search tab. Salary and pay basis still need confirmation."))
+            Text(l10n("These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately."))
         }
         .sheet(isPresented: $editing) { NativeProfileEditor(profile: store.workspace.profile) }
     }
@@ -1676,7 +1676,7 @@ private struct NativePrivacyScreen: View {
                 Text(l10n("Approving an eligible application permits the service to send the reviewed fields and PDF to that employer's application provider. Provider acceptance is recorded only when the provider returns a valid receipt. Employer copies remain subject to the employer's own privacy policy."))
             }
             Section(l10n("Employer searches and links")) {
-                Text(l10n("Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the remote filter, location, role words and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; the remote filter, location, search words and board choices are not forwarded to employers but may appear in ordinary hosting request logs."))
+                Text(l10n("Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV."))
                 Text(l10n("Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider."))
                 Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
             }
@@ -1782,7 +1782,7 @@ private struct NativeProfileEditor: View {
                     if let error = draft.preferenceError, !planningPreference(error), !["Choose a country or region from the list.", "These preferences use an unsupported version. Original data is preserved.", "Use up to 100 characters for the city.", "Use up to 200 characters for role keywords."].contains(error) { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                     if let error = draft.criteriaError, draft.preferenceError == nil, !salaryCriteriaVisible { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                 } header: { Text(l10n("Country, city and role preferences")) } footer: {
-                    Text(l10n("Preferences for your planning notes and earlier records. The Search tab uses its own explicit remote filter, role, location and employer-board choices. These notes do not affect saved application records."))
+                    Text(l10n("These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications."))
                 }
                 Section {
                     Picker(l10n("Planning currency"), selection: Binding(get: { draft.effectiveCurrency }, set: { draft.planningCurrency = $0 })) {
