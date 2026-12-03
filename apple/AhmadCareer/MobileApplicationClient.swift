@@ -264,13 +264,15 @@ enum MobileApplicationPolicy {
         default: return false
         }
     }
-    /// Match the workspace query: newest `createdAt` first, then attempt id.
-    /// A reversed list hides a late receipt and swaps rows that share a timestamp.
+    /// Newest parsed `createdAt` first, then attempt id.
+    /// The receipt cache accepts an internet datetime with an offset or a shorter fraction.
+    /// Comparing those strings puts a later offset behind an earlier UTC instant across midnight.
     static func receiptDisplayOrder(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
         attempts.sorted { left, right in
-            let leftAt = left["createdAt"]?.string ?? ""
-            let rightAt = right["createdAt"]?.string ?? ""
-            if leftAt != rightAt { return leftAt > rightAt }
+            let leftAt = ApplicationReviewPolicy.date(left["createdAt"]?.string)
+            let rightAt = ApplicationReviewPolicy.date(right["createdAt"]?.string)
+            if let leftDate = leftAt, let rightDate = rightAt, leftDate != rightDate { return leftDate > rightDate }
+            if (leftAt == nil) != (rightAt == nil) { return leftAt != nil }
             let leftID = left["id"]?.string ?? left["attemptId"]?.string ?? ""
             let rightID = right["id"]?.string ?? right["attemptId"]?.string ?? ""
             return leftID < rightID

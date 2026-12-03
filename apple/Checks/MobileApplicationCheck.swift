@@ -183,6 +183,13 @@ struct MobileApplicationCheck {
             && ApplicationCVDetails(attempt: reopened[1]).resumeName == "CV-B.pdf"
             && ApplicationCVDetails(attempt: reopened[1]).profileRevision == 8,
               "A status and CV replacement keeps the same attempt in place")
+        let samePlain = receipt("aaa", at: "2026-12-03T00:30:00Z", state: "confirmed", resume: "CV-B.pdf")
+        let sameOffset = receipt("mmm", at: "2026-12-02T21:30:00-03:00", state: "uncertain", resume: "CV-A.pdf")
+        let sameMillis = receipt("zzz", at: "2026-12-03T00:30:00.000Z", state: "dispatching", resume: "CV-A.pdf")
+        let earlierUTC = receipt("early-utc", at: "2026-12-03T00:00:00.000Z", state: "ready", resume: "CV-A.pdf")
+        let acrossMidnight = MobileApplicationPolicy.receiptDisplayOrder([earlierUTC, sameOffset, sameMillis, samePlain])
+        check(acrossMidnight.compactMap { $0["id"]?.string } == ["aaa", "mmm", "zzz", "early-utc"],
+              "An offset after midnight stays with its UTC instant, ahead of an earlier UTC row")
         let historicalCV: [String: ApplicationValue] = ["resumeName": .string("CV-A.pdf"), "profileRevision": .number(7)]
         let historicalDetails = ApplicationCVDetails(attempt: historicalCV)
         check(historicalDetails.resumeName == "CV-A.pdf" && historicalDetails.profileRevision == 7,
