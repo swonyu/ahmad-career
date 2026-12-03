@@ -909,6 +909,7 @@
     <string name="c_cbac18f78ee3" formatted="false">"تم تضمين جزء من هذه الصفحة فقط."</string>
     <string name="c_6c06962f3043" formatted="false">"تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة."</string>
     <string name="c_ff850ef0a95f" formatted="false">"تشمل المراجعة نتائج هذا البحث فقط."</string>
+    <string name="c_635dbc790aac" formatted="false">"لا يغادر هذا الهاتف إلا كلمات هذا البحث والصفحات المختارة. ويتلقى LinkedIn الكلمة المفتاحية والموقع فقط."</string>
     <string name="c_e008bacf674d" formatted="false">"يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة."</string>
     <string name="c_104913f7fa5c" formatted="false">"تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
@@ -951,6 +952,7 @@
     <string name="c_db677aa5908f" formatted="false">"حُفظت الفرصة على هذا الهاتف."</string>
     <string name="c_0aa51e6fef02" formatted="false">"تم حفظ الفرصة في مساحة عملك. لم يُرسل أي طلب تقديم."</string>
     <string name="c_1a49eee22ad2" formatted="false">"حُفظت الفرصة."</string>
+    <string name="c_d299c134e2f5" formatted="false">"تسجيل الدخول الاختياري إلى LinkedIn منفصل عن هذا البحث."</string>
     <string name="c_08763d2ac5da" formatted="false">"تواريخ اختيارية"</string>
     <string name="c_b83e3af19274" formatted="false">"تفصيل اختياري في السجل؛ يمكنك ترك التاريخ دون تحديد إذا لم تعرفه."</string>
     <string name="c_403eaf79cb31" formatted="false">"مرجع اختياري لأدوار مختارة في السعودية. هذه الأمثلة المؤرخة ليست تقديرًا لراتب مهنتك أو بلدك أو خبرتك. تحتفظ المبالغ بوحداتها الأصلية الشهرية بعملة SAR بغض النظر عن إعدادات الحاسبة."</string>

@@ -1583,6 +1583,78 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSearchPrivacyDisclosureOpensClosesAndSearchStillWorks() {
+        let confusing = "does not read your LinkedIn account"
+        let confusingArabic = "لا يقرأ Career Finder حسابك على LinkedIn"
+        for language in ["en", "ar"] {
+            let arabic = language == "ar"
+            let app = launch(languages: arabic ? "(ar)" : "(en)", largeText: true)
+            tab(arabic ? "البحث" : "Search", in: app)
+            XCTAssertEqual(app.tabBars.buttons.count, 5, "Search keeps the five native tabs")
+            XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app)
+            XCTAssertTrue(search.isHittable, "Search jobs stays reachable before the policy")
+            let boards = app.buttons["discovery.chooseBoards"]
+            reveal(boards, in: app)
+            XCTAssertTrue(boards.isHittable, "Board choice stays reachable")
+            let linkedIn = element("discovery.linkedin", app: app)
+            reveal(linkedIn, in: app)
+            XCTAssertTrue(linkedIn.isHittable, "External LinkedIn stays a reachable link")
+            XCTAssertEqual(app.state, .runningForeground, "The LinkedIn link is not opened")
+            let summaryText = arabic
+                ? "لا يغادر هذا الهاتف إلا كلمات هذا البحث والصفحات المختارة. ويتلقى LinkedIn الكلمة المفتاحية والموقع فقط."
+                : "Only these search words and chosen boards leave this phone. LinkedIn gets the keyword and location only."
+            let summarySeen = waitForObservation(timeout: 8) {
+                let summary = element("discovery.searchLeavesPhone", app: app)
+                if summary.exists && summary.label == summaryText { return true }
+                app.swipeUp()
+                return false
+            }
+            XCTAssertEqual(summarySeen, .completed, "The short statement of what leaves the phone is visible")
+            XCTAssertFalse(copyExists(arabic ? confusingArabic : confusing, in: app),
+                           "The retired account-reading claim stays off the search screen")
+            let remote = arabic
+                ? "ورود عبارة «عن بُعد» لا يحدد الأماكن التي يمكنك العمل منها قانونيًا."
+                : "Remote wording does not establish where you can legally work."
+            let manual = arabic ? "سجلات يدوية" : "remain manual records"
+            let separate = arabic
+                ? "تسجيل الدخول الاختياري إلى LinkedIn منفصل عن هذا البحث."
+                : "Optional LinkedIn sign-in is separate from this search."
+            XCTAssertFalse(copyExists(remote, in: app), "The full policy starts closed")
+            let disclosure = element("discovery.searchPrivacy", app: app)
+            reveal(disclosure, in: app)
+            XCTAssertGreaterThanOrEqual(disclosure.frame.height, 44, "The disclosure stays at least 44 points tall")
+            XCTAssertEqual(disclosure.value as? String, arabic ? "مطوي" : "Collapsed")
+            disclosure.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { copyExists(remote, in: app) && copyExists(manual, in: app) && copyExists(separate, in: app) },
+                           .completed, "Opening shows the remote caveat, manual LinkedIn status, and separate sign-in")
+            XCTAssertEqual(element("discovery.searchPrivacy", app: app).value as? String, arabic ? "موسّع" : "Expanded")
+            XCTAssertFalse(copyExists(arabic ? confusingArabic : confusing, in: app),
+                           "Opening the policy does not restore the retired account-reading claim")
+            let opened = element("discovery.searchPrivacy", app: app)
+            reveal(opened, in: app)
+            opened.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { !copyExists(remote, in: app) && !copyExists(separate, in: app) },
+                           .completed, "Closing hides the full policy again")
+            XCTAssertEqual(element("discovery.searchPrivacy", app: app).value as? String, arabic ? "مطوي" : "Collapsed")
+            let searchAgain = app.buttons["discovery.search"]
+            reveal(searchAgain, in: app)
+            searchAgain.tap()
+            let role = element("discovery.job.fixture-design", app: app)
+            XCTAssertTrue(role.waitForExistence(timeout: 8), "Search still returns the synthetic posting")
+            XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected, "Search stays on the Search tab")
+            XCTAssertEqual(app.state, .runningForeground)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func copyExists(_ fragment: String, in app: XCUIApplication) -> Bool {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch.exists
+    }
+
+    @MainActor
     func testDiscoverySaveFlowsIntoSavedAndApply() {
         let app = launch(); tab("Search", in: app)
         app.buttons["discovery.search"].tap()
