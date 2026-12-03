@@ -78,9 +78,14 @@ final class SearchAdMobProvider: ObservableObject {
 
     func presentPrivacyOptions() {
         guard privacyOptionsRequired else { return }
+        // A change can allow ads while withdrawing consent for the previously loaded creative.
+        // Retire it now. A later search can request a new one using the latest choices.
+        canRequest = false
+        candidate = nil
+        activeUnit = nil
         Task {
-            do { try await ConsentForm.presentPrivacyOptionsForm(from: nil) } catch { return }
-            activateIfPermitted()
+            defer { activateIfPermitted() }
+            try? await ConsentForm.presentPrivacyOptionsForm(from: nil)
         }
     }
 
