@@ -498,7 +498,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         self.largeText = largeText
         let size = largeText ? "Largest text" : "Standard text"
         begin(language: language, phase: largeText ? "employer-return-accessibility" : "employer-return", note:
-            "\(size) Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh. The app fixture stays offline. The test returns as soon as the app leaves the foreground and does not read a browser page, choose a destination, or contact an employer.")
+            "\(size) Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh, leaves the app, and returns to that posting. Share job with a friend is a disclosure; after that tap expands it, the preview is the one combined jobShare.preview text. A jobShare.url element is read only when it exists. The fixture stays offline. The test does not read a browser page, choose a destination, or contact an employer. Back keeps the same comparison selection.")
         let app = try launch()
         try choose(a, selected: true, count: 1, app: app)
         try tap(row("Riyadh", app: app), app: app)
@@ -558,20 +558,32 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
 
     private func requireReturnedPreview(_ identity: String, others: [String], app: XCUIApplication) throws {
         let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
+        // NativeJobShare keeps one combined preview inside the share disclosure.
+        // Split line and URL identifiers are absent unless a future layout adds them.
         let combined = app.staticTexts["jobShare.preview"]
         let splitURL = app.staticTexts["jobShare.url"]
+        func label(_ element: XCUIElement) -> String? {
+            guard element.exists else { return nil }
+            return element.label
+        }
         try wait("The returned preview shows the selected synthetic posting", app: app) {
-            (combined.exists && combined.label.contains(identity)) || splitURL.label == identity
+            if let text = label(combined), text.contains(identity) { return true }
+            return label(splitURL) == identity
         }
         let shown: [String]
-        if splitURL.label == identity {
-            shown = (0..<3).map { app.staticTexts["jobShare.line.\($0)"].label } + [splitURL.label]
+        if label(splitURL) == identity {
+            let lines = (0..<3).map { app.staticTexts["jobShare.line.\($0)"] }
+            let lineLabels = lines.compactMap(label)
+            try require(lineLabels.count == lines.count,
+                "The split preview exposes each public line before its posting", app: app)
+            shown = lineLabels + [splitURL.label]
             try require(shown.contains(role) && shown.contains(employer),
                 "The split preview still names the selected role and employer", app: app)
         } else {
-            shown = [normalized(combined.label)]
+            let text = label(combined) ?? ""
+            shown = [normalized(text)]
             try require(shown[0].contains(role) && shown[0].contains(employer) && shown[0].contains(identity),
-                "The public preview names the selected role, employer and posting", app: app)
+                "The expanded share disclosure shows one combined preview for the selected role, employer and posting", app: app)
         }
         try require(shown.allSatisfy { line in
             others.allSatisfy { !line.contains($0) } && privateMarks.allSatisfy { !line.contains($0) }
