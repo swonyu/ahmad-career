@@ -489,6 +489,7 @@
     <string name="c_694553751644" formatted="false">"Disconnect this phone?"</string>
     <string name="c_04dfac3671b4" formatted="false">"Disconnected"</string>
     <string name="c_a122dba2e7d4" formatted="false">"Disconnected for this session. "</string>
+    <string name="c_268ac4986322" formatted="false">"Disconnected for this session. The saved connection token could not be removed from this phone."</string>
     <string name="c_ad2dbcac98fa" formatted="false">"Disconnected for this session. {0}"</string>
     <string name="c_32d87cef453c" formatted="false">"Disconnected on this phone. Existing applications remain with the service."</string>
     <string name="c_3472197b3cd1" formatted="false">"Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service."</string>

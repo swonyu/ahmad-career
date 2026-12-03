@@ -487,6 +487,7 @@
 "Disconnect this phone?" = "هل تريد قطع اتصال هذا الهاتف؟";
 "Disconnected" = "غير متصل";
 "Disconnected for this session. " = "قُطع الاتصال لهذه الجلسة. ";
+"Disconnected for this session. The saved connection token could not be removed from this phone." = "قُطع الاتصال لهذه الجلسة. تعذر إزالة رمز الاتصال المحفوظ من هذا الهاتف.";
 "Disconnected for this session. {0}" = "قُطع الاتصال لهذه الجلسة. {0}";
 "Disconnected on this phone. Existing applications remain with the service." = "قُطع الاتصال على هذا الهاتف. تبقى الطلبات الحالية لدى الخدمة.";
 "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service." = "قُطع الاتصال على هذا الهاتف. تعذر على الخدمة تأكيد إلغاء الاتصال عن بُعد؛ وتبقى الطلبات الحالية والجلسة القديمة خاضعة لتلك الخدمة.";

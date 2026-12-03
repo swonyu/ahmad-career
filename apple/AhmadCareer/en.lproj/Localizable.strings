@@ -487,6 +487,7 @@
 "Disconnect this phone?" = "Disconnect this phone?";
 "Disconnected" = "Disconnected";
 "Disconnected for this session. " = "Disconnected for this session. ";
+"Disconnected for this session. The saved connection token could not be removed from this phone." = "Disconnected for this session. The saved connection token could not be removed from this phone.";
 "Disconnected for this session. {0}" = "Disconnected for this session. {0}";
 "Disconnected on this phone. Existing applications remain with the service." = "Disconnected on this phone. Existing applications remain with the service.";
 "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service." = "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service.";
