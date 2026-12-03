@@ -78,6 +78,7 @@
     <string name="c_f6b44079c1c8" formatted="false">"يلزم إجراء"</string>
     <string name="c_38da1505ca83" formatted="false">"النشاط"</string>
     <string name="c_1d97c9fec35a" formatted="false">"إعلان"</string>
+    <string name="c_f4e49ae73eb0" formatted="false">"خيارات خصوصية الإعلانات"</string>
     <string name="c_9fd728c66c9a" formatted="false">"إضافة"</string>
     <string name="c_054696cfe0d8" formatted="false">"إضافة جهات عمل سعودية"</string>
     <string name="c_f5661c85b5bc" formatted="false">"أضف تاريخ متابعة في سجل تقديم ليظهر هنا."</string>
@@ -106,6 +107,7 @@
     <string name="c_c1fb60d86eca" formatted="false">"استُعيدت الإضافات محليًا. لم يُرسَل شيء."</string>
     <string name="c_fa9891726fe6" formatted="false">"متقدم · استخدام خدمة أخرى"</string>
     <string name="c_8cfdbe12d3b8" formatted="false">"إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه."</string>
+    <string name="c_7c50f8a38a76" formatted="false">"الإعلانات"</string>
     <string name="c_db5ee5931bfc" formatted="false">"بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم."</string>
     <string name="c_efa2fa18c655" formatted="false">"بعد تسجيل الدخول، أدخل رمز الربط لمرة واحدة لربط هذا الآيفون. يمكنك أيضًا استخدام التطبيق دون حساب."</string>
     <string name="c_a52ace420f21" formatted="false">"الكل"</string>
@@ -139,6 +141,7 @@
     <string name="c_1421f18c6968" formatted="false">"أي دور"</string>
     <string name="c_9999dc3f9009" formatted="false">"أي نمط عمل"</string>
     <string name="c_3907fa7f8072" formatted="false">"المظهر"</string>
+    <string name="c_97572db8ebd2" formatted="false">"قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها."</string>
     <string name="c_85c3f434819b" formatted="false">"سياسة خصوصية Apple"</string>
     <string name="c_e7ad522ea327" formatted="false">"طلب توظيف"</string>
     <string name="c_38c532631067" formatted="false">"قائمة الاستعداد للتقديم"</string>
@@ -652,6 +655,8 @@
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"الحصول على دعم خدمة التقديم"</string>
     <string name="c_7349a6f81256" formatted="false">"احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً."</string>
+    <string name="c_b382528be6aa" formatted="false">"قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وتحديد وتيرة عرضها وإعداد التقارير. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات."</string>
+    <string name="c_b62e83b01cbf" formatted="false">"سياسة خصوصية Google"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
@@ -1027,7 +1032,7 @@
     <string name="c_0e6b14dde4cd" formatted="false">"عملة التخطيط"</string>
     <string name="c_bbf9817a413a" formatted="false">"تبقى ملاحظات التخطيط وسجلات المتابعة السابقة التي أدخلتها بنفسك وخطوات التحضير على هذا الجهاز. يحتفظ «البحث» بخيارات لوحات الوظائف وحقول البحث والنتائج العامة محليًا. وتعرض «المحفوظات» فرص التقديم وأي سجلات محلية سابقة."</string>
     <string name="c_d80071e63f55" formatted="false">"انتظر قبل محاولة هذا الإجراء مجددًا."</string>
-    <string name="c_8472ff8fb0d9" formatted="false">"حُدِّثت السياسة في 16 نوفمبر 2026. توضح السياسة المنشورة للخدمة المتصلة ممارساتها المتعلقة بالبيانات المستضافة."</string>
+    <string name="c_f54fda58e3eb" formatted="false">"حُدّثت السياسة في ٣ ديسمبر ٢٠٢٦. توضّح السياسة المنشورة للخدمة المتصلة ممارسات بياناتها المستضافة."</string>
     <string name="c_1853eb2e9e5e" formatted="false">"ملف الأعمال"</string>
     <string name="c_bf69509f089d" formatted="false">"رابط أعمالك بصيغة HTTPS (اختياري)"</string>
     <string name="c_afd80c5a1b84" formatted="false">"تاريخ النشر"</string>
@@ -1203,6 +1208,7 @@
     <string name="c_3aed994276dc" formatted="false">"هل تريد استبدال مسودة الهاتف هذه؟"</string>
     <string name="c_3cc811399161" formatted="false">"استبدال البحث الأخير لمساحة العمل هذه"</string>
     <string name="c_a166ee284511" formatted="false">"الإبلاغ عن الإعلان"</string>
+    <string name="c_59ec4253ccab" formatted="false">"يفتح «الإبلاغ عن الإعلان» نموذج الإبلاغ لدى Google داخل التطبيق. لا تُضاف تفاصيل البحث أو الملف الشخصي إلى رابط النموذج؛ راجع ما ترسله إلى Google."</string>
     <string name="c_7666b4180d30" formatted="false">"تاريخ التحقق من البحث"</string>
     <string name="c_7eacb63efc3d" formatted="false">"تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}"</string>
     <string name="c_faa89e930429" formatted="false">"مراجعة تغييرات الملف الشخصي"</string>
@@ -1373,6 +1379,7 @@
     <string name="c_320113ee29d0" formatted="false">"البحث عن بلدان"</string>
     <string name="c_84f88ea6f84d" formatted="false">"خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة."</string>
     <string name="c_989ecb5d07fd" formatted="false">"البحث عن وظائف"</string>
+    <string name="c_69527e428c00" formatted="false">"قد يعرض البحث ما يصل إلى خمسة إعلانات من Google خلال فترة متحركة مدتها ٢٤ ساعة لهذا التثبيت من التطبيق، بعد ست نتائج وظائف حالية فقط وعندما تتبعها نتيجة أخرى. لا تُترك مساحة لإعلان غير متاح."</string>
     <string name="c_3e55dd3eacec" formatted="false">"خصوصية البحث واستخدام البيانات"</string>
     <string name="c_7ea99524fc86" formatted="false">"البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي"</string>
     <string name="c_a4d7f523fc25" formatted="false">"البحث في الفرص المحفوظة"</string>
@@ -1532,7 +1539,6 @@
     <string name="c_f0e3a0e9d7c4" formatted="false">"يورد The Professionals 2025 أجر مدير العرض والطلب بمبالغ SAR 30,220 / 42,866 / 53,710 شهريًا للمئين 25 / الوسيط / المئين 75 (ص. 49)، شاملًا الراتب الأساسي والسكن والنقل (ص. 15). لا يمكن اعتبار التعريفات والعينات المختلفة للأدوار متكافئة."</string>
     <string name="c_c281011d045f" formatted="false">"تحتاج النتيجة المؤكدة إلى تحميل السجلات المحدّثة."</string>
     <string name="c_62b1ef22b024" formatted="false">"تعذر على التطبيق التحقق من تغيير سابق. أعد الاتصال وحدّث قبل إجراء تغيير آخر."</string>
-    <string name="c_1f608afe787c" formatted="false">"لا يتضمن التطبيق إعلانات أو حزم تطوير لتتبع المستخدمين أو خدمة تحليلات للمطوّر. قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها."</string>
     <string name="c_84f39050345f" formatted="false">"بيانات التقديم كبيرة جدًا."</string>
     <string name="c_359732316329" formatted="false">"تعذر إعداد مراجعة الطلب باستخدام ملفك الشخصي الحالي."</string>
     <string name="c_b3c916912d52" formatted="false">"يجب أن تستخدم خدمة التقديم عنوان HTTPS آمنًا."</string>

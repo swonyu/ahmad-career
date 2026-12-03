@@ -822,6 +822,14 @@ private struct DiscoverySavedState: Codable {
 final class CareerDiscoveryStore: ObservableObject {
     @Published var query = DiscoveryQuery() { didSet { if !restoring { persist() } } }
     @Published private(set) var searchRevision = UUID()
+    /// A fresh submitted Search owns one ad opportunity. Paging, tab changes,
+    /// and retrying an incomplete submission retain this in-memory identity.
+    @Published private(set) var searchAdSessionID = UUID()
+    private var impressedSearchAdSessionID: UUID?
+    var currentSearchAdWasImpressed: Bool { impressedSearchAdSessionID == searchAdSessionID }
+    func markSearchAdImpressed(for session: UUID) {
+        if session == searchAdSessionID { impressedSearchAdSessionID = session }
+    }
     @Published private(set) var catalog: DiscoveryCatalog?
     @Published private(set) var jobs: [DiscoveryJob] = []
     @Published private(set) var page: DiscoveryPage?
@@ -925,6 +933,8 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     private func restore() {
         searchRevision = UUID()
+        searchAdSessionID = UUID()
+        impressedSearchAdSessionID = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         restoring = true
         var persistRepair = false
@@ -1208,6 +1218,10 @@ final class CareerDiscoveryStore: ObservableObject {
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {
         if let retryAfter, retryAfter > Date() { return }
         if let issue = captured.validationError { error = issue; return }
+        if !more && !ignoreDraftEdits {
+            searchAdSessionID = UUID()
+            impressedSearchAdSessionID = nil
+        }
         searchRevision = UUID()
         let cursor = more ? page?.nextCursor : nil, ticket = UUID()
         requestID = ticket; isSearching = true; error = nil; retryAfter = nil; submittedSearchFailed = false

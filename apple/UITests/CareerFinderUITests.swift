@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, adMobDemo: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -22,6 +22,7 @@ final class CareerFinderUITests: XCTestCase {
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
+        if adMobDemo { app.launchEnvironment["CAREER_UI_ADMOB_TEST_BANNER"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -2362,6 +2363,32 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["discovery.ad.report"].exists)
         XCTAssertGreaterThanOrEqual(app.buttons["discovery.ad.report"].frame.height, 44)
         capture("search-inline-ad-ar", app: app)
+        app.terminate()
+    }
+
+    /// Opt-in, networked SDK smoke test. The ordinary acceptance suite remains
+    /// fully offline and never requests a Google ad or uses publisher IDs.
+    @MainActor
+    func testAdMobDemoBannerAndArabicReportForm() throws {
+        guard ProcessInfo.processInfo.environment["CAREER_RUN_ADMOB_DEMO"] == "1" else {
+            throw XCTSkip("Run explicitly with CAREER_RUN_ADMOB_DEMO=1 and Google's demo unit")
+        }
+        let app = launch(languages: "(ar)", currentSearchApply: "full", adMobDemo: true)
+        tab("البحث", in: app)
+        app.buttons["discovery.search"].tap()
+        // SwiftUI List creates the inline row only when its neighboring jobs
+        // approach the viewport; wait for inventory with that region visible.
+        reveal(element("discovery.job.fixture-bulk-7", app: app), in: app)
+        let ad = element("discovery.ad.inline", app: app)
+        XCTAssertTrue(ad.waitForExistence(timeout: 45), "A loaded Google demo creative should insert the row")
+        reveal(ad, in: app)
+        XCTAssertEqual(app.staticTexts["discovery.ad.label"].label, "إعلان")
+        XCTAssertLessThan(ad.frame.height, 160)
+        capture("admob-demo-ar", app: app)
+        app.buttons["discovery.ad.report"].tap()
+        XCTAssertTrue(app.staticTexts["الإبلاغ عن إعلان أو قائمة تسوّق"].waitForExistence(timeout: 30),
+                      "The Report button must open Google's localized form inside the app")
+        capture("admob-report-ar", app: app)
         app.terminate()
     }
 

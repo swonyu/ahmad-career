@@ -1,0 +1,244 @@
+#if os(iOS)
+import Foundation
+import SwiftUI
+import UIKit
+import SafariServices
+import GoogleMobileAds
+import UserMessagingPlatform
+
+/// Build settings supply Google's demo IDs in Debug and the publisher's IDs in
+/// Release. Missing, malformed, or cross-configuration IDs leave ads disabled.
+private struct SearchAdMobConfiguration {
+    let bannerUnitID: String
+
+    init?(bundle: Bundle = .main) {
+        guard let appID = bundle.object(forInfoDictionaryKey: "GADApplicationIdentifier") as? String,
+              let unitID = bundle.object(forInfoDictionaryKey: "CareerAdMobBannerUnitIdentifier") as? String else { return nil }
+        #if DEBUG
+        guard appID == "ca-app-pub-3940256099942544~1458002511",
+              unitID == "ca-app-pub-3940256099942544/2435281174" else { return nil }
+        #else
+        guard appID == "ca-app-pub-9483395972163356~2114118207",
+              unitID == "ca-app-pub-9483395972163356/9817795517" else { return nil }
+        #endif
+        bannerUnitID = unitID
+    }
+}
+
+struct SearchAdReportDestination: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+/// Owns at most one loaded banner for one submitted Search. A no-fill response
+/// never publishes a candidate, so the List has no empty ad row or spacer.
+@MainActor
+final class SearchAdMobProvider: ObservableObject {
+    static let shared = SearchAdMobProvider()
+
+    @Published private(set) var canRequest = false
+    @Published private(set) var privacyOptionsRequired = false
+    @Published private(set) var candidate: SearchAdCandidate?
+    @Published var reportDestination: SearchAdReportDestination?
+
+    private let configuration = SearchAdMobConfiguration()
+    private var consentStarted = false
+    private var sdkStarted = false
+    private var attemptedCurrentSession = false
+    private var activeSession: UUID?
+    private var activeUnit: SearchAdMobUnit?
+
+    private init() {}
+
+    func candidateReady(for session: UUID) -> Bool {
+        activeSession == session && candidate != nil
+    }
+
+    func startConsentIfNeeded() {
+        guard !consentStarted, configuration != nil,
+              !CareerAppEnvironment.isUIAcceptance || CareerAppEnvironment.isAdMobUIAcceptance else { return }
+        consentStarted = true
+        Task {
+            do {
+                try await ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters())
+            } catch {
+                // Google may retain a prior session's permission after an update error.
+                // canRequestAds, never our own cache, makes the request decision.
+            }
+            privacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+            do {
+                try await ConsentForm.loadAndPresentIfRequired(from: nil)
+            } catch {
+                // A failed form leaves canRequestAds false unless UMP itself has
+                // an eligible consent state from the previous session.
+            }
+            activateIfPermitted()
+        }
+    }
+
+    func presentPrivacyOptions() {
+        guard privacyOptionsRequired else { return }
+        Task {
+            do { try await ConsentForm.presentPrivacyOptionsForm(from: nil) } catch { return }
+            activateIfPermitted()
+        }
+    }
+
+    private func activateIfPermitted() {
+        privacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        guard ConsentInformation.shared.canRequestAds else {
+            canRequest = false
+            candidate = nil
+            activeUnit = nil
+            return
+        }
+        if !sdkStarted {
+            // Request the non-personalized publisher treatment for every ad in
+            // this app session. UMP consent remains a separate mandatory gate.
+            let request = MobileAds.shared.requestConfiguration
+            request.publisherPrivacyPersonalizationState = .disabled
+            request.coarseLocationCollectionEnabled = false
+            request.setPublisherFirstPartyIDEnabled(false)
+            MobileAds.shared.start()
+            sdkStarted = true
+        }
+        canRequest = true
+    }
+
+    func prepare(for session: UUID) {
+        guard canRequest, let configuration,
+              !CareerAppEnvironment.isUIAcceptance || CareerAppEnvironment.isAdMobUIAcceptance else { return }
+        if activeSession != session {
+            activeSession = session
+            activeUnit = nil
+            candidate = nil
+            attemptedCurrentSession = false
+        }
+        guard !attemptedCurrentSession else { return }
+        attemptedCurrentSession = true
+
+        // A short inline adaptive creative fits within the compact Search row.
+        // The ad request contains no keywords, location, job, CV, profile, or
+        // application identity. The SDK controls its own device signals.
+        let width = max(240, min(UIScreen.main.bounds.width - 96, 420))
+        let unit = SearchAdMobUnit(adUnitID: configuration.bannerUnitID, width: width)
+        activeUnit = unit
+        unit.onLoaded = { [weak self, weak unit] in
+            guard let self, let unit, self.activeSession == session, self.activeUnit === unit else { return }
+            self.candidate = SearchAdCandidate(render: { [unit] impression in
+                unit.onImpression = impression
+                return AnyView(SearchAdMobBanner(unit: unit).frame(width: unit.width, height: unit.height))
+            }, report: { [weak self] in
+                self?.openReportForm()
+            })
+        }
+        unit.onNoFill = { [weak self, weak unit] in
+            guard let self, let unit, self.activeSession == session, self.activeUnit === unit else { return }
+            self.activeUnit = nil
+            self.candidate = nil
+        }
+        unit.onUnexpectedRefresh = { [weak self, weak unit] in
+            guard let self, let unit, self.activeSession == session, self.activeUnit === unit else { return }
+            self.activeUnit = nil
+            self.candidate = nil
+        }
+        unit.loadOnce()
+    }
+
+    private func openReportForm() {
+        let selected = UserDefaults.standard.string(forKey: NativeLanguage.storageKey)
+        let language = NativeLanguage(rawValue: selected ?? NativeLanguage.system.rawValue) ?? .system
+        let arabic = language.locale.language.languageCode?.identifier == "ar"
+        let code = arabic ? "ar" : "en"
+        guard let url = URL(string: "https://support.google.com/ads/troubleshooter/4578507?hl=\(code)") else { return }
+        reportDestination = SearchAdReportDestination(url: url)
+    }
+}
+
+/// Retains the exact loaded creative across SwiftUI List virtualization. The
+/// publisher unit must have automatic refresh disabled in AdMob; a second
+/// receive callback is treated as configuration failure and retires the row.
+@MainActor
+private final class SearchAdMobUnit: NSObject, BannerViewDelegate {
+    let banner: BannerView
+    let width: CGFloat
+    let height: CGFloat
+    var onLoaded: (() -> Void)?
+    var onNoFill: (() -> Void)?
+    var onUnexpectedRefresh: (() -> Void)?
+    var onImpression: (() -> Void)?
+    private var didLoad = false
+    private var didImpress = false
+
+    init(adUnitID: String, width: CGFloat) {
+        let size = inlineAdaptiveBanner(width: width, maxHeight: 70)
+        // The inline-adaptive request size can carry a placeholder height.
+        // Reserve its bounded maximum only after a creative actually loads.
+        self.width = width
+        self.height = 70
+        banner = BannerView(adSize: size)
+        super.init()
+        banner.isAutoloadEnabled = false
+        banner.adUnitID = adUnitID
+        banner.delegate = self
+    }
+
+    func loadOnce() { banner.load(Request()) }
+
+    func attach(to container: UIView) {
+        guard banner.superview !== container else { return }
+        banner.removeFromSuperview()
+        banner.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(banner)
+        NSLayoutConstraint.activate([
+            banner.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            banner.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+        ])
+    }
+
+    func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+        guard !didLoad else {
+            banner.removeFromSuperview()
+            onUnexpectedRefresh?()
+            return
+        }
+        didLoad = true
+        onLoaded?()
+    }
+
+    func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+        if !didLoad { onNoFill?() }
+    }
+
+    func bannerViewDidRecordImpression(_ bannerView: BannerView) {
+        guard !didImpress else { return }
+        didImpress = true
+        onImpression?()
+    }
+}
+
+private struct SearchAdMobBanner: UIViewRepresentable {
+    let unit: SearchAdMobUnit
+
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        unit.attach(to: container)
+        return container
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        unit.attach(to: uiView)
+    }
+
+}
+
+struct SearchAdReportBrowser: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+#endif
