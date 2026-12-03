@@ -680,9 +680,7 @@ struct NativeSavedApplicationDetail: View {
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
     private var job: [String: ApplicationValue]? {
-        applications.savedOpportunity(id) ?? applications.savedOpportunities.first {
-            rememberedIdentity != nil && MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == rememberedIdentity
-        }
+        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity)
     }
     var body: some View {
         NativeList {

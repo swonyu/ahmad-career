@@ -1740,6 +1740,8 @@ private final class LifecycleSuite {
             try check(linked && store.currentRecord(for: serviceRow)?.note == existing.note && store.currentRecord(for: serviceRow)?.stage == .offer
                 && store.currentRecord(for: localRow)?.note == local.note && store.currentRecord(for: localRow)?.stage == .interview,
                 "Connecting and its refresh keep both saved notes and stages for one posting")
+            try check(store.savedDetailOpportunity(id: "local-record-job", rememberedIdentity: local.identity) == nil,
+                "An open phone bookmark does not switch to the workspace note while both records remain")
             var edited = PhoneRecordDraft(store.currentRecord(for: serviceRow)); edited.note = "Saved only on the workspace row"
             try check(store.saveRecord(edited, context: store.recordEditContext(for: serviceRow)!, now: now)
                 && store.currentRecord(for: serviceRow)?.note == edited.note
@@ -1756,6 +1758,8 @@ private final class LifecycleSuite {
             let notes = Set(store.recordVersions(for: shared).map { "\($0.archived):\($0.stage.rawValue):\($0.note)" })
             try check(adopted && store.recordEditContext(for: shared) == nil && notes == ["false:offer:\(edited.note)", "false:interview:\(local.note)"],
                 "Associating the phone record keeps both saved notes and blocks a silent replacement")
+            try check(store.savedDetailOpportunity(id: "local-record-job", rememberedIdentity: local.identity)?["id"]?.string == "service-designer",
+                "Once both records share one row, the open bookmark shows that comparison")
             try check(!store.saveRecord(PhoneRecordDraft(), context: phoneEditor, now: now),
                 "An editor captured before association cannot write over either saved note")
             try check(store.recoveredRecordDrafts.map(\.draft.note) == [unfinished.note] && store.unfinishedRecordDrafts.isEmpty,

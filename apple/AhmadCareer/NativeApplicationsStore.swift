@@ -215,6 +215,13 @@ final class NativeApplicationsStore: ObservableObject {
         return values
     }
     func savedOpportunity(_ id: String) -> [String: ApplicationValue]? { savedOpportunities.first { $0["id"]?.string == id } }
+    /// A replaced link can reopen its one remaining row. Two records for that posting stay separate until the person chooses one.
+    func savedDetailOpportunity(id: String, rememberedIdentity: String?) -> [String: ApplicationValue]? {
+        if let current = savedOpportunity(id) { return current }
+        guard let rememberedIdentity else { return nil }
+        let matches = savedOpportunities.filter { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == rememberedIdentity }
+        return matches.count == 1 ? matches[0] : nil
+    }
     var savedComparisonOwner: PhoneSavedComparisonOwner {
         PhoneSavedComparisonOwner(scope: state.recordScope, connection: sessionGeneration)
     }
