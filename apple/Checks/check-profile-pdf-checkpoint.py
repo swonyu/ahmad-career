@@ -34,11 +34,12 @@ editor = source.split("struct NativeApplicationProfileEditor: View {", 1)[1].spl
 )[0]
 importer = body_after(editor, ".fileImporter(isPresented: $pickingPDF")
 read_at = importer.index("MobileApplicationPolicy.readResume(at: url)")
-select_at = importer.index("draft.selectResume")
-if select_at < read_at or importer.count("draft.selectResume") != 1:
-    raise SystemExit("PDF selection must happen once, after readResume returns")
-if "issue = nil" not in importer[select_at:select_at + 160]:
-    raise SystemExit("A successful read must clear the previous open failure")
+select_marker = "try replacement.selectResume(bytes, filename: url.lastPathComponent)"
+commit_marker = "draft = replacement; issue = nil"
+select_at = importer.index(select_marker)
+commit_at = importer.index(commit_marker)
+if select_at < read_at or commit_at < select_at or importer.count(select_marker) != 1:
+    raise SystemExit("PDF selection must validate a replacement once after read, then commit it")
 if importer.count("isFileSelectionCancelled") != 2 or importer.count("issue = error.localizedDescription") != 2:
     raise SystemExit("Cancellation and a failed read must stay on separate branches")
 if "startAccessingSecurityScopedResource()" not in importer:
@@ -111,7 +112,9 @@ private enum Phase { case active, inactive, background }
         success.readingPDF = true
         success.background()
         precondition(success.model.writes == 0, "In-flight import must defer the checkpoint")
-        try success.draft.selectResume(pdf, filename: "Synthetic.pdf")
+        var selected = success.draft
+        try selected.selectResume(pdf, filename: "Synthetic.pdf")
+        success.draft = selected
         success.finishPDFRead()
         precondition(success.model.writes == 1 && success.checkpointed)
         precondition(success.model.saved?.resumeData == pdf)
@@ -124,7 +127,9 @@ private enum Phase { case active, inactive, background }
         invalid.readingPDF = true
         invalid.background()
         do {
-            try invalid.draft.selectResume(Data("invalid".utf8), filename: "invalid.pdf")
+            var replacement = invalid.draft
+            try replacement.selectResume(Data("invalid".utf8), filename: "invalid.pdf")
+            invalid.draft = replacement
             preconditionFailure("Invalid PDF must fail selection")
         } catch {
             invalid.issue = error.localizedDescription
