@@ -997,6 +997,33 @@ private final class LifecycleSuite {
                       "A second disconnect finishes the local clear without restoring private data")
             scenarios += 1
         }
+        // Clearing private data must keep the locator while Keychain still holds the token.
+        do {
+            var state = try initial(); state.profile.firstName = "Person to clear"
+            let service = TestService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
+                      && !store.connected && store.profile.firstName.isEmpty && store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone.",
+                      "A locked token removal clears private data but keeps the named token and retry action")
+            let saved = try storedDraft(folder)
+            try check(!saved.connectionEnabled && saved.credentialAccount == "fixture-account"
+                      && saved.profile.firstName.isEmpty,
+                      "The cleared phone file retains only the account locator needed for cleanup")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && reopened.profile.firstName.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch keeps the cleared data and offers token cleanup")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil
+                      && (try storedDraft(folder)).profile.firstName.isEmpty,
+                      "A later disconnect removes the retained token without restoring cleared data")
+            scenarios += 1
+        }
         // A failed old-token deletion can restore the old connection before any new token is saved.
         do {
             let service = pairingService(), tokens = TestTokens()
