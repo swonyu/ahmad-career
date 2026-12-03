@@ -1856,6 +1856,34 @@ private final class LifecycleSuite {
                 "A different workspace cannot see the previous account's record versions, and both notes remain stored with that account")
             scenarios += 1
         }
+        // A refusal that says the note was kept must actually store it.
+        do {
+            var state = PhoneApplicationState(); state.jobs = [localJob]
+            let service = TestService()
+            let (store, _, _) = try fixture(state, service: service)
+            let context = store.recordEditContext(for: localJob)!
+            let removal = store.removalContext("local-record-job")!
+            try check(store.removeLocalJob(removal), "The saved link can be removed before the open note is saved")
+            var kept = PhoneRecordDraft(); kept.note = "Note kept after the saved link was removed"
+            try check(!store.saveRecord(kept, context: context, now: now)
+                && store.restoredRecordDraft(for: context)?.note == kept.note
+                && store.message == "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+                && store.currentRecord(for: localJob) == nil && service.calls.isEmpty,
+                "Removing the saved link still checkpoints the open private note")
+            var fresh = PhoneApplicationState(); fresh.jobs = [localJob]
+            let (editor, _, _) = try fixture(fresh, service: TestService())
+            let stale = editor.recordEditContext(for: localJob)!
+            var saved = PhoneRecordDraft(); saved.note = "Saved note"; saved.stage = .interview
+            try check(editor.saveRecord(saved, context: stale, now: now) && editor.currentRecord(for: localJob)?.note == saved.note,
+                "The first save stores the private note")
+            var newer = PhoneRecordDraft(); newer.note = "Newer unsaved note"; newer.stage = .interview
+            try check(!editor.saveRecord(newer, context: stale, now: now)
+                && editor.restoredRecordDraft(for: stale)?.note == newer.note
+                && editor.currentRecord(for: localJob)?.note == saved.note
+                && editor.message == "This record changed. Your draft is kept; compare the saved version before replacing it.",
+                "A stale editor checkpoints the newer note without replacing the saved one")
+            scenarios += 1
+        }
         // An open detail keeps the same owner. Switching workspaces must not show the other account's note.
         do {
             let posting = publicURL + "?a=1&b=2"
