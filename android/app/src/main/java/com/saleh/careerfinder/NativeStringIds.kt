@@ -1937,6 +1937,7 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "This review was stopped. Provider cooldowns still apply to rejected attempts." to R.string.c_5db4e6cb1b70,
     "This role appeared in that search. Recheck the official page for changes before applying." to R.string.c_493f52a316e0,
     "This role note excludes your profile fields. Review the requirements and your local application status before sharing." to R.string.c_ebbf7853ec66,
+    "This saved PDF snapshot could not be verified. Choose the PDF again to read its details." to R.string.c_d1cc1ef7e054,
     "This saved link changed. Close this editor and reopen its record." to R.string.c_4d3a37b5ccf2,
     "This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync." to R.string.c_dbcb4576347c,
     "This saved opportunity changed. Reopen its record." to R.string.c_cca5d4dede77,

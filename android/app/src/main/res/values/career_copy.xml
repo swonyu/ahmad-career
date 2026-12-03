@@ -1880,6 +1880,7 @@
     <string name="c_5db4e6cb1b70" formatted="false">"This review was stopped. Provider cooldowns still apply to rejected attempts."</string>
     <string name="c_493f52a316e0" formatted="false">"This role appeared in that search. Recheck the official page for changes before applying."</string>
     <string name="c_ebbf7853ec66" formatted="false">"This role note excludes your profile fields. Review the requirements and your local application status before sharing."</string>
+    <string name="c_d1cc1ef7e054" formatted="false">"This saved PDF snapshot could not be verified. Choose the PDF again to read its details."</string>
     <string name="c_4d3a37b5ccf2" formatted="false">"This saved link changed. Close this editor and reopen its record."</string>
     <string name="c_dbcb4576347c" formatted="false">"This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync."</string>
     <string name="c_cca5d4dede77" formatted="false">"This saved opportunity changed. Reopen its record."</string>

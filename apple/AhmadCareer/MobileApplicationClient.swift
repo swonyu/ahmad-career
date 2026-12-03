@@ -1435,10 +1435,13 @@ struct PhoneApplicationProfile: Codable, Equatable {
     var resumeSHA256: String?
     /// Parsed CV content stays in this phone's draft. It is never included in the service profile payload.
     var cvSections: [CVProfileSection] = []
+    /// Local-only completion for the exact saved PDF and reader revision. Bump the revision when autofill changes.
+    var cvAutofillMarker: String?
+    private static let cvAutofillReaderRevision = "2026-12-03-30"
     init() {}
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin
-        case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256, cvSections
+        case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256, cvSections, cvAutofillMarker
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1455,23 +1458,38 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeChanged = try c.decode(Bool.self, forKey: .resumeChanged); resumeRemoved = try c.decode(Bool.self, forKey: .resumeRemoved)
         resumeSize = try c.decodeIfPresent(Int.self, forKey: .resumeSize); resumeSHA256 = try c.decodeIfPresent(String.self, forKey: .resumeSHA256)
         cvSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .cvSections) ?? []
+        cvAutofillMarker = try c.decodeIfPresent(String.self, forKey: .cvAutofillMarker)
     }
     var hasContent: Bool {
         [firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin]
             .contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             || resumeData != nil || !resumeName.isEmpty || resumeRemoved
     }
+    var needsCVAutofill: Bool {
+        guard resumeData != nil, let digest = resumeSHA256?.lowercased(), !digest.isEmpty else { return false }
+        return cvAutofillMarker != Self.cvAutofillReaderRevision + ":" + digest
+    }
+    func hasUserFacingChanges(comparedTo other: PhoneApplicationProfile) -> Bool {
+        var comparable = self
+        comparable.cvAutofillMarker = other.cvAutofillMarker
+        return comparable != other
+    }
+    mutating func completeCVAutofill(for fingerprint: String) {
+        guard resumeData != nil, let digest = resumeSHA256?.lowercased(), digest == fingerprint.lowercased() else { return }
+        cvAutofillMarker = Self.cvAutofillReaderRevision + ":" + digest
+    }
     mutating func selectResume(_ data: Data, filename: String) throws {
         if let error = MobileApplicationPolicy.resumeError(data, filename: filename) { throw MobileApplicationError(message: error) }
         let previousSHA256 = resumeSHA256
         resumeData = data; resumeName = filename; resumeSize = data.count
         resumeSHA256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        if previousSHA256?.lowercased() != resumeSHA256 { cvSections = [] }
+        if previousSHA256?.lowercased() != resumeSHA256 { cvSections = []; cvAutofillMarker = nil }
         resumeChanged = true; resumeRemoved = false
     }
     mutating func removeResume() {
         resumeData = nil; resumeName = ""; resumeSize = nil; resumeSHA256 = nil
         cvSections = []
+        cvAutofillMarker = nil
         resumeChanged = true; resumeRemoved = true
     }
     func confirmsResumeChange(in saved: PhoneApplicationProfile) -> Bool {
@@ -1485,7 +1503,9 @@ struct PhoneApplicationProfile: Codable, Equatable {
     }
     mutating func adoptResumeMetadata(from other: PhoneApplicationProfile) {
         let previousDigest = resumeSHA256?.lowercased()
-        if previousDigest?.isEmpty != false || previousDigest != other.resumeSHA256?.lowercased() { cvSections = [] }
+        if previousDigest?.isEmpty != false || previousDigest != other.resumeSHA256?.lowercased() {
+            cvSections = []; cvAutofillMarker = nil
+        }
         resumeName = other.resumeName; resumeSize = other.resumeSize; resumeSHA256 = other.resumeSHA256
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }
@@ -1494,10 +1514,11 @@ struct PhoneApplicationProfile: Codable, Equatable {
         guard !resumeRemoved, !previous.resumeRemoved,
               let digest = resumeSHA256?.lowercased(), !digest.isEmpty,
               digest == previous.resumeSHA256?.lowercased() else {
-            cvSections = []
+            cvSections = []; cvAutofillMarker = nil
             return
         }
         cvSections = previous.cvSections
+        cvAutofillMarker = previous.cvAutofillMarker
     }
     var searchCity: String? {
         let value = city.trimmingCharacters(in: .whitespacesAndNewlines)
