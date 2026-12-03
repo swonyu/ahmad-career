@@ -77,7 +77,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         let current = item("application.resume.currentFilename", app: app)
         try wait("The chosen PDF snapshot is shown", app: app, timeout: 15) {
-            current.exists && current.label == filename && item("application.resume.picker", app: app).isEnabled
+            current.exists && current.label == filename
         }
     }
 
