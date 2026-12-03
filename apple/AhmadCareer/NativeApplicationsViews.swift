@@ -1177,6 +1177,8 @@ struct NativeOpportunityEditor: View {
     @State private var dismissalChoice = false
     @State private var closingIntentionally = false
     @State private var issue: String?
+    /// Pins the role-and-employer correction to the field that still needs it.
+    @State private var detailsAnchor: String?
     @FocusState private var focusedField: String?
     init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
         self.model = model
@@ -1186,6 +1188,13 @@ struct NativeOpportunityEditor: View {
     }
     private var changed: Bool { draft != original }
     private var invalidLink: Bool { issue == MobileApplicationPolicy.invalidJobLinkMessage }
+    private var missingDetails: Bool { issue == MobileApplicationPolicy.missingOpportunityDetailsMessage }
+    private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func refreshMissingDetails() {
+        guard missingDetails, !trimmed(draft.title).isEmpty, !trimmed(draft.company).isEmpty else { return }
+        issue = nil
+        detailsAnchor = nil
+    }
 
     private func correction(_ message: String) -> some View {
         Text(l10n.message(message))
@@ -1214,10 +1223,12 @@ struct NativeOpportunityEditor: View {
                         TextField(l10n("Role title"), text: $draft.title).accessibilityIdentifier("opportunity.title")
                             .focused($focusedField, equals: "title").submitLabel(.next).onSubmit { focusedField = "company" }
                     }
+                    if detailsAnchor == "title", missingDetails, let issue { correction(issue) }
                     NativeLabeledInput(l10n("Employer"), fieldID: "opportunity.company") {
                         TextField(l10n("Employer"), text: $draft.company).accessibilityIdentifier("opportunity.company")
                             .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
                     }
+                    if detailsAnchor == "company", missingDetails, let issue { correction(issue) }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
                         TextField(l10n("Location or remote"), text: $draft.location).focused($focusedField, equals: "location")
                             .accessibilityIdentifier("opportunity.location")
@@ -1231,7 +1242,7 @@ struct NativeOpportunityEditor: View {
                         }
                     }
                 }
-                if !invalidLink, let issue { Section { correction(issue) } }
+                if let issue, !invalidLink, !missingDetails { Section { correction(issue) } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1247,13 +1258,23 @@ struct NativeOpportunityEditor: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Add")) { Task {
-                            guard model.keepOpportunityDraft(draft) else { issue = model.message; return }
+                            guard model.keepOpportunityDraft(draft) else { detailsAnchor = nil; issue = model.message; return }
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
                                 closingIntentionally = true; dismiss()
                             }
                             else {
-                                issue = model.message
-                                if invalidLink { focusedField = "url" }
+                                let reported = model.message
+                                issue = reported
+                                if reported == MobileApplicationPolicy.invalidJobLinkMessage {
+                                    detailsAnchor = nil
+                                    focusedField = "url"
+                                } else if reported == MobileApplicationPolicy.missingOpportunityDetailsMessage {
+                                    let anchor = trimmed(draft.title).isEmpty ? "title" : "company"
+                                    detailsAnchor = anchor
+                                    focusedField = anchor
+                                } else {
+                                    detailsAnchor = nil
+                                }
                             }
                         } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("opportunity.save")
@@ -1288,6 +1309,8 @@ struct NativeOpportunityEditor: View {
             .onChange(of: draft.url) { _ in
                 if invalidLink { issue = nil }
             }
+            .onChange(of: draft.title) { _ in refreshMissingDetails() }
+            .onChange(of: draft.company) { _ in refreshMissingDetails() }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }

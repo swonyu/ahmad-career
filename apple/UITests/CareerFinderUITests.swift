@@ -1519,6 +1519,46 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testMissingRoleAndEmployerStaysWithTheEmptyField() {
+        let link = "https://careers.example.com/jobs/details"
+        let cases: [(languages: String, message: String, editor: String)] = [
+            ("(en)", "Add the role and employer so you can recognize this opportunity offline.", "Add opportunity"),
+            ("(ar)", "أضف المسمى الوظيفي وجهة العمل لتتعرف على الفرصة دون اتصال.", "إضافة فرصة")
+        ]
+        for item in cases {
+            let app = launch(languages: item.languages, largeText: true)
+            app.buttons["home.addOpportunity"].tap()
+            replace(app.textFields["opportunity.url"], with: link, in: app)
+            app.buttons["opportunity.save"].tap()
+            let correction = app.staticTexts["opportunity.error"]
+            let title = app.textFields["opportunity.title"]
+            let company = app.textFields["opportunity.company"]
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.isHittable && correction.label == item.message
+                    && correction.frame.minY >= title.frame.maxY
+                    && correction.frame.maxY <= company.frame.minY
+                    && title.hasFocus
+            }, .completed, "The missing role correction belongs under the empty title")
+            replace(title, with: "مصمم منتجات", in: app)
+            app.buttons["opportunity.save"].tap()
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.isHittable && correction.label == item.message
+                    && correction.frame.minY >= company.frame.maxY
+                    && company.hasFocus
+            }, .completed, "A filled title moves the same correction under the empty employer")
+            replace(company, with: "Synthetic employer", in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
+                           "Filling both details clears the correction")
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[item.editor].exists }, .completed,
+                           "A corrected role and employer can be added")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testOpportunityDiscardRequiresExplicitChoice() {
         let app = launch()
         app.buttons["home.addOpportunity"].tap()

@@ -135,6 +135,7 @@ enum MobileApplicationPolicy {
         return String(decoding: bytes, as: UTF8.self)
     }
     static let invalidJobLinkMessage = "Use a complete public HTTPS job link."
+    static let missingOpportunityDetailsMessage = "Add the role and employer so you can recognize this opportunity offline."
 
     /// New opportunity entry keeps its input and encoded URL bound. Historical reads use jobURL.
     static func newJobURL(_ text: String) -> URL? {

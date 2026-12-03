@@ -1190,7 +1190,7 @@ final class NativeApplicationsStore: ObservableObject {
             let lever = ["jobs.lever.co", "jobs.eu.lever.co"].contains(valid.host?.lowercased() ?? "")
             if client == nil || !lever {
                 guard fields["title"]?.string != nil, fields["company"]?.string != nil else {
-                    throw MobileApplicationError(message: "Add the role and employer so you can recognize this opportunity offline.")
+                    throw MobileApplicationError(message: MobileApplicationPolicy.missingOpportunityDetailsMessage)
                 }
             }
             // Service jobs in the merged list are not part of this phone's backup. Count the draft.
