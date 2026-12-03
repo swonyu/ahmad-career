@@ -1173,7 +1173,7 @@ private struct NativeCurrentSearchApply: View {
         }
         activeBatch = batch
         readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
-        if readyInBatch == 0 {
+        if readyInBatch == 0 && !ApplicationReviewPolicy.waitsForRetry(items) {
             for item in items {
                 if let url = item["job"]?.object["url"]?.string {
                     blockedReasons[MobileApplicationPolicy.jobIdentity(url)] =

@@ -1318,6 +1318,13 @@ enum ApplicationReviewPolicy {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
     }
+    /// Nothing can be sent yet, and every item has a cooldown time still in the future.
+    static func waitsForRetry(_ items: [[String: ApplicationValue]], at now: Date = Date()) -> Bool {
+        guard !items.isEmpty, items.allSatisfy({ !eligible($0, at: now) }) else { return false }
+        return items.allSatisfy { item in
+            item["state"]?.string == "rate_limited" && date(item["retryAt"]?.string) != nil
+        }
+    }
     static func current(_ plan: [String: ApplicationValue], revision: Int?, at now: Date = Date()) -> Bool {
         !plan["stopped", default: .bool(false)].bool && revision != nil && plan["profileRevision"]?.integer == revision
             && (date(plan["expiresAt"]?.string).map { $0 > now } ?? false)
