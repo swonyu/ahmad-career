@@ -137,10 +137,13 @@ struct NativeDiscoveryScreen: View {
                 }
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
-                    TextField(l10n("Job title or keyword"), text: searchKeywords,
+                    TextField(l10n("Job title or keyword"), text: $discovery.query.keywords,
                               axis: dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal)
                         .lineLimit(1...4)
                         .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
+                        .onChange(of: discovery.query.keywords) { [previous = discovery.query.keywords] value in
+                            handleWrappedKeywordEdit(value, previous: previous)
+                        }
                         .accessibilityIdentifier("discovery.keywords")
                 }
                 if !profileRoleShortcuts.isEmpty && profileRoleShortcuts != [discovery.query.keywords] {
@@ -649,21 +652,16 @@ struct NativeDiscoveryScreen: View {
     private var boardLabel: String {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
-    private var searchKeywords: Binding<String> {
-        Binding(get: { discovery.query.keywords }, set: { value in
-            guard dynamicTypeSize.isAccessibilitySize, focusedField == .keywords, value.contains(where: \.isNewline) else {
-                discovery.query.keywords = value
-                return
-            }
-            // SwiftUI inserts Return into a vertical TextField instead of calling onSubmit.
-            let current = discovery.query.keywords
-            if value.count == current.count + 1, value.filter({ !$0.isNewline }) == current {
-                beginSearch()
-            } else {
-                discovery.query.keywords = value.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-                    .joined(separator: " ")
-            }
-        })
+    private func handleWrappedKeywordEdit(_ value: String, previous: String) {
+        guard dynamicTypeSize.isAccessibilitySize, focusedField == .keywords, value.contains(where: \.isNewline) else { return }
+        // SwiftUI inserts Return into a vertical TextField instead of calling onSubmit.
+        if value.count == previous.count + 1, value.filter({ !$0.isNewline }) == previous {
+            discovery.query.keywords = previous
+            beginSearch()
+        } else {
+            discovery.query.keywords = value.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                .joined(separator: " ")
+        }
     }
 
     private func beginSearch() {
