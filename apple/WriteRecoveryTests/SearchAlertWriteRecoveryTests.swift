@@ -448,6 +448,34 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.visibleJobs.count, 2)
     }
 
+    func testOpeningTheAlertShowsBothRememberedRolesAndDropsOnlyMissingOnes() async throws {
+        let fixture = try await startedWatch()
+        let roles = fixture.discovery.jobs.map(\.id)
+        XCTAssertEqual(roles.count, 2)
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = roles.sorted()
+        XCTAssertTrue(watch.valid)
+        let reloaded = fixture.root.appendingPathComponent("both/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: reloaded.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: reloaded)
+        fixture.alerts.configure(file: reloaded, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        fixture.discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, roles.sorted())
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
+        fixture.discovery.focusAlertMatches([roles[0], "not-on-this-board"], query: fixture.discovery.query)
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [roles[0]])
+        fixture.discovery.focusAlertMatches(["not-on-this-board", "also-missing"], query: fixture.discovery.query)
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
+        var other = fixture.discovery.query
+        other.keywords = "Other"
+        fixture.discovery.focusAlertMatches(roles, query: other)
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), roles)
+    }
+
     func testColdSearchTapWaitsForTheRestoredWatchThenShowsTheRememberedRole() async throws {
         let fixture = try await startedWatch()
         let role = try XCTUnwrap(fixture.discovery.jobs.first)
