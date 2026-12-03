@@ -75,6 +75,7 @@
 "Achievements you can substantiate" = "Achievements you can substantiate";
 "Action needed" = "Action needed";
 "Activity" = "Activity";
+"Ad" = "Ad";
 "Add" = "Add";
 "Add Saudi employers" = "Add Saudi employers";
 "Add a follow-up date in an application record to see it here." = "Add a follow-up date in an application record to see it here.";
@@ -1199,6 +1200,7 @@
 "Replace résumé with the backup PDF" = "Replace résumé with the backup PDF";
 "Replace this phone draft?" = "Replace this phone draft?";
 "Replace this workspace's last search" = "Replace this workspace's last search";
+"Report ad" = "Report ad";
 "Research checked" = "Research checked";
 "Research checked: {0} · Employer checked: {1}" = "Research checked: {0} · Employer checked: {1}";
 "Resolve profile changes" = "Resolve profile changes";
