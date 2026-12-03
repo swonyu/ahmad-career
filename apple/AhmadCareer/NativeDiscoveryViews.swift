@@ -603,7 +603,10 @@ private struct NativeDiscoveryJobDetail: View {
                 }
                 if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
             } footer: {
@@ -637,6 +640,7 @@ struct NativeJobShare: View {
             DisclosureGroup(l10n("Share job with a friend")) {
                 sharePreview(text)
                 ShareLink(item: text) { Label(l10n("Share job link"), systemImage: "square.and.arrow.up") }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("jobShare.send")
             }
             .accessibilityIdentifier("jobShare.disclosure")
@@ -657,6 +661,7 @@ struct NativeJobShare: View {
             }
             Text(display.address)
                 .font(.subheadline).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityIdentifier("jobShare.url")
@@ -666,6 +671,7 @@ struct NativeJobShare: View {
     @ViewBuilder private func shareLine(_ line: ShareDisplay.Line, identifier: String) -> some View {
         let text = Text(line.text)
             .font(.subheadline).textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(identifier)
         if line.leftToRight {
