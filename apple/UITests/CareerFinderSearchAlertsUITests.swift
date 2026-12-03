@@ -424,18 +424,37 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
     }
 
     func testChangingWorkspaceClearsOldWatch() {
-        let fixture = UUID().uuidString
-        let start: TimeInterval = 1_800_100_000
-        print("SEARCH_ALERT_SCOPE_FIXTURE=\(fixture)")
-        var app = launch(fixture: fixture, sequence: "ab", time: start)
-        tap("discovery.search", in: app)
-        tap("discovery.alerts.enable", in: app)
-        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
-        app.terminate()
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_100_000
+            print("SEARCH_ALERT_SCOPE_FIXTURE=\(fixture)")
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar" ? "لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً" : "Earlier matches will not trigger", in: app)
+            app.terminate()
 
-        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, connected: true)
-        waitFor("discovery.alerts.status", containing: "cleared after changing workspaces", in: app)
-        XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
+            app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, connected: true, language: language, largeText: true)
+            let status = app.descendants(matching: .any).matching(identifier: "discovery.alerts.status").firstMatch
+            let cleared = language == "ar" ? "مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل." : "cleared after changing workspaces"
+            let deadline = Date().addingTimeInterval(18)
+            while Date() < deadline {
+                if status.exists && status.label.contains(cleared) { break }
+                if !status.exists { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(status, in: app)
+            XCTAssertTrue(status.isHittable, status.label)
+            XCTAssertTrue(status.label.contains(cleared), status.label)
+            XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists, "The previous workspace watch is gone")
+            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch.exists,
+                           "The cleared watch no longer describes an employer")
+            let needsSearch = app.descendants(matching: .any).matching(identifier: "discovery.alerts.needsSearch").firstMatch
+            reveal(needsSearch, in: app)
+            XCTAssertTrue(needsSearch.isHittable, needsSearch.label)
+            XCTAssertTrue(needsSearch.label.contains(language == "ar" ? "أكمل بحثاً ناجحاً قبل تفعيل تنبيهات الوظائف." : "Complete a successful search before turning on job alerts."), needsSearch.label)
+            app.terminate()
+        }
     }
 
     func testDeniedPermissionDoesNotStartWatch() {

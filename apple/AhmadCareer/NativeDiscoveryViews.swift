@@ -450,6 +450,7 @@ struct NativeDiscoveryScreen: View {
                     } else if !searchAlerts.storageProblem {
                         Text(l10n("Complete a successful search before turning on job alerts."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.alerts.needsSearch")
                     }
                     if searchAlerts.busy {
                         ProgressView {
