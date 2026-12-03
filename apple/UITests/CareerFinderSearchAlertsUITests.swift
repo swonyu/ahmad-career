@@ -145,7 +145,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Senior Service Designer"].exists)
             let save = app.buttons["discovery.saveOpportunity"]
             reveal(save, in: app)
-            save.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(save.isEnabled && save.isHittable, "Save must be ready in native details")
+            save.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
             XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discovery.saved").firstMatch.waitForExistence(timeout: 8),
                 "A still-live advertised role can be saved locally from native details")
             app.terminate()
