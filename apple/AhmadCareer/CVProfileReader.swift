@@ -346,10 +346,21 @@ struct CVProfileSuggestions {
             }
             return Set(candidates).count == 1 ? candidates.first : nil
         }()
-        let roleLine = header.indices.first { index in
+        let namedRoleLine = header.indices.first { index in
             index > 0 && index <= 4 && Self.isProfessionalTitle(header[index])
                 && Self.isPossibleName(header[index - 1])
         }
+        let pairedSpecialtyLine: Int? = {
+            guard header.count >= 3, Self.isPossibleName(header[0]),
+                  header[0].unicodeScalars.contains(where: CharacterSet.uppercaseLetters.contains),
+                  !header[0].unicodeScalars.contains(where: CharacterSet.lowercaseLetters.contains),
+                  Self.isPairedProfessionalSpecialty(header[1]),
+                  Self.headerLocation([header[2]]) != nil,
+                  let email = found[.email], header[2].localizedCaseInsensitiveContains(email),
+                  Self.unlabeledPhone(in: Self.contactSegments([header[2]]), saudi: false) != nil else { return nil }
+            return 1
+        }()
+        let roleLine = namedRoleLine ?? pairedSpecialtyLine
         let nameFromLayout = roleLine.map { header[$0 - 1] }
         let inferredHeaderName = headerName ?? nameFromLayout
         let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
@@ -621,6 +632,24 @@ struct CVProfileSuggestions {
               !line.contains("@"), !line.contains(":"), !line.contains("·"), !line.hasSuffix(".") else { return false }
         let pattern = #"(?i)(?:^|[\s|/])(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?)(?:$|[\s|/,&،-])"#
         return line.range(of: pattern, options: .regularExpression) != nil
+    }
+    private static func isPairedProfessionalSpecialty(_ line: String) -> Bool {
+        let parts = line.split(separator: "|", omittingEmptySubsequences: false)
+        guard parts.count == 2, (12...120).contains(line.count),
+              line.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters)
+                  .union(.whitespaces).union(CharacterSet(charactersIn: "|&/,-'’")).contains($0) }) else { return false }
+        let headingWords: Set<String> = ["reference", "references", "referee", "referees", "contact", "contacts",
+                                         "portfolio", "opportunity", "opportunities", "available", "seeking", "hire",
+                                         "hiring", "connect", "testimonial", "testimonials", "resume", "curriculum",
+                                         "vitae", "summary", "biography", "email", "phone", "website", "jobs"]
+        let specialtyNoun = #"(?i)(?:^|[\s&/,-])(?:operations|research|cataloguing|cataloging|management|engineering|development|design|analysis|analytics|strategy|policy|planning|governance|finance|accounting|nursing|pharmacy|logistics|procurement|contracts?|performance|sourcing|assurance|education|teaching|quality|compliance|manufacturing|administration|curation|communications|marketing)(?:$|[\s&/,-])"#
+        return parts.allSatisfy { part in
+            let text = part.trimmingCharacters(in: .whitespaces)
+            let words = text.split { !$0.isLetter }.map(String.init)
+            return (2...6).contains(words.count)
+                && !words.contains(where: { headingWords.contains($0.lowercased()) })
+                && (isProfessionalTitle(text) || text.range(of: specialtyNoun, options: .regularExpression) != nil)
+        }
     }
     private static func isPossibleName(_ line: String) -> Bool {
         let words = line.split(whereSeparator: { $0.isWhitespace })
