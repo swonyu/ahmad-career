@@ -5,12 +5,18 @@ import Darwin
 private final class TestTokens: ApplicationTokenStore {
     var values: [String: String] = [:]
     var failLoad = false
+    var failRemoveAccount: String?
     func load(account: String) throws -> String? {
         if failLoad { throw MobileApplicationError(message: "Keychain temporarily locked") }
         return values[account]
     }
     func save(_ token: String, account: String) throws { values[account] = token }
-    func remove(account: String) throws { values.removeValue(forKey: account) }
+    func remove(account: String) throws {
+        if failRemoveAccount == account {
+            throw MobileApplicationError(message: "The saved connection token could not be removed from this phone.")
+        }
+        values.removeValue(forKey: account)
+    }
 }
 
 @MainActor
@@ -583,6 +589,29 @@ private final class LifecycleSuite {
                       "Relaunch after expiry stays disconnected and restores the profile and note")
             scenarios += 1
         }
+        // Expiry still names the reconnect action when the keychain keeps the session token.
+        do {
+            let service = TestService(); service.handle = { _ in throw MobileApplicationError(message: expiry, statusCode: 401) }
+            let locked = TestTokens(); locked.failRemoveAccount = "fixture-account"
+            let (store, folder, tokens) = try fixture(try prepared(), service: service, tokens: locked)
+            var profile = store.profile; profile.firstName = "Kept locally"
+            try check(store.keepProfileDraft(profile, context: store.editContext), "The open profile edit is checkpointed before a locked expiry")
+            await store.refresh()
+            let notice = expiry + " Disconnected for this session. The saved connection token could not be removed from this phone."
+            try check(!store.connected && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == notice && store.needsDisconnectCleanup
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == notice
+                      && store.profile.firstName == "Kept locally" && store.profileNeedsSync
+                      && service.calls.allSatisfy { $0.route == "workspace" } && service.invalidations == 1,
+                      "A 401 that cannot remove the token keeps it, the draft, and both notices")
+            let persisted = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!persisted.connectionEnabled && persisted.credentialAccount == "fixture-account",
+                      "The expired phone file stays disconnected and still names the token account")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName == "Kept locally" && tokens.values == ["fixture-account": "synthetic-token"],
+                      "Relaunch after a locked expiry does not restore the session or drop the token")
+            scenarios += 1
+        }
         // Explicit disconnect keeps the same local edits and names the disconnected state.
         do {
             let service = TestService(); service.handle = { call in
@@ -605,6 +634,73 @@ private final class LifecycleSuite {
             try check(!reopened.connected && reopened.profile.firstName == profile.firstName
                       && reopened.restoredRecordDraft(for: restored)?.note == note.note,
                       "Relaunch after an explicit disconnect does not restore the session and keeps the note")
+            scenarios += 1
+        }
+        // A locked keychain disconnects the session but keeps the named token and tells the person.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(try prepared(), service: service, tokens: tokens)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing locked-disconnect context") }
+            var profile = store.profile; profile.firstName = "Kept after locked disconnect"
+            var note = PhoneRecordDraft(); note.note = "ملاحظة تبقى عندما يتعذر حذف الرمز"
+            try check(store.keepProfileDraft(profile, context: store.editContext) && store.keepRecordDraft(note, context: context),
+                      "The private profile and Arabic note are stored before a locked disconnect")
+            await store.disconnect()
+            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!store.connected && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Disconnected for this session. The saved connection token could not be removed from this phone."
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == store.message
+                      && NativeApplicationsStore.connectionFailureIssue(connected: store.connected, message: store.message) == nil
+                      && saved.credentialAccount == "fixture-account" && !saved.connectionEnabled
+                      && saved.profile.firstName == profile.firstName
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A locked keychain leaves the named token, disables the connection, and keeps the draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && reopened.profile.firstName == profile.firstName,
+                      "Relaunch keeps the retry action for the named token without restoring the session")
+            tokens.failRemoveAccount = nil
+            await store.disconnect()
+            let removed = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!store.connected && !store.needsDisconnectCleanup && tokens.values.isEmpty && removed.credentialAccount == nil
+                      && store.message?.hasPrefix("Disconnected on this phone") == true
+                      && store.profile.firstName == profile.firstName,
+                      "Disconnecting again removes the token that the locked attempt kept")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeApplicationsViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            try check(source.contains("if !model.connected && !model.needsDisconnectCleanup { dismiss() }")
+                      && source.contains("connection.retryDisconnect"),
+                      "The connection sheet stays open and can retry when the token remains")
+            scenarios += 1
+        }
+        // If the token was removed but the file remained enabled, retry must save even unchanged in-memory state.
+        do {
+            var legacy = try prepared()
+            legacy.credentialAccount = nil
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Synthetic offline service") }
+            let (store, folder, tokens) = try fixture(legacy, service: service)
+            let file = folder.appendingPathComponent("phone-draft.json")
+            let backup = folder.appendingPathComponent("original.json")
+            try FileManager.default.moveItem(at: file, to: backup)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+            await store.disconnect()
+            for _ in 0..<100 where service.invalidations == 0 { await Task.yield() }
+            try check(service.invalidations > 0 && !store.connected && store.needsDisconnectCleanup
+                      && tokens.values.isEmpty && store.message?.contains("could not record") == true,
+                      "The failed local write remains actionable even after remote revocation also fails")
+            try FileManager.default.removeItem(at: file)
+            try FileManager.default.moveItem(at: backup, to: file)
+            await store.disconnect()
+            let disk = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+            try check(!disk.connectionEnabled && disk.credentialAccount == nil && !store.needsDisconnectCleanup
+                      && disk.profile == legacy.profile && disk.jobs == legacy.jobs,
+                      "Retry durably disables the old connection and preserves the workspace")
             scenarios += 1
         }
         // Switching workspaces parks the unfinished note with its original workspace.

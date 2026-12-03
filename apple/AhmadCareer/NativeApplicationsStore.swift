@@ -85,6 +85,11 @@ final class NativeApplicationsStore: ObservableObject {
     @Published var profileEditing = false
     private var client: (any MobileApplicationServing)?
     private var storageReadable = true
+    // A failed disconnect write disables this session in memory. The identical state still needs saving.
+    private var disconnectWritePending = false
+    var needsDisconnectCleanup: Bool {
+        !connected && !state.connectionEnabled && (disconnectWritePending || state.credentialAccount != nil)
+    }
     private var sessionGeneration = UUID()
     /// Local note editors stay valid across expiry and disconnect. A scope change parks the old id;
     /// clearing the active workspace drops it so a closed editor cannot rewrite removed notes.
@@ -848,7 +853,7 @@ final class NativeApplicationsStore: ObservableObject {
             throw MobileApplicationError(message: "The saved application records could not be updated. Your existing phone data is preserved.")
         }
         // Encoder key order is not stable. An unchanged workspace must not rewrite the phone file.
-        if next == state { reloadHistoricalEvidence(); return }
+        if next == state && !disconnectWritePending { reloadHistoricalEvidence(); return }
         let data = try JSONEncoder().encode(next)
         guard data.count <= 64 * 1_024 * 1_024 else {
             throw MobileApplicationError(message: "This phone reached its private workspace storage limit. Existing drafts were kept; export and clear an unused workspace before adding another.")
@@ -867,6 +872,7 @@ final class NativeApplicationsStore: ObservableObject {
         let reload = next.historicalRecovery != state.historicalRecovery || next.recordScope != state.recordScope
             || next.historicalWorkspaceProjectionSHA256 != state.historicalWorkspaceProjectionSHA256
         let scopeChanged = next.recordScope != state.recordScope
+        disconnectWritePending = false
         state = next
         if scopeChanged { consumedOpportunityDraft = nil }
         if reload { reloadHistoricalEvidence() }
@@ -919,7 +925,13 @@ final class NativeApplicationsStore: ObservableObject {
             retired?.invalidate()
             // An expired session cannot establish the result of a prior approval.
             approvalResultUnconfirmed = uncertainApproval
-            message = error.localizedDescription
+            // The expiry sentence is the next action. A token that stayed in the keychain,
+            // or a phone file that could not record the disconnect, stays on that sentence.
+            if needsDisconnectCleanup, let retained = message {
+                message = error.localizedDescription + " " + retained
+            } else {
+                message = error.localizedDescription
+            }
         } else if !(error is CancellationError) {
             if (error as? MobileApplicationError)?.code == "account_deleting" {
                 activePlanIDs = []; recoverablePlans = []; plan = nil; requiresClientContinuation = false; liveSubmissionEnabled = nil; linkedInProfileSupported = nil
@@ -934,9 +946,13 @@ final class NativeApplicationsStore: ObservableObject {
         var next = state; next.connectionEnabled = false; next.savedApplicationHistory = nil; next.historicalWorkspaceProjectionSHA256 = nil
         var issues: [String] = []
         do { try credentials.remove(account: state.tokenAccount); next.credentialAccount = nil }
-        catch { issues.append(error.localizedDescription) }
+        catch {
+            next.credentialAccount = state.tokenAccount
+            issues.append(error.localizedDescription)
+        }
         do { try persist(next) }
         catch {
+            disconnectWritePending = true
             state = next
             issues.append("The phone draft file could not record this change. Its existing contents are preserved.")
         }
@@ -1026,7 +1042,7 @@ final class NativeApplicationsStore: ObservableObject {
             defer { retired.invalidate() }
             do { _ = try await retired.response("session/revoke", method: "POST", body: [:]) }
             catch {
-                if reportWhenDisconnected && generation == sessionGeneration && !connected {
+                if reportWhenDisconnected && generation == sessionGeneration && !connected && !needsDisconnectCleanup {
                     message = "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service."
                 }
             }
@@ -1708,7 +1724,8 @@ final class NativeApplicationsStore: ObservableObject {
     /// remains local and is stored under the editor's original scope.
     static func endedConnectionNotice(connected: Bool, message: String?) -> String? {
         guard !connected, let message, !message.isEmpty else { return nil }
-        if message == "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+        let expired = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+        if message == expired || message.hasPrefix(expired + " ")
             || message.hasPrefix("Disconnected on this phone")
             || message.hasPrefix("Disconnected for this session")
             || message.hasPrefix("Opened the saved phone workspace.") {
