@@ -2165,7 +2165,7 @@ private struct NativeApplicationReceipt: View {
                let attemptID = attempt["attemptId"]?.string ?? attempt["id"]?.string, !attemptID.isEmpty, attemptID.utf16.count <= 200 {
                 Button(l10n("Stop")) { onStop(planID, attemptID) }.frame(minHeight: 44)
             }
-            if !renderedReason.isEmpty {
+            if MobileApplicationPolicy.showsRenderedReason(attempt, renderedReason: renderedReason) {
                 Text(renderedReason).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

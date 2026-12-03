@@ -186,6 +186,37 @@ struct MobileApplicationCheck {
               && !MobileApplicationPolicy.stoppedBeforeSend(providerReceipt)
               && MobileApplicationPolicy.stoppedBeforeSend(historicalID),
               "A rendered stop reason is not repeated, a cooldown stays distinct, and a receipt or confirmation time is not called never sent")
+        for field in ["dispatchedAt", "confirmedAt", "applicationId"] {
+            var malformedStop = stoppedBeforeSend
+            malformedStop[field] = .object(["unexpected": .string("value")])
+            check(MobileApplicationPolicy.displayState(malformedStop) == "uncertain"
+                  && !MobileApplicationPolicy.stoppedBeforeSend(malformedStop)
+                  && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(malformedStop, renderedReason: "")
+                  && !MobileApplicationPolicy.showsRenderedReason(malformedStop, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+                  && !MobileApplicationPolicy.showsRenderedReason(malformedStop, renderedReason: "\u{2068}" + MobileApplicationPolicy.stoppedBeforeSendMessageArabic + "\u{2069}")
+                  && !MobileApplicationPolicy.receiptIsSettled(malformedStop),
+                  "Malformed \(field) cannot assert no dispatch or settle a stopped attempt")
+        }
+        check(MobileApplicationPolicy.showsRenderedReason(stoppedBeforeSend, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+              && MobileApplicationPolicy.showsRenderedReason(stoppedBeforeSend, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessageArabic)
+              && MobileApplicationPolicy.showsRenderedReason(stoppedBeforeSend, renderedReason: cooldown),
+              "Valid stops retain their original reason or distinct provider explanation")
+        var malformedHistoricalID = historicalID
+        malformedHistoricalID["applicationId"] = .object(["unexpected": .string("value")])
+        check(MobileApplicationPolicy.displayState(malformedHistoricalID) == "uncertain"
+              && !MobileApplicationPolicy.stoppedBeforeSend(malformedHistoricalID),
+              "A historical ID marker cannot turn malformed receipt evidence into a no-dispatch claim")
+        var malformedDate = stoppedBeforeSend
+        malformedDate["dispatchedAt"] = .string("not-a-date")
+        check(MobileApplicationPolicy.displayState(malformedDate) == "uncertain"
+              && !MobileApplicationPolicy.stoppedBeforeSend(malformedDate),
+              "Invalid receipt timestamp text remains uncertain")
+        var malformedConfirmed = good
+        malformedConfirmed["confirmedAt"] = .object(["unexpected": .string("value")])
+        check(!MobileApplicationPolicy.isVerified(malformedConfirmed)
+              && MobileApplicationPolicy.displayState(malformedConfirmed) == "uncertain"
+              && !MobileApplicationPolicy.receiptIsSettled(malformedConfirmed),
+              "A confirmed state with malformed timestamp evidence is not a verified provider receipt")
         check(MobileApplicationPolicy.receiptIsSettled(good) && MobileApplicationPolicy.receiptIsSettled(testReceipt),
               "Verified live and test receipts settle a batch")
         check(MobileApplicationPolicy.receiptIsSettled(["state": .string("rejected")])

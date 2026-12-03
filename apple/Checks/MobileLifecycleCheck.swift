@@ -2247,6 +2247,64 @@ private final class LifecycleSuite {
                       "Recognizing a prior attempt does not prepare or send an application")
             scenarios += 1
         }
+        // Parse malformed historical evidence through the same typed workspace boundary as a service read.
+        do {
+            let fields = ["dispatchedAt", "confirmedAt", "applicationId"]
+            let jobs = (0..<fields.count + 2).map { index -> [String: ApplicationValue] in
+                ["id": .string("job-\(index)"), "url": .string("https://jobs.example/receipt-\(index)"),
+                 "title": .string("Synthetic role"), "company": .string("Fixture")]
+            }
+            var attempts = fields.enumerated().map { index, field -> [String: ApplicationValue] in
+                ["id": .string("attempt-\(index)"), "jobId": .string("job-\(index)"),
+                 "url": jobs[index]["url"]!, "planId": .string("plan-\(index)"),
+                 "state": .string("cancelled"), "dispatchCount": .number(0),
+                 "error": .object(["message": .string(MobileApplicationPolicy.stoppedBeforeSendMessage)]),
+                 field: .object(["unexpected": .string("value")])]
+            }
+            attempts.append(["id": .string("attempt-3"), "jobId": .string("job-3"), "url": jobs[3]["url"]!,
+                             "planId": .string("plan-3"), "state": .string("cancelled"),
+                             "dispatchCount": .number(0), "dispatchedAt": .null,
+                             "error": .object(["message": .string(MobileApplicationPolicy.stoppedBeforeSendMessage)])])
+            attempts.append(["id": .string("attempt-4"), "jobId": .string("job-4"), "url": jobs[4]["url"]!,
+                             "planId": .string("plan-4"), "state": .string("cancelled"),
+                             "dispatchCount": .number(0), "applicationId": .string("projected-legacy-id"),
+                             "_careerHistoricalApplicationId": .bool(true)])
+            let wire = try JSONEncoder().encode(workspace(3, jobs: jobs, attempts: attempts))
+            let parsed = try JSONDecoder().decode([String: ApplicationValue].self, from: wire)
+            let parsedRows = parsed["attempts"]?.array.map(\.object) ?? []
+            try check(parsedRows.count == attempts.count && fields.enumerated().allSatisfy { index, field in
+                parsedRows[index][field] == .object(["unexpected": .string("value")])
+            }, "The actual JSON decoder preserves malformed receipt fields as objects")
+            let service = TestService(); service.handle = { _ in parsed }
+            let (store, _, _) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded && store.displayAttempts.count == attempts.count,
+                      "The synthetic service workspace reaches the normal phone receipt projection")
+            try check(store.displayUncertainApplicationCount == fields.count
+                      && store.displayConfirmedApplicationCount == 0,
+                      "Malformed receipt evidence appears as uncertain and never inflates confirmed activity")
+            for index in jobs.indices {
+                let url = jobs[index]["url"]!.string!
+                let row = store.displayAttempts.first { $0["id"]?.string == "attempt-\(index)" }!
+                let settled = ApplicationPostingIdentity.everyAcceptedPostingSettled(
+                    accepted: [MobileApplicationPolicy.jobIdentity(url)], receipts: store.attempts,
+                    jobs: store.jobs, planIDs: ["plan-\(index)"])
+                try check(store.hasPriorApplicationOrMarked(url: url)
+                          && (index < fields.count
+                              ? MobileApplicationPolicy.displayState(row) == "uncertain"
+                                && !MobileApplicationPolicy.stoppedBeforeSend(row)
+                                && !MobileApplicationPolicy.showsRenderedReason(row, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+                                && !settled
+                              : MobileApplicationPolicy.displayState(row) == "cancelled"
+                                && MobileApplicationPolicy.stoppedBeforeSend(row)
+                                && (index != fields.count || MobileApplicationPolicy.showsRenderedReason(row, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage))
+                                && settled),
+                          "Malformed evidence holds the posting; valid zero-dispatch and historical stops retain their rule")
+            }
+            try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" },
+                      "Reading malformed receipt evidence never prepares, stops, advances or sends")
+            scenarios += 1
+        }
         // Bad dates/notes and unreadable future record formats never overwrite existing phone data.
         do {
             var state = PhoneApplicationState(); state.jobs = [localJob]

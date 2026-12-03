@@ -269,11 +269,13 @@ enum MobileApplicationPolicy {
             && value["provider"]?.string == "lever"
             && ["live", "test"].contains(value["evidenceMode"]?.string ?? "")
             && !(value["applicationId"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            && !hasMalformedReceiptEvidence(value)
     }
-    /// Presentation only: a receipt without verifiable provider evidence needs checking.
+    /// Presentation only: unsupported receipt evidence cannot establish a confirmation or a safe stop.
     static func displayState(_ value: [String: ApplicationValue]) -> String {
         let state = value["state"]?.string ?? ""
-        return state == "confirmed" && !isVerified(value) ? "uncertain" : state
+        if state == "confirmed" { return isVerified(value) ? state : "uncertain" }
+        return hasMalformedReceiptEvidence(value) ? "uncertain" : state
     }
     /// The next application batch waits until this row is a verified receipt, a rejection, or a stop.
     /// A confirmed row that still displays as needing verification is not settled.
@@ -346,6 +348,10 @@ enum MobileApplicationPolicy {
         guard stoppedBeforeSend(value) else { return false }
         return !saysStoppedBeforeSend(renderedReason)
     }
+    /// A stored reason can itself contain the no-dispatch sentence; do not repeat that claim for uncertain evidence.
+    static func showsRenderedReason(_ value: [String: ApplicationValue], renderedReason: String) -> Bool {
+        !renderedReason.isEmpty && !(displayState(value) == "uncertain" && saysStoppedBeforeSend(renderedReason))
+    }
     static func saysStoppedBeforeSend(_ rendered: String) -> Bool {
         let text = comparableReceiptText(rendered)
         guard !text.isEmpty else { return false }
@@ -356,6 +362,15 @@ enum MobileApplicationPolicy {
         if filledReceiptText(value["dispatchedAt"]) || filledReceiptText(value["confirmedAt"]) { return true }
         if value["_careerHistoricalApplicationId"]?.bool == true { return false }
         return filledReceiptText(value["applicationId"])
+    }
+    private static func hasMalformedReceiptEvidence(_ value: [String: ApplicationValue]) -> Bool {
+        for key in ["dispatchedAt", "confirmedAt"] {
+            guard let field = value[key], field != .null else { continue }
+            guard let text = field.string else { return true }
+            if !text.isEmpty && date(text) == nil { return true }
+        }
+        if let field = value["applicationId"], field != .null, field.string == nil { return true }
+        return false
     }
     private static func filledReceiptText(_ value: ApplicationValue?) -> Bool {
         !(value?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
