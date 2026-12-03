@@ -2329,15 +2329,20 @@ struct NativePhoneDataScreen: View {
                             Text(draft.draft.note.isEmpty ? l10n("No private note") : draft.draft.note)
                                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             if model.recoverableRecordDraft(for: draft.job.applicationJob(id: draft.identity)) == draft {
-                                Button(l10n("Use this unfinished edit")) {
+                                Button {
                                     if model.useRecoveredRecordDraft(draft) { issue = nil } else { issue = model.message }
-                                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                    .accessibilityIdentifier("phoneData.useKeptDraft")
+                                } label: {
+                                    Text(l10n("Use this unfinished edit"))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
+                                .accessibilityIdentifier("phoneData.useKeptDraft")
                             }
                         }
                     }
                     if !model.recoveredRecordDrafts.isEmpty {
                         Text(l10n("Other recovered edit versions")).font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                         ForEach(Array(model.recoveredRecordDrafts.enumerated()), id: \.offset) { _, draft in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(draft.job.title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -2347,9 +2352,13 @@ struct NativePhoneDataScreen: View {
                                 }
                                 Text(draft.draft.note.isEmpty ? l10n("No private note") : draft.draft.note)
                                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                Button(l10n("Use this unfinished edit")) {
+                                Button {
                                     if model.useRecoveredRecordDraft(draft) { issue = nil } else { issue = model.message }
-                                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                } label: {
+                                    Text(l10n("Use this unfinished edit"))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
                             }
                         }
                     }

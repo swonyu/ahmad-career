@@ -2114,8 +2114,17 @@ private final class LifecycleSuite {
                 && !saved.contains("significantTimeChangeNotification"),
                 "Saved uses the refreshed day and does not add a second midnight subscription")
             try check(saved.contains("record.useKeptDraft")
-                && saved.contains("model.recoverableRecordDraft(for: job)"),
-                "The record editor can restore a follow-up kept from a refused save")
+                && saved.contains("model.recoverableRecordDraft(for: job)")
+                && saved.contains("Text(l10n(\"Use this unfinished edit\"))")
+                && !saved.contains("Button(l10n(\"Use this unfinished edit\"))"),
+                "The record editor can restore a follow-up kept from a refused save, and its action wraps")
+            let phoneData = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeApplicationsViews.swift")
+            let phone = try String(contentsOf: phoneData, encoding: .utf8)
+            try check(phone.components(separatedBy: "Text(l10n(\"Use this unfinished edit\"))").count == 3
+                && !phone.contains("Button(l10n(\"Use this unfinished edit\"))")
+                && phone.contains("Text(l10n(\"Other recovered edit versions\")).font(.subheadline.weight(.semibold))\n                            .fixedSize(horizontal: false, vertical: true)"),
+                "Phone data wraps the kept follow-up action in English and Arabic")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.
