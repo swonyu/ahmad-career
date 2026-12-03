@@ -929,6 +929,31 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
     }
     @MainActor
+    private func submitKey(named name: String, in app: XCUIApplication) -> XCUIElement? {
+        let wanted = name.lowercased()
+        let keys = app.keyboards.keys.allElementsBoundByIndex + app.keyboards.buttons.allElementsBoundByIndex
+        return keys.first { $0.identifier.lowercased() == wanted || $0.label.lowercased() == wanted }
+    }
+
+    /// Hardware Return follows the field's Next or Done action. `keyName` is the English caption.
+    @MainActor
+    private func typeReturn(on field: XCUIElement, text: String, keyName: String?, next: XCUIElement?, in app: XCUIApplication) {
+        reveal(field, in: app)
+        if !field.hasFocus { field.tap() }
+        let ready = waitForObservation(timeout: 5) {
+            field.hasFocus && (keyName == nil || self.submitKey(named: keyName!, in: app) != nil)
+        }
+        XCTAssertEqual(ready, .completed, "\(field.identifier) must be focused before Return")
+        field.typeText(text)
+        field.typeKey(XCUIKeyboardKey.return, modifierFlags: [])
+        if let next {
+            XCTAssertEqual(waitForObservation(timeout: 5) { next.hasFocus }, .completed,
+                           "Return must move from \(field.identifier) to \(next.identifier)")
+        }
+        XCTAssertEqual(field.value as? String, text, "Return must leave the typed value unchanged")
+    }
+
+    @MainActor
     private func chooseMenu(_ label: String, in app: XCUIApplication) {
         let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -1540,6 +1565,190 @@ final class CareerFinderUITests: XCTestCase {
             capture("manual-link-error-" + (language == "(ar)" ? "ar" : "en"), app: app)
             replace(link, with: "https://careers.example.com/jobs/qa", in: app)
             XCTAssertFalse(correction.exists, "Editing the URL clears the earlier error")
+            app.terminate()
+        }
+    }
+
+    /// One manual job-entry pass: Next and Done, correction clearing, leaving and returning, then dismissal.
+    @MainActor
+    func testManualOpportunityJourneyInEnglishAndArabic() {
+        let link = "https://careers.example.com/jobs/journey"
+        let nextLink = "https://careers.example.com/jobs/journey-next"
+        let draftLink = "https://careers.example.com/jobs/journey-draft"
+        let title = "مصمم منتجات"
+        let company = "Synthetic employer"
+        let location = "الرياض"
+        let laterTitle = "مسودة لاحقة"
+        let cases: [(languages: String, apply: String, saved: String, editor: String, cancel: String, saveDraft: String, discard: String, addLink: String, continued: String, invalid: String, missing: String, duplicate: String, englishKeys: Bool)] = [
+            ("(en)", "Apply", "Saved", "Add opportunity", "Cancel", "Save draft on this phone", "Discard draft", "Add a job link", "Continue your saved job draft",
+             "Use a complete public HTTPS job link.",
+             "Add the role and employer so you can recognize this opportunity offline.",
+             "This opportunity is already in your workspace.", true),
+            ("(ar)", "التقديم", "المحفوظات", "إضافة فرصة", "إلغاء", "حفظ المسودة على هذا الهاتف", "تجاهل المسودة", "إضافة رابط وظيفة", "متابعة مسودة الوظيفة المحفوظة",
+             "استخدم رابط HTTPS عامًا وكاملًا للوظيفة.",
+             "أضف المسمى الوظيفي وجهة العمل لتتعرف على الفرصة دون اتصال.",
+             "هذه الفرصة موجودة بالفعل في مساحة عملك.", false)
+        ]
+        for item in cases {
+            let id = UUID().uuidString
+            var app = launch(id: id, languages: item.languages, largeText: true)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            let url = app.textFields["opportunity.url"]
+            let role = app.textFields["opportunity.title"]
+            let employer = app.textFields["opportunity.company"]
+            let place = app.textFields["opportunity.location"]
+            let nextName: String? = item.englishKeys ? "next" : nil
+            let doneName: String? = item.englishKeys ? "done" : nil
+            typeReturn(on: url, text: link, keyName: nextName, next: role, in: app)
+            typeReturn(on: role, text: title, keyName: nextName, next: employer, in: app)
+            typeReturn(on: employer, text: company, keyName: nextName, next: place, in: app)
+            typeReturn(on: place, text: location, keyName: doneName, next: nil, in: app)
+            let dismissed = waitForObservation(timeout: 5) {
+                !place.hasFocus && !app.keyboards.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) }
+            }
+            XCTAssertEqual(dismissed, .completed, "Done must dismiss the keyboard")
+            XCTAssertTrue(app.navigationBars[item.editor].exists, "Done must leave the form open")
+            XCTAssertTrue(app.buttons["opportunity.save"].exists, "Done must not add the opportunity")
+            XCTAssertFalse(app.buttons[item.saveDraft].exists, "Done must not save the draft")
+            XCTAssertFalse(app.buttons[item.discard].exists, "Done must not discard the draft")
+
+            replace(url, with: "invalid.example", in: app)
+            app.buttons["opportunity.save"].tap()
+            let correction = app.staticTexts["opportunity.error"]
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.isHittable && correction.label == item.invalid
+                    && correction.frame.maxY <= role.frame.minY && url.hasFocus
+            }, .completed, "An invalid link correction belongs with the link")
+            replace(url, with: link, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
+                           "Editing the link clears the invalid-link correction")
+
+            replace(role, with: "", in: app)
+            replace(employer, with: "", in: app)
+            app.buttons["opportunity.save"].tap()
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.label == item.missing && correction.isHittable
+                    && correction.frame.minY >= role.frame.maxY && correction.frame.maxY <= employer.frame.minY
+                    && role.hasFocus
+            }, .completed, "A missing role correction belongs under the title")
+            replace(role, with: title, in: app)
+            app.buttons["opportunity.save"].tap()
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.label == item.missing && correction.isHittable
+                    && correction.frame.minY >= employer.frame.maxY && employer.hasFocus
+            }, .completed, "A filled title moves the correction under the employer")
+            replace(employer, with: company, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
+                           "Filling the role and employer clears that correction")
+            reveal(place, in: app)
+            XCTAssertEqual(place.value as? String, location)
+
+            app.navigationBars.buttons[item.cancel].tap()
+            let saveDraft = app.buttons[item.saveDraft]
+            XCTAssertTrue(saveDraft.waitForExistence(timeout: 5))
+            saveDraft.tap()
+            app.terminate()
+            app = launch(id: id, languages: item.languages, largeText: true)
+            let returned = app.buttons["home.addOpportunity"]
+            reveal(returned, in: app)
+            XCTAssertEqual(returned.label, item.continued)
+            returned.tap()
+            XCTAssertEqual(app.textFields["opportunity.url"].value as? String, link)
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, title)
+            reveal(app.textFields["opportunity.company"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.company"].value as? String, company)
+            reveal(app.textFields["opportunity.location"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.location"].value as? String, location)
+            app.navigationBars.buttons[item.cancel].tap()
+
+            tab(item.apply, in: app)
+            let first = app.buttons["applications.addFirstOpportunity"]
+            reveal(first, in: app)
+            XCTAssertTrue(first.isHittable)
+            XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+            XCTAssertEqual(first.label, item.continued)
+            first.tap()
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, title)
+            app.navigationBars.buttons[item.cancel].tap()
+            tab(item.saved, in: app)
+            let savedAdd = app.buttons["saved.addJobLink"]
+            reveal(savedAdd, in: app)
+            XCTAssertTrue(savedAdd.isHittable)
+            XCTAssertGreaterThanOrEqual(savedAdd.frame.height, 44)
+            XCTAssertEqual(savedAdd.label, item.continued)
+            savedAdd.tap()
+            replace(app.textFields["opportunity.title"], with: laterTitle, in: app)
+            app.navigationBars.buttons[item.cancel].tap()
+            let discard = app.buttons[item.discard]
+            XCTAssertTrue(discard.waitForExistence(timeout: 5))
+            discard.tap()
+            let start = item.languages == "(ar)" ? "البداية" : "Start"
+            tab(start, in: app)
+            let cleared = app.buttons["home.addOpportunity"]
+            reveal(cleared, in: app)
+            XCTAssertEqual(cleared.label, item.addLink, "Discard removes the draft from the entry label")
+            cleared.tap()
+            XCTAssertTrue(["", "Role title", "المسمى الوظيفي"].contains(app.textFields["opportunity.title"].value as? String ?? ""),
+                          "Discard opens an empty manual form")
+            replace(app.textFields["opportunity.url"], with: link, in: app)
+            replace(app.textFields["opportunity.title"], with: title, in: app)
+            replace(app.textFields["opportunity.company"], with: company, in: app)
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[item.editor].exists }, .completed,
+                           "A complete link, role and employer can be added")
+
+            let again = app.buttons["home.addOpportunity"]
+            reveal(again, in: app)
+            XCTAssertEqual(again.label, item.addLink)
+            again.tap()
+            replace(app.textFields["opportunity.url"], with: link, in: app)
+            replace(app.textFields["opportunity.title"], with: title, in: app)
+            replace(app.textFields["opportunity.company"], with: company, in: app)
+            app.buttons["opportunity.save"].tap()
+            let duplicate = app.staticTexts["opportunity.error"]
+            reveal(duplicate, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                duplicate.exists && duplicate.isHittable && duplicate.label == item.duplicate
+                    && duplicate.frame.maxY <= app.textFields["opportunity.title"].frame.minY
+                    && app.textFields["opportunity.url"].hasFocus
+            }, .completed, "A duplicate link correction belongs with the link")
+            replace(app.textFields["opportunity.url"], with: nextLink, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) { !duplicate.exists }, .completed,
+                           "Editing the link clears the duplicate correction")
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[item.editor].exists }, .completed,
+                           "A different public link can be added after the correction")
+
+            let third = app.buttons["home.addOpportunity"]
+            reveal(third, in: app); third.tap()
+            replace(app.textFields["opportunity.url"], with: draftLink, in: app)
+            replace(app.textFields["opportunity.title"], with: laterTitle, in: app)
+            app.navigationBars.buttons[item.cancel].tap()
+            let keepLater = app.buttons[item.saveDraft]
+            XCTAssertTrue(keepLater.waitForExistence(timeout: 5))
+            keepLater.tap()
+            tab(item.saved, in: app)
+            let toolbar = app.buttons["saved.addOpportunity"]
+            reveal(toolbar, in: app)
+            XCTAssertTrue(toolbar.isHittable)
+            XCTAssertGreaterThanOrEqual(toolbar.frame.height, 44)
+            XCTAssertEqual(toolbar.label, item.continued)
+            toolbar.tap()
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, laterTitle)
+            app.navigationBars.buttons[item.cancel].tap()
+            tab(item.apply, in: app)
+            let header = app.buttons["applications.addOpportunity"]
+            reveal(header, in: app)
+            XCTAssertTrue(header.isHittable)
+            XCTAssertGreaterThanOrEqual(header.frame.height, 44)
+            XCTAssertEqual(header.label, item.continued)
+            header.tap()
+            XCTAssertTrue(app.navigationBars[item.editor].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, laterTitle)
             app.terminate()
         }
     }

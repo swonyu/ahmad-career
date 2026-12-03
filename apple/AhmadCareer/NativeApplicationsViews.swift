@@ -440,13 +440,20 @@ struct NativeApplicationsScreen: View {
                 Text(l10n("Your opportunities")).font(.title3.weight(.semibold))
                 Spacer()
                 Button { addSheet = true } label: { Label(l10n("Add"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.vertical, 10) }
-                    .disabled(model.busy).accessibilityLabel(l10n("Add an opportunity")).accessibilityIdentifier("applications.addOpportunity")
+                    .disabled(model.busy)
+                    .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add an opportunity"))
+                    .accessibilityIdentifier("applications.addOpportunity")
             }
             if model.jobs.isEmpty {
                 empty(icon: "square.stack.3d.up", title: "No saved jobs yet",
                       detail: "Save a job link from any industry or country to review it later.")
-                Button { addSheet = true } label: { Label(l10n("Add your first opportunity"), systemImage: "plus").frame(maxWidth: .infinity).padding(14) }
+                Button { addSheet = true } label: {
+                    Label(l10n(model.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add your first opportunity"), systemImage: "plus")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44).padding(14)
+                }
                     .buttonStyle(.bordered).tint(ApplyDesign.accent)
+                    .accessibilityIdentifier("applications.addFirstOpportunity")
             }
             ForEach(model.jobs.compactMap { NativeApplicationRow($0) }) { row in
                 let job = row.value, id = row.id
@@ -1207,6 +1214,8 @@ struct NativeOpportunityEditor: View {
     @State private var dismissalChoice = false
     @State private var closingIntentionally = false
     @State private var issue: String?
+    /// Pins the role-and-employer correction to the field that still needs it.
+    @State private var detailsAnchor: String?
     @FocusState private var focusedField: String?
     init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
         self.model = model
@@ -1216,6 +1225,15 @@ struct NativeOpportunityEditor: View {
     }
     private var changed: Bool { draft != original }
     private var invalidLink: Bool { issue == MobileApplicationPolicy.invalidJobLinkMessage }
+    private var duplicateLink: Bool { issue == MobileApplicationPolicy.duplicateOpportunityMessage }
+    private var linkCorrection: Bool { invalidLink || duplicateLink }
+    private var missingDetails: Bool { issue == MobileApplicationPolicy.missingOpportunityDetailsMessage }
+    private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func refreshMissingDetails() {
+        guard missingDetails, !trimmed(draft.title).isEmpty, !trimmed(draft.company).isEmpty else { return }
+        issue = nil
+        detailsAnchor = nil
+    }
 
     private func correction(_ message: String) -> some View {
         Text(l10n.message(message))
@@ -1235,7 +1253,7 @@ struct NativeOpportunityEditor: View {
                             .accessibilityIdentifier("opportunity.url")
                             .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
                     }
-                    if invalidLink, let issue { correction(issue) }
+                    if linkCorrection, let issue { correction(issue) }
                 } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
                 }
@@ -1244,12 +1262,15 @@ struct NativeOpportunityEditor: View {
                         TextField(l10n("Role title"), text: $draft.title).accessibilityIdentifier("opportunity.title")
                             .focused($focusedField, equals: "title").submitLabel(.next).onSubmit { focusedField = "company" }
                     }
+                    if detailsAnchor == "title", missingDetails, let issue { correction(issue) }
                     NativeLabeledInput(l10n("Employer"), fieldID: "opportunity.company") {
                         TextField(l10n("Employer"), text: $draft.company).accessibilityIdentifier("opportunity.company")
                             .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
                     }
+                    if detailsAnchor == "company", missingDetails, let issue { correction(issue) }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
-                        TextField(l10n("Location or remote"), text: $draft.location).focused($focusedField, equals: "location")
+                        TextField(l10n("Location or remote"), text: $draft.location)
+                            .focused($focusedField, equals: "location").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("opportunity.location")
                     }
                     Picker(l10n("Country or region"), selection: $draft.country) {
@@ -1261,7 +1282,7 @@ struct NativeOpportunityEditor: View {
                         }
                     }
                 }
-                if !invalidLink, let issue { Section { correction(issue) } }
+                if let issue, !linkCorrection, !missingDetails { Section { correction(issue) } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1277,13 +1298,28 @@ struct NativeOpportunityEditor: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("Add")) { Task {
-                            guard model.keepOpportunityDraft(draft) else { issue = model.message; return }
+                            guard model.keepOpportunityDraft(draft) else { detailsAnchor = nil; issue = model.message; return }
+                            // A linked add clears this draft, then waits. Leaving the sheet marked
+                            // intentional stops a background from writing the open form back on top.
+                            closingIntentionally = true
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
-                                closingIntentionally = true; dismiss()
+                                dismiss()
                             }
                             else {
-                                issue = model.message
-                                if invalidLink { focusedField = "url" }
+                                closingIntentionally = false
+                                let reported = model.message
+                                issue = reported
+                                if reported == MobileApplicationPolicy.invalidJobLinkMessage
+                                    || reported == MobileApplicationPolicy.duplicateOpportunityMessage {
+                                    detailsAnchor = nil
+                                    focusedField = "url"
+                                } else if reported == MobileApplicationPolicy.missingOpportunityDetailsMessage {
+                                    let anchor = trimmed(draft.title).isEmpty ? "title" : "company"
+                                    detailsAnchor = anchor
+                                    focusedField = anchor
+                                } else {
+                                    detailsAnchor = nil
+                                }
                             }
                         } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("opportunity.save")
@@ -1302,22 +1338,26 @@ struct NativeOpportunityEditor: View {
                         else { issue = model.message }
                     }
                     Button(l10n("Discard draft"), role: .destructive) {
-                        if model.keepOpportunityDraft(PhoneOpportunityDraft()) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        closingIntentionally = true
+                        if model.keepOpportunityDraft(PhoneOpportunityDraft()) { dismiss() }
+                        else { closingIntentionally = false; issue = model.message }
                     }
                     Button(l10n("Keep editing")) { dismissalChoice = false }
                         .accessibilityIdentifier("opportunity.keepEditing")
                 } message: { Text(l10n("Saving a draft does not add it to the service or submit an application.")) }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
             .onChange(of: scenePhase) { phase in
-                if phase != .active && changed { if !model.keepOpportunityDraft(draft) { issue = model.message } }
+                guard phase != .active, changed, !closingIntentionally else { return }
+                if !model.keepOpportunityDraft(draft) { issue = model.message }
             }
             .onDisappear {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
             }
             .onChange(of: draft.url) { _ in
-                if invalidLink { issue = nil }
+                if linkCorrection { issue = nil }
             }
+            .onChange(of: draft.title) { _ in refreshMissingDetails() }
+            .onChange(of: draft.company) { _ in refreshMissingDetails() }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
