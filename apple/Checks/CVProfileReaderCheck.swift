@@ -139,6 +139,12 @@ struct CVProfileReaderCheck {
         check(compactArabic.values[.email] == "testing@example.test" && compactArabic.values[.phone] == "050 123 4567"
               && compactArabic.values[.city] == "الرياض" && compactArabic.values[.country] == "SA",
               "Arabic labeled contact segments retain the phone and location")
+        check(CVProfileReader.hasCorruptArabicTextLayer("ﻣﲎ ﻣٮ#ﺎل\nﻣﻬٮ0ﺪﺳﺔ ٮ)ﺮﻣﺤ) ٮ(ﺎت"),
+              "repeated Latin glyphs inside shaped Arabic words signal a damaged PDF text layer")
+        check(!CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nاﻟﻤﻮﻗﻊ: اﻟﺮﻳﺎﺽ | اﻟﺒﺮﻳﺪ: testing@example.test")
+              && !CVProfileReader.hasCorruptArabicTextLayer("الموقع: الرياض | الجوال: ٠٥٠ ١٢٣ ٤٥٦٧ | البريد: testing@example.test")
+              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nمهندسAبيانات"),
+              "valid shaped Arabic, bilingual contact details and one mixed token do not warn")
         let saudiBarePhone = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\ntesting@example.test | 050 123 4567",
                                                   fingerprint: "saudi-bare")
         check(saudiBarePhone.values[.phone] == "050 123 4567" && saudiBarePhone.values[.city] == "Riyadh"
