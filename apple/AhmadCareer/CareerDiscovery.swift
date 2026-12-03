@@ -1051,6 +1051,14 @@ final class CareerDiscoveryStore: ObservableObject {
     var newJobCount: Int { let ids = newJobIDs; return jobs.filter { ids.contains($0.id) }.count }
     var visibleJobs: [DiscoveryJob] { let ids = newJobIDs; return showNewOnly && hasSearchComparison ? jobs.filter { ids.contains($0.id) } : jobs }
     var hasSearchComparison: Bool { searchNewResult?.baselineReset != true && !(searchNewResult?.comparedSourceIds.isEmpty ?? true) }
+    var showsCompactZeroNewComparison: Bool {
+        guard let page, let searchNewResult else { return false }
+        return hasSearchComparison && page.status == "complete" && !page.limited && page.nextCursor == nil
+            && !searchNewResult.coverageLimited && searchNewResult.pendingSourceIds.isEmpty
+            && searchNewResult.baselinedSourceIds.isEmpty
+            && Set(searchNewResult.comparedSourceIds) == Set(lastSearchSourceIds ?? [])
+            && newJobCount == 0 && !showNewOnly && !restoredResults && !criteriaChanged
+    }
     func loadCatalog() async {
         guard catalog == nil, !loadingCatalog else { return }
         loadingCatalog = true; catalogError = nil; defer { loadingCatalog = false }
