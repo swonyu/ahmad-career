@@ -255,7 +255,7 @@ private struct NativeShortlistScreen: View {
                         if !dynamicTypeSize.isAccessibilitySize {
                             Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
                         }
-                        Text(l10n("Find opportunities")).font(.title2.weight(.semibold))
+                        Text(l10n("Search jobs")).font(.title2.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if !dynamicTypeSize.isAccessibilitySize {
