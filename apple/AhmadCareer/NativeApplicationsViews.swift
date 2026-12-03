@@ -410,9 +410,13 @@ struct NativeApplicationsScreen: View {
         }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 20))
     }
     @ViewBuilder private var metrics: some View {
-        metric("\(model.jobs.count)", "Opportunities", icon: "square.stack")
-        metric("\(confirmed)", "Confirmed", icon: "checkmark.seal")
-        metric("\(uncertain)", "To verify", icon: "clock.badge.questionmark")
+        metric(auditCount(model.jobs.count), "Opportunities", icon: "square.stack")
+        metric(auditCount(confirmed), "Confirmed", icon: "checkmark.seal")
+        metric(auditCount(uncertain), "To verify", icon: "clock.badge.questionmark")
+    }
+    /// Same locale digits as the receipt's profile version. Arabic keeps Arabic-Indic numerals.
+    private func auditCount(_ value: Int) -> String {
+        value.formatted(.number.locale(l10n.locale))
     }
     private func metric(_ value: String, _ label: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
