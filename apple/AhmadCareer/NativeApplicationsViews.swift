@@ -1166,7 +1166,7 @@ struct NativeApplicationProfileEditor: View {
     }
     private func profileField(_ title: String, _ value: String) -> some View {
         let leftToRight = ["Email", "Phone", "Portfolio", "LinkedIn profile", "Target countries", "CV fingerprint"].contains(title)
-        VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: 3) {
             Text(l10n(title)).font(.caption).foregroundStyle(.secondary)
             Text(value.isEmpty ? l10n("Not provided") : value).font(.subheadline).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
