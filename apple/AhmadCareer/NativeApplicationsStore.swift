@@ -197,6 +197,11 @@ final class NativeApplicationsStore: ObservableObject {
             $0.scope == scope && !$0.archived && $0.appliedElsewhere && MobileApplicationPolicy.jobIdentity($0.job.url) == strict
         }
     }
+    /// The Saved Applied filter follows the private record shown on the row.
+    /// A second link that differs only by query order stays unmarked for application duplicate protection.
+    func hasVisibleAppliedRecord(_ job: [String: ApplicationValue]) -> Bool {
+        recordVersions(for: job).contains { !$0.archived && $0.appliedElsewhere }
+    }
     func followUpDay(for job: [String: ApplicationValue]) -> String? {
         recordVersions(for: job).compactMap(\.activeFollowUp).min()
     }

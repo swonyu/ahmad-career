@@ -2712,6 +2712,26 @@ private final class LifecycleSuite {
                 "When the service link matches only B, B's answer and source follow that selection")
             scenarios += 1
         }
+        // The Saved Applied filter uses the record shown on each row. Application duplicate protection does not.
+        do {
+            let reversed = publicURL + "?b=2&a=1"
+            let forward = publicURL + "?a=1&b=2"
+            var jobA = localJob; jobA["id"] = .string("local-a"); jobA["url"] = .string(reversed)
+            var jobB = localJob; jobB["id"] = .string("local-b"); jobB["url"] = .string(forward)
+            var state = PhoneApplicationState(); state.jobs = [jobA, jobB]
+            let service = TestService()
+            let (store, _, _) = try fixture(state, service: service)
+            guard let context = store.recordEditContext(for: jobA) else { throw MobileApplicationError(message: "Missing historical applied-record context") }
+            var draft = PhoneRecordDraft(); draft.stage = .applied; draft.appliedOn = "2026-11-16"; draft.note = "Applied from link A"
+            try check(store.saveRecord(draft, context: context, now: now)
+                && store.currentRecord(for: jobA)?.note == draft.note
+                && store.currentRecord(for: jobB)?.note == draft.note
+                && store.hasVisibleAppliedRecord(jobA) && store.hasVisibleAppliedRecord(jobB)
+                && store.isMarkedApplied(jobA) && !store.isMarkedApplied(jobB)
+                && store.answers.isEmpty && service.calls.isEmpty,
+                "Both Saved rows keep the applied record visible while only the marked link blocks a duplicate application")
+            scenarios += 1
+        }
         // Conflicting copies retain both versions and conservatively keep the applied mark until explicit correction.
         do {
             var state = try initial(); state.jobs = [localJob]

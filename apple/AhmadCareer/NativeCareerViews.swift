@@ -352,7 +352,7 @@ private struct NativeSavedScreen: View {
             let stages = active.map { l10n($0.stage.title) }
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
             return NativeSavedSearch.matches(metadata + notes + stages, terms: requested)
-                && (filter != .applied || applications.isMarkedApplied(row.value))
+                && (filter != .applied || applications.hasVisibleAppliedRecord(row.value))
                 && (filter != .followUps || applications.followUpDay(for: row.value) != nil)
         }.sorted { left, right in
             if filter == .followUps {
