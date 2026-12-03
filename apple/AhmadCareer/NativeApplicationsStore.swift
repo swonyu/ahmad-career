@@ -1699,12 +1699,14 @@ final class NativeApplicationsStore: ObservableObject {
     }
     /// A refused save keeps its draft under the editor revision that wrote it. The current editor
     /// does not restore that revision, so the follow-up stays available for an explicit choice.
+    /// A later checkpoint parks that draft with the other recovered edits; the newest one stays choosable.
     func recoverableRecordDraft(for job: [String: ApplicationValue]) -> PhoneRecordDraftCheckpoint? {
         guard let context = recordEditContext(for: job) else { return nil }
-        return state.recordDrafts.first {
+        let matches: (PhoneRecordDraftCheckpoint) -> Bool = {
             $0.scope == context.scope && $0.identity == context.identity
                 && ($0.recordID != context.recordID || $0.revision != context.revision)
         }
+        return state.recordDrafts.first(where: matches) ?? state.recordDraftAlternatives.last(where: matches)
     }
     private func draftVersionMatches(_ left: PhoneRecordDraftCheckpoint, _ right: PhoneRecordDraftCheckpoint) -> Bool {
         left.scope == right.scope && left.identity == right.identity && left.draft == right.draft && left.revision == right.revision
