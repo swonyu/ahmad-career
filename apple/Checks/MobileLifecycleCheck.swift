@@ -755,7 +755,27 @@ private final class LifecycleSuite {
                       && parked.workspaceDrafts.first { $0.scope.workspaceID == "workspace-b" }?.profile.firstName == "Workspace B",
                       "The unfinished note returns with its workspace and the other profile stays parked")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
-            try check(!reopened.connected && reopened.profile.firstName == "Workspace A", "Relaunch stays on the workspace that was open")
+            try check(!reopened.connected && reopened.profile.firstName == "Workspace A" && tokens.values.isEmpty
+                      && parked.credentialAccount == nil,
+                      "Relaunch stays on the workspace that was open and the removed token is not named")
+            scenarios += 1
+        }
+        // Switching cannot drop the account name while its token is still stored.
+        do {
+            let service = TestService()
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(try prepared(), service: service, tokens: tokens)
+            let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext)
+                      && store.profile.firstName == "Workspace B" && !store.connected
+                      && tokens.values["fixture-account"] == "synthetic-token"
+                      && store.needsDisconnectCleanup
+                      && store.message == "Disconnected for this session. The saved connection token could not be removed from this phone.",
+                      "A failed deletion opens the selected workspace and explains the remaining token cleanup")
+            let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(saved.workspaceID == "workspace-b" && saved.profile.firstName == "Workspace B"
+                      && !saved.connectionEnabled && saved.credentialAccount == "fixture-account",
+                      "The previous account locator stays with the opened workspace until its token can be removed")
             scenarios += 1
         }
         // Clearing the phone workspace still rejects the editor that was open before the clear,
@@ -835,6 +855,31 @@ private final class LifecycleSuite {
                       && reopened.profile.firstName == "Private before expiry"
                       && reopened.restoredRecordDraft(for: restored)?.note == note.note,
                       "Relaunch after a valid re-pair restores the custom connection and the private draft")
+            scenarios += 1
+        }
+        // A replacement pairing that cannot remove the previous token must keep that token and connection.
+        do {
+            let service = TestService()
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" {
+                    return ["ok": .bool(true), "sessionToken": .string("replacement-token"), "workspaceId": .string("workspace-a"),
+                            "profile": .object(self.server(3, name: "Replacement"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(try initial(), service: service, tokens: tokens)
+            let before = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            let replaced = await store.connect(address: "https://first.example", code: "SYNTHETIC")
+            let after = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!replaced && store.connected && store.profile.firstName == "Example"
+                      && store.message == "The saved connection token could not be removed from this phone."
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && after == before
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("SYNTHETIC") }
+                      && !service.calls.contains { ["profile", "submit", "advance", "workspace"].contains($0.route) },
+                      "A locked previous token keeps the current connection and stores no replacement token")
             scenarios += 1
         }
         // A save while pairing is in flight must checkpoint the note, not merely say that it did.
@@ -1019,6 +1064,33 @@ private final class LifecycleSuite {
             try check(!reopened.needsDisconnectCleanup && tokens.values.isEmpty
                       && (try storedDraft(folder)).credentialAccount == nil,
                       "A second disconnect finishes the local clear without restoring private data")
+            scenarios += 1
+        }
+        // Clearing private data must keep the locator while Keychain still holds the token.
+        do {
+            var state = try initial(); state.profile.firstName = "Person to clear"
+            let service = TestService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
+                      && !store.connected && store.profile.firstName.isEmpty && store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone.",
+                      "A locked token removal clears private data but keeps the named token and retry action")
+            let saved = try storedDraft(folder)
+            try check(!saved.connectionEnabled && saved.credentialAccount == "fixture-account"
+                      && saved.profile.firstName.isEmpty,
+                      "The cleared phone file retains only the account locator needed for cleanup")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && reopened.profile.firstName.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch keeps the cleared data and offers token cleanup")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil
+                      && (try storedDraft(folder)).profile.firstName.isEmpty,
+                      "A later disconnect removes the retained token without restoring cleared data")
             scenarios += 1
         }
         // A failed old-token deletion can restore the old connection before any new token is saved.
@@ -1270,8 +1342,9 @@ private final class LifecycleSuite {
             await store.refresh()
             try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext), "A target-bound local clear succeeds")
             let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
-            try check(saved.holdsSubmission("held-after-clear") && !saved.connectionEnabled && saved.profile.firstName.isEmpty,
-                      "A clear removes personal draft content while keeping restrictive Stop intent")
+            try check(saved.holdsSubmission("held-after-clear") && !saved.connectionEnabled && saved.credentialAccount == nil
+                      && saved.profile.firstName.isEmpty && tokens.values.isEmpty,
+                      "A clear removes personal draft content and the account locator while keeping restrictive Stop intent")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             await reopened.pollApprovedApplications()
             try check(!reopened.connected && !service.calls.contains(where: { $0.route == "advance" }), "Relaunch after clearing cannot revive an approved queue")
@@ -2679,6 +2752,12 @@ private final class LifecycleSuite {
                 && time?.hour == 9 && time?.minute == 0 && time?.timeZone == nil
                 && time?.calendar?.timeZone.identifier == TimeZone.autoupdatingCurrent.identifier,
                 "The stored Saudi follow-up remains a Gregorian civil day at 9 AM in the current time zone")
+            let cutoff = ISO8601DateFormatter().date(from: "2026-06-15T06:00:00Z")! // 9 AM in Riyadh
+            let dueDate = ["2026-06-15"]
+            try check(FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(-1), zone: riyadh, limit: 50).count == 1
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff, zone: riyadh, limit: 50).isEmpty
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(1), zone: riyadh, limit: 50).isEmpty,
+                "A Saudi follow-up is schedulable until its local 9 AM deadline")
             let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
@@ -2751,6 +2830,8 @@ private final class LifecycleSuite {
             try check(store.hasPriorApplicationOrMarked(url: nestedURL), "A receipt URL nested on the job still blocks that posting")
             try check(store.hasPriorApplicationOrMarked(url: swappedURL) && store.hasPriorApplicationOrMarked(url: swappedSavedURL),
                       "A receipt whose link contradicts its saved job blocks both postings")
+            try check(store.applicationHistoryIdentities == Set([rejectedURL, sentURL, omittedCountURL, linkedURL, nestedURL].map(MobileApplicationPolicy.jobIdentity)),
+                      "Search review attributes only matching receipts to a result, including supported and employer-site jobs")
             try check(!store.hasPriorApplicationOrMarked(url: otherURL), "An unrelated posting is not blocked by another job's receipt")
             try check(!service.calls.contains { ["prepare", "submit", "advance", "stop"].contains($0.route) },
                       "Recognizing a prior attempt does not prepare or send an application")

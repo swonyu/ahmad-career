@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -15,6 +15,7 @@ final class CareerFinderUITests: XCTestCase {
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
+        if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
@@ -2108,6 +2109,62 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func verifySearchResultEmployerDates(arabic: Bool) {
+        let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)", discoveryDates: true)
+        tab(arabic ? "البحث" : "Search", in: app)
+        let search = app.buttons["discovery.search"]; reveal(search, in: app); search.tap()
+        let posted = element("discovery.job.fixture-design", app: app)
+        for _ in 0..<12 where !posted.exists { app.swipeUp() }
+        XCTAssertTrue(posted.exists)
+        XCTAssertTrue(posted.label.contains("Remote · eligible locations to confirm")
+            && posted.label.contains(arabic ? "تاريخ النشر" : "Posted")
+            && !posted.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated"),
+            "A provider publication date stays distinct from its later update, beside the full location")
+        capture(arabic ? "search-posted-large-ar" : "search-posted-large-en", app: app)
+        tapVisibleText(app.staticTexts["Interface designer"], in: app)
+        let detailTitle = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The result opens its detail")
+        let publishedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "تاريخ النشر" : "Published")).firstMatch
+        for _ in 0..<15 where !publishedDetail.exists { app.swipeUp() }
+        XCTAssertTrue(publishedDetail.exists,
+            "The posting detail retains its employer publication date")
+        detailTitle.buttons.firstMatch.tap()
+
+        let updated = element("discovery.job.fixture-engineer", app: app)
+        for _ in 0..<12 where !updated.exists { app.swipeUp() }
+        XCTAssertTrue(updated.exists)
+        XCTAssertTrue(updated.label.contains("Toronto, Canada")
+            && updated.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated")
+            && !updated.label.contains(arabic ? "تاريخ النشر" : "Posted"),
+            "An employer update stays an update and keeps the city")
+        capture(arabic ? "search-updated-large-ar" : "search-updated-large-en", app: app)
+        tapVisibleText(app.staticTexts["Software engineer"], in: app)
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The updated result opens its detail")
+        let updatedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "آخر تحديث من جهة العمل" : "Employer updated")).firstMatch
+        for _ in 0..<15 where !updatedDetail.exists { app.swipeUp() }
+        XCTAssertTrue(updatedDetail.exists,
+            "The posting detail uses the same update evidence")
+        detailTitle.buttons.firstMatch.tap()
+
+        for (id, city) in [("fixture-no-date", "Jeddah"), ("fixture-invalid-date", "Riyadh")] {
+            let row = element("discovery.job." + id, app: app)
+            for _ in 0..<12 where !row.exists { app.swipeUp() }
+            XCTAssertTrue(row.exists)
+            XCTAssertTrue(row.label.contains(city) && !row.label.contains(arabic ? "تاريخ النشر" : "Posted")
+                && !row.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated"),
+                "Missing or invalid employer dates add no invented date beside the city")
+        }
+        capture(arabic ? "search-undated-large-ar" : "search-undated-large-en", app: app)
+        app.terminate()
+    }
+
+    @MainActor
+    func testSearchResultEmployerDatesLargeTextEnglish() { verifySearchResultEmployerDates(arabic: false) }
+
+    @MainActor
+    func testSearchResultEmployerDatesLargeTextArabic() { verifySearchResultEmployerDates(arabic: true) }
+
+    @MainActor
     func testDiscoverySaveFlowsIntoSavedAndApply() {
         let app = launch(); tab("Search", in: app)
         app.buttons["discovery.search"].tap()
@@ -2178,6 +2235,45 @@ final class CareerFinderUITests: XCTestCase {
         let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
         let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
         from.press(forDuration: 0.05, thenDragTo: to)
+    }
+
+    @MainActor
+    func testManualSearchReviewShowsPrivateAppliedMarkOnlyOnThatPosting() {
+        let app = launch()
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let designer = element("discovery.job.fixture-design", app: app)
+        reveal(designer, in: app)
+        designer.tap()
+        let save = app.buttons["discovery.saveOpportunity"]
+        reveal(save, in: app)
+        save.tap()
+        XCTAssertTrue(element("discovery.saved", app: app).waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        tab("Saved", in: app)
+        app.staticTexts["Interface designer"].tap()
+        let edit = app.buttons["record.edit"]
+        reveal(edit, in: app)
+        edit.tap()
+        element("record.stage", app: app).tap()
+        chooseMenu("Applied", in: app)
+        app.buttons["record.save"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+
+        tab("Search", in: app)
+        let entry = app.buttons["discovery.currentSearchApply"]
+        reveal(entry, in: app)
+        entry.tap()
+        let prior = app.staticTexts["discovery.currentSearchApply.prior"]
+        reveal(prior, in: app)
+        XCTAssertEqual(prior.label, "1 already applied or attempted")
+        for (identifier, hasHistory) in [("fixture-design", true), ("fixture-engineer", false)] {
+            let linkID = "discovery.currentSearchApply.employer." + identifier
+            revealEmployerPosting(linkID, in: app)
+            XCTAssertEqual(element(linkID, app: app).label.contains("Previous application or attempt"), hasHistory)
+        }
+        app.terminate()
     }
 
     @MainActor
@@ -3098,6 +3194,110 @@ final class CareerFinderUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    @MainActor
+    private func selectFollowUpDay(_ target: Date, from displayed: Date, arabic: Bool, in app: XCUIApplication) {
+        let picker = element("record.followUpDate", app: app)
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let calendar = Calendar(identifier: .gregorian)
+        let selected = calendar.dateComponents([.year, .month], from: displayed)
+        let wanted = calendar.dateComponents([.year, .month], from: target)
+        let difference = ((wanted.year ?? 0) - (selected.year ?? 0)) * 12 + (wanted.month ?? 0) - (selected.month ?? 0)
+        XCTAssertLessThanOrEqual(abs(difference), 1, "This journey moves only between adjacent months")
+        if difference < 0 { app.buttons["DatePicker.PreviousMonth"].tap() }
+        if difference > 0 { app.buttons["DatePicker.NextMonth"].tap() }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier: arabic ? "ar" : "en_US")
+        formatter.dateFormat = arabic ? "EEEE، d MMMM" : "EEEE, MMMM d"
+        let day = app.buttons[formatter.string(from: target)]
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "The requested Gregorian day must be in the calendar")
+        day.tap()
+        let dismiss = app.buttons["PopoverDismissRegion"]
+        if dismiss.exists { dismiss.tap() }
+    }
+
+    @MainActor
+    private func verifyFollowUpReminderTiming(arabic: Bool) {
+        let id = UUID().uuidString
+        let title = "Synthetic reminder timing role"
+        let note = "Private synthetic follow-up note"
+        let saved = arabic ? "المحفوظات" : "Saved"
+        let followUps = arabic ? "المتابعات" : "Follow-ups"
+        let settings = arabic ? "الإعدادات" : "Settings"
+        let done = arabic ? "انتهيت من الكتابة" : "Done typing"
+        let noteCopy = arabic
+            ? "المتابعات المتأخرة أولًا. فعّل التذكيرات من الإعدادات لتصلك التنبيهات القادمة الساعة ٩ صباحًا."
+            : "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
+        let settingsCopy = arabic
+            ? "عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل."
+            : "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        let dateFormatter = DateFormatter()
+        dateFormatter.calendar = calendar
+        dateFormatter.locale = Locale(identifier: arabic ? "ar" : "en")
+        dateFormatter.dateStyle = .medium
+
+        func verifySavedDate(_ expected: Date, in app: XCUIApplication) {
+            let prefix = arabic ? "تاريخ المتابعة" : "Follow-up date"
+            let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+            XCTAssertTrue(summary.label.contains(dateFormatter.string(from: expected)), "The chosen civil day must survive save and relaunch")
+            XCTAssertTrue(app.staticTexts[note].exists, "The private note must survive a reminder-date edit")
+            XCTAssertTrue(element("record.stageSummary", app: app).exists, "The stage must survive a reminder-date edit")
+        }
+
+        var app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        addLocalOpportunity(in: app, title: title)
+        tab(saved, in: app)
+        var row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        var edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        let followUp = app.switches["record.hasFollowUp"]
+        reveal(followUp, in: app); followUp.switches.firstMatch.tap()
+        selectFollowUpDay(yesterday, from: today, arabic: arabic, in: app)
+        let field = app.textViews["record.note"]; reveal(field, in: app); replace(field, with: note, in: app)
+        app.buttons[done].tap(); app.buttons["record.save"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        app.terminate(); app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        tab(saved, in: app)
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        verifySavedDate(yesterday, in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        top(app)
+        element("saved.filter", app: app).tap(); chooseMenu(followUps, in: app)
+        let footnote = element("saved.followUpReminderNote", app: app)
+        reveal(footnote, in: app)
+        XCTAssertEqual(footnote.label, noteCopy, "Saved must not promise a notification for a passed 9 AM")
+        capture(arabic ? "followup-past-ar" : "followup-past-en", app: app)
+
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        selectFollowUpDay(tomorrow, from: yesterday, arabic: arabic, in: app)
+        app.buttons["record.save"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        app.terminate(); app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        tab(saved, in: app)
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        verifySavedDate(tomorrow, in: app)
+        capture(arabic ? "followup-future-ar" : "followup-future-en", app: app)
+        tab(settings, in: app)
+        let explanation = element("settings.followUpScheduleNote", app: app)
+        reveal(explanation, in: app)
+        XCTAssertEqual(explanation.label, settingsCopy)
+        capture(arabic ? "followup-settings-ar" : "followup-settings-en", app: app)
+        app.terminate()
+    }
+
+    @MainActor
+    func testFollowUpPassedAndFutureReminderEnglish() { verifyFollowUpReminderTiming(arabic: false) }
+
+    @MainActor
+    func testFollowUpPassedAndFutureReminderArabic() { verifyFollowUpReminderTiming(arabic: true) }
 
     @MainActor
     func testRetainedRecordAssociationNeedsConfirmationWithoutRestoringBookmark() {

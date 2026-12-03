@@ -565,6 +565,7 @@
     <string name="c_3264c5f18ed9" formatted="false">"انتهت المهلة الزمنية للبحث لدى جهات العمل؛ قد تكون النتائج غير مكتملة."</string>
     <string name="c_34858c36b4b8" formatted="false">"أُلغي البحث لدى جهات العمل."</string>
     <string name="c_7a5c0d660620" formatted="false">"عمليات البحث لدى جهات العمل والروابط"</string>
+    <string name="c_4e32735e0792" formatted="false">"آخر تحديث من جهة العمل"</string>
     <string name="c_01b54baade0a" formatted="false">"موقع جهة العمل"</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>
     <string name="c_01ad75e05779" formatted="false">"إدخال رمز الربط"</string>
@@ -650,7 +651,6 @@
     <string name="c_0a069a5194ff" formatted="false">"الفرص المستقبلية: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"الحصول على دعم خدمة التقديم"</string>
     <string name="c_7349a6f81256" formatted="false">"احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً."</string>
-    <string name="c_17544944d241" formatted="false">"يصلك تذكير واحد الساعة ٩ صباحًا بالتوقيت المحلي في كل يوم لديك فيه متابعة. عند فتح التطبيق، تُجدول التذكيرات لما يصل إلى ٥٠ موعدًا قادمًا."</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
@@ -979,9 +979,12 @@
     <string name="c_7e254e8af23d" formatted="false">"النتيجة غير مؤكدة"</string>
     <string name="c_bf0285fa0441" formatted="false">"لا تطابق معايير المدينة الحالية"</string>
     <string name="c_5b6ef13156d7" formatted="false">"خارج نطاق البلدان الحالي"</string>
+    <string name="c_f759e78167c5" formatted="false">"المتابعات المتأخرة أولًا. اسمح بالإشعارات من إعدادات الآيفون لتصلك التنبيهات القادمة الساعة ٩ صباحًا."</string>
+    <string name="c_bfe6db7e75fe" formatted="false">"المتابعات المتأخرة أولًا. تعذّرت جدولة بعض التذكيرات. افتح التطبيق مجددًا لإعادة المحاولة."</string>
+    <string name="c_b724aa811cc8" formatted="false">"المتابعات المتأخرة أولًا. فعّل التذكيرات من الإعدادات لتصلك التنبيهات القادمة الساعة ٩ صباحًا."</string>
+    <string name="c_003e9bde9e0f" formatted="false">"المتابعات المتأخرة أولًا. عند تفعيل الإشعارات، يصلك التذكير الساعة ٩ صباحًا بالتوقيت المحلي. إذا فات موعده، فلن يُرسل."</string>
     <string name="c_712afa80a899" formatted="false">"متابعة متأخرة · "</string>
     <string name="c_55c59944bfe0" formatted="false">"متابعة متأخرة · {0}"</string>
-    <string name="c_b96e6b4bf502" formatted="false">"تظهر المتابعات المتأخرة أولًا. فعّل تذكيرات المتابعة في الإعدادات ليصلك إشعار في الموعد المحدد."</string>
     <string name="c_04a9b172860b" formatted="false">"أُضيفت السيرة الذاتية بصيغة PDF"</string>
     <string name="c_4625a5c1f016" formatted="false">"السيرة الذاتية بصيغة PDF مطلوبة"</string>
     <string name="c_75fb3c94bb6d" formatted="false">"تم الاحتفاظ بملف PDF في مسودتك الخاصة. احفظ الملف الشخصي المتصل عندما تكون مستعدًا لمشاركته."</string>
@@ -1047,6 +1050,7 @@
     <string name="c_7652c07ca193" formatted="false">"نسخة خاصة محتفظ بها لمساحة العمل"</string>
     <string name="c_0110229df4fc" formatted="false">"محفوظ مع التقييم السابق من سجلاتك. لا تمثل التقييمات السابقة نصيحة مخصصة لملفك الشخصي الحالي. تحقّق مجددًا من جهة العمل والمتطلبات."</string>
     <string name="c_eaac172efebe" formatted="false">"أُلغيت المعاينة. لم تُستعَد أي بيانات."</string>
+    <string name="c_d4c241747c6c" formatted="false">"طلب أو محاولة تقديم سابقة"</string>
     <string name="c_0b4245306a36" formatted="false">"نتيجة سابقة · تحقق لدى جهة العمل"</string>
     <string name="c_f6bcc7909eb7" formatted="false">"النتائج السابقة"</string>
     <string name="c_41fb96e5a3e5" formatted="false">"نتائج سابقة — ابحث مجددًا للتحقق من التوفر."</string>
@@ -1986,6 +1990,7 @@
     <string name="c_b19832280f3d" formatted="false">"الموقع الإلكتروني أو ملف الأعمال (اختياري)"</string>
     <string name="c_2975132481a7" formatted="false">"أسبوعي"</string>
     <string name="c_1afde71b02ce" formatted="false">"الخطوة التالية"</string>
+    <string name="c_cb5a73d32bd4" formatted="false">"عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل."</string>
     <string name="c_189b4e11cdad" formatted="false">"نظام العمل"</string>
     <string name="c_d0a9fd643f5c" formatted="false">"تفضيلات العمل"</string>
     <string name="c_87bb59ba2f92" formatted="false">"مساحة العمل"</string>
