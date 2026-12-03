@@ -863,6 +863,7 @@
 "No follow-ups match." = "No follow-ups match.";
 "No follow-ups to show." = "No follow-ups to show.";
 "No matches in the results we could check." = "No matches in the results we could check.";
+"No matches · View search options" = "No matches · View search options";
 "No matching jobs in these boards." = "No matching jobs in these boards.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "No more recovery files can be saved on this phone. Your existing recovery files are kept.";
 "No new matches in the latest complete check." = "No new matches in the latest complete check.";
@@ -1983,7 +1984,9 @@
 "Version saved" = "Version saved";
 "View" = "View";
 "View employer / existing application" = "View employer / existing application";
+"View employer board status" = "View employer board status";
 "View receipts" = "View receipts";
+"View results · {0}" = "View results · {0}";
 "View saved versions ({0})" = "View saved versions ({0})";
 "View watched search" = "View watched search";
 "Wait for current application receipts before preparing another batch." = "Wait for current application receipts before preparing another batch.";
