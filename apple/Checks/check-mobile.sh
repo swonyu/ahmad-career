@@ -10,6 +10,9 @@ common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/m
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/SearchInlineAdPolicy.swift" \
   "$task_root/Checks/SearchInlineAdCheck.swift" -o "$check_dir/search-inline-ad-check"
 "$check_dir/search-inline-ad-check"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/JobPostingAnalysis.swift" \
+  "$task_root/Checks/JobPostingAnalysisCheck.swift" -o "$check_dir/job-posting-analysis-check"
+"$check_dir/job-posting-analysis-check"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" \
   "$task_root/Checks/SyntheticPDF.swift" \

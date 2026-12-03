@@ -125,6 +125,8 @@
 "An opportunity could not be synchronized. No application was sent." = "An opportunity could not be synchronized. No application was sent.";
 "An uncertain result will stay paused for verification. Opening an employer link does not count as a submission." = "An uncertain result will stay paused for verification. Opening an employer link does not count as a submission.";
 "An unfinished edit was recovered" = "An unfinished edit was recovered";
+"Analyze posting" = "Analyze posting";
+"Analyzing posting…" = "Analyzing posting…";
 "Annual" = "Annual";
 "Annual fixed amounts" = "Annual fixed amounts";
 "Another app instance changed saved records. Export your unsaved drafts, then reopen this app before saving. Existing disk records were preserved." = "Another app instance changed saved records. Export your unsaved drafts, then reopen this app before saving. Existing disk records were preserved.";
@@ -591,6 +593,7 @@
 "Evidence and freshness" = "Evidence and freshness";
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "Exact degree, work dates, responsibilities, relevant years and certifications.";
 "Exact file bytes saved with your phone draft." = "Exact file bytes saved with your phone draft.";
+"Excerpts from the posting" = "Excerpts from the posting";
 "Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared." = "Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared.";
 "Existing notes, saved roles and application history stay available. A search result or a saved link is not an application." = "Existing notes, saved roles and application history stay available. A search result or a saved link is not an application.";
 "Expanded" = "Expanded";
@@ -673,6 +676,7 @@
 "Hide source details" = "Hide source details";
 "Hide storage details" = "Hide storage details";
 "Hide unverified earlier leads" = "Hide unverified earlier leads";
+"Highlights selected on this iPhone" = "Highlights selected on this iPhone";
 "Historical Saudi salary examples · 2025" = "Historical Saudi salary examples · 2025";
 "Historical data recovery" = "Historical data recovery";
 "Historical fields to repair" = "Historical fields to repair";
@@ -1041,6 +1045,7 @@
 "Portfolio" = "Portfolio";
 "Portfolio HTTPS link (optional)" = "Portfolio HTTPS link (optional)";
 "Posted" = "Posted";
+"Posting analysis" = "Posting analysis";
 "Preferences help describe your search. They do not confirm work authorization or employer eligibility." = "Preferences help describe your search. They do not confirm work authorization or employer eligibility.";
 "Preferred city text, optional" = "Preferred city text, optional";
 "Prepare a fresh review before applying." = "Prepare a fresh review before applying.";
@@ -1846,6 +1851,7 @@
 "This phone is connected" = "This phone is connected";
 "This phone reached its private workspace storage limit. Existing drafts were kept; export and clear an unused workspace before adding another." = "This phone reached its private workspace storage limit. Existing drafts were kept; export and clear an unused workspace before adding another.";
 "This portable backup would contain displayed historical escapes. Export the complete raw recovery file, or repair the affected details first." = "This portable backup would contain displayed historical escapes. Export the complete raw recovery file, or repair the affected details first.";
+"This posting has no description to analyze." = "This posting has no description to analyze.";
 "This preserved copy is no longer available." = "This preserved copy is no longer available.";
 "This private plan stays with the earlier local record. It is not an application receipt and is not copied into a connected account." = "This private plan stays with the earlier local record. It is not an application receipt and is not copied into a connected account.";
 "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded." = "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded.";

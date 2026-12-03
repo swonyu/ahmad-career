@@ -127,6 +127,8 @@
     <string name="c_c288e6478d16" formatted="false">"An opportunity could not be synchronized. No application was sent."</string>
     <string name="c_fe8367fc0e39" formatted="false">"An uncertain result will stay paused for verification. Opening an employer link does not count as a submission."</string>
     <string name="c_2c15470a0d78" formatted="false">"An unfinished edit was recovered"</string>
+    <string name="c_ad6d74f4b4ea" formatted="false">"Analyze posting"</string>
+    <string name="c_f7c276969a72" formatted="false">"Analyzing posting…"</string>
     <string name="c_2c5e81714652" formatted="false">"Annual"</string>
     <string name="c_65095904d6da" formatted="false">"Annual fixed amounts"</string>
     <string name="c_471877b7f960" formatted="false">"Another app instance changed saved records. Export your unsaved drafts, then reopen this app before saving. Existing disk records were preserved."</string>
@@ -593,6 +595,7 @@
     <string name="c_bd0b1f1eed33" formatted="false">"Evidence and freshness"</string>
     <string name="c_92a45144a40d" formatted="false">"Exact degree, work dates, responsibilities, relevant years and certifications."</string>
     <string name="c_5675fc37971c" formatted="false">"Exact file bytes saved with your phone draft."</string>
+    <string name="c_79f1b6cf630c" formatted="false">"Excerpts from the posting"</string>
     <string name="c_c8199d708c2b" formatted="false">"Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared."</string>
     <string name="c_69fddde86a02" formatted="false">"Existing notes, saved roles and application history stay available. A search result or a saved link is not an application."</string>
     <string name="c_e72d5d8d0b16" formatted="false">"Expanded"</string>
@@ -675,6 +678,7 @@
     <string name="c_866f1efdcff4" formatted="false">"Hide source details"</string>
     <string name="c_bef6d05a7949" formatted="false">"Hide storage details"</string>
     <string name="c_8a5f1ab00ad1" formatted="false">"Hide unverified earlier leads"</string>
+    <string name="c_37b7007b5a16" formatted="false">"Highlights selected on this iPhone"</string>
     <string name="c_8d406a98f135" formatted="false">"Historical Saudi salary examples · 2025"</string>
     <string name="c_7f387db0fcf6" formatted="false">"Historical data recovery"</string>
     <string name="c_e06112b0fa4a" formatted="false">"Historical fields to repair"</string>
@@ -1043,6 +1047,7 @@
     <string name="c_1853eb2e9e5e" formatted="false">"Portfolio"</string>
     <string name="c_bf69509f089d" formatted="false">"Portfolio HTTPS link (optional)"</string>
     <string name="c_afd80c5a1b84" formatted="false">"Posted"</string>
+    <string name="c_b3245b8fe64f" formatted="false">"Posting analysis"</string>
     <string name="c_7189ae0c996d" formatted="false">"Preferences help describe your search. They do not confirm work authorization or employer eligibility."</string>
     <string name="c_a212566e6237" formatted="false">"Preferred city text, optional"</string>
     <string name="c_2612d3d490bb" formatted="false">"Prepare a fresh review before applying."</string>
@@ -1848,6 +1853,7 @@
     <string name="c_3564c181c43a" formatted="false">"This phone is connected"</string>
     <string name="c_b3831fdaba69" formatted="false">"This phone reached its private workspace storage limit. Existing drafts were kept; export and clear an unused workspace before adding another."</string>
     <string name="c_fd799aa91f5a" formatted="false">"This portable backup would contain displayed historical escapes. Export the complete raw recovery file, or repair the affected details first."</string>
+    <string name="c_4e5f06b918e4" formatted="false">"This posting has no description to analyze."</string>
     <string name="c_b0259a4c47c3" formatted="false">"This preserved copy is no longer available."</string>
     <string name="c_cfbab32a3d8a" formatted="false">"This private plan stays with the earlier local record. It is not an application receipt and is not copied into a connected account."</string>
     <string name="c_b72835e049f8" formatted="false">"This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded."</string>
