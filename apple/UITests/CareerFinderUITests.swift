@@ -2538,6 +2538,27 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testPostingAnalysisReadsEmployerTextInBothLanguages() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", discoveryDates: true, employerLabels: true)
+            tab(arabic ? "البحث" : "Search", in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app); search.tap()
+            let row = element("discovery.job.fixture-design", app: app)
+            tapVisibleText(row, in: app)
+            let analyze = app.buttons["discovery.analyzePosting"]
+            tapVisibleText(analyze, in: app)
+            let headings = arabic ? ["مقتطفات من الإعلان", "أبرز التفاصيل المختارة على هذا الجهاز"] :
+                ["Excerpts from the posting", "Highlights selected on this iPhone"]
+            let header = app.staticTexts.matching(NSPredicate(format: "label IN %@", headings)).firstMatch
+            XCTAssertTrue(header.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts["We are a startup building accessible planning tools."].exists)
+            capture("source-highlights-" + (arabic ? "ar" : "en"), app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testDiscoveryEmployerLabelsEnglish() { verifyDiscoveryEmployerLabels(arabic: false) }
 
     @MainActor
