@@ -2635,6 +2635,27 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testPostingAnalysisReadsEmployerTextInBothLanguages() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", discoveryDates: true, employerLabels: true)
+            tab(arabic ? "البحث" : "Search", in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app); search.tap()
+            let row = element("discovery.job.fixture-design", app: app)
+            tapVisibleText(row, in: app)
+            let analyze = app.buttons["discovery.analyzePosting"]
+            tapVisibleText(analyze, in: app)
+            let headings = arabic ? ["مقتطفات من الإعلان", "أبرز التفاصيل المختارة على هذا الجهاز"] :
+                ["Excerpts from the posting", "Highlights selected on this iPhone"]
+            let header = app.staticTexts.matching(NSPredicate(format: "label IN %@", headings)).firstMatch
+            XCTAssertTrue(header.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts["We are a startup building accessible planning tools."].exists)
+            capture("source-highlights-" + (arabic ? "ar" : "en"), app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testDiscoveryEmployerLabelsEnglish() { verifyDiscoveryEmployerLabels(arabic: false) }
 
     @MainActor
@@ -2663,6 +2684,43 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(select.label.hasPrefix("Interface designer at Synthetic employer, Location: "),
                       "The discovered role, employer and location must be announced in the actual application workspace")
         capture("07-discovery-to-application-workspace", app: app)
+    }
+
+    @MainActor
+    func testSavedDiscoveryPostingExcerptSurvivesOfflineRelaunch() {
+        let fixtureID = UUID().uuidString
+        let app = launch(id: fixtureID)
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let role = element("discovery.job.fixture-design", app: app)
+        reveal(role, in: app)
+        role.tap()
+        let save = app.buttons["discovery.saveOpportunity"]
+        reveal(save, in: app)
+        save.tap()
+        XCTAssertTrue(element("discovery.saved", app: app).waitForExistence(timeout: 5))
+        app.terminate()
+
+        let relaunched = launch(id: fixtureID)
+        tab("Saved", in: relaunched)
+        let saved = relaunched.staticTexts["Interface designer"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        saved.tap()
+        XCTAssertTrue(relaunched.navigationBars["Saved opportunity"].waitForExistence(timeout: 5))
+        let excerpt = relaunched.staticTexts["saved.posting.excerpt"]
+        reveal(excerpt, in: relaunched)
+        XCTAssertEqual(excerpt.label, "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.")
+        XCTAssertTrue(relaunched.staticTexts["Saved posting excerpt"].exists)
+        let source = element("saved.posting.source", app: relaunched)
+        reveal(source, in: relaunched)
+        XCTAssertTrue(source.exists)
+        let checked = element("saved.posting.checked", app: relaunched)
+        reveal(checked, in: relaunched)
+        XCTAssertTrue(checked.exists)
+        let link = element("saved.posting.open", app: relaunched)
+        reveal(link, in: relaunched)
+        XCTAssertEqual(link.label, "Open employer posting")
+        capture("saved-posting-after-offline-relaunch", app: relaunched)
     }
 
     /// The posting is the SwiftUI link that owns this identifier. A button query
