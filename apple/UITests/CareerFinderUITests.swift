@@ -1545,6 +1545,40 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testDuplicateOpportunityCorrectionClearsWhenTheLinkChanges() {
+        let savedLink = "https://careers.example.com/jobs/private-record"
+        let cases: [(languages: String, message: String, editor: String)] = [
+            ("(en)", "This opportunity is already in your workspace.", "Add opportunity"),
+            ("(ar)", "هذه الفرصة موجودة بالفعل في مساحة عملك.", "إضافة فرصة")
+        ]
+        for item in cases {
+            let app = launch(languages: item.languages, largeText: true)
+            addLocalOpportunity(in: app, title: "مصمم منتجات", company: "Synthetic employer")
+            let add = app.buttons["home.addOpportunity"]; reveal(add, in: app); add.tap()
+            replace(app.textFields["opportunity.url"], with: savedLink, in: app)
+            replace(app.textFields["opportunity.title"], with: "مصمم منتجات", in: app)
+            replace(app.textFields["opportunity.company"], with: "Synthetic employer", in: app)
+            app.buttons["opportunity.save"].tap()
+            let correction = app.staticTexts["opportunity.error"]
+            let link = app.textFields["opportunity.url"]
+            let title = app.textFields["opportunity.title"]
+            reveal(correction, in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.isHittable && correction.label == item.message
+                    && correction.frame.maxY <= title.frame.minY
+                    && link.hasFocus
+            }, .completed, "A duplicate link correction belongs with the job link")
+            replace(link, with: "https://careers.example.com/jobs/second-synthetic", in: app)
+            XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
+                           "Editing the link clears the duplicate correction")
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[item.editor].exists }, .completed,
+                           "A different public link can be added after the correction")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testOpportunityDiscardRequiresExplicitChoice() {
         let app = launch()
         app.buttons["home.addOpportunity"].tap()

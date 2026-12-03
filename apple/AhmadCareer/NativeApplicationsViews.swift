@@ -1216,6 +1216,8 @@ struct NativeOpportunityEditor: View {
     }
     private var changed: Bool { draft != original }
     private var invalidLink: Bool { issue == MobileApplicationPolicy.invalidJobLinkMessage }
+    private var duplicateLink: Bool { issue == MobileApplicationPolicy.duplicateOpportunityMessage }
+    private var linkCorrection: Bool { invalidLink || duplicateLink }
 
     private func correction(_ message: String) -> some View {
         Text(l10n.message(message))
@@ -1235,7 +1237,7 @@ struct NativeOpportunityEditor: View {
                             .accessibilityIdentifier("opportunity.url")
                             .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
                     }
-                    if invalidLink, let issue { correction(issue) }
+                    if linkCorrection, let issue { correction(issue) }
                 } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
                 }
@@ -1261,7 +1263,7 @@ struct NativeOpportunityEditor: View {
                         }
                     }
                 }
-                if !invalidLink, let issue { Section { correction(issue) } }
+                if let issue, !linkCorrection { Section { correction(issue) } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1282,8 +1284,12 @@ struct NativeOpportunityEditor: View {
                                 closingIntentionally = true; dismiss()
                             }
                             else {
-                                issue = model.message
-                                if invalidLink { focusedField = "url" }
+                                let reported = model.message
+                                issue = reported
+                                if reported == MobileApplicationPolicy.invalidJobLinkMessage
+                                    || reported == MobileApplicationPolicy.duplicateOpportunityMessage {
+                                    focusedField = "url"
+                                }
                             }
                         } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("opportunity.save")
@@ -1316,7 +1322,7 @@ struct NativeOpportunityEditor: View {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
             }
             .onChange(of: draft.url) { _ in
-                if invalidLink { issue = nil }
+                if linkCorrection { issue = nil }
             }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
