@@ -406,7 +406,7 @@ struct CVProfileSuggestions {
             let prefix = line.prefix { $0 != ":" && $0 != "：" }
             return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
         })
-        let sectionTitles: Set<String> = ["summary", "professional summary", "experience", "work experience",
+        let sectionTitles: Set<String> = ["summary", "profile summary", "professional summary", "experience", "work experience",
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
         let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
         let headerText = header.joined(separator: "\n")
@@ -529,6 +529,7 @@ struct CVProfileSuggestions {
         if !skillLines.isEmpty { found[.skills] = skillLines.joined(separator: ", ") }
         let roles = Self.sectionItems(lines, headings: ["target roles", "target jobs", "desired roles", "desired job titles", "desired position", "الوظائف المستهدفة", "المسميات المستهدفة", "المسمى الوظيفي المستهدف"])
         if !roles.isEmpty { found[.targetRoles] = roles.joined(separator: ", ") }
+        else { found[.targetRoles] = Self.summaryTargetRoles(in: parsedSections, residenceCity: found[.city]) }
         if let countries = Self.labeled(lines, labels: ["Target countries", "Preferred countries", "الدول المستهدفة", "الدول المفضلة"]) {
             let items = Self.listParts(countries)
             let codes = items.compactMap { Self.countryCodes[$0.lowercased()] }
@@ -612,7 +613,7 @@ struct CVProfileSuggestions {
         return capabilityHeadings.contains(base)
     }
     private static let sectionHeadings: Set<String> = Set([
-        "profile", "professional profile", "personal profile", "about me", "summary", "professional summary",
+        "profile", "professional profile", "personal profile", "about me", "summary", "profile summary", "professional summary",
         "career summary", "career objective", "objective", "overview", "executive summary",
         "skills", "core skills", "key skills", "technical skills", "clinical skills", "core competencies",
         "competencies", "technologies", "expertise", "areas of expertise",
@@ -923,6 +924,98 @@ struct CVProfileSuggestions {
             }
         }
         return result
+    }
+
+    private static let intentSummaryHeadings: Set<String> = [
+        "profile", "professional profile", "personal profile", "about me", "summary", "profile summary",
+        "professional summary", "career summary", "career objective", "objective", "executive summary",
+        "الملف الشخصي", "الملخص", "الملخص المهني", "نبذة شخصية", "نبذة مهنية", "الهدف المهني"
+    ]
+    private static let intentHistoryHeadings: Set<String> = [
+        "experience", "professional experience", "work experience", "employment", "employment history",
+        "work history", "career history", "الخبرة", "الخبرات", "الخبرات المهنية", "الخبرة العملية",
+        "الخبرات العملية", "التاريخ الوظيفي"
+    ]
+
+    /// A first-person intent sentence in a named summary is evidence of target roles;
+    /// a headline, employer description, residence, or work history is not.
+    private static func summaryTargetRoles(in sections: [CVProfileSection], residenceCity: String?) -> String? {
+        var candidates = Set<String>()
+        for section in sections.prefix(while: {
+            let title = heading($0.title)
+            return !referenceSectionHeadings.contains(title) && !intentHistoryHeadings.contains(title)
+        }) where intentSummaryHeadings.contains(heading(section.title)) {
+            let prose = String(section.text.prefix(1_600))
+                .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            for rawSentence in prose.components(separatedBy: CharacterSet(charactersIn: ".!?؛؟")) {
+                let sentence = rawSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let roles = englishIntentRoles(sentence, residenceCity: residenceCity)
+                    ?? arabicIntentRoles(sentence, residenceCity: residenceCity) { candidates.insert(roles) }
+            }
+        }
+        return candidates.count == 1 ? candidates.first : nil
+    }
+
+    private static func englishIntentRoles(_ sentence: String, residenceCity: String?) -> String? {
+        guard sentence.range(of: #"(?i)^seeking\s+"#, options: .regularExpression) != nil else { return nil }
+        var text = sentence.replacingOccurrences(of: #"(?i)^seeking\s+"#, with: "", options: .regularExpression)
+        guard (4...170).contains(text.count), !text.contains("@"), !text.contains("://") else { return nil }
+        if let locationRange = text.range(of: #"(?i)\s+in\s+[\p{L}\p{M}][\p{L}\p{M} '-]{1,45}$"#,
+                                          options: .regularExpression) {
+            let location = String(text[locationRange]).replacingOccurrences(of: #"(?i)^\s+in\s+"#, with: "",
+                                                                           options: .regularExpression)
+            let matchesResidence = residenceCity.map { heading($0) == heading(location) } ?? false
+            let titleCased = location.split(whereSeparator: { $0.isWhitespace }).allSatisfy { $0.first?.isUppercase == true }
+            guard matchesResidence || titleCased else { return nil }
+            text = String(text[..<locationRange.lowerBound])
+        }
+        if text.range(of: #"(?i)^an?\s+.+\s+role\s+or\s+.+$"#, options: .regularExpression) != nil {
+            text = text.replacingOccurrences(of: #"(?i)\s+role\s+or\s+"#, with: ", ", options: .regularExpression)
+        } else {
+            guard text.range(of: #"(?i)\s+roles?$"#, options: .regularExpression) != nil else { return nil }
+            text = text.replacingOccurrences(of: #"(?i)\s+roles?$"#, with: "", options: .regularExpression)
+        }
+        text = text.replacingOccurrences(of: #"(?i)^an?\s+"#, with: "", options: .regularExpression)
+        let andParts = text.replacingOccurrences(of: #"(?i)\s+and\s+"#, with: "|", options: .regularExpression)
+            .components(separatedBy: "|")
+        let separator: String? = text.contains(",") ? #"(?i)\s*,\s*(?:and\s+)?"#
+            : text.range(of: #"(?i)\s+or\s+"#, options: .regularExpression) != nil ? #"(?i)\s+or\s+"#
+            : andParts.count == 2 && andParts.allSatisfy({ $0.split(whereSeparator: { $0.isWhitespace }).count >= 2 })
+                ? #"(?i)\s+and\s+"# : nil
+        let parts = separator.map { text.replacingOccurrences(of: $0, with: "|", options: .regularExpression)
+            .components(separatedBy: "|") } ?? [text]
+        let items = parts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard (1...5).contains(items.count), items.allSatisfy({ validIntentRole($0, listCount: items.count) }) else { return nil }
+        return items.joined(separator: ", ")
+    }
+
+    private static func validIntentRole(_ item: String, listCount: Int) -> Bool {
+        let words = item.split(whereSeparator: { $0.isWhitespace })
+        guard (1...6).contains(words.count), item.count <= 70,
+              item.range(of: #"^[\p{L}\p{M}][\p{L}\p{M}\p{N}+#&/' -]*$"#, options: .regularExpression) != nil,
+              item.range(of: #"(?i)\b(?:any|various|suitable|flexible|new|exciting|challenging|opportunities|jobs|positions|roles)\b"#,
+                            options: .regularExpression) == nil else { return false }
+        let modifiers: Set<String> = ["full-time", "part-time", "remote", "hybrid", "onsite", "on-site", "senior", "junior"]
+        if words.allSatisfy({ modifiers.contains($0.lowercased()) }) { return false }
+        let singleRoleNames: Set<String> = ["engineering", "development", "design", "research", "testing", "training",
+                                            "evaluation", "content", "operations", "management", "nursing", "consulting"]
+        return words.count > 1 || listCount >= 3 || singleRoleNames.contains(item.lowercased())
+    }
+
+    private static func arabicIntentRoles(_ sentence: String, residenceCity: String?) -> String? {
+        guard sentence.range(of: #"^(?:أبحث|ابحث) عن دور في\s+"#, options: .regularExpression) != nil else { return nil }
+        var role = sentence.replacingOccurrences(of: #"^(?:أبحث|ابحث) عن دور في\s+"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let city = residenceCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty,
+           role.hasSuffix(" في " + city) {
+            role = String(role.dropLast((" في " + city).count))
+        } else if role.range(of: #"\s+في\s+"#, options: .regularExpression) != nil { return nil }
+        let words = role.split(whereSeparator: { $0.isWhitespace })
+        guard (2...8).contains(words.count), role.count <= 100, !role.contains("@"), !role.contains("://"),
+              role.range(of: #"^[\p{Arabic}\p{M} ]+$"#, options: .regularExpression) != nil,
+              role.range(of: #"هندس|برمج|تطو|ذكاء|بيانات|اختبار|تصميم|جودة|إدار|أمن|تعليم|صحة|تمريض|تشغيل|تسويق|منتج|تدريب"#,
+                         options: .regularExpression) != nil else { return nil }
+        return role
     }
 
     private static func explicitSkillItems(_ lines: [String]) -> [String] {
