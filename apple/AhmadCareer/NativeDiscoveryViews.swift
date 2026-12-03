@@ -661,12 +661,36 @@ private struct NativeDiscoveryJobDetail: View {
         NativeList {
             Section {
                 Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                Text(job.company).font(.headline)
-                Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
-                if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
-                if job.stale { Label(l10n("Earlier result · confirm the posting is still open"), systemImage: "clock") }
+                Text(job.company).font(.headline).fixedSize(horizontal: false, vertical: true)
+                Label {
+                    Text(job.location.isEmpty ? l10n("Location not specified") : job.location)
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "mappin")
+                }
+                if job.remote == true {
+                    Label {
+                        Text(l10n("Remote wording found · confirm eligible locations"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "globe")
+                    }
+                    .accessibilityIdentifier("discovery.job.remoteConfirm")
+                }
+                if job.stale {
+                    Label {
+                        Text(l10n("Earlier result · confirm the posting is still open"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "clock")
+                    }
+                }
             }
-            if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
+            if !job.summary.isEmpty {
+                Section(l10n("From the employer posting")) {
+                    Text(job.summary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Section {
                 if saved {
                     Label(l10n("Saved for application review"), systemImage: "checkmark.circle").accessibilityIdentifier("discovery.saved")
@@ -693,11 +717,22 @@ private struct NativeDiscoveryJobDetail: View {
                 }
                 if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        Label {
+                            Text(l10n("Open employer posting"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "arrow.up.right.square")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("discovery.job.openPosting")
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
             } footer: {
                 Text(l10n("Saving copies this public link and role details into your application workspace. It does not send your profile or submit an application. Confirm qualifications, pay, work authorization and location with the employer."))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.job.saveNotice")
             }
             Section(l10n("Source and freshness")) {
                 LabeledContent(l10n("Employer board"), value: job.sourceName)
@@ -709,7 +744,7 @@ private struct NativeDiscoveryJobDetail: View {
                     LabeledContent(l10n("Published"), value: l10n.date(published))
                 }
                 Text(l10n("This is a public lead, not a verified personal fit score. A listing may change or close after it was checked."))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }.listStyle(.insetGrouped).navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
     }

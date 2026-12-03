@@ -251,6 +251,22 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(remembered.label.contains("Synthetic Harbor Research Studio"), remembered.label)
             XCTAssertTrue(remembered.label.contains(language == "ar" ? "جديدة في هذا البحث" : "New to this search"), remembered.label)
             XCTAssertTrue(remembered.label.contains(language == "ar" ? "عُثر على إشارة للعمل عن بُعد" : "Remote wording found"), remembered.label)
+            remembered.tap()
+            let detailTitle = language == "ar" ? "فرصة" : "Opportunity"
+            XCTAssertTrue(app.navigationBars[detailTitle].waitForExistence(timeout: 8))
+            let remote = app.descendants(matching: .any).matching(identifier: "discovery.job.remoteConfirm").firstMatch
+            reveal(remote, in: app)
+            XCTAssertTrue(remote.isHittable, remote.label)
+            XCTAssertTrue(remote.label.contains(language == "ar" ? "تأكد من المواقع المسموح بها" : "confirm eligible locations"), remote.label)
+            let posting = app.descendants(matching: .any).matching(identifier: "discovery.job.openPosting").firstMatch
+            reveal(posting, in: app)
+            XCTAssertTrue(posting.isHittable, posting.label)
+            XCTAssertTrue(posting.label.contains(language == "ar" ? "فتح إعلان جهة العمل" : "Open employer posting"), posting.label)
+            let notice = app.descendants(matching: .any).matching(identifier: "discovery.job.saveNotice").firstMatch
+            reveal(notice, in: app)
+            XCTAssertTrue(notice.isHittable, notice.label)
+            XCTAssertTrue(notice.label.contains(language == "ar" ? "ينسخ الحفظ هذا الرابط العام" : "Saving copies this public link"), notice.label)
+            app.navigationBars[detailTitle].buttons.firstMatch.tap()
             for _ in 0..<16 {
                 if showAll.exists && showAll.isHittable { break }
                 app.swipeDown()
