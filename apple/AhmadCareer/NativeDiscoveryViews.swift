@@ -198,7 +198,8 @@ struct NativeDiscoveryScreen: View {
                         Text(l10n(page.notice)).font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text(discovery.showNewOnly ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
+                    Text(discovery.showNewOnly || !discovery.alertMatchIDs.isEmpty
+                         ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
                          : l10n.format("Opportunities to review · {0}", [String(discovery.jobs.count)]))
                 }
             }
@@ -239,10 +240,14 @@ struct NativeDiscoveryScreen: View {
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
                             .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
                     }
+                    if !discovery.alertMatchIDs.isEmpty {
+                        Button(l10n("Show all results")) { discovery.clearAlertFocus() }
+                            .frame(minHeight: 44).accessibilityIdentifier("discovery.alert.showAll")
+                    }
                     ForEach(discovery.visibleJobs) { job in
                         NavigationLink { NativeDiscoveryJobDetail(job: job) } label: {
                             VStack(alignment: .leading, spacing: 7) {
-                                if discovery.newJobIDs.contains(job.id) {
+                                if discovery.newJobIDs.contains(job.id) || discovery.alertMatchIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
                                         .font(.caption.weight(.semibold)).foregroundStyle(NativeDesign.accent)
                                         .accessibilityIdentifier("discovery.new.\(job.id)")

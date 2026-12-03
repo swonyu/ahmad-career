@@ -400,6 +400,52 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: receipt), before)
     }
 
+    func testWatchWithoutMatchIDsStillLoads() async throws {
+        let fixture = try await startedWatch()
+        var object = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.alertsFile)) as! [String: Any]
+        object.removeValue(forKey: "latestMatchIDs")
+        let watch = try JSONDecoder().decode(SearchAlertWatch.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(watch.latestMatchIDs, [])
+        XCTAssertTrue(watch.valid)
+    }
+
+    func testCompleteCheckRemembersTheNewRole() async throws {
+        let fixture = try await startedWatch()
+        let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        var due = saved
+        due.nextEligibleAt = saved.lastCheckedAt
+        let file = fixture.root.appendingPathComponent("due-bc/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(due).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertTrue(await fixture.alerts.checkIfDue())
+        let senior = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery)
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), fixture.discovery.jobs.map(\.id))
+    }
+
+    func testOpeningTheAlertShowsOnlyTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let role = try XCTUnwrap(fixture.discovery.jobs.first)
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [role.id]
+        XCTAssertTrue(watch.valid)
+        let reloaded = fixture.root.appendingPathComponent("reopen/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: reloaded.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: reloaded)
+        fixture.alerts.configure(file: reloaded, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        fixture.discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(fixture.discovery.alertMatchIDs, [role.id])
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+        XCTAssertEqual(fixture.discovery.jobs.count, 2)
+        fixture.discovery.clearAlertFocus()
+        XCTAssertEqual(fixture.discovery.visibleJobs.count, 2)
+    }
+
     func testPostedAlertPreviewOmitsEmployerRoleAndLocation() async throws {
         let fixture = try await startedWatch()
         _ = try makeDue(fixture)

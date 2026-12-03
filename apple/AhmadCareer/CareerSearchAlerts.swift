@@ -206,6 +206,9 @@ struct SearchAlertWatch: Codable, Equatable {
     var lastCheckedAt: Date
     var nextEligibleAt: Date
     var pendingSummary: SearchAlertPendingSummary? = nil
+    /// Roles from the latest alert. They stay on the watch after the summary is delivered
+    /// so opening the alert can show those roles instead of the whole board.
+    var latestMatchIDs: [String] = []
 
     var valid: Bool {
         guard schemaVersion == 1, scope.valid, query.validationError == nil,
@@ -217,11 +220,50 @@ struct SearchAlertWatch: Codable, Equatable {
               Set(search.boards.map(\.sourceId)) == Set(sources), search.boards.allSatisfy(\.ready),
               lastCheckedAt.timeIntervalSince1970.isFinite, nextEligibleAt.timeIntervalSince1970.isFinite,
               lastCheckedAt.timeIntervalSince1970 >= 0, nextEligibleAt >= lastCheckedAt else { return false }
+        let seen = Set(search.boards.flatMap(\.seenIds))
+        guard latestMatchIDs.count <= DiscoveryPolicy.maximumStoredJobs,
+              latestMatchIDs == latestMatchIDs.sorted(),
+              Set(latestMatchIDs).count == latestMatchIDs.count,
+              Set(latestMatchIDs).isSubset(of: seen) else { return false }
         if let pendingSummary {
             guard pendingSummary.count > 0, pendingSummary.count <= DiscoveryPolicy.maximumStoredJobs,
                   pendingSummary.checkedAt == lastCheckedAt else { return false }
         }
         return true
+    }
+}
+
+extension SearchAlertWatch {
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, scope, query, sources, history, lastCheckedAt, nextEligibleAt, pendingSummary, latestMatchIDs
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        id = try container.decode(UUID.self, forKey: .id)
+        scope = try container.decode(PhoneRecordScope.self, forKey: .scope)
+        query = try container.decode(DiscoveryQuery.self, forKey: .query)
+        sources = try container.decode([String].self, forKey: .sources)
+        history = try container.decode(DiscoverySearchHistory.self, forKey: .history)
+        lastCheckedAt = try container.decode(Date.self, forKey: .lastCheckedAt)
+        nextEligibleAt = try container.decode(Date.self, forKey: .nextEligibleAt)
+        pendingSummary = try container.decodeIfPresent(SearchAlertPendingSummary.self, forKey: .pendingSummary)
+        latestMatchIDs = try container.decodeIfPresent([String].self, forKey: .latestMatchIDs) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(id, forKey: .id)
+        try container.encode(scope, forKey: .scope)
+        try container.encode(query, forKey: .query)
+        try container.encode(sources, forKey: .sources)
+        try container.encode(history, forKey: .history)
+        try container.encode(lastCheckedAt, forKey: .lastCheckedAt)
+        try container.encode(nextEligibleAt, forKey: .nextEligibleAt)
+        try container.encodeIfPresent(pendingSummary, forKey: .pendingSummary)
+        try container.encode(latestMatchIDs, forKey: .latestMatchIDs)
     }
 }
 
@@ -463,8 +505,11 @@ final class CareerSearchAlerts: ObservableObject {
         }
         guard ticket == generation, watch?.id == saved.id,
               discovery.currentScope == saved.scope, activeScopeMatches(saved) else { return }
+        let matches = saved.latestMatchIDs
         discovery.query = saved.query
         await discovery.search()
+        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return }
+        discovery.focusAlertMatches(matches, query: saved.query)
     }
 
     @discardableResult
@@ -518,6 +563,7 @@ final class CareerSearchAlerts: ObservableObject {
             updated.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.interval)
             if !result.newIds.isEmpty {
                 updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
+                updated.latestMatchIDs = result.newIds
             }
             guard updated.valid else { throw SearchAlertCheckFailure.incomplete }
             // Commit seen IDs and the retryable summary together before scheduling.
