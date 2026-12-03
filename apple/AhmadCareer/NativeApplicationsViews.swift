@@ -1487,7 +1487,10 @@ struct NativeApplicationConnection: View {
                         Button {
                             Task {
                                 if await model.connect(address: address, code: code) { code = ""; dismiss() }
-                                else { code = ""; issue = model.message }
+                                else {
+                                    code = ""
+                                    issue = NativeApplicationsStore.connectionFailureIssue(connected: model.connected, message: model.message)
+                                }
                             }
                         } label: {
                             HStack {

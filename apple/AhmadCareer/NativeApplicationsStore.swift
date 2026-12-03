@@ -1623,6 +1623,12 @@ final class NativeApplicationsStore: ObservableObject {
         }
         return nil
     }
+    /// The connection sheet already shows an ended-session notice in its header.
+    /// A failed attempt should repeat that notice only when the failure is a different message.
+    static func connectionFailureIssue(connected: Bool, message: String?) -> String? {
+        guard endedConnectionNotice(connected: connected, message: message) == nil else { return nil }
+        return message
+    }
     private func parkRetiredDraftConnection(scope: PhoneRecordScope) {
         var scopes: Set<PhoneRecordScope> = [scope]
         if !scope.isLocal { scopes.insert(PhoneRecordScope()) }

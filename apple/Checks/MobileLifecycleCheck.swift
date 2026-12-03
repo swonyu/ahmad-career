@@ -665,6 +665,8 @@ private final class LifecycleSuite {
             try check(!cancelled && !store.connected && tokens.values.isEmpty
                       && store.message == expiry
                       && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && NativeApplicationsStore.connectionFailureIssue(connected: store.connected, message: store.message) == nil
+                      && NativeApplicationsStore.connectionFailureIssue(connected: false, message: "The pairing code was not accepted.") == "The pairing code was not accepted."
                       && store.profile.firstName == "Private before expiry"
                       && store.restoredRecordDraft(for: context)?.note == note.note
                       && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("CANCELLED") }
