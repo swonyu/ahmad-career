@@ -62,11 +62,12 @@ final class CareerFinderUITests: XCTestCase {
             if exists && frame.midY.isFinite && frame.height > 0 {
                 XCTAssertGreaterThan(viewport.height, 120, "A control needs a usable content viewport")
                 let downward = frame.midY < viewport.midY
-                let distance = min(180, viewport.height * 0.36)
+                let distance = min(180, viewport.height * 0.36, max(44, abs(frame.midY - viewport.midY)))
                 let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
                 let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
                 let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
-                from.press(forDuration: 0.05, thenDragTo: to)
+                // Stop the scroll on release so long text can settle between the two bars.
+                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
             } else { app.swipeUp() }
         }
         capture("control-not-fully-reachable", app: app)
@@ -2275,6 +2276,48 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(element(linkID, app: app).label.contains("Previous application or attempt"), hasHistory)
         }
         app.terminate()
+    }
+
+    @MainActor
+    func testDiscoverySharePreviewKeepsThePublicPostingOnly() {
+        let summary = "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying."
+        let address = "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111"
+        let lines = ["Interface designer", "Synthetic employer", "Synthetic employer"]
+        for (language, largeText) in [("en", false), ("ar", false), ("en", true), ("ar", true)] {
+            let arabic = language == "ar"
+            let app = launch(largeText: largeText, languages: arabic ? "(ar)" : "(en)")
+            tab(arabic ? "البحث" : "Search", in: app)
+            app.buttons["discovery.search"].tap()
+            let role = element("discovery.job.fixture-design", app: app)
+            if largeText { tapVisibleText(role, in: app) } else { reveal(role, in: app); role.tap() }
+            let detail = arabic ? "فرصة" : "Opportunity"
+            XCTAssertTrue(app.navigationBars[detail].waitForExistence(timeout: 5), "Discovery detail opens the synthetic posting")
+            let postingSummary = app.staticTexts[summary]
+            for _ in 0..<10 where !postingSummary.exists { app.swipeUp() }
+            XCTAssertEqual(postingSummary.label, summary, "The posting summary stays on the detail")
+            let link = element("discovery.externalPosting", app: app)
+            reveal(link, in: app)
+            XCTAssertTrue(link.exists && link.isHittable && link.frame.height >= 44, "The employer posting is a link at least 44 points high")
+            let share = app.buttons[arabic ? "مشاركة الوظيفة مع صديق" : "Share job with a friend"]
+            reveal(share, in: app)
+            share.tap()
+            for (index, line) in lines.enumerated() {
+                let text = app.staticTexts["jobShare.line.\(index)"]
+                reveal(text, in: app)
+                XCTAssertEqual(text.label, line)
+                XCTAssertFalse(text.label.contains(summary), "The public line does not include the posting summary")
+            }
+            let url = app.staticTexts["jobShare.url"]
+            reveal(url, in: app)
+            XCTAssertEqual(url.label, address)
+            XCTAssertFalse(url.label.contains(summary), "The public URL does not include the posting summary")
+            XCTAssertLessThanOrEqual(url.frame.width, app.frame.width, "The public URL stays inside the screen")
+            XCTAssertTrue(app.buttons["jobShare.send"].exists)
+            XCTAssertEqual(app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count, 0,
+                           "Share stays a button and is not a second destination")
+            XCTAssertEqual(app.state, .runningForeground, "The employer link and Share are not activated")
+            app.terminate()
+        }
     }
 
     @MainActor
