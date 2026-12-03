@@ -941,6 +941,10 @@ private struct NativeCurrentSearchApply: View {
     @State private var activeBatch: [DiscoveryJob] = []
     @State private var readyInBatch = 0
     @State private var reviewSheet = false
+    @State private var rereviewChoices = false
+    @State private var continueRereviewOnDismiss = false
+    @State private var rereviewPreparationConsent = false
+    @FocusState private var rereviewFocusedMessage: String?
     @State private var restarting = false
     @State private var activePlanID: String?
     @State private var stoppedPlanForRereview: String?
@@ -1063,6 +1067,13 @@ private struct NativeCurrentSearchApply: View {
             searchHeld: searchStillHeld, savedProfileDiffers: savedProfileDiffers,
             batchPrepared: !activeBatch.isEmpty, planOpen: applications.plan != nil,
             runStopped: stopped, submissionBlocked: submissionBlocked)
+    }
+    private var freshRereviewChoicesComplete: Bool {
+        rereviewPreparationConsent && activeJobIDs.count == activeBatch.count && !activeJobIDs.isEmpty
+            && activeJobIDs.allSatisfy { id in
+                applications.answers[id]?["consentStore"]?.bool == true
+                    && applications.answers[id]?["consentMarketing"]?.bool != nil
+            }
     }
     private var unresolvedSubmission: Bool {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
@@ -1263,7 +1274,7 @@ private struct NativeCurrentSearchApply: View {
                                     .accessibilityIdentifier("discovery.currentSearchApply.review")
                             } else if canRereview {
                                 Button {
-                                    Task { await rereviewPreparedBatch() }
+                                    beginRereviewChoices()
                                 } label: {
                                     HStack(spacing: 10) {
                                         if restarting || preparing { ProgressView().tint(NativeDesign.actionText) }
@@ -1373,6 +1384,12 @@ private struct NativeCurrentSearchApply: View {
                     applications.selected = []
                 })
             }
+            .sheet(isPresented: $rereviewChoices, onDismiss: {
+                if continueRereviewOnDismiss {
+                    continueRereviewOnDismiss = false
+                    Task { await rereviewPreparedBatch() }
+                }
+            }) { rereviewChoicesView }
             .onChange(of: applications.plan?["id"]?.string) { _ in
                 guard let current = applications.plan, let id = current["id"]?.string,
                       !activeBatch.isEmpty, let items = current["items"]?.array.map(\.object),
@@ -1411,6 +1428,86 @@ private struct NativeCurrentSearchApply: View {
                 if !Task.isCancelled { issue = error.localizedDescription }
             }
             collecting = false; collectionTask = nil
+        }
+    }
+
+    @MainActor private func beginRereviewChoices() {
+        guard canRereview, activeJobIDs.count == activeBatch.count, !activeJobIDs.isEmpty else { return }
+        for id in activeJobIDs { applications.answers[id] = [:] }
+        rereviewPreparationConsent = false
+        continueRereviewOnDismiss = false
+        rereviewChoices = true
+    }
+
+    private func rereviewChoice(_ id: String, _ field: String) -> Binding<String> {
+        Binding(get: {
+            guard let value = applications.answers[id]?[field] else { return "" }
+            return value.bool ? "yes" : "no"
+        }, set: { choice in
+            if choice.isEmpty { applications.answers[id, default: [:]].removeValue(forKey: field) }
+            else { applications.answers[id, default: [:]][field] = .bool(choice == "yes") }
+        })
+    }
+
+    private var rereviewChoicesView: some View {
+        NavigationStack {
+            NativeList {
+                Section {
+                    Text(l10n("Review this exact batch. Nothing was sent to an employer."))
+                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."),
+                           isOn: $rereviewPreparationConsent)
+                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.consent")
+                }
+                ForEach(Array(activeBatch.enumerated()), id: \.offset) { index, job in
+                    if activeJobIDs.indices.contains(index) {
+                        let id = activeJobIDs[index]
+                        Section {
+                            Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                            TextField(l10n("Message to this employer (optional)"), text: Binding(
+                                get: { applications.answers[id]?["comments"]?.string ?? "" },
+                                set: { applications.answers[id, default: [:]]["comments"] = .string($0) }
+                            ), axis: .vertical)
+                                .focused($rereviewFocusedMessage, equals: id)
+                                .accessibilityIdentifier("discovery.currentSearchApply.rereview.message." + id)
+                            Picker(l10n("Store and process this application"), selection: rereviewChoice(id, "consentStore")) {
+                                Text(l10n("Not answered")).tag("")
+                                Text(l10n("I agree")).tag("yes")
+                                Text(l10n("I do not agree")).tag("no")
+                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentStore." + id)
+                            Picker(l10n("Contact me about future roles"), selection: rereviewChoice(id, "consentMarketing")) {
+                                Text(l10n("Not answered")).tag("")
+                                Text(l10n("Yes")).tag("yes")
+                                Text(l10n("No")).tag("no")
+                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentMarketing." + id)
+                        } header: { Text(job.title) }
+                    }
+                }
+            }
+            .navigationTitle(l10n("Review this batch"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(l10n("Cancel")) { rereviewChoices = false }
+                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(l10n("Review this batch")) {
+                        guard freshRereviewChoicesComplete, canRereview else { return }
+                        continueRereviewOnDismiss = true
+                        rereviewChoices = false
+                    }
+                    .disabled(!freshRereviewChoicesComplete || !canRereview)
+                    .accessibilityIdentifier("discovery.currentSearchApply.rereview.continue")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(l10n("Done typing")) {
+                        rereviewFocusedMessage = nil
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                }
+            }
         }
     }
 
@@ -1529,7 +1626,8 @@ private struct NativeCurrentSearchApply: View {
     }
 
     @MainActor private func rereviewPreparedBatch() async {
-        guard canRereview, !restarting, !preparing, let planID = activePlanID else { return }
+        guard canRereview, freshRereviewChoicesComplete, !restarting, !preparing,
+              let planID = activePlanID else { return }
         restarting = true
         defer { restarting = false }
         issue = nil
