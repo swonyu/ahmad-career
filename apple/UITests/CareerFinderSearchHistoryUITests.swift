@@ -258,6 +258,9 @@ class SearchHistoryUITestCase: XCTestCase {
         let shown = language == "ar" ? "المعروض: 1 من 2" : "1 of 2 shown"
         try require(app.staticTexts.allElementsBoundByIndex.contains { normalized($0.label) == shown },
                     "The local filter honestly reports one shown of two retained results", app: app)
+        try newOnly(false, app: app)
+        try reveal(role(102, in: app), app: app)
+        try require(role(102, in: app).exists, "Clearing New only restores previously seen results", app: app)
         app.terminate()
 
         app = try launch(sequence: "unavailable")
@@ -279,18 +282,14 @@ class SearchHistoryUITestCase: XCTestCase {
 
         app = try launch(sequence: "cb")
         try search(app); try count(0, app: app)
+        let comparisonHeading = language == "ar" ? "الجديد منذ بحثي السابق" : "New since my last search"
+        try require(!item("discovery.newOnly", in: app).exists && !app.staticTexts[comparisonHeading].exists,
+                    "A complete zero-new comparison shows only its localized count", app: app)
         try reveal(role(102, in: app), app: app)
         try require(!role(102, in: app).label.contains(badgeLabel), "Reordering does not make B new", app: app)
         try reveal(role(103, in: app), app: app)
         try require(!role(103, in: app).label.contains(badgeLabel), "Reordering does not make C new", app: app)
         try captureRole("reorder-zero-new", number: 103, app: app)
-        try newOnly(true, app: app)
-        let showAll = item("discovery.showAll", in: app)
-        try reveal(showAll, app: app)
-        try require(!role(102, in: app).exists && !role(103, in: app).exists, "Zero newness produces an honest empty filtered list", app: app)
-        record("reorder-empty-new-only", app: app)
-        try tap(showAll, app: app)
-        try reveal(role(102, in: app), app: app); try reveal(role(103, in: app), app: app)
         app.terminate()
     }
 }
