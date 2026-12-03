@@ -875,6 +875,8 @@ private struct NativeDiscoveryJobDetail: View {
                 }
             }
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
+            let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
+            NativeJobPostingAnalysis(source: source).id(source).id(l10n.locale)
             Section {
                 if saved {
                     Label(savedStatus, systemImage: "checkmark.circle")
@@ -949,6 +951,50 @@ private struct NativeDiscoveryJobDetail: View {
             saveFocusRequest += 1
         } else if let feedback {
             UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
+        }
+    }
+}
+
+private struct NativeJobPostingAnalysis: View {
+    @NativeLocalization private var l10n
+
+    let source: JobPostingAnalysis.Source
+    @State private var requested = false
+    @State private var result: JobPostingAnalysis.Result?
+
+    var body: some View {
+        Section(l10n("Posting analysis")) {
+            if let result {
+                if result.excerpts.isEmpty {
+                    Text(l10n("This posting has no description to analyze."))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(l10n(result.usedModel ? "Highlights selected on this iPhone" : "Excerpts from the posting"))
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(result.excerpts, id: \.self) { excerpt in
+                        Text(verbatim: excerpt)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else if requested {
+                ProgressView(l10n("Analyzing posting…"))
+            } else {
+                Button {
+                    requested = true
+                } label: {
+                    Label(l10n("Analyze posting"), systemImage: "text.magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("discovery.analyzePosting")
+            }
+        }
+        .task(id: requested) {
+            guard requested, result == nil else { return }
+            let analysis = await JobPostingAnalysis.analyze(source, locale: l10n.locale)
+            guard !Task.isCancelled else { return }
+            result = analysis
         }
     }
 }
