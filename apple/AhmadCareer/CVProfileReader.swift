@@ -13,7 +13,7 @@ enum CVProfileReader {
 
     enum Limitation: Hashable {
         case pageLimit, textLimit, ocrLimit, ocrUnavailable, ocrFailed
-        case unreadablePage, tooLarge, unreadableDocument, cancelled
+        case unreadablePage, corruptTextLayer, tooLarge, unreadableDocument, cancelled
     }
 
     struct Coverage {
@@ -68,6 +68,7 @@ enum CVProfileReader {
             let text = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             if text.clipped { limitations.insert(.textLimit) }
+            if hasCorruptArabicTextLayer(text.value) { limitations.insert(.corruptTextLayer) }
             var pageLines = text.value.isEmpty ? [] : [text.value]
             let textLetters = text.value.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
             let needsOCR = textLetters < 20 || hasSubstantialRaster(on: page)
@@ -117,6 +118,31 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// Some system-font PDFs draw correct Arabic but map glyphs back to broken Unicode.
+    /// Shaped letters alone can be valid; repeated ASCII inserted inside Arabic words is not.
+    static func hasCorruptArabicTextLayer(_ text: String) -> Bool {
+        let forms = text.unicodeScalars.filter {
+            (0xFB50...0xFDFF).contains($0.value) || (0xFE70...0xFEFC).contains($0.value)
+        }.count
+        guard forms >= 4 else { return false }
+        let scalars = Array(text.precomposedStringWithCompatibilityMapping.unicodeScalars)
+        guard scalars.count >= 3 else { return false }
+        func arabicLetter(_ scalar: Unicode.Scalar) -> Bool {
+            (0x0600...0x06FF).contains(scalar.value) && CharacterSet.letters.contains(scalar)
+        }
+        var intrusions = 0
+        for index in 1..<(scalars.count - 1) {
+            let scalar = scalars[index]
+            let inserted = scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar)
+                || "#()[]".unicodeScalars.contains(scalar))
+            if inserted && arabicLetter(scalars[index - 1]) && arabicLetter(scalars[index + 1]) {
+                intrusions += 1
+                if intrusions >= 2 { return true }
+            }
+        }
+        return false
     }
 
     private static func limited(_ text: String, characters: Int, lines: Int) -> (value: String, clipped: Bool) {
@@ -271,6 +297,7 @@ struct CVProfileSuggestions {
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
         let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
         let headerText = header.joined(separator: "\n")
+        let contactHeader = Self.contactSegments(header)
         var found: [Field: String] = [:]
         if let email = Self.unique(in: headerText, pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#), email.count <= 254 {
             found[.email] = email.lowercased()
@@ -315,28 +342,26 @@ struct CVProfileSuggestions {
             if let value = Self.labeled(header, labels: labels), value.count <= 100,
                value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
         }
-        let rawPhone = Self.labeled(header, labels: ["Phone", "Mobile", "Telephone", "الجوال", "الهاتف", "رقم الهاتف"])
-            ?? Self.unique(in: headerText, pattern: #"(?<![0-9])\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹](?![0-9])"#)
-        if let rawPhone {
-            let normalized = String(rawPhone.unicodeScalars.map { scalar -> Character in
-                let value = scalar.value
-                if (0x0660...0x0669).contains(value) { return Character(String(value - 0x0660)) }
-                if (0x06F0...0x06F9).contains(value) { return Character(String(value - 0x06F0)) }
-                return Character(String(scalar))
-            })
-            let digits = normalized.filter(\.isNumber)
-            if (7...15).contains(digits.count), normalized.range(of: #"^\+?[0-9 ()-]+$"#, options: .regularExpression) != nil {
-                found[.phone] = normalized
-            }
-        }
-        if let city = Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
+        if let city = Self.labeled(contactHeader, labels: ["City", "المدينة"])
+            ?? Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
            city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
-        if let location = Self.headerLocation(header) {
+        let labeledLocation = Self.labeled(contactHeader, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
+        let standaloneLocation = Self.headerLocation(header) ?? Self.headerLocation(contactHeader)
+        if let location = labeledLocation ?? standaloneLocation {
             if found[.city] == nil { found[.city] = location.city }
             found[.country] = location.country
         }
-        if let country = Self.labeled(header, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"]),
-           let code = Self.countryCodes[country.lowercased()] { found[.country] = code }
+        let labeledCountry = Self.labeled(contactHeader, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+            .flatMap { Self.countryCodes[$0.lowercased()] }
+        if let labeledCountry { found[.country] = labeledCountry }
+        let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
+        let labeledPhones = Set(contactHeader.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
+        if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
+        else if labeledPhones.isEmpty {
+            let countryEvidence = [labeledLocation?.country, standaloneLocation?.country, labeledCountry].compactMap { $0 }
+            let saudi = found[.country] == "SA" && countryEvidence.allSatisfy { $0 == "SA" }
+            found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
+        }
         let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
             ?? roleLine.map { header[$0] }
         if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
@@ -400,6 +425,44 @@ struct CVProfileSuggestions {
 
     private static func heading(_ line: String) -> String {
         line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ":："))).lowercased()
+    }
+    private static func contactSegments(_ lines: [String]) -> [String] {
+        lines.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "|·•")) }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+    private static func normalizedPhone(_ raw: String) -> String? {
+        let normalized = String(raw.unicodeScalars.map { scalar -> Character in
+            let value = scalar.value
+            if (0x0660...0x0669).contains(value) { return Character(String(value - 0x0660)) }
+            if (0x06F0...0x06F9).contains(value) { return Character(String(value - 0x06F0)) }
+            return Character(String(scalar))
+        })
+        let digits = normalized.filter(\.isNumber)
+        guard (7...15).contains(digits.count),
+              normalized.range(of: #"^\+?[0-9 ()-]+$"#, options: .regularExpression) != nil else { return nil }
+        return normalized
+    }
+    private static func unlabeledPhone(in segments: [String], saudi: Bool) -> String? {
+        let plausible = segments.compactMap { segment -> String? in
+            if let whole = normalizedPhone(segment) {
+                let international = whole.hasPrefix("+") && (8...15).contains(whole.filter(\.isNumber).count)
+                let domestic = saudi && whole.range(of: #"^(?:05[0-9]{8}|05[0-9][ -][0-9]{3}[ -][0-9]{4}|05[ -][0-9]{4}[ -][0-9]{4})$"#,
+                                                     options: .regularExpression) != nil
+                if international || domestic { return whole }
+            }
+            return emailAndInternationalPhone(segment)
+        }
+        return Set(plausible.map { $0.filter(\.isNumber) }).count == 1 ? plausible.first : nil
+    }
+    private static func emailAndInternationalPhone(_ segment: String) -> String? {
+        let email = #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
+        let phone = #"\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹]"#
+        let pattern = #"(?i)^(?:(?:e-?mail|البريد(?: الإلكتروني)?)\s*[:：]\s*|✉\s*)?"#
+            + email + #"\s+(?:[☎📞📱]\s*)?("# + phone + #")$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: segment, range: NSRange(segment.startIndex..<segment.endIndex, in: segment)),
+              let range = Range(match.range(at: 1), in: segment) else { return nil }
+        return normalizedPhone(String(segment[range]))
     }
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
