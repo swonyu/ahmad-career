@@ -86,6 +86,15 @@ struct CVProfileReaderCheck {
                 && header.values[.workModes] == "on-site, hybrid, remote",
                 "read location and explicit availability as separate contact header details")
         }
+        let qaRole = "Nora Example\nSoftware QA | Web, Mobile & API Testing\n"
+        let noLocation = CVProfileSuggestions(text: qaRole + "nora@example.test", fingerprint: "role-only")
+        let withLocation = CVProfileSuggestions(text: qaRole + "Jeddah, Saudi Arabia | Available immediately\nnora@example.test",
+                                                fingerprint: "role-and-location")
+        let inQatar = CVProfileSuggestions(text: "Nora Example\nDoha QA\nnora@example.test", fingerprint: "qatar")
+        check(noLocation.values[.city] == nil && noLocation.values[.country] == nil
+            && withLocation.values[.city] == "Jeddah" && withLocation.values[.country] == "SA"
+            && inQatar.values[.city] == "Doha" && inQatar.values[.country] == "QA",
+            "job abbreviations never override a real location, and city plus country code remains supported")
         let nonPreference = CVProfileSuggestions(text: "Nora Example\nTarget countries: Saudi Arabia (Saudi National)\nWorked on on-site, hybrid or remote tooling\nnora@example.test",
                                                  fingerprint: "fictional-narrative")
         check(nonPreference.values[.city] == nil && nonPreference.values[.country] == nil
@@ -309,6 +318,88 @@ struct CVProfileReaderCheck {
             check(pdfExpertise.values[.skills] == expectedExpertise,
                   "the physical PDFKit line breaks produce the same source-backed skills")
         } else { preconditionFailure("synthetic expertise PDF must provide text suggestions") }
+        let professionalSectionsText = """
+            Full name: Talia Example
+            Email: talia@example.test
+            Selected independent projects
+            Built a fictional orchard planner.
+            Additional engineering work
+            Maintained a sample kiln controller.
+            Selected contributions and prototypes
+            Created a classroom prototype.
+            TECHNICAL & AI CAPABILITIES
+            Swift | PDFKit | Model evaluation
+            Credentials
+            Fictional training badge.
+            Education and languages
+            Fictional Academy; Arabic and English.
+            """
+        let professionalSections = CVProfileSuggestions(text: professionalSectionsText,
+            fingerprint: "fictional-professional-sections")
+        let expectedSections = ["", "Selected independent projects", "Additional engineering work",
+            "Selected contributions and prototypes", "TECHNICAL & AI CAPABILITIES", "Credentials",
+            "Education and languages"]
+        check(professionalSections.sections.map(\.title) == expectedSections
+            && professionalSections.sections[1].text == "Built a fictional orchard planner."
+            && professionalSections.sections[2].text == "Maintained a sample kiln controller."
+            && professionalSections.sections[3].text == "Created a classroom prototype."
+            && professionalSections.sections[4].text == "Swift | PDFKit | Model evaluation"
+            && professionalSections.sections[5].text == "Fictional training badge."
+            && professionalSections.sections[6].text == "Fictional Academy; Arabic and English.",
+            "the professional headings preserve seven distinct source blocks and their own text")
+        check(professionalSections.values[.skills] == "Swift, PDFKit, Model evaluation",
+              "the technical capabilities list fills only its explicit skill items")
+        if case .suggestions(let fromPDF, scanned: false) = CVProfileReader.read(textPDF(professionalSectionsText),
+            fingerprint: "fictional-professional-sections-pdf") {
+            check(fromPDF.sections.map(\.title) == expectedSections
+                && fromPDF.values[.skills] == "Swift, PDFKit, Model evaluation",
+                "PDFKit text follows the same section grouping and explicit capabilities path")
+        } else { preconditionFailure("synthetic professional sections PDF must provide text suggestions") }
+        let narrativeCapabilities = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Technical and AI capabilities
+            Model evaluation, built a fictional planner.
+            I worked on a classroom prototype.
+            Credentials
+            Fictional training badge.
+            """, fingerprint: "fictional-capabilities-narrative")
+        check(narrativeCapabilities.values[.skills] == nil
+            && narrativeCapabilities.sections.map(\.title) == ["", "Technical and AI capabilities", "Credentials"],
+            "narrative under the alternate heading stays reviewable without becoming skills")
+        let bulletCapabilities = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Technical & AI Capabilities
+            • Swift
+            • Model evaluation
+            Selected independent projects
+            Built a fictional orchard planner.
+            """, fingerprint: "fictional-bullet-capabilities")
+        check(bulletCapabilities.values[.skills] == "Swift, Model evaluation"
+            && bulletCapabilities.sections.map(\.title) == ["", "Technical & AI Capabilities", "Selected independent projects"],
+            "explicit bullet capabilities fill while the next project's prose stays in its own section")
+        let plainCapabilities = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Technical & AI Capabilities
+            Swift
+            Model evaluation
+            PDFKit
+            Selected contributions and prototypes
+            Built sample tooling
+            for an imaginary team.
+            """, fingerprint: "fictional-plain-capabilities")
+        check(plainCapabilities.values[.skills] == "Swift, Model evaluation, PDFKit"
+            && plainCapabilities.sections.map(\.title) == ["", "Technical & AI Capabilities", "Selected contributions and prototypes"],
+            "short plain capability lines remain distinct while the next section's wrapped prose is excluded")
+        let wrappedNarrativeCapabilities = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Technical & AI Capabilities
+            Built sample tooling
+            for an imaginary team.
+            Credentials
+            Fictional training badge.
+            """, fingerprint: "fictional-wrapped-capabilities-narrative")
+        check(wrappedNarrativeCapabilities.values[.skills] == nil,
+              "a wrapped narrative is not inferred as a list of capabilities")
         let bulletExpertise = CVProfileSuggestions(text: """
             Full name: Talia Example
             Email: talia@example.test
