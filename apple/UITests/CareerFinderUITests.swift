@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -18,6 +18,7 @@ final class CareerFinderUITests: XCTestCase {
         if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
+        if let savedSaudiCity { app.launchEnvironment["CAREER_UI_SAVED_SAUDI_CITY"] = savedSaudiCity }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
@@ -1492,17 +1493,7 @@ final class CareerFinderUITests: XCTestCase {
     private func verifySavedSaudiCityStartsOneSearch(language: String) {
         let arabic = language == "(ar)"
         let city = arabic ? "الرياض" : "Riyadh"
-        let app = launch(languages: language, riyadhBoardSuggestion: true)
-        let edit = app.buttons["home.applicationProfile"]; reveal(edit, in: app); edit.tap()
-        replace(app.textFields["application.city"], with: city, in: app)
-        finishTyping(in: app)
-        let country = app.buttons["application.country"]; reveal(country, in: app); country.tap()
-        let saudi = app.staticTexts[arabic ? "المملكة العربية السعودية" : "Saudi Arabia"]
-        XCTAssertTrue(saudi.waitForExistence(timeout: 10), "The country picker offers canonical Saudi Arabia")
-        saudi.tap()
-        XCTAssertTrue(country.label.contains(arabic ? "السعودية" : "Saudi Arabia"))
-        app.navigationBars.buttons[arabic ? "حفظ" : "Save"].tap()
-
+        let app = launch(languages: language, riyadhBoardSuggestion: true, savedSaudiCity: city)
         tab(arabic ? "البحث" : "Search", in: app)
         let location = app.textFields["discovery.location"]
         XCTAssertTrue(["", arabic ? "نص الموقع (اختياري)" : "Location text (optional)"].contains(location.value as? String ?? ""),
