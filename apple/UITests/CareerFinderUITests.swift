@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -19,6 +19,10 @@ final class CareerFinderUITests: XCTestCase {
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if let savedSaudiCity { app.launchEnvironment["CAREER_UI_SAVED_SAUDI_CITY"] = savedSaudiCity }
+        if savedCVSearch {
+            app.launchEnvironment["CAREER_UI_SAVED_CV_SEARCH"] = "1"
+            app.launchArguments += ["-career.display.appearance.acceptance." + id, "dark"]
+        }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
@@ -1260,6 +1264,32 @@ final class CareerFinderUITests: XCTestCase {
             _ = reachLinkedInEditorControl(last, in: app, scrollDown: false)
             XCTAssertEqual(last.value as? String, "Example")
             capture(language == "(ar)" ? "linkedin-largest-arabic-draft" : "linkedin-largest-english-draft", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testSavedCVOpensEditableSearchAtLargestText() {
+        for arabic in [false, true] {
+            let cityName = arabic ? "الرياض" : "Riyadh"
+            let expectedRole = arabic ? "مهندس برمجيات" : "Software Engineer"
+            let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)",
+                             savedSaudiCity: cityName, savedCVSearch: true)
+            let action = app.buttons["home.discover"]
+            XCTAssertEqual(action.label, arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs from my CV")
+            XCTAssertTrue(action.isHittable)
+            XCTAssertEqual(app.tabBars.buttons.count, 5)
+            XCTAssertFalse(element("profile.essential.resume", app: app).exists)
+            capture(arabic ? "simple-home-ar" : "simple-home-en", app: app)
+            action.tap()
+            let role = app.textFields["discovery.keywords"], city = app.textFields["discovery.location"]
+            XCTAssertTrue(role.waitForExistence(timeout: 10))
+            XCTAssertEqual(role.value as? String, expectedRole)
+            XCTAssertEqual(city.value as? String, cityName)
+            XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists)
+            capture(arabic ? "simple-search-ar" : "simple-search-en", app: app)
+            tab(arabic ? "البداية" : "Start", in: app)
+            XCTAssertEqual(action.label, arabic ? "البحث عن وظائف" : "Search jobs")
             app.terminate()
         }
     }
