@@ -58,7 +58,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 let folder = root.collectionViews.matching(identifier: "File View").cells
                     .matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
                 if folder.exists { break }
-                let back = files.buttons.matching(identifier: "BackButton").element
+                let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
+                    ["BackButton", "DOC.navBarButton.backInHistory"])).element
                 guard back.exists else { break }
                 try chromeTap(back, app: app)
             }
@@ -241,10 +242,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let review = item("profile.cvReview.expand", app: app)
         try wait("The selected synthetic PDF offers its on-device detail review", app: app, timeout: 15) { review.exists }
         try tap(review, app: app)
-        let reviewCity = item("profile.cvReview.city", app: app)
-        try wait("The CV review names its source-backed city", app: app) {
-            reviewCity.exists && (reviewCity.label.contains("Riyadh") || reviewCity.staticTexts["Riyadh"].exists)
-        }
+        let reviewCity = app.staticTexts.matching(NSPredicate(format:
+            "identifier == %@ AND label == %@", "profile.cvReview.city", "Riyadh")).element
+        try reveal(reviewCity, app: app)
+        try require(reviewCity.exists && reviewCity.label == "Riyadh",
+                    "The CV review names its source-backed city", app: app)
         try require(try profileValue("application.city", app: app, forward: false) == "Riyadh",
                     "The empty application city is filled from the actual selected PDF", app: app)
         let targetRoles = item("application.targetRoles", app: app)
