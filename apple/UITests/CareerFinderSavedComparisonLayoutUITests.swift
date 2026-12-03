@@ -168,9 +168,11 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         try require(twoColumns == (size == "UICTContentSizeCategoryL"),
                     "Standard text keeps two columns; XXXL uses full-width cards", app: app)
         record("long-second-opening", app: app, anchor: second)
-        for id in [b, a] {
+        // The second card is mounted after its title is revealed. Visit its
+        // facts first, then scroll backward to the first card in a lazy List.
+        for id in (size == "UICTContentSizeCategoryL" ? [b, a] : [a, b]) {
             let company = fact(id, "company", app: app)
-            try reveal(company, app: app)
+            try reveal(company, app: app, forward: id == a || size == "UICTContentSizeCategoryL")
             try require(whole(company, app: app)
                 && company.label.contains(companyFragment),
                 "Each employer name wraps and remains readable", app: app)
