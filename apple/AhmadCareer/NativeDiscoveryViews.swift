@@ -769,7 +769,7 @@ private struct NativeDiscoveryJobDetail: View {
     @State private var saveFocusRequest = 0
     @AccessibilityFocusState private var saveFocused: Bool
     private var saved: Bool { applications.containsOpportunity(url: job.url) }
-    private var spokenSaveResult: String {
+    private var savedStatus: String {
         saveMessage.map { l10n.message($0) } ?? l10n("Saved for application review")
     }
     var body: some View {
@@ -788,9 +788,8 @@ private struct NativeDiscoveryJobDetail: View {
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             Section {
                 if saved {
-                    Label(l10n("Saved for application review"), systemImage: "checkmark.circle")
+                    Label(savedStatus, systemImage: "checkmark.circle")
                         .accessibilityIdentifier("discovery.saved")
-                        .accessibilityLabel(spokenSaveResult)
                         .accessibilityFocused($saveFocused)
                     if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
                        let id = saved["id"]?.string {
@@ -808,13 +807,12 @@ private struct NativeDiscoveryJobDetail: View {
                         .buttonStyle(.plain).foregroundStyle(NativeDesign.accent)
                         .disabled(applications.busy).accessibilityIdentifier("discovery.saveOpportunity")
                 }
-                if let saveMessage {
+                if saveFailed, let saveMessage {
                     Text(l10n.message(saveMessage))
                         .font(.footnote)
-                        .foregroundStyle(saveFailed ? NativeDesign.danger : .secondary)
+                        .foregroundStyle(NativeDesign.danger)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.saveFeedback")
-                        .accessibilityHidden(!saveFailed)
                 }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
                     Link(destination: url) {
