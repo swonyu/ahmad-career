@@ -267,6 +267,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         try require(!item("discovery.profileRoles", app: app).exists,
                     "No target role is inferred from the CV headline", app: app)
+        let keyword = item("discovery.keywords", app: app)
+        try tap(keyword, app: app, forward: false)
+        keyword.typeText("software")
+        let done = app.buttons["Done typing"]
+        if done.exists { done.tap() }
         let city = item("discovery.profileCity", app: app)
         try tap(city, app: app, forward: false)
         try require((location.value as? String) == "Riyadh",

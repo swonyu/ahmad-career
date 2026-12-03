@@ -233,6 +233,7 @@
     <string name="c_c55adff0356e" formatted="false">"بصمة السيرة الذاتية"</string>
     <string name="c_c6bfdb73164d" formatted="false">"السيرة الذاتية في ملفك الشخصي"</string>
     <string name="c_02ec5f9a81c0" formatted="false">"لم يُسجّل ملف السيرة الذاتية"</string>
+    <string name="c_717168f07236" formatted="false">"أقسام السيرة الذاتية"</string>
     <string name="c_923d88251c36" formatted="false">"السيرة الذاتية محفوظة في مساحة التقديم هذه."</string>
     <string name="c_7f5defad1d30" formatted="false">"أُزيلت التفاصيل المعبّأة من السيرة الذاتية. احتفظنا بتعديلاتك الأخرى."</string>
     <string name="c_19766ed6ccb2" formatted="false">"إلغاء"</string>
@@ -1391,6 +1392,7 @@
     <string name="c_84f88ea6f84d" formatted="false">"خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة."</string>
     <string name="c_989ecb5d07fd" formatted="false">"البحث عن وظائف"</string>
     <string name="c_da850dcc501a" formatted="false">"البحث في لوحات جهات العمل السعودية المذكورة"</string>
+    <string name="c_0006c3853230" formatted="false">"ابحث في صفحات وظائف جهات العمل السعودية المذكورة في {0}"</string>
     <string name="c_3e55dd3eacec" formatted="false">"خصوصية البحث واستخدام البيانات"</string>
     <string name="c_7ea99524fc86" formatted="false">"البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي"</string>
     <string name="c_a4d7f523fc25" formatted="false">"البحث في الفرص المحفوظة"</string>
@@ -2126,7 +2128,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"تم الاحتفاظ بطلبك لإزالة ملف PDF."</string>
     <string name="c_a82531eee3b8" formatted="false">"سيرتك الذاتية"</string>
     <string name="c_86bb11a14a61" formatted="false">"تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل."</string>
-    <string name="c_e7a4f0a83a5b" formatted="false">"لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر معايير البحث هنا، ثم اضغط «البحث عن وظائف»."</string>
+    <string name="c_2df66aa68d37" formatted="false">"لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر طريقة البحث أدناه."</string>
     <string name="c_7e7fe020655d" formatted="false">"وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا."</string>
     <string name="c_291d6b97d167" formatted="false">"تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة."</string>
     <string name="c_535e7dc1d850" formatted="false">"المرحلة والتواريخ والملاحظات خاصة بك. تساعد علامة «تم التقديم» في تجنب الطلبات المكررة؛ ولا تنشئ إيصال إرسال من مزوّد الخدمة ولا تتواصل مع جهة العمل."</string>

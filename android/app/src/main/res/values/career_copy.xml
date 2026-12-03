@@ -233,6 +233,7 @@
     <string name="c_c55adff0356e" formatted="false">"CV fingerprint"</string>
     <string name="c_c6bfdb73164d" formatted="false">"CV in your profile"</string>
     <string name="c_02ec5f9a81c0" formatted="false">"CV not recorded"</string>
+    <string name="c_717168f07236" formatted="false">"CV sections"</string>
     <string name="c_923d88251c36" formatted="false">"CV stored in this application workspace."</string>
     <string name="c_7f5defad1d30" formatted="false">"CV-filled details were removed. Your other edits were kept."</string>
     <string name="c_19766ed6ccb2" formatted="false">"Cancel"</string>
@@ -1391,6 +1392,7 @@
     <string name="c_84f88ea6f84d" formatted="false">"Search is temporarily busy. Wait before trying again."</string>
     <string name="c_989ecb5d07fd" formatted="false">"Search jobs"</string>
     <string name="c_da850dcc501a" formatted="false">"Search listed Saudi employer boards"</string>
+    <string name="c_0006c3853230" formatted="false">"Search listed Saudi employer boards in {0}"</string>
     <string name="c_3e55dd3eacec" formatted="false">"Search privacy and data use"</string>
     <string name="c_7ea99524fc86" formatted="false">"Search receipts by role, employer or reference"</string>
     <string name="c_a4d7f523fc25" formatted="false">"Search saved opportunities"</string>
@@ -2126,7 +2128,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"Your request to remove the PDF is kept."</string>
     <string name="c_a82531eee3b8" formatted="false">"Your résumé"</string>
     <string name="c_86bb11a14a61" formatted="false">"Your saved application draft could not be read. It has been preserved and will not be overwritten."</string>
-    <string name="c_e7a4f0a83a5b" formatted="false">"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs."</string>
+    <string name="c_2df66aa68d37" formatted="false">"Your saved profile and CV do not start a search. Choose how to search below."</string>
     <string name="c_7e7fe020655d" formatted="false">"Your saved roles are still here. Clear the search to see them again."</string>
     <string name="c_291d6b97d167" formatted="false">"Your search changed. Search again to use the current fields; previous results are kept."</string>
     <string name="c_535e7dc1d850" formatted="false">"Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer."</string>
