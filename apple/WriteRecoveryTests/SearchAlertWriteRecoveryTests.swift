@@ -85,6 +85,40 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertNil(fixture.alerts.openedAlert, "A replaced watch must reject an older watch's card")
     }
 
+    func testNotificationLoadsLiveAdvertisedRoleOnLaterSearchPage() async throws {
+        let fixture = try await startedWatch()
+        var saved = try XCTUnwrap(fixture.alerts.watch)
+        let initial = try await AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab)
+            .search(saved.query, cursor: nil)
+        let laterJob = try XCTUnwrap(initial.jobs.last)
+        let role = try XCTUnwrap(SearchAlertAdvertisedRole(job: laterJob))
+        let record = SearchAlertNotificationRecord(
+            id: CareerNotificationRoute.searchPrefix + saved.id.uuidString + "."
+                + String(format: "%013lld", Int64(saved.lastCheckedAt.timeIntervalSince1970 * 1_000)),
+            checkedAt: saved.lastCheckedAt, roles: [role])
+        saved.alertRecords = [record]
+        XCTAssertTrue(saved.valid)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-discovery.json"),
+            service: PagedDiscovery(root: fixture.root))
+        let watchFile = fixture.root.appendingPathComponent("alerts/paged-watch.json")
+        try JSONEncoder().encode(saved).write(to: watchFile)
+        fixture.alerts.configure(file: watchFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        discovery.attach(to: saved.scope)
+        XCTAssertNotNil(fixture.alerts.watch)
+
+        await fixture.alerts.openWatchedSearch(in: discovery, notificationID: record.id)
+
+        XCTAssertEqual(fixture.alerts.openedAlert?.roles, [role])
+        XCTAssertTrue(discovery.jobs.contains(where: { $0.id == laterJob.id }),
+            "A still-live advertised role on page two must become reachable in Search")
+
+        await fixture.alerts.openWatchedSearch(in: discovery)
+        XCTAssertNil(fixture.alerts.openedAlert, "Manual View remains the whole watched board")
+        XCTAssertEqual(discovery.jobs.count, 1, "Manual View must leave later pages under the user's control")
+        XCTAssertTrue(discovery.canLoadMore)
+    }
+
     func testNotificationOpensOnlyItsOwnWatchBeforeAndAfterRestore() async throws {
         let fixture = try await startedWatch()
         let original = try XCTUnwrap(fixture.alerts.watch)
@@ -440,6 +474,24 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         func removePending(_ ids: [String]) {}
         func removeDelivered(_ ids: [String]) { delivered.removeAll { ids.contains($0) } }
         func post(id: String, title: String, body: String) async throws { delivered.append(id) }
+    }
+
+    private final class PagedDiscovery: CareerDiscoveryServing {
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            guard page.jobs.count == 2 else { throw DiscoveryFailure(message: "The paged fixture needs two roles.") }
+            let index: Int
+            if cursor == nil { index = 0 }
+            else if cursor == "second" { index = 1 }
+            else { throw DiscoveryFailure(message: "Unexpected fixture cursor.") }
+            return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt,
+                status: page.status, jobs: [page.jobs[index]], sources: page.sources,
+                nextCursor: index == 0 ? "second" : nil, totalMatches: 2,
+                limited: page.limited, notice: page.notice)
+        }
     }
 
     private func startedWatch() async throws -> Fixture {

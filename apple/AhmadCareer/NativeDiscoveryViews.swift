@@ -94,7 +94,20 @@ struct NativeDiscoveryScreen: View {
                         ForEach(roles, id: \.id) { role in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(role.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.alert.role.\(role.id)")
                                 Text(role.company).font(.subheadline).foregroundStyle(.secondary)
+                                if let job = discovery.jobs.first(where: { $0.id == role.id }),
+                                   !discovery.restoredResults,
+                                   discovery.lastQuery == searchAlerts.watch?.query,
+                                   discovery.query == searchAlerts.watch?.query {
+                                    NavigationLink {
+                                        NativeDiscoveryJobDetail(job: job, restored: false)
+                                    } label: {
+                                        Label(l10n("Opportunity details"), systemImage: "doc.text.magnifyingglass")
+                                            .frame(minHeight: 44, alignment: .leading)
+                                    }
+                                    .accessibilityIdentifier("discovery.alert.detail.\(role.id)")
+                                }
                                 if let raw = role.url, let url = DiscoveryPolicy.supportedBoardURL(raw) {
                                     Link(l10n("Check original employer posting"), destination: url)
                                         .font(.subheadline).frame(minHeight: 44, alignment: .leading)
@@ -102,7 +115,6 @@ struct NativeDiscoveryScreen: View {
                                 }
                             }
                             .padding(.vertical, 5)
-                            .accessibilityIdentifier("discovery.alert.role.\(role.id)")
                         }
                     } else {
                         Text(l10n("This older alert’s original roles are no longer saved. Review the watched search’s current results."))

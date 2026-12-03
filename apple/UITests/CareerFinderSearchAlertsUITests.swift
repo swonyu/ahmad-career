@@ -9,7 +9,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
                         denied: Bool = false, partial: Bool = false, parallel: Bool = false,
-                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en") -> XCUIApplication {
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en",
+                        openSavedAlert: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
                                "-career.display.language.acceptance.\(fixture)", language]
@@ -22,6 +23,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         if parallel { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARALLEL_CHECKS"] = "1" }
         if failOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_FAIL_ONCE"] = "1" }
         if acceptThenFailOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] = "1" }
+        if openSavedAlert { app.launchEnvironment["CAREER_UI_OPEN_SAVED_SEARCH_ALERT"] = "1" }
         app.launch()
         XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
         let search = app.tabBars.buttons[language == "ar" ? "البحث" : "Search"]
@@ -104,6 +106,48 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(summary.label.contains("Synthetic Harbor Research Studio"), summary.label)
             XCTAssertTrue(summary.label.contains(language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"), summary.label)
             XCTAssertTrue(app.buttons["discovery.alerts.view"].exists)
+            app.terminate()
+        }
+    }
+
+    func testSavedAlertOpensNativeOpportunityDetailsInEnglishAndArabic() {
+        let roleID = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_000_000
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, language: language)
+            waitFor("discovery.alerts.newCount", containing: language == "ar" ? "وظيفة مطابقة جديدة" : "One new match", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60,
+                         language: language, openSavedAlert: true)
+            let original = app.descendants(matching: .any).matching(identifier: "discovery.alert.role.\(roleID)").firstMatch
+            XCTAssertTrue(original.waitForExistence(timeout: 15), "The saved alert must name its original role")
+            let details = app.descendants(matching: .any).matching(identifier: "discovery.alert.detail.\(roleID)").firstMatch
+            XCTAssertTrue(details.waitForExistence(timeout: 15), "A live advertised role must offer native details")
+            for _ in 0..<12 {
+                if details.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(details.isHittable, details.label)
+            XCTAssertTrue(details.label.contains(language == "ar" ? "تفاصيل الفرصة" : "Opportunity details"), details.label)
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "saved-alert-details-\(language)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            details.tap()
+            XCTAssertTrue(app.navigationBars[language == "ar" ? "فرصة" : "Opportunity"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.staticTexts["Senior Service Designer"].exists)
+            let save = app.buttons["discovery.saveOpportunity"]
+            reveal(save, in: app)
+            save.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discovery.saved").firstMatch.waitForExistence(timeout: 8),
+                "A still-live advertised role can be saved locally from native details")
             app.terminate()
         }
     }

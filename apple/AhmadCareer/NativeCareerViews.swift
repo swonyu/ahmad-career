@@ -143,6 +143,9 @@ struct NativeCareerRoot: View {
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
+    #if DEBUG
+    @State private var acceptanceOpenedSearchAlertID: String?
+    #endif
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var followUpToday = PhoneRecordDay.string(Date())
     private var followUpSchedule: FollowUpSchedule {
@@ -174,6 +177,17 @@ struct NativeCareerRoot: View {
         case .none:
             notificationRoutes.identifier = nil
         }
+    }
+
+    private func openSavedSearchAlertForAcceptance() {
+        #if DEBUG
+        guard CareerAppEnvironment.isUIAcceptance,
+              ProcessInfo.processInfo.environment["CAREER_UI_OPEN_SAVED_SEARCH_ALERT"] == "1",
+              let id = searchAlerts.watch?.alertRecords?.last?.id,
+              acceptanceOpenedSearchAlertID != id else { return }
+        acceptanceOpenedSearchAlertID = id
+        notificationRoutes.identifier = id
+        #endif
     }
 
     var body: some View {
@@ -227,10 +241,12 @@ struct NativeCareerRoot: View {
         .environment(\.calendar, Calendar(identifier: .gregorian))
         .onAppear {
             discovery.attach(to: applications.workspaceScope)
+            openSavedSearchAlertForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
         // Reload and discard publish even when the watch stays nil; retry after that file decision.
         .onReceive(searchAlerts.$watch.receive(on: RunLoop.main)) { _ in
+            openSavedSearchAlertForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
         .onChange(of: applications.workspaceScope) { discovery.attach(to: $0) }
