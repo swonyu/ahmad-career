@@ -504,6 +504,30 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(discovery.visibleJobs.map(\.id), [second])
     }
 
+    func testStoppingTheWatchDuringALaterPageDoesNotKeepTheAlertFilter() async throws {
+        let fixture = try await startedWatch()
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-stop/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        let service = PagedDiscoveryHoldingSecondPage(root: fixture.root)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-stop-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        let opened = Task { await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000") }
+        await fulfillment(of: [service.gate.entered], timeout: 5)
+        await fixture.alerts.stopWatching()
+        service.gate.release()
+        await opened.value
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertEqual(discovery.jobs.count, 2)
+    }
+
     func testFailedLaterPageKeepsTheRememberedRoleAlreadyLoaded() async throws {
         let fixture = try await startedWatch()
         let first = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
@@ -772,6 +796,27 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class PagedDiscoveryHoldingSecondPage: CareerDiscoveryServing {
+        let gate = Gate()
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let jobs = page.jobs
+            guard jobs.count == 2 else { throw DiscoveryFailure(message: "The paged fixture expected two roles.") }
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [jobs[0]], sources: page.sources, nextCursor: "second", totalMatches: jobs.count,
+                    limited: page.limited, notice: page.notice)
+            }
+            await gate.suspend()
+            return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                jobs: [jobs[1]], sources: page.sources, nextCursor: nil, totalMatches: jobs.count,
+                limited: page.limited, notice: page.notice)
+        }
+    }
 
     @MainActor private final class PagedDiscoveryFailingSecondPage: CareerDiscoveryServing {
         private let base: AcceptanceDiscoveryHistory
