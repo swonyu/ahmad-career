@@ -2214,6 +2214,44 @@ private final class LifecycleSuite {
             try check(!store.saveRecord(draft, context: context, now: now), "An earlier editor revision cannot overwrite a newer saved record")
             scenarios += 1
         }
+        // Putting the follow-up editor back on the saved day drops that revision's checkpoint.
+        do {
+            var state = PhoneApplicationState(); state.jobs = [localJob]
+            let service = TestService(); let (store, folder, tokens) = try fixture(state, service: service)
+            let created = store.recordEditContext(for: localJob)!
+            var saved = PhoneRecordDraft(); saved.followUpOn = "2026-12-20"; saved.note = "Synthetic follow-up"
+            try check(store.saveRecord(saved, context: created, now: now), "A dated follow-up exists before an editor revert")
+            let current = store.recordEditContext(for: localJob)!
+            var moved = saved; moved.followUpOn = "2026-12-25"
+            var movedAgain = saved; movedAgain.followUpOn = "2026-12-26"
+            try check(store.keepRecordDraft(moved, context: current) && store.keepRecordDraft(movedAgain, context: current), "Two unfinished follow-up edits checkpoint before the editor returns to the saved day")
+            try check(store.unfinishedRecordDrafts.map(\.draft.followUpOn) == ["2026-12-26"]
+                      && store.recoveredRecordDrafts.map(\.draft.followUpOn) == ["2026-12-25"],
+                      "The newer unfinished follow-up is current and the previous one is retained")
+            try check(store.releaseUnchangedRecordDraft(context: current)
+                      && store.unfinishedRecordDrafts.isEmpty && store.recoveredRecordDrafts.isEmpty
+                      && store.followUpDay(for: localJob) == "2026-12-20",
+                      "Returning to the saved day drops both checkpoints for that revision without changing the schedule")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.restoredRecordDraft(for: reopened.recordEditContext(for: localJob)!) == nil
+                      && reopened.activeFollowUpDays == ["2026-12-20"],
+                      "The reverted follow-up stays unsaved after relaunch")
+            let latest = store.recordEditContext(for: localJob)!
+            var refused = saved; refused.followUpOn = "2026-12-30"
+            try check(!store.saveRecord(refused, context: created, now: now)
+                      && store.releaseUnchangedRecordDraft(context: latest)
+                      && store.restoredRecordDraft(for: created)?.followUpOn == "2026-12-30"
+                      && store.restoredRecordDraft(for: latest) == nil
+                      && store.followUpDay(for: localJob) == "2026-12-20",
+                      "Clearing the current editor revision leaves a refused follow-up from the older revision")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeCareerViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            try check(source.contains("model.releaseUnchangedRecordDraft(context: context)")
+                      && source.contains(".onChange(of: draft) { _ in releaseIfUnchanged() }"),
+                      "The record editor drops a follow-up checkpoint when the open draft matches the saved record")
+            scenarios += 1
+        }
         // Bad dates/notes and unreadable future record formats never overwrite existing phone data.
         do {
             var state = PhoneApplicationState(); state.jobs = [localJob]
