@@ -174,12 +174,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
                  companions: [XCUIElement] = []) throws {
         try reveal(anchor, app: app)
         if matched {
+            // The status chip precedes the title by about 40 points at this text size.
+            // Keep both inside the viewport in the before and after captures.
+            let titleInset: CGFloat = 54
             for _ in 0..<12 {
-                let distance = anchor.frame.minY - (viewport(app).minY + 24)
+                let distance = anchor.frame.minY - (viewport(app).minY + titleInset)
                 if abs(distance) <= 12 && whole(anchor, app: app) { break }
                 try scroll(distance, app: app, precise: true)
             }
-            try require(abs(anchor.frame.minY - (viewport(app).minY + 24)) <= 12,
+            try require(abs(anchor.frame.minY - (viewport(app).minY + titleInset)) <= 12,
                 "The unchanged title anchor agrees within 12 points", app: app)
         }
         try require(whole(anchor, app: app), "The original capture has a whole visible anchor", app: app)
