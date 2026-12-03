@@ -432,8 +432,13 @@ struct ApplicationCVDetails: Equatable {
     private init(name: ApplicationValue?, revision: ApplicationValue?, historical: [String: ApplicationValue]?) {
         let historicalNameIsValid = historical?["filenameValid"] == .bool(true)
             && historical?["originalUTF16Count"]?.integer.map { (1...180).contains($0) } == true
+        // The service trims with JavaScript trim(), which removes U+FEFF, then rejects a
+        // leading dot. Swift's ordinary whitespace set keeps that mark, so a cached receipt
+        // must apply the same service set before it presents the filename.
+        let revealsHiddenName = name?.string?.trimmingCharacters(in: MobileApplicationPolicy.serviceWhitespace).hasPrefix(".") == true
         if let name = name?.string, !name.isEmpty, name == name.trimmingCharacters(in: .whitespacesAndNewlines),
-           (historicalNameIsValid || MobileApplicationPolicy.manualResumeNameIsValid(name)), name.lowercased().hasSuffix(".pdf"), !name.hasPrefix(".") {
+           (historicalNameIsValid || MobileApplicationPolicy.manualResumeNameIsValid(name)), name.lowercased().hasSuffix(".pdf"),
+           !name.hasPrefix("."), !revealsHiddenName {
             resumeName = name
         } else { resumeName = nil }
         if let revision = revision?.integer, revision >= 0 { profileRevision = revision }
