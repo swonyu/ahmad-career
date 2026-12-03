@@ -393,15 +393,15 @@ private struct NativeSavedScreen: View {
     }
     private var followUpFootnote: String {
         if !remind {
-            return "Overdue follow-ups appear first. Turn on reminders in Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed."
+            return "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
         }
         if reminders.denied {
-            return "Overdue follow-ups appear first. Allow notifications in iPhone Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed."
+            return "Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts."
         }
         if reminders.schedulingFailed {
-            return "Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A past 9 AM cannot be scheduled."
+            return "Overdue first. Some reminders could not be scheduled. Reopen the app to retry."
         }
-        return "Overdue follow-ups appear first. When notifications are allowed, up to 50 follow-up days whose 9 AM has not passed are scheduled."
+        return "Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped."
     }
     private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
         guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
@@ -1612,7 +1612,7 @@ private struct NativeSettingsScreen: View {
                     Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
                 }
             } header: { Text(l10n("Reminders")) } footer: {
-                Text(l10n("With reminders on and notifications allowed, this iPhone schedules one alert per follow-up day at 9 AM local time if that time has not passed, up to 50 dates."))
+                Text(l10n("With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.followUpScheduleNote")
             }

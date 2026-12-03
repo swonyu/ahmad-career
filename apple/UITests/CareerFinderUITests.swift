@@ -3097,11 +3097,11 @@ final class CareerFinderUITests: XCTestCase {
         let settings = arabic ? "الإعدادات" : "Settings"
         let done = arabic ? "انتهيت من الكتابة" : "Done typing"
         let noteCopy = arabic
-            ? "تظهر المتابعات المتأخرة أولًا. فعّل التذكيرات في الإعدادات لجدولة إشعار الساعة ٩ صباحًا لأيام المتابعة التي لم تمر فيها تلك الساعة."
-            : "Overdue follow-ups appear first. Turn on reminders in Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed."
+            ? "المتابعات المتأخرة أولًا. فعّل التذكيرات من الإعدادات لتصلك التنبيهات القادمة الساعة ٩ صباحًا."
+            : "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
         let settingsCopy = arabic
-            ? "عند تفعيل التذكيرات والسماح بالإشعارات، يُجدول هذا الـ iPhone إشعارًا واحدًا لكل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي إذا لم يمضِ ذلك الوقت، بحد أقصى ٥٠ يومًا."
-            : "With reminders on and notifications allowed, this iPhone schedules one alert per follow-up day at 9 AM local time if that time has not passed, up to 50 dates."
+            ? "عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل."
+            : "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let today = calendar.startOfDay(for: Date())

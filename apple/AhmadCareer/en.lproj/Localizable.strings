@@ -976,12 +976,12 @@
 "Outcome uncertain" = "Outcome uncertain";
 "Outside current city criteria" = "Outside current city criteria";
 "Outside current country coverage" = "Outside current country coverage";
+"Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts." = "Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts.";
+"Overdue first. Some reminders could not be scheduled. Reopen the app to retry." = "Overdue first. Some reminders could not be scheduled. Reopen the app to retry.";
+"Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts." = "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts.";
+"Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped." = "Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped.";
 "Overdue follow-up · " = "Overdue follow-up · ";
 "Overdue follow-up · {0}" = "Overdue follow-up · {0}";
-"Overdue follow-ups appear first. Allow notifications in iPhone Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed." = "Overdue follow-ups appear first. Allow notifications in iPhone Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed.";
-"Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A past 9 AM cannot be scheduled." = "Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A past 9 AM cannot be scheduled.";
-"Overdue follow-ups appear first. Turn on reminders in Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed." = "Overdue follow-ups appear first. Turn on reminders in Settings to schedule a 9 AM alert for follow-up days whose 9 AM has not passed.";
-"Overdue follow-ups appear first. When notifications are allowed, up to 50 follow-up days whose 9 AM has not passed are scheduled." = "Overdue follow-ups appear first. When notifications are allowed, up to 50 follow-up days whose 9 AM has not passed are scheduled.";
 "PDF CV added" = "PDF CV added";
 "PDF CV needed" = "PDF CV needed";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "PDF kept in your private draft. Save the connected profile when you are ready to share it.";
@@ -1986,7 +1986,7 @@
 "Website or portfolio (optional)" = "Website or portfolio (optional)";
 "Weekly" = "Weekly";
 "What comes next" = "What comes next";
-"With reminders on and notifications allowed, this iPhone schedules one alert per follow-up day at 9 AM local time if that time has not passed, up to 50 dates." = "With reminders on and notifications allowed, this iPhone schedules one alert per follow-up day at 9 AM local time if that time has not passed, up to 50 dates.";
+"With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped." = "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped.";
 "Work arrangement" = "Work arrangement";
 "Work preferences" = "Work preferences";
 "Workspace" = "Workspace";
