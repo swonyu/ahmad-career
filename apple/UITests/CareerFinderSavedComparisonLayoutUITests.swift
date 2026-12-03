@@ -6,6 +6,8 @@ import XCTest
 @MainActor
 final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase {
     private var accessibilityText = false
+    private var longNames = false
+    private var requestedSize = "UICTContentSizeCategoryL"
 
     override func launch() throws -> XCUIApplication {
         modalTitle = nil
@@ -13,9 +15,10 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))",
             "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
             "-UIPreferredContentSizeCategoryName",
-            accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
+            accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : requestedSize]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings"
+        if longNames { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON_LONG"] = language == "ar" ? "ar" : "1" }
         app.launch()
         try wait("The layout check opens the actual isolated Saved fixture", app: app) {
             item("acceptance.offline", app: app).exists
@@ -134,5 +137,59 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
     func testStandardArabicShowsBothOpenings() throws { try exercise(language: "ar", accessibilityText: false) }
     func testAccessibilityEnglishKeepsFactsReachable() throws { try exercise(language: "en", accessibilityText: true) }
     func testAccessibilityArabicKeepsFactsReachable() throws { try exercise(language: "ar", accessibilityText: true) }
+
+    private func inspectLongNames(language: String, size: String) throws {
+        longNames = true
+        requestedSize = size
+        begin(language: language, phase: "long-" + size)
+        let app = try launch()
+        try choose(b, selected: true, count: 1, app: app)
+        try choose(a, selected: true, count: 2, app: app)
+        try showApplied(app)
+        try tap(button("saved.comparison.open", app: app), app: app)
+        modalTitle = localized("Compare two openings", "مقارنة فرصتين")
+        try wait("The long-name comparison opens", app: app) {
+            bars(modalTitle!, app: app).count == 1 && item("saved.comparison.content", app: app).exists
+        }
+        let first = fact(b, "title", app: app), second = fact(a, "title", app: app)
+        let titleFragment = localized("Accessible Public Career Tools", "لأدوات توظيف عامة")
+        let companyFragment = localized("Product and Research Studio in Saudi Arabia", "للمنتجات والأبحاث المهنية")
+        try reveal(first, app: app)
+        try require(first.label.contains(titleFragment),
+                    "The first long title is exposed", app: app)
+        let firstFrame = first.frame
+        record("long-first-opening", app: app, anchor: first)
+        try reveal(second, app: app)
+        try require(second.label.contains(titleFragment),
+                    "The second long title is reachable", app: app)
+        let secondFrame = second.frame
+        let twoColumns = language == "ar" ? firstFrame.minX >= secondFrame.maxX
+            : firstFrame.maxX <= secondFrame.minX
+        try require(twoColumns == (size == "UICTContentSizeCategoryL"),
+                    "Standard text keeps two columns; XXXL uses full-width cards", app: app)
+        record("long-second-opening", app: app, anchor: second)
+        // The second card is mounted after its title is revealed. Visit its
+        // facts first, then scroll backward to the first card in a lazy List.
+        for id in (size == "UICTContentSizeCategoryL" ? [b, a] : [a, b]) {
+            let company = fact(id, "company", app: app)
+            try reveal(company, app: app, forward: id == a || size == "UICTContentSizeCategoryL")
+            try require(whole(company, app: app)
+                && company.label.contains(companyFragment),
+                "Each employer name wraps and remains readable", app: app)
+            let link = fact(id, "employer", app: app)
+            try reveal(link, app: app)
+            try require(whole(link, app: app) && link.frame.height >= 44,
+                        "Each employer link remains reachable with a 44 point target", app: app)
+            record("long-" + id + "-employer", app: app, anchor: link)
+        }
+        app.terminate()
+    }
+
+    func testLongNamesStandardEnglish() throws { try inspectLongNames(language: "en", size: "UICTContentSizeCategoryL") }
+    func testLongNamesStandardArabic() throws { try inspectLongNames(language: "ar", size: "UICTContentSizeCategoryL") }
+    func testLongNamesXXXLargeEnglish() throws { try inspectLongNames(language: "en", size: "UICTContentSizeCategoryXXXL") }
+    func testLongNamesXXXLargeArabic() throws { try inspectLongNames(language: "ar", size: "UICTContentSizeCategoryXXXL") }
+    func testLongNamesAccessibilityEnglish() throws { try inspectLongNames(language: "en", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+    func testLongNamesAccessibilityArabic() throws { try inspectLongNames(language: "ar", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 }
 #endif

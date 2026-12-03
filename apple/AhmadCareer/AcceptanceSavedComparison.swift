@@ -12,17 +12,35 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
     private let recordedAt = "2026-11-21T18:00:00Z"
     private let recordA = "CF300000-0000-4000-8000-000000000001"
     private let recordB = "CF300000-0000-4000-8000-000000000002"
+    private let longNameLocale = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON_LONG"]
+    private var longNames: Bool { longNameLocale == "1" || longNameLocale == "ar" }
+    private var longTitle: String {
+        longNameLocale == "ar" ? "مصمم خدمات أول لأدوات توظيف عامة يسهل الوصول إليها"
+            : "Senior Service Designer for Accessible Public Career Tools"
+    }
+    private var longCompany: String {
+        longNameLocale == "ar" ? "استوديو الميناء للمنتجات والأبحاث المهنية في المملكة العربية السعودية"
+            : "Synthetic Harbor Product and Research Studio in Saudi Arabia"
+    }
+    private var firstSourceName: String {
+        if longNameLocale == "ar" {
+            return "لوحة الميناء الاصطناعية للوظائف العامة والبحوث في المملكة العربية السعودية"
+        }
+        return longNames ? "Synthetic Harbor public careers and product research board in Saudi Arabia" : "Synthetic Harbor board"
+    }
 
     init(root: URL) { self.root = root }
 
     private func job(_ id: String, city: String, title: String = "Service Designer", path: String? = nil) -> [String: ApplicationValue] {
         ["id": .string(id), "url": .string("https://example.com/synthetic/saved-comparison/" + (path ?? city.lowercased())),
-         "title": .string(title), "company": .string("Synthetic Harbor Studio"), "location": .string(city),
+         "title": .string(longNames && id != "local-comparison-c" ? longTitle : title),
+         "company": .string(longNames && id != "local-comparison-c" ? longCompany : "Synthetic Harbor Studio"),
+         "location": .string(city),
          "country": .string(city == "Amman" ? "JO" : "SA"), "localOnly": .bool(true)]
     }
     private func seedBytes() throws -> Data {
         var a = job("local-comparison-a", city: "Riyadh")
-        a["sourceName"] = .string("Synthetic Harbor board"); a["checkedAt"] = .string(recordedAt)
+        a["sourceName"] = .string(firstSourceName); a["checkedAt"] = .string(recordedAt)
         let sameCity = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] == "same-city"
         var b = job("local-comparison-b", city: sameCity ? "Riyadh" : "Jeddah", path: sameCity ? "second-riyadh" : nil)
         if sameCity { b["company"] = .string("Synthetic Beacon Studio") }
@@ -43,7 +61,7 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
         var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]
         var records = object["applicationRecords"] as! [[String: Any]]
         var firstJob = records[0]["job"] as! [String: Any]
-        firstJob["sourceName"] = "Synthetic Harbor board"; firstJob["checkedAt"] = recordedAt
+        firstJob["sourceName"] = firstSourceName; firstJob["checkedAt"] = recordedAt
         records[0]["job"] = firstJob; object["applicationRecords"] = records
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
