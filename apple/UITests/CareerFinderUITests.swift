@@ -61,11 +61,12 @@ final class CareerFinderUITests: XCTestCase {
             if exists && frame.midY.isFinite && frame.height > 0 {
                 XCTAssertGreaterThan(viewport.height, 120, "A control needs a usable content viewport")
                 let downward = frame.midY < viewport.midY
-                let distance = min(180, viewport.height * 0.36)
+                let distance = min(180, viewport.height * 0.36, max(44, abs(frame.midY - viewport.midY)))
                 let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
                 let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
                 let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
-                from.press(forDuration: 0.05, thenDragTo: to)
+                // Stop the scroll on release so long text can settle between the two bars.
+                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
             } else { app.swipeUp() }
         }
         capture("control-not-fully-reachable", app: app)
