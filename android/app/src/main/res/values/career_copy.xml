@@ -1018,7 +1018,6 @@
     <string name="c_1853eb2e9e5e" formatted="false">"Portfolio"</string>
     <string name="c_bf69509f089d" formatted="false">"Portfolio HTTPS link (optional)"</string>
     <string name="c_afd80c5a1b84" formatted="false">"Posted"</string>
-    <string name="c_728a8a6cc19c" formatted="false">"Preferences for your planning notes and earlier records. The Search tab uses its own explicit role, location and employer-board choices. These notes do not affect saved application records."</string>
     <string name="c_7189ae0c996d" formatted="false">"Preferences help describe your search. They do not confirm work authorization or employer eligibility."</string>
     <string name="c_a212566e6237" formatted="false">"Preferred city text, optional"</string>
     <string name="c_2612d3d490bb" formatted="false">"Prepare a fresh review before applying."</string>
@@ -1364,6 +1363,7 @@
     <string name="c_13c39b7376ca" formatted="false">"Search selected employer boards, save jobs and prepare applications."</string>
     <string name="c_583857a31675" formatted="false">"Search selected public employer boards across locations and professions. You choose which boards and search words to use."</string>
     <string name="c_afb91d20810e" formatted="false">"Search selected public employer boards. No account or résumé upload is needed."</string>
+    <string name="c_02ec224d57d9" formatted="false">"Search sends role words, location, remote filter and selected board IDs to Career Finder\'s public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV."</string>
     <string name="c_bd6853a10205" formatted="false">"Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."</string>
     <string name="c_dcc654620bba" formatted="false">"Search stopped. Any earlier results are kept."</string>
     <string name="c_a7c1329fef98" formatted="false">"Search stopped. Previous results and saved opportunities are kept."</string>
@@ -1371,7 +1371,6 @@
     <string name="c_1d0e4ca4a3bc" formatted="false">"Search target countries"</string>
     <string name="c_2a3434a07d45" formatted="false">"Search the public employer board for "</string>
     <string name="c_26b602499c74" formatted="false">"Search the public employer board for {0}"</string>
-    <string name="c_f11a7c602f75" formatted="false">"Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs."</string>
     <string name="c_fdc7ef4c67fa" formatted="false">"Searches titles, employers and available summaries."</string>
     <string name="c_3005b9f6a1d3" formatted="false">"Searching employer boards…"</string>
     <string name="c_c1057c94555b" formatted="false">"Select Saudi employers only"</string>
@@ -1723,7 +1722,8 @@
     <string name="c_eaed8585066b" formatted="false">"These employer boards changed since the last page. Start a new search; your earlier results are still shown."</string>
     <string name="c_596b2e412a1b" formatted="false">"These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share."</string>
     <string name="c_556c27549fc3" formatted="false">"These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."</string>
-    <string name="c_5cad29feea2b" formatted="false">"These preferences stay on this device for your planning notes and earlier records. Search uses the role, location and board choices you enter on the Search tab. Salary and pay basis still need confirmation."</string>
+    <string name="c_924bff303e0c" formatted="false">"These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications."</string>
+    <string name="c_644aad4c5228" formatted="false">"These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately."</string>
     <string name="c_dc0ba80a69a5" formatted="false">"These preferences use an unsupported version. Original data is preserved."</string>
     <string name="c_10773583b1b1" formatted="false">"These private records changed. They are kept; compare their current versions before choosing a workspace."</string>
     <string name="c_0859c7a5d6c7" formatted="false">"These records are separate from every connected account. A backup includes saved roles, self-entered receipt notes, next actions and the saved planning profile. It contains no account credentials or application approvals."</string>
