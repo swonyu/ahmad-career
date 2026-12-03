@@ -2826,12 +2826,17 @@ final class CareerFinderUITests: XCTestCase {
             reveal(futureContact, in: app)
             XCTAssertTrue(futureContact.staticTexts[arabic ? "لا" : "No"].exists,
                           "The editor must start with the displayed future-contact choice")
-            replace(message, with: "Updated message", in: app)
+            let clearMessage = app.buttons["application.review.clearMessage.synthetic-job-1"]
+            replace(message, with: "Updated message", in: app, clearWith: clearMessage)
             finishTyping(in: app)
             let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
             reveal(update, in: app); update.tap()
+            XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists }, .completed,
+                           "A new review must replace the edited choice state before checking its summary")
             let updated = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Updated message")).firstMatch
-            XCTAssertTrue(updated.waitForExistence(timeout: 20), "Updating a synthetic review shows the edited message")
+            revealTowardTop(updated, in: app, swipes: 8)
+            XCTAssertTrue(updated.exists && updated.isHittable,
+                          "Updating a synthetic review shows the edited message in the actual review summary")
             reveal(choices, in: app)
             if !message.exists { choices.tap() }
             XCTAssertEqual(message.value as? String, "Updated message")

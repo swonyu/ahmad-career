@@ -2324,6 +2324,8 @@ struct NativeApplicationReview: View {
     @FocusState private var focusedMessage: String?
     private var items: [[String: ApplicationValue]] { model.plan?["items"]?.array.map(\.object) ?? [] }
     private var previouslyApproved: Bool { model.plan?["approvedAt"]?.string != nil }
+    private let answerOrder = ["comments", "consentStore", "consentMarketing"]
+    private let profileOrder = ["name", "email", "phone", "website", "linkedin"]
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
                                "consentStore": "Application data permission", "consentMarketing": "Future opportunities"]
     var body: some View {
@@ -2397,15 +2399,25 @@ struct NativeApplicationReview: View {
                     let jobID = item["jobId"]?.string ?? ""
                     let jobTitle = job["title"]?.string ?? l10n("Opportunity")
                     let jobCompany = job["company"]?.string ?? l10n("Not recorded")
+                    let companyLine = job["company"]?.string ?? ""
                     let jobContext = l10n.format("{0} at {1}", [jobTitle, jobCompany])
                     Section {
-                        Text(jobTitle).font(.headline).accessibilityAddTraits(.isHeader)
-                        Text(job["company"]?.string ?? "").foregroundStyle(.secondary)
+                        Text(verbatim: isolated(jobTitle)).font(.headline).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(jobTitle).accessibilityAddTraits(.isHeader)
+                        Text(verbatim: isolated(companyLine)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(companyLine)
+                            .accessibilityHidden(companyLine.isEmpty)
                         if ApplicationReviewPolicy.eligible(item, at: now) {
                             Label(l10n("Ready for your approval"), systemImage: "checkmark.circle").foregroundStyle(ApplyDesign.accent)
                         } else {
-                            Label(OfficialReceiptCopy.display(item["reason"]?.string ?? "Complete this application on the employer's website.", arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) }), systemImage: "exclamationmark.circle")
-                                .font(.subheadline).foregroundStyle(.orange)
+                            let reason = OfficialReceiptCopy.display(item["reason"]?.string ?? "Complete this application on the employer's website.", arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) })
+                            Label {
+                                Text(reason).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "exclamationmark.circle")
+                            }.font(.subheadline).foregroundStyle(.orange).accessibilityElement(children: .combine)
                             if let raw = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
                                 Link(destination: url) {
                                     Label(l10n("Apply on the employer’s website"), systemImage: "arrow.up.right")
@@ -2415,12 +2427,13 @@ struct NativeApplicationReview: View {
                             }
                         }
                         let summary = item["payloadSummary"]?.object ?? [:]
-                        ForEach(summary.keys.sorted(), id: \.self) { key in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(l10n(fieldLabels[key] ?? key)).font(.caption).foregroundStyle(.secondary)
-                                Text(l10n.displayValue(summary[key])).font(.subheadline)
-                                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                            }.accessibilityElement(children: .combine)
+                        let grouped = groupedSummary(summary)
+                        ForEach(grouped.answers, id: \.self) { key in
+                            recordedAnswer(fieldLabels[key] ?? key, value: summary[key], jobContext: jobContext)
+                        }
+                        if !grouped.answers.isEmpty && !grouped.details.isEmpty { Divider() }
+                        ForEach(grouped.details, id: \.self) { key in
+                            recordedAnswer(fieldLabels[key] ?? key, value: summary[key], jobContext: jobContext)
                         }
                         let cvDetails = ApplicationCVDetails(reviewItem: item, plan: model.plan ?? [:])
                         NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision,
@@ -2444,24 +2457,26 @@ struct NativeApplicationReview: View {
                                 set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = nil }
                             ), axis: .vertical)
                                 .focused($focusedMessage, equals: jobID)
+                                .multilineTextAlignment(.leading)
                                 .accessibilityLabel(l10n("Message to this employer (optional)") + " · " + jobContext)
                                 .accessibilityIdentifier("application.review.message." + jobID)
-                            Picker(l10n("Store and process this application"), selection: consentBinding(jobID, "consentStore")) {
-                                Text(l10n("Not answered")).tag("")
-                                Text(l10n("I agree")).tag("yes")
-                                Text(l10n("I do not agree")).tag("no")
-                            }.accessibilityLabel(l10n("Store and process this application") + " · " + jobContext)
-                                .accessibilityIdentifier("application.review.consentStore." + jobID)
-                            Picker(l10n("Contact me about future roles"), selection: consentBinding(jobID, "consentMarketing")) {
-                                Text(l10n("Not answered")).tag("")
-                                Text(l10n("Yes")).tag("yes")
-                                Text(l10n("No")).tag("no")
-                            }.accessibilityLabel(l10n("Contact me about future roles") + " · " + jobContext)
-                                .accessibilityIdentifier("application.review.consentMarketing." + jobID)
+                            if !(model.answers[jobID]?["comments"]?.string ?? "").isEmpty {
+                                Button(l10n.format("Clear {0}", [l10n("Message")])) {
+                                    model.answers[jobID, default: [:]]["comments"] = .string("")
+                                    changed = true; approved = nil; focusedMessage = nil
+                                }
+                                .frame(minHeight: 44)
+                                .accessibilityLabel(l10n.format("Clear {0}", [l10n("Message")]) + " · " + jobContext)
+                                .accessibilityIdentifier("application.review.clearMessage." + jobID)
+                            }
+                            choiceMenu("Store and process this application", jobID: jobID, field: "consentStore", jobContext: jobContext, yes: "I agree", no: "I do not agree")
+                            choiceMenu("Contact me about future roles", jobID: jobID, field: "consentMarketing", jobContext: jobContext, yes: "Yes", no: "No")
                             Text(l10n("Review this employer's policy before choosing. You can explicitly decline future-role contact. Changed choices are included only after you update the review."))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                         } label: {
-                            Text(l10n("Application choices"))
+                            Text(l10n("Application choices")).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel(l10n("Application choices") + " · " + jobContext)
                         } }
                         if item["state"]?.string == "rate_limited", let retry = ApplicationReviewPolicy.date(item["retryAt"]?.string), retry > now {
@@ -2613,6 +2628,38 @@ struct NativeApplicationReview: View {
                     UIAccessibility.post(notification: .announcement, argument: l10n("Save your current application details before approving this review."))
                 }
             }
+    }
+    private func isolated(_ text: String) -> String { text.isEmpty ? "" : "\u{2068}" + text + "\u{2069}" }
+    private func groupedSummary(_ summary: [String: ApplicationValue]) -> (answers: [String], details: [String]) {
+        let reserved = Set(answerOrder + profileOrder)
+        return (answerOrder.filter { summary[$0] != nil },
+                profileOrder.filter { summary[$0] != nil } + summary.keys.filter { !reserved.contains($0) }.sorted())
+    }
+    private func recordedAnswer(_ caption: String, value: ApplicationValue?, jobContext: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(l10n(caption)).font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: isolated(l10n.displayValue(value))).font(.subheadline)
+                .multilineTextAlignment(.leading).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }.accessibilityElement(children: .combine)
+            .accessibilityLabel(l10n(caption) + ". " + l10n.displayValue(value) + ". " + jobContext)
+    }
+    private func choiceCaption(_ caption: String) -> some View {
+        Text(l10n(caption)).font(.subheadline).multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+    }
+    private func choiceMenu(_ caption: String, jobID: String, field: String, jobContext: String, yes: String, no: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            choiceCaption(caption)
+            Picker(l10n(caption), selection: consentBinding(jobID, field)) {
+                Text(l10n("Not answered")).tag("")
+                Text(l10n(yes)).tag("yes")
+                Text(l10n(no)).tag("no")
+            }.labelsHidden().pickerStyle(.menu)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityLabel(l10n(caption) + " · " + jobContext)
+                .accessibilityIdentifier("application.review." + field + "." + jobID)
+        }
     }
     private func consentBinding(_ jobID: String, _ field: String) -> Binding<String> {
         Binding(get: {
