@@ -1386,6 +1386,49 @@ private final class DiscoverySuite {
                       "Successful retry after cooldown preserves draft edits and attributes results to the submitted search")
             scenarios += 1
         }
+        do {
+            let service = DiscoveryStub(fixture); let (model, _) = store(service)
+            let submitted = [
+                "https://jobs.lever.co/shared-board",
+                "https://jobs.eu.lever.co/shared-board",
+                "https://job-boards.greenhouse.io/shared-board"
+            ]
+            model.query = DiscoveryQuery(sources: submitted, keywords: "Offline synthetic", location: "Riyadh")
+            service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+            await model.search()
+            let links = model.recoveryBoardFallbacks
+            try check(model.page == nil && model.error != nil && service.calls.count == 1 && links.map(\.id) == [
+                "lever:global:shared-board", "lever:eu:shared-board", "greenhouse:shared-board"
+            ], "A no-page outage keeps one canonical fallback for each submitted board")
+            try check(links.map(\.boardUrl) == [
+                "https://jobs.lever.co/shared-board",
+                "https://jobs.eu.lever.co/shared-board",
+                "https://job-boards.greenhouse.io/shared-board"
+            ], "Each fallback destination stays that board's canonical public URL")
+            func label(_ identity: DiscoveryBoardIdentity, arabic: Bool) -> String {
+                DiscoveryPresentation.recoveryBoardLinkLabel(identity) { key, arguments in
+                    let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
+                    let value = arguments[0]
+                    let visible = arabic ? "\u{2068}" + value + "\u{2069}" : value
+                    return pattern.replacingOccurrences(of: "{0}", with: visible)
+                }
+            }
+            let english = links.map { label($0, arabic: false) }
+            let arabic = links.map { label($0, arabic: true) }
+            try check(english == links.map { "Open employer board for \($0.id)" }
+                && arabic == links.map { "فتح صفحة وظائف جهة العمل لـ \u{2068}\($0.id)\u{2069}" },
+                "English and Arabic fallback labels name the same canonical board")
+            try check(Set(english).count == 3 && Set(arabic).count == 3
+                && english.allSatisfy { !$0.contains("Open the employer board") }
+                && arabic.allSatisfy { !$0.contains("فتح لوحة وظائف جهة العمل") },
+                "Boards that share a token do not repeat the generic no-page label")
+            model.query.sources = []
+            service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+            await model.search()
+            try check(model.page == nil && model.recoveryBoardFallbacks.isEmpty,
+                "Suggested boards have no direct fallback when the offline search returns no page")
+            scenarios += 1
+        }
     }
 }
 

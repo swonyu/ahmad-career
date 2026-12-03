@@ -168,6 +168,11 @@ enum DiscoveryPresentation {
         }
     }
     static func offersSubmittedRetry(status: String?) -> Bool { status == "partial" || status == "unavailable" }
+    /// A no-page outage has no employer display name. The canonical id distinguishes
+    /// boards that share a token, including both Lever regions.
+    static func recoveryBoardLinkLabel(_ identity: DiscoveryBoardIdentity, format: (String, [String]) -> String) -> String {
+        format("Open employer board for {0}", [identity.id])
+    }
 }
 
 enum DiscoveryPolicy {

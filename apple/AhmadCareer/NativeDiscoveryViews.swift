@@ -105,7 +105,7 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.page == nil {
                         ForEach(discovery.recoveryBoardFallbacks) { identity in
-                            boardFallback(identity, label: l10n("Open the employer board"))
+                            boardFallback(identity, label: DiscoveryPresentation.recoveryBoardLinkLabel(identity) { l10n.format($0, $1) })
                         }
                     }
                 }
