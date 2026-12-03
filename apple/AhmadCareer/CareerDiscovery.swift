@@ -143,7 +143,7 @@ enum DiscoveryPresentation {
     static func sourceAvailabilityKey(status: String, restored: Bool) -> String {
         switch status {
         case "fresh": return restored ? "Saved result from an earlier check" : "Fetched for this search"
-        case "cached": return "Recent cached result"
+        case "cached": return restored ? "Saved result from an earlier check" : "Recent cached result"
         case "stale": return "Earlier cached result — recheck employer"
         default: return "Unavailable — this does not mean there are no openings"
         }

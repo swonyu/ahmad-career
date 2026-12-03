@@ -1270,6 +1270,9 @@ private final class DiscoverySuite {
             }
             try check(DiscoveryPresentation.sourceAvailabilityKey(status: "fresh", restored: true) == "Saved result from an earlier check"
                 && DiscoveryPresentation.sourceAvailabilityKey(status: "fresh", restored: false) == "Fetched for this search", "A restored fresh source stays marked as an earlier check")
+            try check(DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: true) == "Saved result from an earlier check"
+                && DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: false) == "Recent cached result",
+                "A restored cached source is an earlier check, not a recent cache")
             try check(DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "complete") == "No matching jobs in these boards."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "partial") == "No matches in the results we could check."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "unavailable") == "Current openings could not be checked.", "Empty outcomes stay distinct")
