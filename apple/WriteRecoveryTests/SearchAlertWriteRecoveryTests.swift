@@ -494,6 +494,22 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertTrue(delivery.delivered.contains("career.followup.2026-12-04"))
     }
 
+    func testFailedSummaryKeepsPendingSearchAlertsAndFollowUps() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let delivery = DelayedDelivery()
+        delivery.postError = SummaryDeliveryError()
+        fixture.alerts.useTestDelivery(delivery)
+        let older = (0..<10).map { "career.search." + due.originalID.uuidString + "." + String(format: "%013d", $0) }
+        delivery.pending = older + ["career.followup.2026-12-03"]
+        delivery.delivered = ["career.followup.2026-12-04"]
+        XCTAssertFalse(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(delivery.pending, older + ["career.followup.2026-12-03"])
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-04"])
+        XCTAssertNotNil(fixture.alerts.watch?.pendingSummary)
+        XCTAssertEqual(fixture.alerts.statusKey, "New matches were found, but iPhone could not schedule the alert.")
+    }
+
     func testOptInDuringAccountSwitchDoesNotKeepTheOldWatch() async throws {
         let fixture = try await startedWatch()
         let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
@@ -538,6 +554,8 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         }
     }
 
+    private struct SummaryDeliveryError: Error {}
+
     @MainActor private final class Gate {
         let entered = XCTestExpectation(description: "Notification callback suspended")
         private var continuation: CheckedContinuation<Void, Never>?
@@ -578,7 +596,11 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         }
         func removePending(_ ids: [String]) { pending.removeAll { ids.contains($0) } }
         func removeDelivered(_ ids: [String]) { delivered.removeAll { ids.contains($0) } }
-        func post(id: String, title: String, body: String) async throws { delivered.append(id) }
+        var postError: Error?
+        func post(id: String, title: String, body: String) async throws {
+            if let postError { throw postError }
+            delivered.append(id)
+        }
     }
 
     private func startedWatch() async throws -> Fixture {

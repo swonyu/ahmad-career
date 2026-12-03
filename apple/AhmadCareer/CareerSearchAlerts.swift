@@ -11,7 +11,6 @@ private enum SearchAlertSchedule {
     static let notificationPrefix = CareerNotificationRoute.searchPrefix
     static let interval: TimeInterval = 6 * 60 * 60
     static let failedRetry: TimeInterval = 60 * 60
-    static let maximumPending = 10
 
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
@@ -690,9 +689,8 @@ final class CareerSearchAlerts: ObservableObject {
         let delivered = await delivery.deliveredIDs()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
         if !pending.contains(identifier) && !delivered.contains(identifier) {
-            if pending.count >= SearchAlertSchedule.maximumPending {
-                delivery.removePending(Array(pending.prefix(pending.count - SearchAlertSchedule.maximumPending + 1)))
-            }
+            // Older cards are removed only after this post is accepted. A thrown post
+            // must leave the queued search alerts and follow-ups where they are.
             let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
             let copy = NativeCopy(locale: locale)
             let body = summary.count == 1 ? copy("One new role matches your watched search. Open Search to review.")
