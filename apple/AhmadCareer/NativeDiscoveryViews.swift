@@ -22,6 +22,7 @@ struct NativeDiscoveryScreen: View {
     @State private var showingCurrentSearchApply = false
     @State private var coverageExpanded = false
     @State private var openedCoverageToken: String?
+    @State private var searchPrivacyExpanded = false
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
@@ -69,8 +70,6 @@ struct NativeDiscoveryScreen: View {
                 Button { focusedField = nil; choosingBoards = true } label: {
                     Label(l10n(boardLabel), systemImage: "building.2")
                 }.accessibilityIdentifier("discovery.chooseBoards")
-            } footer: {
-                Text(l10n("Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
             }
             Section {
                 if let url = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) {
@@ -81,8 +80,28 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.linkedinIssue")
                 }
-            } footer: {
-                Text(l10n("Opens LinkedIn with only your keyword and location text. LinkedIn manages its own sign-in and applications. Career Finder does not read your LinkedIn account or verify applications submitted there."))
+            }
+            Section {
+                Text(l10n("This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.searchLeavesPhone")
+                DisclosureGroup(isExpanded: $searchPrivacyExpanded) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(l10n("Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
+                        Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
+                        Text(l10n("Optional LinkedIn sign-in is separate from this search."))
+                    }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.searchPrivacy.body")
+                } label: {
+                    Text(l10n("Search privacy and data use"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("discovery.searchPrivacy")
+                .accessibilityValue(l10n(searchPrivacyExpanded ? "Expanded" : "Collapsed"))
             }
             if let error = discovery.error {
                 Section {
@@ -722,7 +741,6 @@ private struct NativeCurrentSearchApply: View {
     @State private var blockedReasons: [String: String] = [:]
     @State private var submittedIdentities = Set<String>()
     @State private var submittedPlanIDs = Set<String>()
-    @State private var submittedPlanExpected: [String: Int] = [:]
     @State private var activeBatch: [DiscoveryJob] = []
     @State private var readyInBatch = 0
     @State private var reviewSheet = false
@@ -826,18 +844,10 @@ private struct NativeCurrentSearchApply: View {
     }
     private var unresolvedSubmission: Bool {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
-        for planID in submittedPlanIDs {
-            let rows = applications.attempts.filter { $0["planId"]?.string == planID }
-            if rows.count < (submittedPlanExpected[planID] ?? 1)
-                || rows.contains(where: { !MobileApplicationPolicy.receiptIsSettled($0) }) {
-                return true
-            }
-        }
-        return applications.attempts.contains { row in
-            guard let url = row["url"]?.string,
-                  submittedIdentities.contains(MobileApplicationPolicy.jobIdentity(url)) else { return false }
-            return !MobileApplicationPolicy.receiptIsSettled(row)
-        }
+        guard !submittedIdentities.isEmpty else { return false }
+        return !ApplicationPostingIdentity.everyAcceptedPostingSettled(
+            accepted: submittedIdentities, receipts: applications.attempts, jobs: applications.jobs,
+            planIDs: submittedPlanIDs)
     }
     private var canPrepare: Bool {
         consent && !stopped && !preparing && !applications.busy && frozenContextCurrent
@@ -1096,7 +1106,6 @@ private struct NativeCurrentSearchApply: View {
                     // prepared batch remains available independently.
                     let preparedIdentities = Set(activeBatch.map(identity))
                     let acceptedReady = reviewedReady.intersection(preparedIdentities)
-                    submittedPlanExpected[planID] = acceptedReady.count
                     submittedIdentities.formUnion(acceptedReady)
                     completedIdentities.formUnion(activeBatch.map(identity))
                     skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
@@ -1205,8 +1214,8 @@ private struct NativeCurrentSearchApply: View {
         }
         await applications.prepare(searchStillCurrent: currentSearch)
         guard stillOwned(), frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
-              let items = plan["items"]?.array.map(\.object), items.count == batch.count,
-              Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
+              let items = plan["items"]?.array.map(\.object),
+              ApplicationPostingIdentity.matchesPreparedBatch(items, batchIdentities: Set(batch.map(identity)), jobs: applications.jobs) else {
             await applications.retireLostSearchReview()
             if applications.plan == nil {
                 applications.clearCurrentSearchSelection(Set(ids), revision: selectionRevision)
@@ -1216,13 +1225,8 @@ private struct NativeCurrentSearchApply: View {
         }
         activeBatch = batch
         readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
-        if readyInBatch == 0 {
-            for item in items {
-                if let url = item["job"]?.object["url"]?.string {
-                    blockedReasons[MobileApplicationPolicy.jobIdentity(url)] =
-                        item["reason"]?.string ?? "Complete this application on the employer's website."
-                }
-            }
+        if readyInBatch == 0 && !ApplicationReviewPolicy.waitsForRetry(items) {
+            blockedReasons.merge(ApplicationPostingIdentity.reviewSplit(items, jobs: applications.jobs).blocked) { _, new in new }
             await applications.stopReview(planID)
             guard applications.plan == nil else { issue = applications.message; stopped = true; return }
             completedIdentities.formUnion(batch.map(identity))

@@ -150,8 +150,8 @@ struct NativeCareerRoot: View {
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     private var savedCount: Int {
-        Set(store.savedJobs.map { MobileApplicationPolicy.jobIdentity($0.url) }
-            + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity)).count
+        Set(store.savedJobs.map { MobileApplicationPolicy.savedPresentationIdentity($0.url) }
+            + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.savedPresentationIdentity)).count
     }
 
     var body: some View {
@@ -231,12 +231,13 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, resume, opportunity, boards
+    case profile, resume, opportunity, boards, connection
     var id: String { rawValue }
 }
 
 private struct NativeShortlistScreen: View {
     @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
@@ -245,14 +246,21 @@ private struct NativeShortlistScreen: View {
 
     var body: some View {
         NativeList {
+            if !applications.connected && applications.offersHostedLinkedInSignIn {
+                NativeStartLogin { sheet = .connection }
+            }
             Section {
                 Button { navigation.selectedTab = 1 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
-                        Text(l10n("Find opportunities")).font(.title2.weight(.semibold))
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
+                        }
+                        Text(l10n("Search jobs")).font(.title2.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                        Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                        }
                     }
                     .padding(20).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
                     .foregroundStyle(NativeDesign.actionText)
@@ -271,7 +279,9 @@ private struct NativeShortlistScreen: View {
             }
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
-                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"), systemImage: "link")
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }.accessibilityIdentifier("home.addOpportunity")
                 if !applications.availableReviews.isEmpty {
                     Button { navigation.selectedTab = 2 } label: {
@@ -297,6 +307,7 @@ private struct NativeShortlistScreen: View {
             case .profile: NativeApplicationProfileEditor(model: applications)
             case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
+            case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
             case .boards: NativeDiscoveryBoards()
             }
         }
@@ -335,17 +346,24 @@ private struct NativeSavedScreen: View {
     @State private var comparisonSheet: NativeSavedComparisonSelection?
     private var jobs: [CareerJob] { legacyJobs(matching: NativeSavedSearch.terms(query)) }
     private func legacyJobs(matching requested: [String]) -> [CareerJob] {
-        store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
-            && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(store.status(for: $0))) }
+        store.savedJobs.filter { job in
+            let status = store.status(for: job)
+            let spoken = status == "Not started" ? "" : l10n(status)
+            return nativeMatches(job, terms: requested, note: store.applicationRecords[job.id]?.receiptNote ?? "", status: spoken)
+                && filter != .followUps
+                && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(status))
+        }
     }
     private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
     private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
         applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
-            let notes = applications.recordVersions(for: row.value).filter { !$0.archived }.map(\.note)
+            let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+            let notes = active.map(\.note)
+            let stages = active.map { l10n($0.stage.title) }
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
-            return NativeSavedSearch.matches(metadata + notes, terms: requested)
-                && (filter != .applied || applications.isMarkedApplied(row.value))
+            return NativeSavedSearch.matches(metadata + notes + stages, terms: requested)
+                && (filter != .applied || applications.hasVisibleAppliedRecord(row.value))
                 && (filter != .followUps || applications.followUpDay(for: row.value) != nil)
         }.sorted { left, right in
             if filter == .followUps {
@@ -387,7 +405,11 @@ private struct NativeSavedScreen: View {
                 Section {
                     NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
                     Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
-                    Button(l10n("Add a job link")) { adding = true }
+                    Button { adding = true } label: {
+                        Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("saved.addJobLink")
                 }
             } else if let recovery = savedEmptyRecovery {
                 Section {
@@ -431,11 +453,12 @@ private struct NativeSavedScreen: View {
                         }
                         if let key = applications.savedComparisonKey(for: row.value) {
                             let chosen = comparisonSelection.contains(key)
+                            let repeatsLink = applications.savedComparisonRepeatsApplicationLink(key, among: comparisonSelection)
                             let storedPlace = row.value["location"]?.string ?? ""
                             let spokenPlace = storedPlace.isEmpty ? l10n("Location not specified") : spokenListingLocation(storedPlace, l10n)
                             Button {
                                 if chosen { comparisonSelection.removeAll { $0 == key } }
-                                else if comparisonSelection.count < 2 && !comparisonSelection.contains(where: { $0.identity == key.identity }) {
+                                else if comparisonSelection.count < 2 && !repeatsLink {
                                     comparisonSelection.append(key)
                                 }
                             } label: {
@@ -444,7 +467,7 @@ private struct NativeSavedScreen: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
-                            .disabled(!chosen && (comparisonSelection.count >= 2 || comparisonSelection.contains { $0.identity == key.identity }))
+                            .disabled(!chosen && (comparisonSelection.count >= 2 || repeatsLink))
                             .accessibilityLabel(l10n.format("Compare {0} at {1} in {2}", [row.value["title"]?.string ?? l10n("Opportunity"),
                                 row.value["company"]?.string ?? l10n("Not recorded"), spokenPlace]))
                             .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -465,13 +488,18 @@ private struct NativeSavedScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: Text(l10n("Search saved opportunities")))
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) {
-                Button { adding = true } label: { Label(l10n("Add opportunity"), systemImage: "plus") }.accessibilityIdentifier("saved.addOpportunity")
+                Button { adding = true } label: {
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add opportunity"), systemImage: "plus")
+                }.accessibilityIdentifier("saved.addOpportunity")
             } }
             .sheet(isPresented: $adding) { NativeOpportunityEditor(model: applications) }
             .sheet(item: $comparisonSheet) { selection in
                 NativeSavedComparisonSheet(model: applications, keys: selection.keys) { comparisonSheet = nil }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
+            .onChange(of: applications.savedOpportunities.map { $0["id"]?.string ?? "" }) { _ in
+                comparisonSelection.removeAll { applications.savedComparisonItem(for: $0) == nil }
+            }
             .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
     }
 }
@@ -671,7 +699,9 @@ struct NativeSavedApplicationDetail: View {
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     let id: String
+    @Environment(\.dismiss) private var dismiss
     @State private var rememberedIdentity: String?
+    @State private var rememberedOwner: PhoneSavedComparisonOwner?
     @State private var editingRecord = false
     @State private var reviewingVersions = false
     @State private var removing: PhoneLocalRemovalContext?
@@ -679,9 +709,7 @@ struct NativeSavedApplicationDetail: View {
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
     private var job: [String: ApplicationValue]? {
-        applications.savedOpportunity(id) ?? applications.savedOpportunities.first {
-            rememberedIdentity != nil && MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == rememberedIdentity
-        }
+        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner)
     }
     var body: some View {
         NativeList {
@@ -701,8 +729,10 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("Application record · bookmark removed"))
                             .font(.footnote).foregroundStyle(.secondary)
                         if let link = job["url"]?.string, !applications.containsOpportunity(url: link) {
-                            Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
-                                addingLink = true
+                            Button { addingLink = true } label: {
+                                Text(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }.accessibilityIdentifier("record.addSavedLink")
                         }
                     } else {
@@ -744,7 +774,18 @@ struct NativeSavedApplicationDetail: View {
                 if let message = applications.message { Section { Text(l10n(message)).font(.footnote).foregroundStyle(.secondary) } }
             } else { NativeEmpty(title: "This opportunity is no longer available here.", message: "Return to Saved to see your current opportunities.", icon: "bookmark") }
         }.nativeList().navigationTitle(l10n("Saved opportunity")).navigationBarTitleDisplayMode(.inline)
-            .onAppear { if let url = job?["url"]?.string { rememberedIdentity = MobileApplicationPolicy.jobIdentity(url) } }
+            .onAppear {
+                if rememberedOwner == nil { rememberedOwner = applications.savedComparisonOwner }
+                if rememberedIdentity == nil {
+                    let url = applications.savedOpportunity(id)?["url"]?.string ?? job?["url"]?.string
+                    if let url { rememberedIdentity = MobileApplicationPolicy.savedPresentationIdentity(url) }
+                }
+            }
+            .onChange(of: applications.savedComparisonOwner) { _ in
+                if applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner) == nil {
+                    dismiss()
+                }
+            }
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
             .sheet(item: $removing) { NativeSavedLinkRemoval(model: applications, context: $0) }
@@ -2003,8 +2044,8 @@ private extension Color {
     static let careerAccent = NativeDesign.accent
 }
 
-private func nativeMatches(_ job: CareerJob, terms: [String], note: String) -> Bool {
-    NativeSavedSearch.matches([job.title, job.company, job.location, job.summary, job.subtitle ?? "", note] + job.requirements, terms: terms)
+private func nativeMatches(_ job: CareerJob, terms: [String], note: String, status: String) -> Bool {
+    NativeSavedSearch.matches([job.title, job.company, job.location, job.summary, job.subtitle ?? "", note, status] + job.requirements, terms: terms)
 }
 
 private func nativeHTTPS(_ value: String) -> URL? {
