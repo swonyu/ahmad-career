@@ -2567,26 +2567,36 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func revealProfileXXXL(_ target: XCUIElement, in app: XCUIApplication) {
-        let top = app.navigationBars.firstMatch.frame.maxY + 8
+    private func revealProfileXXXL(_ target: XCUIElement, pairedWith companion: XCUIElement? = nil,
+                                   in app: XCUIApplication) {
         var sawTarget = false
         for _ in 0..<16 {
+            let viewport = profileViewport(in: app)
             if target.exists {
                 sawTarget = true
-                let frame = target.frame
-                if target.isHittable && frame.minY >= top && frame.maxY <= 620 { return }
+                let companionExists = companion?.exists ?? true
+                let pair = companion.flatMap { $0.exists ? target.frame.union($0.frame) : nil } ?? target.frame
+                if companionExists && target.isHittable && (companion?.isHittable ?? true)
+                    && viewport.contains(pair) { return }
             }
             if !sawTarget {
                 app.swipeUp()
             } else {
-                let down = !target.exists || target.frame.minY < top
+                let surface = viewport.insetBy(dx: 8, dy: 8)
+                guard surface.height > 80 else { break }
+                let pair = companion.flatMap { $0.exists ? target.frame.union($0.frame) : nil } ?? target.frame
+                let down = pair.minY < viewport.minY
+                let distance = min(160, max(44, surface.height * 0.28))
                 let origin = app.coordinate(withNormalizedOffset: .zero)
-                let from = origin.withOffset(CGVector(dx: app.frame.midX, dy: down ? 480 : 650))
-                let to = origin.withOffset(CGVector(dx: app.frame.midX, dy: down ? 650 : 480))
+                let from = origin.withOffset(CGVector(dx: surface.minX + 8,
+                                                      dy: surface.midY + (down ? -distance / 2 : distance / 2)))
+                let to = origin.withOffset(CGVector(dx: surface.minX + 8,
+                                                    dy: surface.midY + (down ? distance / 2 : -distance / 2)))
                 from.press(forDuration: 0.05, thenDragTo: to)
             }
         }
-        captureObservation("profile-xxxl-unreachable", app: app, details: "target=\(target.identifier)")
+        captureObservation("profile-xxxl-unreachable", app: app,
+                           details: "target=\(target.identifier)\nviewport=\(profileViewport(in: app))")
         XCTFail("Profile field did not fit the accessible viewport: \(target.identifier)")
     }
 
@@ -2601,8 +2611,8 @@ final class CareerFinderUITests: XCTestCase {
         open.tap()
         XCTAssertTrue(app.navigationBars[arabic ? "ملف التقديم" : "Application profile"].waitForExistence(timeout: 5))
         let skillsLabel = app.staticTexts["application.skills.label"]
-        revealProfileXXXL(skillsLabel, in: app)
         let skills = app.textFields["application.skills"]
+        revealProfileXXXL(skillsLabel, pairedWith: skills, in: app)
         let viewport = profileViewport(in: app)
         XCTAssertEqual(skillsLabel.label, arabic ? "المهارات، مفصولة بفواصل" : "Skills, separated by commas")
         XCTAssertEqual(skills.label, skillsLabel.label)
@@ -2614,8 +2624,8 @@ final class CareerFinderUITests: XCTestCase {
         finishTyping(in: app)
 
         let portfolio = app.staticTexts["application.website.label"]
-        revealProfileXXXL(portfolio, in: app)
         let website = app.textFields["application.website"]
+        revealProfileXXXL(portfolio, pairedWith: website, in: app)
         let portfolioViewport = profileViewport(in: app)
         XCTAssertEqual(portfolio.label, arabic ? "رابط أعمالك بصيغة HTTPS (اختياري)" : "Portfolio HTTPS link (optional)")
         XCTAssertEqual(website.label, portfolio.label)
@@ -2627,8 +2637,8 @@ final class CareerFinderUITests: XCTestCase {
         finishTyping(in: app)
 
         let stageLabel = app.staticTexts["application.experienceLevel.label"]
-        revealProfileXXXL(stageLabel, in: app)
         let stage = app.buttons["application.experienceLevel"]
+        revealProfileXXXL(stageLabel, pairedWith: stage, in: app)
         let any = arabic ? "أي مرحلة / غير محددة" : "Any / not specified"
         XCTAssertEqual(stageLabel.label, arabic ? "المرحلة المهنية" : "Career stage")
         XCTAssertEqual(stage.label, stageLabel.label)
