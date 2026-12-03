@@ -17,7 +17,8 @@ class ApplicationHistoryUITestCase: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     func localized(_ en: String, _ ar: String) -> String { language == "ar" ? ar : en }
-    func revisionText(_ value: Int) -> String { value.formatted(.number.locale(Locale(identifier: language))) }
+    func revisionText(_ value: Int) -> String { value.formatted(.number.locale(Locale(identifier: language == "ar" && phase == "after" ? "ar@numbers=arab" : language))) }
+    func sizeText() -> String { 512.formatted(.byteCount(style: .file).locale(Locale(identifier: language == "ar" ? "ar@numbers=arab" : "en"))) }
     func normalized(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
     }
@@ -75,7 +76,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let prefix = "cv-history-\(language)-\(phase)-\(name)"
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = prefix; image.lifetime = .keepAlways; add(image)
         let ax = XCTAttachment(string: app.debugDescription); ax.name = prefix + "-original-AX"; ax.lifetime = .keepAlways; add(ax)
-        let contexts = ["attempt.prepared", "attempt.test", "attempt.uncertain", "attempt.confirmed", "attempt.legacy",
+        let contexts = ["attempt.prepared", "attempt.test", "attempt.uncertain", "attempt.confirmed", "attempt.legacy", "attempt.hidden",
                         "review.cv-review-b.review-b", "record." + recordID]
         var identifiers: [String] = []
         for context in contexts {
@@ -174,12 +175,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
                  companions: [XCUIElement] = []) throws {
         try reveal(anchor, app: app)
         if matched {
+            // The status chip precedes the title by about 40 points at this text size.
+            // Keep both inside the viewport in the before and after captures.
+            let titleInset: CGFloat = 54
             for _ in 0..<12 {
-                let distance = anchor.frame.minY - (viewport(app).minY + 24)
+                let distance = anchor.frame.minY - (viewport(app).minY + titleInset)
                 if abs(distance) <= 12 && whole(anchor, app: app) { break }
                 try scroll(distance, app: app, precise: true)
             }
-            try require(abs(anchor.frame.minY - (viewport(app).minY + 24)) <= 12,
+            try require(abs(anchor.frame.minY - (viewport(app).minY + titleInset)) <= 12,
                 "The unchanged title anchor agrees within 12 points", app: app)
         }
         try require(whole(anchor, app: app), "The original capture has a whole visible anchor", app: app)
@@ -287,9 +291,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
         try wait("The actual profile editor has one identified navigation bar", app: app) {
             navigationBars(modalTitle, app: app).count == 1
         }
-        let button = app.buttons.matching(NSPredicate(format: "label == %@", "CV-B.pdf")).element
-        try reveal(button, app: app)
-        try require(whole(button, app: app), "The actual current profile holds CV-B while older activity uses CV-A", app: app)
+        let filename = app.staticTexts.matching(identifier: "application.resume.currentFilename").element
+        try reveal(filename, app: app)
+        try require(whole(filename, app: app) && normalized(filename.label) == "CV-B.pdf",
+                    "The actual current profile holds CV-B while older activity uses CV-A", app: app)
+        if phase == "after" {
+            let size = text(sizeText(), app: app)
+            try reveal(size, app: app)
+            try require(whole(size, app: app), "The current CV size uses the selected language's digits", app: app)
+        }
         record("current-profile-b", app: app)
         try nav(localized("Cancel", "إلغاء"), app: app)
         try wait("The unchanged profile editor closes without saving", app: app) {
@@ -330,6 +340,12 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let oldFilename = reviewContent(app).staticTexts.matching(NSPredicate(format: "label == %@", "CV-B.pdf")).element
         try wait("The actual saved review opens", app: app) {
             navigationBars(modalTitle, app: app).count == 1 && reviewContainers(app).count == 1 && titles.count == 1
+        }
+        if after {
+            let size = text(sizeText(), app: app)
+            try reveal(size, app: app)
+            try require(whole(size, app: app), "The immutable review CV size uses the selected language's digits", app: app)
+            record("review-size", app: app)
         }
         if after { try openDetails("review.cv-review-b.review-b", filename: "CV-B.pdf", revision: revisionText(8), app: app) }
         else { try reveal(oldFilename, app: app) }
@@ -452,5 +468,30 @@ final class CareerFinderApplicationHistoryBeforeCaptureTests: ApplicationHistory
 final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase {
     func testEnglishApplicationHistoryAcceptance() throws { try after(language: "en") }
     func testArabicApplicationHistoryAcceptance() throws { try after(language: "ar") }
+
+    private func hiddenReceipt(language: String) throws {
+        begin(language: language, phase: "after")
+        var app = try launch()
+        try activity(app)
+        let title = "Legacy receipt with hidden PDF name"
+        let row = text(title, app: app)
+        try reveal(row, app: app)
+        try require(row.exists, "The legacy receipt row remains available", app: app)
+        try openDetails("attempt.hidden", filename: nil, revision: revisionText(7), app: app)
+        try require(!detail("attempt.hidden", suffix: ".resume", app: app).label.contains(".pdf"),
+                    "The hidden filename does not appear on the reviewed-CV line", app: app)
+        record("hidden-receipt", app: app, anchor: row)
+        app.terminate()
+
+        app = try launch()
+        try activity(app)
+        try openDetails("attempt.hidden", filename: nil, revision: revisionText(7), app: app)
+        try require(text(title, app: app).exists, "The receipt survives relaunch without showing its hidden CV name", app: app)
+        record("hidden-receipt-relaunch", app: app, anchor: text(title, app: app))
+        app.terminate()
+    }
+
+    func testEnglishHiddenPDFNameStaysOffReceipt() throws { try hiddenReceipt(language: "en") }
+    func testArabicHiddenPDFNameStaysOffReceipt() throws { try hiddenReceipt(language: "ar") }
 }
 #endif

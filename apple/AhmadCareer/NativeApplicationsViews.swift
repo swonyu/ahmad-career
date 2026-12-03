@@ -28,12 +28,33 @@ struct NativeApplicationRow: Identifiable {
 struct NativeProfileEssentials: View {
     @NativeLocalization private var l10n
     let profile: PhoneApplicationProfile
+    let onMissingResume: (() -> Void)?
     private var readiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    init(profile: PhoneApplicationProfile, onMissingResume: (() -> Void)? = nil) {
+        self.profile = profile; self.onMissingResume = onMissingResume
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             essential(readiness.nameReady ? "Name added" : "Name needed", ready: readiness.nameReady, id: "name")
             essential(readiness.emailEssentialLabel, ready: readiness.emailReady, id: "email")
-            essential(readiness.resumeReady ? "PDF CV added" : "PDF CV needed", ready: readiness.resumeReady, id: "resume")
+            if !readiness.resumeReady, let onMissingResume {
+                Button(action: onMissingResume) {
+                    HStack {
+                        Label(l10n("PDF CV needed"), systemImage: "circle")
+                            .font(.subheadline).foregroundStyle(NativeDesign.muted)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n("PDF CV needed"))
+                .accessibilityHint(l10n("Choose your PDF CV"))
+                .accessibilityIdentifier("profile.essential.resume")
+            } else {
+                essential(readiness.resumeReady ? "PDF CV added" : "PDF CV needed", ready: readiness.resumeReady, id: "resume")
+            }
         }
     }
     private func essential(_ label: String, ready: Bool, id: String) -> some View {
@@ -237,7 +258,7 @@ struct NativeApplicationsScreen: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")).font(.subheadline.weight(.semibold))
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text(l10n.format("Continue review · applications: {0}", [String(describing: review.items.count)]))
+                                Text(l10n.format("Continue review · applications: {0}", [CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 if let created = ApplicationReviewPolicy.date(review.value["createdAt"]?.string) {
                                     Text(l10n(l10n.date(created, includeTime: true))).font(.caption2).foregroundStyle(.secondary)
@@ -247,7 +268,7 @@ struct NativeApplicationsScreen: View {
                             Image(systemName: "chevron.forward").font(.caption)
                         }.padding(16).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain).disabled(model.busy)
-                        .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), String(describing: review.items.count)]))
+                        .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
                 }
                 if dynamicTypeSize.isAccessibilitySize {
                     Picker(l10n("Show"), selection: $activity) { Text(l10n("Opportunities")).tag(false); Text(l10n("Activity")).tag(true) }
@@ -389,9 +410,13 @@ struct NativeApplicationsScreen: View {
         }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 20))
     }
     @ViewBuilder private var metrics: some View {
-        metric("\(model.jobs.count)", "Opportunities", icon: "square.stack")
-        metric("\(confirmed)", "Confirmed", icon: "checkmark.seal")
-        metric("\(uncertain)", "To verify", icon: "clock.badge.questionmark")
+        metric(auditCount(model.jobs.count), "Opportunities", icon: "square.stack")
+        metric(auditCount(confirmed), "Confirmed", icon: "checkmark.seal")
+        metric(auditCount(uncertain), "To verify", icon: "clock.badge.questionmark")
+    }
+    /// Same locale digits as the receipt's profile version. Arabic keeps Arabic-Indic numerals.
+    private func auditCount(_ value: Int) -> String {
+        value.formatted(.number.locale(l10n.locale))
     }
     private func metric(_ value: String, _ label: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -419,13 +444,20 @@ struct NativeApplicationsScreen: View {
                 Text(l10n("Your opportunities")).font(.title3.weight(.semibold))
                 Spacer()
                 Button { addSheet = true } label: { Label(l10n("Add"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.vertical, 10) }
-                    .disabled(model.busy).accessibilityLabel(l10n("Add an opportunity")).accessibilityIdentifier("applications.addOpportunity")
+                    .disabled(model.busy)
+                    .accessibilityLabel(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add an opportunity"))
+                    .accessibilityIdentifier("applications.addOpportunity")
             }
             if model.jobs.isEmpty {
                 empty(icon: "square.stack.3d.up", title: "No saved jobs yet",
                       detail: "Save a job link from any industry or country to review it later.")
-                Button { addSheet = true } label: { Label(l10n("Add your first opportunity"), systemImage: "plus").frame(maxWidth: .infinity).padding(14) }
-                    .buttonStyle(.bordered).tint(ApplyDesign.accent)
+                Button { addSheet = true } label: {
+                    Text(l10n(model.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44).padding(14)
+                }
+                    .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14)).tint(ApplyDesign.accent)
+                    .accessibilityIdentifier("applications.addFirstOpportunity")
             }
             ForEach(model.jobs.compactMap { NativeApplicationRow($0) }) { row in
                 let job = row.value, id = row.id
@@ -488,9 +520,10 @@ struct NativeApplicationsScreen: View {
     }
     private var activityList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(alignment: .top) {
                 Text(l10n("Application receipts")).font(.headline)
-                Spacer()
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if model.canExportApplicationReceipts {
                     Button { Task {
                         let result = await model.exportReceipts()
@@ -507,7 +540,7 @@ struct NativeApplicationsScreen: View {
                 empty(icon: "checkmark.seal", title: "No receipts yet",
                       detail: "A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission.")
             }
-            ForEach(model.displayAttempts.reversed().compactMap { NativeApplicationRow($0) }) { row in
+            ForEach(MobileApplicationPolicy.receiptDisplayOrder(model.displayAttempts).compactMap { NativeApplicationRow($0) }) { row in
                 NativeApplicationReceipt(attempt: row.value, onStop: model.showingSavedApplicationHistory ? nil : { planID, attemptID in
                     Task { await model.stopAndCheckReceipt(planID: planID, attemptID: attemptID) }
                 })
@@ -518,8 +551,6 @@ struct NativeApplicationsScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(l10n("Job links and applications"), systemImage: "globe").font(.subheadline.weight(.semibold))
             Text(l10n("Save job links from any country or profession and prepare applications. Open employer links to apply manually."))
-                .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
-            Text(l10n("Live automatic submissions are currently disabled on the hosted preview. A custom application service requires an activated, authorized employer integration and your approval of the reviewed details."))
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
             if model.connected && dynamicTypeSize.isAccessibilitySize {
                 Text(l10n("Confirmed submissions include a provider receipt."))
@@ -586,16 +617,36 @@ private struct NativeLabeledInput<Content: View>: View {
     }
 }
 
+private struct ProfilePDFChoiceLabelStyle: LabelStyle {
+    var stacksIcon: Bool
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if stacksIcon {
+            VStack(alignment: .leading, spacing: 8) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                configuration.icon
+                configuration.title
+            }
+        }
+    }
+}
+
 struct NativeApplicationProfileEditor: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
+    private let openPickerOnAppear: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: PhoneApplicationProfile
     @State private var original: PhoneApplicationProfile
     @State private var originallyDirty: Bool
     @State private var context: ApplicationProfileEditContext
     @State private var pickingPDF = false
+    @State private var initialPickerRequested = false
     @State private var readingPDF = false
     @State private var saving = false
     @State private var issue: String?
@@ -617,9 +668,18 @@ struct NativeApplicationProfileEditor: View {
     private var layoutDirection: LayoutDirection {
         l10n.locale.language.languageCode?.identifier == "ar" ? .rightToLeft : .leftToRight
     }
+    private func careerStageTitle(_ level: String) -> String {
+        switch level {
+        case "entry": return l10n("Entry level")
+        case "mid": return l10n("Mid level")
+        case "senior": return l10n("Senior")
+        default: return l10n("Any / not specified")
+        }
+    }
 
-    init(model: NativeApplicationsStore) {
+    init(model: NativeApplicationsStore, openPickerOnAppear: Bool = false) {
         self.model = model
+        self.openPickerOnAppear = openPickerOnAppear
         _draft = State(initialValue: model.profile); _original = State(initialValue: model.profile)
         _originallyDirty = State(initialValue: model.profileNeedsSync); _context = State(initialValue: model.editContext)
     }
@@ -691,6 +751,7 @@ struct NativeApplicationProfileEditor: View {
                             .accessibilityIdentifier("application.email.label")
                         TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .accessibilityLabel(l10n("Email"))
                             .accessibilityIdentifier("application.email").focused($focusedField, equals: "email")
                     }
@@ -701,6 +762,7 @@ struct NativeApplicationProfileEditor: View {
                     }
                     NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
                         TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
                     }
                     NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
@@ -722,18 +784,51 @@ struct NativeApplicationProfileEditor: View {
                 if !contactReuseFields.isEmpty { contactReuseSection }
                 Section {
                     if !draft.resumeName.isEmpty {
-                        Text(draft.resumeName).fixedSize(horizontal: false, vertical: true)
+                        // Isolate the filename so Arabic and English names keep their own order inside either layout.
+                        Text(verbatim: "\u{2068}" + draft.resumeName + "\u{2069}")
+                            .font(.body)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel(draft.resumeName)
                             .accessibilityIdentifier("application.resume.currentFilename")
                     }
                     Button { pickingPDF = true } label: {
-                        Label(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"), systemImage: "doc.badge.plus")
-                            .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+                        Label {
+                            Text(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } icon: {
+                            Image(systemName: "doc.badge.plus")
+                        }
+                        .labelStyle(ProfilePDFChoiceLabelStyle(stacksIcon: dynamicTypeSize.isAccessibilitySize))
+                        .padding(.vertical, 8)
                     }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
-                    if readingPDF { ProgressView(l10n("Reading your selected PDF")) }
+                    if readingPDF {
+                        ProgressView {
+                            Text(l10n("Reading your selected PDF"))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     if !draft.resumeName.isEmpty {
-                        if let size = draft.resumeSize { Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary) }
+                        if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                            Text(text)
+                                .font(.caption).foregroundStyle(.secondary)
+                                .multilineTextAlignment(.leading).lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
                             .font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading).lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if let hash = draft.resumeSHA256 {
                             DisclosureGroup(l10n("CV fingerprint")) {
                                 Text(hash).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -750,27 +845,59 @@ struct NativeApplicationProfileEditor: View {
                             .focused($focusedField, equals: "headline").accessibilityIdentifier("application.headline")
                     }
                     NativeLabeledInput(l10n("Skills, separated by commas"), fieldID: "application.skills") {
-                        TextField(l10n("Skills, separated by commas"), text: $draft.skills, axis: .vertical)
+                        TextField(l10n("Add skills"), text: $draft.skills, axis: .vertical)
                             .focused($focusedField, equals: "skills").accessibilityIdentifier("application.skills")
                     }
                     NativeLabeledInput(l10n("Portfolio HTTPS link (optional)"), fieldID: "application.website") {
-                        TextField(l10n("Portfolio HTTPS link (optional)"), text: $draft.website)
+                        TextField("https://", text: $draft.website)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "website").accessibilityIdentifier("application.website")
                     }
-                    Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
-                        Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
-                        Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
+                    if dynamicTypeSize.isAccessibilitySize {
+                        NativeLabeledInput(l10n("Career stage"), fieldID: "application.experienceLevel") {
+                            Menu {
+                                ForEach(["any", "entry", "mid", "senior"], id: \.self) { level in
+                                    Button { draft.experienceLevel = level } label: {
+                                        if level == draft.experienceLevel {
+                                            Label(careerStageTitle(level), systemImage: "checkmark")
+                                        } else {
+                                            Text(careerStageTitle(level))
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Text(careerStageTitle(draft.experienceLevel))
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Image(systemName: "chevron.up.chevron.down").font(.body.weight(.semibold))
+                                }
+                                .foregroundStyle(ApplyDesign.accent)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityValue(careerStageTitle(draft.experienceLevel))
+                            .accessibilityIdentifier("application.experienceLevel")
+                        }
+                    } else {
+                        Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
+                            Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
+                            Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
+                        }
                     }
                 }
                 Section {
                     NativeLabeledInput(l10n("LinkedIn profile (optional)"), fieldID: "application.linkedin") {
                         TextField(l10n("LinkedIn profile (optional)"), text: $draft.linkedin)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "linkedin").accessibilityIdentifier("application.linkedin")
                     }
                     if let url = MobileApplicationPolicy.linkedInProfileURL(draft.linkedin) {
-                        Link(destination: url) { Label(l10n("Open LinkedIn profile"), systemImage: "arrow.up.right.square") }
+                        Link(destination: url) {
+                            Label { linkedInActionLabel("Open LinkedIn profile") } icon: { Image(systemName: "arrow.up.right.square") }
+                        }
                             .accessibilityIdentifier("application.openLinkedIn")
                     }
                 } header: { Text(l10n("LinkedIn")) } footer: {
@@ -786,6 +913,7 @@ struct NativeApplicationProfileEditor: View {
                     NativeLabeledInput(l10n("Target country codes (optional)"), fieldID: "application.targetCountries") {
                         TextField(l10n("Target country codes (optional)"), text: $draft.targetCountries)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "countries").accessibilityIdentifier("application.targetCountries")
                     }
                     Toggle(l10n("Remote"), isOn: $draft.remote); Toggle(l10n("Hybrid"), isOn: $draft.hybrid); Toggle(l10n("On site"), isOn: $draft.onsite)
@@ -877,7 +1005,15 @@ struct NativeApplicationProfileEditor: View {
                 UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
             }
         }
-        .task { await checkLinkedInAvailability() }
+        .task {
+            if openPickerOnAppear && !initialPickerRequested {
+                initialPickerRequested = true
+                pickingPDF = true
+            }
+        }
+        .task(id: model.offersHostedLinkedInSignIn) {
+            await checkLinkedInAvailability()
+        }
         .onChange(of: conflicts) { value in
             if value {
                 UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
@@ -913,15 +1049,26 @@ struct NativeApplicationProfileEditor: View {
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("profile.linkedinSuggestion.previousWorkspace")
             }
-            if model.connected && !MobileApplicationPolicy.isHostedService(model.serviceAddress) {
+            if !model.offersHostedLinkedInSignIn {
                 Text(l10n("LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate."))
                     .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("profile.linkedinSuggestion.customService")
+                if !model.connected {
+                    Button {
+                        if checkpointBeforeLinkedIn() { linkedInConnection = true }
+                    } label: {
+                        linkedInActionLabel("Connect this phone with your code")
+                    }.disabled(occupied || conflicts)
+                        .accessibilityIdentifier("profile.linkedinSuggestion.reconnect")
+                }
             } else {
                 if let suggestion = model.currentLinkedInSuggestion(for: context) {
-                    Button(l10n("Review LinkedIn suggestions")) {
+                    Button {
                         focusedField = nil
                         selectedLinkedInFields = suggestion.defaultFields(in: draft)
                         reviewingLinkedIn = suggestion
+                    } label: {
+                        linkedInActionLabel("Review LinkedIn suggestions")
                     }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.review")
                     if reviewingLinkedIn == suggestion {
                         ForEach(LinkedInProfileSuggestion.Field.allCases, id: \.self) { field in
@@ -945,7 +1092,7 @@ struct NativeApplicationProfileEditor: View {
                         }
                         Text(l10n("Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("Use selected details in my draft")) {
+                        Button {
                             guard let current = model.currentLinkedInSuggestion(for: context), current == reviewingLinkedIn else {
                                 reviewingLinkedIn = nil
                                 issue = "The connected workspace changed. Refresh its LinkedIn details before using them."
@@ -953,6 +1100,8 @@ struct NativeApplicationProfileEditor: View {
                             }
                             draft = current.applying(selectedLinkedInFields, to: draft)
                             reviewingLinkedIn = nil; selectedLinkedInFields = []; issue = nil
+                        } label: {
+                            linkedInActionLabel("Use selected details in my draft")
                         }.disabled(occupied || conflicts || selectedLinkedInFields.isEmpty)
                             .accessibilityIdentifier("profile.linkedinSuggestion.apply")
                     }
@@ -961,14 +1110,16 @@ struct NativeApplicationProfileEditor: View {
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
                 if model.connected {
-                    Button(l10n("Refresh LinkedIn details")) {
+                    Button {
                         Task { if !(await model.refresh()) { issue = model.message } }
+                    } label: {
+                        linkedInActionLabel("Refresh LinkedIn details")
                     }.disabled(occupied).accessibilityIdentifier("profile.linkedinSuggestion.refresh")
                     if linkedInStatus == true,
                        let account = MobileApplicationPolicy.servicePageURL(.account, address: model.serviceAddress) {
                         NativeHostedServiceLink(url: account, prepare: { focusedField = nil },
                                                 allowed: { checkpointBeforeLinkedIn() }) {
-                            Label(l10n("Link LinkedIn in your browser"), systemImage: "safari")
+                            Label { linkedInActionLabel("Link LinkedIn in your browser") } icon: { Image(systemName: "safari") }
                         }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.account")
                     }
                 } else {
@@ -977,10 +1128,12 @@ struct NativeApplicationProfileEditor: View {
                     } else if linkedInStatus == true {
                         NativeHostedServiceLink(url: LinkedInSignInStatus.signInURL, prepare: { focusedField = nil },
                                                 allowed: { checkpointBeforeLinkedIn() }) {
-                            Label(l10n("Sign in with LinkedIn"), systemImage: "safari")
+                            Label { linkedInActionLabel("Sign in with LinkedIn") } icon: { Image(systemName: "safari") }
                         }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.signIn")
-                        Button(l10n("Connect this phone with your code")) {
+                        Button {
                             if checkpointBeforeLinkedIn() { linkedInConnection = true }
+                        } label: {
+                            linkedInActionLabel("Connect this phone with your code")
                         }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.connect")
                     } else if linkedInStatusChecked && linkedInStatus == false {
                         Text(l10n("LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later."))
@@ -989,8 +1142,10 @@ struct NativeApplicationProfileEditor: View {
                         Text(l10n("LinkedIn sign-in availability could not be checked. Enter your details manually or try again."))
                             .font(.footnote).fixedSize(horizontal: false, vertical: true)
                     }
-                    Button(l10n("Check LinkedIn availability again")) {
+                    Button {
                         Task { await checkLinkedInAvailability() }
+                    } label: {
+                        linkedInActionLabel("Check LinkedIn availability again")
                     }.disabled(checkingLinkedInStatus || occupied)
                         .accessibilityIdentifier("profile.linkedinSuggestion.checkAvailability")
                 }
@@ -999,6 +1154,12 @@ struct NativeApplicationProfileEditor: View {
             Text(l10n("Signing in or connecting this phone does not copy profile details, upload your CV or submit an application."))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+    private func linkedInActionLabel(_ title: String) -> some View {
+        Text(l10n(title))
+            .multilineTextAlignment(.leading)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
     }
     private func checkpointBeforeLinkedIn() -> Bool {
         guard !occupied, !conflicts else { return false }
@@ -1019,6 +1180,10 @@ struct NativeApplicationProfileEditor: View {
         }
     }
     private func checkLinkedInAvailability() async {
+        guard model.offersHostedLinkedInSignIn else {
+            linkedInStatus = nil; linkedInStatusChecked = false; checkingLinkedInStatus = false
+            return
+        }
         guard !checkingLinkedInStatus else { return }
         checkingLinkedInStatus = true
         #if DEBUG
@@ -1098,9 +1263,12 @@ struct NativeApplicationProfileEditor: View {
         }.padding(.vertical, 8)
     }
     private func profileField(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let leftToRight = ["Email", "Phone", "Portfolio", "LinkedIn profile", "Target countries", "CV fingerprint"].contains(title)
+        return VStack(alignment: .leading, spacing: 3) {
             Text(l10n(title)).font(.caption).foregroundStyle(.secondary)
-            Text(value.isEmpty ? l10n("Not provided") : value).font(.subheadline).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Text(value.isEmpty ? l10n("Not provided") : value).font(.subheadline).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.layoutDirection, leftToRight ? .leftToRight : layoutDirection)
         }.accessibilityElement(children: .combine)
     }
     private func displayedExperience(_ stored: String) -> String {
@@ -1178,7 +1346,13 @@ struct NativeOpportunityEditor: View {
     @State private var original: PhoneOpportunityDraft
     @State private var dismissalChoice = false
     @State private var closingIntentionally = false
+    /// Set before the add task starts, so a second tap cannot save the draft again.
+    @State private var adding = false
     @State private var issue: String?
+    /// Pins the role-and-employer correction to the field that still needs it.
+    @State private var detailsAnchor: String?
+    /// Pins the length correction to the first field that is still too long.
+    @State private var lengthAnchor: String?
     @FocusState private var focusedField: String?
     init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
         self.model = model
@@ -1188,6 +1362,50 @@ struct NativeOpportunityEditor: View {
     }
     private var changed: Bool { draft != original }
     private var invalidLink: Bool { issue == MobileApplicationPolicy.invalidJobLinkMessage }
+    private var duplicateLink: Bool { issue == MobileApplicationPolicy.duplicateOpportunityMessage }
+    private var linkCorrection: Bool { invalidLink || duplicateLink }
+    private var missingDetails: Bool { issue == MobileApplicationPolicy.missingOpportunityDetailsMessage }
+    private var overLimit: Bool { issue == PhoneOpportunityDraft.storageLimitMessage }
+    private var correctionField: String? {
+        if linkCorrection { return "url" }
+        if missingDetails { return detailsAnchor }
+        if overLimit { return lengthAnchor }
+        return nil
+    }
+    private func moveToField(_ target: String, using scroll: ScrollViewProxy) {
+        focusedField = nil
+        scroll.scrollTo(target, anchor: .top)
+        DispatchQueue.main.async { focusedField = target }
+    }
+    private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func refreshMissingDetails() {
+        guard missingDetails, !trimmed(draft.title).isEmpty, !trimmed(draft.company).isEmpty else { return }
+        issue = nil
+        detailsAnchor = nil
+    }
+    private func lengthField() -> String? {
+        if draft.url.count > 4_096 { return "url" }
+        if draft.title.count > 500 { return "title" }
+        if draft.company.count > 500 { return "company" }
+        if draft.location.count > 500 { return "location" }
+        if draft.country.count > 2 { return "country" }
+        return nil
+    }
+    private func refreshLength() {
+        guard overLimit else { return }
+        guard let field = lengthField() else { issue = nil; lengthAnchor = nil; return }
+        lengthAnchor = field
+    }
+    private func showKeptIssue(_ reported: String?) {
+        issue = reported
+        if reported == PhoneOpportunityDraft.storageLimitMessage {
+            detailsAnchor = nil
+            let field = lengthField()
+            lengthAnchor = field
+        } else {
+            lengthAnchor = nil
+        }
+    }
 
     private func correction(_ message: String) -> some View {
         Text(l10n.message(message))
@@ -1198,6 +1416,7 @@ struct NativeOpportunityEditor: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             NativeForm {
                 Section {
                     NativeLabeledInput(l10n("Public HTTPS job link"), fieldID: "opportunity.url") {
@@ -1205,25 +1424,32 @@ struct NativeOpportunityEditor: View {
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .environment(\.layoutDirection, .leftToRight)
                             .accessibilityIdentifier("opportunity.url")
-                            .focused($focusedField, equals: "url").submitLabel(.next).onSubmit { focusedField = "title" }
-                    }
-                    if invalidLink, let issue { correction(issue) }
+                            .focused($focusedField, equals: "url").submitLabel(.next)
+                            .onSubmit { moveToField("title", using: scroll) }
+                    }.id("url")
+                    if linkCorrection || (overLimit && lengthAnchor == "url"), let issue { correction(issue) }
                 } footer: {
                     Text(l10n("Use the employer's public HTTPS posting. Connected Lever postings can import their published details. Drafts stay on this phone until you add the opportunity."))
                 }
                 Section(l10n("Opportunity details")) {
                     NativeLabeledInput(l10n("Role title"), fieldID: "opportunity.title") {
                         TextField(l10n("Role title"), text: $draft.title).accessibilityIdentifier("opportunity.title")
-                            .focused($focusedField, equals: "title").submitLabel(.next).onSubmit { focusedField = "company" }
-                    }
+                            .focused($focusedField, equals: "title").submitLabel(.next)
+                            .onSubmit { moveToField("company", using: scroll) }
+                    }.id("title")
+                    if (detailsAnchor == "title" && missingDetails) || (overLimit && lengthAnchor == "title"), let issue { correction(issue) }
                     NativeLabeledInput(l10n("Employer"), fieldID: "opportunity.company") {
                         TextField(l10n("Employer"), text: $draft.company).accessibilityIdentifier("opportunity.company")
-                            .focused($focusedField, equals: "company").submitLabel(.next).onSubmit { focusedField = "location" }
-                    }
+                            .focused($focusedField, equals: "company").submitLabel(.next)
+                            .onSubmit { moveToField("location", using: scroll) }
+                    }.id("company")
+                    if (detailsAnchor == "company" && missingDetails) || (overLimit && lengthAnchor == "company"), let issue { correction(issue) }
                     NativeLabeledInput(l10n("Location or remote"), fieldID: "opportunity.location") {
-                        TextField(l10n("Location or remote"), text: $draft.location).focused($focusedField, equals: "location")
+                        TextField(l10n("Location or remote"), text: $draft.location)
+                            .focused($focusedField, equals: "location").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("opportunity.location")
-                    }
+                    }.id("location")
+                    if overLimit, lengthAnchor == "location", let issue { correction(issue) }
                     Picker(l10n("Country or region"), selection: $draft.country) {
                         Text(l10n("Not specified")).tag("")
                         ForEach(Locale.Region.isoRegions.map(\.identifier).sorted {
@@ -1232,8 +1458,9 @@ struct NativeOpportunityEditor: View {
                             Text(l10n(l10n.locale.localizedString(forRegionCode: code) ?? code)).tag(code)
                         }
                     }
+                    if overLimit, lengthAnchor == "country", let issue { correction(issue) }
                 }
-                if !invalidLink, let issue { Section { correction(issue) } }
+                if let issue, !linkCorrection, !missingDetails, !overLimit { Section { correction(issue) } }
                 Section {
                     Text(l10n("Saving a job does not apply to it. Automatic submission eligibility is checked when you review your selection."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -1248,16 +1475,35 @@ struct NativeOpportunityEditor: View {
                         }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(l10n("Add")) { Task {
-                            guard model.keepOpportunityDraft(draft) else { issue = model.message; return }
+                        Button(l10n("Add")) {
+                            guard !adding else { return }
+                            adding = true
+                            Task {
+                            guard model.keepOpportunityDraft(draft) else { adding = false; showKeptIssue(model.message); return }
+                            // A linked add clears this draft, then waits. Leaving the sheet marked
+                            // intentional stops a background from writing the open form back on top.
+                            closingIntentionally = true
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
-                                closingIntentionally = true; dismiss()
+                                dismiss()
                             }
                             else {
-                                issue = model.message
-                                if invalidLink { focusedField = "url" }
+                                adding = false
+                                closingIntentionally = false
+                                let reported = model.message
+                                issue = reported
+                                lengthAnchor = nil
+                                if reported == MobileApplicationPolicy.invalidJobLinkMessage
+                                    || reported == MobileApplicationPolicy.duplicateOpportunityMessage {
+                                    detailsAnchor = nil
+                                } else if reported == MobileApplicationPolicy.missingOpportunityDetailsMessage {
+                                    let anchor = trimmed(draft.title).isEmpty ? "title" : "company"
+                                    detailsAnchor = anchor
+                                } else {
+                                    detailsAnchor = nil
+                                }
                             }
-                        } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }.disabled(model.busy || adding || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("opportunity.save")
                     }
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) {
@@ -1271,25 +1517,38 @@ struct NativeOpportunityEditor: View {
                 .confirmationDialog(l10n("Keep this opportunity draft?"), isPresented: $dismissalChoice, titleVisibility: .visible) {
                     Button(l10n("Save draft on this phone")) {
                         if model.keepOpportunityDraft(draft) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        else { showKeptIssue(model.message) }
                     }
                     Button(l10n("Discard draft"), role: .destructive) {
-                        if model.keepOpportunityDraft(PhoneOpportunityDraft()) { closingIntentionally = true; dismiss() }
-                        else { issue = model.message }
+                        closingIntentionally = true
+                        if model.keepOpportunityDraft(PhoneOpportunityDraft()) { dismiss() }
+                        else { closingIntentionally = false; issue = model.message }
                     }
                     Button(l10n("Keep editing")) { dismissalChoice = false }
                         .accessibilityIdentifier("opportunity.keepEditing")
                 } message: { Text(l10n("Saving a draft does not add it to the service or submit an application.")) }
+                .onChange(of: correctionField) { target in
+                    guard let target else { return }
+                    if target == "country" { focusedField = nil; scroll.scrollTo(target, anchor: .top) }
+                    else { moveToField(target, using: scroll) }
+                }
+            }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed)
             .onChange(of: scenePhase) { phase in
-                if phase != .active && changed { if !model.keepOpportunityDraft(draft) { issue = model.message } }
+                guard phase != .active, changed, !closingIntentionally else { return }
+                if !model.keepOpportunityDraft(draft) { showKeptIssue(model.message) }
             }
             .onDisappear {
                 if changed && !closingIntentionally { model.keepOpportunityDraft(draft) }
             }
             .onChange(of: draft.url) { _ in
-                if invalidLink { issue = nil }
+                if linkCorrection { issue = nil }
+                refreshLength()
             }
+            .onChange(of: draft.title) { _ in refreshMissingDetails(); refreshLength() }
+            .onChange(of: draft.company) { _ in refreshMissingDetails(); refreshLength() }
+            .onChange(of: draft.location) { _ in refreshLength() }
+            .onChange(of: draft.country) { _ in refreshLength() }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
@@ -1300,10 +1559,22 @@ struct NativeOpportunityEditor: View {
     }
 }
 
+private struct ConnectionNextAction: ViewModifier {
+    let active: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if active {
+            content.buttonStyle(.plain).listRowBackground(ApplyDesign.actionFill)
+        } else {
+            content
+        }
+    }
+}
+
 /// Shared entry from Apply and Settings; connection fields remain private view state.
 struct NativeApplicationConnection: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
+    let showCodeFirst: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var code = ""
@@ -1312,73 +1583,169 @@ struct NativeApplicationConnection: View {
     @State private var disconnecting = false
     @State private var disconnectContext: ApplicationProfileEditContext?
     @FocusState private var focusedField: String?
-    init(model: NativeApplicationsStore) {
-        self.model = model; _address = State(initialValue: model.connectionSetupAddress)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    init(model: NativeApplicationsStore, showCodeFirst: Bool = false) {
+        self.model = model; self.showCodeFirst = showCodeFirst
+        _address = State(initialValue: model.connectionSetupAddress)
         _advanced = State(initialValue: !MobileApplicationPolicy.isHostedService(model.connectionSetupAddress))
+    }
+    private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// Model messages stay in English until this view localizes them.
+    private var endedSessionNotice: String? {
+        NativeApplicationsStore.endedConnectionNotice(connected: model.connected, message: model.message)
+    }
+    private var hostedSignInAvailable: Bool {
+        MobileApplicationPolicy.isHostedService(address)
+            && MobileApplicationPolicy.servicePageURL(.connect, address: address) != nil
+    }
+    private var signInIsNextAction: Bool {
+        endedSessionNotice != nil && trimmedCode.isEmpty && hostedSignInAvailable
+    }
+    private var connectIsNextAction: Bool { endedSessionNotice != nil && !signInIsNextAction }
+    private func wrappedAddress(_ value: String) -> some View {
+        Text(value)
+            .font(.footnote)
+            .textSelection(.enabled)
+            .multilineTextAlignment(.leading)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.layoutDirection, .leftToRight)
+    }
+    private var codeEntrySection: some View {
+        Section {
+            SecureField(l10n("One-time connection code"), text: $code).keyboardType(.asciiCapable)
+                .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                .environment(\.layoutDirection, .leftToRight)
+                .focused($focusedField, equals: "code").submitLabel(.done).onSubmit { focusedField = nil }
+                .accessibilityIdentifier("connection.code")
+            Button {
+                Task {
+                    if await model.connect(address: address, code: code) { code = ""; dismiss() }
+                    else {
+                        code = ""
+                        issue = NativeApplicationsStore.connectionFailureIssue(connected: model.connected, message: model.message)
+                    }
+                }
+            } label: {
+                HStack {
+                    if model.busy { ProgressView().tint(connectIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent) }
+                    Text(l10n("Connect this phone"))
+                        .font(connectIsNextAction ? .headline : .body)
+                        .foregroundStyle(connectIsNextAction ? ApplyDesign.actionText : Color.primary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                }
+                .frame(maxWidth: .infinity, minHeight: connectIsNextAction ? 44 : 0, alignment: .leading)
+                .opacity(connectIsNextAction && (model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil) ? 0.55 : 1)
+            }.disabled(model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil)
+                .accessibilityIdentifier("connection.connect")
+                .modifier(ConnectionNextAction(active: connectIsNextAction))
+        } header: {
+            Text(l10n(showCodeFirst ? "Enter a connection code" : (connectIsNextAction ? "Connect this phone" : "2. Paste your code")))
+        } footer: {
+            Text(l10n("Enter the code you just created. Connecting alone does not upload your profile or apply for a job."))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
     var body: some View {
         NavigationStack {
             NativeForm {
+                if showCodeFirst && !model.connected { codeEntrySection }
                 Section {
                     Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(ApplyDesign.accent).padding(.vertical, 8)
-                    Text(l10n(model.connected ? "Your application workspace is connected." : "Connect your phone in two steps."))
-                        .font(.title3.weight(.semibold))
+                    Group {
+                        if let notice = endedSessionNotice {
+                            Text(l10n(notice)).accessibilityIdentifier("connection.status")
+                        } else {
+                            Text(l10n(model.connected ? "Your application workspace is connected." : "Connect your phone in two steps."))
+                        }
+                    }
+                    .font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
                     Text(l10n("Your phone draft is uploaded only when you choose to save it to the connected service."))
                         .font(.subheadline).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if model.connected {
                     Section(l10n("Connected service")) {
                         Text(l10n(MobileApplicationPolicy.isHostedService(model.serviceAddress) ? "Career Finder" : "Your custom service")).font(.headline)
                         Button(l10n("Refresh applications")) { Task { await model.refresh() } }
-                        Button(l10n("Disconnect this phone"), role: .destructive) { disconnectContext = model.editContext; disconnecting = true }
+                        Button(role: .destructive) { disconnectContext = model.editContext; disconnecting = true } label: {
+                            Text(l10n("Disconnect this phone"))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         DisclosureGroup(l10n("Connection details")) {
-                            Text(model.serviceAddress).environment(\.layoutDirection, .leftToRight).font(.footnote).textSelection(.enabled)
+                            wrappedAddress(model.serviceAddress).accessibilityIdentifier("connection.serviceAddress")
                             Text(l10n("The connection token stays in this phone's Keychain. Disconnecting keeps your phone draft and service history."))
                                 .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 } else {
+                    if model.needsDisconnectCleanup {
+                        Section {
+                            Button(role: .destructive) {
+                                Task { await model.disconnect() }
+                            } label: {
+                                Text(l10n("Disconnect this phone"))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .accessibilityIdentifier("connection.retryDisconnect")
+                        } footer: {
+                            Text(l10n("The connection token stays in this phone's Keychain. Disconnecting keeps your phone draft and service history."))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if MobileApplicationPolicy.isHostedService(address),
                        let setup = MobileApplicationPolicy.servicePageURL(.connect, address: address) {
-                        Section(l10n("1. Sign in and get a code")) {
+                        Section(l10n(signInIsNextAction ? "Sign in and get a code" : "1. Sign in and get a code")) {
                             Text(l10n("Career Finder")).font(.headline)
                             NativeHostedServiceLink(url: setup, prepare: { focusedField = nil }) {
-                                Label(l10n("Sign in and get a code"), systemImage: "safari")
+                                Label {
+                                    Text(l10n("Sign in and get a code"))
+                                        .multilineTextAlignment(.leading)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                } icon: {
+                                    Image(systemName: "safari")
+                                }
+                                .font(signInIsNextAction ? .headline : .body)
+                                .foregroundStyle(signInIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent)
+                                .frame(maxWidth: .infinity, minHeight: signInIsNextAction ? 44 : 0, alignment: .leading)
                             }
                                 .accessibilityIdentifier("connection.signIn")
                                 .disabled(model.busy)
+                                .modifier(ConnectionNextAction(active: signInIsNextAction))
                             Text(l10n("Choose an available sign-in method, or use Google through ChatGPT. Return to your existing account before connecting another provider; matching emails do not merge workspaces. Create a code, then return here."))
                                 .font(.footnote).foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     } else {
                         Section(l10n("1. Get a code")) {
                             Text(l10n("Ask your custom service operator for a one-time connection code."))
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(l10n("Check the address under Use another service before connecting.")).font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Section {
-                        SecureField(l10n("One-time connection code"), text: $code).keyboardType(.asciiCapable)
-                            .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                            .focused($focusedField, equals: "code").submitLabel(.done).onSubmit { focusedField = nil }
-                            .accessibilityIdentifier("connection.code")
-                        Button {
-                            Task {
-                                if await model.connect(address: address, code: code) { code = ""; dismiss() }
-                                else { code = ""; issue = model.message }
-                            }
-                        } label: {
-                            HStack { if model.busy { ProgressView() }; Text(l10n("Connect this phone")) }
-                        }.disabled(model.busy || address.isEmpty || code.isEmpty)
-                            .accessibilityIdentifier("connection.connect")
-                    } header: { Text(l10n("2. Paste your code")) } footer: {
-                        Text(l10n("Enter the code you just created. Connecting alone does not upload your profile or apply for a job."))
-                    }
+                    if !showCodeFirst { codeEntrySection }
                     Section {
                         DisclosureGroup(l10n("Use another service"), isExpanded: $advanced) {
-                            HStack(spacing: 8) {
-                                TextField("https://service.example", text: $address).keyboardType(.URL)
+                            HStack(alignment: .top, spacing: 8) {
+                                TextField("https://service.example", text: $address, axis: .vertical)
+                                    .lineLimit(1...6)
+                                    .keyboardType(.URL)
                                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                                     .focused($focusedField, equals: "address").submitLabel(.done).onSubmit { focusedField = nil }
+                                    .environment(\.layoutDirection, .leftToRight)
                                     .accessibilityLabel(l10n("Application service HTTPS address")).accessibilityIdentifier("connection.address")
                                 if !address.isEmpty {
                                     Button {
@@ -1394,6 +1761,7 @@ struct NativeApplicationConnection: View {
                             }
                             Text(l10n("Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ."))
                                 .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                             if !MobileApplicationPolicy.isHostedService(address) {
                                 Button(l10n("Use Career Finder")) { address = MobileApplicationPolicy.hostedServiceOrigin; advanced = false }
                             }
@@ -1405,7 +1773,7 @@ struct NativeApplicationConnection: View {
                         Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("connection.issue")
                     }
-                } else if let notice = model.message {
+                } else if let notice = model.message, endedSessionNotice == nil {
                     Section { Text(l10n(notice)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 Section(l10n("Account and privacy")) {
@@ -1422,7 +1790,11 @@ struct NativeApplicationConnection: View {
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) { focusedField = nil } }
                 }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy)
-            .onChange(of: address) { _ in code = ""; issue = nil }
+            .onChange(of: address) { value in
+                let singleLine = value.replacingOccurrences(of: "\n", with: "")
+                if singleLine != value { address = singleLine; return }
+                code = ""; issue = nil
+            }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
@@ -1431,7 +1803,10 @@ struct NativeApplicationConnection: View {
                     guard let captured = disconnectContext,
                           captured.workspaceID == model.editContext.workspaceID,
                           captured.serviceAddress == model.editContext.serviceAddress else { issue = "The connection changed. It has been kept."; return }
-                    Task { await model.disconnect(); if !model.connected { dismiss() } }
+                    Task {
+                        await model.disconnect()
+                        if !model.connected && !model.needsDisconnectCleanup { dismiss() }
+                    }
                 }
                 Button(l10n("Keep connected"), role: .cancel) { disconnectContext = nil }
             } message: { Text(l10n("Your phone draft and service application history will be kept. You can reconnect with a new code.")) }
@@ -1459,6 +1834,66 @@ struct NativeApplicationServiceLinks: View {
         } else {
             Text(l10n("For this custom service, ask its operator for a new workspace invitation, its privacy policy, support and account deletion. Its connection and data practices are separate from the hosted Career Finder service."))
                 .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct NativeStartLogin: View {
+    @NativeLocalization private var l10n
+    let enterCode: () -> Void
+    @State private var status: [String: ApplicationValue]?
+
+    var body: some View {
+        Section {
+            ForEach(PhoneLoginProvider.allCases, id: \.self) { provider in
+                let available = provider.isAvailable(in: status)
+                let google = provider == .google
+                NativeHostedServiceLink(url: provider.loginURL) {
+                    HStack(spacing: 12) {
+                        Image(google ? "GoogleSignInMark" : "LinkedInSignInMark")
+                            .resizable().scaledToFit()
+                            .frame(width: google ? 20 : 24, height: 24)
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+                        Text(l10n(provider.title))
+                            .font(.body.weight(.medium))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .foregroundStyle(google ? Color(white: 0.12) : .white)
+                    .background(google ? Color.white : Color(red: 10/255, green: 102/255, blue: 194/255),
+                                in: RoundedRectangle(cornerRadius: 12))
+                    .overlay {
+                        if google {
+                            RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.46), lineWidth: 1)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .disabled(available == false)
+                .accessibilityHint(available == false ? l10n("This sign-in method is currently unavailable.") : "")
+                .accessibilityIdentifier("home.login." + provider.rawValue)
+            }
+            Button(l10n("Enter a connection code"), action: enterCode)
+                .accessibilityIdentifier("home.login.code")
+        } footer: {
+            if PhoneLoginProvider.allCases.contains(where: { $0.isAvailable(in: status) == false }) {
+                Text(l10n("A sign-in method is currently unavailable."))
+            }
+            Text(l10n("After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account."))
+        }
+        .task {
+            #if DEBUG
+            if CareerAppEnvironment.isUIAcceptance { return }
+            #endif
+            status = await LinkedInSignInStatus.fetchStatus()
         }
     }
 }
@@ -1685,6 +2120,9 @@ struct NativeApplicationReview: View {
     private func eligible(_ item: [String: ApplicationValue]) -> Bool {
         ApplicationReviewPolicy.eligible(item)
     }
+    private var postingSplit: ApplicationPostingIdentity.ReviewSplit {
+        ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs)
+    }
     private var ready: Int { items.filter(eligible).count }
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
                                "consentStore": "Application data permission", "consentMarketing": "Future opportunities"]
@@ -1754,8 +2192,8 @@ struct NativeApplicationReview: View {
                         NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision,
                             contextID: "review." + (model.plan?["id"]?.string ?? "") + "." + jobID)
                         if cvDetails.resumeName != nil {
-                            if let size = item["resume"]?.object["size"]?.integer {
-                                Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary)
+                            if let size = item["resume"]?.object["size"]?.integer, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                                Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                             if let hash = item["resume"]?.object["sha256"]?.string {
                                 DisclosureGroup(l10n("CV fingerprint")) {
@@ -1830,30 +2268,28 @@ struct NativeApplicationReview: View {
                     }
                 }
                 Section {
+                    if postingSplit.unidentifiedEligible > 0 {
+                        Text(l10n("This review no longer matches the prepared jobs. No application was sent."))
+                            .font(.subheadline).foregroundStyle(NativeDesign.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("application.review.unidentified")
+                    }
                     Button {
                         Task {
                             let reviewedID = model.plan?["id"]?.string
-                            let reviewedItems = model.plan?["items"]?.array.map(\.object) ?? []
-                            let reviewedReady = Set(reviewedItems
-                                .filter { ApplicationReviewPolicy.eligible($0) }
-                                .compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) })
-                            var reviewedBlocked: [String: String] = [:]
-                            for item in reviewedItems where !ApplicationReviewPolicy.eligible(item) {
-                                if let url = item["job"]?.object["url"]?.string {
-                                    reviewedBlocked[MobileApplicationPolicy.jobIdentity(url)] =
-                                        item["reason"]?.string ?? "Complete this application on the employer's website."
-                                }
-                            }
+                            let split = postingSplit
+                            guard split.unidentifiedEligible == 0 else { return }
                             if await model.submitReviewed() {
-                                if let reviewedID { onSubmitted?(reviewedID, reviewedReady, reviewedBlocked) }
+                                if let reviewedID { onSubmitted?(reviewedID, split.ready, split.blocked) }
                                 dismiss()
                             }
                         }
                     } label: {
-                        Label(l10n.format("Auto Apply · jobs: {0}", [String(describing: ready)]), systemImage: "paperplane.fill")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
+                        Label(l10n.format("Auto Apply · jobs: {0}", [CurrentSearchApplicationPolicy.countText(ready, locale: l10n.locale)]), systemImage: "paperplane.fill")
+                            .font(.headline).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
-                        .disabled(!approved || changed || ready == 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
+                        .disabled(!approved || changed || ready == 0 || postingSplit.unidentifiedEligible > 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
                         .accessibilityIdentifier("application.review.submit")
                 }
@@ -1945,7 +2381,10 @@ struct NativeApplicationDetails: View {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(l10n(manual ? "Filename you recorded" : "Reviewed CV")).foregroundStyle(.secondary)
-                    if let name = resumeName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let recordedName: String? = manual
+                        ? resumeName.flatMap { name in name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : name }
+                        : MobileApplicationPolicy.receiptResumeName(resumeName)
+                    if let name = recordedName {
                         Text(verbatim: "\u{2068}" + name + "\u{2069}")
                             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     } else { Text(l10n("CV not recorded")) }
@@ -1961,7 +2400,10 @@ struct NativeApplicationDetails: View {
                 }
             }.font(.caption).padding(.top, 6)
         } label: {
-            Text(l10n("Application details")).accessibilityIdentifier("application.details." + contextID)
+            Text(l10n("Application details"))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("application.details." + contextID)
         }.font(.subheadline)
     }
 }
@@ -1976,54 +2418,79 @@ private struct NativeApplicationReceipt: View {
     private var state: String { MobileApplicationPolicy.displayState(attempt) }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application")).font(.headline)
-                    Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: verified ? "checkmark.seal.fill" : state == "uncertain" ? "clock.badge.questionmark" : "paperplane")
-                    .foregroundStyle(verified && !test ? ApplyDesign.accent : NativeDesign.muted)
-            }
             Text(l10n(MobileApplicationPolicy.stateTitle(state, test: test))).font(.caption.weight(.semibold))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(verified && !test ? ApplyDesign.accentSurface : Color.secondary.opacity(0.09), in: Capsule())
                 .accessibilityIdentifier("application.state." + contextID)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application"))
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
+                Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? "")
+                    .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
             if state == "uncertain" {
                 Text(l10n("The service could not establish whether the employer accepted this application. It will not be sent again automatically."))
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let reasonSource = (attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let renderedReason = reasonSource.isEmpty ? "" : OfficialReceiptCopy.display(
+                reasonSource, arabic: l10n.locale.language.languageCode?.identifier == "ar",
+                translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })
+            if MobileApplicationPolicy.showsStoppedBeforeSendSentence(attempt, renderedReason: renderedReason) {
+                Text(l10n(MobileApplicationPolicy.stoppedBeforeSendMessage))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("application.stoppedBeforeSend." + contextID)
             }
             if state == "dispatching", let onStop,
                let planID = attempt["planId"]?.string, !planID.isEmpty, planID.utf16.count <= 200,
                let attemptID = attempt["attemptId"]?.string ?? attempt["id"]?.string, !attemptID.isEmpty, attemptID.utf16.count <= 200 {
                 Button(l10n("Stop")) { onStop(planID, attemptID) }.frame(minHeight: 44)
             }
-            if let message = attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string, !message.isEmpty {
-                Text(OfficialReceiptCopy.display(message, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })).font(.caption).foregroundStyle(.secondary)
+            if MobileApplicationPolicy.showsRenderedReason(attempt, renderedReason: renderedReason) {
+                Text(renderedReason).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)
-            DisclosureGroup(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details")) {
+            DisclosureGroup {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id = attempt["applicationId"]?.string, verified {
-                        LabeledContent(l10n("Provider application ID"), value: id).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n("Provider application ID")).foregroundStyle(.secondary)
+                            Text(id).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if let at = attempt["confirmedAt"]?.string ?? attempt["dispatchedAt"]?.string {
-                        LabeledContent(l10n("Recorded at"), value: ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n("Recorded at")).foregroundStyle(.secondary)
+                            Text(ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     ForEach(["attemptId", "resumeSHA256", "payloadSHA256", "requirementsRevision"], id: \.self) { key in
                         if let value = attempt[key]?.string {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(l10n(key == "resumeSHA256" ? "CV fingerprint" : key == "payloadSHA256" ? "Application fingerprint" :
                                         key == "attemptId" ? "Attempt ID" : "Employer requirements version")).foregroundStyle(.secondary)
-                                Text(value).font(.caption.monospaced()).textSelection(.enabled)
+                                Text(value).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
                     if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(.orange) }
                 }.font(.caption).padding(.top, 10)
+            } label: {
+                Text(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details"))
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }.font(.caption)
-        }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
@@ -2073,21 +2540,44 @@ struct NativePhoneDataScreen: View {
                 Section(l10n("Unfinished record edits")) {
                     ForEach(Array(model.unfinishedRecordDrafts.enumerated()), id: \.offset) { _, draft in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(draft.job.title).font(.subheadline)
+                            Text(draft.job.title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                            if !draft.draft.followUpOn.isEmpty {
+                                Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(draft.draft.followUpOn)]))
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
                             Text(draft.draft.note.isEmpty ? l10n("No private note") : draft.draft.note)
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            if model.recoverableRecordDraft(for: draft.job.applicationJob(id: draft.identity)) == draft {
+                                Button {
+                                    if model.useRecoveredRecordDraft(draft) { issue = nil } else { issue = model.message }
+                                } label: {
+                                    Text(l10n("Use this unfinished edit"))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
+                                .accessibilityIdentifier("phoneData.useKeptDraft")
+                            }
                         }
                     }
                     if !model.recoveredRecordDrafts.isEmpty {
                         Text(l10n("Other recovered edit versions")).font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                         ForEach(Array(model.recoveredRecordDrafts.enumerated()), id: \.offset) { _, draft in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(draft.job.title).font(.subheadline)
+                                Text(draft.job.title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                if !draft.draft.followUpOn.isEmpty {
+                                    Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(draft.draft.followUpOn)]))
+                                        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                                 Text(draft.draft.note.isEmpty ? l10n("No private note") : draft.draft.note)
-                                    .font(.footnote).foregroundStyle(.secondary)
-                                Button(l10n("Use this unfinished edit")) {
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Button {
                                     if model.useRecoveredRecordDraft(draft) { issue = nil } else { issue = model.message }
-                                }.frame(minHeight: 44)
+                                } label: {
+                                    Text(l10n("Use this unfinished edit"))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
                             }
                         }
                     }

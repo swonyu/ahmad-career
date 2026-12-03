@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import SwiftUI
+#endif
 
 /// Release builds always use the existing production storage and services.
 /// Debug UI acceptance uses a UUID-scoped simulator folder and offline dependencies.
@@ -15,6 +18,47 @@ enum CareerAppEnvironment {
         #endif
     }
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
+
+    #if os(iOS)
+    static let searchAdLedger = SearchAdImpressionLedger(key: SearchAdImpressionLedger.storageKey
+        + (acceptanceRoot.map { "." + $0.lastPathComponent } ?? ""))
+
+    /// Production has no inventory until the owner selects and approves a
+    /// provider. The offline fixture exercises placement without an ad call,
+    /// an external URL, or a tracking identifier.
+    static func searchAdCandidate() -> SearchAdCandidate? {
+        #if DEBUG
+        guard isUIAcceptance, ProcessInfo.processInfo.environment["CAREER_UI_SYNTHETIC_SEARCH_AD"] == "1" else { return nil }
+        let actions = SyntheticSearchAdActions()
+        return SearchAdCandidate(render: { impression in
+            AnyView(SyntheticSearchAdCreative(actions: actions, onImpression: impression))
+        }, report: {
+            actions.sequence.append("reported")
+            recordSyntheticSearchAdAction("reported")
+        })
+        #else
+        return nil
+        #endif
+    }
+
+    #if DEBUG
+    fileprivate static func recordSyntheticSearchAdAction(_ action: String) {
+        guard let root = acceptanceRoot else { return }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try? Data((action + "\n").utf8).write(to: root.appendingPathComponent("search-ad-action.txt"), options: .atomic)
+    }
+    #endif
+    #endif
+
+    #if DEBUG
+    static func recordAcceptedExternalURL(_ url: URL) {
+        guard let root = acceptanceRoot else { return }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("external-link.txt")
+        let existing = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? Data((existing + url.absoluteString + "\n").utf8).write(to: file, options: .atomic)
+    }
+    #endif
 
     #if DEBUG
     private static var currentSearchFixtures: [URL: AcceptanceCurrentSearchApply] = [:]
@@ -218,10 +262,10 @@ enum CareerAppEnvironment {
                     clientFactory: { _, _ in service })
             }
             if let availability = ProcessInfo.processInfo.environment["CAREER_UI_APPLICATION_AVAILABILITY"],
-               ["disabled", "unverified"].contains(availability) {
+               ["disabled", "unverified", "enabled"].contains(availability) {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
                 do {
-                    return try makeAvailabilityAcceptanceStore(folder: folder, liveEnabled: availability == "disabled" ? false : nil,
+                    return try makeAvailabilityAcceptanceStore(folder: folder, liveEnabled: availability == "unverified" ? nil : availability == "enabled",
                         includeOrphanRecord: ProcessInfo.processInfo.environment["CAREER_UI_ORPHAN_RECORD"] == "1",
                         includeConnectedBookmark: ProcessInfo.processInfo.environment["CAREER_UI_CONNECTED_BOOKMARK"] == "1",
                         includeLinkedInSuggestion: ProcessInfo.processInfo.environment["CAREER_UI_LINKEDIN_SUGGESTION"] == "1")
@@ -290,6 +334,37 @@ enum CareerAppEnvironment {
     }
 }
 
+#if os(iOS) && DEBUG
+@MainActor
+private final class SyntheticSearchAdActions: ObservableObject {
+    @Published var sequence: [String] = []
+}
+
+private struct SyntheticSearchAdCreative: View {
+    @ObservedObject var actions: SyntheticSearchAdActions
+    let onImpression: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Offline test sponsor").font(.subheadline.weight(.semibold))
+            Button("Open synthetic ad") {
+                actions.sequence.append("opened")
+                CareerAppEnvironment.recordSyntheticSearchAdAction("opened")
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("discovery.ad.open")
+            if !actions.sequence.isEmpty {
+                Text(actions.sequence.joined(separator: ","))
+                    .font(.caption2)
+                    .accessibilityIdentifier("discovery.ad.actions")
+            }
+        }
+        .onAppear(perform: onImpression)
+    }
+}
+#endif
+
 #if DEBUG
 @MainActor
 private final class AcceptanceCredentials: ApplicationTokenStore {
@@ -344,6 +419,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
+    private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
     private let retainedStaleRows = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_RETAINED_STALE"] == "1"
@@ -453,13 +529,27 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
                 location: "Remote · eligible locations to confirm", country: nil, remote: true,
                 summary: "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.",
-                publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false),
+                publishedAt: resultDates ? "2026-11-15T12:00:00.000Z" : nil,
+                updatedAt: resultDates ? "2026-11-17T12:00:00.000Z" : nil, checkedAt: checked, stale: false),
             DiscoveryJob(id: "fixture-engineer", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Software engineer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/22222222-2222-4222-8222-222222222222",
                 location: "Toronto, Canada", country: "CA", remote: nil,
                 summary: "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
-                publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
+                publishedAt: nil, updatedAt: resultDates ? "2026-11-16T12:00:00.000Z" : nil,
+                checkedAt: checked, stale: false)
         ]
+        if resultDates {
+            all += [
+                DiscoveryJob(id: "fixture-no-date", sourceId: source.id, sourceName: source.name, provider: "lever",
+                    title: "No date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/33333333-3333-4333-8333-333333333333",
+                    location: "Jeddah", country: "SA", remote: nil, summary: "Synthetic missing date",
+                    publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false),
+                DiscoveryJob(id: "fixture-invalid-date", sourceId: source.id, sourceName: source.name, provider: "lever",
+                    title: "Invalid date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/44444444-4444-4444-8444-444444444444",
+                    location: "Riyadh", country: "SA", remote: nil, summary: "Synthetic invalid date",
+                    publishedAt: "2026-02-31T12:00:00.000Z", updatedAt: "not-a-date", checkedAt: checked, stale: false)
+            ]
+        }
         if ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] == "1" {
             all = all.map { job in var copy = job; copy.autoApplySupported = true; return copy }
         }
@@ -601,7 +691,16 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
             attempts = attempts.map { row in
                 guard row["planId"]?.string == id else { return row }
-                var accepted = row; accepted["state"] = .string("confirmed"); return accepted
+                var accepted = row
+                accepted["state"] = .string("confirmed")
+                // The next batch waits for verified test evidence, the same distinction a custom service must meet.
+                accepted["provider"] = .string("lever")
+                accepted["evidenceMode"] = .string("test")
+                accepted["mode"] = .string("test")
+                if let attemptID = accepted["id"]?.string {
+                    accepted["applicationId"] = .string("synthetic-receipt-\(attemptID)")
+                }
+                return accepted
             }
             plans.removeAll { $0["id"]?.string == id }
             return ["ok": .bool(true), "plan": .object(plan),
