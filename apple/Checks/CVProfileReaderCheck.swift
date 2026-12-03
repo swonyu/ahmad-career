@@ -488,6 +488,80 @@ struct CVProfileReaderCheck {
         check(newProfile.skills == "Swift, SQL, Git, XCTest" && newProfile.targetRoles == "iOS Developer, QA Engineer"
             && newProfile.targetCountries == "SA, GB" && newProfile.experienceLevel == "mid"
             && newProfile.remote && newProfile.hybrid && !newProfile.onsite, "explicit skills and preferences across every supported profile field")
+        let summaryIntent = CVProfileSuggestions(text: """
+            Name: Layla Example
+            Location: Jeddah, Saudi Arabia
+            Profile Summary
+            I build fictional mobile products. Seeking mobile engineering roles in Jeddah.
+            Professional Experience
+            Fictional Workshop
+            """, fingerprint: "fictional-summary-intent")
+        check(summaryIntent.values[.targetRoles] == "mobile engineering"
+            && summaryIntent.values[.targetCountries] == nil && summaryIntent.values[.experienceLevel] == nil,
+            "a direct Profile Summary role intent fills only the named role, not a country or seniority")
+        if case .suggestions(let pdfIntent, scanned: false) = CVProfileReader.read(textPDF("""
+            Name: Layla Example
+            Location: Jeddah, Saudi Arabia
+            Profile Summary
+            Seeking mobile engineering roles in Jeddah.
+            Professional Experience
+            Fictional Workshop
+            """), fingerprint: "fictional-summary-intent-pdf") {
+            check(pdfIntent.values[.targetRoles] == "mobile engineering", "PDFKit preserves the explicit summary intent")
+        } else { preconditionFailure("fictional summary PDF must produce text suggestions") }
+        let listIntent = CVProfileSuggestions(text: """
+            Summary
+            Seeking ceramics production, training schedules, batch planning, and content roles.
+            Experience
+            Fictional Studio
+            """, fingerprint: "fictional-list-intent")
+        check(listIntent.values[.targetRoles] == "ceramics production, training schedules, batch planning, content",
+              "named role families in a summary remain separate source-backed items")
+        let alternativeIntent = CVProfileSuggestions(text: """
+            City: Jeddah
+            Career Objective
+            Seeking a Technical Writer role or Product Designer in Jeddah.
+            """, fingerprint: "fictional-alternative-intent")
+        check(alternativeIntent.values[.targetRoles] == "Technical Writer, Product Designer"
+            && alternativeIntent.values[.targetCountries] == nil,
+            "explicit alternative named roles exclude the city and do not invent a target country")
+        check(CVProfileSuggestions(text: "Summary\nSeeking research and development roles.",
+                                   fingerprint: "fictional-unsplit-discipline").values[.targetRoles] == "research and development",
+              "a compound discipline remains one role family")
+        var chosenProfile = PhoneApplicationProfile()
+        chosenProfile.targetRoles = "Accessibility Engineer"
+        check(summaryIntent.applying([.targetRoles], to: chosenProfile).targetRoles == "Accessibility Engineer",
+              "a user-entered target role takes precedence over a CV suggestion")
+        let explicitIntent = CVProfileSuggestions(text: """
+            Summary
+            Seeking mobile engineering roles in Jeddah.
+            Target roles: Backend Developer
+            """, fingerprint: "fictional-explicit-preference")
+        check(explicitIntent.values[.targetRoles] == "Backend Developer", "a labeled target role takes precedence over a summary")
+        let arabicIntent = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى المثال
+            المدينة: جدة
+            نبذة مهنية
+            أعمل على منتجات تقنية خيالية. أبحث عن دور في هندسة البرمجيات والذكاء الاصطناعي في جدة.
+            الخبرات المهنية
+            مشروع تجريبي.
+            """, fingerprint: "fictional-arabic-role-intent")
+        check(arabicIntent.values[.targetRoles] == "هندسة البرمجيات والذكاء الاصطناعي"
+            && arabicIntent.values[.targetCountries] == nil,
+            "direct Arabic candidate intent preserves the named discipline without a country inference")
+        for (name, text) in [
+            ("employer", "Summary\nClient teams seeking mobile engineering roles in Jeddah."),
+            ("history", "Professional Experience\nSeeking mobile engineering roles in Jeddah."),
+            ("references", "References\nSeeking mobile engineering roles in Jeddah."),
+            ("vague", "Profile Summary\nSeeking roles in Jeddah."),
+            ("work-mode", "Profile Summary\nSeeking flexible remote roles."),
+            ("arabic-city", "نبذة مهنية\nأبحث عن دور في الرياض."),
+            ("arabic-unknown-city", "نبذة مهنية\nأبحث عن دور في هندسة البرمجيات في مدينة مجهولة."),
+            ("conflict", "Summary\nSeeking mobile engineering roles.\nCareer Objective\nSeeking product design roles.")
+        ] {
+            check(CVProfileSuggestions(text: text, fingerprint: "fictional-negative-\(name)").values[.targetRoles] == nil,
+                  "\(name) is not a unique named applicant intent in a summary")
+        }
         let wrappedExpertise = CVProfileSuggestions(text: wrappedExpertiseText, fingerprint: "fictional-expertise")
         let expectedExpertise = "Ceramics production, Training schedules, Batch planning and quality review, Kiln maintenance, Inventory checks, Client handoffs, Safety inspections, Blender, Krita, Inkscape, GIMP, Rhino, AutoCAD"
         check(wrappedExpertise.values[.skills] == expectedExpertise,
