@@ -752,7 +752,13 @@ private struct NativeDiscoveryJobDetail: View {
             }
             Section {
                 if saved {
-                    Label(l10n("Saved for application review"), systemImage: "checkmark.circle").accessibilityIdentifier("discovery.saved")
+                    Label {
+                        Text(l10n("Saved for application review"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                    .accessibilityIdentifier("discovery.saved")
                     if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
                        let id = saved["id"]?.string {
                         NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
@@ -767,14 +773,22 @@ private struct NativeDiscoveryJobDetail: View {
                             saveMessage = applications.message
                         }
                     } label: {
-                        Label(l10n("Save opportunity"), systemImage: "bookmark")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                        Label {
+                            Text(l10n("Save opportunity"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "bookmark")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                         .buttonStyle(.plain).foregroundStyle(NativeDesign.accent)
                         .disabled(applications.busy).accessibilityIdentifier("discovery.saveOpportunity")
                 }
-                if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
+                if let saveMessage {
+                    Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
                     Link(destination: url) {
                         Label {

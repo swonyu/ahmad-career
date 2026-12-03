@@ -487,6 +487,47 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
     }
 
+    func testFailedScheduleKeepsTheMatchReachableAtLargestTextInEnglishAndArabic() {
+        let role = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_500_000
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar" ? "لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً" : "Earlier matches will not trigger", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, failOnce: true, language: language, largeText: true)
+            let status = app.descendants(matching: .any).matching(identifier: "discovery.alerts.status").firstMatch
+            let expected = language == "ar" ? "عُثر على وظائف مطابقة جديدة، لكن iPhone لم يتمكن من جدولة التنبيه." : "could not schedule the alert"
+            let deadline = Date().addingTimeInterval(18)
+            while Date() < deadline {
+                if status.exists && status.label.contains(expected) { break }
+                if !status.exists { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(status, in: app)
+            XCTAssertTrue(status.isHittable, status.label)
+            XCTAssertTrue(status.label.contains(expected), status.label)
+            let view = app.buttons["discovery.alerts.view"]
+            reveal(view, in: app)
+            XCTAssertTrue(view.isHittable, view.label)
+            XCTAssertTrue(view.label.contains(language == "ar" ? "عرض البحث الذي تراقبه" : "View watched search"), view.label)
+            view.tap()
+            let remembered = app.descendants(matching: .any).matching(identifier: "discovery.job.\(role)").firstMatch
+            reveal(remembered, in: app)
+            XCTAssertTrue(remembered.isHittable, remembered.label)
+            XCTAssertTrue(remembered.label.contains("Senior Service Designer"), remembered.label)
+            remembered.tap()
+            let save = app.buttons["discovery.saveOpportunity"]
+            reveal(save, in: app)
+            XCTAssertTrue(save.isHittable, save.label)
+            XCTAssertTrue(save.label.contains(language == "ar" ? "حفظ الفرصة" : "Save opportunity"), save.label)
+            app.terminate()
+        }
+    }
+
     func testOneTimeNotificationFailureRetriesSameSummaryWithoutRepeating() {
         let fixture = UUID().uuidString
         let start: TimeInterval = 1_800_500_000
