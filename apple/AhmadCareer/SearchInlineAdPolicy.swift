@@ -14,6 +14,7 @@ enum SearchInlineAdPlacement {
 @MainActor
 final class SearchAdImpressionLedger {
     static let rollingWindow: TimeInterval = 24 * 60 * 60
+    static let dailyLimit = 5
     static let storageKey = "career.search.ad.lastImpression"
     private let defaults: UserDefaults
     private let key: String
@@ -26,10 +27,24 @@ final class SearchAdImpressionLedger {
     }
 
     func canReserve(now: Date = Date()) -> Bool {
-        guard activeReservation == nil, !storageFailed else { return false }
-        guard let stored = defaults.object(forKey: key) else { return true }
-        guard let last = stored as? Date, last.timeIntervalSince1970.isFinite else { return false }
-        return now.timeIntervalSince(last) >= Self.rollingWindow
+        guard activeReservation == nil, !storageFailed, let recent = recentImpressions(at: now) else { return false }
+        return recent.count < Self.dailyLimit
+    }
+
+    private func recentImpressions(at now: Date) -> [Date]? {
+        guard now.timeIntervalSince1970.isFinite else { return nil }
+        guard let stored = defaults.object(forKey: key) else { return [] }
+        let dates: [Date]
+        if let previous = stored as? Date { // Older versions stored a single impression.
+            dates = [previous]
+        } else if let history = stored as? [Date] {
+            dates = history
+        } else {
+            return nil
+        }
+        guard dates.count <= Self.dailyLimit,
+              dates.allSatisfy({ $0.timeIntervalSince1970.isFinite && $0 <= now }) else { return nil }
+        return dates.filter { now.timeIntervalSince($0) < Self.rollingWindow }
     }
 
     /// Only one Search screen can hold an uncommitted unit at a time.
@@ -45,15 +60,15 @@ final class SearchAdImpressionLedger {
     }
 
     /// Call exactly once from the chosen provider's real impression callback.
-    /// A successful commit keeps the current card usable but bars a new unit
-    /// until a full rolling day has elapsed.
+    /// Each impression expires independently, exactly 24 hours after it was shown.
     @discardableResult
     func confirmRenderedImpression(_ token: UUID, now: Date = Date()) -> Bool {
         guard activeReservation == token else { return false }
         activeReservation = nil
-        guard canReserve(now: now) else { return false }
-        defaults.set(now, forKey: key)
-        guard defaults.synchronize(), defaults.object(forKey: key) as? Date == now else {
+        guard !storageFailed, var recent = recentImpressions(at: now), recent.count < Self.dailyLimit else { return false }
+        recent.append(now)
+        defaults.set(recent, forKey: key)
+        guard defaults.synchronize(), defaults.array(forKey: key) as? [Date] == recent else {
             storageFailed = true
             return false
         }
