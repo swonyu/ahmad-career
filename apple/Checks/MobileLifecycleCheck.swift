@@ -1358,6 +1358,26 @@ private final class LifecycleSuite {
                       "Relaunch still shows reviewed PDF A and current PDF B, and sends no application")
             scenarios += 1
         }
+        // A meaningful Arabic filename is stored with its own PDF bytes and survives an offline relaunch.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "An offline Arabic filename must not contact the service") }
+            let (store, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let filename = "سيرة-تجريبية.pdf"
+            let pdfA = pdf
+            var draft = store.profile
+            try draft.selectResume(pdfA, filename: filename)
+            try check(draft.resumeName == filename && draft.resumeData == pdfA, "The selected Arabic filename is kept with PDF A's bytes")
+            try check(await store.saveProfile(draft, context: store.editContext) && service.calls.isEmpty,
+                      "The phone saves the Arabic filename without contacting a service")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profile.resumeName == filename
+                      && reopened.profile.resumeData == pdfA
+                      && reopened.profile.resumeSHA256 == draft.resumeSHA256
+                      && service.calls.isEmpty,
+                      "Relaunch restores the Arabic filename and the exact PDF bytes")
+            scenarios += 1
+        }
         // Failed disk writes must never report a durable profile confirmation; corrupted drafts remain untouched.
         do {
             let service = TestService(); let (store, folder, _) = try fixture(initial(), service: service)
