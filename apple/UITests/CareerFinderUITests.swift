@@ -2481,24 +2481,26 @@ final class CareerFinderUITests: XCTestCase {
         let startup = arabic ? "شركة ناشئة · وفق إعلان جهة العمل" : "Startup · employer posting"
         let government = arabic ? "جهة عمل حكومية · وفق إعلان جهة العمل" : "Government employer · employer posting"
         let detailTitle = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
-        for (id, title, label) in [
-            ("fixture-design", "Interface designer", startup),
-            ("fixture-engineer", "Software engineer", government)
+        for (id, label) in [
+            ("fixture-design", startup),
+            ("fixture-engineer", government)
         ] {
             let row = element("discovery.job." + id, app: app)
             reveal(row, in: app)
             XCTAssertTrue(row.label.contains(label), "The result speaks the employer's explicit posting evidence")
-            tapVisibleText(app.staticTexts[title], in: app)
+            capture("employer-type-\(arabic ? "ar" : "en")-\(id)-result", app: app)
+            row.tap()
             XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The labelled result opens its posting detail")
             let detail = element("discovery.detail.employerType", app: app)
             XCTAssertTrue(detail.exists && detail.label.contains(label), "The detail keeps the same bilingual evidence label")
+            capture("employer-type-\(arabic ? "ar" : "en")-\(id)-detail", app: app)
             detailTitle.buttons.firstMatch.tap()
         }
         let clientsOnly = element("discovery.job.fixture-no-date", app: app)
         reveal(clientsOnly, in: app)
         XCTAssertFalse(clientsOnly.label.contains(startup) || clientsOnly.label.contains(government),
             "Government clients and startup founders cannot classify the employer")
-        tapVisibleText(app.staticTexts["No date role"], in: app)
+        clientsOnly.tap()
         XCTAssertTrue(detailTitle.waitForExistence(timeout: 5))
         XCTAssertFalse(element("discovery.detail.employerType", app: app).exists,
             "The unsupported posting has no employer-type label in detail")

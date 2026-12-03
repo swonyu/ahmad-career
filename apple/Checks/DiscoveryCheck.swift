@@ -1328,6 +1328,10 @@ private final class DiscoverySuite {
             posting("We are a startup incubator for other founders."),
             posting("We are a startup-focused consultancy."),
             posting("Our team works with a government agency on this project."),
+            posting("Our client states, 'we are a startup', while this agency handles recruiting."),
+            posting("In this industry, another employer says \"we are a government agency\"."),
+            posting("We are not a startup. Later our client says we are a startup."),
+            posting("We are not a government agency; another employer says we are a government agency."),
             posting("We are a startup building software. We are a government agency serving citizens."),
             posting("")
         ] {
@@ -1338,6 +1342,12 @@ private final class DiscoverySuite {
             "Mentioning a startup program does not override the government's own description")
         try check(DiscoveryPresentation.employerType(posting("We are a startup serving government clients.")) == .startup,
             "Government clients do not make a self-described startup a government employer")
+        try check(DiscoveryPresentation.employerType(posting("Our clients use public services. We are a startup building local tools.")) == .startup,
+            "A separate client sentence does not hide the employer's later direct description")
+        try check(DiscoveryPresentation.employerType(posting("We are not a startup; we are a government agency.")) == .government,
+            "Denying startup status does not hide an explicit government-employer statement")
+        try check(DiscoveryPresentation.employerType(posting("We are not a government agency. We are a startup.")) == .startup,
+            "Denying government status does not hide an explicit startup statement")
         let oldPage = try JSONDecoder().decode(DiscoveryPage.self,
             from: JSONEncoder().encode(page(jobs: [posting("No employer type is stated.")])))
         try check(oldPage.jobs.count == 1 && DiscoveryPresentation.employerType(oldPage.jobs[0]) == nil,
