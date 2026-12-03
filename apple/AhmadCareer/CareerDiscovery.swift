@@ -1135,6 +1135,11 @@ final class CareerDiscoveryStore: ObservableObject {
             return identity
         }
     }
+    func recoveryBoardEmployerName(_ identity: DiscoveryBoardIdentity) -> String? {
+        catalog?.sources.first { source in
+            source.id == identity.id && DiscoveryPolicy.canonicalBoard(source.boardUrl)?.id == identity.id
+        }?.name
+    }
     var canRetrySubmittedSearch: Bool {
         guard !isSearching, (submittedQuery ?? lastQuery) != nil else { return false }
         if submittedSearchFailed { return true }

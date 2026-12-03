@@ -213,7 +213,8 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.page == nil {
                         ForEach(discovery.recoveryBoardFallbacks) { identity in
-                            boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: nil, identity: identity) { l10n.format($0, $1) })
+                            boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(
+                                employer: discovery.recoveryBoardEmployerName(identity), identity: identity) { l10n.format($0, $1) })
                         }
                     }
                 }
@@ -626,6 +627,7 @@ struct NativeDiscoveryScreen: View {
         if let url = URL(string: identity.boardUrl) {
             Link(destination: url) { Label(label, systemImage: "arrow.up.right.square") }
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(label)
                 .accessibilityIdentifier("discovery.board.\(identity.id)")
             Text(identity.boardUrl).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Text(l10n("Opening this public board in your browser does not submit an application or confirm the listings are still open."))
