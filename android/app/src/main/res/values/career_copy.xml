@@ -77,6 +77,7 @@
     <string name="c_f76d823ea104" formatted="false">"Achievements you can substantiate"</string>
     <string name="c_f6b44079c1c8" formatted="false">"Action needed"</string>
     <string name="c_38da1505ca83" formatted="false">"Activity"</string>
+    <string name="c_1d97c9fec35a" formatted="false">"Ad"</string>
     <string name="c_9fd728c66c9a" formatted="false">"Add"</string>
     <string name="c_054696cfe0d8" formatted="false">"Add Saudi employers"</string>
     <string name="c_f5661c85b5bc" formatted="false">"Add a follow-up date in an application record to see it here."</string>
@@ -1201,6 +1202,7 @@
     <string name="c_5e52935af589" formatted="false">"Replace résumé with the backup PDF"</string>
     <string name="c_3aed994276dc" formatted="false">"Replace this phone draft?"</string>
     <string name="c_3cc811399161" formatted="false">"Replace this workspace\'s last search"</string>
+    <string name="c_a166ee284511" formatted="false">"Report ad"</string>
     <string name="c_7666b4180d30" formatted="false">"Research checked"</string>
     <string name="c_7eacb63efc3d" formatted="false">"Research checked: {0} · Employer checked: {1}"</string>
     <string name="c_faa89e930429" formatted="false">"Resolve profile changes"</string>
@@ -1213,6 +1215,7 @@
     <string name="c_89dd272e712b" formatted="false">"Resume record edit"</string>
     <string name="c_f9e860522911" formatted="false">"Retention and removal"</string>
     <string name="c_b2a8bf9c9108" formatted="false">"Retry Stop"</string>
+    <string name="c_4848035c3fa5" formatted="false">"Retry becomes available after {0}."</string>
     <string name="c_9a23f8a730f9" formatted="false">"Retry becomes available after {0}. Refresh this review when the waiting period ends."</string>
     <string name="c_c59807cf2990" formatted="false">"Retry employer catalog"</string>
     <string name="c_460450c1855e" formatted="false">"Retry employer directory"</string>
@@ -1248,6 +1251,7 @@
     <string name="c_6ef0d02f497f" formatted="false">"Review saved phone draft"</string>
     <string name="c_828f66ca967c" formatted="false">"Review selected role requirements"</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted."</string>
+    <string name="c_686cbf9182ae" formatted="false">"Review the eligible jobs before approving."</string>
     <string name="c_a67aca1bebfd" formatted="false">"Review the employer\'s current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."</string>
     <string name="c_1e177e6c4a02" formatted="false">"Review the exact details below. Only eligible applications in this review will be sent."</string>
     <string name="c_136d510eb21d" formatted="false">"Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included."</string>
@@ -1771,6 +1775,7 @@
     <string name="c_325f1000dd9b" formatted="false">"This change could not be saved. Your previous records are intact. Check device storage and try again."</string>
     <string name="c_95c02245fb17" formatted="false">"This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept."</string>
     <string name="c_eb3953fe306f" formatted="false">"This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone."</string>
+    <string name="c_b046ca255d50" formatted="false">"This connection can approve these jobs after the remaining retry wait ends."</string>
     <string name="c_f1e3a981844d" formatted="false">"This connection cannot download a complete recovery file."</string>
     <string name="c_b593f0e8f15b" formatted="false">"This connection has expired. Pair this phone again to reconnect to your workspace."</string>
     <string name="c_5191cce5b502" formatted="false">"This count covers the boards we could compare. Other results may need a complete check first."</string>
@@ -1838,6 +1843,7 @@
     <string name="c_7cf0df987174" formatted="false">"This replaces the phone draft and any PDF selected only on this phone."</string>
     <string name="c_110f2ca68532" formatted="false">"This replaces the profile draft shown here. It is sent to the service only when you save your profile there."</string>
     <string name="c_cdc106b6fb34" formatted="false">"This restores the same reviewed details. Stop this review first if you need to change them."</string>
+    <string name="c_1382a4dd2f68" formatted="false">"This review changed. Check the jobs and approve again."</string>
     <string name="c_e459d7736ff4" formatted="false">"This review has already started or changed. Stop it explicitly before creating a different review."</string>
     <string name="c_3c2651f7760a" formatted="false">"This review has expired or your profile changed. Prepare it again."</string>
     <string name="c_9c7852acfc62" formatted="false">"This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first."</string>

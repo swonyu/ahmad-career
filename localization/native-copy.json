@@ -78,6 +78,7 @@
     "Achievements you can substantiate": "الإنجازات التي يمكنك إثباتها",
     "Action needed": "يلزم إجراء",
     "Activity": "النشاط",
+    "Ad": "إعلان",
     "Add": "إضافة",
     "Add a follow-up date in an application record to see it here.": "أضف تاريخ متابعة في سجل تقديم ليظهر هنا.",
     "Add a job link": "إضافة رابط وظيفة",
@@ -1188,6 +1189,7 @@
     "Repair replaces original invalid text units with the replacement character. Review each field before saving. Choose a new PDF or remove it if its filename is affected.": "يستبدل الإصلاح رموز النص الأصلية غير الصالحة برمز الاستبدال. راجع كل حقل قبل الحفظ. اختر ملف PDF جديدًا أو أزل الملف إذا تأثر اسمه.",
     "Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected.": "يستبدل الإصلاح الأحرف غير المقروءة بالرمز � في هذه المسودة. راجع كل حقل قبل الحفظ. اختر ملف PDF جديدًا أو أزل الملف الحالي إذا تأثر اسمه.",
     "Repeated historical text evidence.": "سجل النص الأصلي مكرر.",
+    "Report ad": "الإبلاغ عن الإعلان",
     "Replace PDF CV": "استبدال السيرة الذاتية بصيغة PDF",
     "Replace PDF résumé": "استبدال السيرة الذاتية بصيغة PDF",
     "Replace draft and merge records": "استبدال المسودة ودمج السجلات",
@@ -2152,6 +2154,10 @@
     "Roles from this alert": "الوظائف المذكورة في هذا التنبيه",
     "These roles matched when this alert was sent. The employer may have changed or closed a posting.": "طابقت هذه الوظائف بحثك عند إرسال التنبيه. ربما غيّرت جهة العمل الإعلان أو أغلقته.",
     "Check original employer posting": "تحقق من إعلان جهة العمل الأصلي",
-    "This older alert’s original roles are no longer saved. Review the watched search’s current results.": "لم تعد الوظائف الأصلية لهذا التنبيه القديم محفوظة. راجع النتائج الحالية للبحث المتابَع."
+    "This older alert’s original roles are no longer saved. Review the watched search’s current results.": "لم تعد الوظائف الأصلية لهذا التنبيه القديم محفوظة. راجع النتائج الحالية للبحث المتابَع.",
+    "This review changed. Check the jobs and approve again.": "تغيّرت هذه المراجعة. راجع الوظائف ثم أكّد موافقتك مجددًا.",
+    "Review the eligible jobs before approving.": "راجع الوظائف المتاحة للتقديم قبل الموافقة.",
+    "This connection can approve these jobs after the remaining retry wait ends.": "يمكنك الموافقة على هذه الوظائف عبر هذا الاتصال بعد انتهاء مدة الانتظار المتبقية.",
+    "Retry becomes available after {0}.": "يمكنك إعادة المحاولة بعد {0}."
   }
 }

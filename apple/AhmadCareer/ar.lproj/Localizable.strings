@@ -75,6 +75,7 @@
 "Achievements you can substantiate" = "الإنجازات التي يمكنك إثباتها";
 "Action needed" = "يلزم إجراء";
 "Activity" = "النشاط";
+"Ad" = "إعلان";
 "Add" = "إضافة";
 "Add Saudi employers" = "إضافة جهات عمل سعودية";
 "Add a follow-up date in an application record to see it here." = "أضف تاريخ متابعة في سجل تقديم ليظهر هنا.";
@@ -1199,6 +1200,7 @@
 "Replace résumé with the backup PDF" = "استبدال السيرة الذاتية بملف PDF من النسخة الاحتياطية";
 "Replace this phone draft?" = "هل تريد استبدال مسودة الهاتف هذه؟";
 "Replace this workspace's last search" = "استبدال البحث الأخير لمساحة العمل هذه";
+"Report ad" = "الإبلاغ عن الإعلان";
 "Research checked" = "تاريخ التحقق من البحث";
 "Research checked: {0} · Employer checked: {1}" = "تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}";
 "Resolve profile changes" = "مراجعة تغييرات الملف الشخصي";
@@ -1211,6 +1213,7 @@
 "Resume record edit" = "استئناف تعديل السجل";
 "Retention and removal" = "الاحتفاظ بالبيانات وإزالتها";
 "Retry Stop" = "إعادة محاولة الإيقاف";
+"Retry becomes available after {0}." = "يمكنك إعادة المحاولة بعد {0}.";
 "Retry becomes available after {0}. Refresh this review when the waiting period ends." = "تتاح إعادة المحاولة بعد {0}. حدّث هذه المراجعة عند انتهاء فترة الانتظار.";
 "Retry employer catalog" = "إعادة محاولة تحميل دليل جهات العمل";
 "Retry employer directory" = "إعادة محاولة تحميل دليل جهات العمل";
@@ -1246,6 +1249,7 @@
 "Review saved phone draft" = "مراجعة مسودة الهاتف المحفوظة";
 "Review selected role requirements" = "مراجعة متطلبات الدور المختار";
 "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted." = "راجع الإضافات قبل الاستعادة. تُحفظ السجلات والملف وقائمة التحقق الحالية كما هي. لا يُنسخ شيء إلى حساب ولا يُرفَع أو يُقدَّم.";
+"Review the eligible jobs before approving." = "راجع الوظائف المتاحة للتقديم قبل الموافقة.";
 "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission." = "راجع متطلبات جهة العمل الحالية. يُتحقق من إمكانية التقديم التلقائي في مساحة عمل التقديم؛ فتح هذا الرابط أو مشاركته لا يُحتسب إرسال طلب.";
 "Review the exact details below. Only eligible applications in this review will be sent." = "راجع التفاصيل الدقيقة أدناه. ستُرسل فقط الطلبات المؤهلة ضمن هذه المراجعة.";
 "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included." = "راجع تفاصيل الوظيفة والرابط أدناه قبل المشاركة. شارك روابط إعلانات الوظائف العامة فقط، وليس الدعوات الشخصية. لا يتضمن النص سجل تقديمك أو سيرتك الذاتية.";
@@ -1769,6 +1773,7 @@
 "This change could not be saved. Your previous records are intact. Check device storage and try again." = "تعذّر حفظ هذا التغيير. سجلاتك السابقة سليمة. تحقق من مساحة تخزين الجهاز ثم حاول مجددًا.";
 "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept." = "يتغيّر سجلك على هذا الهاتف فقط. تبقى الطلبات المرسلة وإيصالات الإرسال المؤكدة دون تغيير. قد تظهر الوظيفة في مراجعة جديدة للتقديم التلقائي. وتبقى النسخ السابقة من سجلك محفوظة.";
 "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone." = "يغيّر هذا سجلك الخاص ويتيح مراجعة تقديم جديدة. لا يسحب أي طلب لدى جهة العمل أو يغيّر شيئًا لديها. تبقى نسخك السابقة على هذا الهاتف.";
+"This connection can approve these jobs after the remaining retry wait ends." = "يمكنك الموافقة على هذه الوظائف عبر هذا الاتصال بعد انتهاء مدة الانتظار المتبقية.";
 "This connection cannot download a complete recovery file." = "لا يمكن تنزيل ملف استرداد كامل عبر هذا الاتصال.";
 "This connection has expired. Pair this phone again to reconnect to your workspace." = "انتهت صلاحية هذا الاتصال. اربط هذا الهاتف مجددًا لإعادة الاتصال بمساحة عملك.";
 "This count covers the boards we could compare. Other results may need a complete check first." = "يشمل العدد صفحات جهات العمل التي أمكن مقارنتها. قد تحتاج النتائج الأخرى إلى فحص كامل أولًا.";
@@ -1836,6 +1841,7 @@
 "This replaces the phone draft and any PDF selected only on this phone." = "سيستبدل هذا مسودة الهاتف وأي ملف PDF اخترته على هذا الهاتف فقط.";
 "This replaces the profile draft shown here. It is sent to the service only when you save your profile there." = "ستحل هذه النسخة محل مسودة الملف الشخصي المعروضة هنا. ولن تُرسل إلى الخدمة إلا عند حفظ ملفك الشخصي فيها.";
 "This restores the same reviewed details. Stop this review first if you need to change them." = "يستعيد هذا التفاصيل نفسها التي راجعتها. أوقف هذه المراجعة أولًا إذا كنت بحاجة إلى تغييرها.";
+"This review changed. Check the jobs and approve again." = "تغيّرت هذه المراجعة. راجع الوظائف ثم أكّد موافقتك مجددًا.";
 "This review has already started or changed. Stop it explicitly before creating a different review." = "بدأت هذه المراجعة بالفعل أو تغيرت. أوقفها باختيار صريح قبل إنشاء مراجعة أخرى.";
 "This review has expired or your profile changed. Prepare it again." = "انتهت صلاحية هذه المراجعة أو تغير ملفك الشخصي. أعدّها مجددًا.";
 "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first." = "تتضمن هذه المراجعة وظيفة عليها علامة «تم التقديم» على هذا الهاتف. أوقف المراجعة السابقة وأعدّ مراجعة جديدة، أو صحّح سجلك الخاص صراحةً أولًا.";
