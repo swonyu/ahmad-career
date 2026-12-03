@@ -208,6 +208,9 @@ struct SearchAlertWatch: Codable, Equatable {
     /// Roles from the latest alert. They stay on the watch after the summary is delivered
     /// so opening the alert can show those roles instead of the whole board.
     var latestMatchIDs: [String] = []
+    /// True only when the latest complete check found those roles. A later quiet
+    /// check clears it, while the older card can still open `latestMatchIDs`.
+    var latestCheckFoundMatches = false
 
     var valid: Bool {
         guard schemaVersion == 1, scope.valid, query.validationError == nil,
@@ -234,7 +237,7 @@ struct SearchAlertWatch: Codable, Equatable {
 
 extension SearchAlertWatch {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, scope, query, sources, history, lastCheckedAt, nextEligibleAt, pendingSummary, latestMatchIDs
+        case schemaVersion, id, scope, query, sources, history, lastCheckedAt, nextEligibleAt, pendingSummary, latestMatchIDs, latestCheckFoundMatches
     }
 
     init(from decoder: Decoder) throws {
@@ -249,6 +252,7 @@ extension SearchAlertWatch {
         nextEligibleAt = try container.decode(Date.self, forKey: .nextEligibleAt)
         pendingSummary = try container.decodeIfPresent(SearchAlertPendingSummary.self, forKey: .pendingSummary)
         latestMatchIDs = try container.decodeIfPresent([String].self, forKey: .latestMatchIDs) ?? []
+        latestCheckFoundMatches = try container.decodeIfPresent(Bool.self, forKey: .latestCheckFoundMatches) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -263,6 +267,7 @@ extension SearchAlertWatch {
         try container.encode(nextEligibleAt, forKey: .nextEligibleAt)
         try container.encodeIfPresent(pendingSummary, forKey: .pendingSummary)
         try container.encode(latestMatchIDs, forKey: .latestMatchIDs)
+        try container.encode(latestCheckFoundMatches, forKey: .latestCheckFoundMatches)
     }
 }
 
@@ -512,8 +517,8 @@ final class CareerSearchAlerts: ObservableObject {
         // replace the draft query with a search that cannot run.
         if let deadline = discovery.retryAfter, deadline > Date() { return }
         // The alert card still opens the roles it announced. View follows the
-        // latest check: a quiet check shows the whole board, not the older alert.
-        let matches = notificationID != nil || (newCount ?? 0) > 0 ? saved.latestMatchIDs : []
+        // latest saved check, including after a cold launch clears the in-memory count.
+        let matches = notificationID != nil || saved.latestCheckFoundMatches ? saved.latestMatchIDs : []
         discovery.query = saved.query
         await discovery.search()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return }
@@ -572,6 +577,9 @@ final class CareerSearchAlerts: ObservableObject {
             if !result.newIds.isEmpty {
                 updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
                 updated.latestMatchIDs = result.newIds
+                updated.latestCheckFoundMatches = true
+            } else {
+                updated.latestCheckFoundMatches = false
             }
             guard updated.valid else { throw SearchAlertCheckFailure.incomplete }
             // Commit seen IDs and the retryable summary together before scheduling.
