@@ -24,6 +24,12 @@ class SavedComparisonUITestCase: XCTestCase {
     func normalized(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
     }
+    func countDigit(_ value: Int) -> String {
+        // The fixture uses only zero, one and two. Keep its expected glyphs
+        // independent of the app's locale formatter.
+        language == "ar" ? ["٠", "١", "٢"][value] : String(value)
+    }
+    var expectedDateLocale: Locale { Locale(identifier: language == "ar" ? "ar@numbers=arab" : language) }
     func button(_ id: String, app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@", id)).element
     }
@@ -217,10 +223,16 @@ class SavedComparisonUITestCase: XCTestCase {
             return normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم"))
         }
     }
+    func assertArabicAppliedHeading(_ app: XCUIApplication) throws {
+        let heading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "فرص التقديم ·")).element
+        try capture("saved-applied-count", anchor: heading, app: app)
+        try require(normalized(heading.label) == "فرص التقديم · ٢",
+            "The two Applied Saved openings use Arabic-Indic digits in the visible and spoken heading", app: app)
+    }
     func assertCount(_ expected: Int, app: XCUIApplication) throws {
         let count = item("saved.comparison.count", app: app)
         try reveal(count, app: app, forward: false)
-        let number = expected.formatted(.number.locale(Locale(identifier: language)))
+        let number = countDigit(expected)
         let value = localized(number + " of 2 selected", "الفرص المحددة: " + number + " من ٢")
         try wait("The current comparison count is \(expected)", app: app) { whole(count, app: app) && normalized(count.label) == value }
     }
@@ -233,13 +245,13 @@ class SavedComparisonUITestCase: XCTestCase {
     func day(_ year: Int, _ month: Int, _ day: Int) -> String {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = .current
         let value = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
-        let formatter = DateFormatter(); formatter.locale = Locale(identifier: language); formatter.calendar = calendar
+        let formatter = DateFormatter(); formatter.locale = expectedDateLocale; formatter.calendar = calendar
         formatter.dateStyle = .medium; formatter.timeStyle = .none
         return formatter.string(from: value)
     }
     func checked() -> String {
         let value = ISO8601DateFormatter().date(from: "2026-11-21T18:00:00Z")!
-        let formatter = DateFormatter(); formatter.locale = Locale(identifier: language); formatter.calendar = Calendar(identifier: .gregorian)
+        let formatter = DateFormatter(); formatter.locale = expectedDateLocale; formatter.calendar = Calendar(identifier: .gregorian)
         formatter.dateStyle = .medium; formatter.timeStyle = .short
         return formatter.string(from: value)
     }
@@ -342,10 +354,7 @@ class SavedComparisonUITestCase: XCTestCase {
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
         if language == "ar" {
-            let heading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "فرص التقديم ·")).element
-            try capture("saved-applied-count", anchor: heading, app: app)
-            try require(normalized(heading.label) == "فرص التقديم · ٢",
-                "The two Applied Saved openings use Arabic-Indic digits in the visible and spoken heading", app: app)
+            try assertArabicAppliedHeading(app)
         }
         try capture("saved-riyadh", anchor: row("Riyadh", app: app), app: app)
         try capture("saved-jeddah", anchor: row("Jeddah", app: app), app: app)
@@ -380,6 +389,13 @@ final class CareerFinderSavedComparisonBeforeUITests: SavedComparisonUITestCase 
 final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testAfterEnglish() throws { try after(language: "en") }
     func testAfterArabic() throws { try after(language: "ar") }
+    func testArabicAppliedHeadingUsesEasternTwo() throws {
+        begin(language: "ar", phase: "applied-heading")
+        let app = try launch()
+        try showApplied(app)
+        try assertArabicAppliedHeading(app)
+        app.terminate()
+    }
 
     private func sameCityLabels(_ language: String, largeText: Bool = false) throws {
         comparisonMode = "same-city"
@@ -398,7 +414,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         for (id, position, company) in [(b, 1, otherEmployer), (a, 2, employer)] {
             let stage = fact(id, "stage", app: app)
             try reveal(stage, app: app)
-            let number = position.formatted(.number.locale(Locale(identifier: language)))
+            let number = countDigit(position)
             let stageLabel = normalized(stage.label)
             try require(stageLabel.contains(context + " " + number) && stageLabel.contains(role)
                 && stageLabel.contains(company) && stageLabel.contains(city),
