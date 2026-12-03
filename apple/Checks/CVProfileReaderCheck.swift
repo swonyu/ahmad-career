@@ -266,6 +266,32 @@ struct CVProfileReaderCheck {
                                                      fingerprint: "fictional-wrapped-named-tool")
         check(wrappedNamedTool.values[.headline] == "AI Application Developer | Python Swift",
               "one unmistakable named tool on the next line completes the headline")
+        let wrappedBackend = CVProfileSuggestions(text: """
+            MIRA QUILL
+            AI Application Developer | Python · Native, Web &
+            Backend
+            Jeddah, Saudi Arabia
+            intake@example.test | +966 501234567
+            """, fingerprint: "fictional-wrapped-backend")
+        check(wrappedBackend.values[.headline] == "AI Application Developer | Python · Native, Web & Backend"
+            && wrappedBackend.values[.city] == "Jeddah" && wrappedBackend.values[.country] == "SA",
+            "a short tools continuation after an ampersand is retained before verified contact")
+        let wrappedPlatformsPDF = renderedTextPDF("MIRA QUILL\nAI Application Developer | Python · Native & Web\nPlatforms\nJeddah, Saudi Arabia | intake@example.test | +966 501234567")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(wrappedPlatformsPDF, fingerprint: "fictional-wrapped-platforms").outcome {
+            check(value.values[.headline] == "AI Application Developer | Python · Native & Web Platforms"
+                && value.values[.city] == "Jeddah" && value.values[.email] == "intake@example.test",
+                "a short tools continuation without terminal punctuation survives PDFKit before verified contact")
+        } else { preconditionFailure("fictional wrapped platforms PDF must be reviewable") }
+        for falseContinuation in ["Skills", "Languages", "Projects", "Contact Details"] {
+            let value = CVProfileSuggestions(text: "MIRA QUILL\nAI Application Developer | Python · Native & Web\n\(falseContinuation)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                                             fingerprint: "fictional-standalone-section-after-headline")
+            check(value.values[.headline] == "AI Application Developer | Python · Native & Web",
+                  "a standalone section or contact heading is not a tools continuation")
+        }
+        let unverifiedContinuation = CVProfileSuggestions(text: "MIRA QUILL\nAI Application Developer | Python · Native & Web\nPlatforms\nJeddah, Saudi Arabia",
+                                                         fingerprint: "fictional-unverified-continuation")
+        check(unverifiedContinuation.values[.headline] == "AI Application Developer | Python · Native & Web",
+              "a free-standing short word without verified contact does not extend a headline")
         let wrappedPDF = textPDF("MIRA QUILL\nAI Application Developer | Python /\nSwift\nJeddah, Saudi Arabia\nintake@example.test | +966 501234567")
         if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(wrappedPDF, fingerprint: "fictional-wrapped-pdf").outcome {
             check(value.values[.headline] == "AI Application Developer | Python / Swift",

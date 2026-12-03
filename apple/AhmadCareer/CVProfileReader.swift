@@ -788,13 +788,37 @@ struct CVProfileSuggestions {
             ["·", "•", "/", "|", "&", "—"].contains { marker in next.hasPrefix(marker) }
         } ?? false
         let knownToolContinuation = following.map { headerToolNames.contains($0.lowercased()) } ?? false
-        if trailingDivider || leadingDivider || (knownToolContinuation && !tagline.isEmpty) {
-            guard let following, isHeadlineTagline(following) else { return nil }
+        let verifiedShortContinuation = tagline.contains("·") && (tagline.contains(",") || tagline.contains("&"))
+            && following.map(isShortHeaderContinuation) == true
+            && hasImmediateVerifiedContact(header, after: index + 1)
+        if trailingDivider || leadingDivider || (knownToolContinuation && !tagline.isEmpty) || verifiedShortContinuation {
+            guard let following, isHeadlineTagline(following) || verifiedShortContinuation else { return nil }
             tagline += " " + following
             headline += " " + following
         }
         guard isHeadlineTagline(tagline) else { return nil }
         return headline
+    }
+    private static func isShortHeaderContinuation(_ line: String) -> Bool {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = heading(text)
+        guard (3...24).contains(text.count), (1...2).contains(text.split(whereSeparator: { $0.isWhitespace }).count),
+              text.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters)
+                  .union(.whitespaces).union(CharacterSet(charactersIn: "-")).contains($0) }),
+              !sectionHeadings.contains(normalized), !skillsHeadings.contains(normalized),
+              !toolsHeadings.contains(normalized), !candidateContactSectionHeadings.contains(normalized),
+              !contactHeadings.contains(normalized), !referenceSectionHeadings.contains(normalized),
+              headerLocation([text]) == nil else { return false }
+        return true
+    }
+    private static func hasImmediateVerifiedContact(_ header: [String], after continuationIndex: Int) -> Bool {
+        let adjacent = Array(header.dropFirst(continuationIndex + 1).prefix(2))
+        guard let location = adjacent.first, headerLocation([location]) != nil else { return false }
+        let emailPattern = #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#
+        guard let email = unique(in: header.joined(separator: "\n"), pattern: emailPattern),
+              adjacent.contains(where: { $0.localizedCaseInsensitiveContains(email) }),
+              unlabeledPhone(in: contactSegments(adjacent), saudi: false) != nil else { return false }
+        return true
     }
     private static func isHeadlineTagline(_ raw: String, rejectLocation: Bool = true) -> Bool {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
