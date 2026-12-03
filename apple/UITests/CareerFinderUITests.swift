@@ -1668,6 +1668,8 @@ final class CareerFinderUITests: XCTestCase {
             app = launch(id: id, languages: item.languages, largeText: true)
             let returned = app.buttons["home.addOpportunity"]
             reveal(returned, in: app)
+            XCTAssertTrue(returned.isHittable)
+            XCTAssertGreaterThanOrEqual(returned.frame.height, 44)
             XCTAssertEqual(returned.label, item.continued)
             returned.tap()
             XCTAssertEqual(app.textFields["opportunity.url"].value as? String, link)

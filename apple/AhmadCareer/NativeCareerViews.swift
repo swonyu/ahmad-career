@@ -272,6 +272,8 @@ private struct NativeShortlistScreen: View {
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
                     Label(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"), systemImage: "link")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }.accessibilityIdentifier("home.addOpportunity")
                 if !applications.availableReviews.isEmpty {
                     Button { navigation.selectedTab = 2 } label: {
@@ -703,8 +705,10 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("Application record · bookmark removed"))
                             .font(.footnote).foregroundStyle(.secondary)
                         if let link = job["url"]?.string, !applications.containsOpportunity(url: link) {
-                            Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
-                                addingLink = true
+                            Button { addingLink = true } label: {
+                                Text(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }.accessibilityIdentifier("record.addSavedLink")
                         }
                     } else {
