@@ -269,10 +269,22 @@ final class NativeApplicationsStore: ObservableObject {
             conflictingRecords: active.count > 1)
     }
     /// Reads only: opening a comparison cannot select Apply jobs, write drafts, or contact a service.
+    /// Query order can leave two Saved rows for one posting. Those rows stay comparable.
+    /// A second copy of the same application link does not.
     func savedComparisonItems(_ keys: [PhoneSavedComparisonKey]) -> [PhoneSavedComparisonItem]? {
-        guard keys.count == 2, keys[0].identity != keys[1].identity else { return nil }
+        guard keys.count == 2, keys[0].rowID != keys[1].rowID else { return nil }
         let items = keys.compactMap(savedComparisonItem)
-        return items.count == 2 ? items : nil
+        guard items.count == 2,
+              MobileApplicationPolicy.jobIdentity(items[0].job.url) != MobileApplicationPolicy.jobIdentity(items[1].job.url) else { return nil }
+        return items
+    }
+    func savedComparisonRepeatsApplicationLink(_ key: PhoneSavedComparisonKey, among selected: [PhoneSavedComparisonKey]) -> Bool {
+        guard let url = savedComparisonItem(for: key)?.job.url else { return true }
+        let identity = MobileApplicationPolicy.jobIdentity(url)
+        return selected.contains { other in
+            guard let otherURL = savedComparisonItem(for: other)?.job.url else { return false }
+            return MobileApplicationPolicy.jobIdentity(otherURL) == identity
+        }
     }
     private var localAppliedIdentities: Set<String> {
         Set(jobs.filter(isMarkedApplied).compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity))

@@ -2732,6 +2732,13 @@ private final class LifecycleSuite {
                 && exact.jobs.contains { $0["id"]?.string == "local-a" && $0["sourceName"]?.string == "Board A" }
                 && exact.jobs.contains { $0["id"]?.string == "service" && $0["sourceName"]?.string == "Board B" },
                 "When the service link matches only B, B's answer and source follow that selection")
+            let compared = reopened.savedComparisonKey(for: keptA ?? [:]).flatMap { keyA in
+                reopened.savedComparisonKey(for: keptB ?? [:]).flatMap { keyB in reopened.savedComparisonItems([keyA, keyB]) }
+            }
+            try check(compared?.map { $0.job.sourceName ?? "" } == ["Board A", "Board B"]
+                && compared?.map(\.job.url) == [reversed, forward]
+                && reopened.answers.isEmpty,
+                "Two historical links can be compared while their application identities stay distinct")
             scenarios += 1
         }
         // The Saved Applied filter uses the record shown on each row. Application duplicate protection does not.

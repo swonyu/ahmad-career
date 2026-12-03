@@ -438,11 +438,12 @@ private struct NativeSavedScreen: View {
                         }
                         if let key = applications.savedComparisonKey(for: row.value) {
                             let chosen = comparisonSelection.contains(key)
+                            let repeatsLink = applications.savedComparisonRepeatsApplicationLink(key, among: comparisonSelection)
                             let storedPlace = row.value["location"]?.string ?? ""
                             let spokenPlace = storedPlace.isEmpty ? l10n("Location not specified") : spokenListingLocation(storedPlace, l10n)
                             Button {
                                 if chosen { comparisonSelection.removeAll { $0 == key } }
-                                else if comparisonSelection.count < 2 && !comparisonSelection.contains(where: { $0.identity == key.identity }) {
+                                else if comparisonSelection.count < 2 && !repeatsLink {
                                     comparisonSelection.append(key)
                                 }
                             } label: {
@@ -451,7 +452,7 @@ private struct NativeSavedScreen: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
-                            .disabled(!chosen && (comparisonSelection.count >= 2 || comparisonSelection.contains { $0.identity == key.identity }))
+                            .disabled(!chosen && (comparisonSelection.count >= 2 || repeatsLink))
                             .accessibilityLabel(l10n.format("Compare {0} at {1} in {2}", [row.value["title"]?.string ?? l10n("Opportunity"),
                                 row.value["company"]?.string ?? l10n("Not recorded"), spokenPlace]))
                             .accessibilityAddTraits(chosen ? .isSelected : [])
