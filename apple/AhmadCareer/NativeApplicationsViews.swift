@@ -713,6 +713,7 @@ struct NativeApplicationProfileEditor: View {
                             .accessibilityIdentifier("application.email.label")
                         TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .accessibilityLabel(l10n("Email"))
                             .accessibilityIdentifier("application.email").focused($focusedField, equals: "email")
                     }
@@ -723,6 +724,7 @@ struct NativeApplicationProfileEditor: View {
                     }
                     NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
                         TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
                     }
                     NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
@@ -778,6 +780,7 @@ struct NativeApplicationProfileEditor: View {
                     NativeLabeledInput(l10n("Portfolio HTTPS link (optional)"), fieldID: "application.website") {
                         TextField(l10n("Portfolio HTTPS link (optional)"), text: $draft.website)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "website").accessibilityIdentifier("application.website")
                     }
                     Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
@@ -789,6 +792,7 @@ struct NativeApplicationProfileEditor: View {
                     NativeLabeledInput(l10n("LinkedIn profile (optional)"), fieldID: "application.linkedin") {
                         TextField(l10n("LinkedIn profile (optional)"), text: $draft.linkedin)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "linkedin").accessibilityIdentifier("application.linkedin")
                     }
                     if let url = MobileApplicationPolicy.linkedInProfileURL(draft.linkedin) {
