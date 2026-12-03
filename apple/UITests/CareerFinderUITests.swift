@@ -2310,15 +2310,32 @@ final class CareerFinderUITests: XCTestCase {
         revealTowardTop(app.buttons["discovery.search"], in: app)
         app.buttons["discovery.search"].tap()
         reveal(element("discovery.job.fixture-bulk-7", app: app), in: app)
-        XCTAssertFalse(ad.exists, "A new Search cannot create a second ad inside 24 hours")
+        reveal(ad, in: app)
+        XCTAssertTrue(ad.exists, "A second deliberate Search can use another daily impression")
         app.terminate()
 
         let relaunched = launch(id: id, currentSearchApply: "full", syntheticSearchAd: true)
         tab("Search", in: relaunched)
         relaunched.buttons["discovery.search"].tap()
         reveal(element("discovery.job.fixture-bulk-7", app: relaunched), in: relaunched)
-        XCTAssertFalse(element("discovery.ad.inline", app: relaunched).exists,
-                       "The device-local cap must survive relaunch")
+        let thirdAd = element("discovery.ad.inline", app: relaunched)
+        reveal(thirdAd, in: relaunched)
+        XCTAssertTrue(thirdAd.exists, "A fresh Search after relaunch can use a third impression")
+        for impression in 4...6 {
+            top(relaunched)
+            let search = relaunched.buttons["discovery.search"]
+            revealTowardTop(search, in: relaunched)
+            search.tap()
+            let seventhJob = element("discovery.job.fixture-bulk-7", app: relaunched)
+            reveal(seventhJob, in: relaunched)
+            XCTAssertTrue(seventhJob.exists)
+            if impression <= 5 {
+                reveal(thirdAd, in: relaunched)
+                XCTAssertTrue(thirdAd.exists, "Search \(impression) can show a banner")
+            } else {
+                XCTAssertFalse(thirdAd.exists, "A sixth Search still shows jobs and the five-ad cap hides the banner")
+            }
+        }
         relaunched.terminate()
 
         let empty = launch(currentSearchApply: "full")
