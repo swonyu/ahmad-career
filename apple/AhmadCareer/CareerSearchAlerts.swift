@@ -541,7 +541,8 @@ final class CareerSearchAlerts: ObservableObject {
                   ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { break }
         }
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved),
-              discovery.currentScope == saved.scope, discovery.lastQuery == saved.query else { return }
+              discovery.currentScope == saved.scope, discovery.query == saved.query,
+              discovery.lastQuery == saved.query else { return }
         discovery.focusAlertMatches(matches, query: saved.query)
     }
 

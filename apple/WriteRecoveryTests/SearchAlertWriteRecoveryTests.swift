@@ -504,6 +504,31 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(discovery.visibleJobs.map(\.id), [second])
     }
 
+    func testEditingTheSearchDuringALaterPageDoesNotKeepTheAlertFilter() async throws {
+        let fixture = try await startedWatch()
+        let first = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [first, second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-edit/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        let service = PagedDiscoveryHoldingSecondPageWithExtraRole(root: fixture.root)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-edit-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        let opened = Task { await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000") }
+        await fulfillment(of: [service.gate.entered], timeout: 5)
+        discovery.query.keywords = "Draft"
+        service.gate.release()
+        await opened.value
+        XCTAssertEqual(discovery.query.keywords, "Draft")
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertGreaterThan(discovery.jobs.count, 1)
+    }
+
     func testStoppingTheWatchDuringALaterPageDoesNotKeepTheAlertFilter() async throws {
         let fixture = try await startedWatch()
         let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
@@ -796,6 +821,30 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class PagedDiscoveryHoldingSecondPageWithExtraRole: CareerDiscoveryServing {
+        let gate = Gate()
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let first = try XCTUnwrap(page.jobs.first)
+            let extra = DiscoveryJob(id: first.sourceId + ":10000000-0000-4000-8000-000000000199",
+                sourceId: first.sourceId, sourceName: first.sourceName, provider: first.provider,
+                title: "Other Designer", company: first.company,
+                url: first.url.replacingOccurrences(of: "000000000101", with: "000000000199"),
+                location: first.location, country: first.country, remote: first.remote, summary: first.summary,
+                publishedAt: first.publishedAt, updatedAt: first.updatedAt, checkedAt: first.checkedAt, stale: false)
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [extra, first], sources: page.sources, nextCursor: "second", totalMatches: 3,
+                    limited: page.limited, notice: page.notice)
+            }
+            await gate.suspend()
+            return page
+        }
+    }
 
     @MainActor private final class PagedDiscoveryHoldingSecondPage: CareerDiscoveryServing {
         let gate = Gate()
