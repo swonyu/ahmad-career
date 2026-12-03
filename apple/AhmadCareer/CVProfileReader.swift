@@ -56,6 +56,7 @@ enum CVProfileReader {
         let languages = [["en-US", "en-GB", "en"], ["ar-SA", "ar"]].compactMap { choices in
             choices.first { wanted in supported.contains(where: { $0.caseInsensitiveCompare(wanted) == .orderedSame }) }
         }
+        var headerLinks: [Int: [String]] = [:]
         var pages: [String] = []
         var pagesInspected = 0
         var ocrPages = 0
@@ -65,13 +66,17 @@ enum CVProfileReader {
             if Task<Never, Never>.isCancelled { limitations.insert(.cancelled); break }
             guard let page = pdf.page(at: index) else { limitations.insert(.unreadablePage); continue }
             pagesInspected += 1
-            let bounded = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
+            let original = page.string ?? ""
+            let bounded = limited(original, characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             let text = limited(repairPDFKitMonthDateSeams(bounded.value), characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             if bounded.clipped || text.clipped { limitations.insert(.textLimit) }
             let corruptArabicLayer = hasCorruptArabicTextLayer(text.value)
             if corruptArabicLayer { limitations.insert(.corruptTextLayer) }
+            if index == 0 && !corruptArabicLayer {
+                headerLinks = linkedInAnnotations(on: page, text: original)
+            }
             // A damaged ToUnicode map can leave valid ASCII contact among unreadable
             // Arabic. Keep those exact tokens, but never let broken Arabic shadow OCR.
             let trustedText = corruptArabicLayer ? trustedTextOnCorruptArabicPage(text.value) : text.value
@@ -117,7 +122,7 @@ enum CVProfileReader {
             }
             pages.append(pageLines.joined(separator: "\n"))
         }
-        let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint)
+        let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint, headerLinks: headerLinks)
         let outcome: Outcome = suggestion.values.isEmpty && suggestion.sections.isEmpty
             ? (needsUnavailableOCR ? .scanLanguageUnavailable : .noRecognizableDetails(scanned: scanned))
             : .suggestions(suggestion, scanned: scanned)
@@ -127,6 +132,28 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// A PDF can display only “LinkedIn” while its link annotation carries the personal profile URL.
+    private static func linkedInAnnotations(on page: PDFPage, text: String) -> [Int: [String]] {
+        let source = text as NSString
+        var links: [Int: [String]] = [:]
+        for annotation in page.annotations.prefix(128) where annotation.shouldDisplay && annotation.type == "Link" {
+            guard let url = annotation.url ?? (annotation.action as? PDFActionURL)?.url,
+                  let profile = MobileApplicationPolicy.linkedInProfileURL(url.absoluteString),
+                  let selection = page.selection(for: annotation.bounds),
+                  let anchor = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                  ["linkedin", "لينكدإن", "لينكد ان"].contains(anchor),
+                  selection.numberOfTextRanges(on: page) == 1 else { continue }
+            let range = selection.range(at: 0, on: page)
+            guard range.location < maximumTextCharactersPerPage, NSMaxRange(range) <= source.length,
+                  source.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == anchor else { continue }
+            let start = source.lineRange(for: range).location
+            let line = source.substring(to: start).components(separatedBy: .newlines)
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+            if line < 12 { links[line, default: []].append(profile.absoluteString) }
+        }
+        return links
     }
 
     private static func trustedTextOnCorruptArabicPage(_ text: String) -> String {
@@ -349,7 +376,7 @@ struct CVProfileSuggestions {
     let values: [Field: String]
     let sections: [CVProfileSection]
 
-    init(text: String, fingerprint: String) {
+    init(text: String, fingerprint: String, headerLinks: [Int: [String]] = [:]) {
         self.fingerprint = fingerprint
         let allLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -481,7 +508,14 @@ struct CVProfileSuggestions {
         let bareLinkedIn = Self.matches(in: headerText,
             pattern: #"(?i)(?<![A-Z0-9.-])(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+"#)
             .map { "https://" + $0 }
-        let linkedIn = Set((links + bareLinkedIn + Self.candidateContactLinkedIn(laterContact))
+        let linkedLabels = headerLinks.flatMap { line, urls -> [String] in
+            guard header.indices.contains(line), let email = found[.email],
+                  header[max(0, line - 1)...min(header.count - 1, line + 1)].contains(where: {
+                      $0.localizedCaseInsensitiveContains(email)
+                  }) else { return [] }
+            return urls
+        }
+        let linkedIn = Set((links + bareLinkedIn + linkedLabels + Self.candidateContactLinkedIn(laterContact))
             .compactMap { MobileApplicationPolicy.linkedInProfileURL($0)?.absoluteString })
         if linkedIn.count == 1 { found[.linkedin] = linkedIn.first }
         let siteLabels = ["Portfolio", "Website", "الموقع الإلكتروني", "معرض الأعمال"]
@@ -532,7 +566,12 @@ struct CVProfileSuggestions {
         return result
     }
 
-    private static let sectionHeadings: Set<String> = [
+    private static let professionalSectionHeadings: Set<String> = [
+        "selected independent projects", "additional engineering work", "selected contributions and prototypes",
+        "credentials", "education and languages"
+    ]
+    private static let capabilityHeadings: Set<String> = ["technical & ai capabilities", "technical and ai capabilities"]
+    private static let sectionHeadings: Set<String> = Set([
         "profile", "professional profile", "personal profile", "about me", "summary", "professional summary",
         "career summary", "career objective", "objective", "overview", "executive summary",
         "skills", "core skills", "key skills", "technical skills", "clinical skills", "core competencies",
@@ -550,7 +589,7 @@ struct CVProfileSuggestions {
         "التعليم", "المؤهلات", "المؤهلات العلمية", "التحصيل العلمي", "التدريب", "الدورات",
         "الشهادات", "التراخيص", "اللغات", "المشاريع", "الأبحاث", "المنشورات", "الإنجازات",
         "التطوع", "المعلومات الإضافية", "معلومات إضافية", "الاهتمامات", "المراجع"
-    ]
+    ]).union(professionalSectionHeadings).union(capabilityHeadings)
 
     private static let contactHeadings: Set<String> = [
         "name", "full name", "first name", "last name", "email", "e-mail", "phone", "mobile", "telephone",
@@ -598,7 +637,7 @@ struct CVProfileSuggestions {
         "الأدوات", "الأدوات التقنية", "الأدوات والقدرات الإضافية"]
     private static let skillsHeadings: Set<String> = Set(["skills", "technical skills", "core skills", "core competencies", "technologies",
         "relevant expertise", "المهارات", "المهارات الأساسية", "المهارات الرئيسية",
-        "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]).union(toolsHeadings)
+        "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]).union(toolsHeadings).union(capabilityHeadings)
     private static let stages = ["entry": "entry", "entry level": "entry", "entry-level": "entry", "junior": "entry", "مبتدئ": "entry",
         "mid": "mid", "mid-level": "mid", "mid level": "mid", "متوسط": "mid",
         "senior": "senior", "senior level": "senior", "أقدم": "senior", "خبير": "senior"]
@@ -765,7 +804,7 @@ struct CVProfileSuggestions {
             "target role", "target countr", "work prefer", "professional summary", "المشاريع", "المشروعات",
             "الخبر", "التعليم", "الشهادات", "اللغات", "الدول المستهدفة", "الوظائف المستهدفة", "تفضيلات العمل"]
         if prefixes.contains(where: { title.hasPrefix($0) }) || title.hasSuffix(" projects")
-            || skillsHeadings.contains(title) { return true }
+            || skillsHeadings.contains(title) || professionalSectionHeadings.contains(title) { return true }
         return skills && (sectionHeadings.contains(title) || candidateContactSectionHeadings.contains(title)
             || title.hasSuffix(" experience") || title.hasSuffix(" history")
             || ["مستوى الخبرة", "نمط العمل"].contains(where: { title.hasPrefix($0) }))
@@ -808,6 +847,8 @@ struct CVProfileSuggestions {
             let inline = labeled([lines[index]], labels: Array(skillsHeadings))
             guard skillsHeadings.contains(title) || inline != nil else { continue }
             let tools = toolsHeadings.contains(title) || labeled([lines[index]], labels: Array(toolsHeadings)) != nil
+            let capabilities = capabilityHeadings.contains(title)
+                || labeled([lines[index]], labels: Array(capabilityHeadings)) != nil
             var body = inline.map { [$0] } ?? []
             if inline == nil {
                 for line in lines.dropFirst(index + 1).prefix(30) {
@@ -825,7 +866,8 @@ struct CVProfileSuggestions {
                 }
             }
             let items: [String]
-            if tools { items = namedTools(in: body) }
+            if capabilities { items = capabilityItems(in: body) }
+            else if tools { items = namedTools(in: body) }
             else if body.contains(where: { $0.contains("|") }) { items = pipeSkillItems(body) }
             else {
                 items = body.flatMap { raw in
@@ -863,6 +905,34 @@ struct CVProfileSuggestions {
         return joined.components(separatedBy: "|")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))) }
             .filter { !$0.isEmpty }
+    }
+
+    private static func capabilityItems(in lines: [String]) -> [String] {
+        let narrative = #"(?i)^(?:i|we|built|created|designed|managed|led|worked|delivered|developed|implemented|improved|maintained|supported|conducted|coordinated|shipped|architected|tested)\b"#
+        let plainList = lines.count > 1 && lines.allSatisfy { raw in
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = text.split(whereSeparator: { $0.isWhitespace })
+            return (1...4).contains(words.count) && text.count <= 50 && !text.hasSuffix(".")
+                && !text.contains(where: { ",،;؛|•·!?".contains($0) })
+                && text.first(where: { $0.isLetter })?.isUppercase == true
+                && text.range(of: narrative, options: .regularExpression) == nil
+        }
+        return lines.flatMap { raw -> [String] in
+            var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let bullet = ["•", "-", "–"].contains { text.hasPrefix($0) }
+            guard bullet || plainList || text.contains(where: { ",،;؛|•·".contains($0) }) else { return [] }
+            text = text.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
+            if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) <= 35 {
+                text = String(text[text.index(after: colon)...])
+            }
+            let items = listParts(text)
+            guard !items.isEmpty, items.allSatisfy({ item in
+                let words = item.split(whereSeparator: { $0.isWhitespace })
+                return (1...5).contains(words.count) && item.count <= 70
+                    && item.range(of: narrative, options: .regularExpression) == nil
+            }) else { return [] }
+            return items
+        }
     }
 
     private static func namedTools(in lines: [String]) -> [String] {
@@ -919,17 +989,23 @@ struct CVProfileSuggestions {
 
     private static func workModes(header: [String], lines: [String]) -> String? {
         let labeledModes = labeled(lines, labels: ["Work preference", "Work preferences", "Work modes", "Work arrangements", "نمط العمل", "أنماط العمل", "تفضيلات العمل"])
-        let openings = header.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "·•|")) }.compactMap { part -> String? in
+        let openings = header.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "·•|—")) }.compactMap { part -> String? in
             let text = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             for prefix in ["open to ", "available for "] where text.hasPrefix(prefix) { return String(text.dropFirst(prefix.count)) }
-            return nil
+            if text.range(of: #"^available (?:full|part)[- ]time\s*\("#, options: .regularExpression) != nil,
+               let start = text.firstIndex(of: "("), text.hasSuffix(")") {
+                return String(text[text.index(after: start)..<text.index(before: text.endIndex)])
+            }
+            // Standalone enumerations in the contact header can also express availability.
+            return [",", "،", " or ", " أو "].contains(where: { text.contains($0) }) ? text : nil
         }
         let definitions = [("on-site", ["on-site", "on site", "onsite", "حضوري", "حضورياً"]),
             ("hybrid", ["hybrid", "هجين"]), ("remote", ["remote", "عن بعد", "عن بُعد"])]
         var unique = Set<String>()
         for raw in labeledModes.map({ [$0] }) ?? openings {
             let text = raw.lowercased().replacingOccurrences(of: #"\s+(?:work|roles|positions|jobs)\.?$"#, with: "", options: .regularExpression)
-                .replacingOccurrences(of: " and ", with: ",").replacingOccurrences(of: " أو ", with: ",")
+                .replacingOccurrences(of: " and ", with: ",").replacingOccurrences(of: " or ", with: ",")
+                .replacingOccurrences(of: " أو ", with: ",")
                 .replacingOccurrences(of: " و", with: ",").replacingOccurrences(of: "/", with: ",")
             let items = listParts(text), modes = items.compactMap { item in definitions.first { $0.1.contains(item) }?.0 }
             if !items.isEmpty && items.count == modes.count {
@@ -962,15 +1038,21 @@ struct CVProfileSuggestions {
             "أبحث", "وظائف", "أفضل", "العمل", "في", "مستعد"]
         for original in lines.prefix(8) {
             let firstSegment = original.replacingOccurrences(of: "´•", with: "·")
-                .components(separatedBy: CharacterSet(charactersIn: "·•|")).first ?? ""
+                .components(separatedBy: CharacterSet(charactersIn: "·•|—")).first ?? ""
             guard !firstSegment.contains("@"), !firstSegment.contains("://") else { continue }
-            let line = firstSegment.replacingOccurrences(of: #"\s*\(UTC\s*[+-]\s*\d{1,2}(?::\d{2})?\)\s*$"#,
+            let line = firstSegment.replacingOccurrences(of: #"\s*\((?:UTC\s*[+-]\s*\d{1,2}(?::\d{2})?|[\p{L} -]{2,45} (?:national|citizen))\)\s*$"#,
                 with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
             for boundary in line.indices where line[boundary].isWhitespace || [",", "،", "-", "–"].contains(line[boundary]) {
                 let country = String(line[boundary...]).trimmingCharacters(in: separators)
                 guard let code = countryCodes[country.lowercased()], country.count > 2 || country == country.uppercased() else { continue }
                 let city = String(line[..<boundary]).trimmingCharacters(in: separators)
                 let words = city.split(whereSeparator: { $0.isWhitespace })
+                // QA and IT are both country codes and common job-title abbreviations.
+                if ["QA", "IT"].contains(country), ![",", "،", "-", "–"].contains(line[boundary]),
+                   ["software", "quality", "technical", "engineering", "engineer", "developer", "analyst",
+                    "senior", "junior", "automation", "support", "systems", "manager", "lead"].contains(where: { term in
+                       words.contains { $0.lowercased() == term }
+                   }) { continue }
                 guard (1...3).contains(words.count), (2...50).contains(city.count),
                       city.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters).union(.whitespaces).contains($0) }),
                       words.allSatisfy({ !forbidden.contains($0.lowercased()) }) else { continue }
