@@ -73,6 +73,7 @@ final class CareerFinderUITests: XCTestCase {
     /// A lazy list drops the top row after the test scrolls down through long
     /// employer rows. Swiping up looks further down. A short downward drag
     /// brings the top action back without dismissing the sheet.
+    @MainActor
     private func revealTowardTop(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4) {
         for attempt in 0...swipes {
             if element.exists {
