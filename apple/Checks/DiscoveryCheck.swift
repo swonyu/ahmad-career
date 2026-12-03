@@ -598,6 +598,31 @@ private final class DiscoverySuite {
             let unique = CurrentSearchApplicationPolicy.nextBatch([supported, duplicate, all[3]], excluding: [])
             try check(unique.map(\.id) == [supported.id, all[3].id],
                       "A duplicated canonical posting appears in only one review batch")
+            let direct = "https://jobs.example/nurse"
+            let savedOnly = "https://jobs.example/pharmacist?utm_source=search"
+            let savedIdentity = MobileApplicationPolicy.jobIdentity(savedOnly)
+            let batch: Set<String> = [direct, savedIdentity]
+            func savedURL(_ jobID: String) -> String? { jobID == "saved-pharmacist" ? savedOnly : nil }
+            let linked: [[String: ApplicationValue]] = [
+                ["jobId": .string("direct-nurse"), "job": .object(["url": .string(direct)])],
+                ["jobId": .string("saved-pharmacist"), "job": .object(["url": .string(savedOnly)])]
+            ]
+            let omitted: [[String: ApplicationValue]] = [
+                ["jobId": .string("direct-nurse"), "job": .object(["url": .string(direct)])],
+                ["jobId": .string("saved-pharmacist"), "job": .object(["url": .string("")])]
+            ]
+            let swapped: [[String: ApplicationValue]] = [
+                ["jobId": .string("saved-pharmacist"), "job": .object(["url": .string("https://jobs.example/other")])],
+                ["jobId": .string("saved-pharmacist")]
+            ]
+            try check(CurrentSearchApplicationPolicy.matchesPreparedBatch(linked, batchIdentities: batch, savedJobURL: savedURL),
+                      "A prepared review whose own links are the batch may open")
+            try check(CurrentSearchApplicationPolicy.matchesPreparedBatch(omitted, batchIdentities: batch, savedJobURL: savedURL),
+                      "A prepared item with no link can use the saved job in this batch")
+            try check(!CurrentSearchApplicationPolicy.matchesPreparedBatch(swapped, batchIdentities: batch, savedJobURL: savedURL),
+                      "A prepared item link that is not in this batch is not replaced by the saved job")
+            try check(!CurrentSearchApplicationPolicy.matchesPreparedBatch([["jobId": .string("missing")]], batchIdentities: [direct], savedJobURL: savedURL),
+                      "A prepared item with no link and no saved job does not open")
             scenarios += 1
         }
     }

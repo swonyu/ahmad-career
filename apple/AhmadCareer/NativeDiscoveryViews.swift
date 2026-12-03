@@ -729,6 +729,9 @@ private struct NativeCurrentSearchApply: View {
     }
 
     private func identity(_ job: DiscoveryJob) -> String { MobileApplicationPolicy.jobIdentity(job.url) }
+    private func savedJobURL(jobID: String) -> String? {
+        applications.jobs.first { $0["id"]?.string == jobID }?["url"]?.string
+    }
     private func unique(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
         var seen = Set<String>()
         return jobs.filter { seen.insert(identity($0)).inserted }
@@ -1162,8 +1165,8 @@ private struct NativeCurrentSearchApply: View {
         }
         await applications.prepare(searchStillCurrent: currentSearch)
         guard stillOwned(), frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
-              let items = plan["items"]?.array.map(\.object), items.count == batch.count,
-              Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
+              let items = plan["items"]?.array.map(\.object),
+              CurrentSearchApplicationPolicy.matchesPreparedBatch(items, batchIdentities: Set(batch.map(identity)), savedJobURL: { self.savedJobURL(jobID: $0) }) else {
             await applications.retireLostSearchReview()
             if applications.plan == nil {
                 applications.clearCurrentSearchSelection(Set(ids), revision: selectionRevision)
@@ -1175,9 +1178,9 @@ private struct NativeCurrentSearchApply: View {
         readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
         if readyInBatch == 0 {
             for item in items {
-                if let url = item["job"]?.object["url"]?.string {
-                    blockedReasons[MobileApplicationPolicy.jobIdentity(url)] =
-                        item["reason"]?.string ?? "Complete this application on the employer's website."
+                let saved = item["jobId"]?.string.flatMap(savedJobURL)
+                if let key = CurrentSearchApplicationPolicy.postingLink(itemURL: item["job"]?.object["url"]?.string, savedJobURL: saved) {
+                    blockedReasons[key] = item["reason"]?.string ?? "Complete this application on the employer's website."
                 }
             }
             await applications.stopReview(planID)

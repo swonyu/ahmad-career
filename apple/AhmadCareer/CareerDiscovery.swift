@@ -129,6 +129,26 @@ enum CurrentSearchApplicationPolicy {
             canPrepare(job) && seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted
         }.prefix(20).map { $0 }
     }
+    /// The posting on the prepared item wins. A missing link can use the saved job named by `jobId`.
+    static func postingLink(itemURL: String?, savedJobURL: String?) -> String? {
+        let raw: String
+        if let itemURL, !itemURL.isEmpty { raw = itemURL }
+        else if let savedJobURL, !savedJobURL.isEmpty { raw = savedJobURL }
+        else { return nil }
+        let identity = MobileApplicationPolicy.jobIdentity(raw)
+        return identity.isEmpty ? nil : identity
+    }
+    /// An unapproved review may open only when every item is a distinct posting in this batch.
+    static func matchesPreparedBatch(_ items: [[String: ApplicationValue]], batchIdentities: Set<String>, savedJobURL: (String) -> String?) -> Bool {
+        guard items.count == batchIdentities.count, !batchIdentities.isEmpty else { return false }
+        var matched = Set<String>()
+        for item in items {
+            let saved = item["jobId"]?.string.flatMap(savedJobURL)
+            guard let identity = postingLink(itemURL: item["job"]?.object["url"]?.string, savedJobURL: saved),
+                  matched.insert(identity).inserted else { return false }
+        }
+        return matched == batchIdentities
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {
