@@ -1368,7 +1368,7 @@ struct NativeApplicationConnection: View {
                             }
                         } label: {
                             HStack { if model.busy { ProgressView() }; Text(l10n("Connect this phone")) }
-                        }.disabled(model.busy || address.isEmpty || code.isEmpty)
+                        }.disabled(model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil)
                             .accessibilityIdentifier("connection.connect")
                     } header: { Text(l10n("2. Paste your code")) } footer: {
                         Text(l10n("Enter the code you just created. Connecting alone does not upload your profile or apply for a job."))
