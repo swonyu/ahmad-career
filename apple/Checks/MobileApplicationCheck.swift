@@ -215,6 +215,23 @@ struct MobileApplicationCheck {
               && relaunched.activeFollowUp == "2026-12-20" && relaunched.identity == MobileApplicationPolicy.jobIdentity(forward),
               "Relaunch keeps the note, stage and reminder on the linked identity")
         check(PhoneRecordJob(other).identity != relaunched.identity, "The other same-title role does not receive this reminder")
+        var unfinished = PhoneRecordDraft()
+        unfinished.note = "ملاحظة غير محفوظة"; unfinished.stage = .interview; unfinished.followUpOn = "2026-12-20"
+        let staleIdentity = posting + "?b=2&a=1"
+        let staleJob = PhoneRecordJob(["url": .string(staleIdentity), "title": .string("Designer"), "company": .string("Synthetic employer")])
+        let stale = PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: staleIdentity, job: staleJob, recordID: nil, revision: nil, draft: unfinished)
+        check(!stale.valid, "An older query order is not a current checkpoint until the saved file is read")
+        var saved = PhoneApplicationState(); saved.recordDrafts = [stale]
+        let opened = try JSONDecoder().decode(PhoneApplicationState.self, from: JSONEncoder().encode(saved))
+        let recovered = opened.recordDrafts[0]
+        check(recovered.valid && recovered.identity == staleJob.identity && recovered.draft.note == unfinished.note
+              && recovered.draft.stage == .interview && recovered.draft.followUpOn == "2026-12-20",
+              "Reading the phone draft keeps the unfinished Arabic note, stage and reminder on the current identity")
+        let wrong = PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: "https://jobs.example.com/roles/researcher",
+                                                job: staleJob, recordID: nil, revision: nil, draft: unfinished)
+        var blocked = PhoneApplicationState(); blocked.recordDrafts = [wrong]
+        check((try? JSONDecoder().decode(PhoneApplicationState.self, from: JSONEncoder().encode(blocked))) == nil,
+              "A checkpoint for a different posting still blocks replacement of the saved draft")
         var profile = PhoneApplicationProfile()
         check([profile.firstName, profile.lastName, profile.email, profile.phone, profile.city, profile.country,
                profile.headline, profile.skills, profile.targetRoles, profile.targetCountries, profile.website, profile.linkedin, profile.resumeName].allSatisfy(\.isEmpty)
