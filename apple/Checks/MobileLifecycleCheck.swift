@@ -733,6 +733,37 @@ private final class LifecycleSuite {
                       "A removed saved link checkpoints the open private note and does not upload it")
             scenarios += 1
         }
+        // A second tap while pairing is in flight must not replace the reconnect notice or send another code.
+        do {
+            let service = TestService()
+            let gate = DelayedResponse()
+            var phase = "expire"
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" { return try await gate.wait() }
+                if phase == "expire" { throw MobileApplicationError(message: expiry, statusCode: 401) }
+                return self.workspace(3)
+            }
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing second-pairing context") }
+            var note = PhoneRecordDraft(); note.note = "Note kept when pairing is already running"
+            try check(store.keepRecordDraft(note, context: context), "The private note is stored before the second pairing attempt")
+            await store.refresh()
+            phase = "pair"
+            let connecting = Task { _ = await store.connect(address: "https://first.example", code: "FIRST") }
+            try await waitUntil { gate.started && store.busy }
+            let second = await store.connect(address: "https://first.example", code: "SECOND")
+            let sessionPosts = service.calls.filter { $0.route == "session" && $0.method == "POST" }
+            try check(!second && store.busy && store.message == expiry
+                      && sessionPosts.count == 1 && sessionPosts.first?.body?["pairingCode"] == .string("FIRST")
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A second pairing attempt keeps the expiry notice, the private note, and sends no other code")
+            gate.fail(CancellationError())
+            _ = await connecting.value
+            try check(!store.connected && store.message == expiry && store.restoredRecordDraft(for: context)?.note == note.note,
+                      "Cancelling the in-flight pairing leaves the expiry notice and the private note")
+            scenarios += 1
+        }
     }
 
     func run() async throws {

@@ -883,7 +883,9 @@ final class NativeApplicationsStore: ObservableObject {
             message = "Enter the one-time pairing code from your service."; return false
         }
         guard let operation = beginOperation() else {
-            message = "Enter the HTTPS address from your application-service invitation."; return false
+            // A pairing request is already in flight. Leave the expiry or draft notice in place.
+            if message == nil { message = "Please wait before trying this action again." }
+            return false
         }
         defer { finishOperation(operation) }
         let generation = sessionGeneration
