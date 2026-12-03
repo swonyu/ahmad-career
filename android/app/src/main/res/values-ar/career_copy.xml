@@ -1433,6 +1433,7 @@
     <string name="c_84d32dbb8997" formatted="false">"عرض {0} من {1} سجل"</string>
     <string name="c_837d4890ab42" formatted="false">"سجّل الدخول واحصل على رمز"</string>
     <string name="c_5a76cb5951ad" formatted="false">"سجّل الدخول عبر المتصفح، ثم أدخل رمز ربط الهاتف هنا."</string>
+    <string name="c_1dbcee682443" formatted="false">"تسجيل الدخول باستخدام Google"</string>
     <string name="c_997fca9ed423" formatted="false">"تسجيل الدخول باستخدام لينكدإن"</string>
     <string name="c_cf8e02398081" formatted="false">"تسجيل الدخول أو ربط هذا الهاتف لا ينسخ بيانات ملفك الشخصي ولا يرفع سيرتك الذاتية ولا يرسل طلب توظيف."</string>
     <string name="c_66d0f523a379" formatted="false">"المهارات"</string>

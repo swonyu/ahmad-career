@@ -1847,16 +1847,36 @@ struct NativeStartLogin: View {
         Section {
             ForEach(PhoneLoginProvider.allCases, id: \.self) { provider in
                 let available = provider.isAvailable(in: status)
+                let google = provider == .google
                 NativeHostedServiceLink(url: provider.loginURL) {
-                    HStack {
-                        Text(l10n(provider.title)).font(.headline)
+                    HStack(spacing: 12) {
+                        Image(google ? "GoogleSignInMark" : "LinkedInSignInMark")
+                            .resizable().scaledToFit()
+                            .frame(width: google ? 20 : 24, height: 24)
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+                        Text(l10n(provider.title))
+                            .font(.body.weight(.medium))
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .foregroundStyle(google ? Color(white: 0.12) : .white)
+                    .background(google ? Color.white : Color(red: 10/255, green: 102/255, blue: 194/255),
+                                in: RoundedRectangle(cornerRadius: 12))
+                    .overlay {
+                        if google {
+                            RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.46), lineWidth: 1)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
                 .disabled(available == false)
                 .accessibilityHint(available == false ? l10n("This sign-in method is currently unavailable.") : "")
                 .accessibilityIdentifier("home.login." + provider.rawValue)
