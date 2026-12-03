@@ -767,7 +767,13 @@ private struct NativeDiscoveryJobDetail: View {
     /// stay unmarked unless their own board was weakened.
     let restored: Bool
     @State private var saveMessage: String?
+    @State private var saveFailed = false
+    @State private var saveFocusRequest = 0
+    @AccessibilityFocusState private var saveFocused: Bool
     private var saved: Bool { applications.containsOpportunity(url: job.url) }
+    private var savedStatus: String {
+        saveMessage.map { l10n.message($0) } ?? l10n("Saved for application review")
+    }
     var body: some View {
         NativeList {
             Section {
@@ -784,7 +790,9 @@ private struct NativeDiscoveryJobDetail: View {
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             Section {
                 if saved {
-                    Label(l10n("Saved for application review"), systemImage: "checkmark.circle").accessibilityIdentifier("discovery.saved")
+                    Label(savedStatus, systemImage: "checkmark.circle")
+                        .accessibilityIdentifier("discovery.saved")
+                        .accessibilityFocused($saveFocused)
                     if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
                        let id = saved["id"]?.string {
                         NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
@@ -792,12 +800,7 @@ private struct NativeDiscoveryJobDetail: View {
                     }
                 } else {
                     Button {
-                        Task {
-                            _ = await applications.addJob(url: job.url, title: job.title, company: job.company,
-                                                         location: job.location, country: job.country ?? "",
-                                                         sourceName: job.sourceName, checkedAt: job.checkedAt)
-                            saveMessage = applications.message
-                        }
+                        Task { await saveCurrentJob() }
                     } label: {
                         Label(l10n("Save opportunity"), systemImage: "bookmark")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -806,7 +809,13 @@ private struct NativeDiscoveryJobDetail: View {
                         .buttonStyle(.plain).foregroundStyle(NativeDesign.accent)
                         .disabled(applications.busy).accessibilityIdentifier("discovery.saveOpportunity")
                 }
-                if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
+                if saveFailed, let saveMessage {
+                    Text(l10n.message(saveMessage))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.saveFeedback")
+                }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
                     Link(destination: url) {
                         Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
@@ -832,6 +841,28 @@ private struct NativeDiscoveryJobDetail: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }.listStyle(.insetGrouped).navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
+            .onChange(of: saveFocusRequest) { request in
+                guard request > 0 else { return }
+                Task { @MainActor in
+                    guard request == saveFocusRequest else { return }
+                    saveFocused = true
+                }
+            }
+    }
+
+    private func saveCurrentJob() async {
+        let succeeded = await applications.addJob(url: job.url, title: job.title, company: job.company,
+                                                   location: job.location, country: job.country ?? "",
+                                                   sourceName: job.sourceName, checkedAt: job.checkedAt)
+        let feedback = applications.message
+        guard succeeded || feedback != nil else { return }
+        saveFailed = !succeeded
+        saveMessage = feedback
+        if succeeded {
+            saveFocusRequest += 1
+        } else if let feedback {
+            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
+        }
     }
 }
 
