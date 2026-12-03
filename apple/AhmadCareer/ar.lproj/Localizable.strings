@@ -649,7 +649,6 @@
 "Future opportunities: {0}" = "الفرص المستقبلية: {0}";
 "Get application-service support" = "الحصول على دعم خدمة التقديم";
 "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." = "احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً.";
-"Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates." = "يصلك تذكير واحد الساعة ٩ صباحًا بالتوقيت المحلي في كل يوم لديك فيه متابعة. عند فتح التطبيق، تُجدول التذكيرات لما يصل إلى ٥٠ موعدًا قادمًا.";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "صفحة وظائف Greenhouse";
 "HTTPS service address" = "عنوان الخدمة ببروتوكول HTTPS";
@@ -978,9 +977,12 @@
 "Outcome uncertain" = "النتيجة غير مؤكدة";
 "Outside current city criteria" = "لا تطابق معايير المدينة الحالية";
 "Outside current country coverage" = "خارج نطاق البلدان الحالي";
+"Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts." = "المتابعات المتأخرة أولًا. اسمح بالإشعارات من إعدادات الآيفون لتصلك التنبيهات القادمة الساعة ٩ صباحًا.";
+"Overdue first. Some reminders could not be scheduled. Reopen the app to retry." = "المتابعات المتأخرة أولًا. تعذّرت جدولة بعض التذكيرات. افتح التطبيق مجددًا لإعادة المحاولة.";
+"Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts." = "المتابعات المتأخرة أولًا. فعّل التذكيرات من الإعدادات لتصلك التنبيهات القادمة الساعة ٩ صباحًا.";
+"Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped." = "المتابعات المتأخرة أولًا. عند تفعيل الإشعارات، يصلك التذكير الساعة ٩ صباحًا بالتوقيت المحلي. إذا فات موعده، فلن يُرسل.";
 "Overdue follow-up · " = "متابعة متأخرة · ";
 "Overdue follow-up · {0}" = "متابعة متأخرة · {0}";
-"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date." = "تظهر المتابعات المتأخرة أولًا. فعّل تذكيرات المتابعة في الإعدادات ليصلك إشعار في الموعد المحدد.";
 "PDF CV added" = "أُضيفت السيرة الذاتية بصيغة PDF";
 "PDF CV needed" = "السيرة الذاتية بصيغة PDF مطلوبة";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "تم الاحتفاظ بملف PDF في مسودتك الخاصة. احفظ الملف الشخصي المتصل عندما تكون مستعدًا لمشاركته.";
@@ -1985,6 +1987,7 @@
 "Website or portfolio (optional)" = "الموقع الإلكتروني أو ملف الأعمال (اختياري)";
 "Weekly" = "أسبوعي";
 "What comes next" = "الخطوة التالية";
+"With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped." = "عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل.";
 "Work arrangement" = "نظام العمل";
 "Work preferences" = "تفضيلات العمل";
 "Workspace" = "مساحة العمل";

@@ -2655,6 +2655,12 @@ private final class LifecycleSuite {
                 && time?.hour == 9 && time?.minute == 0 && time?.timeZone == nil
                 && time?.calendar?.timeZone.identifier == TimeZone.autoupdatingCurrent.identifier,
                 "The stored Saudi follow-up remains a Gregorian civil day at 9 AM in the current time zone")
+            let cutoff = ISO8601DateFormatter().date(from: "2026-06-15T06:00:00Z")! // 9 AM in Riyadh
+            let dueDate = ["2026-06-15"]
+            try check(FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(-1), zone: riyadh, limit: 50).count == 1
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff, zone: riyadh, limit: 50).isEmpty
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(1), zone: riyadh, limit: 50).isEmpty,
+                "A Saudi follow-up is schedulable until its local 9 AM deadline")
             let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,

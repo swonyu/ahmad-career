@@ -3122,6 +3122,110 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func selectFollowUpDay(_ target: Date, from displayed: Date, arabic: Bool, in app: XCUIApplication) {
+        let picker = element("record.followUpDate", app: app)
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let calendar = Calendar(identifier: .gregorian)
+        let selected = calendar.dateComponents([.year, .month], from: displayed)
+        let wanted = calendar.dateComponents([.year, .month], from: target)
+        let difference = ((wanted.year ?? 0) - (selected.year ?? 0)) * 12 + (wanted.month ?? 0) - (selected.month ?? 0)
+        XCTAssertLessThanOrEqual(abs(difference), 1, "This journey moves only between adjacent months")
+        if difference < 0 { app.buttons["DatePicker.PreviousMonth"].tap() }
+        if difference > 0 { app.buttons["DatePicker.NextMonth"].tap() }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier: arabic ? "ar" : "en_US")
+        formatter.dateFormat = arabic ? "EEEE، d MMMM" : "EEEE, MMMM d"
+        let day = app.buttons[formatter.string(from: target)]
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "The requested Gregorian day must be in the calendar")
+        day.tap()
+        let dismiss = app.buttons["PopoverDismissRegion"]
+        if dismiss.exists { dismiss.tap() }
+    }
+
+    @MainActor
+    private func verifyFollowUpReminderTiming(arabic: Bool) {
+        let id = UUID().uuidString
+        let title = "Synthetic reminder timing role"
+        let note = "Private synthetic follow-up note"
+        let saved = arabic ? "المحفوظات" : "Saved"
+        let followUps = arabic ? "المتابعات" : "Follow-ups"
+        let settings = arabic ? "الإعدادات" : "Settings"
+        let done = arabic ? "انتهيت من الكتابة" : "Done typing"
+        let noteCopy = arabic
+            ? "المتابعات المتأخرة أولًا. فعّل التذكيرات من الإعدادات لتصلك التنبيهات القادمة الساعة ٩ صباحًا."
+            : "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
+        let settingsCopy = arabic
+            ? "عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل."
+            : "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        let dateFormatter = DateFormatter()
+        dateFormatter.calendar = calendar
+        dateFormatter.locale = Locale(identifier: arabic ? "ar" : "en")
+        dateFormatter.dateStyle = .medium
+
+        func verifySavedDate(_ expected: Date, in app: XCUIApplication) {
+            let prefix = arabic ? "تاريخ المتابعة" : "Follow-up date"
+            let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+            XCTAssertTrue(summary.label.contains(dateFormatter.string(from: expected)), "The chosen civil day must survive save and relaunch")
+            XCTAssertTrue(app.staticTexts[note].exists, "The private note must survive a reminder-date edit")
+            XCTAssertTrue(element("record.stageSummary", app: app).exists, "The stage must survive a reminder-date edit")
+        }
+
+        var app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        addLocalOpportunity(in: app, title: title)
+        tab(saved, in: app)
+        var row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        var edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        let followUp = app.switches["record.hasFollowUp"]
+        reveal(followUp, in: app); followUp.switches.firstMatch.tap()
+        selectFollowUpDay(yesterday, from: today, arabic: arabic, in: app)
+        let field = app.textViews["record.note"]; reveal(field, in: app); replace(field, with: note, in: app)
+        app.buttons[done].tap(); app.buttons["record.save"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        app.terminate(); app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        tab(saved, in: app)
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        verifySavedDate(yesterday, in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        top(app)
+        element("saved.filter", app: app).tap(); chooseMenu(followUps, in: app)
+        let footnote = element("saved.followUpReminderNote", app: app)
+        reveal(footnote, in: app)
+        XCTAssertEqual(footnote.label, noteCopy, "Saved must not promise a notification for a passed 9 AM")
+        capture(arabic ? "followup-past-ar" : "followup-past-en", app: app)
+
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        selectFollowUpDay(tomorrow, from: yesterday, arabic: arabic, in: app)
+        app.buttons["record.save"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        app.terminate(); app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        tab(saved, in: app)
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        verifySavedDate(tomorrow, in: app)
+        capture(arabic ? "followup-future-ar" : "followup-future-en", app: app)
+        tab(settings, in: app)
+        let explanation = element("settings.followUpScheduleNote", app: app)
+        reveal(explanation, in: app)
+        XCTAssertEqual(explanation.label, settingsCopy)
+        capture(arabic ? "followup-settings-ar" : "followup-settings-en", app: app)
+        app.terminate()
+    }
+
+    @MainActor
+    func testFollowUpPassedAndFutureReminderEnglish() { verifyFollowUpReminderTiming(arabic: false) }
+
+    @MainActor
+    func testFollowUpPassedAndFutureReminderArabic() { verifyFollowUpReminderTiming(arabic: true) }
+
+    @MainActor
     func testRetainedRecordAssociationNeedsConfirmationWithoutRestoringBookmark() {
         let app = launch(availability: "disabled", orphanRecord: true)
         tab("Saved", in: app)
