@@ -213,7 +213,8 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.page == nil {
                         ForEach(discovery.recoveryBoardFallbacks) { identity in
-                            boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: nil, identity: identity) { l10n.format($0, $1) })
+                            boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(
+                                employer: discovery.recoveryBoardEmployerName(identity), identity: identity) { l10n.format($0, $1) })
                         }
                     }
                 }
@@ -626,6 +627,7 @@ struct NativeDiscoveryScreen: View {
         if let url = URL(string: identity.boardUrl) {
             Link(destination: url) { Label(label, systemImage: "arrow.up.right.square") }
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(label)
                 .accessibilityIdentifier("discovery.board.\(identity.id)")
             Text(identity.boardUrl).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Text(l10n("Opening this public board in your browser does not submit an application or confirm the listings are still open."))
@@ -818,6 +820,7 @@ private struct NativeDiscoveryJobDetail: View {
                     Link(destination: url) {
                         Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
                               systemImage: "arrow.up.right.square")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.accessibilityIdentifier("discovery.externalPosting")
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
@@ -872,18 +875,36 @@ struct NativeJobShare: View {
 
     var body: some View {
         if let text = MobileApplicationPolicy.jobShareText(title: title, company: company, sourceName: sourceName, link: link) {
-            DisclosureGroup(l10n("Share job with a friend")) {
-                Text(text)
-                    .font(.subheadline).textSelection(.enabled)
-                    .accessibilityIdentifier("jobShare.preview")
-                ShareLink(item: text) { Label(l10n("Share job link"), systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("jobShare.send")
+            DisclosureGroup {
+                sharePreview(text)
+                ShareLink(item: text) {
+                    Label(l10n("Share job link"), systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.accessibilityIdentifier("jobShare.send")
+            } label: {
+                Text(l10n("Share job with a friend")).accessibilityIdentifier("jobShare.disclosure")
             }
-            .accessibilityIdentifier("jobShare.disclosure")
         } else {
             Text(l10n("Sharing is disabled for this link. Use a public job posting link without private access details."))
                 .font(.footnote).foregroundStyle(.secondary)
         }
+    }
+
+    private func sharePreview(_ text: String) -> some View {
+        // The last line is the canonical URL. Keep the share sheet payload untouched.
+        let lines = text.components(separatedBy: "\n")
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                let isURL = index == lines.count - 1
+                Text(verbatim: line)
+                    .font(.subheadline).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.layoutDirection,
+                                 !isURL && MobileApplicationPolicy.startsRightToLeft(line) ? .rightToLeft : .leftToRight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier(isURL ? "jobShare.url" : "jobShare.line.\(index)")
+            }
+        }.accessibilityElement(children: .contain)
     }
 }
 

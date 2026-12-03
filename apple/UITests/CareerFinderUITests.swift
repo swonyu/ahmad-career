@@ -62,11 +62,12 @@ final class CareerFinderUITests: XCTestCase {
             if exists && frame.midY.isFinite && frame.height > 0 {
                 XCTAssertGreaterThan(viewport.height, 120, "A control needs a usable content viewport")
                 let downward = frame.midY < viewport.midY
-                let distance = min(180, viewport.height * 0.36)
+                let distance = min(180, viewport.height * 0.36, max(44, abs(frame.midY - viewport.midY)))
                 let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
                 let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
                 let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
-                from.press(forDuration: 0.05, thenDragTo: to)
+                // Stop the scroll on release so long text can settle between the two bars.
+                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
             } else { app.swipeUp() }
         }
         capture("control-not-fully-reachable", app: app)
@@ -2278,6 +2279,48 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoverySharePreviewKeepsThePublicPostingOnly() {
+        let summary = "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying."
+        let address = "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111"
+        let lines = ["Interface designer", "Synthetic employer", "Synthetic employer"]
+        for (language, largeText) in [("en", false), ("ar", false), ("en", true), ("ar", true)] {
+            let arabic = language == "ar"
+            let app = launch(largeText: largeText, languages: arabic ? "(ar)" : "(en)")
+            tab(arabic ? "البحث" : "Search", in: app)
+            app.buttons["discovery.search"].tap()
+            let role = element("discovery.job.fixture-design", app: app)
+            if largeText { tapVisibleText(role, in: app) } else { reveal(role, in: app); role.tap() }
+            let detail = arabic ? "فرصة" : "Opportunity"
+            XCTAssertTrue(app.navigationBars[detail].waitForExistence(timeout: 5), "Discovery detail opens the synthetic posting")
+            let postingSummary = app.staticTexts[summary]
+            for _ in 0..<10 where !postingSummary.exists { app.swipeUp() }
+            XCTAssertEqual(postingSummary.label, summary, "The posting summary stays on the detail")
+            let link = element("discovery.externalPosting", app: app)
+            reveal(link, in: app)
+            XCTAssertTrue(link.exists && link.isHittable && link.frame.height >= 44, "The employer posting is a link at least 44 points high")
+            let share = app.buttons[arabic ? "مشاركة الوظيفة مع صديق" : "Share job with a friend"]
+            reveal(share, in: app)
+            share.tap()
+            for (index, line) in lines.enumerated() {
+                let text = app.staticTexts["jobShare.line.\(index)"]
+                reveal(text, in: app)
+                XCTAssertEqual(text.label, line)
+                XCTAssertFalse(text.label.contains(summary), "The public line does not include the posting summary")
+            }
+            let url = app.staticTexts["jobShare.url"]
+            reveal(url, in: app)
+            XCTAssertEqual(url.label, address)
+            XCTAssertFalse(url.label.contains(summary), "The public URL does not include the posting summary")
+            XCTAssertLessThanOrEqual(url.frame.width, app.frame.width, "The public URL stays inside the screen")
+            XCTAssertTrue(app.buttons["jobShare.send"].exists)
+            XCTAssertEqual(app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count, 0,
+                           "Share stays a button and is not a second destination")
+            XCTAssertEqual(app.state, .runningForeground, "The employer link and Share are not activated")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSparseSearchAdPlacementAndDailyLimitOffline() {
         let id = UUID().uuidString
         let app = launch(id: id, currentSearchApply: "full", syntheticSearchAd: true)
@@ -2310,15 +2353,32 @@ final class CareerFinderUITests: XCTestCase {
         revealTowardTop(app.buttons["discovery.search"], in: app)
         app.buttons["discovery.search"].tap()
         reveal(element("discovery.job.fixture-bulk-7", app: app), in: app)
-        XCTAssertFalse(ad.exists, "A new Search cannot create a second ad inside 24 hours")
+        reveal(ad, in: app)
+        XCTAssertTrue(ad.exists, "A second deliberate Search can use another daily impression")
         app.terminate()
 
         let relaunched = launch(id: id, currentSearchApply: "full", syntheticSearchAd: true)
         tab("Search", in: relaunched)
         relaunched.buttons["discovery.search"].tap()
         reveal(element("discovery.job.fixture-bulk-7", app: relaunched), in: relaunched)
-        XCTAssertFalse(element("discovery.ad.inline", app: relaunched).exists,
-                       "The device-local cap must survive relaunch")
+        let thirdAd = element("discovery.ad.inline", app: relaunched)
+        reveal(thirdAd, in: relaunched)
+        XCTAssertTrue(thirdAd.exists, "A fresh Search after relaunch can use a third impression")
+        for impression in 4...6 {
+            top(relaunched)
+            let search = relaunched.buttons["discovery.search"]
+            revealTowardTop(search, in: relaunched)
+            search.tap()
+            let seventhJob = element("discovery.job.fixture-bulk-7", app: relaunched)
+            reveal(seventhJob, in: relaunched)
+            XCTAssertTrue(seventhJob.exists)
+            if impression <= 5 {
+                reveal(thirdAd, in: relaunched)
+                XCTAssertTrue(thirdAd.exists, "Search \(impression) can show a banner")
+            } else {
+                XCTAssertFalse(thirdAd.exists, "A sixth Search still shows jobs and the five-ad cap hides the banner")
+            }
+        }
         relaunched.terminate()
 
         let empty = launch(currentSearchApply: "full")
@@ -2516,7 +2576,7 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false) -> XCUIApplication {
+    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false, expectedCount: Int = 25) -> XCUIApplication {
         let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: mode)
         tab(arabic ? "البحث" : "Search", in: app)
         let search = app.buttons["discovery.search"]
@@ -2529,8 +2589,9 @@ final class CareerFinderUITests: XCTestCase {
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
         let results = app.staticTexts["discovery.currentSearchApply.results"]
-        XCTAssertTrue(results.exists && results.label.contains(arabic ? "٢٥" : "25"),
-                      "The frozen search must include all 25 postings, not just the first 20")
+        let expected = expectedCount.formatted(.number.locale(Locale(identifier: arabic ? "ar@numbers=arab" : "en")))
+        XCTAssertTrue(results.exists && results.label.contains(expected),
+                      "The frozen search must include the expected synthetic postings")
         return app
     }
 
@@ -2567,6 +2628,107 @@ final class CareerFinderUITests: XCTestCase {
                                                                "application.review.consentStore.", jobContext)).firstMatch
             reveal(consentField, in: app)
             XCTAssertTrue(consentField.isHittable, "The expanded consent control must belong to the advertised job")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testReviewRequiresNewConsentWhenAnotherJobBecomesEligible() {
+        let app = openSyntheticCurrentSearchApply("cooldown-review", expectedCount: 2)
+        enableSyntheticApproval(app.switches["discovery.currentSearchApply.consent"], in: app)
+        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        reveal(prepare, in: app)
+        prepare.tap()
+        XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 15))
+        let approve = app.switches["application.review.approval"]
+        let submit = app.buttons["application.review.submit"]
+        reveal(approve, in: app, swipes: 25)
+        enableSyntheticApproval(approve, in: app)
+        reveal(submit, in: app)
+        XCTAssertTrue(submit.isEnabled && submit.label.contains("1"), "The visible approval covers the first job")
+        XCTAssertEqual(waitForObservation(timeout: 90) {
+            submit.exists && submit.label.contains("2") && !submit.isEnabled
+        }, .completed, "The same open review updates at the retry deadline and requires fresh consent")
+        XCTAssertNotEqual(approve.value as? String, "1")
+        enableSyntheticApproval(approve, in: app)
+        XCTAssertTrue(submit.isEnabled)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testPrefilledChoiceEditorMatchesShownReviewInEnglishAndArabic() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "prefilled-review")
+            tab(arabic ? "التقديم" : "Apply", in: app)
+            let continueReview = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
+            reveal(continueReview, in: app)
+            XCTAssertTrue(continueReview.isEnabled, "The isolated review must be available without Search consent")
+            continueReview.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
+            XCTAssertTrue(shown.waitForExistence(timeout: 5), "The synthetic review shows the server's message")
+            let permission = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "إذن استخدام بيانات التقديم" : "Application data permission", arabic ? "نعم" : "Yes")).firstMatch
+            XCTAssertTrue(permission.exists, "The review displays the prefilled data permission")
+            let contactChoice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
+            XCTAssertTrue(contactChoice.exists, "The review displays the prefilled future-contact choice")
+            let choices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
+                arabic ? "خيارات التقديم" : "Application choices")).firstMatch
+            reveal(choices, in: app); choices.tap()
+            let message = app.descendants(matching: .any)["application.review.message.synthetic-job-1"]
+            reveal(message, in: app)
+            XCTAssertEqual(message.value as? String, "Shown message")
+            let storePermission = app.buttons["application.review.consentStore.synthetic-job-1"]
+            reveal(storePermission, in: app)
+            XCTAssertTrue(storePermission.staticTexts[arabic ? "أوافق" : "I agree"].exists,
+                          "The editor must start with the displayed data permission")
+            let futureContact = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+            reveal(futureContact, in: app)
+            XCTAssertTrue(futureContact.staticTexts[arabic ? "لا" : "No"].exists,
+                          "The editor must start with the displayed future-contact choice")
+            replace(message, with: "Updated message", in: app)
+            finishTyping(in: app)
+            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
+            reveal(update, in: app); update.tap()
+            let updated = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Updated message")).firstMatch
+            XCTAssertTrue(updated.waitForExistence(timeout: 20), "Updating a synthetic review shows the edited message")
+            reveal(choices, in: app)
+            if !message.exists { choices.tap() }
+            XCTAssertEqual(message.value as? String, "Updated message")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testCurrentSearchConsentVisualSwitchEnablesPrepare() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(consent, in: app)
+            XCTAssertTrue(consent.isEnabled && consent.isHittable, "The Search consent switch must accept a tap")
+            XCTAssertFalse(prepare.isEnabled)
+            let beforeFrame = consent.frame
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let visualOn = waitForObservation(timeout: 2) { (consent.value as? String) == "1" } == .completed
+            let prepareAfterVisual = waitForObservation(timeout: 2) { prepare.isEnabled } == .completed
+            if !visualOn || !prepareAfterVisual {
+                captureObservation("search-consent-after-visual-tap", app: app,
+                    details: "arabic=\(arabic); initialFrame=\(beforeFrame); currentFrame=\(consent.frame); switchEnabled=\(consent.isEnabled); switchValue=\(String(describing: consent.value)); prepareEnabled=\(prepareAfterVisual)")
+            }
+            var directOn = visualOn
+            var prepareAfterDirect = prepareAfterVisual
+            if !visualOn {
+                consent.tap()
+                directOn = waitForObservation(timeout: 2) { (consent.value as? String) == "1" } == .completed
+                prepareAfterDirect = waitForObservation(timeout: 2) { prepare.isEnabled } == .completed
+                captureObservation("search-consent-after-accessibility-tap", app: app,
+                    details: "arabic=\(arabic); switchEnabled=\(consent.isEnabled); switchValue=\(String(describing: consent.value)); prepareEnabled=\(prepareAfterDirect)")
+            }
+            XCTAssertTrue(visualOn && prepareAfterVisual,
+                "The visual switch tap must enable Prepare; accessibilityTapOn=\(directOn), accessibilityTapPrepare=\(prepareAfterDirect)")
             app.terminate()
         }
     }

@@ -24,17 +24,31 @@ struct SearchInlineAdCheck {
                      "A late callback from a released slot must not consume a newer reservation")
         precondition(first.confirmRenderedImpression(confirmed, now: now))
         precondition(!first.confirmRenderedImpression(confirmed, now: now), "Scroll must not count twice")
-        precondition(first.reserve(now: now) == nil, "A revisit must respect the cap")
-
+        for hour in 1...4 {
+            let reopened = SearchAdImpressionLedger(defaults: defaults)
+            let time = now.addingTimeInterval(Double(hour) * 3600)
+            let next = reopened.reserve(now: time)!
+            precondition(reopened.confirmRenderedImpression(next, now: time))
+        }
         let afterRelaunch = SearchAdImpressionLedger(defaults: defaults)
-        precondition(afterRelaunch.reserve(now: now.addingTimeInterval(86_399)) == nil)
-        precondition(afterRelaunch.reserve(now: now.addingTimeInterval(-60)) == nil)
-        let next = afterRelaunch.reserve(now: now.addingTimeInterval(86_400))!
-        precondition(afterRelaunch.confirmRenderedImpression(next, now: now.addingTimeInterval(86_400)))
+        precondition(!afterRelaunch.canReserve(now: now.addingTimeInterval(86_399)), "A sixth ad is blocked")
+        let tomorrow = now.addingTimeInterval(86_400)
+        let reopenedSlot = afterRelaunch.reserve(now: tomorrow)!
+        precondition(afterRelaunch.confirmRenderedImpression(reopenedSlot, now: tomorrow))
+        precondition(!afterRelaunch.canReserve(now: tomorrow), "Only the oldest impression expired")
+        precondition(afterRelaunch.canReserve(now: tomorrow.addingTimeInterval(3600)), "The second slot opens an hour later")
+
+        defaults.set(now, forKey: key)
+        precondition(!afterRelaunch.canReserve(now: now.addingTimeInterval(-1)), "Clock rollback must not unlock ads")
+        for _ in 1...4 {
+            let next = afterRelaunch.reserve(now: now)!
+            precondition(afterRelaunch.confirmRenderedImpression(next, now: now))
+        }
+        precondition(!afterRelaunch.canReserve(now: now), "An older single timestamp uses one of today's five slots")
 
         defaults.set("invalid", forKey: key)
         precondition(SearchAdImpressionLedger(defaults: defaults).reserve(now: now.addingTimeInterval(200_000)) == nil,
                      "Invalid storage must not reset the cap")
-        print("Search inline ad policy: placement, reservation, rolling cap, relaunch and invalid storage passed")
+        print("PASS search ad placement, cancellation, duplicate callbacks, five impressions, rolling expiry, relaunch, migration and invalid storage")
     }
 }
