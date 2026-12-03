@@ -722,8 +722,10 @@ private final class LifecycleSuite {
                 if call.route == "session" && call.method == "POST" { return try await gate.wait() }
                 return self.workspace(3)
             }
-            let (store, _, _) = try fixture(try prepared(), service: service)
+            let (store, _, tokens) = try fixture(try prepared(), service: service)
             guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing busy-save context") }
+            let originalConnection = store.editContext, originalTokens = tokens.values
+            try check(store.connected && !originalTokens.isEmpty, "The pairing retry starts with an existing phone connection")
             let connecting = Task { _ = await store.connect(address: "https://first.example", code: "BUSY") }
             try await waitUntil { gate.started }
             var note = PhoneRecordDraft(); note.note = "Note kept while pairing is busy"
@@ -734,9 +736,10 @@ private final class LifecycleSuite {
                       "Saving during a pairing request checkpoints the private note and does not upload it")
             gate.fail(CancellationError())
             _ = await connecting.value
-            try check(!store.connected && store.restoredRecordDraft(for: context)?.note == note.note
+            try check(store.connected && store.editContext == originalConnection && tokens.values == originalTokens
+                      && store.restoredRecordDraft(for: context)?.note == note.note
                       && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving.",
-                      "Cancelling the busy pairing leaves the checkpointed note and its notice")
+                      "Cancelling the busy pairing keeps the original token, workspace, checkpointed note, and notice")
             scenarios += 1
         }
         // Removing the saved link must still store the open note. The refusal already says that it does.
