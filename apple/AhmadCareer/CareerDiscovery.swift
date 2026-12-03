@@ -1048,7 +1048,11 @@ final class CareerDiscoveryStore: ObservableObject {
             return retained
         }
         var ids = Set(merged.map(\.id))
-        for job in page.jobs where ids.insert(job.id).inserted { merged.append(job) }
+        for job in page.jobs where ids.insert(job.id).inserted {
+            var added = job
+            if weakenedSources.contains(job.sourceId) { added.stale = true }
+            merged.append(added)
+        }
         return merged
     }
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {

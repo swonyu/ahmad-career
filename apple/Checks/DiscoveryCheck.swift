@@ -748,6 +748,43 @@ private final class DiscoverySuite {
                 "A failed unrelated search cannot apply stale markers or replace an earlier query's rows")
             scenarios += 1
         }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let arrived = job(a, a + ":20000000-0000-4000-8000-000000000004", "New A result", laterChecked)
+            let next = DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "partial", jobs: [arrived],
+                sources: [source(a, "unavailable", 0), source(b, "fresh", 1)], nextCursor: nil,
+                totalMatches: 3, limited: false, notice: "Synthetic unavailable board still returned a row")
+            service.handle = { _, cursor in
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                return next
+            }
+            await model.search(more: true)
+            try check(model.jobs.count == 3 && model.jobs[0].stale && model.jobs[0].title == originalA.title
+                && model.jobs[1] == originalB && model.jobs[2].id == arrived.id && model.jobs[2].title == arrived.title
+                && model.jobs[2].url == arrived.url && model.jobs[2].stale && model.jobs[2].checkedAt == laterChecked,
+                "A new row from an unavailable board is kept as stale, and only that board's earlier row is weakened")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; model.query.location = "Riyadh"; await model.search()
+            let submitted = model.lastQuery
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let request = Task { await model.search(more: true) }
+            try await waitUntil { gate.started }
+            model.query.location = "Jeddah"
+            gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete", jobs: [laterB],
+                sources: [source(a, "fresh", 1), source(b, "fresh", 2)], nextCursor: nil, totalMatches: 3,
+                limited: false, notice: "Synthetic page that arrived after the draft changed"))
+            await request.value
+            try check(service.calls.last?.0 == submitted && service.calls.last?.1 == "next"
+                && model.jobs == [originalA, originalB] && model.lastQuery == submitted
+                && model.query.location == "Jeddah" && model.error != nil && !model.isSearching,
+                "A later page that arrives after the location changes cannot replace the retained rows")
+            scenarios += 1
+        }
     }
     private func saudiSource(_ url: String, name: String, country: String? = nil, id: String? = nil) -> DiscoverySource {
         guard let identity = DiscoveryPolicy.canonicalBoard(url) else { preconditionFailure("Invalid synthetic board URL") }
