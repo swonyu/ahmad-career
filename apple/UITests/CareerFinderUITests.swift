@@ -22,7 +22,10 @@ final class CareerFinderUITests: XCTestCase {
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
-        if adMobDemo { app.launchEnvironment["CAREER_UI_ADMOB_TEST_BANNER"] = "1" }
+        if adMobDemo {
+            app.launchEnvironment["CAREER_UI_ADMOB_TEST_BANNER"] = "1"
+            app.launchEnvironment["CAREER_UI_ADMOB_EEA"] = ProcessInfo.processInfo.environment["CAREER_RUN_ADMOB_EEA"]
+        }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -2407,6 +2410,30 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.buttons["discovery.ad.report"].frame.height, 44)
         capture("search-inline-ad-ar", app: app)
         app.terminate()
+    }
+
+    /// Uses the published privacy message with a Google demo ad unit on an isolated simulator.
+    @MainActor
+    func testPublishedConsentAllowsDeclineAndReopeningChoices() throws {
+        guard ProcessInfo.processInfo.environment["CAREER_RUN_ADMOB_EEA"] == "1" else {
+            throw XCTSkip("Run with the publisher app ID, Google's demo unit and UMP test geography")
+        }
+        let app = launch(currentSearchApply: "full", adMobDemo: true)
+        let decline = app.buttons["Do not consent"]
+        guard decline.waitForExistence(timeout: 30) else {
+            capture("consent-first-screen", app: app)
+            XCTFail("The published first screen must offer Do not consent. " + app.debugDescription)
+            return
+        }
+        XCTAssertTrue(app.buttons["Consent"].exists)
+        decline.tap()
+        XCTAssertTrue(decline.waitForNonExistence(timeout: 8))
+        tab("Settings", in: app)
+        let options = app.buttons["Ad privacy choices"]
+        reveal(options, in: app)
+        options.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12))
+        capture("reopened-privacy-choices", app: app)
     }
 
     /// Opt-in, networked SDK smoke test. The ordinary acceptance suite remains

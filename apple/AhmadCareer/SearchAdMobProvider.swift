@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import OSLog
 import SwiftUI
 import UIKit
 import SafariServices
@@ -8,15 +9,26 @@ import UserMessagingPlatform
 
 /// Build settings supply Google's demo IDs in Debug and the publisher's IDs in
 /// Release. Missing, malformed, or cross-configuration IDs leave ads disabled.
-private struct SearchAdMobConfiguration {
+@MainActor private struct SearchAdMobConfiguration {
     let bannerUnitID: String
+
+    #if DEBUG
+    static var testingPublishedConsent: Bool {
+        #if targetEnvironment(simulator)
+        CareerAppEnvironment.isAdMobUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_ADMOB_EEA"] == "1"
+        #else
+        false
+        #endif
+    }
+    #endif
 
     init?(bundle: Bundle = .main) {
         guard let appID = bundle.object(forInfoDictionaryKey: "GADApplicationIdentifier") as? String,
               let unitID = bundle.object(forInfoDictionaryKey: "CareerAdMobBannerUnitIdentifier") as? String else { return nil }
         #if DEBUG
-        guard appID == "ca-app-pub-3940256099942544~1458002511",
-              unitID == "ca-app-pub-3940256099942544/2435281174" else { return nil }
+        let testAppID = Self.testingPublishedConsent
+            ? "ca-app-pub-9483395972163356~2114118207" : "ca-app-pub-3940256099942544~1458002511"
+        guard appID == testAppID, unitID == "ca-app-pub-3940256099942544/2435281174" else { return nil }
         #else
         guard appID == "ca-app-pub-9483395972163356~2114118207",
               unitID == "ca-app-pub-9483395972163356/9817795517" else { return nil }
@@ -41,6 +53,7 @@ final class SearchAdMobProvider: ObservableObject {
     @Published private(set) var candidate: SearchAdCandidate?
     @Published var reportDestination: SearchAdReportDestination?
 
+    private let log = Logger(subsystem: "com.ahmadalayed.career", category: "AdConsent")
     private let configuration = SearchAdMobConfiguration()
     private var consentStarted = false
     private var sdkStarted = false
@@ -60,15 +73,32 @@ final class SearchAdMobProvider: ObservableObject {
         consentStarted = true
         Task {
             do {
-                try await ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters())
+                let parameters = RequestParameters()
+                #if DEBUG && targetEnvironment(simulator)
+                if SearchAdMobConfiguration.testingPublishedConsent {
+                    ConsentInformation.shared.reset()
+                    let debug = DebugSettings()
+                    debug.geography = .EEA
+                    parameters.debugSettings = debug
+                    log.notice("Testing published consent on the EEA simulator")
+                }
+                #endif
+                try await ConsentInformation.shared.requestConsentInfoUpdate(with: parameters)
             } catch {
+                log.info("Consent update failed: \(error.localizedDescription, privacy: .private)")
                 // Google may retain a prior session's permission after an update error.
                 // canRequestAds, never our own cache, makes the request decision.
             }
             privacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+            #if DEBUG && targetEnvironment(simulator)
+            if SearchAdMobConfiguration.testingPublishedConsent {
+                log.notice("UMP test status \(ConsentInformation.shared.consentStatus.rawValue) options \(self.privacyOptionsRequired) canRequestAds \(ConsentInformation.shared.canRequestAds)")
+            }
+            #endif
             do {
                 try await ConsentForm.loadAndPresentIfRequired(from: nil)
             } catch {
+                log.info("Consent form failed: \(error.localizedDescription, privacy: .private)")
                 // A failed form leaves canRequestAds false unless UMP itself has
                 // an eligible consent state from the previous session.
             }
@@ -100,6 +130,9 @@ final class SearchAdMobProvider: ObservableObject {
         if !sdkStarted {
             // Request the non-personalized publisher treatment for every ad in
             // this app session. UMP consent remains a separate mandatory gate.
+            // Google's LTD setting disables ad features that depend on local identifiers.
+            // Career Finder enforces the impression limit on this installation.
+            UserDefaults.standard.set(0, forKey: "gad_has_consent_for_cookies")
             let request = MobileAds.shared.requestConfiguration
             request.publisherPrivacyPersonalizationState = .disabled
             request.coarseLocationCollectionEnabled = false
