@@ -127,7 +127,7 @@ struct NativeDiscoveryScreen: View {
                 .id("discovery.alert.original")
             }
             Section {
-                if discovery.page == nil && applications.profile.hasContent {
+                if discovery.page == nil && discovery.query.keywords.isEmpty && discovery.query.location.isEmpty && applications.profile.hasContent {
                     Text(l10n("Your saved profile and CV do not start a search. Choose how to search below."))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +139,7 @@ struct NativeDiscoveryScreen: View {
                         .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
                         .accessibilityIdentifier("discovery.keywords")
                 }
-                if !profileRoleShortcuts.isEmpty {
+                if !profileRoleShortcuts.isEmpty && profileRoleShortcuts != [discovery.query.keywords] {
                     Button { focusedField = nil; profileRolesExpanded.toggle() } label: {
                         Label(l10n("Choose a job title from your saved profile"), systemImage: profileRolesExpanded ? "chevron.up" : "chevron.down")
                             .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
@@ -160,7 +160,7 @@ struct NativeDiscoveryScreen: View {
                         .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
                         .accessibilityIdentifier("discovery.location")
                 }
-                if discovery.query.location.isEmpty, let city = profileCitySuggestion {
+                if discovery.query.location.isEmpty, let city = applications.profile.searchCity {
                     let saudiChoice = discovery.savedSaudiCitySearchChoice(city: city, country: applications.profile.country)
                     Button {
                         focusedField = nil
@@ -633,10 +633,6 @@ struct NativeDiscoveryScreen: View {
     }
     private var profileRoleShortcuts: [String] {
         applications.profile.targetRoleShortcuts
-    }
-    private var profileCitySuggestion: String? {
-        let city = applications.profile.city.trimmingCharacters(in: .whitespacesAndNewlines)
-        return city.isEmpty || city.count > 100 ? nil : city
     }
     private var waitingForRetry: Bool {
         (discovery.retryAfter ?? .distantPast) > searchClock

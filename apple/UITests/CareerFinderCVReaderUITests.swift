@@ -156,6 +156,46 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "A fresh profile offers the PDF picker above the first manual field without scrolling", app: app)
     }
 
+    func testSavedCVOpensEditableSearchInEnglishAndArabicAtLargeText() throws {
+        for displayLanguage in ["en", "ar"] {
+            try configure("en")
+            let app = try launchIsolatedGuest()
+            try openProfile(app)
+            try selectPDF("CV-Reader-Realistic.pdf", app: app)
+            try wait("The chosen file has filled the profile", app: app, timeout: 20) {
+                item("profile.cvReview.expand", app: app).exists
+            }
+            try nav("Save", app: app)
+            try wait("Save closes the editor", app: app, timeout: 15) {
+                modalIsClosed("Application profile", app: app)
+            }
+            app.terminate()
+            modalNavigationTitle = nil
+            language = displayLanguage
+            app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale",
+                                   language == "ar" ? "ar_SA" : "en_US", "-UIPreferredContentSizeCategoryName",
+                                   "UICTContentSizeCategoryAccessibilityXXXL", "-career.display.appearance.acceptance." + fixtureID, "dark"]
+            app.launch()
+            let action = app.buttons["home.discover"]
+            try wait("Home offers one CV search action", app: app, timeout: 15) {
+                action.isHittable && action.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية")
+            }
+            XCTAssertFalse(item("profile.essential.resume", app: app).exists)
+            XCTAssertEqual(app.tabBars.buttons.count, 5)
+            captureCV("home-cv-search-large", app: app)
+            action.tap()
+            let title = app.textFields["discovery.keywords"], city = app.textFields["discovery.location"]
+            try wait("The suggested title and city open as editable fields", app: app) {
+                title.value as? String == "Software Engineer" && city.value as? String == "Riyadh"
+            }
+            XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists)
+            captureCV("cv-search-editable-large", app: app)
+            try tab("Start", "البداية", app: app)
+            XCTAssertEqual(action.label, localized("Search jobs", "البحث عن وظائف"))
+            app.terminate()
+        }
+    }
+
     func testTextPDFAutoFillReplaceCancelAndSavedMetadata() throws {
         try configure("en")
         let app = try launch()

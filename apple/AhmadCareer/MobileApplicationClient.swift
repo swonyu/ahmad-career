@@ -1499,6 +1499,10 @@ struct PhoneApplicationProfile: Codable, Equatable {
         }
         cvSections = previous.cvSections
     }
+    var searchCity: String? {
+        let value = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty || value.count > 100 ? nil : value
+    }
     var targetRoleShortcuts: [String] {
         var seen = Set<String>()
         return MobileApplicationPolicy.profileListItems(targetRoles).filter { seen.insert($0).inserted }
