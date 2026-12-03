@@ -211,25 +211,40 @@ struct NativeDiscoveryScreen: View {
                         Text(l10n("Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    DisclosureGroup(l10n("Employer coverage and freshness")) {
+                    DisclosureGroup {
                         ForEach(page.sources) { source in
                             VStack(alignment: .leading, spacing: 5) {
-                                Label(source.name, systemImage: source.status == "unavailable" ? "exclamationmark.circle" : source.status == "stale" ? "clock" : "building.2")
-                                    .font(.subheadline.weight(.semibold))
+                                Label {
+                                    Text(source.name).fixedSize(horizontal: false, vertical: true)
+                                } icon: {
+                                    Image(systemName: source.status == "unavailable" ? "exclamationmark.circle" : source.status == "stale" ? "clock" : "building.2")
+                                }
+                                .font(.subheadline.weight(.semibold))
                                 Text(sourceLine(source)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 if let message = source.error?.message { Text(l10n(message)).font(.caption).fixedSize(horizontal: false, vertical: true) }
                                 if let identity = DiscoveryPolicy.canonicalBoard(source.boardUrl) {
                                     boardFallback(identity, label: l10n.format("Open employer board for {0}", [source.name]))
                                 }
-                            }.padding(.vertical, 4).accessibilityElement(children: .combine)
+                            }
+                            .padding(.vertical, 4)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("discovery.coverage.board.\(source.id)")
                         }
                         if discovery.error == nil && discovery.canRetrySubmittedSearch && (page.status == "partial" || page.status == "unavailable") {
                             Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
                                 .disabled(waitingForRetry)
                                 .accessibilityIdentifier("discovery.retry")
                         }
-                        Text(l10n(page.notice)).font(.footnote).foregroundStyle(.secondary)
+                        Text(l10n(page.notice))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.coverage.notice")
+                    } label: {
+                        Text(l10n("Employer coverage and freshness"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
+                    .accessibilityIdentifier("discovery.coverage")
                 } header: {
                     Text(discovery.showNewOnly || !discovery.alertMatchIDs.isEmpty
                          ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
