@@ -428,6 +428,49 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), fixture.discovery.jobs.map(\.id))
     }
 
+    func testQuietCheckLeavesViewOnTheWholeBoardAndTheAlertOnTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        var due = saved
+        due.nextEligibleAt = saved.lastCheckedAt
+        let senior = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
+        let bcFile = fixture.root.appendingPathComponent("due-bc/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: bcFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(due).write(to: bcFile)
+        fixture.alerts.configure(file: bcFile, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertTrue(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(fixture.alerts.newCount, 1)
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
+        let announced = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("bc-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc))
+        announced.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: announced)
+        XCTAssertEqual(announced.visibleJobs.map(\.id), [senior])
+
+        var quiet = try XCTUnwrap(fixture.alerts.watch)
+        quiet.nextEligibleAt = quiet.lastCheckedAt
+        let cbFile = fixture.root.appendingPathComponent("due-cb/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: cbFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(quiet).write(to: cbFile)
+        fixture.alerts.configure(file: cbFile, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb), acceptanceRoot: fixture.root)
+        XCTAssertTrue(await fixture.alerts.checkIfDue())
+        XCTAssertEqual(fixture.alerts.newCount, 0)
+        XCTAssertEqual(fixture.alerts.statusKey, "No new matches in the latest complete check.")
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [senior])
+        let board = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("cb-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb))
+        board.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: board)
+        XCTAssertEqual(board.alertMatchIDs, [])
+        XCTAssertEqual(board.visibleJobs.count, 2)
+        let card = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("cb-card-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .cb))
+        card.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: card,
+            notificationID: "career.search." + quiet.id.uuidString + ".1733184000000")
+        XCTAssertEqual(card.visibleJobs.map(\.id), [senior])
+    }
+
     func testOpeningTheAlertShowsOnlyTheRememberedRole() async throws {
         let fixture = try await startedWatch()
         let role = try XCTUnwrap(fixture.discovery.jobs.first)

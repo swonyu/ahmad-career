@@ -511,7 +511,9 @@ final class CareerSearchAlerts: ObservableObject {
         // A provider pause already blocks Search. Opening the alert must not
         // replace the draft query with a search that cannot run.
         if let deadline = discovery.retryAfter, deadline > Date() { return }
-        let matches = saved.latestMatchIDs
+        // The alert card still opens the roles it announced. View follows the
+        // latest check: a quiet check shows the whole board, not the older alert.
+        let matches = notificationID != nil || (newCount ?? 0) > 0 ? saved.latestMatchIDs : []
         discovery.query = saved.query
         await discovery.search()
         guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return }
