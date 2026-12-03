@@ -373,6 +373,40 @@ try {
     for(const table of ['auth_accounts','auth_identities','browser_sessions','oauth_transactions']) assert(!JSON.stringify((await db.prepare('SELECT * FROM '+table).all()).results).includes(secretFixture));
   });
 
+  await check('iPhone connection sign-in returns an existing browser account to the identity-checked connection page',async()=>{
+    const signed=await login('native-returning-google');
+    const originalSessions=await count('browser_sessions'),originalRequests=tokenRequests();
+    for(const provider of ['google','linkedin']){
+      const result=await call(`/auth/${provider}/start?return_to=%2Fconnect&native_connect=1`,{cookie:signed.cookie,headers:{'sec-fetch-mode':'navigate','sec-fetch-dest':'document'}});
+      assert.equal(result.status,303);assert.equal(result.response.headers.get('location'),'/connect');
+      assert.equal(result.response.headers.get('set-cookie'),null);
+    }
+    assert.equal(await count('oauth_transactions'),0);
+    assert.equal(await count('browser_sessions'),originalSessions);
+    assert.equal(tokenRequests(),originalRequests,'No new provider authentication starts for the signed-in phone');
+    assert.equal((await call('/api/auth/status',{cookie:signed.cookie})).data.account.id,signed.identity.id);
+    for(const path of ['/auth/google/start?return_to=%2Fconnect','/auth/linkedin/start?return_to=%2Fphone&native_connect=1','/auth/linkedin/start?return_to=%2Fconnect&native_connect=0']){
+      const result=await call(path,{cookie:signed.cookie});assert.equal(result.status,409);assert.equal(result.data.error.code,'already_signed_in');
+    }
+    assert.equal((await call('/auth/linkedin/start?return_to=%2Fconnect&native_connect=1',{cookie:signed.cookie,headers:{'sec-fetch-site':'cross-site'}})).status,403);
+    const link=await call('/api/auth/connect',{method:'POST',cookie:signed.cookie,body:{provider:'linkedin',expectedAccountId:signed.identity.id}});
+    assert.equal(link.status,200);assert.equal(new URL(link.data.authorizationUrl).searchParams.get('scope'),'openid profile');
+    assert.equal((await db.prepare('SELECT intent FROM oauth_transactions').first()).intent,'link');
+    time+=AUTH_LIMITS.sessionMilliseconds+1;
+    const expired=await call('/auth/google/start?return_to=%2Fconnect&native_connect=1',{cookie:signed.cookie,headers:sites('different')});
+    assert.equal(expired.status,401);assert.equal(expired.data.error.code,'invalid_session');
+  });
+
+  await check('Unsigned iPhone connection sign-in still uses provider OAuth and returns to connect',async()=>{
+    for(const provider of ['google','linkedin']){
+      const start=await call(`/auth/${provider}/start?return_to=%2Fconnect&native_connect=1`);
+      assert.equal(start.status,303);assert.equal(new URL(start.response.headers.get('location')).origin,new URL(OAUTH_PROVIDERS[provider].authorization).origin);
+      assert(cookieFrom(start.response,OAUTH_BROWSER_COOKIE));
+    }
+    const rows=(await db.prepare('SELECT provider,intent,return_to FROM oauth_transactions ORDER BY provider').all()).results;
+    assert.deepEqual(rows,[{provider:'google',intent:'login',return_to:'/connect'},{provider:'linkedin',intent:'login',return_to:'/connect'}]);
+  });
+
   await check('Malformed optional LinkedIn name claims are ignored without inventing names or blocking sign-in',async()=>{
     const signed=await login('linkedin-invalid-names',{provider:'linkedin',claims:{name:'Display Only',given_name:'A'.repeat(151),family_name:'\ud800'}});
     const row=await db.prepare("SELECT given_name,family_name FROM auth_identities WHERE provider='linkedin'").first();

@@ -19,6 +19,11 @@ struct MobileApplicationCheck {
         check(MobileApplicationPolicy.connectionSetupAddress("https://needs-repair.example/private") == "https://needs-repair.example/private", "An invalid existing address remains visible for explicit repair")
         check(MobileApplicationPolicy.isHostedService(""), "New setup exposes hosted account links")
         check(!MobileApplicationPolicy.isHostedService("https://operator.example"), "Custom services never inherit hosted account claims")
+        for provider in PhoneLoginProvider.allCases {
+            check(provider.loginURL.absoluteString == MobileApplicationPolicy.hostedServiceOrigin
+                  + "/auth/" + provider.rawValue + "/start?return_to=%2Fconnect&native_connect=1",
+                  "iPhone provider sign-in opts into same-account connection without a credential in the URL")
+        }
         for page in ApplicationServicePage.allCases {
             let link = MobileApplicationPolicy.servicePageURL(page, address: "")
             check(link?.absoluteString == MobileApplicationPolicy.hostedServiceOrigin + "/" + page.rawValue,
