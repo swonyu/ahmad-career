@@ -187,5 +187,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
     func testLongNamesStandardArabic() throws { try inspectLongNames(language: "ar", size: "UICTContentSizeCategoryL") }
     func testLongNamesXXXLargeEnglish() throws { try inspectLongNames(language: "en", size: "UICTContentSizeCategoryXXXL") }
     func testLongNamesXXXLargeArabic() throws { try inspectLongNames(language: "ar", size: "UICTContentSizeCategoryXXXL") }
+    func testLongNamesAccessibilityEnglish() throws { try inspectLongNames(language: "en", size: "UICTContentSizeCategoryAccessibilityXXXL") }
+    func testLongNamesAccessibilityArabic() throws { try inspectLongNames(language: "ar", size: "UICTContentSizeCategoryAccessibilityXXXL") }
 }
 #endif
