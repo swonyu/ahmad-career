@@ -984,6 +984,7 @@
 "Optional dates" = "Optional dates";
 "Optional record detail; an unknown date is allowed." = "Optional record detail; an unknown date is allowed.";
 "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings." = "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings.";
+"Optional tools" = "Optional tools";
 "Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone." = "Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone.";
 "Original date unavailable" = "Original date unavailable";
 "Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications." = "Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications.";
@@ -1458,8 +1459,10 @@
 "Show all receipts" = "Show all receipts";
 "Show all results" = "Show all results";
 "Show all saved opportunities" = "Show all saved opportunities";
+"Show employer labels in Search" = "Show employer labels in Search";
 "Show for review" = "Show for review";
 "Show less" = "Show less";
+"Show posting analysis in job details" = "Show posting analysis in job details";
 "Show source details" = "Show source details";
 "Showing {0} of {1} matches within these boards" = "Showing {0} of {1} matches within these boards";
 "Showing {0} of {1} records" = "Showing {0} of {1} records";
@@ -1766,6 +1769,7 @@
 "These application records need a newer app. Their saved file is preserved." = "These application records need a newer app. Their saved file is preserved.";
 "These are the details you can review for employer applications. New profiles start blank. Saving a profile never submits an application." = "These are the details you can review for employer applications. New profiles start blank. Saving a profile never submits an application.";
 "These boards could not be checked." = "These boards could not be checked.";
+"These choices are saved for this workspace on this iPhone." = "These choices are saved for this workspace on this iPhone.";
 "These employer boards changed since the last page. Start a new search; your earlier results are still shown." = "These employer boards changed since the last page. Start a new search; your earlier results are still shown.";
 "These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share." = "These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share.";
 "These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved." = "These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved.";

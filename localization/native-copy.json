@@ -2199,6 +2199,10 @@
     "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.": "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.",
     "No matches · View search options": "لا توجد نتائج مطابقة · عرض خيارات البحث",
     "View results · {0}": "عرض النتائج · {0}",
-    "View employer board status": "عرض حالة صفحات التوظيف"
+    "View employer board status": "عرض حالة صفحات التوظيف",
+    "Optional tools": "أدوات اختيارية",
+    "Show employer labels in Search": "إظهار نوع جهة العمل في نتائج البحث",
+    "Show posting analysis in job details": "إظهار تحليل الإعلان في تفاصيل الوظيفة",
+    "These choices are saved for this workspace on this iPhone.": "تُحفظ هذه الخيارات لمساحة العمل هذه على جهاز iPhone هذا."
   }
 }
