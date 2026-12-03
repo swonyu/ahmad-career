@@ -22,11 +22,40 @@ struct NativeDiscoveryScreen: View {
     @State private var showingCurrentSearchApply = false
     @State private var coverageExpanded = false
     @State private var openedCoverageToken: String?
+    @State private var searchPrivacyExpanded = false
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
       ScrollViewReader { scroll in
         NativeList {
+            if let opened = searchAlerts.openedAlert {
+                Section {
+                    if let roles = opened.roles {
+                        Text(l10n("These roles matched when this alert was sent. The employer may have changed or closed a posting."))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        ForEach(roles, id: \.id) { role in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(role.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                                Text(role.company).font(.subheadline).foregroundStyle(.secondary)
+                                if let raw = role.url, let url = DiscoveryPolicy.supportedBoardURL(raw) {
+                                    Link(l10n("Check original employer posting"), destination: url)
+                                        .font(.subheadline).frame(minHeight: 44, alignment: .leading)
+                                        .accessibilityIdentifier("discovery.alert.originalLink.\(role.id)")
+                                }
+                            }
+                            .padding(.vertical, 5)
+                            .accessibilityIdentifier("discovery.alert.role.\(role.id)")
+                        }
+                    } else {
+                        Text(l10n("This older alert’s original roles are no longer saved. Review the watched search’s current results."))
+                            .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.alert.rolesUnavailable")
+                    }
+                } header: {
+                    Text(l10n("Roles from this alert"))
+                }
+                .id("discovery.alert.original")
+            }
             Section {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
@@ -69,8 +98,6 @@ struct NativeDiscoveryScreen: View {
                 Button { focusedField = nil; choosingBoards = true } label: {
                     Label(l10n(boardLabel), systemImage: "building.2")
                 }.accessibilityIdentifier("discovery.chooseBoards")
-            } footer: {
-                Text(l10n("Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
             }
             Section {
                 if let url = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) {
@@ -81,8 +108,28 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.linkedinIssue")
                 }
-            } footer: {
-                Text(l10n("Opens LinkedIn with only your keyword and location text. LinkedIn manages its own sign-in and applications. Career Finder does not read your LinkedIn account or verify applications submitted there."))
+            }
+            Section {
+                Text(l10n("This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.searchLeavesPhone")
+                DisclosureGroup(isExpanded: $searchPrivacyExpanded) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(l10n("Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
+                        Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
+                        Text(l10n("Optional LinkedIn sign-in is separate from this search."))
+                    }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.searchPrivacy.body")
+                } label: {
+                    Text(l10n("Search privacy and data use"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("discovery.searchPrivacy")
+                .accessibilityValue(l10n(searchPrivacyExpanded ? "Expanded" : "Collapsed"))
             }
             if let error = discovery.error {
                 Section {
@@ -149,31 +196,34 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.summary")
                     }
                     if discovery.hasSearchComparison {
+                        let compactZero = discovery.showsCompactZeroNewComparison
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(l10n("New since my last search")).font(.headline)
+                            if !compactZero { Text(l10n("New since my last search")).font(.headline) }
                             Text(l10n.format(discovery.newJobCount == 1 ? "{0} role new to this search" : "{0} roles new to this search", [String(discovery.newJobCount)]))
                                 .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("discovery.newCount")
-                            Text(l10n("First seen in this search, based on history saved on this phone."))
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Button { discovery.showNewOnly.toggle() } label: {
-                                HStack {
-                                    Text(l10n("New only"))
-                                    Spacer(minLength: 8)
-                                    Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(NativeDesign.accent)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(l10n("New only"))
-                            .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
-                            .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
-                            .accessibilityIdentifier("discovery.newOnly")
-                            if discovery.searchNewResult?.coverageLimited == true {
-                                Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
+                            if !compactZero {
+                                Text(l10n("First seen in this search, based on history saved on this phone."))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Button { discovery.showNewOnly.toggle() } label: {
+                                    HStack {
+                                        Text(l10n("New only"))
+                                        Spacer(minLength: 8)
+                                        Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(NativeDesign.accent)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(l10n("New only"))
+                                .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
+                                .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
+                                .accessibilityIdentifier("discovery.newOnly")
+                                if discovery.searchNewResult?.coverageLimited == true {
+                                    Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
+                                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
                     }
@@ -434,7 +484,11 @@ struct NativeDiscoveryScreen: View {
     private var boardLabel: String {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
-    private func beginSearch() { focusedField = nil; Task { await discovery.search() } }
+    private func beginSearch() {
+        focusedField = nil
+        searchAlerts.clearOpenedAlert()
+        Task { await discovery.search() }
+    }
     private var coverageOpenToken: String {
         DiscoveryPresentation.coverageOpenToken(status: discovery.page?.status, jobIDs: discovery.jobs.map(\.id),
             sourceKeys: discovery.page?.sources.map { $0.id + ":" + $0.status } ?? []) ?? ""
@@ -646,7 +700,10 @@ private struct NativeDiscoveryJobDetail: View {
                 }
                 if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
+                              systemImage: "arrow.up.right.square")
+                    }.accessibilityIdentifier("discovery.externalPosting")
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
             } footer: {
@@ -722,7 +779,6 @@ private struct NativeCurrentSearchApply: View {
     @State private var blockedReasons: [String: String] = [:]
     @State private var submittedIdentities = Set<String>()
     @State private var submittedPlanIDs = Set<String>()
-    @State private var submittedPlanExpected: [String: Int] = [:]
     @State private var activeBatch: [DiscoveryJob] = []
     @State private var readyInBatch = 0
     @State private var reviewSheet = false
@@ -826,18 +882,10 @@ private struct NativeCurrentSearchApply: View {
     }
     private var unresolvedSubmission: Bool {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
-        for planID in submittedPlanIDs {
-            let rows = applications.attempts.filter { $0["planId"]?.string == planID }
-            if rows.count < (submittedPlanExpected[planID] ?? 1)
-                || rows.contains(where: { !MobileApplicationPolicy.receiptIsSettled($0) }) {
-                return true
-            }
-        }
-        return applications.attempts.contains { row in
-            guard let url = row["url"]?.string,
-                  submittedIdentities.contains(MobileApplicationPolicy.jobIdentity(url)) else { return false }
-            return !MobileApplicationPolicy.receiptIsSettled(row)
-        }
+        guard !submittedIdentities.isEmpty else { return false }
+        return !ApplicationPostingIdentity.everyAcceptedPostingSettled(
+            accepted: submittedIdentities, receipts: applications.attempts, jobs: applications.jobs,
+            planIDs: submittedPlanIDs)
     }
     private var canPrepare: Bool {
         consent && !stopped && !preparing && !applications.busy && frozenContextCurrent
@@ -1096,7 +1144,6 @@ private struct NativeCurrentSearchApply: View {
                     // prepared batch remains available independently.
                     let preparedIdentities = Set(activeBatch.map(identity))
                     let acceptedReady = reviewedReady.intersection(preparedIdentities)
-                    submittedPlanExpected[planID] = acceptedReady.count
                     submittedIdentities.formUnion(acceptedReady)
                     completedIdentities.formUnion(activeBatch.map(identity))
                     skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
@@ -1205,8 +1252,8 @@ private struct NativeCurrentSearchApply: View {
         }
         await applications.prepare(searchStillCurrent: currentSearch)
         guard stillOwned(), frozenContextCurrent, let plan = applications.plan, let planID = plan["id"]?.string,
-              let items = plan["items"]?.array.map(\.object), items.count == batch.count,
-              Set(items.compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) }) == Set(batch.map(identity)) else {
+              let items = plan["items"]?.array.map(\.object),
+              ApplicationPostingIdentity.matchesPreparedBatch(items, batchIdentities: Set(batch.map(identity)), jobs: applications.jobs) else {
             await applications.retireLostSearchReview()
             if applications.plan == nil {
                 applications.clearCurrentSearchSelection(Set(ids), revision: selectionRevision)
@@ -1216,13 +1263,8 @@ private struct NativeCurrentSearchApply: View {
         }
         activeBatch = batch
         readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
-        if readyInBatch == 0 {
-            for item in items {
-                if let url = item["job"]?.object["url"]?.string {
-                    blockedReasons[MobileApplicationPolicy.jobIdentity(url)] =
-                        item["reason"]?.string ?? "Complete this application on the employer's website."
-                }
-            }
+        if readyInBatch == 0 && !ApplicationReviewPolicy.waitsForRetry(items) {
+            blockedReasons.merge(ApplicationPostingIdentity.reviewSplit(items, jobs: applications.jobs).blocked) { _, new in new }
             await applications.stopReview(planID)
             guard applications.plan == nil else { issue = applications.message; stopped = true; return }
             completedIdentities.formUnion(batch.map(identity))

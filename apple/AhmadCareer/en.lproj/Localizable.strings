@@ -59,6 +59,7 @@
 "A saved profile link, not a verified LinkedIn account connection. It is shared with an employer only when it appears in a review you approve." = "A saved profile link, not a verified LinkedIn account connection. It is shared with an employer only when it appears in a review you approve.";
 "A saved record version could not be read. It is preserved." = "A saved record version could not be read. It is preserved.";
 "A selected opening is no longer in Saved. Choose the two openings again." = "A selected opening is no longer in Saved. Choose the two openings again.";
+"A sign-in method is currently unavailable." = "A sign-in method is currently unavailable.";
 "A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent." = "A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent.";
 "A supported employer board or individual posting URL can be used. Other job links can still be added in Saved." = "A supported employer board or individual posting URL can be used. Other job links can still be added in Saved.";
 "A temporary device or storage problem may recover. Retrying does not resend an application." = "A temporary device or storage problem may recover. Retrying does not resend an application.";
@@ -103,6 +104,7 @@
 "Advanced · use another service" = "Advanced · use another service";
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application.";
+"After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account.";
 "All" = "All";
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "All eligible results were handled in reviewed batches. Check receipts for actual outcomes.";
 "All roles" = "All roles";
@@ -244,6 +246,7 @@
 "Check application options" = "Check application options";
 "Check employer status" = "Check employer status";
 "Check file fingerprint" = "Check file fingerprint";
+"Check original employer posting" = "Check original employer posting";
 "Check selected deadlines" = "Check selected deadlines";
 "Check that the position is open and compare all mandatory requirements." = "Check that the position is open and compare all mandatory requirements.";
 "Check the address under Use another service before connecting." = "Check the address under Use another service before connecting.";
@@ -333,6 +336,7 @@
 "Clear " = "Clear ";
 "Clear date" = "Clear date";
 "Clear phone data" = "Clear phone data";
+"Clear search" = "Clear search";
 "Clear search filters" = "Clear search filters";
 "Clear selection" = "Clear selection";
 "Clear service address" = "Clear service address";
@@ -487,8 +491,13 @@
 "Disconnect this phone?" = "Disconnect this phone?";
 "Disconnected" = "Disconnected";
 "Disconnected for this session. " = "Disconnected for this session. ";
+"Disconnected for this session. Open connection setup to finish local token cleanup." = "Disconnected for this session. Open connection setup to finish local token cleanup.";
+"Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again." = "Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again.";
+"Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved." = "Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved.";
+"Disconnected for this session. The saved connection token could not be removed from this phone." = "Disconnected for this session. The saved connection token could not be removed from this phone.";
 "Disconnected for this session. {0}" = "Disconnected for this session. {0}";
 "Disconnected on this phone. Existing applications remain with the service." = "Disconnected on this phone. Existing applications remain with the service.";
+"Disconnected on this phone. The new connection was not saved. Try pairing again." = "Disconnected on this phone. The new connection was not saved. Try pairing again.";
 "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service." = "Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service.";
 "Disconnecting keeps your phone draft and does not delete service data. Manage account opens the separate deletion option. Employer copies are governed by that employer." = "Disconnecting keeps your phone draft and does not delete service data. Manage account opens the separate deletion option. Employer copies are governed by that employer.";
 "Discover" = "Discover";
@@ -556,6 +565,7 @@
 "Employer searches and links" = "Employer searches and links";
 "Employer website" = "Employer website";
 "English" = "English";
+"Enter a connection code" = "Enter a connection code";
 "Enter a number from 0 to 60, or leave blank." = "Enter a number from 0 to 60, or leave blank.";
 "Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank." = "Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank.";
 "Enter an email address employers can reply to." = "Enter an email address employers can reply to.";
@@ -638,7 +648,6 @@
 "Future opportunities: {0}" = "Future opportunities: {0}";
 "Get application-service support" = "Get application-service support";
 "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." = "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing.";
-"Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates." = "Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates.";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "Greenhouse board";
 "HTTPS service address" = "HTTPS service address";
@@ -794,6 +803,8 @@
 "Location not specified" = "Location not specified";
 "Location or remote" = "Location or remote";
 "Location text (optional)" = "Location text (optional)";
+"Log in with Google" = "Log in with Google";
+"Log in with LinkedIn" = "Log in with LinkedIn";
 "Manage account" = "Manage account";
 "Manage account and delete hosted data" = "Manage account and delete hosted data";
 "Manage application connection" = "Manage application connection";
@@ -950,6 +961,7 @@
 "Opportunity saved on this phone." = "Opportunity saved on this phone.";
 "Opportunity saved to your workspace. No application was sent." = "Opportunity saved to your workspace. No application was sent.";
 "Opportunity saved." = "Opportunity saved.";
+"Optional LinkedIn sign-in is separate from this search." = "Optional LinkedIn sign-in is separate from this search.";
 "Optional dates" = "Optional dates";
 "Optional record detail; an unknown date is allowed." = "Optional record detail; an unknown date is allowed.";
 "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings." = "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings.";
@@ -964,9 +976,12 @@
 "Outcome uncertain" = "Outcome uncertain";
 "Outside current city criteria" = "Outside current city criteria";
 "Outside current country coverage" = "Outside current country coverage";
+"Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts." = "Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts.";
+"Overdue first. Some reminders could not be scheduled. Reopen the app to retry." = "Overdue first. Some reminders could not be scheduled. Reopen the app to retry.";
+"Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts." = "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts.";
+"Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped." = "Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped.";
 "Overdue follow-up · " = "Overdue follow-up · ";
 "Overdue follow-up · {0}" = "Overdue follow-up · {0}";
-"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date." = "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date.";
 "PDF CV added" = "PDF CV added";
 "PDF CV needed" = "PDF CV needed";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "PDF kept in your private draft. Save the connected profile when you are ready to share it.";
@@ -989,7 +1004,9 @@
 "Phone data" = "Phone data";
 "Phone data and recovery" = "Phone data and recovery";
 "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: " = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: ";
+"Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone." = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone.";
 "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: {0}" = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: {0}";
+"Phone data cleared and reconnect disabled. The saved token was removed, but the phone file could not finish cleanup. Retry disconnect in connection setup." = "Phone data cleared and reconnect disabled. The saved token was removed, but the phone file could not finish cleanup. Retry disconnect in connection setup.";
 "Phone data imported. Review the profile before saving online. Saved links and record history were merged; no application was approved or sent." = "Phone data imported. Review the profile before saving online. Saved links and record history were merged; no application was approved or sent.";
 "Phone data, backup and recovery" = "Phone data, backup and recovery";
 "Phone disconnected. Your separate offline draft is available." = "Phone disconnected. Your separate offline draft is available.";
@@ -1010,7 +1027,6 @@
 "Portfolio" = "Portfolio";
 "Portfolio HTTPS link (optional)" = "Portfolio HTTPS link (optional)";
 "Posted" = "Posted";
-"Preferences for your planning notes and earlier records. The Search tab uses its own explicit role, location and employer-board choices. These notes do not affect saved application records." = "Preferences for your planning notes and earlier records. The Search tab uses its own explicit role, location and employer-board choices. These notes do not affect saved application records.";
 "Preferences help describe your search. They do not confirm work authorization or employer eligibility." = "Preferences help describe your search. They do not confirm work authorization or employer eligibility.";
 "Preferred city text, optional" = "Preferred city text, optional";
 "Prepare a fresh review before applying." = "Prepare a fresh review before applying.";
@@ -1255,6 +1271,7 @@
 "Role words: {0}" = "Role words: {0}";
 "Role, skill or keyword" = "Role, skill or keyword";
 "Roles" = "Roles";
+"Roles from this alert" = "Roles from this alert";
 "Roles you want (separate with commas)" = "Roles you want (separate with commas)";
 "Run a complete current search before reviewing all results." = "Run a complete current search before reviewing all results.";
 "Run approved test applications" = "Run approved test applications";
@@ -1356,14 +1373,14 @@
 "Search selected employer boards, save jobs and prepare applications." = "Search selected employer boards, save jobs and prepare applications.";
 "Search selected public employer boards across locations and professions. You choose which boards and search words to use." = "Search selected public employer boards across locations and professions. You choose which boards and search words to use.";
 "Search selected public employer boards. No account or résumé upload is needed." = "Search selected public employer boards. No account or résumé upload is needed.";
-"Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work." = "Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work.";
+"Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV." = "Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV.";
+"Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work." = "Search sends the remote filter, location, these words, and the chosen boards to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work.";
 "Search stopped. Any earlier results are kept." = "Search stopped. Any earlier results are kept.";
 "Search stopped. Previous results and saved opportunities are kept." = "Search stopped. Previous results and saved opportunities are kept.";
 "Search stopped. Previous results are kept." = "Search stopped. Previous results are kept.";
 "Search target countries" = "Search target countries";
 "Search the public employer board for " = "Search the public employer board for ";
 "Search the public employer board for {0}" = "Search the public employer board for {0}";
-"Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs." = "Search uses the public Career Finder discovery service to retrieve postings from your selected Greenhouse and Lever employer boards. It receives the role words, location text and board choices you enter, along with normal connection information. No application token, account cookie, email, applicant profile or CV is sent. Public board metadata is cached by the service; search words are not forwarded to employers but may appear in ordinary hosting request logs.";
 "Searches titles, employers and available summaries." = "Searches titles, employers and available summaries.";
 "Searching employer boards…" = "Searching employer boards…";
 "Select Saudi employers only" = "Select Saudi employers only";
@@ -1416,6 +1433,7 @@
 "Showing {0} of {1} records" = "Showing {0} of {1} records";
 "Sign in and get a code" = "Sign in and get a code";
 "Sign in using your browser, then enter the one-time code here." = "Sign in using your browser, then enter the one-time code here.";
+"Sign in with Google" = "Sign in with Google";
 "Sign in with LinkedIn" = "Sign in with LinkedIn";
 "Signing in or connecting this phone does not copy profile details, upload your CV or submit an application." = "Signing in or connecting this phone does not copy profile details, upload your CV or submit an application.";
 "Skills" = "Skills";
@@ -1715,12 +1733,14 @@
 "These employer boards changed since the last page. Start a new search; your earlier results are still shown." = "These employer boards changed since the last page. Start a new search; your earlier results are still shown.";
 "These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share." = "These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share.";
 "These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved." = "These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved.";
-"These preferences stay on this device for your planning notes and earlier records. Search uses the role, location and board choices you enter on the Search tab. Salary and pay basis still need confirmation." = "These preferences stay on this device for your planning notes and earlier records. Search uses the role, location and board choices you enter on the Search tab. Salary and pay basis still need confirmation.";
+"These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications." = "These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications.";
+"These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately." = "These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately.";
 "These preferences use an unsupported version. Original data is preserved." = "These preferences use an unsupported version. Original data is preserved.";
 "These private records changed. They are kept; compare their current versions before choosing a workspace." = "These private records changed. They are kept; compare their current versions before choosing a workspace.";
 "These records are separate from every connected account. A backup includes saved roles, self-entered receipt notes, next actions and the saved planning profile. It contains no account credentials or application approvals." = "These records are separate from every connected account. A backup includes saved roles, self-entered receipt notes, next actions and the saved planning profile. It contains no account credentials or application approvals.";
 "These records changed. Review their latest versions before choosing." = "These records changed. Review their latest versions before choosing.";
 "These results changed while you were browsing. Start a new search; the previous results are still here." = "These results changed while you were browsing. Start a new search; the previous results are still here.";
+"These roles matched when this alert was sent. The employer may have changed or closed a posting." = "These roles matched when this alert was sent. The employer may have changed or closed a posting.";
 "These saved application records need a compatible app version. The original phone data has been preserved." = "These saved application records need a compatible app version. The original phone data has been preserved.";
 "These search fields exceed the supported limits. Earlier saved search data is kept." = "These search fields exceed the supported limits. Earlier saved search data is kept.";
 "These search results are available now, but could not be saved on this phone." = "These search results are available now, but could not be saved on this phone.";
@@ -1782,6 +1802,7 @@
 "This link is already saved. Your unfinished draft is kept so you can review its details or change the link." = "This link is already saved. Your unfinished draft is kept so you can review its details or change the link.";
 "This link is too long. Use a shorter link." = "This link is too long. Use a shorter link.";
 "This next action changed. Your draft is preserved. Export it before reloading the saved version." = "This next action changed. Your draft is preserved. Export it before reloading the saved version.";
+"This older alert’s original roles are no longer saved. Review the watched search’s current results." = "This older alert’s original roles are no longer saved. Review the watched search’s current results.";
 "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged." = "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged.";
 "This opportunity changed or is part of a review. It was kept; refresh before removing it." = "This opportunity changed or is part of a review. It was kept; refresh before removing it.";
 "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving." = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving.";
@@ -1845,8 +1866,10 @@
 "This search returned a repeated result. Search again before reviewing applications." = "This search returned a repeated result. Search again before reviewing applications.";
 "This search returned fewer results than reported. Search again before reviewing applications." = "This search returned fewer results than reported. Search again before reviewing applications.";
 "This search returned too many results. Narrow it and search again." = "This search returned too many results. Narrow it and search again.";
+"This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location." = "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location.";
 "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." = "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt.";
 "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." = "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service.";
+"This sign-in method is currently unavailable." = "This sign-in method is currently unavailable.";
 "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only." = "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only.";
 "This storage provider cannot open earlier recovery areas." = "This storage provider cannot open earlier recovery areas.";
 "This storage provider cannot remove earlier recovery areas." = "This storage provider cannot remove earlier recovery areas.";
@@ -1963,6 +1986,7 @@
 "Website or portfolio (optional)" = "Website or portfolio (optional)";
 "Weekly" = "Weekly";
 "What comes next" = "What comes next";
+"With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped." = "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped.";
 "Work arrangement" = "Work arrangement";
 "Work preferences" = "Work preferences";
 "Workspace" = "Workspace";
@@ -2004,6 +2028,9 @@
 "Your chosen record is current. Earlier versions are kept on this phone." = "Your chosen record is current. Earlier versions are kept on this phone.";
 "Your configured application service stores the applicant details, CV, opportunities, review choices and submission history you send to it. Its operator controls account access, retention, recovery and deletion. Consult that operator's privacy and support information." = "Your configured application service stores the applicant details, CV, opportunities, review choices and submission history you send to it. Its operator controls account access, retention, recovery and deletion. Consult that operator's privacy and support information.";
 "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept." = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept.";
+"Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved." = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved.";
+"Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone." = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone.";
+"Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone. The phone draft file could not record this change. Its existing contents are preserved." = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone. The phone draft file could not record this change. Its existing contents are preserved.";
 "Your country (optional)" = "Your country (optional)";
 "Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application." = "Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application.";
 "Your custom service" = "Your custom service";
@@ -2029,6 +2056,7 @@
 "Your newly selected PDF is kept: {0}" = "Your newly selected PDF is kept: {0}";
 "Your next action" = "Your next action";
 "Your opportunities" = "Your opportunities";
+"Your opportunities are still here. Try another term or clear the search." = "Your opportunities are still here. Try another term or clear the search.";
 "Your opportunities are still here. Try another term or show all records." = "Your opportunities are still here. Try another term or show all records.";
 "Your other application records are still available." = "Your other application records are still available.";
 "Your phone draft" = "Your phone draft";
