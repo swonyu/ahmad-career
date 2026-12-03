@@ -1527,6 +1527,43 @@ private final class LifecycleSuite {
             try check(!store.saveRecord(draft, context: context, now: now), "An earlier editor revision cannot overwrite a newer saved record")
             scenarios += 1
         }
+        // Current-search selection uses the same prior-attempt route. A rejected or already-sent receipt stays excluded,
+        // including when the receipt omits its link and only names the saved job.
+        do {
+            func job(_ id: String, _ url: String) -> [String: ApplicationValue] {
+                ["id": .string(id), "url": .string(url), "title": .string("Synthetic role"), "company": .string("Fixture")]
+            }
+            let rejectedURL = "https://jobs.example/rejected"
+            let sentURL = "https://jobs.example/sent"
+            let omittedCountURL = "https://jobs.example/omitted-count"
+            let linkedURL = "https://jobs.example/linked-only"
+            let nestedURL = "https://jobs.example/nested"
+            let otherURL = "https://jobs.example/other"
+            let jobs = [job("job-rejected", rejectedURL), job("job-sent", sentURL), job("job-omitted", omittedCountURL),
+                        job("job-linked", linkedURL), job("job-nested", nestedURL)]
+            let attempts: [[String: ApplicationValue]] = [
+                ["id": .string("attempt-rejected"), "state": .string("rejected"), "url": .string(rejectedURL), "jobId": .string("job-rejected")],
+                ["id": .string("attempt-sent"), "state": .string("cancelled"), "url": .string(sentURL), "jobId": .string("job-sent"),
+                 "dispatchCount": .number(1), "dispatchedAt": .string("2026-12-01T00:00:00Z")],
+                ["id": .string("attempt-omitted-count"), "state": .string("cancelled"), "url": .string(omittedCountURL), "jobId": .string("job-omitted")],
+                ["id": .string("attempt-linked"), "state": .string("rejected"), "jobId": .string("job-linked")],
+                ["id": .string("attempt-nested"), "state": .string("cancelled"), "job": .object(["url": .string(nestedURL)]), "dispatchCount": .number(1)],
+                ["id": .string("attempt-unknown"), "state": .string("rejected"), "jobId": .string("missing-job")]
+            ]
+            let service = TestService()
+            service.handle = { _ in self.workspace(3, jobs: jobs, attempts: attempts) }
+            let (store, _, _) = try fixture(try initial(), service: service)
+            try check(await store.refresh(), "The prior-attempt fixture loads through the workspace parser")
+            try check(store.hasPriorApplicationOrMarked(url: rejectedURL), "A rejected receipt keeps that posting out of the next batch")
+            try check(store.hasPriorApplicationOrMarked(url: sentURL), "A cancellation that already sent keeps that posting out of the next batch")
+            try check(store.hasPriorApplicationOrMarked(url: omittedCountURL), "A cancellation with no dispatch count still keeps that posting out of the next batch")
+            try check(store.hasPriorApplicationOrMarked(url: linkedURL), "A receipt that names the saved job still blocks that posting when its own URL is absent")
+            try check(store.hasPriorApplicationOrMarked(url: nestedURL), "A receipt URL nested on the job still blocks that posting")
+            try check(!store.hasPriorApplicationOrMarked(url: otherURL), "An unrelated posting is not blocked by another job's receipt")
+            try check(!service.calls.contains { ["prepare", "submit", "advance", "stop"].contains($0.route) },
+                      "Recognizing a prior attempt does not prepare or send an application")
+            scenarios += 1
+        }
         // Bad dates/notes and unreadable future record formats never overwrite existing phone data.
         do {
             var state = PhoneApplicationState(); state.jobs = [localJob]

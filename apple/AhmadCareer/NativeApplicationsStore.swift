@@ -1172,9 +1172,17 @@ final class NativeApplicationsStore: ObservableObject {
     }
     func hasPriorApplicationOrMarked(url: String) -> Bool {
         let identity = MobileApplicationPolicy.jobIdentity(url)
-        return attempts.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+        return attempts.contains { attemptIdentity($0) == identity }
             || state.applicationRecords.contains { ($0.scope == state.recordScope || $0.scope.isLocal)
                 && $0.identity == identity && !$0.archived && $0.appliedElsewhere }
+    }
+    /// A receipt can omit its top-level link. The nested job link, or the saved job named by the receipt, still identifies that posting.
+    private func attemptIdentity(_ row: [String: ApplicationValue]) -> String {
+        let direct = row["url"]?.string ?? row["job"]?.object["url"]?.string ?? ""
+        if !direct.isEmpty { return MobileApplicationPolicy.jobIdentity(direct) }
+        guard let jobID = row["jobId"]?.string,
+              let saved = jobs.first(where: { $0["id"]?.string == jobID })?["url"]?.string, !saved.isEmpty else { return "" }
+        return MobileApplicationPolicy.jobIdentity(saved)
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
