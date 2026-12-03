@@ -619,6 +619,14 @@ private final class DiscoverySuite {
             let unique = CurrentSearchApplicationPolicy.nextBatch([supported, duplicate, all[3]], excluding: [])
             try check(unique.map(\.id) == [supported.id, all[3].id],
                       "A duplicated canonical posting appears in only one review batch")
+            var arabic = Locale.Components(languageCode: "ar")
+            arabic.numberingSystem = Locale.NumberingSystem("arab")
+            let arabicCount = CurrentSearchApplicationPolicy.countText(20, locale: Locale(components: arabic))
+            try check(CurrentSearchApplicationPolicy.countText(20, locale: Locale(identifier: "en")) == "20",
+                      "English batch counts stay Western digits")
+            try check(arabicCount.unicodeScalars.contains { (0x0660...0x0669).contains($0.value) }
+                      && !arabicCount.unicodeScalars.contains { (0x0030...0x0039).contains($0.value) },
+                      "Arabic-Indic batch counts use Arabic-Indic digits for the same quantity")
             scenarios += 1
         }
         // The review screen and the next-batch gate share this fixture: two eligible jobs, one blocked,

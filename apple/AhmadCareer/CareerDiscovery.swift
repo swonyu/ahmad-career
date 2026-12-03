@@ -129,6 +129,10 @@ enum CurrentSearchApplicationPolicy {
             canPrepare(job) && seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted
         }.prefix(20).map { $0 }
     }
+    /// Visible and spoken batch counts follow the reader's number system, including Arabic-Indic digits.
+    static func countText(_ value: Int, locale: Locale) -> String {
+        value.formatted(.number.locale(locale))
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {
