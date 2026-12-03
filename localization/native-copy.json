@@ -2158,6 +2158,10 @@
     "This review changed. Check the jobs and approve again.": "تغيّرت هذه المراجعة. راجع الوظائف ثم أكّد موافقتك مجددًا.",
     "Review the eligible jobs before approving.": "راجع الوظائف المتاحة للتقديم قبل الموافقة.",
     "This connection can approve these jobs after the remaining retry wait ends.": "يمكنك الموافقة على هذه الوظائف عبر هذا الاتصال بعد انتهاء مدة الانتظار المتبقية.",
-    "Retry becomes available after {0}.": "يمكنك إعادة المحاولة بعد {0}."
+    "Retry becomes available after {0}.": "يمكنك إعادة المحاولة بعد {0}.",
+    "Search listed Saudi employer boards": "البحث في لوحات جهات العمل السعودية المذكورة",
+    "Clear only the job title or keywords; keep the same boards, location and remote setting.": "امسح المسمى الوظيفي أو الكلمات المفتاحية فقط، مع الإبقاء على لوحات جهات العمل والموقع وخيار العمل عن بُعد كما هي.",
+    "Search without job title or keywords": "البحث دون مسمى وظيفي أو كلمات مفتاحية",
+    "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.": "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد."
   }
 }

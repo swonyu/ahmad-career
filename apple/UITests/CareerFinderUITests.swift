@@ -2842,16 +2842,18 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    func testRiyadhBoardSuggestionChecksAnotherBoardOnlyAfterZeroDefaultResults() {
+    func testRiyadhZeroOffersSaudiBoardsThenExplicitRoleWidening() {
         for (language, city, keywords, searchTab, buttonText) in [
-            ("(en)", "Riyadh", "", "Search", "Search Tamara's board"),
-            ("(ar)", "الرياض", "", "البحث", "ابحث في لوحة تمارا"),
-            ("(en)", "Riyadh", "IT Manager", "Search", "Search Tamara's board"),
-            ("(ar)", "الرياض", "IT Manager", "البحث", "ابحث في لوحة تمارا")
+            ("(en)", "Riyadh", "", "Search", "Search listed Saudi employer boards"),
+            ("(ar)", "الرياض", "", "البحث", "البحث في لوحات جهات العمل السعودية المذكورة"),
+            ("(en)", "Riyadh", "IT Manager", "Search", "Search listed Saudi employer boards"),
+            ("(ar)", "الرياض", "IT Manager", "البحث", "البحث في لوحات جهات العمل السعودية المذكورة"),
+            ("(en)", "Riyadh", "software", "Search", "Search listed Saudi employer boards"),
+            ("(ar)", "الرياض", "software", "البحث", "البحث في لوحات جهات العمل السعودية المذكورة")
         ] {
             let app = launch(languages: language, riyadhBoardSuggestion: true)
             tab(searchTab, in: app)
-            let suggestion = app.buttons["discovery.riyadhBoardSuggestion"]
+            let suggestion = app.buttons["discovery.saudiBoardSuggestion"]
             XCTAssertFalse(suggestion.exists, "No board is selected before a completed search")
             if !keywords.isEmpty { replace(app.textFields["discovery.keywords"], with: keywords, in: app) }
             replace(app.textFields["discovery.location"], with: city, in: app)
@@ -2862,15 +2864,34 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
             reveal(suggestion, in: app)
             XCTAssertEqual(suggestion.label, buttonText)
-            capture("riyadh-board-suggestion-\(language == "(ar)" ? "ar" : "en")-\(keywords.isEmpty ? "blank" : "typed")", app: app)
+            capture("riyadh-board-suggestion-\(language == "(ar)" ? "ar" : "en")-\(keywords.isEmpty ? "blank" : keywords == "software" ? "second-zero" : "typed")", app: app)
             suggestion.tap()
+            if keywords == "software" {
+                let broaden = app.buttons["discovery.broadenRoleWords"]
+                XCTAssertTrue(broaden.waitForExistence(timeout: 5), "A second completed zero needs a direct next action")
+                top(app)
+                let words = app.textFields["discovery.keywords"]
+                XCTAssertTrue(words.waitForExistence(timeout: 5))
+                XCTAssertEqual(words.value as? String, keywords,
+                               "The first action keeps the entered role words even when the second search is empty")
+                reveal(broaden, in: app)
+                XCTAssertEqual(broaden.label, language == "(ar)" ? "البحث دون مسمى وظيفي أو كلمات مفتاحية" : "Search without job title or keywords")
+                capture("riyadh-second-zero-\(language == "(ar)" ? "ar" : "en")", app: app)
+                broaden.tap()
+            }
             let role = element("discovery.job.fixture-tamara-riyadh", app: app)
             reveal(role, in: app)
-            XCTAssertTrue(role.exists, "The existing Search action should show the synthetic Tamara result")
+            XCTAssertTrue(role.exists, "The explicit Saudi board search should show a synthetic Riyadh result")
+            if keywords == "software" { capture("riyadh-broadened-\(language == "(ar)" ? "ar" : "en")", app: app) }
             top(app)
             XCTAssertTrue(app.textFields["discovery.location"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.textFields["discovery.location"].value as? String, city)
-            if !keywords.isEmpty { XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, keywords) }
+            if keywords == "software" {
+                XCTAssertNotEqual(app.textFields["discovery.keywords"].value as? String, keywords,
+                                  "Only the chosen second action removes the role words")
+            } else if !keywords.isEmpty {
+                XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, keywords)
+            }
             app.terminate()
         }
     }

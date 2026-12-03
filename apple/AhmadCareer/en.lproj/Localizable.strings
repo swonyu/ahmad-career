@@ -336,6 +336,7 @@
 "Clarify the responsibilities, working hours, decision-making scope and expectations for this role." = "Clarify the responsibilities, working hours, decision-making scope and expectations for this role.";
 "Clear " = "Clear ";
 "Clear date" = "Clear date";
+"Clear only the job title or keywords; keep the same boards, location and remote setting." = "Clear only the job title or keywords; keep the same boards, location and remote setting.";
 "Clear phone data" = "Clear phone data";
 "Clear search" = "Clear search";
 "Clear search filters" = "Clear search filters";
@@ -1373,6 +1374,7 @@
 "Search countries" = "Search countries";
 "Search is temporarily busy. Wait before trying again." = "Search is temporarily busy. Wait before trying again.";
 "Search jobs" = "Search jobs";
+"Search listed Saudi employer boards" = "Search listed Saudi employer boards";
 "Search privacy and data use" = "Search privacy and data use";
 "Search receipts by role, employer or reference" = "Search receipts by role, employer or reference";
 "Search saved opportunities" = "Search saved opportunities";
@@ -1387,6 +1389,7 @@
 "Search target countries" = "Search target countries";
 "Search the public employer board for " = "Search the public employer board for ";
 "Search the public employer board for {0}" = "Search the public employer board for {0}";
+"Search without job title or keywords" = "Search without job title or keywords";
 "Searches titles, employers and available summaries." = "Searches titles, employers and available summaries.";
 "Searching employer boards…" = "Searching employer boards…";
 "Select Saudi employers only" = "Select Saudi employers only";
@@ -1710,6 +1713,7 @@
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "The suggested boards found no matches. Search Tamara's public board with these filters.";
+"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting." = "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.";
 "The watched boards could not be checked completely. No alert was sent." = "The watched boards could not be checked completely. No alert was sent.";
 "The workspace changed during its read." = "The workspace changed during its read.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "The workspace changed while choosing a PDF. Choose it again from the intended profile.";

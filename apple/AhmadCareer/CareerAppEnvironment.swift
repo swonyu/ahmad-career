@@ -433,7 +433,12 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
     private let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse",
-        region: "global", board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+        region: "global", board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara", employerCountry: "SA")
+    private let brkz = DiscoverySource(id: "greenhouse:brkz", name: "BRKZ", provider: "greenhouse",
+        region: "global", board: "brkz", boardUrl: "https://job-boards.greenhouse.io/brkz", employerCountry: "SA")
+    private let soum = DiscoverySource(id: "lever:global:soum", name: "Soum", provider: "lever",
+        region: "global", board: "soum", boardUrl: "https://jobs.lever.co/soum", employerCountry: "SA")
+    private var saudiBoards: [DiscoverySource] { [tamara, brkz, soum] }
     private let retainedA = DiscoverySource(id: "lever:global:synthetic-a", name: "Shared synthetic name", provider: "lever",
         region: "global", board: "synthetic-a", boardUrl: "https://jobs.lever.co/synthetic-a")
     private let retainedB = DiscoverySource(id: "lever:global:synthetic-b", name: "Shared synthetic name", provider: "lever",
@@ -465,7 +470,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         if riyadhSuggestion {
             let defaults = defaultRiyadhSources
-            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults.map(\.id), sources: defaults + [tamara],
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults.map(\.id), sources: defaults + saudiBoards,
                 limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
         }
         return DiscoveryCatalog(ok: true, version: 1, defaultSources: [source.id], sources: [source],
@@ -502,8 +507,9 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         if riyadhSuggestion {
             let checked = ISO8601DateFormatter().string(from: Date())
-            let selected = query.sources == [tamara.id] ? [tamara] : defaultRiyadhSources
-            let jobs = query.sources == [tamara.id] ? [DiscoveryJob(id: "fixture-tamara-riyadh", sourceId: tamara.id,
+            let onSaudiBoards = query.sources == saudiBoards.map(\.id)
+            let selected = onSaudiBoards ? saudiBoards : defaultRiyadhSources
+            let jobs = onSaudiBoards && query.keywords != "software" ? [DiscoveryJob(id: "fixture-tamara-riyadh", sourceId: tamara.id,
                 sourceName: tamara.name, provider: tamara.provider, title: "Synthetic Riyadh role", company: tamara.name,
                 url: tamara.boardUrl + "/jobs/1111111111", location: "Riyadh", country: "SA", remote: true,
                 summary: "Offline synthetic role only", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)] : []
