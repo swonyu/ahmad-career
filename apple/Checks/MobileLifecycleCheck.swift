@@ -1232,6 +1232,38 @@ private final class LifecycleSuite {
             try check(store.profile.firstName == "Latest service" && store.revision == 4 && !store.profileNeedsSync, "Discard uses current service profile instead of reverting its newer revision")
             scenarios += 1
         }
+        // An interrupted invalid replacement checkpoints the pending PDF, then relaunch restores its exact file.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Interrupted PDF replacement must not contact the service") }
+            var state = try initial()
+            var pending = state.profile
+            let pdfA = pdf
+            try pending.selectResume(pdfA, filename: "Pending-A.pdf")
+            var rejectedB = pdfA
+            rejectedB.replaceSubrange(0..<8, with: Data("REJECTED".utf8))
+            try check(pdfA != rejectedB && pdfA.starts(with: Data("%PDF-".utf8)) && !rejectedB.starts(with: Data("%PDF-".utf8)),
+                      "Synthetic replacement B is a different file from pending PDF A")
+            state.retainDraft(pending, basedOn: state.profileRevision)
+            let (store, folder, tokens) = try fixture(state, service: service)
+            try check(store.profileNeedsSync && store.profile.resumeName == "Pending-A.pdf" && store.profile.resumeData == pdfA,
+                      "Pending PDF A is stored with its exact name and bytes before the interrupted replacement")
+            var interrupted = store.profile
+            var rejected = false
+            do { try interrupted.selectResume(rejectedB, filename: "Rejected-B.pdf") } catch { rejected = true }
+            try check(rejected && interrupted.resumeName == "Pending-A.pdf" && interrupted.resumeData == pdfA,
+                      "Rejected B leaves the pending editor on A's original name and bytes")
+            try check(store.keepProfileDraft(interrupted, context: store.editContext),
+                      "The interrupted replacement checkpoints the unchanged pending draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Pending-A.pdf"
+                      && reopened.profile.resumeData == pdfA
+                      && reopened.profile.resumeData != rejectedB
+                      && service.calls.isEmpty,
+                      "Relaunch restores pending PDF A's exact name and bytes without contacting a service")
+            scenarios += 1
+        }
         // Failed disk writes must never report a durable profile confirmation; corrupted drafts remain untouched.
         do {
             let service = TestService(); let (store, folder, _) = try fixture(initial(), service: service)
