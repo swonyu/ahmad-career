@@ -188,11 +188,12 @@ struct NativeApplicationsScreen: View {
 
     private var hasSavedOpportunities: Bool { !model.savedOpportunities.isEmpty || !career.savedJobs.isEmpty }
     private var reviewActionTitle: String {
-        guard model.connected else { return hasSavedOpportunities ? "Open saved jobs" : "Search jobs" }
+        guard model.connected else { return l10n(hasSavedOpportunities ? "Open saved jobs" : "Search jobs") }
         if model.mode != "test" && model.liveSubmissionEnabled != true {
-            return model.selected.isEmpty ? "Select opportunities to check" : "Check application options"
+            return l10n(model.selected.isEmpty ? "Select opportunities to check" : "Check application options")
         }
-        return model.selected.isEmpty ? "Select opportunities to apply" : "Review applications: \(model.selected.count)"
+        guard !model.selected.isEmpty else { return l10n("Select opportunities to apply") }
+        return l10n.format("Review applications: {0}", [CurrentSearchApplicationPolicy.countText(model.selected.count, locale: l10n.locale)])
     }
     private var confirmed: Int { model.displayConfirmedApplicationCount }
     private var uncertain: Int { model.displayUncertainApplicationCount }
@@ -304,7 +305,7 @@ struct NativeApplicationsScreen: View {
                             if dynamicTypeSize.isAccessibilitySize {
                                 VStack(alignment: .leading, spacing: 8) {
                                     if model.busy { ProgressView().tint(ApplyDesign.actionText) }
-                                    Text(l10n(reviewActionTitle))
+                                    Text(reviewActionTitle)
                                         .font(.subheadline.weight(.semibold))
                                         .multilineTextAlignment(.leading).lineLimit(nil)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -314,7 +315,7 @@ struct NativeApplicationsScreen: View {
                                 HStack {
                                     if model.busy { ProgressView().tint(ApplyDesign.actionText) }
                                     Image(systemName: "paperplane.fill")
-                                    Text(l10n(reviewActionTitle)).font(.subheadline.weight(.semibold))
+                                    Text(reviewActionTitle).font(.subheadline.weight(.semibold))
                                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 4)
                                     Image(systemName: "arrow.forward")
@@ -325,7 +326,7 @@ struct NativeApplicationsScreen: View {
                     .buttonStyle(.plain).foregroundStyle(ApplyDesign.actionText)
                     .background(ApplyDesign.actionFill, in: RoundedRectangle(cornerRadius: 16))
                     .accessibilityIdentifier(model.connected ? "applications.review" : "applications.manual")
-                    .accessibilityLabel(l10n(reviewActionTitle))
+                    .accessibilityLabel(reviewActionTitle)
                     .disabled(model.busy || model.connected && model.selected.isEmpty)
                     .opacity(model.busy || model.connected && model.selected.isEmpty ? 0.65 : 1)
                     if model.connected && !dynamicTypeSize.isAccessibilitySize {
