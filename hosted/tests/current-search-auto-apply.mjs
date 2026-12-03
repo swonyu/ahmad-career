@@ -129,6 +129,28 @@ test('a changed displayed search cannot be silently replaced by a new first page
     async () => assert.fail('No cursor was returned'), () => {}, () => {}, shown), /could not be completed safely/);
 });
 
+test('a rejected or already-sent stop is not eligible for another automatic review', () => {
+  const jobs = [0, 1, 2, 3, 4].map(job);
+  const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false, totalMatches: jobs.length,
+    sources: [source], jobs, duplicateResults: 0 };
+  const attempt = (index, state, extra = {}) => ({ url: job(index).url, state, planId: 'closed', ...extra });
+  const workspace = { ...emptyWorkspace(), recoverablePlans: [
+    { id: 'closed', stopped: true, expiresAt: '2026-12-03T00:00:00.000Z' },
+  ], attempts: [
+    attempt(0, 'cancelled', { dispatchCount: 0, dispatchedAt: null }),
+    attempt(1, 'cancelled', { dispatchCount: 1, dispatchedAt: null }),
+    attempt(2, 'cancelled', { dispatchCount: 0, dispatchedAt: stamp }),
+    attempt(3, 'cancelled'),
+    attempt(4, 'rejected', { dispatchCount: 1, dispatchedAt: stamp }),
+  ] };
+  const selected = auto.selectCurrentSearchJobs(frozen, [], workspace, Date.parse(stamp));
+  assert.deepEqual(Array.from(selected.dispositions, item => item.kind),
+    ['eligible', 'uncertain', 'uncertain', 'uncertain', 'uncertain']);
+  assert.equal(selected.eligible.length, 1);
+  assert.equal(selected.eligible[0].id, 'synthetic-0');
+  assert.equal(selected.uncertain, 4);
+});
+
 test('dispositions separate stale, manual, uncertain, active and expired reviews', () => {
   const jobs = [job(0), { ...job(1), stale: true, autoApplySupported: false },
     { ...job(2), autoApplySupported: false }, job(3), job(4), job(5)];

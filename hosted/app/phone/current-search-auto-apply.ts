@@ -123,7 +123,11 @@ export function selectCurrentSearchJobs(
     const plan = plans.get(attempt.planId);
     const pendingReview = activePlanIds.has(attempt.planId)
       || (plan ? !plan.stopped && Date.parse(plan.expiresAt) > now : reviewsMayBeOmitted);
-    const kind = attempt.state === "uncertain" ? "uncertain"
+    // A cancelled attempt can be reviewed again only when the service explicitly
+    // records that nothing was sent. A missing count, a dispatch time, a positive
+    // count, or a rejection is an outcome that must not become eligible again.
+    const stoppedBeforeSending = attempt.state === "cancelled" && attempt.dispatchCount === 0 && !attempt.dispatchedAt;
+    const kind = attempt.state === "uncertain" || attempt.state === "rejected" || (attempt.state === "cancelled" && !stoppedBeforeSending) ? "uncertain"
       : ["confirmed", "dispatching", "rate_limited"].includes(attempt.state) ? "tracked"
         : attempt.state === "ready" && pendingReview ? "tracked"
           : attempt.state === "ready" ? "expired" : null;
