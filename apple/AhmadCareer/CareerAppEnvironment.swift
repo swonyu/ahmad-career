@@ -591,7 +591,31 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
 
-    init(mode: String) { self.mode = mode }
+    init(mode: String) {
+        self.mode = mode
+        if mode == "prefilled-review" {
+            // Open the actual Apply review without depending on Search consent
+            // geometry. This uses only a UUID-scoped offline test workspace.
+            let job: [String: ApplicationValue] = [
+                "id": .string("synthetic-job-1"), "title": .string("Synthetic role 01"),
+                "company": .string("Synthetic employer"),
+                "url": .string("https://jobs.lever.co/career-fixture/00000001-0000-4000-8000-000000000000")
+            ]
+            let item: [String: ApplicationValue] = [
+                "jobId": .string("synthetic-job-1"), "state": .string("ready"), "job": .object(job),
+                "payloadSummary": .object(["name": .string("Synthetic candidate"),
+                    "comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)])
+            ]
+            savedJobs = [job]
+            attempts = [["id": .string("synthetic-attempt-1-0"), "state": .string("ready"),
+                "url": job["url"] ?? .null, "planId": .string("synthetic-plan-1")]]
+            plans = [["id": .string("synthetic-plan-1"), "digest": .string("synthetic-digest-1"),
+                "profileRevision": .number(0),
+                "expiresAt": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))),
+                "items": .array([.object(item)])]]
+            planCount = 1
+        }
+    }
     private var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
         value["revision"] = .number(Double(profileRevision)); value["resume"] = .null
@@ -622,7 +646,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         let checked = ISO8601DateFormatter().string(from: Date())
-        let all = (1...25).map { number in
+        let all = (1...(mode == "prefilled-choices" ? 1 : 25)).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
                 url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
@@ -679,8 +703,15 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             let id = "synthetic-plan-\(planCount)"
             let items: [[String: ApplicationValue]] = ids.compactMap { jobID in
                 guard let job = savedJobs.first(where: { $0["id"]?.string == jobID }) else { return nil }
+                var summary: [String: ApplicationValue] = ["name": .string("Synthetic candidate")]
+                if ["prefilled-choices", "prefilled-review"].contains(mode) && jobID == "synthetic-job-1" {
+                    let shown: [String: ApplicationValue] = planCount == 1
+                        ? ["comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)]
+                        : body?["answers"]?.object[jobID]?.object ?? [:]
+                    summary.merge(shown) { _, updated in updated }
+                }
                 return ["jobId": .string(jobID), "state": .string("ready"), "job": .object(job),
-                        "payloadSummary": .object(["name": .string("Synthetic candidate")])]
+                        "payloadSummary": .object(summary)]
             }
             let plan: [String: ApplicationValue] = ["id": .string(id), "digest": .string("synthetic-digest-\(planCount)"),
                 "profileRevision": .number(Double(profileRevision)),
