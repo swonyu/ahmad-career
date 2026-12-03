@@ -611,6 +611,7 @@ struct NativeApplicationProfileEditor: View {
     private let openPickerOnAppear: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: PhoneApplicationProfile
     @State private var original: PhoneApplicationProfile
     @State private var originallyDirty: Bool
@@ -946,10 +947,12 @@ struct NativeApplicationProfileEditor: View {
                     .font(.footnote).fixedSize(horizontal: false, vertical: true)
             } else {
                 if let suggestion = model.currentLinkedInSuggestion(for: context) {
-                    Button(l10n("Review LinkedIn suggestions")) {
+                    Button {
                         focusedField = nil
                         selectedLinkedInFields = suggestion.defaultFields(in: draft)
                         reviewingLinkedIn = suggestion
+                    } label: {
+                        linkedInActionLabel("Review LinkedIn suggestions")
                     }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.review")
                     if reviewingLinkedIn == suggestion {
                         ForEach(LinkedInProfileSuggestion.Field.allCases, id: \.self) { field in
@@ -973,7 +976,7 @@ struct NativeApplicationProfileEditor: View {
                         }
                         Text(l10n("Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("Use selected details in my draft")) {
+                        Button {
                             guard let current = model.currentLinkedInSuggestion(for: context), current == reviewingLinkedIn else {
                                 reviewingLinkedIn = nil
                                 issue = "The connected workspace changed. Refresh its LinkedIn details before using them."
@@ -981,6 +984,8 @@ struct NativeApplicationProfileEditor: View {
                             }
                             draft = current.applying(selectedLinkedInFields, to: draft)
                             reviewingLinkedIn = nil; selectedLinkedInFields = []; issue = nil
+                        } label: {
+                            linkedInActionLabel("Use selected details in my draft")
                         }.disabled(occupied || conflicts || selectedLinkedInFields.isEmpty)
                             .accessibilityIdentifier("profile.linkedinSuggestion.apply")
                     }
@@ -989,14 +994,16 @@ struct NativeApplicationProfileEditor: View {
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
                 if model.connected {
-                    Button(l10n("Refresh LinkedIn details")) {
+                    Button {
                         Task { if !(await model.refresh()) { issue = model.message } }
+                    } label: {
+                        linkedInActionLabel("Refresh LinkedIn details")
                     }.disabled(occupied).accessibilityIdentifier("profile.linkedinSuggestion.refresh")
                     if linkedInStatus == true,
                        let account = MobileApplicationPolicy.servicePageURL(.account, address: model.serviceAddress) {
                         NativeHostedServiceLink(url: account, prepare: { focusedField = nil },
                                                 allowed: { checkpointBeforeLinkedIn() }) {
-                            Label(l10n("Link LinkedIn in your browser"), systemImage: "safari")
+                            Label { linkedInActionLabel("Link LinkedIn in your browser") } icon: { Image(systemName: "safari") }
                         }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.account")
                     }
                 } else {
@@ -1005,10 +1012,12 @@ struct NativeApplicationProfileEditor: View {
                     } else if linkedInStatus == true {
                         NativeHostedServiceLink(url: LinkedInSignInStatus.signInURL, prepare: { focusedField = nil },
                                                 allowed: { checkpointBeforeLinkedIn() }) {
-                            Label(l10n("Sign in with LinkedIn"), systemImage: "safari")
+                            Label { linkedInActionLabel("Sign in with LinkedIn") } icon: { Image(systemName: "safari") }
                         }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.signIn")
-                        Button(l10n("Connect this phone with your code")) {
+                        Button {
                             if checkpointBeforeLinkedIn() { linkedInConnection = true }
+                        } label: {
+                            linkedInActionLabel("Connect this phone with your code")
                         }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinSuggestion.connect")
                     } else if linkedInStatusChecked && linkedInStatus == false {
                         Text(l10n("LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later."))
@@ -1017,8 +1026,10 @@ struct NativeApplicationProfileEditor: View {
                         Text(l10n("LinkedIn sign-in availability could not be checked. Enter your details manually or try again."))
                             .font(.footnote).fixedSize(horizontal: false, vertical: true)
                     }
-                    Button(l10n("Check LinkedIn availability again")) {
+                    Button {
                         Task { await checkLinkedInAvailability() }
+                    } label: {
+                        linkedInActionLabel("Check LinkedIn availability again")
                     }.disabled(checkingLinkedInStatus || occupied)
                         .accessibilityIdentifier("profile.linkedinSuggestion.checkAvailability")
                 }
@@ -1027,6 +1038,12 @@ struct NativeApplicationProfileEditor: View {
             Text(l10n("Signing in or connecting this phone does not copy profile details, upload your CV or submit an application."))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+    private func linkedInActionLabel(_ title: String) -> some View {
+        Text(l10n(title))
+            .multilineTextAlignment(.leading)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
     }
     private func checkpointBeforeLinkedIn() -> Bool {
         guard !occupied, !conflicts else { return false }
