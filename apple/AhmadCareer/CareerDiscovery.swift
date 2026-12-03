@@ -140,6 +140,16 @@ struct DiscoveryBoardIdentity: Identifiable, Equatable {
 }
 
 enum DiscoveryPresentation {
+    static func employerDate(_ job: DiscoveryJob, now: Date = Date()) -> (date: Date, published: Bool)? {
+        func valid(_ value: String?) -> Date? {
+            guard let value, let date = CareerFeed.parsedDate(value),
+                  date.timeIntervalSince1970 >= 0, date <= now.addingTimeInterval(60) else { return nil }
+            return date
+        }
+        if let date = valid(job.publishedAt) { return (date, true) }
+        if let date = valid(job.updatedAt) { return (date, false) }
+        return nil
+    }
     static func sourceAvailabilityKey(status: String, restored: Bool) -> String {
         switch status {
         case "fresh": return restored ? "Saved result from an earlier check" : "Fetched for this search"
