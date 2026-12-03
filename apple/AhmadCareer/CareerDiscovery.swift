@@ -168,6 +168,13 @@ enum DiscoveryPresentation {
         }
     }
     static func offersSubmittedRetry(status: String?) -> Bool { status == "partial" || status == "unavailable" }
+    /// Direct board links need a stable identity. A shared employer name or token
+    /// does not distinguish Greenhouse from Lever, or the EU host from the global host.
+    static func directBoardLinkLabel(employer: String?, identity: DiscoveryBoardIdentity, format: (String, [String]) -> String) -> String {
+        let name = employer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let visible = name.isEmpty || name == identity.id ? identity.id : name + " · " + identity.id
+        return format("Open employer board for {0}", [visible])
+    }
 }
 
 enum DiscoveryPolicy {

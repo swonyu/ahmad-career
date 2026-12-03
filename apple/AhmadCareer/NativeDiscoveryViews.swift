@@ -105,7 +105,7 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.page == nil {
                         ForEach(discovery.recoveryBoardFallbacks) { identity in
-                            boardFallback(identity, label: l10n("Open the employer board"))
+                            boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: nil, identity: identity) { l10n.format($0, $1) })
                         }
                     }
                 }
@@ -186,7 +186,7 @@ struct NativeDiscoveryScreen: View {
                                 Text(sourceLine(source)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 if let message = source.error?.message { Text(l10n(message)).font(.caption).fixedSize(horizontal: false, vertical: true) }
                                 if let identity = DiscoveryPolicy.canonicalBoard(source.boardUrl) {
-                                    boardFallback(identity, label: l10n.format("Open employer board for {0}", [source.name]))
+                                    boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: source.name, identity: identity) { l10n.format($0, $1) })
                                 }
                             }.padding(.vertical, 4).accessibilityElement(children: .combine)
                         }
