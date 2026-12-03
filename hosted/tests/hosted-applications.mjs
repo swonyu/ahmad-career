@@ -648,6 +648,36 @@ try {
         : 'A replacement PDF preserves original reviewed filename/revision across fresh-handler reads and blocks stale approval');
     }
 
+    const reReviewOwner = await account('cv-same-job-rereview');
+    await saveNamedCV(reReviewOwner, 0, 'CV-A.pdf');
+    const reReviewJob = await addJob(reReviewOwner);
+    const firstReview = await review(reReviewOwner, [reReviewJob]);
+    const firstAttempt = attemptFor(await reopenedWorkspace(reReviewOwner), firstReview);
+    assert.equal(firstAttempt.state, 'ready');
+    await saveNamedCV(reReviewOwner, 1, 'CV-B.pdf', Buffer.concat([pdf, Buffer.from('\n% Synthetic replacement\n')]));
+    const beforeReReview = postCount;
+    const guardedStop = await call('/api/apply/stop', { method: 'POST', token: reReviewOwner.token,
+      body: { planId: firstReview.id, onlyIfUnapproved: true } });
+    assert.equal(guardedStop.status, 200, JSON.stringify(guardedStop.data));
+    assert.equal(guardedStop.data.attempts[0].state, 'cancelled');
+    const changedAnswers = { comments: 'New CV-B answer', consentStore: true, consentMarketing: true };
+    const secondReviewResponse = await call('/api/apply/prepare', { method: 'POST', token: reReviewOwner.token,
+      body: { jobIds: [reReviewJob.id], answers: { [reReviewJob.id]: changedAnswers } } });
+    assert.equal(secondReviewResponse.status, 201, JSON.stringify(secondReviewResponse.data));
+    const secondReview = secondReviewResponse.data.plan;
+    assert.notEqual(secondReview.id, firstReview.id);
+    assert.equal(secondReview.approvedAt, null);
+    assert.equal(secondReview.profileRevision, 2);
+    assert.equal(secondReview.items[0].resume.name, 'CV-B.pdf');
+    assert.equal(secondReview.items[0].payloadSummary.comments, 'New CV-B answer');
+    assert.equal(secondReview.items[0].payloadSummary.consentMarketing, true);
+    const reReviewWorkspace = await reopenedWorkspace(reReviewOwner);
+    assert.equal(attemptFor(reReviewWorkspace, firstReview).state, 'cancelled');
+    assert.equal(attemptFor(reReviewWorkspace, secondReview).state, 'ready');
+    assert.equal(reReviewWorkspace.jobs.length, 1);
+    assert.equal(postCount, beforeReReview);
+    checkpoint('An unsent prepared job can be reviewed again with CV-B and changed answers after guarded Stop, without another job or provider request');
+
     const original = cases[1], historical = await attemptRow(original.oldReceipt.id);
     const historicalSnapshot = JSON.parse(historical.snapshot_json);
     delete historicalSnapshot.profile.resume.name;

@@ -2149,6 +2149,21 @@ struct NativeApplicationReview: View {
             set: { approved = $0 && canApprove ? scope : nil })
         return NavigationStack {
             NativeList {
+                #if DEBUG
+                if ProcessInfo.processInfo.environment["CAREER_UI_CURRENT_SEARCH_APPLY"] == "cv-rereview",
+                   model.plan?["profileRevision"]?.integer == 0 {
+                    Section {
+                        Button("Replace CV with synthetic CV-B") {
+                            Task {
+                                var replacement = model.profile
+                                guard (try? replacement.selectResume(AcceptanceCVPDF.onePage, filename: "CV-B.pdf")) != nil else { return }
+                                _ = await model.saveProfile(replacement, context: model.editContext)
+                            }
+                        }
+                        .accessibilityIdentifier("acceptance.replaceCV")
+                    }
+                }
+                #endif
                 if model.approvalResultUnconfirmed {
                     Section {
                         Label(l10n("Outcome uncertain"), systemImage: "exclamationmark.triangle.fill")
