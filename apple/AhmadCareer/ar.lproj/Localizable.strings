@@ -1687,6 +1687,7 @@
 "The service returned incomplete CV metadata. Your current file choice is preserved." = "أعادت الخدمة بيانات وصفية غير مكتملة للسيرة الذاتية. احتُفظ بالملف الذي اخترته.";
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم.";
+"The shown matches need {0} new saved jobs, {1} reviews and up to {2} attempts." = "تحتاج التطابقات المعروضة إلى حفظ {0} وظيفة جديدة و{1} مراجعة وما يصل إلى {2} محاولة.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات.";
 "The watched boards could not be checked completely. No alert was sent." = "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه.";
 "The workspace changed during its read." = "تغيّرت مساحة العمل أثناء قراءتها.";

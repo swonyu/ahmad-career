@@ -1687,6 +1687,7 @@
 "The service returned incomplete CV metadata. Your current file choice is preserved." = "The service returned incomplete CV metadata. Your current file choice is preserved.";
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying.";
+"The shown matches need {0} new saved jobs, {1} reviews and up to {2} attempts." = "The shown matches need {0} new saved jobs, {1} reviews and up to {2} attempts.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "The suggested boards found no matches. Search Tamara's public board with these filters.";
 "The watched boards could not be checked completely. No alert was sent." = "The watched boards could not be checked completely. No alert was sent.";
 "The workspace changed during its read." = "The workspace changed during its read.";

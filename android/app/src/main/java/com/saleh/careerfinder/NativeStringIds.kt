@@ -1743,6 +1743,7 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "The service returned incomplete CV metadata. Your current file choice is preserved." to R.string.c_b5088b67be90,
     "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." to R.string.c_094deee4c2f5,
     "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." to R.string.c_fc0bc6aaf902,
+    "The shown matches need {0} new saved jobs, {1} reviews and up to {2} attempts." to R.string.c_3b252d7490fc,
     "The suggested boards found no matches. Search Tamara's public board with these filters." to R.string.c_d2f236ac3a37,
     "The watched boards could not be checked completely. No alert was sent." to R.string.c_7107257f5281,
     "The workspace changed during its read." to R.string.c_37716ef92b1a,
@@ -1854,10 +1855,10 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "This portable backup would contain displayed historical escapes. Export the complete raw recovery file, or repair the affected details first." to R.string.c_fd799aa91f5a,
     "This preserved copy is no longer available." to R.string.c_b0259a4c47c3,
     "This private plan stays with the earlier local record. It is not an application receipt and is not copied into a connected account." to R.string.c_cfbab32a3d8a,
-    "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded." to R.string.c_b72835e049f8,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
+    "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded." to R.string.c_b72835e049f8,
     "This record changed. Your draft is kept; compare the saved version before replacing it." to R.string.c_3a9637fd2b36,
     "This record is separate from your connected workspace. You can associate it without saving its job link again." to R.string.c_10e7251e66aa,
     "This record lacks verified live evidence and is not counted as a live application." to R.string.c_121dfcd63ca7,
@@ -2007,10 +2008,10 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "Version" to R.string.c_dd167905de0d,
     "Version saved" to R.string.c_17efe3c4dec7,
     "View" to R.string.c_dcc839a4015c,
-    "View employer / existing application" to R.string.c_0d108afe8965,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
+    "View employer / existing application" to R.string.c_0d108afe8965,
     "View receipts" to R.string.c_9d172d0159c4,
     "View saved versions ({0})" to R.string.c_b1e26038a4a2,
     "View watched search" to R.string.c_d895c99ca14a,
@@ -2160,10 +2161,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "{0} of 2,000 characters" to R.string.c_400deb1c839a,
     "{0} of 3 application essentials ready" to R.string.c_d267a3a4a970,
     "{0} of 30 selected · Leave empty for no preference." to R.string.c_e9af4fe9ef47,
-    "{0} of {1} preparation steps complete" to R.string.c_cf446aa7787a,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "{0} of {1} preparation steps complete" to R.string.c_cf446aa7787a,
     "{0} of {1} selected" to R.string.c_d06c59a5a557,
     "{0} of {1} shown" to R.string.c_126813912ddb,
     "{0} private records" to R.string.c_5afa9d80a0d9,

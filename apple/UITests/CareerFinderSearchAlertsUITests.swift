@@ -123,6 +123,10 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(enable.isHittable, enable.label)
             XCTAssertTrue(enable.label.contains(language == "ar" ? "نبّهني بالوظائف المطابقة الجديدة" : "Notify me about new matches"), enable.label)
             enable.tap()
+            let shortcut = app.buttons["discovery.alerts.shortcut"]
+            XCTAssertTrue(shortcut.waitForExistence(timeout: 8), shortcut.label)
+            XCTAssertTrue(shortcut.isHittable, shortcut.label)
+            XCTAssertTrue(shortcut.label.contains(language == "ar" ? "تنبيهات الوظائف الجديدة" : "New job alerts"), shortcut.label)
             let summary = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
             XCTAssertTrue(summary.waitForExistence(timeout: 8))
             reveal(summary, in: app)
@@ -167,6 +171,13 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             }
             XCTAssertTrue(review.isHittable, review.label)
             XCTAssertTrue(review.label.contains(language == "ar" ? "مراجعة التطابقات المعروضة" : "Review shown matches"), review.label)
+            let shownCount = app.descendants(matching: .any).matching(identifier: "discovery.results.heading").firstMatch
+            for _ in 0..<16 {
+                if shownCount.exists && shownCount.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(shownCount.isHittable, shownCount.label)
+            XCTAssertTrue(shownCount.label.contains(language == "ar" ? "المعروض" : "shown"), shownCount.label)
             let showAll = app.buttons["discovery.alert.showAll"]
             for _ in 0..<16 {
                 if showAll.exists && showAll.isHittable { break }

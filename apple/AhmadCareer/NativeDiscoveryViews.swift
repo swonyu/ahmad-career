@@ -201,6 +201,8 @@ struct NativeDiscoveryScreen: View {
                     Text(discovery.showNewOnly || !discovery.alertMatchIDs.isEmpty
                          ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
                          : l10n.format("Opportunities to review · {0}", [String(discovery.jobs.count)]))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.results.heading")
                 }
             }
             Section {
@@ -408,6 +410,8 @@ struct NativeDiscoveryScreen: View {
                         withAnimation { scroll.scrollTo("discovery.alerts.section", anchor: .top) }
                     } label: {
                         Label(l10n("New job alerts"), systemImage: "bell.badge")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .accessibilityLabel(l10n("New job alerts"))
                     }.accessibilityIdentifier("discovery.alerts.shortcut")
                 }
             }
@@ -1005,9 +1009,12 @@ private struct NativeCurrentSearchApply: View {
                                     .disabled(applications.busy)
                             } else if !preflightTargets.isEmpty && !capacityReady,
                                       let usage = applications.currentSearchWorkspaceUsage {
-                                Text(l10n.format("This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
+                                Text(l10n.format(snapshot.limitsToShownMatches
+                                                 ? "The shown matches need {0} new saved jobs, {1} reviews and up to {2} attempts."
+                                                 : "This search needs {0} new saved jobs, {1} reviews and up to {2} attempts.",
                                     [String(preflightNewJobs), String((preflightTargets.count + 19) / 20), String(preflightTargets.count)]))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.capacityNeeded")
                                 Text(l10n.format("Remaining capacity: {0} jobs, {1} reviews, {2} workspace attempts and {3} service attempts.",
                                     [String(usage.remainingJobs), String(usage.remainingPlans), String(usage.remainingAttempts),
                                      String(usage.remainingServiceAttempts)]))

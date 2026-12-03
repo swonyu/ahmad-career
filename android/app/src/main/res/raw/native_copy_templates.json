@@ -249,6 +249,16 @@
     "arguments": 1
   },
   {
+    "key": "The shown matches need {0} new saved jobs, {1} reviews and up to {2} attempts.",
+    "parts": [
+      "The shown matches need ",
+      " new saved jobs, ",
+      " reviews and up to ",
+      " attempts."
+    ],
+    "arguments": 3
+  },
+  {
     "key": "{0} saved jobs · {1} private application records · {2} unfinished record edits",
     "parts": [
       "",
