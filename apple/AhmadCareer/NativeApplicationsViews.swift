@@ -753,7 +753,9 @@ struct NativeApplicationProfileEditor: View {
                     }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
                     if readingPDF { ProgressView(l10n("Reading your selected PDF")) }
                     if !draft.resumeName.isEmpty {
-                        if let size = draft.resumeSize { Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary) }
+                        if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                            Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                         Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
                             .font(.caption).foregroundStyle(.secondary)
                         if let hash = draft.resumeSHA256 {
@@ -1782,8 +1784,8 @@ struct NativeApplicationReview: View {
                         NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision,
                             contextID: "review." + (model.plan?["id"]?.string ?? "") + "." + jobID)
                         if cvDetails.resumeName != nil {
-                            if let size = item["resume"]?.object["size"]?.integer {
-                                Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary)
+                            if let size = item["resume"]?.object["size"]?.integer, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                                Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                             if let hash = item["resume"]?.object["sha256"]?.string {
                                 DisclosureGroup(l10n("CV fingerprint")) {

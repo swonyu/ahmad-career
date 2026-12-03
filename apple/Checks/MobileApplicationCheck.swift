@@ -153,6 +153,17 @@ struct MobileApplicationCheck {
                                                   plan: ["profileRevision": .number(0)])
         check(reviewedDetails.resumeName == "سيرة-أ.PDF" && reviewedDetails.profileRevision == 0,
               "Review details preserve an original Unicode filename and an explicit zero revision")
+        var arabic = Locale.Components(languageCode: "ar")
+        arabic.numberingSystem = Locale.NumberingSystem("arab")
+        let englishSize = ApplicationCVDetails.sizeText(1_500_000, locale: Locale(identifier: "en"))
+        let arabicSize = ApplicationCVDetails.sizeText(1_500_000, locale: Locale(components: arabic))
+        check(englishSize == 1_500_000.formatted(.byteCount(style: .file).locale(Locale(identifier: "en"))),
+              "English CV size uses the file byte-count format")
+        check(arabicSize?.unicodeScalars.contains { (0x0660...0x0669).contains($0.value) } == true
+              && arabicSize?.unicodeScalars.contains { (0x0030...0x0039).contains($0.value) } != true,
+              "Arabic-Indic CV size uses Arabic-Indic digits")
+        check(ApplicationCVDetails.sizeText(-1, locale: Locale(identifier: "en")) == nil,
+              "A negative CV size is not shown")
         let oldDetails = ApplicationCVDetails(attempt: ["profile": .object(["resume": .object(["name": .string("Current-B.pdf")])])])
         check(oldDetails.resumeName == nil && oldDetails.profileRevision == nil,
               "Missing historical metadata never falls back to a nested current profile or revision zero")
