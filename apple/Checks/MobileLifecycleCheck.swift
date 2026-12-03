@@ -1623,6 +1623,10 @@ private final class LifecycleSuite {
             try check(saved.contains("PhoneRecordDay.followUpCaption(day, today: followUpToday)")
                 && !saved.contains("significantTimeChangeNotification"),
                 "Saved uses the refreshed day and does not add a second midnight subscription")
+            try check(source.contains("settings.followUpNotificationSettings")
+                && source.contains("Text(l10n(\"Allow notifications in iPhone Settings\"))\n                            .fixedSize(horizontal: false, vertical: true)\n                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)")
+                && source.contains("Text(l10n(\"Some reminders could not be scheduled. Reopen the app to retry.\"))\n                        .fixedSize(horizontal: false, vertical: true)\n                        .accessibilityIdentifier(\"settings.followUpSchedulingFailed\")"),
+                "Denied notification settings and a partial reminder failure stay readable at large text")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.

@@ -1488,12 +1488,19 @@ private struct NativeSettingsScreen: View {
                     }
                 })).disabled(requestingReminderPermission).accessibilityIdentifier("settings.followUpReminders")
                 if remind && reminders.denied {
-                    Button(l10n("Allow notifications in iPhone Settings")) {
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        Text(l10n("Allow notifications in iPhone Settings"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
+                    .accessibilityIdentifier("settings.followUpNotificationSettings")
                 }
                 if remind && reminders.schedulingFailed {
                     Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("settings.followUpSchedulingFailed")
                 }
             } header: { Text(l10n("Reminders")) } footer: {
                 Text(l10n("Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates."))
