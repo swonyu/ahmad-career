@@ -4,25 +4,25 @@
       "name": "saved search card tap",
       "event": "response",
       "action": "com.apple.UNNotificationDefaultActionIdentifier",
-      "id": "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000",
+      "id": "career.search.00000000-0000-4000-8000-0000000000AA.1733184000000",
       "signal": "cardTap",
-      "routeIdentifier": "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000",
+      "routeIdentifier": "career.search.00000000-0000-4000-8000-0000000000AA.1733184000000",
       "destination": "watchedSearch"
     },
     {
       "name": "saved search open action",
       "event": "response",
       "action": "career.notification.open",
-      "id": "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000",
+      "id": "career.search.00000000-0000-4000-8000-0000000000AA.1733184000000",
       "signal": "openAction",
-      "routeIdentifier": "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000",
+      "routeIdentifier": "career.search.00000000-0000-4000-8000-0000000000AA.1733184000000",
       "destination": "watchedSearch"
     },
     {
       "name": "saved search foreground",
       "event": "foreground",
       "action": null,
-      "id": "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000",
+      "id": "career.search.00000000-0000-4000-8000-0000000000AA.1733184000000",
       "signal": "foreground",
       "routeIdentifier": null,
       "destination": "none"
@@ -49,7 +49,7 @@
       "name": "dismiss",
       "event": "response",
       "action": "com.apple.UNNotificationDismissActionIdentifier",
-      "id": "career.search.00000000-0000-4000-8000-0000000000aa.1733184000000",
+      "id": "career.search.00000000-0000-4000-8000-0000000000AA.1733184000000",
       "signal": "dismissed",
       "routeIdentifier": null,
       "destination": "none"
@@ -58,7 +58,7 @@
       "name": "unknown action",
       "event": "response",
       "action": "career.notification.other",
-      "id": "career.search.00000000-0000-4000-8000-0000000000bb.1733184000001",
+      "id": "career.search.00000000-0000-4000-8000-0000000000BB.1733184000001",
       "signal": "ignored",
       "routeIdentifier": null,
       "destination": "none"

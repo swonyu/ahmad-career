@@ -1,7 +1,8 @@
 import XCTest
 
 /// Separate synthetic Saved-only acceptance. Comparison does not edit records,
-/// select Apply jobs, open employer links, or perform a service request.
+/// select Apply jobs, or perform a service request. The Arabic return test
+/// opens only the seeded synthetic posting and comes back without reading a page.
 @MainActor
 class SavedComparisonUITestCase: XCTestCase {
     enum ObservationFailure: Error { case failed }
@@ -23,6 +24,12 @@ class SavedComparisonUITestCase: XCTestCase {
     func normalized(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
     }
+    func countDigit(_ value: Int) -> String {
+        // The fixture uses only zero, one and two. Keep its expected glyphs
+        // independent of the app's locale formatter.
+        language == "ar" ? ["٠", "١", "٢"][value] : String(value)
+    }
+    var expectedDateLocale: Locale { Locale(identifier: language == "ar" ? "ar@numbers=arab" : language) }
     func button(_ id: String, app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@", id)).element
     }
@@ -153,6 +160,35 @@ class SavedComparisonUITestCase: XCTestCase {
         try require(whole(element, app: app), "A touch needs fresh whole geometry and current live hittability", app: app)
         element.tap()
     }
+    /// A Saved card at the largest text can be taller than the content area.
+    /// Controls that fit still use whole bounds. A naturally tall row keeps its
+    /// identity and receives the tap on the visible intersection.
+    func tapReadableRow(_ element: XCUIElement, app: XCUIApplication) throws {
+        for attempt in 0..<24 {
+            let bounds = viewport(app)
+            guard element.exists, finite(bounds), bounds.height > 120 else {
+                if attempt < 23 { try scroll(170, app: app) }
+                continue
+            }
+            let frame = element.frame
+            guard finite(frame) else {
+                if attempt < 23 { try scroll(170, app: app) }
+                continue
+            }
+            if frame.height <= bounds.height && frame.width <= bounds.width {
+                try tap(element, app: app)
+                return
+            }
+            let visible = frame.intersection(bounds)
+            if finite(visible) && visible.width >= 44 && visible.height >= 44 {
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: visible.midX - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
+                return
+            }
+            if attempt < 23 { try scroll((frame.midY < bounds.midY ? -1 : 1) * 170, app: app) }
+        }
+        try require(false, "The exact saved row needs a readable visible part", app: app)
+    }
     func chromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
         try wait("The unique navigation/menu control is whole and hittable", app: app) { whole(element, app: app, chrome: true) }
         try require(whole(element, app: app, chrome: true), "The navigation/menu control remains valid before one touch", app: app)
@@ -187,10 +223,16 @@ class SavedComparisonUITestCase: XCTestCase {
             return normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم"))
         }
     }
+    func assertArabicAppliedHeading(_ app: XCUIApplication) throws {
+        let heading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "فرص التقديم ·")).element
+        try capture("saved-applied-count", anchor: heading, app: app)
+        try require(normalized(heading.label) == "فرص التقديم · ٢",
+            "The two Applied Saved openings use Arabic-Indic digits in the visible and spoken heading", app: app)
+    }
     func assertCount(_ expected: Int, app: XCUIApplication) throws {
         let count = item("saved.comparison.count", app: app)
         try reveal(count, app: app, forward: false)
-        let number = expected.formatted(.number.locale(Locale(identifier: language)))
+        let number = countDigit(expected)
         let value = localized(number + " of 2 selected", "الفرص المحددة: " + number + " من ٢")
         try wait("The current comparison count is \(expected)", app: app) { whole(count, app: app) && normalized(count.label) == value }
     }
@@ -203,13 +245,13 @@ class SavedComparisonUITestCase: XCTestCase {
     func day(_ year: Int, _ month: Int, _ day: Int) -> String {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = .current
         let value = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
-        let formatter = DateFormatter(); formatter.locale = Locale(identifier: language); formatter.calendar = calendar
+        let formatter = DateFormatter(); formatter.locale = expectedDateLocale; formatter.calendar = calendar
         formatter.dateStyle = .medium; formatter.timeStyle = .none
         return formatter.string(from: value)
     }
     func checked() -> String {
         let value = ISO8601DateFormatter().date(from: "2026-11-21T18:00:00Z")!
-        let formatter = DateFormatter(); formatter.locale = Locale(identifier: language); formatter.calendar = Calendar(identifier: .gregorian)
+        let formatter = DateFormatter(); formatter.locale = expectedDateLocale; formatter.calendar = Calendar(identifier: .gregorian)
         formatter.dateStyle = .medium; formatter.timeStyle = .short
         return formatter.string(from: value)
     }
@@ -244,7 +286,7 @@ class SavedComparisonUITestCase: XCTestCase {
                         companions: [title, fact(id, "location", app: app), fact(id, "source", app: app)])
                 }
             }
-            let link = button("saved.comparison." + id + ".employer", app: app)
+            let link = fact(id, "employer", app: app)
             try reveal(link, app: app)
             try require(whole(link, app: app), "Each opening keeps one reachable employer-link control; it is never activated", app: app)
             // Each row has two contextual captures. They do not force every
@@ -275,7 +317,7 @@ class SavedComparisonUITestCase: XCTestCase {
         }
         try assertCount(2, app: app)
     }
-    func begin(language: String, phase: String) {
+    func begin(language: String, phase: String, note: String? = nil) {
         self.language = language; self.phase = phase; fixtureID = UUID().uuidString
         XCUIDevice.shared.orientation = .portrait
         print("Saved-comparison fixture \(fixtureID), \(language), \(phase)")
@@ -283,7 +325,7 @@ class SavedComparisonUITestCase: XCTestCase {
             "expectedRequests": 0, "networkImplementation": false, "receiptFile": "saved-comparison-fixture.json",
             "expectedBookmarks": 3, "expectedPrivateRecords": 2, "expectedSavedRows": 3,
             "expectedPhoneDraftUnchanged": true, "expectedStoredComparisonSelection": false,
-            "note": "Raw original receipt and phone-draft SHA must be verified separately. Local seeded records are not provider receipts. Comparison scope switching is covered by host tests; no keyboard or employer action is performed here."]
+            "note": note ?? "Raw original receipt and phone-draft SHA must be verified separately. Local seeded records are not provider receipts. Comparison scope switching is covered by host tests; no keyboard or employer action is performed here."]
         let bytes = try! JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
         let attachment = XCTAttachment(string: String(data: bytes, encoding: .utf8)!)
         attachment.name = "saved-comparison-\(language)-\(phase)-fixture-expectation"; attachment.lifetime = .keepAlways; add(attachment)
@@ -311,6 +353,9 @@ class SavedComparisonUITestCase: XCTestCase {
         try choose(a, selected: false, count: 1, app: app)
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
+        if language == "ar" {
+            try assertArabicAppliedHeading(app)
+        }
         try capture("saved-riyadh", anchor: row("Riyadh", app: app), app: app)
         try capture("saved-jeddah", anchor: row("Jeddah", app: app), app: app)
         try compare(app, prefix: "comparison", order: [b, a])
@@ -344,6 +389,13 @@ final class CareerFinderSavedComparisonBeforeUITests: SavedComparisonUITestCase 
 final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testAfterEnglish() throws { try after(language: "en") }
     func testAfterArabic() throws { try after(language: "ar") }
+    func testArabicAppliedHeadingUsesEasternTwo() throws {
+        begin(language: "ar", phase: "applied-heading")
+        let app = try launch()
+        try showApplied(app)
+        try assertArabicAppliedHeading(app)
+        app.terminate()
+    }
 
     private func sameCityLabels(_ language: String, largeText: Bool = false) throws {
         comparisonMode = "same-city"
@@ -362,7 +414,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         for (id, position, company) in [(b, 1, otherEmployer), (a, 2, employer)] {
             let stage = fact(id, "stage", app: app)
             try reveal(stage, app: app)
-            let number = position.formatted(.number.locale(Locale(identifier: language)))
+            let number = countDigit(position)
             let stageLabel = normalized(stage.label)
             try require(stageLabel.contains(context + " " + number) && stageLabel.contains(role)
                 && stageLabel.contains(company) && stageLabel.contains(city),
@@ -474,6 +526,123 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
                 && navigationBarCount("Saved opportunity", in: hierarchy) == 1
                 && hierarchy.contains("identifier: 'jobShare.disclosure', label: '\(publicText)'")
         }
+    }
+
+    func testArabicReturnFromSyntheticEmployerLinkKeepsSavedIdentity() throws {
+        try returnFromSyntheticEmployerLink(language: "ar", largeText: false)
+    }
+    func testEnglishReturnFromSyntheticEmployerLinkKeepsSavedIdentity() throws {
+        try returnFromSyntheticEmployerLink(language: "en", largeText: false)
+    }
+    func testArabicReturnFromSyntheticEmployerLinkKeepsSavedIdentityAtLargestText() throws {
+        try returnFromSyntheticEmployerLink(language: "ar", largeText: true)
+    }
+    func testEnglishReturnFromSyntheticEmployerLinkKeepsSavedIdentityAtLargestText() throws {
+        try returnFromSyntheticEmployerLink(language: "en", largeText: true)
+    }
+
+    private func returnFromSyntheticEmployerLink(language: String, largeText: Bool) throws {
+        let identity = "https://example.com/synthetic/saved-comparison/riyadh"
+        let otherIdentities = ["jeddah", "amman", "second-riyadh"].map {
+            "https://example.com/synthetic/saved-comparison/" + $0
+        }
+        self.largeText = largeText
+        let size = largeText ? "Largest text" : "Standard text"
+        begin(language: language, phase: largeText ? "employer-return-accessibility" : "employer-return", note:
+            "\(size). The Riyadh row stays the exact title, employer and city control. When that card fits, the test requires its full bounds. When it is taller than the content area, the test taps the visible intersection, at least 44 by 44 points, and still requires full bounds for controls that fit, including the employer link. Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh, leaves the app, and returns to that posting. Share job with a friend is a disclosure; after that tap expands it, the preview is the one combined jobShare.preview text. A jobShare.url element is read only when it exists. The fixture stays offline. The test does not read a browser page, choose a destination, or contact an employer. Back keeps the same comparison selection.")
+        let app = try launch()
+        try choose(a, selected: true, count: 1, app: app)
+        try tapReadableRow(row("Riyadh", app: app), app: app)
+        let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
+        let listTitle = localized("Saved opportunities", "الفرص المحفوظة")
+        let englishDetail = "Saved opportunity"
+        try wait("The Saved detail is the selected posting", app: app) {
+            bars(detailTitle, app: app).count == 1 && (language == "en" || bars(englishDetail, app: app).count == 0)
+        }
+        let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
+        let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
+        let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))
+        try wait("The saved posting exposes one synthetic employer link", app: app) {
+            let sameControl = linkQuery.count == 1 && buttonQuery.count == 1 && linkQuery.element.frame.equalTo(buttonQuery.element.frame)
+            return linkQuery.count + buttonQuery.count == 1 || sameControl
+        }
+        let link = linkQuery.count == 1 ? linkQuery.element : buttonQuery.element
+        try reveal(link, app: app)
+        if largeText {
+            try require(whole(link, app: app) && link.frame.height >= 44,
+                "The employer link stays whole and at least 44 points at the largest text", app: app)
+        }
+        try require(URL(string: identity)?.host == "example.com" && identity.hasPrefix("https://example.com/synthetic/"),
+            "The only posting target is the seeded synthetic URL", app: app)
+        try tap(link, app: app)
+        let left = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state != .runningForeground }, object: nil)
+        let leftResult = XCTWaiter.wait(for: [left], timeout: 15)
+        try require(leftResult == .completed, "The synthetic posting link leaves the app so return can be observed", app: app)
+        app.activate()
+        try wait("Return stays on the selected Saved posting", app: app, timeout: 8) {
+            app.state == .runningForeground && bars(detailTitle, app: app).count == 1
+                && (language == "en" || bars(englishDetail, app: app).count == 0)
+        }
+        let back = app.navigationBars[detailTitle].buttons[listTitle]
+        try wait("Back navigation is present after return", app: app) { whole(back, app: app, chrome: true) }
+        let barMidX = app.navigationBars[detailTitle].frame.midX
+        if language == "ar" {
+            try require(back.frame.midX > barMidX, "Arabic navigation keeps the back control on the trailing side", app: app)
+        } else {
+            try require(back.frame.midX < barMidX, "English navigation keeps the back control on the leading side", app: app)
+        }
+        try tap(app.buttons[localized("Share job with a friend", "مشاركة الوظيفة مع صديق")], app: app)
+        try requireReturnedPreview(identity, others: otherIdentities, app: app)
+        try chromeTap(back, app: app)
+        try wait("Return lands on the same Saved list", app: app) {
+            bars(detailTitle, app: app).count == 0 && bars(listTitle, app: app).count == 1
+        }
+        try assertCount(1, app: app)
+        let selected = button("saved.comparison.select." + a, app: app)
+        let other = button("saved.comparison.select." + b, app: app)
+        try reveal(selected, app: app, forward: false)
+        let selectedState = selected.isSelected
+        try reveal(other, app: app)
+        try require(selectedState && other.exists && !other.isSelected,
+            "The selected saved posting remains the only comparison selection", app: app)
+    }
+
+    private func requireReturnedPreview(_ identity: String, others: [String], app: XCUIApplication) throws {
+        let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
+        // iOS can assign the disclosure's identifier to its child Text, so find
+        // the combined preview by the three public fields that identify this job.
+        let combined = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            role, employer, identity
+        )).firstMatch
+        // Split line and URL identifiers are absent unless a future layout adds them.
+        let splitURL = app.staticTexts["jobShare.url"]
+        func label(_ element: XCUIElement) -> String? {
+            guard element.exists else { return nil }
+            return element.label
+        }
+        try wait("The returned preview shows the selected synthetic posting", app: app) {
+            if let text = label(combined), text.contains(identity) { return true }
+            return label(splitURL) == identity
+        }
+        let shown: [String]
+        if label(splitURL) == identity {
+            let lines = (0..<3).map { app.staticTexts["jobShare.line.\($0)"] }
+            let lineLabels = lines.compactMap(label)
+            try require(lineLabels.count == lines.count,
+                "The split preview exposes each public line before its posting", app: app)
+            shown = lineLabels + [splitURL.label]
+            try require(shown.contains(role) && shown.contains(employer),
+                "The split preview still names the selected role and employer", app: app)
+        } else {
+            let text = label(combined) ?? ""
+            shown = [normalized(text)]
+            try require(shown[0].contains(role) && shown[0].contains(employer) && shown[0].contains(identity),
+                "The expanded share disclosure shows one combined preview for the selected role, employer and posting", app: app)
+        }
+        try require(shown.allSatisfy { line in
+            others.allSatisfy { !line.contains($0) } && privateMarks.allSatisfy { !line.contains($0) }
+        }, "Return keeps only the selected public posting, with no follow-up or private note", app: app)
     }
 }
 #endif

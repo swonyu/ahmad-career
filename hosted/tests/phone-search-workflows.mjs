@@ -492,7 +492,7 @@ function renderSearchSurface(node, searchPage, language, overrides = {}) {
     searchJobs: mode => { calls.push(mode); }, saveJob() {}, setDialog() {}, ...overrides };
   const top = ['discoveryCoverageNotice', 'discoveryLimitNotice'].map(name => `const ${name} = ${declaration(name)};`).join('\n');
   const newness = ['newSearchIDs', 'shownSearchJobs', 'newSearchCount', 'hasSearchComparison'].map(name => `const ${name} = ${declaration(name)};`).join('\n');
-  const { Results } = execute(`${top}\n${newness}\n${declaration('discoveryNoticeText')}\n${declaration('DiscoveryEmptyState')}\nconst incompleteSearch = ${declaration('incompleteSearch')};\nconst offerTamara = ${declaration('offerTamara')};\nconst localResultLimitReached = ${declaration('localResultLimitReached')};\nconst searchSummary = ${declaration('searchSummary')};\nexports.Results = () => (${node.getText(tree)});`, {
+  const { Results } = execute(`${top}\n${newness}\n${declaration('discoveryNoticeText')}\n${declaration('DiscoveryEmptyState')}\nconst incompleteSearch = ${declaration('incompleteSearch')};\nconst saudiEmployers = ${declaration('saudiEmployers')};\nconst offerSaudiEmployers = ${declaration('offerSaudiEmployers')};\nconst localResultLimitReached = ${declaration('localResultLimitReached')};\nconst searchSummary = ${declaration('searchSummary')};\nexports.Results = () => (${node.getText(tree)});`, {
     ...scope, useI18n: () => ({ t, language }),
   });
   const element = Results();
@@ -523,32 +523,37 @@ test('actual nonempty partial and stale results show a localized retry that targ
   }
 });
 
-test('a verified empty Riyadh search offers Tamara and keeps the exact language, role and remote filter', async () => {
+test('a verified empty Riyadh search offers the Saudi directory and keeps the exact language, role and remote filter', async () => {
   const empty = page({ jobs: [] });
   const defaults = empty.sources.map(source => source.id);
-  const board = 'greenhouse:tamara';
-  const directory = { defaults, sources: [{ id: board, boardUrl: 'https://job-boards.eu.greenhouse.io/tamara' }] };
+  const saudiSources = [
+    { id: 'greenhouse:tamara', boardUrl: 'https://job-boards.eu.greenhouse.io/tamara', employerCountry: 'SA' },
+    { id: 'lever:global:soum', boardUrl: 'https://jobs.lever.co/soum', employerCountry: 'SA' },
+  ];
+  const boards = saudiSources.map(source => source.id);
+  const directory = { defaults, maxSources: 4, sources: [...saudiSources,
+    { id: 'greenhouse:another', boardUrl: 'https://job-boards.greenhouse.io/another' }] };
   for (const [language, location] of [['en', 'Riyadh'], ['ar', 'الرياض']]) {
     const filters = { query: 'IT Manager', location, remoteOnly: true, sources: [] };
     const scope = { filters, catalog: directory, searchedFilters: { ...filters, sources: defaults }, searchSources: defaults };
     let chosen;
     const render = (options = {}) => renderResults(empty, language, { ...scope, searchJobs: (...args) => { chosen = args; }, ...options });
-    const label = i18n.translate('Search Tamara’s board', language);
+    const label = i18n.translate('Search Saudi employer boards', language);
     const action = findButtons(render().element, label);
     assert.equal(action.length, 1);
     action[0].props.onClick();
-    assert.deepEqual(chosen, ['new', true, board]);
+    assert.deepEqual(chosen, ['new', true, boards]);
     for (const state of [{ restored: true }, { boardsTouched: true }, { freshSearchPage: null },
-      { filters: { ...filters, query: 'Analyst' } }, { catalog: { ...directory, defaults: [board] } },
-      { catalog: { ...directory, sources: [] } }, { catalog: { ...directory, sources: [{ id: board, boardUrl: 'https://job-boards.greenhouse.io/another' }] } }]) {
+      { filters: { ...filters, query: 'Analyst' } }, { catalog: { ...directory, defaults: boards } },
+      { catalog: { ...directory, maxSources: 1 } }, { catalog: { ...directory, sources: [] } }, { catalog: { ...directory, sources: [{ ...saudiSources[0], boardUrl: 'https://job-boards.greenhouse.io/another' }] } }]) {
       assert.equal(findButtons(render(state).element, label).length, 0);
     }
     const h = harness({ initialFilters: filters, savedFilters: filters });
-    const pending = h.context.searchJobs('new', false, board);
+    const pending = h.context.searchJobs('new', false, boards);
     const request = await h.admitted();
-    assert.deepEqual(requestFilters(request), { ...filters, sources: [board] });
+    assert.deepEqual(requestFilters(request), { ...filters, sources: boards });
     request.resolve(page()); await pending;
-    assert.deepEqual(plain(h.context.filterDraftRef.current), { ...filters, sources: [board] });
+    assert.deepEqual(plain(h.context.filterDraftRef.current), { ...filters, sources: boards });
     assert.equal(h.context.freshSearchPage, h.context.searchPage);
   }
 });

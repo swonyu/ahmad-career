@@ -21,8 +21,14 @@ launcher pins the actual offline Worker inputs and a small controller source set
 creates one isolated test workspace, and writes the private bootstrap atomically
 inside the app container. It publishes mode-0600 `ready.json` with only `caPath`
 and complete `documents` URLs for `CV-A.pdf` and `CV-B.pdf`; the certificate is
-below the private work directory. The caller passes those URLs and the test ID to
-the iOS UI test. The launcher polls the unchanged sixteen-stage file controller
+below the private work directory. The owned iPhone runner fetches both documents
+from those credential-free loopback URLs, verifies the issued filename, 609-byte
+length and fixed SHA-256, then stages only those bytes in a unique test-owned
+folder under the selected simulator's real LocalStorage Files provider. XCTest
+opens Career Finder's actual fileImporter, cancels once, and selects A then B
+through the OS Files UI. The folder name and test ID go to XCTest; no document
+URL, profile state or PDF is injected into the app. The launcher polls the
+unchanged sixteen-stage file controller
 and writes sanitized mode-0600 `result.json`. `ok: true` requires all sixteen
 verified checkpoints, zero dispatch and completed owned-resource cleanup. Signals
 stop the launcher through that cleanup path. Checkpoint originals remain under
@@ -87,8 +93,10 @@ incomplete without that host observation.
    serve exactly the existing 609-byte synthetic PDF, SHA-256
    `fccbd3962e482d8b24bea10c69ec047e0879cc55cf3c3b3222909bd89108b86a`,
    under **CV-A.pdf** and **CV-B.pdf**. The document nonce is separate from every
-   credential; these paths never carry native or bridge tokens. iPhone Safari
-   Share/Save-to-Files feasibility still requires the owned-device observation.
+   credential; these paths never carry native or bridge tokens. The iPhone
+   runner verifies their bytes before staging its local Files folder. Any Safari
+   Share/Save-to-Files observation is a separate optional OS diagnostic, not a
+   prerequisite or substitute for the real Career Finder importer journey.
 6. Use actual UI actions to enter contacts, search/save, select A, save, prepare,
    select B with identical bytes, save, record a follow-up and restart. Setup must
    not seed these final states. The handler's immutable attempt snapshot supplies

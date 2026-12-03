@@ -20,6 +20,146 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
             acceptanceRoot: root)
     }
 
+    func testEachAlertRetainsItsAdvertisedRoleAfterLaterCheckAndRelaunch() async throws {
+        let fixture = try await startedWatch()
+        let original = try XCTUnwrap(fixture.alerts.watch)
+        let legacyID = "career.search." + original.id.uuidString + ".1733184000000"
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: legacyID)
+        XCTAssertEqual(fixture.alerts.openedAlert?.id, legacyID)
+        XCTAssertNil(fixture.alerts.openedAlert?.roles,
+            "A legacy card with only a count must never claim the latest roles were its original matches")
+
+        let firstDate: TimeInterval = 2_000_000_000
+        let secondDate: TimeInterval = firstDate + 22_000
+        setenv("CAREER_UI_SEARCH_ALERT_NOW", String(Int(firstDate)), 1)
+        defer { unsetenv("CAREER_UI_SEARCH_ALERT_NOW") }
+        let firstFile = fixture.root.appendingPathComponent("alerts/first.json")
+        try Data(contentsOf: fixture.alertsFile).write(to: firstFile)
+        fixture.alerts.configure(file: firstFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        let firstCheck = await fixture.alerts.checkIfDue()
+        XCTAssertTrue(firstCheck)
+        let first = try XCTUnwrap(fixture.alerts.watch?.alertRecords?.first)
+        XCTAssertEqual(first.roles.map(\.title), ["Senior Service Designer"])
+        XCTAssertTrue(first.roles[0].id.hasSuffix("000000000103"))
+        XCTAssertTrue(first.roles[0].url?.hasSuffix("000000000103") == true)
+        XCTAssertEqual(sinkPosts(fixture.root), 1)
+
+        setenv("CAREER_UI_SEARCH_ALERT_NOW", String(Int(secondDate)), 1)
+        let secondFile = fixture.root.appendingPathComponent("alerts/second.json")
+        try Data(contentsOf: firstFile).write(to: secondFile)
+        fixture.alerts.configure(file: secondFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bd), acceptanceRoot: fixture.root)
+        let secondCheck = await fixture.alerts.checkIfDue()
+        XCTAssertTrue(secondCheck)
+        let records = try XCTUnwrap(fixture.alerts.watch?.alertRecords)
+        XCTAssertEqual(records.count, 2)
+        XCTAssertNotEqual(records[0].id, records[1].id)
+        XCTAssertEqual(records[1].roles.map(\.title), ["Product Researcher"])
+        XCTAssertTrue(records[1].roles[0].id.hasSuffix("000000000104"))
+        XCTAssertEqual(sinkPosts(fixture.root), 2)
+
+        let restoredDiscovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("restored-discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bd))
+        restoredDiscovery.attach(to: original.scope)
+        fixture.alerts.configure(file: firstFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bd), acceptanceRoot: fixture.root)
+        fixture.alerts.configure(file: secondFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bd), acceptanceRoot: fixture.root)
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: first.id)
+        XCTAssertEqual(fixture.alerts.openedAlert?.roles, first.roles)
+        XCTAssertFalse(Set(restoredDiscovery.jobs.map(\.id)).contains(first.roles[0].id),
+            "The earlier role disappeared from current results but remains named by its own alert")
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: records[1].id)
+        XCTAssertEqual(fixture.alerts.openedAlert?.roles, records[1].roles)
+
+        var replacement = try XCTUnwrap(fixture.alerts.watch)
+        replacement.id = UUID()
+        replacement.alertRecords = nil
+        let replacementFile = fixture.root.appendingPathComponent("alerts/replacement.json")
+        try JSONEncoder().encode(replacement).write(to: replacementFile)
+        fixture.alerts.configure(file: replacementFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bd), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.openedAlert)
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: first.id)
+        XCTAssertNil(fixture.alerts.openedAlert, "A replaced watch must reject an older watch's card")
+    }
+
+    func testNotificationOpensOnlyItsOwnWatchBeforeAndAfterRestore() async throws {
+        let fixture = try await startedWatch()
+        let original = try XCTUnwrap(fixture.alerts.watch)
+        let originalNotification = "career.search." + original.id.uuidString + ".1733184000000"
+        let unrelatedNotification = "career.search." + UUID().uuidString + ".1733184000000"
+        let receiptFile = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let beforeWarm = try Data(contentsOf: receiptFile)
+
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, original.id)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: unrelatedNotification)
+        XCTAssertEqual(try Data(contentsOf: receiptFile), beforeWarm,
+            "A warm app must not search from another watch's notification")
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: originalNotification)
+        XCTAssertNotEqual(try Data(contentsOf: receiptFile), beforeWarm,
+            "A warm app opens the notification's current watched search")
+
+        var replacement = original
+        replacement.id = UUID()
+        try JSONEncoder().encode(replacement).write(to: fixture.alertsFile, options: .atomic)
+        let restoredDiscovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("discovery.json"),
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc))
+        fixture.alerts.configure(file: fixture.alertsFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        restoredDiscovery.attach(to: replacement.scope)
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, replacement.id)
+        let beforeCold = try Data(contentsOf: receiptFile)
+
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: originalNotification)
+        XCTAssertEqual(try Data(contentsOf: receiptFile), beforeCold,
+            "A cold restored app must not open a replacement watch from an old card")
+        let replacementNotification = "career.search." + replacement.id.uuidString + ".1733184000001"
+        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: replacementNotification)
+        XCTAssertNotEqual(try Data(contentsOf: receiptFile), beforeCold,
+            "A cold restored app opens the card for its current watch")
+    }
+
+    func testColdTapWaitsForLocalWatchAndRejectsReplacedOrDeletedWatch() async throws {
+        let fixture = try await startedWatch()
+        let original = try XCTUnwrap(fixture.alerts.watch)
+        let notification = "career.search." + original.id.uuidString + ".1733184000000"
+        let coldFile = fixture.root.appendingPathComponent("alerts/cold-watch.json")
+        try Data(contentsOf: fixture.alertsFile).write(to: coldFile)
+        let preference = "career.search.activeScope." + fixture.root.lastPathComponent
+        UserDefaults.standard.removeObject(forKey: preference)
+        defer { UserDefaults.standard.removeObject(forKey: preference) }
+
+        fixture.alerts.configure(file: coldFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.activeNotificationWatchID)
+        XCTAssertTrue(fixture.alerts.canStillRestoreWatch)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification, activeWatchID: nil,
+            watchFileCanRestore: fixture.alerts.canStillRestoreWatch), .waitingForWatch)
+
+        fixture.alerts.attach(to: original.scope)
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, original.id)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification,
+            activeWatchID: fixture.alerts.activeNotificationWatchID), .watchedSearch)
+
+        var replacement = original
+        replacement.id = UUID()
+        let replacementFile = fixture.root.appendingPathComponent("alerts/replacement-watch.json")
+        try JSONEncoder().encode(replacement).write(to: replacementFile)
+        fixture.alerts.configure(file: replacementFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, replacement.id)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification,
+            activeWatchID: fixture.alerts.activeNotificationWatchID), .none)
+
+        await fixture.alerts.stopWatching()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: replacementFile.path))
+        XCTAssertFalse(fixture.alerts.canStillRestoreWatch)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification, activeWatchID: nil,
+            watchFileCanRestore: fixture.alerts.canStillRestoreWatch), .none)
+    }
+
     func testTemporaryWriteFailureRecoversWhenStorageBecomesWritable() async throws {
         let fixture = try await startedWatch()
         let due = try makeDue(fixture)

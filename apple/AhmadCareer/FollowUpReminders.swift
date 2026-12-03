@@ -1,8 +1,10 @@
 import Foundation
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 #if os(iOS)
 import SwiftUI
 import UIKit
-import UserNotifications
 #endif
 
 /// Host-testable classification of a local notification. The request identifier
@@ -13,15 +15,10 @@ enum CareerNotificationActions {
     /// Explicit Open control. A body tap keeps the system default identifier.
     static let open = "career.notification.open"
     static let category = "career.notification"
-    static let searchPrefix = "career.search."
 }
 
 enum CareerNotificationSignal: String, Equatable {
     case cardTap, openAction, foreground, dismissed, ignored
-}
-
-enum CareerNotificationDestination: String, Equatable {
-    case watchedSearch, savedFollowUp, none
 }
 
 struct CareerNotificationDiagnostic: Equatable {
@@ -29,12 +26,11 @@ struct CareerNotificationDiagnostic: Equatable {
     var identifier: String
     /// Set only when the user chose to open. Foreground delivery does not navigate.
     var routeIdentifier: String?
-    var destination: CareerNotificationDestination
 }
 
 enum CareerNotificationDiagnostics {
     static func foreground(identifier: String) -> CareerNotificationDiagnostic {
-        CareerNotificationDiagnostic(signal: .foreground, identifier: identifier, routeIdentifier: nil, destination: .none)
+        CareerNotificationDiagnostic(signal: .foreground, identifier: identifier, routeIdentifier: nil)
     }
 
     static func response(actionIdentifier: String, requestIdentifier: String) -> CareerNotificationDiagnostic {
@@ -47,16 +43,30 @@ enum CareerNotificationDiagnostics {
         }
         let routes = (signal == .cardTap || signal == .openAction) && !requestIdentifier.isEmpty
         return CareerNotificationDiagnostic(signal: signal, identifier: requestIdentifier,
-            routeIdentifier: routes ? requestIdentifier : nil,
-            destination: routes ? destination(for: requestIdentifier) : .none)
-    }
-
-    static func destination(for identifier: String) -> CareerNotificationDestination {
-        if identifier.hasPrefix(FollowUpSchedule.prefix) { return .savedFollowUp }
-        if identifier.hasPrefix(CareerNotificationActions.searchPrefix) { return .watchedSearch }
-        return .none
+            routeIdentifier: routes ? requestIdentifier : nil)
     }
 }
+
+#if canImport(UserNotifications)
+/// Build the same system category and content on iOS and in the Mac host check.
+enum CareerNotificationPresentation {
+    static func category(openTitle: String) -> UNNotificationCategory {
+        let open = UNNotificationAction(identifier: CareerNotificationActions.open,
+            title: openTitle, options: [.foreground])
+        return UNNotificationCategory(identifier: CareerNotificationActions.category,
+            actions: [open], intentIdentifiers: [], options: [])
+    }
+
+    static func content(title: String, body: String) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.categoryIdentifier = CareerNotificationActions.category
+        return content
+    }
+}
+#endif
 
 #if os(iOS)
 @MainActor
@@ -73,10 +83,7 @@ final class CareerNotificationRoutes: ObservableObject {
 
 enum CareerNotificationCategories {
     @MainActor static func install(locale: Locale) {
-        let open = UNNotificationAction(identifier: CareerNotificationActions.open,
-            title: NativeCopy(locale: locale)("Open"), options: [.foreground])
-        let category = UNNotificationCategory(identifier: CareerNotificationActions.category,
-            actions: [open], intentIdentifiers: [], options: [])
+        let category = CareerNotificationPresentation.category(openTitle: NativeCopy(locale: locale)("Open"))
         UNUserNotificationCenter.current().setNotificationCategories([category])
     }
 
@@ -87,7 +94,7 @@ enum CareerNotificationCategories {
 }
 
 final class CareerNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    // A killed app delivers the Notification Center response before didFinishLaunching returns.
+    // Register before launch callbacks so a killed app can receive the response.
     override init() {
         super.init()
         UNUserNotificationCenter.current().delegate = self
@@ -153,6 +160,39 @@ struct FollowUpSchedule: Equatable {
             return (prefix + day, time)
         }.prefix(max(0, limit)).map { $0 }
     }
+    /// Leave ten slots for saved-search alerts, and never take more than the remaining system slots or 50.
+    static func notificationCapacity(otherCount: Int, searchCount: Int) -> Int {
+        min(50, 64 - otherCount - max(10, searchCount))
+    }
+    /// A future follow-up left unqueued because the center has less room than the 50-date cap.
+    /// Callers pass at most 50 future days, so the product cap itself is not a failure.
+    static func reportsCapacityFailure(capacity: Int, futureCount: Int) -> Bool {
+        futureCount > max(0, capacity)
+    }
+}
+
+enum CareerNotificationRoute: Equatable {
+    case watchedSearch, savedFollowUp, waitingForWatch, none
+
+    static let searchPrefix = "career.search."
+
+    static func matchesWatchedSearch(_ identifier: String, watchID: UUID) -> Bool {
+        let prefix = searchPrefix + watchID.uuidString + "."
+        guard identifier.hasPrefix(prefix) else { return false }
+        let timestamp = identifier.utf8.dropFirst(prefix.utf8.count)
+        return !timestamp.isEmpty && timestamp.allSatisfy { (48...57).contains($0) }
+    }
+
+    static func destination(for identifier: String, activeWatchID: UUID?, watchFileCanRestore: Bool = false) -> Self {
+        if identifier.hasPrefix(FollowUpSchedule.prefix) { return .savedFollowUp }
+        if let activeWatchID, matchesWatchedSearch(identifier, watchID: activeWatchID) { return .watchedSearch }
+        if activeWatchID == nil, watchFileCanRestore, identifier.hasPrefix(searchPrefix) {
+            let parts = identifier.dropFirst(searchPrefix.count).split(separator: ".", omittingEmptySubsequences: false)
+            if parts.count == 2, let watchID = UUID(uuidString: String(parts[0])),
+               matchesWatchedSearch(identifier, watchID: watchID) { return .waitingForWatch }
+        }
+        return .none
+    }
 }
 
 #if os(iOS)
@@ -197,9 +237,10 @@ final class FollowUpReminders: ObservableObject {
         // Reserve ten slots for matching-job alerts even when they have no queued requests.
         let otherCount = pending.filter { !$0.identifier.hasPrefix(FollowUpSchedule.prefix) && !$0.identifier.hasPrefix("career.search.") }.count
         let searchCount = pending.count - ours.count - otherCount
-        let capacity = min(50, 64 - otherCount - max(10, searchCount))
-        let desired = schedule.enabled && allowed
-            ? FollowUpSchedule.upcoming(schedule.days, now: Date(), zone: .current, limit: capacity) : []
+        let capacity = FollowUpSchedule.notificationCapacity(otherCount: otherCount, searchCount: searchCount)
+        let future = schedule.enabled && allowed
+            ? FollowUpSchedule.upcoming(schedule.days, now: Date(), zone: .current, limit: 50) : []
+        let desired = Array(future.prefix(max(0, capacity)))
         let identifiers = Set(desired.map(\.id))
         let obsolete = ours.map(\.identifier).filter { !identifiers.contains($0) }
         center.removePendingNotificationRequests(withIdentifiers: obsolete)
@@ -210,11 +251,8 @@ final class FollowUpReminders: ObservableObject {
         if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         let copy = NativeCopy(locale: schedule.locale)
         CareerNotificationCategories.install(locale: schedule.locale)
-        let content = UNMutableNotificationContent()
-        content.title = copy("Job follow-up")
-        content.body = copy("Open your saved follow-ups for today.")
-        content.sound = .default
-        content.categoryIdentifier = CareerNotificationActions.category
+        let content = CareerNotificationPresentation.content(title: copy("Job follow-up"),
+            body: copy("Open your saved follow-ups for today."))
         var failed = false
         for (id, time) in desired {
             if let existing = ours.first(where: { $0.identifier == id }),
@@ -227,7 +265,7 @@ final class FollowUpReminders: ObservableObject {
                     trigger: UNCalendarNotificationTrigger(dateMatching: time, repeats: false)))
             } catch { failed = true }
         }
-        schedulingFailed = failed
+        schedulingFailed = failed || FollowUpSchedule.reportsCapacityFailure(capacity: capacity, futureCount: future.count)
     }
 }
 #endif

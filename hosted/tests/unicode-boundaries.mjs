@@ -13,6 +13,61 @@ const { canonical, sha256 } = hostedValidation;
 const invalidText = ['\ud800', '\udfff', 'prefix\ud800suffix', 'prefix\udfffsuffix', '\ud800\ud800', '\udfff\udfff'];
 const target = { provider: 'lever', region: 'global', site: 'synthetic', postingId: '11111111-2222-4333-8444-555555555555', url: 'https://jobs.lever.co/synthetic/11111111-2222-4333-8444-555555555555', key: 'synthetic' };
 
+test('hosted résumé selection rejects only C0 controls and DEL, and keeps Arabic directional marks', () => {
+  const pdf = { mime: 'application/pdf', dataBase64: 'JVBERi0xLjEK' };
+  const controls = [];
+  for (let codePoint = 0; codePoint <= 0x9f; codePoint += 1) {
+    const name = `CV${String.fromCodePoint(codePoint)}سيرة.pdf`;
+    let result = 'accept';
+    try { hostedValidation.resume({ name, ...pdf }); }
+    catch (error) { result = error.code; }
+    if (codePoint < 0x20 || codePoint === 0x7f) {
+      assert.equal(result, 'invalid_field', name);
+      controls.push(codePoint);
+    } else if (codePoint === 0x2f || codePoint === 0x3a || codePoint === 0x5c) {
+      assert.equal(result, 'invalid_resume', name);
+    } else {
+      assert.equal(result, 'accept', name);
+    }
+  }
+  assert.deepEqual(controls, [...Array(0x20).keys(), 0x7f]);
+  for (const name of ['سيرة.pdf', 'سيرة-تجريبية.pdf', 'CV-سيرة.pdf']) {
+    assert.equal(hostedValidation.resume({ name, ...pdf }).name, name);
+  }
+  for (const mark of ['\u061c', '\u200e', '\u200f', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069']) {
+    for (const name of [`سيرة${mark}.pdf`, `${mark}سيرة.pdf`, `CV-${mark}سيرة.pdf`]) {
+      assert.equal(hostedValidation.resume({ name, ...pdf }).name, name);
+    }
+  }
+});
+
+test('a leading space before .pdf is a hidden filename after the service trim, and a leading-space Arabic name stays usable', () => {
+  const pdf = { mime: 'application/pdf', dataBase64: 'JVBERi0xLjEK' };
+  const spaces = '\u0009\u000a\u000b\u000c\u000d\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+  for (const validation of [hostedValidation, companionValidation]) {
+    for (const space of spaces) {
+      assert.throws(() => validation.resume({ name: space + '.pdf', ...pdf }), error => error.code === 'invalid_resume' || error.code === 'invalid_field');
+    }
+    assert.throws(() => validation.resume({ name: ' .pdf', ...pdf }), error => error.code === 'invalid_resume');
+    const arabic = validation.resume({ name: ' سيرة.pdf', ...pdf });
+    assert.equal(arabic.name, 'سيرة.pdf');
+    const marked = validation.resume({ name: ' \u200Fسيرة.pdf', ...pdf });
+    assert.equal(marked.name, '\u200Fسيرة.pdf');
+    assert.equal(validation.resume({ name: '\u061Cسيرة.pdf', ...pdf }).name, '\u061Cسيرة.pdf');
+    assert.equal(validation.resume({ name: '\u200E.pdf', ...pdf }).name, '\u200E.pdf');
+  }
+});
+
+test('hosted résumé selection accepts 180 UTF-16 units of non-BMP text and rejects 181', () => {
+  const document = '\u{1F4C4}';
+  const accepted = 'a'.repeat(144) + document.repeat(16) + '.pdf';
+  const rejected = 'a'.repeat(145) + document.repeat(16) + '.pdf';
+  const pdf = { mime: 'application/pdf', dataBase64: 'JVBERi0xLjEK' };
+  const saved = hostedValidation.resume({ name: accepted, ...pdf });
+  assert.equal(saved.name, accepted);
+  assert.throws(() => hostedValidation.resume({ name: rejected, ...pdf }), error => error.code === 'invalid_field' && error.message.includes('too long'));
+});
+
 test('new hosted and companion writes reject unpaired surrogates without replacing characters', () => {
   for (const validation of [hostedValidation, companionValidation]) {
     for (const input of invalidText) assert.throws(() => validation.text(input, 'name', 500, false), error => error.code === 'invalid_field');
@@ -115,6 +170,44 @@ for (const [name, createAdapter] of [
     } finally { globalThis.fetch = previousFetch; }
   });
 }
+
+test('stored leading-space and directional résumé names stay exact on read', async () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    for (const filename of readdirSync(new URL('../drizzle/', import.meta.url)).filter(name => name.endsWith('.sql')).sort()) db.exec(readFileSync(new URL('../drizzle/' + filename, import.meta.url), 'utf8'));
+    const statement = (sql, args = []) => ({
+      bind(...values) { return statement(sql, values); },
+      async first() { return db.prepare(sql).get(...args) ?? null; },
+      async all() { return { results: db.prepare(sql).all(...args) }; },
+      async run() { throw new Error('a résumé history read must not mutate the fixture'); },
+    });
+    const DB = { prepare: statement, async batch() { throw new Error('a résumé history read must not mutate the fixture'); } };
+    const time = Date.parse('2026-11-22T20:00:00Z'), createdAt = new Date(time).toISOString(), expiresAt = new Date(time + 1800000).toISOString();
+    const workspaceId = randomUUID(), planId = randomUUID(), token = '2'.repeat(64);
+    const storedNames = [' سيرة.pdf', ' .pdf', ' \u200Fسيرة.pdf'];
+    const profile = { firstName: 'Synthetic', lastName: '', email: 'fixture@example.com', phone: '', city: '', country: 'SA', headline: '', skills: [], targetRoles: [], targetCountries: [], workModes: [], experienceLevel: 'any', website: '', linkedin: '', resume: { name: storedNames[0], mime: 'application/pdf', size: 100, sha256: 'a'.repeat(64) } };
+    db.prepare('INSERT INTO workspaces(id,owner_id,owner_email,created_at,profile_json,revision) VALUES(?,?,?,?,?,1)').run(workspaceId, 'synthetic-space-history', profile.email, createdAt, JSON.stringify(profile));
+    db.prepare('INSERT INTO native_sessions(token_hash,id,workspace_id,created_at,expires_at) VALUES(?,?,?,?,?)').run(sha256(token), randomUUID(), workspaceId, createdAt, expiresAt);
+    const entries = storedNames.slice(1).map((name, index) => {
+      const id = randomUUID(), job = { ...target, id: randomUUID(), key: 'space-' + index, title: 'Synthetic posting', company: 'Synthetic', location: 'Riyadh', country: 'SA' };
+      const snapshot = { job, profile: { ...profile, resume: { ...profile.resume, name } }, profileRevision: 1, answers: { comments: '' }, requirements: { revision: 'synthetic-v1' }, mode: 'test', payloadSHA256: String(index + 1).repeat(64) };
+      const item = { attemptId: id, jobId: job.id, job: { id: job.id, title: job.title, company: job.company, url: job.url, location: job.location, country: job.country }, title: job.title, company: job.company, state: 'ready', reason: '', payloadSummary: { name: 'Synthetic', email: profile.email, phone: '', website: '', comments: '' }, resume: snapshot.profile.resume, privacyPolicyUrl: null, requirementsRevision: 'synthetic-v1' };
+      return { id, job, snapshot, item };
+    });
+    const digest = sha256(canonical({ planId, workspaceId, profileRevision: 1, createdAt, expiresAt, items: entries.map(entry => entry.item), snapshots: entries.map(entry => entry.snapshot.payloadSHA256) }));
+    db.prepare('INSERT INTO plans(id,workspace_id,digest,profile_revision,created_at,expires_at,items_json) VALUES(?,?,?,1,?,?,?)').run(planId, workspaceId, digest, createdAt, expiresAt, JSON.stringify(entries.map(entry => entry.item)));
+    entries.forEach(entry => db.prepare('INSERT INTO attempts(id,plan_id,workspace_id,applicant_hash,job_key,job_id,state,snapshot_json,created_at,mode) VALUES(?,?,?,?,?,?,?,?,?,?)').run(entry.id, planId, workspaceId, 'c'.repeat(64), entry.job.key, entry.job.id, 'ready', JSON.stringify(entry.snapshot), createdAt, 'test'));
+    const before = JSON.stringify(db.prepare('SELECT profile_json FROM workspaces').all().concat(db.prepare('SELECT snapshot_json FROM attempts ORDER BY id').all()));
+    const handler = createHostedApplicationHandler({ clock: () => time, adapterFactory: () => ({ mode: 'test', posting: async () => { throw new Error('reads must never contact a provider'); }, submit: async () => { throw new Error('reads must never contact a provider'); } }) });
+    const response = await handler(new Request(SERVICE_ORIGIN + '/api/apply/workspace', { headers: { authorization: 'Bearer ' + token } }), { DB, BUCKET: {} }, {});
+    assert.equal(response.status, 200);
+    const workspace = await response.json();
+    assert.equal(workspace.profile.resume.name, storedNames[0]);
+    assert.deepEqual(workspace.recoverablePlans[0].items.map(item => item.resume.name), storedNames.slice(1));
+    const after = JSON.stringify(db.prepare('SELECT profile_json FROM workspaces').all().concat(db.prepare('SELECT snapshot_json FROM attempts ORDER BY id').all()));
+    assert.equal(after, before);
+  } finally { db.close(); }
+});
 
 test('legacy malformed filenames remain exact in workspace and receipt views, without rewriting immutable plans or snapshots', async () => {
   const db = new DatabaseSync(':memory:');

@@ -122,6 +122,30 @@ class WorkspaceSafetyRegressionTest {
         assertTrue(blank.jobs.isEmpty()); assertTrue(blank.applicationRecords.isEmpty()); assertTrue(blank.receipts.isEmpty())
     }
 
+    @Test fun renamedNonPdf_preservesSavedCvAndPreparedReview() {
+        val old = resume(pdf())
+        val store = Store().apply { values["workspace-unpaired"] = WorkspaceStorage.encode(CareerUiState(profile = ProfileDraft(resume = old))).toString() }
+        val model = model(store)
+        val prepared = ReviewPlan("synthetic-review", "ab".repeat(32), model.state.value.profile.revision,
+            Instant.now().plusSeconds(3600).toString(), emptyList(), unapproved = true)
+        main { model.reviewRecovered(prepared) }
+        assertEquals(prepared, model.state.value.plan)
+        assertTrue(model.state.value.reviewingRecoveredPlan)
+        val original = store.values["workspace-unpaired"]
+        val writes = store.writes.get()
+        val renamed = file("synthetic text renamed as a CV\n".toByteArray(Charsets.UTF_8), ".pdf")
+        main { model.choosePDF(Uri.fromFile(renamed)) }
+        await { !model.state.value.busy }
+        assertEquals("Choose a PDF document. Renaming another file does not make it a PDF.", model.state.value.error)
+        assertEquals(old, model.state.value.profile.resume)
+        assertEquals(prepared, model.state.value.plan)
+        assertTrue(model.state.value.reviewingRecoveredPlan)
+        assertFalse(model.state.value.profileDirty)
+        assertFalse(model.state.value.storageBlocked)
+        assertEquals(original, store.values["workspace-unpaired"])
+        assertEquals(writes, store.writes.get())
+    }
+
     @Test fun unreadablePDF_preservesEarlierBytes_andValidRenderedPDFCanReplaceIt() {
         val old = resume(pdf())
         val store = Store().apply { values["workspace-unpaired"] = WorkspaceStorage.encode(CareerUiState(profile = ProfileDraft(resume = old))).toString() }

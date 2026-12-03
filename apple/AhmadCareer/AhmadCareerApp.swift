@@ -13,6 +13,15 @@ struct AhmadCareerApp: App {
         WindowGroup("Career Finder") {
             #if os(iOS)
             NativeCareerRoot().environmentObject(nativeStore)
+                #if DEBUG
+                .environment(\.openURL, OpenURLAction { url in
+                    if CareerAppEnvironment.isUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] == "1" {
+                        CareerAppEnvironment.recordAcceptedExternalURL(url)
+                        return .handled
+                    }
+                    return .systemAction
+                })
+                #endif
                 .task(id: scenePhase == .active) {
                     guard scenePhase == .active else { return }
                     await Task.yield()

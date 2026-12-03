@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, retainedStaleRows: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -15,8 +15,11 @@ final class CareerFinderUITests: XCTestCase {
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
+        if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
+        if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
+        if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -68,6 +71,29 @@ final class CareerFinderUITests: XCTestCase {
         capture("control-not-fully-reachable", app: app)
         print(app.debugDescription)
         XCTFail("Expected a reachable control inside the visible content: \(element)")
+    }
+    /// A lazy list drops the top row after the test scrolls down through long
+    /// employer rows. Swiping up looks further down. A short downward drag
+    /// brings the top action back without dismissing the sheet.
+    @MainActor
+    private func revealTowardTop(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4) {
+        for attempt in 0...swipes {
+            if element.exists {
+                let viewport = contentViewport(in: app)
+                let frame = element.frame
+                if element.isHittable && frame.minY >= viewport.minY && frame.maxY <= viewport.maxY { return }
+            }
+            if attempt == swipes { break }
+            let viewport = contentViewport(in: app)
+            let distance = min(180, max(viewport.height * 0.36, 1))
+            let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY - distance / 2))
+            let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + distance / 2))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        capture("top-control-not-reachable", app: app)
+        print(app.debugDescription)
+        XCTFail("Expected the top control after bounded downward swipes: \(element)")
     }
     @MainActor
     private func tapVisibleText(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 25) {
@@ -121,7 +147,8 @@ final class CareerFinderUITests: XCTestCase {
             let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             let from = origin.withOffset(CGVector(dx: viewport.midX, dy: center + (downward ? -distance / 2 : distance / 2)))
             let to = origin.withOffset(CGVector(dx: viewport.midX, dy: center + (downward ? distance / 2 : -distance / 2)))
-            from.press(forDuration: 0.05, thenDragTo: to)
+            // Stop before lifting so momentum can't carry the row past the fixed bottom action.
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         capture("application-control-not-reachable", app: app)
         print(app.debugDescription)
@@ -646,7 +673,8 @@ final class CareerFinderUITests: XCTestCase {
                     let observed = field.value
                     lastClearValue = String(reflecting: observed)
                     guard let value = observed as? String else { return false }
-                    return value.isEmpty || value == placeholder
+                    // A multiline TextField can expose its placeholder only after Clear.
+                    return value.isEmpty || value == placeholder || value == field.placeholderValue
                 }, object: nil)
                 let clearResult = XCTWaiter.wait(for: [cleared], timeout: 5)
                 if clearResult != .completed {
@@ -692,7 +720,8 @@ final class CareerFinderUITests: XCTestCase {
     }
     @MainActor
     private func finishTyping(in app: XCUIApplication) {
-        let done = app.buttons["Done typing"]
+        let englishDone = app.buttons["Done typing"]
+        let done = englishDone.exists ? englishDone : app.buttons["انتهيت من الكتابة"]
         guard done.exists else {
             XCTAssertFalse(app.keyboards.keys.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) },
                            "An open editor keyboard must expose its Done action")
@@ -702,7 +731,7 @@ final class CareerFinderUITests: XCTestCase {
         done.tap()
         let keyboards = app.keyboards
         let keys = app.keyboards.keys
-        let actions = app.buttons.matching(identifier: "Done typing")
+        let actions = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Done typing", "انتهيت من الكتابة"))
         // Resolve current collections inside each bounded observation: an absent
         // retained firstMatch can retry while the keyboard is already gone.
         // Keep all three dismissal requirements as separate five-second gates.
@@ -835,7 +864,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func assertHostedBrowserReturn(_ app: XCUIApplication, code: XCUIElement,
                                            connectionTitle: String, doneTitle: String,
-                                           browserDoneTitle: String = "Done", screenshot: String) {
+                                           screenshot: String) {
         let enteredCode = code.value as? String ?? ""
         captureObservation(screenshot + "-before-browser", app: app,
                            details: "Unsent code AX value: \(String(reflecting: enteredCode)); placeholder: \(String(reflecting: code.placeholderValue)); connect enabled: \(app.buttons["connection.connect"].isEnabled)")
@@ -846,9 +875,10 @@ final class CareerFinderUITests: XCTestCase {
         signIn.tap()
         let browser = app.otherElements["hostedService.browser"]
         let appeared = browser.waitForExistence(timeout: 10)
-        // App launch-language overrides do not change the separately hosted
-        // Safari service's system language. Keep its expected label explicit.
-        let doneQuery = app.buttons.matching(NSPredicate(format: "label == %@", browserDoneTitle))
+        // App launch-language overrides do not change Safari's system language.
+        // Find its own standard Done control in either supported device language,
+        // without confusing it with the Arabic connection form's Done button.
+        let doneQuery = browser.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "تم"]))
         // A cold Safari remote service took over 14 seconds to expose controls
         // in the retained runner recording. Keep checking the real unique,
         // localized Done action through service startup.
@@ -926,6 +956,36 @@ final class CareerFinderUITests: XCTestCase {
         app.buttons["opportunity.save"].tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
     }
+    @MainActor
+    private func submitKey(named name: String, in app: XCUIApplication) -> XCUIElement? {
+        let wanted = name.lowercased()
+        let keys = app.keyboards.keys.allElementsBoundByIndex + app.keyboards.buttons.allElementsBoundByIndex
+        // UIKit exposes “Next:” as the identifier and “التالي” as the label on an Arabic keyboard.
+        let names = [wanted, wanted + ":", wanted == "next" ? "التالي" : "تم"]
+        return keys.first { names.contains($0.identifier.lowercased()) || names.contains($0.label.lowercased()) }
+    }
+
+    /// Type through the active keyboard so the next field receives text only if
+    /// the preceding Return actually moved focus. iOS 27 does not report
+    /// `hasFocus` for this text field even while its caret is visible.
+    @MainActor
+    private func typeReturn(on field: XCUIElement, text: String, begin: Bool = false, in app: XCUIApplication) {
+        if begin { reveal(field, in: app); field.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "\(field.identifier) needs a keyboard before Return")
+        app.typeText(text)
+        XCTAssertEqual(field.value as? String, text, "Return must target \(field.identifier)")
+        let action = field.identifier == "opportunity.location" ? "done" : "next"
+        guard let returnKey = submitKey(named: action, in: app) else {
+            print(app.keyboards.debugDescription)
+            XCTFail("\(field.identifier) needs its keyboard \(action) action")
+            return
+        }
+        XCTAssertTrue(app.frame.contains(returnKey.frame), "The keyboard Return must be onscreen")
+        // XCTest can translate a visible RTL keyboard key to the wrong point.
+        // Send Return to the active native keyboard after observing its key.
+        app.typeText("\n")
+    }
+
     @MainActor
     private func chooseMenu(_ label: String, in app: XCUIApplication) {
         let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
@@ -1019,6 +1079,59 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testFirstRunHomeDarkEnglishArabicSearchAndCVPaths() {
+        for (language, searchTab, profileTitle, profileSection, setupTitle) in [
+            ("(en)", "Search", "Application profile", "Profile and résumé", "Set up my profile"),
+            ("(ar)", "البحث", "ملف التقديم", "الملف الشخصي والسيرة الذاتية", "إعداد ملفي الشخصي")
+        ] {
+            let id = UUID().uuidString
+            var app = launch(id: id, languages: language)
+            let suffix = language == "(ar)" ? "ar" : "en"
+            capture("home-dark-before-" + suffix, app: app)
+            XCTAssertTrue(app.staticTexts[profileSection].exists, "The first-run section names both the profile and CV")
+            let missingCV = app.buttons["profile.essential.resume"]
+            XCTAssertEqual(missingCV.label, language == "(ar)" ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed")
+            XCTAssertTrue(missingCV.isHittable, "The missing-CV checklist row is a reachable Home action")
+            missingCV.tap()
+            let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            XCTAssertTrue(files.waitForExistence(timeout: 20), "One Home tap opens the existing system PDF picker")
+            let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+                NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+            XCTAssertTrue(recents.waitForExistence(timeout: 10))
+            recents.tap()
+            let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"]))
+            XCTAssertTrue(cancel.element.waitForExistence(timeout: 10))
+            XCTAssertEqual(cancel.count, 1)
+            XCTAssertTrue(cancel.element.isHittable)
+            capture("home-dark-cv-files-" + suffix, app: app)
+            cancel.element.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5),
+                          "Cancelling Files returns to the same profile editor")
+            app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "Cancelling selection leaves the Home CV need unchanged")
+            app.terminate()
+            app = launch(id: id, languages: language)
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "The unsatisfied CV row remains actionable after relaunch")
+            let profile = app.buttons["home.applicationProfile"]
+            XCTAssertEqual(profile.label, setupTitle, "The first-run action describes the full editor rather than only one field")
+            reveal(profile, in: app); profile.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5))
+            let picker = app.buttons["application.resume.picker"]
+            reveal(picker, in: app)
+            XCTAssertTrue(picker.isHittable, "The first-run profile must lead to a reachable PDF CV action")
+            capture("home-dark-cv-action-" + suffix, app: app)
+            app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            let discover = app.buttons["home.discover"]
+            reveal(discover, in: app); discover.tap()
+            XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected, "The first-run search action opens the native Search tab")
+            XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testLinkedInSuggestionFillsOnlySelectedDraftFieldsOffline() {
         let id = UUID().uuidString
         var app = launch(id: id, availability: "disabled", linkedInSuggestion: true)
@@ -1062,7 +1175,7 @@ final class CareerFinderUITests: XCTestCase {
         reveal(profile, in: app); profile.tap()
         let review = app.buttons["profile.linkedinSuggestion.review"]
         XCTAssertTrue(review.waitForExistence(timeout: 5))
-        XCTAssertEqual(review.label, "مراجعة اقتراحات لينكدإن")
+        XCTAssertEqual(review.label, "مراجعة اقتراحات LinkedIn")
         reveal(review, in: app); review.tap()
         XCTAssertEqual(app.switches["profile.linkedinSuggestion.givenName"].value as? String, "1")
         XCTAssertEqual(app.switches["profile.linkedinSuggestion.familyName"].value as? String, "1")
@@ -1143,6 +1256,53 @@ final class CareerFinderUITests: XCTestCase {
             _ = reachLinkedInEditorControl(last, in: app, scrollDown: false)
             XCTAssertEqual(last.value as? String, "Example")
             capture(language == "(ar)" ? "linkedin-largest-arabic-draft" : "linkedin-largest-english-draft", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testOpeningScreenOffersBothLoginsAndKeepsGuestAccess() {
+        for (languages, google, linkedin, back) in [("(en)", "Sign in with Google", "Sign in with LinkedIn", "Done"),
+                                                    ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام LinkedIn", "تم")] {
+            let app = launch(largeText: true, languages: languages)
+            let g = app.buttons["home.login.google"], li = app.buttons["home.login.linkedin"]
+            XCTAssertTrue(g.waitForExistence(timeout: 5))
+            XCTAssertEqual(g.label, google)
+            XCTAssertEqual(li.label, linkedin)
+            XCTAssertTrue(g.isHittable && li.isHittable)
+            XCTAssertGreaterThanOrEqual(g.frame.height, 44)
+            XCTAssertEqual(g.frame.width, li.frame.width, accuracy: 1)
+            capture(languages == "(ar)" ? "login-large-ar" : "login-large-en", app: app)
+            let code = app.buttons["home.login.code"]
+            reveal(code, in: app); code.tap()
+            let codeField = app.secureTextFields["connection.code"]
+            XCTAssertTrue(codeField.waitForExistence(timeout: 5))
+            XCTAssertTrue(codeField.isHittable, "Home code entry must be visible at accessibility text sizes")
+            app.navigationBars.buttons[back].tap()
+            let find = app.buttons["home.discover"]
+            reveal(find, in: app)
+            capture(languages == "(ar)" ? "home-search-largest-ar" : "home-search-largest-en", app: app)
+            find.tap()
+            XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testHomeProviderButtonsOpenSafariAndReturnToStart() {
+        for (language, provider) in [("(en)", "google"), ("(ar)", "linkedin")] {
+            let app = launch(languages: language)
+            let login = app.buttons["home.login." + provider]
+            XCTAssertTrue(login.waitForExistence(timeout: 5) && login.isHittable)
+            capture(provider == "google" ? "login-standard-en" : "login-standard-ar", app: app)
+            login.tap()
+            let safari = app.otherElements["hostedService.browser"]
+            XCTAssertTrue(safari.waitForExistence(timeout: 12))
+            let done = safari.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "تم"])).firstMatch
+            XCTAssertEqual(waitForObservation(timeout: 20) { done.exists && done.isHittable }, .completed)
+            // Safari's default activation point overlaps the address bar on iOS 27.
+            done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertEqual(waitForObservation(timeout: 10) { !safari.exists && login.isHittable }, .completed)
             app.terminate()
         }
     }
@@ -1251,6 +1411,48 @@ final class CareerFinderUITests: XCTestCase {
         let search = element("discovery.linkedin", app: app); reveal(search, in: app)
         XCTAssertTrue(search.isHittable, "LinkedIn search must be a deliberate external action")
         capture("17-linkedin-search-choice", app: app)
+    }
+
+    @MainActor
+    func testRevertingCheckpointedFollowUpKeepsTheSavedDayAfterRelaunch() {
+        let id = UUID().uuidString
+        let title = "Follow-up revert example"
+        var app = launch(id: id)
+        addLocalOpportunity(in: app, title: title)
+
+        func openFollowUp() -> XCUIElement {
+            tab("Saved", in: app)
+            let row = app.staticTexts[title]
+            reveal(row, in: app)
+            row.tap()
+            let edit = app.buttons["record.edit"]
+            reveal(edit, in: app)
+            edit.tap()
+            let followUp = app.switches["record.hasFollowUp"]
+            reveal(followUp, in: app)
+            return followUp
+        }
+
+        var followUp = openFollowUp()
+        XCTAssertEqual(followUp.value as? String, "0")
+        followUp.switches.firstMatch.tap()
+        XCTAssertEqual(followUp.value as? String, "1")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5)
+                      || app.state == .runningBackgroundSuspended)
+        app.terminate()
+        app = launch(id: id)
+        followUp = openFollowUp()
+        XCTAssertEqual(followUp.value as? String, "1", "The interrupted draft must actually have been restored")
+        followUp.switches.firstMatch.tap()
+        XCTAssertEqual(followUp.value as? String, "0")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app = launch(id: id)
+        followUp = openFollowUp()
+        XCTAssertEqual(followUp.value as? String, "0", "A reverted draft must not restore the discarded date")
     }
 
     @MainActor
@@ -1366,13 +1568,10 @@ final class CareerFinderUITests: XCTestCase {
         let email = element("profile.essential.email", app: app)
         let content = app.scrollViews["applications.content"]
         XCTAssertTrue(content.waitForExistence(timeout: 5))
-        for _ in 0..<8 {
-            if email.exists && email.frame.maxY < contentViewport(in: app).minY { break }
-            content.swipeUp()
-        }
-        XCTAssertTrue(email.exists && email.frame.maxY < contentViewport(in: app).minY,
-                      "The readiness check starts with its email row above the visible content")
-        reveal(email, in: app)
+        // Scrolling past the readiness card may evict its rows from the lazy
+        // accessibility tree, so an offscreen frame is not always queryable.
+        for _ in 0..<8 { content.swipeUp() }
+        revealTowardTop(email, in: app, swipes: 24)
         XCTAssertEqual(email.label, "Check your email")
         XCTAssertEqual(element("profile.essential.name", app: app).label, "Name added")
         XCTAssertEqual(element("profile.essential.resume", app: app).label, "PDF CV needed")
@@ -1469,17 +1668,501 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    func testOpportunityDiscardRequiresExplicitChoice() {
-        let app = launch()
-        app.buttons["home.addOpportunity"].tap()
-        replace(app.textFields["opportunity.title"], with: "Discard this synthetic draft", in: app)
-        app.navigationBars.buttons["Cancel"].tap()
-        XCTAssertTrue(app.buttons["Discard draft"].waitForExistence(timeout: 5))
-        app.buttons["Discard draft"].tap()
-        app.buttons["home.addOpportunity"].tap()
-        XCTAssertTrue(["", "Role title"].contains(app.textFields["opportunity.title"].value as? String ?? ""))
-        XCTAssertFalse(app.staticTexts["Discard this synthetic draft"].exists)
+    func testInvalidJobLinkShowsItsCorrectionBesideTheField() {
+        for language in ["(en)", "(ar)"] {
+            let app = launch(languages: language)
+            app.buttons["home.addOpportunity"].tap()
+            let link = app.textFields["opportunity.url"]
+            replace(link, with: "invalid.example", in: app)
+            app.buttons["opportunity.save"].tap()
+            let correction = app.staticTexts["opportunity.error"]
+            XCTAssertTrue(correction.waitForExistence(timeout: 6))
+            XCTAssertTrue(correction.isHittable)
+            XCTAssertLessThanOrEqual(correction.frame.maxY, app.textFields["opportunity.title"].frame.minY,
+                                     "The link correction belongs with the field it describes")
+            XCTAssertEqual(link.value as? String, "invalid.example")
+            capture("manual-link-error-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            replace(link, with: "https://careers.example.com/jobs/qa", in: app)
+            XCTAssertFalse(correction.exists, "Editing the URL clears the earlier error")
+            app.terminate()
+        }
     }
+
+    /// One manual job-entry pass: Next and Done, correction clearing, leaving and returning, then dismissal.
+    @MainActor
+    func testManualOpportunityJourneyInEnglishAndArabic() {
+        let link = "https://careers.example.com/jobs/journey"
+        let nextLink = "https://careers.example.com/jobs/journey-next"
+        let draftLink = "https://careers.example.com/jobs/journey-draft"
+        let title = "مصمم منتجات"
+        let company = "Synthetic employer"
+        let location = "الرياض"
+        let laterTitle = "مسودة لاحقة"
+        let cases: [(languages: String, apply: String, saved: String, editor: String, cancel: String, saveDraft: String, discard: String, addLink: String, continued: String, duplicate: String)] = [
+            ("(en)", "Apply", "Saved", "Add opportunity", "Cancel", "Save draft on this phone", "Discard draft", "Add a job link", "Continue job draft", "This opportunity is already in your workspace."),
+            ("(ar)", "التقديم", "المحفوظات", "إضافة فرصة", "إلغاء", "حفظ المسودة على هذا الهاتف", "تجاهل المسودة", "إضافة رابط وظيفة", "متابعة مسودة الوظيفة", "هذه الفرصة موجودة بالفعل في مساحة عملك.")
+        ]
+        for item in cases {
+            let id = UUID().uuidString
+            var app = launch(id: id, largeText: true, languages: item.languages)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            let url = app.textFields["opportunity.url"]
+            let role = app.textFields["opportunity.title"]
+            let employer = app.textFields["opportunity.company"]
+            let place = app.textFields["opportunity.location"]
+            typeReturn(on: url, text: link, begin: true, in: app)
+            typeReturn(on: role, text: title, in: app)
+            typeReturn(on: employer, text: company, in: app)
+            typeReturn(on: place, text: location, in: app)
+            let dismissed = waitForObservation(timeout: 5) {
+                !app.keyboards.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) }
+            }
+            XCTAssertEqual(dismissed, .completed, "Done must dismiss the keyboard")
+            XCTAssertTrue(app.navigationBars[item.editor].exists, "Done must leave the form open")
+            XCTAssertTrue(app.buttons["opportunity.save"].exists, "Done must not add the opportunity")
+            XCTAssertFalse(app.buttons[item.saveDraft].exists, "Done must not save the draft")
+            XCTAssertFalse(app.buttons[item.discard].exists, "Done must not discard the draft")
+
+            app.navigationBars.buttons[item.cancel].tap()
+            let saveDraft = app.buttons[item.saveDraft]
+            XCTAssertTrue(saveDraft.waitForExistence(timeout: 5))
+            saveDraft.tap()
+            app.terminate()
+            app = launch(id: id, largeText: true, languages: item.languages)
+            let returned = app.buttons["home.addOpportunity"]
+            reveal(returned, in: app)
+            XCTAssertTrue(returned.isHittable)
+            XCTAssertGreaterThanOrEqual(returned.frame.height, 44)
+            XCTAssertEqual(returned.label, item.continued)
+            returned.tap()
+            XCTAssertEqual(app.textFields["opportunity.url"].value as? String, link)
+            reveal(app.textFields["opportunity.title"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, title)
+            reveal(app.textFields["opportunity.company"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.company"].value as? String, company)
+            reveal(app.textFields["opportunity.location"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.location"].value as? String, location)
+            app.navigationBars.buttons[item.cancel].tap()
+
+            tab(item.apply, in: app)
+            let first = app.buttons["applications.addFirstOpportunity"]
+            revealInApplicationContent(first, app: app)
+            XCTAssertTrue(first.isHittable)
+            XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+            XCTAssertEqual(first.label, item.continued)
+            first.tap()
+            reveal(app.textFields["opportunity.title"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, title)
+            app.navigationBars.buttons[item.cancel].tap()
+            tab(item.saved, in: app)
+            let savedAdd = app.buttons["saved.addJobLink"]
+            reveal(savedAdd, in: app)
+            XCTAssertTrue(savedAdd.isHittable)
+            XCTAssertGreaterThanOrEqual(savedAdd.frame.height, 44)
+            XCTAssertEqual(savedAdd.label, item.continued)
+            savedAdd.tap()
+            let changedTitle = app.textFields["opportunity.title"]
+            reveal(changedTitle, in: app); changedTitle.tap()
+            app.typeText("x")
+            XCTAssertNotEqual(changedTitle.value as? String, title,
+                              "Editing the resumed draft must require an explicit dismissal choice")
+            app.navigationBars.buttons[item.cancel].tap()
+            let discard = app.buttons[item.discard]
+            XCTAssertTrue(discard.waitForExistence(timeout: 5))
+            discard.tap()
+            let start = item.languages == "(ar)" ? "البداية" : "Start"
+            tab(start, in: app)
+            let cleared = app.buttons["home.addOpportunity"]
+            reveal(cleared, in: app)
+            XCTAssertEqual(cleared.label, item.addLink, "Discard removes the draft from the entry label")
+            cleared.tap()
+            let emptyURL = app.textFields["opportunity.url"]
+            XCTAssertTrue(["", "https://…"].contains(emptyURL.value as? String ?? ""),
+                          "Discard opens a form without the previous link")
+            typeReturn(on: emptyURL, text: link, begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: title, in: app)
+            typeReturn(on: app.textFields["opportunity.company"], text: company, in: app)
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[item.editor].exists }, .completed,
+                           "A complete link, role and employer can be added")
+
+            let again = app.buttons["home.addOpportunity"]
+            reveal(again, in: app)
+            XCTAssertEqual(again.label, item.addLink)
+            again.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: link, begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: title, in: app)
+            typeReturn(on: app.textFields["opportunity.company"], text: company, in: app)
+            app.buttons["opportunity.save"].tap()
+            let duplicate = app.staticTexts["opportunity.error"]
+            let duplicateURL = app.textFields["opportunity.url"]
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                duplicate.exists && duplicate.label == item.duplicate && duplicateURL.isHittable
+                    && duplicate.frame.minY >= duplicateURL.frame.maxY
+                    && duplicate.frame.minY + 44 <= app.keyboards.firstMatch.frame.minY
+            }, .completed, "A duplicate link correction belongs with the link")
+            app.typeText("-next")
+            XCTAssertEqual(duplicateURL.value as? String, nextLink,
+                           "The duplicate-link correction must focus the link")
+            XCTAssertEqual(waitForObservation(timeout: 6) { !duplicate.exists }, .completed,
+                           "Editing the link clears the duplicate correction")
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[item.editor].exists }, .completed,
+                           "A different public link can be added after the correction")
+
+            let third = app.buttons["home.addOpportunity"]
+            reveal(third, in: app); third.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: draftLink, begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: laterTitle, in: app)
+            app.navigationBars.buttons[item.cancel].tap()
+            let keepLater = app.buttons[item.saveDraft]
+            XCTAssertTrue(keepLater.waitForExistence(timeout: 5))
+            keepLater.tap()
+            tab(item.saved, in: app)
+            let toolbar = app.buttons["saved.addOpportunity"]
+            XCTAssertTrue(toolbar.waitForExistence(timeout: 5))
+            XCTAssertTrue(toolbar.isHittable)
+            XCTAssertEqual(toolbar.label, item.continued)
+            toolbar.tap()
+            reveal(app.textFields["opportunity.title"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, laterTitle)
+            app.navigationBars.buttons[item.cancel].tap()
+            tab(item.apply, in: app)
+            let header = app.buttons["applications.addOpportunity"]
+            reveal(header, in: app)
+            XCTAssertTrue(header.isHittable)
+            XCTAssertGreaterThanOrEqual(header.frame.height, 44)
+            XCTAssertEqual(header.label, item.continued)
+            header.tap()
+            XCTAssertTrue(app.navigationBars[item.editor].waitForExistence(timeout: 5))
+            reveal(app.textFields["opportunity.title"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, laterTitle)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testArabicManualKeyboardNextDoneAtLargestText() {
+        let app = launch(largeText: true, languages: "(ar)")
+        let open = app.buttons["home.addOpportunity"]
+        reveal(open, in: app); open.tap()
+        typeReturn(on: app.textFields["opportunity.url"], text: "https://careers.example.com/jobs/arabic-keyboard", begin: true, in: app)
+        typeReturn(on: app.textFields["opportunity.title"], text: "مصمم منتجات", in: app)
+        typeReturn(on: app.textFields["opportunity.company"], text: "جهة عمل تجريبية", in: app)
+        typeReturn(on: app.textFields["opportunity.location"], text: "الرياض", in: app)
+        XCTAssertEqual(waitForObservation(timeout: 5) { !app.keyboards.firstMatch.exists }, .completed)
+        XCTAssertTrue(app.navigationBars["إضافة فرصة"].exists)
+        XCTAssertTrue(app.buttons["opportunity.save"].exists)
+    }
+
+    @MainActor
+    func testManualLinkAndMissingDetailCorrectionsAtLargestTextInEnglishAndArabic() {
+        let completeLink = "https://careers.example.com/jobs/manual-correction"
+        for (language, invalid, missing) in [
+            ("(en)", "Use a complete public HTTPS job link.",
+             "Add the role and employer so you can recognize this opportunity offline."),
+            ("(ar)", "استخدم رابط HTTPS عامًا وكاملًا للوظيفة.",
+             "أضف المسمى الوظيفي وجهة العمل لتتعرف على الفرصة دون اتصال.")
+        ] {
+            let app = launch(largeText: true, languages: language)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            let url = app.textFields["opportunity.url"]
+            let title = app.textFields["opportunity.title"]
+            let company = app.textFields["opportunity.company"]
+            typeReturn(on: url, text: "http", begin: true, in: app)
+            app.buttons["opportunity.save"].tap()
+            let correction = app.staticTexts["opportunity.error"]
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.label == invalid && url.isHittable
+                    && correction.frame.minY >= url.frame.maxY
+            }, .completed, "An invalid HTTPS link must return to its own correction")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            app.typeText("s://careers.example.com/jobs/manual-correction")
+            XCTAssertEqual(url.value as? String, completeLink)
+            XCTAssertEqual(waitForObservation(timeout: 5) { !correction.exists }, .completed)
+
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.label == missing && title.isHittable
+                    && correction.frame.minY >= title.frame.maxY
+            }, .completed, "The empty title must be identified beside its field")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            app.typeText("Designer")
+            XCTAssertEqual(title.value as? String, "Designer")
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) {
+                correction.exists && correction.label == missing && company.isHittable
+                    && correction.frame.minY >= company.frame.maxY
+            }, .completed, "The remaining empty employer must get the correction")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            app.typeText("Synthetic employer")
+            XCTAssertEqual(company.value as? String, "Synthetic employer")
+            XCTAssertEqual(waitForObservation(timeout: 5) { !correction.exists }, .completed)
+            app.buttons["opportunity.save"].tap()
+            XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testLinkedOfflineOpportunityDraftSurvivesRelaunchInEnglishAndArabic() {
+        let link = "https://careers.example.com/jobs/linked-offline-draft"
+        let title = "Linked offline designer"
+        for (language, cancel, saveDraft, continued, saved) in [
+            ("(en)", "Cancel", "Save draft on this phone", "Continue job draft", "Saved"),
+            ("(ar)", "إلغاء", "حفظ المسودة على هذا الهاتف", "متابعة مسودة الوظيفة", "المحفوظات")
+        ] {
+            let id = UUID().uuidString
+            var app = launch(id: id, largeText: true, availability: "disabled", languages: language)
+            let entry = app.buttons["home.addOpportunity"]
+            reveal(entry, in: app); entry.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: link, begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: title, in: app)
+            typeReturn(on: app.textFields["opportunity.company"], text: "Synthetic employer", in: app)
+            app.navigationBars.buttons[cancel].tap()
+            app.buttons[saveDraft].tap()
+            app.terminate()
+
+            app = launch(id: id, largeText: true, availability: "disabled", languages: language)
+            let returned = app.buttons["home.addOpportunity"]
+            reveal(returned, in: app)
+            XCTAssertEqual(returned.label, continued)
+            returned.tap()
+            XCTAssertEqual(app.textFields["opportunity.url"].value as? String, link)
+            reveal(app.textFields["opportunity.title"], in: app)
+            XCTAssertEqual(app.textFields["opportunity.title"].value as? String, title)
+            app.terminate()
+
+            app = launch(id: id, largeText: true, availability: "disabled", languages: language)
+            let draftEntry = app.buttons["home.addOpportunity"]
+            reveal(draftEntry, in: app); draftEntry.tap()
+            XCTAssertEqual(app.textFields["opportunity.url"].value as? String, link)
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars.firstMatch.buttons[cancel].exists }, .completed,
+                           "A connected offline add must close after preserving its phone copy")
+            tab(saved, in: app)
+            reveal(app.staticTexts[title], in: app)
+            XCTAssertTrue(app.staticTexts[title].exists)
+            app.terminate()
+
+            app = launch(id: id, largeText: true, availability: "disabled", languages: language)
+            tab(saved, in: app)
+            reveal(app.staticTexts[title], in: app)
+            XCTAssertTrue(app.staticTexts[title].exists,
+                          "The phone copy must survive a linked offline relaunch")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testDuplicateLinkCorrectionReturnsToURLAtLargestText() {
+        let link = "https://careers.example.com/jobs/duplicate-focus"
+        let app = launch(largeText: true)
+        for attempt in 0..<2 {
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: link, begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: "Synthetic designer", in: app)
+            typeReturn(on: app.textFields["opportunity.company"], text: "Synthetic employer", in: app)
+            app.buttons["opportunity.save"].tap()
+            if attempt == 0 {
+                XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars["Add opportunity"].exists }, .completed)
+            }
+        }
+        let url = app.textFields["opportunity.url"]
+        let correction = app.staticTexts["opportunity.error"]
+        XCTAssertTrue(correction.waitForExistence(timeout: 6), "The duplicate correction must render")
+        XCTAssertTrue(url.isHittable, "The editor must return to the URL after a duplicate")
+        XCTAssertGreaterThanOrEqual(correction.frame.minY, url.frame.maxY)
+        app.typeText("-next")
+        XCTAssertEqual(url.value as? String, link + "-next", "Keyboard input must reach the link after correction")
+        XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
+                       "Changing the duplicate URL clears its correction")
+    }
+
+    @MainActor
+    func testSavedToolbarContinueTargetAtLargestText() {
+        let app = launch(largeText: true)
+        let open = app.buttons["home.addOpportunity"]
+        reveal(open, in: app); open.tap()
+        typeReturn(on: app.textFields["opportunity.url"], text: "https://careers.example.com/jobs/toolbar-draft", begin: true, in: app)
+        typeReturn(on: app.textFields["opportunity.title"], text: "Synthetic designer", in: app)
+        app.navigationBars.buttons["Cancel"].tap()
+        app.buttons["Save draft on this phone"].tap()
+        tab("Saved", in: app)
+        let toolbar = app.buttons["saved.addOpportunity"]
+        XCTAssertTrue(toolbar.waitForExistence(timeout: 5))
+        XCTAssertTrue(toolbar.isHittable)
+        XCTAssertEqual(toolbar.label, "Continue job draft")
+        toolbar.tap()
+        reveal(app.textFields["opportunity.title"], in: app)
+        XCTAssertEqual(app.textFields["opportunity.title"].value as? String, "Synthetic designer")
+    }
+
+    @MainActor
+    func testOpportunityDiscardRequiresExplicitChoice() {
+        let typed = "Discard this synthetic draft"
+        for (language, cancel, discard, placeholder) in [
+            ("(en)", "Cancel", "Discard draft", "Role title"),
+            ("(ar)", "إلغاء", "تجاهل المسودة", "المسمى الوظيفي")
+        ] {
+            let id = UUID().uuidString
+            var app = launch(id: id, languages: language)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            let role = app.textFields["opportunity.title"]
+            reveal(role, in: app); role.tap()
+            app.typeText(typed)
+            XCTAssertEqual(role.value as? String, typed, "The draft must contain a real edit before discarding")
+            app.navigationBars.buttons[cancel].tap()
+            XCTAssertTrue(app.buttons[discard].waitForExistence(timeout: 5))
+            app.buttons[discard].tap()
+            app.terminate()
+
+            app = launch(id: id, languages: language)
+            let reopened = app.buttons["home.addOpportunity"]
+            reveal(reopened, in: app); reopened.tap()
+            let blankRole = app.textFields["opportunity.title"]
+            reveal(blankRole, in: app)
+            XCTAssertTrue(["", placeholder].contains(blankRole.value as? String ?? ""),
+                          "Discard must leave an empty role after relaunch")
+            XCTAssertNotEqual(blankRole.value as? String, typed)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testSearchPrivacyDisclosureOpensClosesAndSearchStillWorks() {
+        let confusing = "does not read your LinkedIn account"
+        let confusingArabic = "لا يقرأ Career Finder حسابك على LinkedIn"
+        for language in ["en", "ar"] {
+            let arabic = language == "ar"
+            let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)")
+            tab(arabic ? "البحث" : "Search", in: app)
+            XCTAssertEqual(app.tabBars.buttons.count, 5, "Search keeps the five native tabs")
+            XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app)
+            XCTAssertTrue(search.isHittable, "Search jobs stays reachable before the policy")
+            let boards = app.buttons["discovery.chooseBoards"]
+            reveal(boards, in: app)
+            XCTAssertTrue(boards.isHittable, "Board choice stays reachable")
+            let linkedIn = element("discovery.linkedin", app: app)
+            reveal(linkedIn, in: app)
+            XCTAssertTrue(linkedIn.isHittable, "External LinkedIn stays a reachable link")
+            XCTAssertEqual(app.state, .runningForeground, "The LinkedIn link is not opened")
+            let summaryText = arabic
+                ? "يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط."
+                : "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."
+            let summarySeen = waitForObservation(timeout: 8) {
+                let summary = element("discovery.searchLeavesPhone", app: app)
+                if summary.exists && summary.label == summaryText { return true }
+                app.swipeUp()
+                return false
+            }
+            XCTAssertEqual(summarySeen, .completed, "The short statement of what leaves the phone is visible")
+            XCTAssertFalse(copyExists(arabic ? confusingArabic : confusing, in: app),
+                           "The retired account-reading claim stays off the search screen")
+            let remote = arabic
+                ? "ورود عبارة «عن بُعد» لا يحدد الأماكن التي يمكنك العمل منها قانونيًا."
+                : "Remote wording does not establish where you can legally work."
+            let manual = arabic ? "سجلات يدوية" : "remain manual records"
+            let separate = arabic
+                ? "تسجيل الدخول الاختياري إلى LinkedIn منفصل عن هذا البحث."
+                : "Optional LinkedIn sign-in is separate from this search."
+            XCTAssertFalse(copyExists(remote, in: app), "The full policy starts closed")
+            let disclosure = element("discovery.searchPrivacy", app: app)
+            reveal(disclosure, in: app)
+            XCTAssertGreaterThanOrEqual(disclosure.frame.height, 44, "The disclosure stays at least 44 points tall")
+            XCTAssertEqual(disclosure.value as? String, arabic ? "مطوي" : "Collapsed")
+            disclosure.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { copyExists(remote, in: app) && copyExists(manual, in: app) && copyExists(separate, in: app) },
+                           .completed, "Opening shows the remote caveat, manual LinkedIn status, and separate sign-in")
+            XCTAssertEqual(element("discovery.searchPrivacy", app: app).value as? String, arabic ? "موسّع" : "Expanded")
+            XCTAssertFalse(copyExists(arabic ? confusingArabic : confusing, in: app),
+                           "Opening the policy does not restore the retired account-reading claim")
+            let opened = element("discovery.searchPrivacy", app: app)
+            reveal(opened, in: app)
+            opened.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { !copyExists(remote, in: app) && !copyExists(separate, in: app) },
+                           .completed, "Closing hides the full policy again")
+            XCTAssertEqual(element("discovery.searchPrivacy", app: app).value as? String, arabic ? "مطوي" : "Collapsed")
+            let searchAgain = app.buttons["discovery.search"]
+            revealTowardTop(searchAgain, in: app)
+            searchAgain.tap()
+            let role = element("discovery.job.fixture-design", app: app)
+            for _ in 0..<12 where !role.exists { app.swipeUp() }
+            XCTAssertTrue(role.exists && role.label.contains("Interface designer")
+                          && role.label.contains("Synthetic employer"),
+                          "Search still returns the selected synthetic posting")
+            XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected, "Search stays on the Search tab")
+            XCTAssertEqual(app.state, .runningForeground)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func copyExists(_ fragment: String, in app: XCUIApplication) -> Bool {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch.exists
+    }
+
+    @MainActor
+    private func verifySearchResultEmployerDates(arabic: Bool) {
+        let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)", discoveryDates: true)
+        tab(arabic ? "البحث" : "Search", in: app)
+        let search = app.buttons["discovery.search"]; reveal(search, in: app); search.tap()
+        let posted = element("discovery.job.fixture-design", app: app)
+        for _ in 0..<12 where !posted.exists { app.swipeUp() }
+        XCTAssertTrue(posted.exists)
+        XCTAssertTrue(posted.label.contains("Remote · eligible locations to confirm")
+            && posted.label.contains(arabic ? "تاريخ النشر" : "Posted")
+            && !posted.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated"),
+            "A provider publication date stays distinct from its later update, beside the full location")
+        capture(arabic ? "search-posted-large-ar" : "search-posted-large-en", app: app)
+        tapVisibleText(app.staticTexts["Interface designer"], in: app)
+        let detailTitle = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The result opens its detail")
+        let publishedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "تاريخ النشر" : "Published")).firstMatch
+        for _ in 0..<15 where !publishedDetail.exists { app.swipeUp() }
+        XCTAssertTrue(publishedDetail.exists,
+            "The posting detail retains its employer publication date")
+        detailTitle.buttons.firstMatch.tap()
+
+        let updated = element("discovery.job.fixture-engineer", app: app)
+        for _ in 0..<12 where !updated.exists { app.swipeUp() }
+        XCTAssertTrue(updated.exists)
+        XCTAssertTrue(updated.label.contains("Toronto, Canada")
+            && updated.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated")
+            && !updated.label.contains(arabic ? "تاريخ النشر" : "Posted"),
+            "An employer update stays an update and keeps the city")
+        capture(arabic ? "search-updated-large-ar" : "search-updated-large-en", app: app)
+        tapVisibleText(app.staticTexts["Software engineer"], in: app)
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The updated result opens its detail")
+        let updatedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "آخر تحديث من جهة العمل" : "Employer updated")).firstMatch
+        for _ in 0..<15 where !updatedDetail.exists { app.swipeUp() }
+        XCTAssertTrue(updatedDetail.exists,
+            "The posting detail uses the same update evidence")
+        detailTitle.buttons.firstMatch.tap()
+
+        for (id, city) in [("fixture-no-date", "Jeddah"), ("fixture-invalid-date", "Riyadh")] {
+            let row = element("discovery.job." + id, app: app)
+            for _ in 0..<12 where !row.exists { app.swipeUp() }
+            XCTAssertTrue(row.exists)
+            XCTAssertTrue(row.label.contains(city) && !row.label.contains(arabic ? "تاريخ النشر" : "Posted")
+                && !row.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated"),
+                "Missing or invalid employer dates add no invented date beside the city")
+        }
+        capture(arabic ? "search-undated-large-ar" : "search-undated-large-en", app: app)
+        app.terminate()
+    }
+
+    @MainActor
+    func testSearchResultEmployerDatesLargeTextEnglish() { verifySearchResultEmployerDates(arabic: false) }
+
+    @MainActor
+    func testSearchResultEmployerDatesLargeTextArabic() { verifySearchResultEmployerDates(arabic: true) }
 
     @MainActor
     func testDiscoverySaveFlowsIntoSavedAndApply() {
@@ -1506,10 +2189,97 @@ final class CareerFinderUITests: XCTestCase {
         capture("07-discovery-to-application-workspace", app: app)
     }
 
+    /// The posting is the SwiftUI link that owns this identifier. A button query
+    /// can name a different XCTest element, or none, and its frame is not the control.
+    @MainActor
+    private func revealEmployerPosting(_ id: String, in app: XCUIApplication) {
+        let identified = app.descendants(matching: .any).matching(identifier: id)
+        let viewportLimit = contentViewport(in: app).height
+        for _ in 0..<24 {
+            if identified.count == 1 {
+                let control = identified.element
+                let viewport = contentViewport(in: app)
+                let frame = control.frame
+                let finite = frame.minX.isFinite && frame.minY.isFinite && frame.width.isFinite && frame.height.isFinite
+                    && frame.width >= 44 && frame.height >= 44 && frame.height < app.frame.height
+                if control.isHittable && finite && employerPostingVisible(frame, in: viewport) { return }
+                if finite {
+                    let anchor = frame.height > viewport.height ? frame.minY : frame.midY
+                    let reference = frame.height > viewport.height ? viewport.minY : viewport.midY
+                    scrollReview(downward: anchor < reference, in: viewport, on: app)
+                    continue
+                }
+            } else if identified.count > 1 {
+                break
+            }
+            app.swipeUp()
+        }
+        capture("employer-posting-not-reachable", app: app)
+        print(app.debugDescription)
+        let observed = identified.count == 1 ? "\(identified.element.elementType) \(identified.element.frame)" : "count \(identified.count)"
+        XCTFail("Expected one employer link inside the visible review, not a button-query frame: \(id) \(observed) viewport \(viewportLimit)")
+    }
+
+    private func employerPostingVisible(_ frame: CGRect, in viewport: CGRect) -> Bool {
+        if frame.height <= viewport.height {
+            return frame.minY >= viewport.minY && frame.maxY <= viewport.maxY
+        }
+        let visible = frame.intersection(viewport)
+        return visible.height >= 44 && frame.minY >= viewport.minY - 1 && frame.minY <= viewport.minY + 24
+    }
+
+    @MainActor
+    private func scrollReview(downward: Bool, in viewport: CGRect, on app: XCUIApplication) {
+        let distance = min(180, max(44, viewport.height * 0.36))
+        let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
+        let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
+        from.press(forDuration: 0.05, thenDragTo: to)
+    }
+
+    @MainActor
+    func testManualSearchReviewShowsPrivateAppliedMarkOnlyOnThatPosting() {
+        let app = launch()
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let designer = element("discovery.job.fixture-design", app: app)
+        reveal(designer, in: app)
+        designer.tap()
+        let save = app.buttons["discovery.saveOpportunity"]
+        reveal(save, in: app)
+        save.tap()
+        XCTAssertTrue(element("discovery.saved", app: app).waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        tab("Saved", in: app)
+        app.staticTexts["Interface designer"].tap()
+        let edit = app.buttons["record.edit"]
+        reveal(edit, in: app)
+        edit.tap()
+        element("record.stage", app: app).tap()
+        chooseMenu("Applied", in: app)
+        app.buttons["record.save"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+
+        tab("Search", in: app)
+        let entry = app.buttons["discovery.currentSearchApply"]
+        reveal(entry, in: app)
+        entry.tap()
+        let prior = app.staticTexts["discovery.currentSearchApply.prior"]
+        reveal(prior, in: app)
+        XCTAssertEqual(prior.label, "1 already applied or attempted")
+        for (identifier, hasHistory) in [("fixture-design", true), ("fixture-engineer", false)] {
+            let linkID = "discovery.currentSearchApply.employer." + identifier
+            revealEmployerPosting(linkID, in: app)
+            XCTAssertEqual(element(linkID, app: app).label.contains("Previous application or attempt"), hasHistory)
+        }
+        app.terminate()
+    }
+
     @MainActor
     func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
-        for language in ["(en)", "(ar)"] {
-            let app = launch(availability: "disabled", languages: language, discoverySupport: true)
+        for (language, largeText) in [("(en)", false), ("(ar)", false), ("(en)", true)] {
+            let app = launch(largeText: largeText, availability: "disabled", languages: language, discoverySupport: true)
             tab(language == "(ar)" ? "البحث" : "Search", in: app)
             app.buttons["discovery.search"].tap()
             let entry = app.buttons["discovery.currentSearchApply"]
@@ -1525,10 +2295,10 @@ final class CareerFinderUITests: XCTestCase {
             let supported = app.staticTexts["discovery.currentSearchApply.supported"]
             reveal(supported, in: app)
             XCTAssertTrue(supported.exists && supported.label.contains("0"), "Posting support cannot override inactive workspace submission")
-            let design = app.buttons["discovery.currentSearchApply.employer.fixture-design"]
-            let engineer = app.buttons["discovery.currentSearchApply.employer.fixture-engineer"]
-            reveal(design, in: app); XCTAssertTrue(design.exists && design.isHittable)
-            reveal(engineer, in: app); XCTAssertTrue(engineer.exists && engineer.isHittable)
+            XCTAssertFalse(element("discovery.currentSearchApply.profileCV", app: app).exists,
+                           "Opening links on employer websites does not attach a profile CV")
+            revealEmployerPosting("discovery.currentSearchApply.employer.fixture-design", in: app)
+            revealEmployerPosting("discovery.currentSearchApply.employer.fixture-engineer", in: app)
             XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
                            "An inactive provider cannot present a submit or prepare action")
             app.terminate()
@@ -1554,19 +2324,31 @@ final class CareerFinderUITests: XCTestCase {
             entry.tap()
             XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 15))
             let total = app.staticTexts["discovery.currentSearchApply.results"]
-            XCTAssertTrue(total.exists && total.label.contains("25"),
+            XCTAssertTrue(total.exists && total.label.contains(language == "(ar)" ? "٢٥" : "25"),
                           "The frozen search must account for every page in either language")
+            if language == "(ar)" { XCTAssertFalse(total.label.contains("25"), "Arabic search counts use Arabic-Indic digits") }
+            let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+            XCTAssertEqual(total.frame.height, supported.frame.height, accuracy: 2)
+            XCTAssertEqual(total.frame.midY, supported.frame.midY, accuracy: 2)
+            XCTAssertEqual(total.frame.midX > supported.frame.midX, language == "(ar)")
             let search = app.tabBars.buttons[searchTab]
             XCTAssertTrue(search.exists && search.isSelected && search.isHittable,
                           "The actual Search tab must remain usable under the review destination")
             let prepare = app.buttons["discovery.currentSearchApply.prepare"]
             reveal(prepare, in: app)
             XCTAssertFalse(prepare.isEnabled, "No search review may prepare before explicit consent")
+            let profileCV = element("discovery.currentSearchApply.profileCV", app: app)
+            reveal(profileCV, in: app)
+            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "لم يُحدَّد ملف PDF" : "No PDF selected"))
+            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "السيرة الذاتية في ملفك الشخصي" : "CV in your profile"))
             app.swipeDown(velocity: .fast)
             capture(screenshot, app: app)
             let consent = app.switches["discovery.currentSearchApply.consent"]
             reveal(consent, in: app)
+            let barTop = app.tabBars.firstMatch.frame.minY
+            for _ in 0..<6 where consent.frame.maxY > barTop - 8 { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(consent.isHittable)
+            XCTAssertLessThanOrEqual(consent.frame.maxY, barTop - 8, "The entire consent control must be readable above the tabs before deciding")
             consent.coordinate(withNormalizedOffset: CGVector(dx: language == "(ar)" ? 0.1 : 0.9, dy: 0.5)).tap()
             XCTAssertEqual(consent.value as? String, "1")
             reveal(prepare, in: app)
@@ -1585,9 +2367,16 @@ final class CareerFinderUITests: XCTestCase {
                           "Returning to Search must retain the same frozen review destination")
             XCTAssertFalse(app.buttons["application.review.submit"].exists,
                            "Switching tabs cannot open or approve an application batch")
-            app.buttons[language == "(ar)" ? "تم" : "Done"].tap()
-            XCTAssertTrue(app.buttons["discovery.search"].exists,
-                          "Done must return to the original Search screen and its tab bar")
+            let navigationButtons = app.navigationBars.buttons
+            XCTAssertEqual(navigationButtons.count, 1, "The pushed review has one native back control")
+            navigationButtons.firstMatch.tap()
+            let searchScreen = app.navigationBars[language == "(ar)" ? "البحث عن وظائف" : "Search jobs"]
+            XCTAssertTrue(searchScreen.waitForExistence(timeout: 6),
+                          "Back must return to the original search. \(app.navigationBars.debugDescription)")
+            top(app)
+            let searchAgain = app.buttons["discovery.search"]
+            reveal(searchAgain, in: app)
+            XCTAssertTrue(searchAgain.isHittable)
             XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected)
             app.terminate()
         }
@@ -1614,19 +2403,20 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func openSyntheticCurrentSearchApply(_ mode: String) -> XCUIApplication {
-        let app = launch(currentSearchApply: mode)
-        tab("Search", in: app)
+    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false) -> XCUIApplication {
+        let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: mode)
+        tab(arabic ? "البحث" : "Search", in: app)
         let search = app.buttons["discovery.search"]
         reveal(search, in: app); search.tap()
         let entry = app.buttons["discovery.currentSearchApply"]
         reveal(entry, in: app)
         XCTAssertTrue(entry.waitForExistence(timeout: 10) && entry.isHittable)
-        XCTAssertTrue(entry.label.contains("Auto Apply to current results"))
+        XCTAssertTrue(entry.label.contains(arabic ? "التقديم التلقائي على نتائج البحث الحالي" : "Auto Apply to current results"))
         entry.tap()
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
-        XCTAssertTrue(app.staticTexts["Current search · 25 results"].exists,
+        let results = app.staticTexts["discovery.currentSearchApply.results"]
+        XCTAssertTrue(results.exists && results.label.contains(arabic ? "٢٥" : "25"),
                       "The frozen search must include all 25 postings, not just the first 20")
         return app
     }
@@ -1639,6 +2429,33 @@ final class CareerFinderUITests: XCTestCase {
         // the visible switch itself, rather than the label's center point.
         control.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(control.value as? String, "1")
+    }
+
+    @MainActor
+    func testReviewChoicesIdentifyTheJobBeforeExpansion() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("full", arabic: arabic)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            prepare.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            let caption = arabic ? "خيارات التقديم" : "Application choices"
+            let choices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", caption)).firstMatch
+            reveal(choices, in: app)
+            XCTAssertTrue(choices.isHittable)
+            XCTAssertTrue(choices.label.contains("Synthetic role") && choices.label.contains("Synthetic employer"),
+                          "The collapsed choices control must identify which job receives these answers. Observed: \(choices.label)")
+            let jobContext = String(choices.label.dropFirst(caption.count)).trimmingCharacters(in: CharacterSet(charactersIn: " ·"))
+            choices.tap()
+            let consentField = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                                               "application.review.consentStore.", jobContext)).firstMatch
+            reveal(consentField, in: app)
+            XCTAssertTrue(consentField.isHittable, "The expanded consent control must belong to the advertised job")
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -1675,7 +2492,7 @@ final class CareerFinderUITests: XCTestCase {
                       "Both batches must account for all 25 approved test attempts")
         XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].exists,
                        "A completed frozen set cannot be submitted again")
-        XCTAssertFalse(app.buttons["discovery.currentSearchApply.employer.fixture-bulk-25"].exists,
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.employer.fixture-bulk-25").count, 0,
                        "Completed test attempts must not reappear as manual work")
     }
 
@@ -1685,6 +2502,11 @@ final class CareerFinderUITests: XCTestCase {
                                    ("insufficient", "discovery.currentSearchApply.capacityRefused"),
                                    ("phone-capacity", "discovery.currentSearchApply.phoneCapacity")] {
             let app = openSyntheticCurrentSearchApply(mode)
+            let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+            let manual = app.staticTexts["discovery.currentSearchApply.manual"]
+            XCTAssertTrue(supported.waitForExistence(timeout: 15) && supported.label.contains("25"),
+                          "A capacity limit cannot change which postings the active connector supports")
+            XCTAssertTrue(manual.label.contains("0"))
             let warning = app.staticTexts[identifier]
             reveal(warning, in: app)
             XCTAssertTrue(warning.exists, "The full-set capacity result must be visible")
@@ -1782,6 +2604,53 @@ final class CareerFinderUITests: XCTestCase {
                       "A different board with the same name remains fresh")
         app.terminate()
     }
+
+    @MainActor
+    private func verifyDiscoveryEmployerLink(arabic: Bool) {
+        let id = UUID().uuidString
+        print("Discovery external link acceptance ID: \(id)")
+        let app = launch(id: id, languages: arabic ? "(ar)" : "(en)", retainedStaleRows: true,
+                         externalPostingIntercept: true)
+        tab(arabic ? "البحث" : "Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let roleID = "lever:global:synthetic-a:20000000-0000-4000-8000-000000000001"
+        let role = element("discovery.job." + roleID, app: app)
+        reveal(role, in: app)
+        role.tap()
+
+        let link = element("discovery.externalPosting", app: app)
+        reveal(link, in: app)
+        XCTAssertEqual(link.label, arabic ? "التقديم عبر موقع جهة العمل" : "Apply on the employer’s website")
+        capture(arabic ? "manual-employer-link-fresh-dark-ar" : "manual-employer-link-fresh-dark-en", app: app)
+        link.tap()
+        XCTAssertEqual(app.state, .runningForeground, "The offline fixture must intercept the external link")
+        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].exists, "Opening a posting must not save or mark it applied")
+
+        let back = app.navigationBars[arabic ? "فرصة" : "Opportunity"].buttons.firstMatch
+        XCTAssertTrue(back.exists)
+        back.tap()
+        let load = app.buttons["discovery.loadMore"]
+        reveal(load, in: app)
+        load.tap()
+        reveal(role, in: app)
+        XCTAssertTrue(role.label.contains(arabic ? "نتيجة سابقة" : "Previous result"),
+                      "The later stale board must mark this same posting as historical")
+        role.tap()
+
+        reveal(link, in: app)
+        XCTAssertEqual(link.label, arabic ? "فتح إعلان جهة العمل" : "Open employer posting")
+        capture(arabic ? "manual-employer-link-stale-dark-ar" : "manual-employer-link-stale-dark-en", app: app)
+        link.tap()
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].exists)
+        app.terminate()
+    }
+
+    @MainActor
+    func testManualEmployerLinkFreshAndStaleEnglish() { verifyDiscoveryEmployerLink(arabic: false) }
+
+    @MainActor
+    func testManualEmployerLinkFreshAndStaleArabic() { verifyDiscoveryEmployerLink(arabic: true) }
 
     @MainActor
     func testSearchButtonIsAboveTabsAtLargestTextOnArrival() {
@@ -2002,6 +2871,41 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testApplicationCoverageFollowsServiceAvailability() {
+        let cases: [(availability: String?, language: String, title: String, status: String?, action: String)] = [
+            (nil, "(en)", "Job links and applications", nil, "Search jobs"),
+            ("unverified", "(en)", "Job links and applications", "Submission availability is unverified", "Select opportunities to check"),
+            ("disabled", "(en)", "Job links and applications", "Auto Apply is not activated", "Select opportunities to check"),
+            ("enabled", "(en)", "Job links and applications", nil, "Select opportunities to apply"),
+            (nil, "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "البحث عن وظائف"),
+            ("unverified", "(ar)", "روابط الوظائف وطلبات التوظيف", "لم يُتحقق من إتاحة الإرسال", "اختر فرصًا للتحقق منها"),
+            ("disabled", "(ar)", "روابط الوظائف وطلبات التوظيف", "التقديم التلقائي غير مفعّل", "اختر فرصًا للتحقق منها"),
+            ("enabled", "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "اختر فرصًا للتقديم عليها")
+        ]
+        for state in cases {
+            let app = launch(availability: state.availability, languages: state.language)
+            tab(state.language == "(ar)" ? "التقديم" : "Apply", in: app)
+            let content = app.scrollViews["applications.content"]
+            let status = content.staticTexts["applications.availability.heading"]
+            if let expected = state.status {
+                revealInApplicationContent(status, app: app)
+                XCTAssertEqual(status.label, expected)
+            } else {
+                XCTAssertFalse(status.exists, "No disabled or unverified card belongs in an enabled or disconnected workspace")
+            }
+            let action = app.buttons[state.availability == nil ? "applications.manual" : "applications.review"]
+            XCTAssertEqual(action.label, state.action)
+            let coverage = content.staticTexts[state.title]
+            revealInApplicationContent(coverage, app: app)
+            XCTAssertTrue(coverage.isHittable)
+            let staleCopy = state.language == "(ar)" ? "الإرسال التلقائي الفعلي معطّل حاليًا في المعاينة المستضافة" : "Live automatic submissions are currently disabled on the hosted preview"
+            XCTAssertFalse(content.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", staleCopy)).firstMatch.exists)
+            capture("application-coverage-\(state.availability ?? "offline")-\(state.language == "(ar)" ? "ar" : "en")", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSettingsAppearanceSurvivesRelaunchAndKeepsProfileReachable() {
         let id = UUID().uuidString
         var app = launch(id: id, largeText: true)
@@ -2134,8 +3038,8 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5), "Explicit English remains separate from device-language fallback")
 
         // Use a fresh isolated Arabic-app workspace at the largest text size.
-        // This launch override does not change the simulator's English system
-        // Safari service; verify its real label separately from the Arabic form.
+        // This launch override does not change the simulator's system Safari
+        // service; verify its actual localized control separately from the form.
         app.terminate()
         app = launch(largeText: true, languages: "(ar)")
         tab("التقديم", in: app)
@@ -2155,11 +3059,20 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(typingDone.waitForExistence(timeout: 5) && typingDone.isHittable)
         typingDone.tap()
         assertHostedBrowserReturn(app, code: code, connectionTitle: "اتصال التقديم",
-                                  doneTitle: "تم", browserDoneTitle: "Done",
+                                  doneTitle: "تم",
                                   screenshot: "29a-arabic-hosted-browser-accessibility-text")
         XCTAssertTrue(connection.buttons["تم"].isHittable)
         connection.buttons["تم"].tap()
         XCTAssertTrue(review.isHittable, "Arabic browser and connection dismissal must return to the application action")
+        tab("الإعدادات", in: app)
+        let arabicSystem = app.buttons["settings.language.system"]; reveal(arabicSystem, in: app)
+        XCTAssertTrue(arabicSystem.isSelected, "Returning from Safari must preserve the Arabic device-language choice")
+        capture("29b-arabic-settings-after-hosted-browser", app: app)
+        app.terminate()
+        app = launch(id: id, languages: "(fr, ar)")
+        tab("Settings", in: app)
+        let retainedEnglish = app.buttons["settings.language.en"]; reveal(retainedEnglish, in: app)
+        XCTAssertTrue(retainedEnglish.isSelected, "The explicit English preference must survive the separate Arabic Safari journey")
     }
 
     @MainActor
@@ -2187,6 +3100,170 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[originalNote].waitForExistence(timeout: 5), "Matching must preserve the exact saved note")
         capture("30-saved-search-arabic-notes", app: app)
     }
+
+    @MainActor
+    func testSavedFollowUpSearchDistinguishesNoMatchFromNoFollowUp() {
+        let title = "Synthetic follow-up role"
+        let note = "Private follow-up note"
+        let plain = { (text: String) in
+            text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+        }
+        let cases: [(language: String, saved: String, followUps: String, all: String, applied: String, done: String, marked: String, none: String, missed: String)] = [
+            ("(en)", "Saved", "Follow-ups", "All", "Applied", "Done typing", "You marked: Applied", "No follow-ups to show.", "No follow-ups match."),
+            ("(ar)", "المحفوظات", "المتابعات", "الكل", "تم التقديم", "انتهيت من الكتابة", "وضعت علامة: تم التقديم", "لا توجد متابعات لعرضها.", "لا توجد متابعات مطابقة.")
+        ]
+        for item in cases {
+            let app = launch(languages: item.language)
+            addLocalOpportunity(in: app, title: title)
+            tab(item.saved, in: app)
+            let row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+            let edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+            element("record.stage", app: app).tap(); chooseMenu(item.applied, in: app)
+            let noteField = app.textViews["record.note"]; reveal(noteField, in: app); replace(noteField, with: note, in: app)
+            app.buttons[item.done].tap(); app.buttons["record.save"].tap()
+            XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            element("saved.filter", app: app).tap(); chooseMenu(item.followUps, in: app)
+            XCTAssertTrue(app.staticTexts[item.none].waitForExistence(timeout: 5), "A saved role with no follow-up date is not a search miss")
+            XCTAssertFalse(app.staticTexts[item.missed].exists)
+            let showAll = element("saved.empty.showAll", app: app); reveal(showAll, in: app); showAll.tap()
+            let restoredFilter = element("saved.filter", app: app)
+            XCTAssertTrue((restoredFilter.label + " " + ((restoredFilter.value as? String) ?? "")).contains(item.all), "Showing every saved row leaves the private record in place")
+            let restored = app.staticTexts[title]; reveal(restored, in: app); restored.tap()
+            XCTAssertEqual(plain(element("record.stageSummary", app: app).label), item.marked)
+            XCTAssertTrue(app.staticTexts[note].exists, "Showing all saved rows keeps the private note")
+            let followUpEdit = app.buttons["record.edit"]; reveal(followUpEdit, in: app); followUpEdit.tap()
+            let followUp = app.switches["record.hasFollowUp"]; reveal(followUp, in: app)
+            followUp.switches.firstMatch.tap()
+            XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5))
+            app.buttons["record.save"].tap()
+            XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            element("saved.filter", app: app).tap(); chooseMenu(item.followUps, in: app)
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+            top(app)
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            replace(search, with: "nomatch-query", in: app)
+            search.typeText("\n")
+            XCTAssertTrue(app.staticTexts[item.missed].waitForExistence(timeout: 5), "A query that hides a dated follow-up is a search miss")
+            XCTAssertFalse(app.staticTexts[item.none].exists)
+            let clearQuery = element("saved.empty.clearQuery", app: app)
+            reveal(clearQuery, in: app)
+            XCTAssertEqual(clearQuery.label, item.language == "(ar)" ? "مسح البحث" : "Clear search")
+            clearQuery.tap()
+            let keptFilter = element("saved.filter", app: app)
+            XCTAssertTrue((keptFilter.label + " " + ((keptFilter.value as? String) ?? "")).contains(item.followUps), "Clearing only the query keeps Follow-ups selected")
+            let returned = app.staticTexts[title]; reveal(returned, in: app); returned.tap()
+            XCTAssertEqual(plain(element("record.stageSummary", app: app).label), item.marked)
+            XCTAssertTrue(app.staticTexts[note].exists, "Clearing the query keeps the private note and stage")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func selectFollowUpDay(_ target: Date, from displayed: Date, arabic: Bool, in app: XCUIApplication) {
+        let picker = element("record.followUpDate", app: app)
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        let calendar = Calendar(identifier: .gregorian)
+        let selected = calendar.dateComponents([.year, .month], from: displayed)
+        let wanted = calendar.dateComponents([.year, .month], from: target)
+        let difference = ((wanted.year ?? 0) - (selected.year ?? 0)) * 12 + (wanted.month ?? 0) - (selected.month ?? 0)
+        XCTAssertLessThanOrEqual(abs(difference), 1, "This journey moves only between adjacent months")
+        if difference < 0 { app.buttons["DatePicker.PreviousMonth"].tap() }
+        if difference > 0 { app.buttons["DatePicker.NextMonth"].tap() }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier: arabic ? "ar" : "en_US")
+        formatter.dateFormat = arabic ? "EEEE، d MMMM" : "EEEE, MMMM d"
+        let day = app.buttons[formatter.string(from: target)]
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "The requested Gregorian day must be in the calendar")
+        day.tap()
+        let dismiss = app.buttons["PopoverDismissRegion"]
+        if dismiss.exists { dismiss.tap() }
+    }
+
+    @MainActor
+    private func verifyFollowUpReminderTiming(arabic: Bool) {
+        let id = UUID().uuidString
+        let title = "Synthetic reminder timing role"
+        let note = "Private synthetic follow-up note"
+        let saved = arabic ? "المحفوظات" : "Saved"
+        let followUps = arabic ? "المتابعات" : "Follow-ups"
+        let settings = arabic ? "الإعدادات" : "Settings"
+        let done = arabic ? "انتهيت من الكتابة" : "Done typing"
+        let noteCopy = arabic
+            ? "المتابعات المتأخرة أولًا. فعّل التذكيرات من الإعدادات لتصلك التنبيهات القادمة الساعة ٩ صباحًا."
+            : "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
+        let settingsCopy = arabic
+            ? "عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل."
+            : "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        let dateFormatter = DateFormatter()
+        dateFormatter.calendar = calendar
+        dateFormatter.locale = Locale(identifier: arabic ? "ar" : "en")
+        dateFormatter.dateStyle = .medium
+
+        func verifySavedDate(_ expected: Date, in app: XCUIApplication) {
+            let prefix = arabic ? "تاريخ المتابعة" : "Follow-up date"
+            let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+            XCTAssertTrue(summary.label.contains(dateFormatter.string(from: expected)), "The chosen civil day must survive save and relaunch")
+            XCTAssertTrue(app.staticTexts[note].exists, "The private note must survive a reminder-date edit")
+            XCTAssertTrue(element("record.stageSummary", app: app).exists, "The stage must survive a reminder-date edit")
+        }
+
+        var app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        addLocalOpportunity(in: app, title: title)
+        tab(saved, in: app)
+        var row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        var edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        let followUp = app.switches["record.hasFollowUp"]
+        reveal(followUp, in: app); followUp.switches.firstMatch.tap()
+        selectFollowUpDay(yesterday, from: today, arabic: arabic, in: app)
+        let field = app.textViews["record.note"]; reveal(field, in: app); replace(field, with: note, in: app)
+        app.buttons[done].tap(); app.buttons["record.save"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        app.terminate(); app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        tab(saved, in: app)
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        verifySavedDate(yesterday, in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        top(app)
+        element("saved.filter", app: app).tap(); chooseMenu(followUps, in: app)
+        let footnote = element("saved.followUpReminderNote", app: app)
+        reveal(footnote, in: app)
+        XCTAssertEqual(footnote.label, noteCopy, "Saved must not promise a notification for a passed 9 AM")
+        capture(arabic ? "followup-past-ar" : "followup-past-en", app: app)
+
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+        selectFollowUpDay(tomorrow, from: yesterday, arabic: arabic, in: app)
+        app.buttons["record.save"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        app.terminate(); app = launch(id: id, languages: arabic ? "(ar)" : "(en)")
+        tab(saved, in: app)
+        row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+        verifySavedDate(tomorrow, in: app)
+        capture(arabic ? "followup-future-ar" : "followup-future-en", app: app)
+        tab(settings, in: app)
+        let explanation = element("settings.followUpScheduleNote", app: app)
+        reveal(explanation, in: app)
+        XCTAssertEqual(explanation.label, settingsCopy)
+        capture(arabic ? "followup-settings-ar" : "followup-settings-en", app: app)
+        app.terminate()
+    }
+
+    @MainActor
+    func testFollowUpPassedAndFutureReminderEnglish() { verifyFollowUpReminderTiming(arabic: false) }
+
+    @MainActor
+    func testFollowUpPassedAndFutureReminderArabic() { verifyFollowUpReminderTiming(arabic: true) }
 
     @MainActor
     func testRetainedRecordAssociationNeedsConfirmationWithoutRestoringBookmark() {
@@ -2248,6 +3325,47 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSaudiEmployerChoicePreservesCustomBoardWithoutSearchingInEnglishAndArabic() {
+        for (language, searchTab, boardTitle, suggested, selectTitle, addTitle, selected) in [
+            ("(en)", "Search", "Employer boards", "Use suggested boards", "Select Saudi employers only", "Add Saudi employers", "Selected"),
+            ("(ar)", "البحث", "صفحات وظائف جهات العمل", "استخدام الصفحات المقترحة", "اختيار جهات العمل السعودية فقط", "إضافة جهات عمل سعودية", "محدد")
+        ] {
+            let app = launch(languages: language, saudiEmployerChoice: true)
+            tab(searchTab, in: app)
+            let chooser = app.buttons["discovery.chooseBoards"]
+            reveal(chooser, in: app); chooser.tap()
+            let action = app.buttons["discovery.saudiEmployers"]
+            reveal(action, in: app)
+            XCTAssertTrue(action.label.contains(selectTitle) && action.label.contains("North Studio")
+                && action.label.contains("East Studio")
+                && action.label.contains("South Studio for Product Engineering and Digital Careers in Riyadh"),
+                "The one localized action names only the three marked directory employers")
+            capture("saudi-employers-choice-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            action.tap()
+            for name in ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"] {
+                let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).element
+                reveal(row, in: app)
+                XCTAssertEqual(row.value as? String, selected, "The actual directory row must be selected: \(name)")
+            }
+            let suggestedButton = app.buttons[suggested]
+            revealTowardTop(suggestedButton, in: app); suggestedButton.tap()
+            let custom = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic employer")).element
+            reveal(custom, in: app); custom.tap()
+            reveal(action, in: app)
+            XCTAssertTrue(action.label.contains(addTitle), "A stored custom board changes the action to add")
+            action.tap()
+            reveal(custom, in: app)
+            XCTAssertEqual(custom.value as? String, selected, "The user's explicit custom board remains selected")
+            app.navigationBars[boardTitle].buttons[language == "(ar)" ? "تم" : "Done"].tap()
+            XCTAssertFalse(app.buttons["discovery.cancel"].exists, "Choosing employers does not start Search")
+            XCTAssertFalse(app.buttons["discovery.job.fixture-design"].exists, "Choosing employers does not fetch results")
+            XCTAssertTrue(chooser.label.contains("4"), "The custom board and three Saudi boards remain selected")
+            capture("saudi-employers-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testEnglishSettingsPixelsRemainReadableAfterArabicDirectionChange() throws {
         let app = launch(languages: "(ar)")
         tab("الإعدادات", in: app)
@@ -2269,4 +3387,109 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(recognized.contains("Language") && recognized.contains("Profile"),
                       "Settings List pixels must be readable after switching from Arabic; OCR saw: \(recognized)")
     }
+
+    @MainActor
+    private func revealProfileXXXL(_ target: XCUIElement, pairedWith companion: XCUIElement? = nil,
+                                   in app: XCUIApplication) {
+        var sawTarget = false
+        for _ in 0..<16 {
+            let viewport = profileViewport(in: app)
+            if target.exists {
+                sawTarget = true
+                let companionExists = companion?.exists ?? true
+                let pair = companion.flatMap { $0.exists ? target.frame.union($0.frame) : nil } ?? target.frame
+                if companionExists && target.isHittable && (companion?.isHittable ?? true)
+                    && viewport.contains(pair) { return }
+            }
+            if !sawTarget {
+                app.swipeUp()
+            } else {
+                let surface = viewport.insetBy(dx: 8, dy: 8)
+                guard surface.height > 80 else { break }
+                let pair = companion.flatMap { $0.exists ? target.frame.union($0.frame) : nil } ?? target.frame
+                let down = pair.minY < viewport.minY
+                let distance = min(160, max(44, surface.height * 0.28))
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let from = origin.withOffset(CGVector(dx: surface.minX + 8,
+                                                      dy: surface.midY + (down ? -distance / 2 : distance / 2)))
+                let to = origin.withOffset(CGVector(dx: surface.minX + 8,
+                                                    dy: surface.midY + (down ? distance / 2 : -distance / 2)))
+                from.press(forDuration: 0.05, thenDragTo: to)
+            }
+        }
+        captureObservation("profile-xxxl-unreachable", app: app,
+                           details: "target=\(target.identifier)\nviewport=\(profileViewport(in: app))")
+        XCTFail("Profile field did not fit the accessible viewport: \(target.identifier)")
+    }
+
+    @MainActor
+    private func profileEditorXXXLFieldLayout(language: String) {
+        let arabic = language == "(ar)"
+        let id = UUID().uuidString
+        var app = launch(id: id, largeText: true, languages: language)
+        let open = app.buttons["home.applicationProfile"]
+        for _ in 0..<12 where !open.isHittable { app.swipeUp() }
+        XCTAssertTrue(open.isHittable, "The synthetic profile editor must be reachable")
+        open.tap()
+        XCTAssertTrue(app.navigationBars[arabic ? "ملف التقديم" : "Application profile"].waitForExistence(timeout: 5))
+        let skillsLabel = app.staticTexts["application.skills.label"]
+        let skills = app.textFields["application.skills"]
+        revealProfileXXXL(skillsLabel, pairedWith: skills, in: app)
+        let viewport = profileViewport(in: app)
+        XCTAssertEqual(skillsLabel.label, arabic ? "المهارات، مفصولة بفواصل" : "Skills, separated by commas")
+        XCTAssertEqual(skills.label, skillsLabel.label)
+        XCTAssertEqual(skills.value as? String, arabic ? "أضف مهارات" : "Add skills")
+        XCTAssertTrue(skills.isHittable && viewport.contains(skillsLabel.frame) && viewport.contains(skills.frame))
+        capture("profile-xxxl-skills-\(arabic ? "ar" : "en")", app: app)
+        skills.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The concise Skills prompt remains editable")
+        finishTyping(in: app)
+
+        let portfolio = app.staticTexts["application.website.label"]
+        let website = app.textFields["application.website"]
+        revealProfileXXXL(portfolio, pairedWith: website, in: app)
+        let portfolioViewport = profileViewport(in: app)
+        XCTAssertEqual(portfolio.label, arabic ? "رابط أعمالك بصيغة HTTPS (اختياري)" : "Portfolio HTTPS link (optional)")
+        XCTAssertEqual(website.label, portfolio.label)
+        XCTAssertEqual(website.value as? String, "https://")
+        XCTAssertTrue(website.isHittable && portfolioViewport.contains(portfolio.frame) && portfolioViewport.contains(website.frame))
+        capture("profile-xxxl-portfolio-\(arabic ? "ar" : "en")", app: app)
+        website.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The concise Portfolio prompt remains editable")
+        finishTyping(in: app)
+
+        let stageLabel = app.staticTexts["application.experienceLevel.label"]
+        let stage = app.buttons["application.experienceLevel"]
+        revealProfileXXXL(stageLabel, pairedWith: stage, in: app)
+        let any = arabic ? "أي مرحلة / غير محددة" : "Any / not specified"
+        XCTAssertEqual(stageLabel.label, arabic ? "المرحلة المهنية" : "Career stage")
+        XCTAssertEqual(stage.label, stageLabel.label)
+        XCTAssertEqual(stage.value as? String, any)
+        XCTAssertTrue(stage.isHittable && profileViewport(in: app).contains(stageLabel.frame)
+                      && profileViewport(in: app).contains(stage.frame), "The full selected value and its tap target fit together")
+        captureObservation("profile-xxxl-stage-\(arabic ? "ar" : "en")", app: app,
+                           details: "label=\(stageLabel.frame)\ncontrol=\(stage.frame)\nvalue=\(stage.value as? String ?? "")")
+        stage.tap()
+        let senior = app.buttons[arabic ? "خبرة متقدمة" : "Senior"]
+        XCTAssertTrue(senior.waitForExistence(timeout: 5), "The existing career stages remain selectable")
+        senior.tap()
+        XCTAssertEqual(stage.value as? String, arabic ? "خبرة متقدمة" : "Senior")
+        app.navigationBars.buttons[arabic ? "إلغاء" : "Cancel"].tap()
+        let keepDraft = app.buttons[arabic ? "حفظ المسودة على هذا الهاتف" : "Save draft on this phone"]
+        XCTAssertTrue(keepDraft.waitForExistence(timeout: 5))
+        keepDraft.tap()
+        app.terminate()
+        app = launch(id: id, largeText: true, languages: language)
+        let reopen = app.buttons["home.applicationProfile"]
+        for _ in 0..<12 where !reopen.isHittable { app.swipeUp() }
+        XCTAssertTrue(reopen.isHittable)
+        reopen.tap()
+        let restoredStage = app.buttons["application.experienceLevel"]
+        revealProfileXXXL(restoredStage, in: app)
+        XCTAssertEqual(restoredStage.value as? String, arabic ? "خبرة متقدمة" : "Senior",
+                       "The selected stage survives a local draft save and relaunch")
+    }
+
+    @MainActor func testEnglishProfileEditorXXXLFieldLayout() { profileEditorXXXLFieldLayout(language: "(en)") }
+    @MainActor func testArabicProfileEditorXXXLFieldLayout() { profileEditorXXXLFieldLayout(language: "(ar)") }
 }
