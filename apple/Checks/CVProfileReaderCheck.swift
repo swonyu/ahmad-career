@@ -82,6 +82,17 @@ struct CVProfileReaderCheck {
             Workshop lead | Fictional Gallery | 2020-2023
             - Managed studio workflows.
             """
+        let physicalToolLinesText = """
+            Full name: Talia Example
+            Email: talia@example.test
+            Skills
+            Swift
+            Tools
+            Git
+            SQL
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -90,6 +101,7 @@ struct CVProfileReaderCheck {
             try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
             try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
             try textPDF(wrappedExpertiseText).write(to: folder.appendingPathComponent("CV-Reader-Expertise.pdf"), options: .withoutOverwriting)
+            try textPDF(physicalToolLinesText).write(to: folder.appendingPathComponent("CV-Reader-Tools-Lines.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")
@@ -293,6 +305,27 @@ struct CVProfileReaderCheck {
             """, fingerprint: "fictional-short-tool-lists")
         check(shortToolLists.values[.skills] == "Node.js, C++, SQL, Excel, Blender",
               "clearly labeled one and two item tool lists keep internal periods and conjunctions")
+        let physicalToolLines = CVProfileSuggestions(text: physicalToolLinesText,
+            fingerprint: "fictional-physical-tool-lines")
+        check(physicalToolLines.values[.skills] == "Swift, Git, SQL",
+              "plain physical tool lines remain distinct under an existing Skills section")
+        check(physicalToolLines.sections.contains { $0.title == "Tools" && $0.text == "Git\nSQL" },
+              "the source Tools heading and its separate lines remain reviewable")
+        if case .suggestions(let pdfToolLines, scanned: false) = CVProfileReader.read(textPDF(physicalToolLinesText), fingerprint: "fictional-tools-pdf") {
+            check(pdfToolLines.values[.skills] == "Swift, Git, SQL",
+                  "the physical PDFKit tool lines remain separate and source-backed")
+        } else { preconditionFailure("synthetic tools PDF must provide text suggestions") }
+        let standaloneToolLines = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            TOOLS
+            Blender
+            Krita
+            Inkscape
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-standalone-tool-lines")
+        check(standaloneToolLines.values[.skills] == "Blender, Krita, Inkscape",
+              "a standalone plain multiline tools list does not become one fabricated name")
         let arabicToolHeading = CVProfileSuggestions(text: """
             الاسم الكامل: ليلى مثال
             البريد: layla@example.test
@@ -303,6 +336,46 @@ struct CVProfileReaderCheck {
             """, fingerprint: "fictional-arabic-tool-heading")
         check(arabicToolHeading.values[.skills] == "Node.js, C++",
               "the Arabic tools heading permits an explicit short list without role prose")
+        let arabicNamedTools = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            الأدوات التقنية
+            بلندر، مايكروسوفت وورد، كريتا وإنكسكيب
+            الخبرات المهنية
+            مشرفة ورشة | مؤسسة افتراضية
+            """, fingerprint: "fictional-arabic-named-tools")
+        check(arabicNamedTools.values[.skills] == "بلندر, مايكروسوفت وورد, كريتا, إنكسكيب",
+              "explicit Arabic names split the list conjunction but keep وورد as part of its name")
+        let arabicBulletTools = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            الأدوات التقنية
+            • بلندر
+            • وورد
+            • كريتا
+            الخبرات المهنية
+            مشرفة ورشة | مؤسسة افتراضية
+            """, fingerprint: "fictional-arabic-bullet-tools")
+        check(arabicBulletTools.values[.skills] == "بلندر, وورد, كريتا",
+              "Arabic bullet items remain distinct, including a name beginning with و")
+        let arabicPhysicalTools = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            الأدوات التقنية
+            بلندر
+            كريتا
+            وورد
+            الخبرات المهنية
+            مشرفة ورشة | مؤسسة افتراضية
+            """, fingerprint: "fictional-arabic-physical-tools")
+        check(arabicPhysicalTools.values[.skills] == "بلندر, كريتا, وورد",
+              "plain Arabic tool lines remain distinct without stripping the initial و")
+        let arabicToolNarrative = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            الأدوات التقنية
+            أدرت الورشة، وقدمت التدريب للمشاركين.
+            الخبرات المهنية
+            مشرفة ورشة | مؤسسة افتراضية
+            """, fingerprint: "fictional-arabic-tool-narrative")
+        check(arabicToolNarrative.values[.skills] == nil,
+              "Arabic narrative under a tools heading is not promoted into named tools")
         let narrativeTools = CVProfileSuggestions(text: """
             Full name: Talia Example
             Email: talia@example.test
@@ -313,6 +386,16 @@ struct CVProfileReaderCheck {
             """, fingerprint: "fictional-narrative-tools")
         check(narrativeTools.values[.skills] == nil,
               "ordinary capability prose and the next role are not promoted to tool names")
+        let wrappedToolNarrative = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Tools
+            Planned exhibits and prepared training
+            materials for the studio.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-wrapped-tool-narrative")
+        check(wrappedToolNarrative.values[.skills] == nil,
+              "plain narrative across physical lines remains in source text, not Skills")
         let arabicExpertise = CVProfileSuggestions(text: """
             الاسم الكامل: ليلى مثال
             البريد: layla@example.test

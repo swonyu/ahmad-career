@@ -277,6 +277,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("expertise-after-reload", app: app)
     }
 
+    func testPhysicalToolLinesFillDistinctSkillsFromFiles() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try openProfile(app)
+        try selectPDF("CV-Reader-Tools-Lines.pdf", app: app)
+        try require(try profileValue("application.skills", app: app, forward: true) == "Swift, Git, SQL",
+                    "Plain Tools lines fill distinct Skills without inventing a joined name", app: app)
+        captureCV("distinct-tool-lines-before-save", app: app)
+        try nav("Save", app: app)
+        try wait("Primary Save closes the profile with distinct tool names", app: app, timeout: 15) {
+            modalIsClosed("Application profile", app: app)
+        }
+    }
+
     func testLaterCandidateContactPDFPrimarySaveAndColdReload() throws {
         try configure("en")
         let app = try launchIsolatedGuest()
