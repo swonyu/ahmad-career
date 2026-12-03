@@ -470,6 +470,9 @@ private struct NativeSavedScreen: View {
                 NativeSavedComparisonSheet(model: applications, keys: selection.keys) { comparisonSheet = nil }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
+            .onChange(of: applications.savedOpportunities.map { $0["id"]?.string ?? "" }) { _ in
+                comparisonSelection.removeAll { applications.savedComparisonItem(for: $0) == nil }
+            }
             .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
     }
 }
