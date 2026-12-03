@@ -56,6 +56,45 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
             "A cold restored app opens the card for its current watch")
     }
 
+    func testColdTapWaitsForLocalWatchAndRejectsReplacedOrDeletedWatch() async throws {
+        let fixture = try await startedWatch()
+        let original = try XCTUnwrap(fixture.alerts.watch)
+        let notification = "career.search." + original.id.uuidString + ".1733184000000"
+        let coldFile = fixture.root.appendingPathComponent("alerts/cold-watch.json")
+        try Data(contentsOf: fixture.alertsFile).write(to: coldFile)
+        let preference = "career.search.activeScope." + fixture.root.lastPathComponent
+        UserDefaults.standard.removeObject(forKey: preference)
+        defer { UserDefaults.standard.removeObject(forKey: preference) }
+
+        fixture.alerts.configure(file: coldFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.activeNotificationWatchID)
+        XCTAssertTrue(fixture.alerts.canStillRestoreWatch)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification, activeWatchID: nil,
+            watchFileCanRestore: fixture.alerts.canStillRestoreWatch), .waitingForWatch)
+
+        fixture.alerts.attach(to: original.scope)
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, original.id)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification,
+            activeWatchID: fixture.alerts.activeNotificationWatchID), .watchedSearch)
+
+        var replacement = original
+        replacement.id = UUID()
+        let replacementFile = fixture.root.appendingPathComponent("alerts/replacement-watch.json")
+        try JSONEncoder().encode(replacement).write(to: replacementFile)
+        fixture.alerts.configure(file: replacementFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, replacement.id)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification,
+            activeWatchID: fixture.alerts.activeNotificationWatchID), .none)
+
+        await fixture.alerts.stopWatching()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: replacementFile.path))
+        XCTAssertFalse(fixture.alerts.canStillRestoreWatch)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: notification, activeWatchID: nil,
+            watchFileCanRestore: fixture.alerts.canStillRestoreWatch), .none)
+    }
+
     func testTemporaryWriteFailureRecoversWhenStorageBecomesWritable() async throws {
         let fixture = try await startedWatch()
         let due = try makeDue(fixture)
