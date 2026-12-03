@@ -407,6 +407,36 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         }
     }
 
+    func testFailedWatchCheckStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_300_000
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar" ? "لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً" : "Earlier matches will not trigger", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "unavailable", time: start + 6 * 60 * 60, language: language, largeText: true)
+            let status = app.descendants(matching: .any).matching(identifier: "discovery.alerts.status").firstMatch
+            let expected = language == "ar" ? "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه." : "No alert was sent"
+            let deadline = Date().addingTimeInterval(18)
+            while Date() < deadline {
+                if status.exists && status.label.contains(expected) { break }
+                if !status.exists { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(status, in: app)
+            XCTAssertTrue(status.isHittable, status.label)
+            XCTAssertTrue(status.label.contains(expected), status.label)
+            let stop = app.buttons["discovery.alerts.disable"]
+            reveal(stop, in: app)
+            XCTAssertTrue(stop.isHittable, stop.label)
+            XCTAssertTrue(stop.label.contains(language == "ar" ? "إيقاف المراقبة" : "Stop watching"), stop.label)
+            app.terminate()
+        }
+    }
+
     func testPartialBoardWithNewLookingRoleDoesNotAlert() {
         let fixture = UUID().uuidString
         let start: TimeInterval = 1_800_300_000

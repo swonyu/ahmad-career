@@ -121,20 +121,30 @@ struct NativeDiscoveryScreen: View {
                         .font(.subheadline).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .ignore).accessibilityLabel(l10n.message(error))
                         .accessibilityAddTraits(.isStaticText).accessibilityIdentifier("discovery.error")
-                    Button(l10n("Search again"), action: beginSearch)
-                        .frame(minHeight: 44)
-                        .disabled(waitingForRetry)
-                        .accessibilityIdentifier("discovery.retrySearch")
+                    Button(action: beginSearch) {
+                        Text(l10n("Search again"))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .disabled(waitingForRetry)
+                    .accessibilityIdentifier("discovery.retrySearch")
                     if let retry = discovery.retryAfter {
-                        Text(l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))])).font(.footnote)
+                        Text(l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))]))
+                            .font(.footnote)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.retryAfter")
                     }
                     if discovery.catalog == nil && !discovery.loadingCatalog && discovery.catalogError == nil {
                         Button(l10n("Retry employer directory")) { Task { await discovery.loadCatalog() } }
                     }
                     if discovery.canRetrySubmittedSearch {
-                        Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
-                            .disabled(waitingForRetry)
-                            .accessibilityIdentifier("discovery.retry")
+                        Button { Task { await discovery.retrySubmittedSearch() } } label: {
+                            Text(l10n("Retry this search"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .disabled(waitingForRetry)
+                        .accessibilityIdentifier("discovery.retry")
                     }
                     if discovery.page == nil {
                         ForEach(discovery.recoveryBoardFallbacks) { identity in
@@ -234,9 +244,13 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.coverage.board.\(source.id)")
                         }
                         if discovery.error == nil && discovery.canRetrySubmittedSearch && (page.status == "partial" || page.status == "unavailable") {
-                            Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
-                                .disabled(waitingForRetry)
-                                .accessibilityIdentifier("discovery.retry")
+                            Button { Task { await discovery.retrySubmittedSearch() } } label: {
+                                Text(l10n("Retry this search"))
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .disabled(waitingForRetry)
+                            .accessibilityIdentifier("discovery.retry")
                         }
                         Text(l10n(page.notice))
                             .font(.footnote).foregroundStyle(.secondary)
@@ -274,8 +288,12 @@ struct NativeDiscoveryScreen: View {
                         }
                     }
                     if displayedEmptyStatus != nil && !discovery.isSearching {
-                        Button(l10n("Choose employer boards")) { choosingBoards = true }
-                            .accessibilityIdentifier("discovery.empty.chooseBoards")
+                        Button { choosingBoards = true } label: {
+                            Text(l10n("Choose employer boards"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.empty.chooseBoards")
                     }
                 } else {
                     Button {
