@@ -91,6 +91,50 @@ struct CVProfileReaderCheck {
         check(first.values[.email] == "ada@example.test" && first.values[.phone] == "+966 501234567", "contact details")
         check(first.values[.city] == "Riyadh" && first.values[.headline] == "Software Engineer", "labeled profile details")
         check(first.values[.linkedin] != nil && first.values[.website] != nil, "validated public links")
+        let specialtyHeader = """
+            LINA MASRI
+            Museum Collection Operations | Cataloguing & Research
+            Jeddah, Saudi Arabia | intake@example.test | +966 501234567
+            PROFESSIONAL SUMMARY
+            Fictional museum collection work.
+            """
+        let specialtyPDF = textPDF(specialtyHeader)
+        check(PDFDocument(data: specialtyPDF)?.page(at: 0)?.string?.contains("Cataloguing & Research") == true,
+              "fictional specialty header survives the PDF text layer")
+        let specialtyRead = CVProfileReader.inspect(specialtyPDF, fingerprint: "fictional-specialty-header")
+        if case .suggestions(let value, scanned: false) = specialtyRead.outcome {
+            check(value.values[.firstName] == "LINA" && value.values[.lastName] == "MASRI"
+                && value.values[.headline] == "Museum Collection Operations | Cataloguing & Research",
+                "a paired professional specialty between a name and verified contact is suggested")
+            check(value.values[.city] == "Jeddah" && value.values[.country] == "SA"
+                && value.values[.email] == "intake@example.test" && value.values[.phone] == "+966 501234567",
+                "inline city, country and contact details remain independently sourced")
+        } else { preconditionFailure("fictional specialty PDF must be reviewable") }
+        for role in ["Creative Studio Operations | Contracts & Performance",
+                     "Creative Studio Operations | Sourcing & Assurance"] {
+            let commercePDF = textPDF("LINA MASRI\n\(role)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567")
+            let commerceRead = CVProfileReader.inspect(commercePDF, fingerprint: "fictional-commerce-header")
+            if case .suggestions(let value, scanned: false) = commerceRead.outcome {
+                check(value.values[.firstName] == "LINA" && value.values[.lastName] == "MASRI"
+                    && value.values[.headline] == role,
+                    "business disciplines on the second side are copied exactly from the PDF")
+            } else { preconditionFailure("fictional commerce PDF must be reviewable") }
+        }
+        for nonRole in ["References | Contact Details", "Open to Work | Find Your Next Opportunity",
+                        "Project Portfolio | Case Studies"] {
+            let value = CVProfileSuggestions(text: "LINA MASRI\n\(nonRole)\nJeddah, Saudi Arabia | intake@example.test | +966 501234567",
+                                             fingerprint: "non-role-header")
+            check(value.values[.firstName] == nil && value.values[.lastName] == nil
+                && value.values[.headline] == nil, "reference and marketing headings never become names or headlines")
+        }
+        let contactAsRole = CVProfileSuggestions(text: "LINA MASRI\nJeddah, Saudi Arabia | intake@example.test | +966 501234567\nProfessional Summary\nFictional work.",
+                                                  fingerprint: "contact-not-role")
+        check(contactAsRole.values[.headline] == nil && contactAsRole.values[.firstName] == nil,
+              "an inline contact line does not stand in for a professional specialty")
+        let unverifiedHeader = CVProfileSuggestions(text: "LINA MASRI\nMuseum Collection Operations | Cataloguing & Research\nJeddah, Saudi Arabia",
+                                                    fingerprint: "specialty-without-contact")
+        check(unverifiedHeader.values[.firstName] == nil && unverifiedHeader.values[.headline] == nil,
+              "a specialty pair alone cannot establish the adjacent name and headline")
         let healthcareText = """
             Muna Example
             Clinical Operations Director | Healthcare
