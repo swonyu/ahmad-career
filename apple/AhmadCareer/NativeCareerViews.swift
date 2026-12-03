@@ -392,9 +392,13 @@ private struct NativeSavedScreen: View {
             } else if let recovery = savedEmptyRecovery {
                 Section {
                     NativeEmpty(title: recovery.title, message: recovery.message, icon: recovery == .noSavedFollowUps ? "calendar" : "magnifyingglass")
-                    Button(l10n(recovery.buttonTitle)) {
+                    Button {
                         query = ""
                         if recovery.resetsFilterToAll { filter = .all }
+                    } label: {
+                        Text(l10n(recovery.buttonTitle))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
@@ -774,7 +778,10 @@ private struct NativeModernRecordSummary: View {
         VStack(alignment: .leading, spacing: 9) {
             Text(l10n.format("You marked: {0}", [l10n(record.stage.title)])).font(.headline).accessibilityIdentifier("record.stageSummary")
             if record.appliedElsewhere { Label(l10n("You reported an application"), systemImage: "person.crop.circle.badge.checkmark").font(.subheadline) }
-            if !record.appliedOn.isEmpty { Text(l10n.format("Application date · {0}", [l10n.civilDate(record.appliedOn)])).font(.subheadline) }
+            if !record.appliedOn.isEmpty {
+                Text(l10n.format("Application date · {0}", [l10n.civilDate(record.appliedOn)]))
+                    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
             if !record.followUpOn.isEmpty {
                 Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(record.followUpOn)]))
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -1957,8 +1964,8 @@ private struct NativeEmpty: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: icon).font(.title).foregroundStyle(Color.careerAccent).accessibilityHidden(true)
-            Text(l10n(title)).font(.headline)
-            Text(l10n(message)).font(.subheadline).foregroundStyle(.secondary)
+            Text(l10n(title)).font(.headline).fixedSize(horizontal: false, vertical: true)
+            Text(l10n(message)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(.vertical, 20).accessibilityElement(children: .combine)
     }
 }
