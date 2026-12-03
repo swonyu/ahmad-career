@@ -1174,7 +1174,7 @@ final class CareerFinderUITests: XCTestCase {
         reveal(profile, in: app); profile.tap()
         let review = app.buttons["profile.linkedinSuggestion.review"]
         XCTAssertTrue(review.waitForExistence(timeout: 5))
-        XCTAssertEqual(review.label, "مراجعة اقتراحات لينكدإن")
+        XCTAssertEqual(review.label, "مراجعة اقتراحات LinkedIn")
         reveal(review, in: app); review.tap()
         XCTAssertEqual(app.switches["profile.linkedinSuggestion.givenName"].value as? String, "1")
         XCTAssertEqual(app.switches["profile.linkedinSuggestion.familyName"].value as? String, "1")
@@ -1262,7 +1262,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testOpeningScreenOffersBothLoginsAndKeepsGuestAccess() {
         for (languages, google, linkedin, back) in [("(en)", "Sign in with Google", "Sign in with LinkedIn", "Done"),
-                                                    ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام لينكدإن", "تم")] {
+                                                    ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام LinkedIn", "تم")] {
             let app = launch(largeText: true, languages: languages)
             let g = app.buttons["home.login.google"], li = app.buttons["home.login.linkedin"]
             XCTAssertTrue(g.waitForExistence(timeout: 5))
