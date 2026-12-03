@@ -1514,6 +1514,15 @@ private final class DiscoverySuite {
                 && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: false) == "Earlier result · confirm the posting is still open"
                 && DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false) == nil,
                 "A restored posting warns on its detail, and a stale posting keeps the stronger confirmation wording")
+            var supported = fixture.jobs[0]
+            supported.autoApplySupported = true
+            var stale = fixture.jobs[0]
+            stale.stale = true
+            try check(DiscoveryPresentation.detailExternalLinkKey(job: fixture.jobs[0], restored: false) == "Apply on the employer’s website"
+                && DiscoveryPresentation.detailExternalLinkKey(job: stale, restored: false) == "Open employer posting"
+                && DiscoveryPresentation.detailExternalLinkKey(job: fixture.jobs[0], restored: true) == "Open employer posting"
+                && DiscoveryPresentation.detailExternalLinkKey(job: supported, restored: false) == "Open employer posting",
+                "Only a fresh current manual-only result invites the employer website application route")
             try check(DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "complete") == "No matching jobs in these boards."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "partial") == "No matches in the results we could check."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "unavailable") == "Current openings could not be checked.", "Empty outcomes stay distinct")
