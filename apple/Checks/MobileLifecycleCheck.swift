@@ -2014,6 +2014,9 @@ private final class LifecycleSuite {
             try check(saved.contains("PhoneRecordDay.followUpCaption(day, today: followUpToday)")
                 && !saved.contains("significantTimeChangeNotification"),
                 "Saved uses the refreshed day and does not add a second midnight subscription")
+            try check(saved.contains("record.useKeptDraft")
+                && saved.contains("model.recoverableRecordDraft(for: job)"),
+                "The record editor can restore a follow-up kept from a refused save")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.
@@ -2033,6 +2036,25 @@ private final class LifecycleSuite {
             let restored = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             try check(restored.currentRecord(for: localJob)?.note == draft.note && restored.followUpDay(for: localJob) == "2026-11-20", "Private note and civil follow-up date survive a real disk reload")
             try check(restored.activeFollowUpDays == ["2026-11-20"], "A restored saved follow-up feeds the reminder schedule")
+            let current = store.recordEditContext(for: localJob)!
+            var moved = draft; moved.followUpOn = "2026-12-01"
+            try check(store.saveRecord(moved, context: current, now: now), "A later edit can replace the saved follow-up day")
+            var stranded = moved; stranded.followUpOn = "2026-12-25"
+            try check(!store.saveRecord(stranded, context: context, now: now)
+                && store.followUpDay(for: localJob) == "2026-12-01"
+                && store.activeFollowUpDays == ["2026-12-01"]
+                && store.restoredRecordDraft(for: current) == nil
+                && store.recoverableRecordDraft(for: localJob)?.draft.followUpOn == "2026-12-25",
+                "A changed record keeps the newer follow-up and holds the refused date for review")
+            let kept = store.recoverableRecordDraft(for: localJob)!
+            try check(store.useRecoveredRecordDraft(kept)
+                && store.restoredRecordDraft(for: store.recordEditContext(for: localJob)!)?.followUpOn == "2026-12-25"
+                && store.followUpDay(for: localJob) == "2026-12-01",
+                "Choosing the kept edit returns its follow-up to the editor without scheduling it yet")
+            try check(store.saveRecord(draft, context: store.recordEditContext(for: localJob)!, now: now)
+                && store.followUpDay(for: localJob) == "2026-11-20"
+                && store.activeFollowUpDays == ["2026-11-20"],
+                "Saving the reviewed record restores the earlier follow-up day")
             let deliveredIDs = ["career.followup.2026-11-20", "career.followup.2026-11-19", "career.followup.bad",
                                 "career.search.2026-11-19", "another.app.2026-11-19"]
             let activeReminders = FollowUpSchedule(enabled: true, days: restored.activeFollowUpDays + restored.activeFollowUpDays,
