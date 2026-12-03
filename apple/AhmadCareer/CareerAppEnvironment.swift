@@ -230,6 +230,9 @@ enum CareerAppEnvironment {
         }
     }
     #endif
+    static let career = makeCareerStore()
+    static let applications = makeApplicationsStore()
+
     static func makeCareerStore() -> NativeCareerStore {
         NativeCareerStore(storageURL: acceptanceRoot?.appendingPathComponent("planning.json"))
     }
