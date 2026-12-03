@@ -236,6 +236,20 @@ enum CareerAppEnvironment {
     static func makeCareerStore() -> NativeCareerStore {
         NativeCareerStore(storageURL: acceptanceRoot?.appendingPathComponent("planning.json"))
     }
+
+    static func discoveryServiceForIntent() -> any CareerDiscoveryServing {
+        #if DEBUG
+        if let root = acceptanceRoot {
+            if let raw = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_SEQUENCE"],
+               let sequence = AcceptanceDiscoveryHistory.Sequence(rawValue: raw) {
+                return AcceptanceDiscoveryHistory(root: root, sequence: sequence)
+            }
+            return AcceptanceDiscovery()
+        }
+        #endif
+        return CareerDiscoveryClient()
+    }
+
     static func makeApplicationsStore() -> NativeApplicationsStore {
         #if DEBUG
         if let root = acceptanceRoot {

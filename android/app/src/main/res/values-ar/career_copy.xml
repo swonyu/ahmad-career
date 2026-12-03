@@ -273,6 +273,7 @@
     <string name="c_6be815dc01c0" formatted="false">"تحقق من البحث المحفوظ الآن"</string>
     <string name="c_6d276b29a16d" formatted="false">"تحقق من روابط اللوحات وحقول البحث. يمكن البحث في لوحات الوظائف العامة المدعومة فقط."</string>
     <string name="c_7732287944e2" formatted="false">"تحقق من بريدك الإلكتروني"</string>
+    <string name="c_22f810e2a273" formatted="false">"تحقّق من الفرص المحددة في قسم «التقديم» قبل تحضير مراجعة."</string>
     <string name="c_0efd92a33590" formatted="false">"تم التحقق"</string>
     <string name="c_fb55a4e97da2" formatted="false">"تم التحقق "</string>
     <string name="c_2c07070059c7" formatted="false">"تسجّل البنود المحددة تحضيراتك على هذا الجهاز. راجع المتطلبات والتواريخ والمواد مجددًا لكل طلب توظيف."</string>
@@ -307,6 +308,7 @@
     <string name="c_fa1d64ad6011" formatted="false">"اختر نسخة احتياطية مدعومة لمساحة عمل هاتف Career Finder."</string>
     <string name="c_ca015563e4d5" formatted="false">"اختر طريقة دخول متاحة، أو استخدم Google من خلال ChatGPT. عُد إلى حسابك الحالي قبل ربط مزوّد آخر؛ تطابق البريد الإلكتروني لا يدمج مساحات العمل. أنشئ رمزًا ثم عُد إلى هنا."</string>
     <string name="c_0e725967a05a" formatted="false">"اختيار نسخة احتياطية لمساحة عمل سابقة"</string>
+    <string name="c_6916a4964466" formatted="false">"اختر مراجعة حالية في قسم «التقديم» قبل تحضير مراجعة أخرى."</string>
     <string name="c_366b456a5b15" formatted="false">"اختر مستوى الخبرة من القائمة."</string>
     <string name="c_9824113195f5" formatted="false">"اختر نسخة احتياطية وراجعها أولًا."</string>
     <string name="c_343b5a9c7fd6" formatted="false">"اختيار تاريخ"</string>
@@ -455,6 +457,7 @@
     <string name="c_3462476741de" formatted="false">"النسخ لا يقدّم طلبًا إلى جهة عمل. ما تزال مراجعتك للطلب وموافقتك عليه مطلوبة."</string>
     <string name="c_262150f42fe7" formatted="false">"صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة."</string>
     <string name="c_45233e05791b" formatted="false">"تعذّر الوصول"</string>
+    <string name="c_d40e0c77e2ce" formatted="false">"احسب المتابعات المستحقة باستخدام \\(.applicationName)"</string>
     <string name="c_0532de66cb68" formatted="false">"عدّ الوظائف المستحقة للمتابعة"</string>
     <string name="c_701d021d08c5" formatted="false">"الدولة"</string>
     <string name="c_e54c6306e0cf" formatted="false">"البلد (اختياري)"</string>
@@ -959,6 +962,9 @@
     <string name="c_a8ab26bbe9cf" formatted="false">"لا يتوفر على هذا الهاتف من السيرة المحفوظة سوى اسمها وبصمتها. اختر ملف PDF مرة أخرى لمراجعة تفاصيله."</string>
     <string name="c_104913f7fa5c" formatted="false">"تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف."</string>
     <string name="c_ed077f3d8125" formatted="false">"فتح"</string>
+    <string name="c_b0df9249c785" formatted="false">"افتح قسم «التقديم» وحدّث مساحة العمل المتصلة أولًا."</string>
+    <string name="c_486032a38f22" formatted="false">"افتح قسم «التقديم» للتحقق من نشاط الطلبات الحالي قبل تحضير مراجعة."</string>
+    <string name="c_3be8c0d20d74" formatted="false">"افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
     <string name="c_0ce26f6691e3" formatted="false">"افتح وظيفة وحدّث حالتها بعد إكمال خطوة."</string>
     <string name="c_616b10d89509" formatted="false">"افتح فرصة وأضف تاريخ متابعة إلى «سجلك»."</string>
@@ -980,6 +986,7 @@
     <string name="c_52b5fa651218" formatted="false">"افتح مساحة العمل الحالية لإدارة ملفاتها."</string>
     <string name="c_7d9d213d2e51" formatted="false">"افتح طلب جهة العمل، وراجع إجاباتك ومرفقاتك، ثم أرسله عندما تكون مستعدًا."</string>
     <string name="c_9bc08929d4b5" formatted="false">"فتح لوحة وظائف جهة العمل"</string>
+    <string name="c_13bc5001c95a" formatted="false">"افتح المراجعة الحالية للطلبات المحددة، وعددها {0}."</string>
     <string name="c_ef3676a1dcb1" formatted="false">"فتح مساحة الهاتف غير المرتبطة"</string>
     <string name="c_17f5f3d79656" formatted="false">"فتح مساحة عمل طلباتك"</string>
     <string name="c_76e12e861283" formatted="false">"افتح المتابعات المحفوظة المستحقة اليوم."</string>
@@ -1072,11 +1079,15 @@
     <string name="c_a212566e6237" formatted="false">"اسم المدينة المفضلة، اختياري"</string>
     <string name="c_2612d3d490bb" formatted="false">"أعدّ مراجعة جديدة قبل التقديم."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"إعداد مراجعة التقديم"</string>
+    <string name="c_a11bf3650f84" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d55b124323c0" formatted="false">"تجهيز الدفعة التالية · حتى 20 طلبًا"</string>
+    <string name="c_09154a6681fe" formatted="false">"تحضير طلبات التقديم المحددة"</string>
+    <string name="c_e3e8b70800f8" formatted="false">"حضّر طلبات الفرص المحددة لمراجعتها في Career Finder."</string>
     <string name="c_f495d3c6a874" formatted="false">"جهّز ثلاثة أمثلة على إنجازاتك"</string>
     <string name="c_22faff3681e6" formatted="false">"إعداد مواد سيرتك الذاتية"</string>
     <string name="c_f83cdc9b9ace" formatted="false">"جهّز تفاصيلك، واختر وظيفة، وراجع خيارات التقديم."</string>
     <string name="c_2600748f8e8c" formatted="false">"جهّز ملفك الشخصي"</string>
+    <string name="c_e9067f6f4011" formatted="false">"هل تريد تحضير الطلبات المحددة، وعددها {0}، عبر خدمة التقديم المتصلة؟ يمكنك اختيار الطلبات التي توافق على إرسالها في Career Finder."</string>
     <string name="c_37932e60421e" formatted="false">"مُعَدّ"</string>
     <string name="c_2048589e31ad" formatted="false">"تم الإعداد وهو بانتظار الإرسال؛ لم يُرسل بعد."</string>
     <string name="c_0c1795b7a112" formatted="false">"مسودة جاهزة للمراجعة"</string>
@@ -1283,6 +1294,7 @@
     <string name="c_c110a4f55363" formatted="false">"مراجعة نسخة الهاتف الاحتياطية"</string>
     <string name="c_f5da3d3781c5" formatted="false">"مراجعة مسودة الهاتف"</string>
     <string name="c_07315c691866" formatted="false">"مراجعة ملاحظة التحضير"</string>
+    <string name="c_1a8bee78d5e2" formatted="false">"جُهّزت المراجعة للطلبات المحددة، وعددها {0}. افتح Career Finder لتأكيد الطلبات التي تريد إرسالها."</string>
     <string name="c_65e7745fbf85" formatted="false">"تم إعداد المراجعة. لم يُقدَّم أي طلب."</string>
     <string name="c_1c8ad257db83" formatted="false">"مراجعة النسخة المحتفظ بها"</string>
     <string name="c_db7470ba2df4" formatted="false">"مراجعة الملف الشخصي والسيرة الذاتية"</string>
@@ -1685,6 +1697,7 @@
     <string name="c_ecbfe9aad8f4" formatted="false">"تعذّر إكمال الطلب. تبقى سجلاتك المحفوظة متاحة. إذا كان الأمر يتعلق بالتقديم، فحدّث إيصالات الإرسال قبل إعادة المحاولة."</string>
     <string name="c_0774fbf223fe" formatted="false">"حزمة المعلومات البحثية مفقودة أو غير قابلة للقراءة."</string>
     <string name="c_d3b9a1187c15" formatted="false">"تخص الاستجابة حسابًا آخر."</string>
+    <string name="c_8894268aaf0e" formatted="false">"تعذّر تحضير المراجعة. تحقّق من الفرص المحددة والاتصال في قسم «التقديم»."</string>
     <string name="c_42be37a04a99" formatted="false">"لا تعرض المراجعة ملف LinkedIn المحفوظ بصورة صحيحة. حدّث وأعدّ مراجعة جديدة قبل الموافقة."</string>
     <string name="c_898e9666ea7f" formatted="false">"تعذّرت قراءة مسودة LinkedIn المحفوظة."</string>
     <string name="c_b60018d3405a" formatted="false">"تعذّرت قراءة سجل التقديم المحفوظ. تم الاحتفاظ به."</string>
@@ -1962,6 +1975,7 @@
     <string name="c_a0bef0a0181e" formatted="false">"حاول مجددًا بعد {0}."</string>
     <string name="c_54a7cd462933" formatted="false">"جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي."</string>
     <string name="c_4b5a05139376" formatted="false">"إعادة محاولة الوصول إلى التخزين"</string>
+    <string name="c_4081275d432c" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
     <string name="c_10edc6ecd388" formatted="false">"تفعيل تذكيرات متابعة الوظائف"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة."</string>
     <string name="c_7e5f76c94a63" formatted="false">"UTC"</string>
@@ -2232,7 +2246,10 @@
     <string name="c_cd55a9d95751" formatted="false">"{0} · {1}"</string>
     <string name="c_071865fbf4b0" formatted="false">"ملف التقديم الخاص بـ {0}"</string>
     <string name="c_8351c62c5230" formatted="false">"ابحث عن وظائف باستخدام \\(.applicationName)"</string>
+    <string name="c_70d83d52f265" formatted="false">"احسب المتابعات المستحقة باستخدام \\(.applicationName)"</string>
     <string name="c_d27415986305" formatted="false">"العربية"</string>
     <string name="c_aae6b827c5ec" formatted="false">"تحقق من بحثي المحفوظ باستخدام \\(.applicationName)"</string>
+    <string name="c_f311e67d37f9" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d4867b2c895b" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
+    <string name="c_1164340e9445" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
 </resources>

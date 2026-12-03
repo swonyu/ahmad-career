@@ -59,6 +59,14 @@
     "arguments": 4
   },
   {
+    "key": "Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder.",
+    "parts": [
+      "Prepare ",
+      " selected applications using your connected application service? You can choose what to approve in Career Finder."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Choose up to {0} public employer boards. This is a starting catalog, not a complete list of employers or professions.",
     "parts": [
       "Choose up to ",
@@ -116,6 +124,14 @@
     "parts": [
       "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): ",
       "\n\n"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Review prepared for {0} selected applications. Open Career Finder to confirm any submissions.",
+    "parts": [
+      "Review prepared for ",
+      " selected applications. Open Career Finder to confirm any submissions."
     ],
     "arguments": 1
   },
@@ -348,6 +364,14 @@
     "parts": [
       "Your draft fields will be kept against saved version ",
       ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Open the existing review for {0} selected applications.",
+    "parts": [
+      "Open the existing review for ",
+      " selected applications."
     ],
     "arguments": 1
   },

@@ -178,6 +178,17 @@
     "Applications already sent and provider receipts are kept.": "تبقى الطلبات المرسلة بالفعل وإيصالات المزوّد محفوظة.",
     "Applications are in progress": "طلبات التقديم قيد التنفيذ",
     "Applications reviewed": "الطلبات التي تمت مراجعتها",
+    "Prepare selected applications": "تحضير طلبات التقديم المحددة",
+    "Prepare the selected opportunities for review in Career Finder.": "حضّر طلبات الفرص المحددة لمراجعتها في Career Finder.",
+    "Open Apply and refresh the connected workspace first.": "افتح قسم «التقديم» وحدّث مساحة العمل المتصلة أولًا.",
+    "Open Apply to check the current application activity before preparing a review.": "افتح قسم «التقديم» للتحقق من نشاط الطلبات الحالي قبل تحضير مراجعة.",
+    "Choose an existing review in Apply before preparing another one.": "اختر مراجعة حالية في قسم «التقديم» قبل تحضير مراجعة أخرى.",
+    "Check your selected opportunities in Apply before preparing a review.": "تحقّق من الفرص المحددة في قسم «التقديم» قبل تحضير مراجعة.",
+    "Open the existing review for {0} selected applications.": "افتح المراجعة الحالية للطلبات المحددة، وعددها {0}.",
+    "Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder.": "هل تريد تحضير الطلبات المحددة، وعددها {0}، عبر خدمة التقديم المتصلة؟ يمكنك اختيار الطلبات التي توافق على إرسالها في Career Finder.",
+    "Open Apply to confirm and prepare your selected applications.": "افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة.",
+    "The review could not be prepared. Check your selection and connection in Apply.": "تعذّر تحضير المراجعة. تحقّق من الفرص المحددة والاتصال في قسم «التقديم».",
+    "Review prepared for {0} selected applications. Open Career Finder to confirm any submissions.": "جُهّزت المراجعة للطلبات المحددة، وعددها {0}. افتح Career Finder لتأكيد الطلبات التي تريد إرسالها.",
     "Applications view": "عرض الطلبات",
     "Applied": "تم التقديم",
     "Applied date": "تاريخ التقديم",
@@ -2235,6 +2246,12 @@
     "{0} new jobs found: {1}": "عُثر على {0} من الوظائف الجديدة: {1}",
     "ابحث عن وظائف باستخدام \\(.applicationName)": "ابحث عن وظائف باستخدام \\(.applicationName)",
     "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)": "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)",
-    "حلل إعلان وظيفة باستخدام \\(.applicationName)": "حلل إعلان وظيفة باستخدام \\(.applicationName)"
+    "حلل إعلان وظيفة باستخدام \\(.applicationName)": "حلل إعلان وظيفة باستخدام \\(.applicationName)",
+    "Count due follow-ups with \\(.applicationName)": "احسب المتابعات المستحقة باستخدام \\(.applicationName)",
+    "احسب المتابعات المستحقة باستخدام \\(.applicationName)": "احسب المتابعات المستحقة باستخدام \\(.applicationName)",
+    "Turn on follow-up reminders with \\(.applicationName)": "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)",
+    "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)": "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)",
+    "Prepare my selected applications with \\(.applicationName)": "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)",
+    "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)": "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"
   }
 }

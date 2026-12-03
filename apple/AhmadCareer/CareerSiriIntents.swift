@@ -73,7 +73,8 @@ struct SearchJobsIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         do {
-            let result = try await CareerAutomationSearch.run(role: role, city: city, service: CareerDiscoveryClient())
+            let result = try await CareerAutomationSearch.run(
+                role: role, city: city, service: CareerAppEnvironment.discoveryServiceForIntent())
             return .result(value: result.count, dialog: IntentDialog(stringLiteral: result.message))
         } catch {
             let message = (error as? CareerAutomationFailure)?.localizedMessage(locale: CareerAutomationSearch.locale)
@@ -176,6 +177,33 @@ struct CareerFinderShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Analyze posting",
             systemImageName: "text.magnifyingglass"
+        )
+        AppShortcut(
+            intent: CountDueFollowUpsIntent(),
+            phrases: [
+                "Count due follow-ups with \(.applicationName)",
+                "احسب المتابعات المستحقة باستخدام \(.applicationName)"
+            ],
+            shortTitle: "Due follow-ups",
+            systemImageName: "calendar.badge.clock"
+        )
+        AppShortcut(
+            intent: EnableFollowUpRemindersIntent(),
+            phrases: [
+                "Turn on follow-up reminders with \(.applicationName)",
+                "فعّل تذكيرات متابعة الوظائف باستخدام \(.applicationName)"
+            ],
+            shortTitle: "Follow-up reminders",
+            systemImageName: "bell.badge"
+        )
+        AppShortcut(
+            intent: ReviewSelectedApplicationsIntent(),
+            phrases: [
+                "Prepare my selected applications with \(.applicationName)",
+                "جهّز طلبات الوظائف المحددة باستخدام \(.applicationName)"
+            ],
+            shortTitle: "Review applications",
+            systemImageName: "checklist"
         )
     }
 }

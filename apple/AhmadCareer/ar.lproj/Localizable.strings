@@ -271,6 +271,7 @@
 "Check watched search now" = "تحقق من البحث المحفوظ الآن";
 "Check your board URLs and search fields. Only supported public employer boards can be searched." = "تحقق من روابط اللوحات وحقول البحث. يمكن البحث في لوحات الوظائف العامة المدعومة فقط.";
 "Check your email" = "تحقق من بريدك الإلكتروني";
+"Check your selected opportunities in Apply before preparing a review." = "تحقّق من الفرص المحددة في قسم «التقديم» قبل تحضير مراجعة.";
 "Checked" = "تم التحقق";
 "Checked " = "تم التحقق ";
 "Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application." = "تسجّل البنود المحددة تحضيراتك على هذا الجهاز. راجع المتطلبات والتواريخ والمواد مجددًا لكل طلب توظيف.";
@@ -305,6 +306,7 @@
 "Choose a supported Career Finder phone workspace backup." = "اختر نسخة احتياطية مدعومة لمساحة عمل هاتف Career Finder.";
 "Choose an available sign-in method, or use Google through ChatGPT. Return to your existing account before connecting another provider; matching emails do not merge workspaces. Create a code, then return here." = "اختر طريقة دخول متاحة، أو استخدم Google من خلال ChatGPT. عُد إلى حسابك الحالي قبل ربط مزوّد آخر؛ تطابق البريد الإلكتروني لا يدمج مساحات العمل. أنشئ رمزًا ثم عُد إلى هنا.";
 "Choose an earlier workspace backup" = "اختيار نسخة احتياطية لمساحة عمل سابقة";
+"Choose an existing review in Apply before preparing another one." = "اختر مراجعة حالية في قسم «التقديم» قبل تحضير مراجعة أخرى.";
 "Choose an experience level from the list." = "اختر مستوى الخبرة من القائمة.";
 "Choose and review a backup first." = "اختر نسخة احتياطية وراجعها أولًا.";
 "Choose date" = "اختيار تاريخ";
@@ -453,6 +455,7 @@
 "Copying never applies to an employer. Your application review and approval are still required." = "النسخ لا يقدّم طلبًا إلى جهة عمل. ما تزال مراجعتك للطلب وموافقتك عليه مطلوبة.";
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة.";
 "Could not be reached" = "تعذّر الوصول";
+"Count due follow-ups with \\(.applicationName)" = "احسب المتابعات المستحقة باستخدام \\(.applicationName)";
 "Count due job follow-ups" = "عدّ الوظائف المستحقة للمتابعة";
 "Country" = "الدولة";
 "Country (optional)" = "البلد (اختياري)";
@@ -957,6 +960,9 @@
 "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details." = "لا يتوفر على هذا الهاتف من السيرة المحفوظة سوى اسمها وبصمتها. اختر ملف PDF مرة أخرى لمراجعة تفاصيله.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.";
 "Open" = "فتح";
+"Open Apply and refresh the connected workspace first." = "افتح قسم «التقديم» وحدّث مساحة العمل المتصلة أولًا.";
+"Open Apply to check the current application activity before preparing a review." = "افتح قسم «التقديم» للتحقق من نشاط الطلبات الحالي قبل تحضير مراجعة.";
+"Open Apply to confirm and prepare your selected applications." = "افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
 "Open a role and update its status after you complete a step." = "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.";
 "Open an opportunity and add a follow-up date to Your record." = "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».";
@@ -978,6 +984,7 @@
 "Open the current workspace to manage its files." = "افتح مساحة العمل الحالية لإدارة ملفاتها.";
 "Open the employer application, review your answers and attachments, then submit when ready." = "افتح طلب جهة العمل، وراجع إجاباتك ومرفقاتك، ثم أرسله عندما تكون مستعدًا.";
 "Open the employer board" = "فتح لوحة وظائف جهة العمل";
+"Open the existing review for {0} selected applications." = "افتح المراجعة الحالية للطلبات المحددة، وعددها {0}.";
 "Open unpaired phone workspace" = "فتح مساحة الهاتف غير المرتبطة";
 "Open your application workspace" = "فتح مساحة عمل طلباتك";
 "Open your saved follow-ups for today." = "افتح المتابعات المحفوظة المستحقة اليوم.";
@@ -1070,11 +1077,15 @@
 "Preferred city text, optional" = "اسم المدينة المفضلة، اختياري";
 "Prepare a fresh review before applying." = "أعدّ مراجعة جديدة قبل التقديم.";
 "Prepare application review" = "إعداد مراجعة التقديم";
+"Prepare my selected applications with \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "Prepare next batch · up to 20" = "تجهيز الدفعة التالية · حتى 20 طلبًا";
+"Prepare selected applications" = "تحضير طلبات التقديم المحددة";
+"Prepare the selected opportunities for review in Career Finder." = "حضّر طلبات الفرص المحددة لمراجعتها في Career Finder.";
 "Prepare three achievement stories" = "جهّز ثلاثة أمثلة على إنجازاتك";
 "Prepare your CV materials" = "إعداد مواد سيرتك الذاتية";
 "Prepare your details, choose a role and review your application options." = "جهّز تفاصيلك، واختر وظيفة، وراجع خيارات التقديم.";
 "Prepare your profile" = "جهّز ملفك الشخصي";
+"Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder." = "هل تريد تحضير الطلبات المحددة، وعددها {0}، عبر خدمة التقديم المتصلة؟ يمكنك اختيار الطلبات التي توافق على إرسالها في Career Finder.";
 "Prepared" = "مُعَدّ";
 "Prepared and waiting; not yet dispatched." = "تم الإعداد وهو بانتظار الإرسال؛ لم يُرسل بعد.";
 "Prepared draft" = "مسودة جاهزة للمراجعة";
@@ -1281,6 +1292,7 @@
 "Review phone backup" = "مراجعة نسخة الهاتف الاحتياطية";
 "Review phone draft" = "مراجعة مسودة الهاتف";
 "Review preparation note" = "مراجعة ملاحظة التحضير";
+"Review prepared for {0} selected applications. Open Career Finder to confirm any submissions." = "جُهّزت المراجعة للطلبات المحددة، وعددها {0}. افتح Career Finder لتأكيد الطلبات التي تريد إرسالها.";
 "Review prepared. Nothing has been submitted." = "تم إعداد المراجعة. لم يُقدَّم أي طلب.";
 "Review preserved copy" = "مراجعة النسخة المحتفظ بها";
 "Review profile and CV" = "مراجعة الملف الشخصي والسيرة الذاتية";
@@ -1683,6 +1695,7 @@
 "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again." = "تعذّر إكمال الطلب. تبقى سجلاتك المحفوظة متاحة. إذا كان الأمر يتعلق بالتقديم، فحدّث إيصالات الإرسال قبل إعادة المحاولة.";
 "The research bundle is missing or unreadable." = "حزمة المعلومات البحثية مفقودة أو غير قابلة للقراءة.";
 "The response belongs to a different account." = "تخص الاستجابة حسابًا آخر.";
+"The review could not be prepared. Check your selection and connection in Apply." = "تعذّر تحضير المراجعة. تحقّق من الفرص المحددة والاتصال في قسم «التقديم».";
 "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving." = "لا تعرض المراجعة ملف LinkedIn المحفوظ بصورة صحيحة. حدّث وأعدّ مراجعة جديدة قبل الموافقة.";
 "The saved LinkedIn draft could not be read." = "تعذّرت قراءة مسودة LinkedIn المحفوظة.";
 "The saved application record could not be read. It is preserved." = "تعذّرت قراءة سجل التقديم المحفوظ. تم الاحتفاظ به.";
@@ -1960,6 +1973,7 @@
 "Try again after {0}." = "حاول مجددًا بعد {0}.";
 "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." = "جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي.";
 "Try storage again" = "إعادة محاولة الوصول إلى التخزين";
+"Turn on follow-up reminders with \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
 "Turn on job follow-up reminders" = "تفعيل تذكيرات متابعة الوظائف";
 "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." = "يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة.";
 "UTC" = "UTC";
@@ -2230,6 +2244,9 @@
 "{0} · {1}" = "{0} · {1}";
 "{0}'s application profile" = "ملف التقديم الخاص بـ {0}";
 "ابحث عن وظائف باستخدام \\(.applicationName)" = "ابحث عن وظائف باستخدام \\(.applicationName)";
+"احسب المتابعات المستحقة باستخدام \\(.applicationName)" = "احسب المتابعات المستحقة باستخدام \\(.applicationName)";
 "العربية" = "العربية";
 "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)" = "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)";
+"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
+"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
