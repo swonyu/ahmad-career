@@ -166,8 +166,11 @@ test("bootstrap data roundtrips HTML boundary characters and rejects nonconformi
     { ...data, assets: { ...data.assets, client: data.assets.styles } },
   ]) assert.throws(() => parseBootstrap(JSON.stringify(invalid)));
 });
-test("all 21 public assets are served as exact built bytes with correct methods and MIME types", async () => {
-  assert.equal(Object.keys(manifest.assets).length, 21);
+test("public assets are served as exact built bytes with correct methods and MIME types", async () => {
+  assert.equal(Object.keys(manifest.assets).length, 22);
+  const sellers = await mf.dispatchFetch(origin + "/app-ads.txt");
+  assert.equal(sellers.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(await sellers.text(), "google.com, pub-9483395972163356, DIRECT, f08c47fec0942fa0\n");
   for (const [url, evidence] of Object.entries(manifest.assets)) {
     const response = await mf.dispatchFetch(origin + url);
     assert.equal(response.status, 200, url);
