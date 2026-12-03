@@ -39,7 +39,7 @@ async function addJob(a,behavior='success'){
   const id=posting(behavior),res=await call('/api/apply/jobs',{method:'POST',token:a.token,body:{url:`https://jobs.lever.co/career-fixture/${id}`}});assert.equal(res.status,201,JSON.stringify(res.data));return{id:res.data.job.id,postingId:id};
 }
 async function review(a,jobs){const res=await call('/api/apply/prepare',{method:'POST',token:a.token,body:{jobIds:jobs.map(j=>j.id),answers:Object.fromEntries(jobs.map(j=>[j.id,{comments:'Synthetic message',consentStore:true,consentMarketing:false}]))}});assert.equal(res.status,201,JSON.stringify(res.data));return res.data.plan}
-async function approve(a,plan){return call('/api/apply/submit',{method:'POST',token:a.token,body:{planId:plan.id,digest:plan.digest,approved:true}})}
+async function approve(a,plan,approvedJobIds){return call('/api/apply/submit',{method:'POST',token:a.token,body:{planId:plan.id,digest:plan.digest,approved:true,...(approvedJobIds===undefined?{}:{approvedJobIds})}})}
 async function advance(a,plan,extra={}){time+=1100;return call('/api/apply/advance',{method:'POST',token:a.token,body:{planId:plan.id},...extra})}
 async function fetchFixture(url,options={}){
   const target=new URL(url),id=target.pathname.split('/').at(-1);assert.ok(['api.lever.co','api.eu.lever.co'].includes(target.hostname));
@@ -65,7 +65,7 @@ try {
   handler=createHostedApplicationHandler({clock:()=>time,adapterFactory:e=>({...makeAdapter(e,{fetchImpl:fetchFixture}),mode:'test'})});
   const production=createHostedApplicationHandler();
   const status=await call('/api/apply/status',{environment:{DB:db,BUCKET:bucket},useHandler:production});
-  assert.equal(status.status,200);assert.equal(status.data.liveEnabled,false);assert.equal(status.data.dispatchContinuation,'client');assert.equal(status.data.mode,'local');checkpoint('Unconfigured production service exposes no live connector or fixture switch');
+  assert.equal(status.status,200);assert.equal(status.data.liveEnabled,false);assert.equal(status.data.dispatchContinuation,'client');assert.equal(status.data.approvedJobIds,true);assert.equal(status.data.mode,'local');checkpoint('Unconfigured production service exposes no live connector or fixture switch');
   assert.equal((await call('/api/account')).status,401);assert.equal((await call('/api/apply/workspace')).status,401);
   assert.equal((await call('/api/apply/status',{headers:{origin:'https://unrelated.example'}})).status,403);
   const empty=await call('/api/account',{user:owner('empty')});assert.equal(empty.status,200);assert.equal(empty.data.workspaceId,null);assert.equal(empty.data.confirmedEmail,'empty@example.com');assert.equal(empty.data.emailUpdateRequired,false);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);checkpoint('Identity, origin and unauthenticated boundaries; account GET is read-only');
@@ -114,9 +114,39 @@ try {
   // Select the rate-limited item first without depending on randomized attempt ordering.
   await db.prepare("UPDATE attempts SET created_at=? WHERE plan_id=? AND job_id=?").bind(new Date(time-10000).toISOString(),mixed.id,rateJob.id).run();
   const limited=await advance(a,mixed);assert.equal(limited.data.attempts.find(x=>x.jobId===rateJob.id).state,'rate_limited');
-  assert.equal((await approve(a,mixed)).status,202);await advance(a,mixed);const beforeCooldown=postCount;time+=31000;
+  assert.equal((await approve(a,mixed,[readyJob.id])).status,202);await advance(a,mixed);const beforeCooldown=postCount;time+=31000;
   const paused=await call('/api/apply/workspace',{token:a.token});assert.ok(!paused.data.activePlanIds.includes(mixed.id));await advance(a,mixed);assert.equal(postCount,beforeCooldown);
-  assert.equal((await approve(a,mixed)).status,202);const resumed=await advance(a,mixed);assert.equal(resumed.data.attempts.find(x=>x.jobId===rateJob.id).state,'confirmed');assert.equal(postCount,beforeCooldown+1);checkpoint('Mixed ready/429 plan needs a fresh approval after cooldown, not an earlier generation');
+  const generationBeforeCooldown=(await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation;
+  const staleScope=await approve(a,mixed,[readyJob.id]);assert.equal(staleScope.status,409);assert.equal(staleScope.data.error.code,'approval_scope_changed');
+  assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation,generationBeforeCooldown);
+  assert.equal((await approve(a,mixed,[rateJob.id])).status,202);const resumed=await advance(a,mixed);assert.equal(resumed.data.attempts.find(x=>x.jobId===rateJob.id).state,'confirmed');assert.equal(postCount,beforeCooldown+1);
+  const finishedGeneration=(await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation;
+  const repeatedScope=await approve(a,mixed,[rateJob.id]);assert.equal(repeatedScope.status,409);assert.equal(repeatedScope.data.error.code,'approval_scope_changed');
+  const emptyScope=await approve(a,mixed,[]);assert.equal(emptyScope.status,409);assert.equal(emptyScope.data.error.code,'approval_scope_changed');
+  assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation,finishedGeneration);
+  assert.equal((await approve(a,mixed)).status,200);checkpoint('Exact scoped approval follows the eligible jobs through cooldown; stale, empty and repeated scopes never add approval, while legacy no-pending behavior remains');
+  const scoped=await account('scope-guard');await save(scoped);
+  const scopeJobs=[await addJob(scoped),await addJob(scoped)],scopePlan=await review(scoped,scopeJobs);
+  const initialScope=await approve(scoped,scopePlan,[scopeJobs[0].id]);assert.equal(initialScope.status,409);assert.equal(initialScope.data.error.code,'approval_scope_changed');
+  for(const ids of [null,[scopeJobs[0].id,scopeJobs[0].id],['not-a-job-id']]){
+    const invalid=await approve(scoped,scopePlan,ids);assert.equal(invalid.status,422);assert.equal(invalid.data.error.code,'invalid_approval_scope');
+  }
+  assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(scopePlan.id).first()).approval_generation,0);
+  let changedAtApproval=false;
+  const changingDB=wrapDB(db,async sql=>{
+    if(!changedAtApproval&&sql.startsWith('UPDATE plans SET approved_at=COALESCE')&&sql.includes('json_each')){
+      changedAtApproval=true;
+      await db.prepare("UPDATE attempts SET state='blocked' WHERE plan_id=? AND job_id=?").bind(scopePlan.id,scopeJobs[1].id).run();
+    }
+    return false;
+  });
+  const raced=await call('/api/apply/submit',{method:'POST',token:scoped.token,environment:{...env,DB:changingDB},body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,approvedJobIds:scopeJobs.map(j=>j.id)}});
+  assert.equal(raced.status,409);assert.equal(raced.data.error.code,'approval_scope_changed');assert.equal(changedAtApproval,true);
+  assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(scopePlan.id).first()).approval_generation,0);
+  const scopedV2=await call('/api/apply/submit',{method:'POST',token:scoped.token,headers:{'X-Career-Read-Version':'2'},body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,approvedJobIds:[scopeJobs[0].id]}});
+  assert.equal(scopedV2.status,202);assert.equal(scopedV2.data.operation.kind,'submit');assert.equal(scopedV2.data.operation.acknowledged,true);
+  await call('/api/apply/stop',{method:'POST',token:scoped.token,body:{planId:scopePlan.id}});
+  checkpoint('Scoped submit validates its bounded job-ID set at the approval write, without an approval generation on mismatch or state change');
   const persistenceJob=await addJob(a),persistencePlan=await review(a,[persistenceJob]);await approve(a,persistencePlan);let failResult=true;
   const faultDB=wrapDB(db,(sql,args)=>{if(failResult&&sql.startsWith('UPDATE attempts SET state=?')&&args[0]==='confirmed'){failResult=false;return true}return false});
   const failedResult=await advance(a,persistencePlan,{environment:{...env,DB:faultDB}});assert.equal(failedResult.status,200,JSON.stringify(failedResult.data));assert.equal(failedResult.data.attempts[0].state,'uncertain');checkpoint('Provider acceptance followed by result-write failure stays uncertain');
