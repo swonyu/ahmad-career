@@ -129,7 +129,6 @@
 "Analyze a job posting with \\(.applicationName)" = "Analyze a job posting with \\(.applicationName)";
 "Analyze job posting" = "Analyze job posting";
 "Analyze posting" = "Analyze posting";
-"Analyze this job posting: \\(.$postingText)" = "Analyze this job posting: \\(.$postingText)";
 "Analyzing posting…" = "Analyzing posting…";
 "Annual" = "Annual";
 "Annual fixed amounts" = "Annual fixed amounts";
@@ -1412,7 +1411,6 @@
 "Search incomplete. {0} jobs matched so far, but a complete total is unavailable." = "Search incomplete. {0} jobs matched so far, but a complete total is unavailable.";
 "Search is temporarily busy. Wait before trying again." = "Search is temporarily busy. Wait before trying again.";
 "Search jobs" = "Search jobs";
-"Search jobs for \\(.$role) near \\(.$city)" = "Search jobs for \\(.$role) near \\(.$city)";
 "Search listed Saudi employer boards" = "Search listed Saudi employer boards";
 "Search listed Saudi employer boards in {0}" = "Search listed Saudi employer boards in {0}";
 "Search privacy and data use" = "Search privacy and data use";

@@ -131,7 +131,6 @@
     <string name="c_c6a582a00490" formatted="false">"Analyze a job posting with \\(.applicationName)"</string>
     <string name="c_cacafaca7885" formatted="false">"Analyze job posting"</string>
     <string name="c_ad6d74f4b4ea" formatted="false">"Analyze posting"</string>
-    <string name="c_234a15bb251c" formatted="false">"Analyze this job posting: \\(.$postingText)"</string>
     <string name="c_f7c276969a72" formatted="false">"Analyzing posting…"</string>
     <string name="c_2c5e81714652" formatted="false">"Annual"</string>
     <string name="c_65095904d6da" formatted="false">"Annual fixed amounts"</string>
@@ -1414,7 +1413,6 @@
     <string name="c_a4f3097560a8" formatted="false">"Search incomplete. {0} jobs matched so far, but a complete total is unavailable."</string>
     <string name="c_84f88ea6f84d" formatted="false">"Search is temporarily busy. Wait before trying again."</string>
     <string name="c_989ecb5d07fd" formatted="false">"Search jobs"</string>
-    <string name="c_3e408c7f2eae" formatted="false">"Search jobs for \\(.$role) near \\(.$city)"</string>
     <string name="c_da850dcc501a" formatted="false">"Search listed Saudi employer boards"</string>
     <string name="c_0006c3853230" formatted="false">"Search listed Saudi employer boards in {0}"</string>
     <string name="c_3e55dd3eacec" formatted="false">"Search privacy and data use"</string>

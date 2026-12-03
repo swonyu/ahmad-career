@@ -131,7 +131,6 @@
     <string name="c_c6a582a00490" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_cacafaca7885" formatted="false">"حلل إعلان وظيفة"</string>
     <string name="c_ad6d74f4b4ea" formatted="false">"حلّل إعلان الوظيفة"</string>
-    <string name="c_234a15bb251c" formatted="false">"حلل إعلان الوظيفة هذا: \\(.$postingText)"</string>
     <string name="c_f7c276969a72" formatted="false">"جارٍ تحليل الإعلان…"</string>
     <string name="c_2c5e81714652" formatted="false">"سنوي"</string>
     <string name="c_65095904d6da" formatted="false">"مبالغ سنوية ثابتة"</string>
@@ -1414,7 +1413,6 @@
     <string name="c_a4f3097560a8" formatted="false">"البحث غير مكتمل. تطابق {0} من الوظائف حتى الآن، لكن العدد الكلي غير متاح."</string>
     <string name="c_84f88ea6f84d" formatted="false">"خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة."</string>
     <string name="c_989ecb5d07fd" formatted="false">"البحث عن وظائف"</string>
-    <string name="c_3e408c7f2eae" formatted="false">"ابحث عن وظائف في \\(.$role) بالقرب من \\(.$city)"</string>
     <string name="c_da850dcc501a" formatted="false">"البحث في لوحات جهات العمل السعودية المذكورة"</string>
     <string name="c_0006c3853230" formatted="false">"ابحث في صفحات وظائف جهات العمل السعودية المذكورة في {0}"</string>
     <string name="c_3e55dd3eacec" formatted="false">"خصوصية البحث واستخدام البيانات"</string>
