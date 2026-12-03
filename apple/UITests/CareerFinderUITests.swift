@@ -1435,6 +1435,60 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyOpportunityEntriesContinueASavedDraft() {
+        let title = "مصمم منتجات"
+        let cases: [(languages: String, apply: String, saved: String, emptyApply: String, emptySaved: String, editor: String, cancel: String)] = [
+            ("(en)", "Apply", "Saved", "Add your first opportunity", "Add a job link", "Add opportunity", "Cancel"),
+            ("(ar)", "التقديم", "المحفوظات", "أضف فرصتك الأولى", "إضافة رابط وظيفة", "إضافة فرصة", "إلغاء")
+        ]
+        for item in cases {
+            let app = launch(languages: item.languages)
+            tab(item.apply, in: app)
+            let first = app.buttons["applications.addFirstOpportunity"]
+            reveal(first, in: app)
+            XCTAssertTrue(first.isHittable)
+            XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+            XCTAssertEqual(first.label, item.emptyApply)
+            first.tap()
+            XCTAssertTrue(app.navigationBars[item.editor].waitForExistence(timeout: 5))
+            app.navigationBars.buttons[item.cancel].tap()
+            tab(item.saved, in: app)
+            let savedAdd = app.buttons["saved.addJobLink"]
+            reveal(savedAdd, in: app)
+            XCTAssertTrue(savedAdd.isHittable)
+            XCTAssertGreaterThanOrEqual(savedAdd.frame.height, 44)
+            XCTAssertEqual(savedAdd.label, item.emptySaved)
+            app.terminate()
+        }
+        let id = UUID().uuidString
+        var app = launch(id: id)
+        app.buttons["home.addOpportunity"].tap()
+        replace(app.textFields["opportunity.url"], with: "https://careers.example.com/jobs/onboarding", in: app)
+        replace(app.textFields["opportunity.title"], with: title, in: app)
+        app.navigationBars.buttons["Cancel"].tap()
+        app.buttons["Save draft on this phone"].tap()
+        tab("Apply", in: app)
+        let continued = app.buttons["applications.addFirstOpportunity"]
+        reveal(continued, in: app)
+        XCTAssertEqual(continued.label, "Continue your saved job draft")
+        continued.tap()
+        XCTAssertEqual(app.textFields["opportunity.title"].value as? String, title)
+        XCTAssertEqual(app.textFields["opportunity.url"].value as? String, "https://careers.example.com/jobs/onboarding")
+        app.navigationBars.buttons["Cancel"].tap()
+        tab("Saved", in: app)
+        let savedContinued = app.buttons["saved.addJobLink"]
+        reveal(savedContinued, in: app)
+        XCTAssertEqual(savedContinued.label, "Continue your saved job draft")
+        app.terminate(); app = launch(id: id, largeText: true)
+        tab("Apply", in: app)
+        let large = app.buttons["applications.addFirstOpportunity"]
+        reveal(large, in: app)
+        XCTAssertTrue(large.isHittable)
+        XCTAssertGreaterThanOrEqual(large.frame.height, 44)
+        XCTAssertEqual(large.label, "Continue your saved job draft")
+    }
+
+    @MainActor
     func testOpportunityDraftKeepSaveAndRestore() {
         let id = UUID().uuidString
         var app = launch(id: id)
