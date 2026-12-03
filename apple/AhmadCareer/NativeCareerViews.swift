@@ -438,7 +438,7 @@ private struct NativeSavedScreen: View {
                 }
             }
             if !applicationJobs.isEmpty {
-                Section(l10n.format("Application opportunities · {0}", [String(describing: applicationJobs.count)])) {
+                Section(l10n.format("Application opportunities · {0}", [applicationJobs.count.formatted(.number.locale(l10n.locale))])) {
                     ForEach(applicationJobs) { row in
                         VStack(alignment: .leading, spacing: 6) {
                         NavigationLink { NativeSavedApplicationDetail(id: row.id) } label: {
@@ -496,7 +496,7 @@ private struct NativeSavedScreen: View {
             if !jobs.isEmpty {
                 Section {
                     ForEach(jobs) { NativeJobLink(job: $0) }
-                } header: { Text(l10n.format("Earlier planning records · {0}", [String(describing: jobs.count)])) } footer: {
+                } header: { Text(l10n.format("Earlier planning records · {0}", [jobs.count.formatted(.number.locale(l10n.locale))])) } footer: {
                     Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
                 }
             }
