@@ -7,6 +7,10 @@ trap 'rm -rf "$check_dir"' EXIT
 compiler="$(xcrun --sdk macosx --find swiftc)"
 mac_sdk="$(xcrun --sdk macosx --show-sdk-path)"
 common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache")
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+  "$task_root/Checks/SavedPostingCheck.swift" -o "$check_dir/saved-posting-check"
+"$check_dir/saved-posting-check"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/SearchInlineAdPolicy.swift" \
   "$task_root/Checks/SearchInlineAdCheck.swift" -o "$check_dir/search-inline-ad-check"
 "$check_dir/search-inline-ad-check"

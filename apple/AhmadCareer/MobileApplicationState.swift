@@ -247,6 +247,50 @@ struct PhoneRecoveredOpportunity: Codable, Equatable {
     var valid: Bool { scope.valid && draft.hasContent && draft.storageError == nil }
 }
 
+/// A local copy of the text and provenance seen together in Search.
+struct PhoneSavedPosting: Codable {
+    static let key = "_careerSavedPosting"
+    private static let maximumExcerptUnits = 4_096
+
+    let excerpt: String
+    let sourceName: String
+    let checkedAt: String
+    let url: String
+
+    init?(excerpt: String, sourceName: String, checkedAt: String, url: String) {
+        guard excerpt.utf16.count <= Self.maximumExcerptUnits,
+              !excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !excerpt.unicodeScalars.contains(where: {
+                  $0.properties.generalCategory == .control && ![9, 10, 13].contains($0.value)
+              }),
+              PhoneSavedJobMetadata.valid(sourceName: sourceName, checkedAt: checkedAt),
+              MobileApplicationPolicy.newJobURL(url) != nil else { return nil }
+        self.excerpt = excerpt
+        self.sourceName = sourceName
+        self.checkedAt = checkedAt
+        self.url = url
+    }
+
+    static func capturing(excerpt: String, sourceName: String, checkedAt: String, url: String) -> Self? {
+        let units = excerpt.utf16.prefix(maximumExcerptUnits)
+        let complete = units.last.map { (0xD800...0xDBFF).contains($0) } == true ? units.dropLast() : units
+        return Self(excerpt: String(decoding: complete, as: UTF16.self), sourceName: sourceName, checkedAt: checkedAt, url: url)
+    }
+
+    init?(job: [String: ApplicationValue]) {
+        guard case .object(let fields)? = job[Self.key], fields.count == 4,
+              let excerpt = fields["excerpt"]?.string, let sourceName = fields["sourceName"]?.string,
+              let checkedAt = fields["checkedAt"]?.string, let url = fields["url"]?.string,
+              let savedURL = job["url"]?.string,
+              MobileApplicationPolicy.jobIdentity(savedURL) == MobileApplicationPolicy.jobIdentity(url) else { return nil }
+        self.init(excerpt: excerpt, sourceName: sourceName, checkedAt: checkedAt, url: url)
+    }
+
+    var value: ApplicationValue {
+        .object(["excerpt": .string(excerpt), "sourceName": .string(sourceName), "checkedAt": .string(checkedAt), "url": .string(url)])
+    }
+}
+
 /// Optional observed listing facts stay local. Saving or comparing never invents a check time.
 enum PhoneSavedJobMetadata {
     static func valid(sourceName: String?, checkedAt: String?) -> Bool {
@@ -263,6 +307,7 @@ enum PhoneSavedJobMetadata {
             if let value = job[key], value != .null, value.string == nil { return false }
         }
         return valid(sourceName: job["sourceName"]?.string, checkedAt: job["checkedAt"]?.string)
+            && (job[PhoneSavedPosting.key] == nil || PhoneSavedPosting(job: job) != nil)
     }
     /// Public details come from the preferred row; only known facts for this exact posting survive.
     static func preserving(_ preferred: [String: ApplicationValue], from previous: [String: ApplicationValue]) -> [String: ApplicationValue] {
@@ -271,6 +316,10 @@ enum PhoneSavedJobMetadata {
               MobileApplicationPolicy.jobURL(nextURL) != nil, MobileApplicationPolicy.jobURL(oldURL) != nil,
               MobileApplicationPolicy.savedPresentationIdentity(nextURL) == MobileApplicationPolicy.savedPresentationIdentity(oldURL) else { return preferred }
         var result = preferred
+        if result[PhoneSavedPosting.key] == nil, let posting = PhoneSavedPosting(job: previous),
+           MobileApplicationPolicy.jobIdentity(nextURL) == MobileApplicationPolicy.jobIdentity(posting.url) {
+            result[PhoneSavedPosting.key] = posting.value
+        }
         if (result["sourceName"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
            let name = previous["sourceName"]?.string { result["sourceName"] = .string(name) }
         if let old = previous["checkedAt"]?.string, let oldDate = ApplicationReviewPolicy.date(old),
@@ -605,6 +654,7 @@ struct PhoneWorkspaceBackup: Codable {
         /// Private iPhone-only CV text, bound to the selected PDF rather than the shared profile wire shape.
         var cvSections: [CVProfileSection]?
         var cvSectionsSHA256: String?
+        var savedPostings: [PhoneSavedPosting]?
     }
     private struct AndroidExtension: Codable {
         var recoveredOpportunityDrafts: [PhoneOpportunityDraft] = []
@@ -652,9 +702,20 @@ struct PhoneWorkspaceBackup: Codable {
             }
             profile.cvSections = sections
         }
+        var jobs = contents.jobs.enumerated().map { $0.element.decoded(index: $0.offset) }
+        if let postings = envelope.extensions?.ios?.savedPostings {
+            let invalidPosting = MobileApplicationError(message: "This backup contains invalid or unsupported phone data. Nothing was replaced.")
+            guard postings.count <= jobs.count, postings.count <= 200 else { throw invalidPosting }
+            for posting in postings {
+                let identity = MobileApplicationPolicy.jobIdentity(posting.url)
+                let matching = jobs.indices.filter { MobileApplicationPolicy.jobIdentity(jobs[$0]["url"]?.string ?? "") == identity }
+                guard matching.count == 1, let index = matching.first, jobs[index][PhoneSavedPosting.key] == nil else { throw invalidPosting }
+                jobs[index][PhoneSavedPosting.key] = posting.value
+            }
+        }
         draft = PhoneWorkspaceDraft(scope: scope, profile: profile, profileNeedsSync: true,
             profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil,
-            jobs: contents.jobs.enumerated().map { $0.element.decoded(index: $0.offset) }, opportunityDraft: contents.opportunityDraft)
+            jobs: jobs, opportunityDraft: contents.opportunityDraft)
         records = contents.applicationRecords.map { $0.decoded(scope: scope) }
         recordDrafts = contents.recordDrafts.map { PhoneRecordDraftCheckpoint(scope: scope, identity: $0.job.identity, job: $0.job,
             recordID: $0.recordID, revision: $0.revision, draft: $0.draft) }
@@ -682,9 +743,11 @@ struct PhoneWorkspaceBackup: Codable {
         let sectionsMatchPDF = profile.resumeData.map { ApplicationReadWire.sha256($0) == hash } ?? true
         let sections = !profile.resumeRemoved && !profile.cvSections.isEmpty && hash.map(ApplicationReadWire.hash) == true
             && sectionsMatchPDF ? profile.cvSections : nil
+        let savedPostings = draft.jobs.compactMap(PhoneSavedPosting.init(job:))
         try Envelope(format: "career-finder-phone-workspace", version: schemaVersion, platform: "ios", exportedAt: exportedAt,
             source: source, data: contents, extensions: Extensions(ios: IOS(discoverySnapshotBase64: discoverySnapshot?.base64EncodedString(),
-                cvSections: sections, cvSectionsSHA256: sections == nil ? nil : hash), android: android)).encode(to: encoder)
+                cvSections: sections, cvSectionsSHA256: sections == nil ? nil : hash,
+                savedPostings: savedPostings.isEmpty ? nil : savedPostings), android: android)).encode(to: encoder)
     }
 }
 
@@ -1325,7 +1388,9 @@ struct ApplicationJobMerge {
             if ids.remove(old) != nil { ids.insert(replacement) }
             if mappedAnswers[replacement] == nil, let value = mappedAnswers[old] { mappedAnswers[replacement] = value }
         }
-        let enriched = remote.map { job in
+        let enriched = remote.map { serverJob in
+            var job = serverJob
+            job.removeValue(forKey: PhoneSavedPosting.key)
             let matches = local.filter { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "") }
             return matches.count == 1 ? PhoneSavedJobMetadata.preserving(job, from: matches[0]) : job
         }
