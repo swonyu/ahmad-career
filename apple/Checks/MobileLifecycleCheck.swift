@@ -1670,7 +1670,8 @@ private final class LifecycleSuite {
             try check(CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: nil)
                 && !CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: restoredWatchID)
                 && !CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: replacementWatchID)
-                && !CareerNotificationRoute.retainsUntilWatchRestores("career.followup.2026-11-20", activeWatchID: nil),
+                && !CareerNotificationRoute.retainsUntilWatchRestores("career.followup.2026-11-20", activeWatchID: nil)
+                && !CareerNotificationRoute.retainsUntilWatchRestores(oldSearchNotification, activeWatchID: nil, watchFileCanRestore: false),
                 "A cold search tap stays stored until its own watch is restored")
             let olderSearch = "career.search." + warmWatchID.uuidString + ".1733184000002"
             try check(CareerNotificationRoute.staleSearchAlerts(among: deliveredIDs + [oldSearchNotification, olderSearch],

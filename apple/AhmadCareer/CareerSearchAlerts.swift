@@ -556,6 +556,12 @@ final class CareerSearchAlerts: ObservableObject {
         return watch.id
     }
 
+    /// A cold tap can arrive before this workspace reloads its file. A discarded
+    /// or unreadable file will not produce that watch later.
+    var canStillRestoreWatch: Bool {
+        watch == nil && !storageProblem && FileManager.default.fileExists(atPath: file.path)
+    }
+
     /// The notification route and the visible Search action both use the
     /// ordinary public search path, with the exact board IDs frozen in the watch.
     func openWatchedSearch(in discovery: CareerDiscoveryStore, notificationID: String? = nil) async {

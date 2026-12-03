@@ -103,6 +103,7 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         fixture.alerts.configure(file: garbage, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
         XCTAssertTrue(fixture.alerts.storageProblem)
         XCTAssertNil(fixture.alerts.watch)
+        XCTAssertFalse(fixture.alerts.canStillRestoreWatch)
         XCTAssertEqual(fixture.alerts.statusKey, "The saved search alert watch could not be read. It was preserved.")
 
         _ = await fixture.alerts.checkIfDue()
@@ -786,6 +787,10 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "career.search.activeScope." + fixture.root.lastPathComponent)
         fixture.alerts.configure(file: restored, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
         XCTAssertNil(fixture.alerts.watch)
+        XCTAssertTrue(fixture.alerts.canStillRestoreWatch)
+        XCTAssertTrue(CareerNotificationRoute.retainsUntilWatchRestores(
+            "career.search." + watch.id.uuidString + ".1733184000000", activeWatchID: nil,
+            watchFileCanRestore: fixture.alerts.canStillRestoreWatch))
         XCTAssertTrue(FileManager.default.fileExists(atPath: restored.path))
         fixture.discovery.attach(to: PhoneRecordScope())
         XCTAssertEqual(fixture.alerts.watch?.id, watch.id)
@@ -810,6 +815,10 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         fixture.discovery.attach(to: other)
         XCTAssertNil(fixture.alerts.watch)
         XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertFalse(fixture.alerts.canStillRestoreWatch)
+        XCTAssertFalse(CareerNotificationRoute.retainsUntilWatchRestores(
+            "career.search." + watch.id.uuidString + ".1733184000000", activeWatchID: nil,
+            watchFileCanRestore: fixture.alerts.canStillRestoreWatch))
         XCTAssertEqual(fixture.alerts.statusKey, "The earlier search alert watch was cleared after changing workspaces.")
     }
 

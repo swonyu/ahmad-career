@@ -102,10 +102,10 @@ enum CareerNotificationRoute: Equatable {
     }
 
     /// A search tap that arrives before its watch is restored must stay stored.
-    /// A follow-up, a mismatched watch, and any other id are finished immediately.
-    static func retainsUntilWatchRestores(_ identifier: String, activeWatchID: UUID?) -> Bool {
+    /// A follow-up, a mismatched watch, a discarded file, and any other id are finished immediately.
+    static func retainsUntilWatchRestores(_ identifier: String, activeWatchID: UUID?, watchFileCanRestore: Bool = true) -> Bool {
         destination(for: identifier, activeWatchID: activeWatchID) == .none
-            && activeWatchID == nil && identifier.hasPrefix(searchPrefix)
+            && activeWatchID == nil && identifier.hasPrefix(searchPrefix) && watchFileCanRestore
     }
 }
 

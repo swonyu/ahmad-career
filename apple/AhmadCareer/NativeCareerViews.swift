@@ -156,7 +156,7 @@ struct NativeCareerRoot: View {
     }
 
     /// Routes a stored notification once. A search id that arrives before its watch
-    /// is restored stays stored so the later watch publication can open that search.
+    /// file can be restored stays stored so the later watch publication can open that search.
     private func openStoredNotification(_ id: String) {
         guard notificationRoutes.identifier == id else { return }
         let watchID = searchAlerts.activeNotificationWatchID
@@ -171,8 +171,14 @@ struct NativeCareerRoot: View {
             navigation.selectedTab = 1
             Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
         case .none:
-            if CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: watchID) { return }
+            if CareerNotificationRoute.retainsUntilWatchRestores(id, activeWatchID: watchID,
+                watchFileCanRestore: searchAlerts.canStillRestoreWatch) { return }
             notificationRoutes.identifier = nil
+            // The watch file is gone or unreadable. Show Search, where that status is written.
+            if watchID == nil, id.hasPrefix(CareerNotificationRoute.searchPrefix) {
+                navigation.searchNavigationID = UUID()
+                navigation.selectedTab = 1
+            }
         }
     }
 
