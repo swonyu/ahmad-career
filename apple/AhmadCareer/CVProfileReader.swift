@@ -532,7 +532,12 @@ struct CVProfileSuggestions {
         return result
     }
 
-    private static let sectionHeadings: Set<String> = [
+    private static let professionalSectionHeadings: Set<String> = [
+        "selected independent projects", "additional engineering work", "selected contributions and prototypes",
+        "credentials", "education and languages"
+    ]
+    private static let capabilityHeadings: Set<String> = ["technical & ai capabilities", "technical and ai capabilities"]
+    private static let sectionHeadings: Set<String> = Set([
         "profile", "professional profile", "personal profile", "about me", "summary", "professional summary",
         "career summary", "career objective", "objective", "overview", "executive summary",
         "skills", "core skills", "key skills", "technical skills", "clinical skills", "core competencies",
@@ -550,7 +555,7 @@ struct CVProfileSuggestions {
         "التعليم", "المؤهلات", "المؤهلات العلمية", "التحصيل العلمي", "التدريب", "الدورات",
         "الشهادات", "التراخيص", "اللغات", "المشاريع", "الأبحاث", "المنشورات", "الإنجازات",
         "التطوع", "المعلومات الإضافية", "معلومات إضافية", "الاهتمامات", "المراجع"
-    ]
+    ]).union(professionalSectionHeadings).union(capabilityHeadings)
 
     private static let contactHeadings: Set<String> = [
         "name", "full name", "first name", "last name", "email", "e-mail", "phone", "mobile", "telephone",
@@ -598,7 +603,7 @@ struct CVProfileSuggestions {
         "الأدوات", "الأدوات التقنية", "الأدوات والقدرات الإضافية"]
     private static let skillsHeadings: Set<String> = Set(["skills", "technical skills", "core skills", "core competencies", "technologies",
         "relevant expertise", "المهارات", "المهارات الأساسية", "المهارات الرئيسية",
-        "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]).union(toolsHeadings)
+        "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]).union(toolsHeadings).union(capabilityHeadings)
     private static let stages = ["entry": "entry", "entry level": "entry", "entry-level": "entry", "junior": "entry", "مبتدئ": "entry",
         "mid": "mid", "mid-level": "mid", "mid level": "mid", "متوسط": "mid",
         "senior": "senior", "senior level": "senior", "أقدم": "senior", "خبير": "senior"]
@@ -720,7 +725,7 @@ struct CVProfileSuggestions {
             "target role", "target countr", "work prefer", "professional summary", "المشاريع", "المشروعات",
             "الخبر", "التعليم", "الشهادات", "اللغات", "الدول المستهدفة", "الوظائف المستهدفة", "تفضيلات العمل"]
         if prefixes.contains(where: { title.hasPrefix($0) }) || title.hasSuffix(" projects")
-            || skillsHeadings.contains(title) { return true }
+            || skillsHeadings.contains(title) || professionalSectionHeadings.contains(title) { return true }
         return skills && (sectionHeadings.contains(title) || candidateContactSectionHeadings.contains(title)
             || title.hasSuffix(" experience") || title.hasSuffix(" history")
             || ["مستوى الخبرة", "نمط العمل"].contains(where: { title.hasPrefix($0) }))
@@ -763,6 +768,8 @@ struct CVProfileSuggestions {
             let inline = labeled([lines[index]], labels: Array(skillsHeadings))
             guard skillsHeadings.contains(title) || inline != nil else { continue }
             let tools = toolsHeadings.contains(title) || labeled([lines[index]], labels: Array(toolsHeadings)) != nil
+            let capabilities = capabilityHeadings.contains(title)
+                || labeled([lines[index]], labels: Array(capabilityHeadings)) != nil
             var body = inline.map { [$0] } ?? []
             if inline == nil {
                 for line in lines.dropFirst(index + 1).prefix(30) {
@@ -780,7 +787,8 @@ struct CVProfileSuggestions {
                 }
             }
             let items: [String]
-            if tools { items = namedTools(in: body) }
+            if capabilities { items = capabilityItems(in: body) }
+            else if tools { items = namedTools(in: body) }
             else if body.contains(where: { $0.contains("|") }) { items = pipeSkillItems(body) }
             else {
                 items = body.flatMap { raw in
@@ -818,6 +826,34 @@ struct CVProfileSuggestions {
         return joined.components(separatedBy: "|")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))) }
             .filter { !$0.isEmpty }
+    }
+
+    private static func capabilityItems(in lines: [String]) -> [String] {
+        let narrative = #"(?i)^(?:i|we|built|created|designed|managed|led|worked|delivered|developed|implemented|improved|maintained|supported|conducted|coordinated|shipped|architected|tested)\b"#
+        let plainList = lines.count > 1 && lines.allSatisfy { raw in
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = text.split(whereSeparator: { $0.isWhitespace })
+            return (1...4).contains(words.count) && text.count <= 50 && !text.hasSuffix(".")
+                && !text.contains(where: { ",،;؛|•·!?".contains($0) })
+                && text.first(where: { $0.isLetter })?.isUppercase == true
+                && text.range(of: narrative, options: .regularExpression) == nil
+        }
+        return lines.flatMap { raw -> [String] in
+            var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let bullet = ["•", "-", "–"].contains { text.hasPrefix($0) }
+            guard bullet || plainList || text.contains(where: { ",،;؛|•·".contains($0) }) else { return [] }
+            text = text.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
+            if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) <= 35 {
+                text = String(text[text.index(after: colon)...])
+            }
+            let items = listParts(text)
+            guard !items.isEmpty, items.allSatisfy({ item in
+                let words = item.split(whereSeparator: { $0.isWhitespace })
+                return (1...5).contains(words.count) && item.count <= 70
+                    && item.range(of: narrative, options: .regularExpression) == nil
+            }) else { return [] }
+            return items
+        }
     }
 
     private static func namedTools(in lines: [String]) -> [String] {
