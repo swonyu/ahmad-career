@@ -1698,9 +1698,10 @@ private final class LifecycleSuite {
             let fullCenter = FollowUpSchedule.notificationCapacity(otherCount: 60, searchCount: 0)
             try check(openCenter == 50 && reservedSearch == 44 && fullCenter == -6
                 && FollowUpSchedule.reportsCapacityFailure(capacity: fullCenter, futureCount: later.count)
+                && FollowUpSchedule.reportsCapacityFailure(capacity: reservedSearch, futureCount: 50)
                 && !FollowUpSchedule.reportsCapacityFailure(capacity: fullCenter, futureCount: 0)
-                && !FollowUpSchedule.reportsCapacityFailure(capacity: openCenter, futureCount: 60),
-                "A full notification center reports that future follow-ups could not be scheduled")
+                && !FollowUpSchedule.reportsCapacityFailure(capacity: openCenter, futureCount: 50),
+                "A notification center with less room than the future follow-ups reports that they could not be scheduled")
             try check(restored.currentRecord(for: localJob)?.manualResumeName == "Manual-CV-A.pdf", "An applied record retains its self-entered filename on reload")
             try check(restored.opportunityDraft.title == "Unrelated draft", "Saving an application record preserves an unrelated opportunity draft")
             var closed = draft; closed.stage = .closed

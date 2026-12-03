@@ -60,9 +60,10 @@ struct FollowUpSchedule: Equatable {
     static func notificationCapacity(otherCount: Int, searchCount: Int) -> Int {
         min(50, 64 - otherCount - max(10, searchCount))
     }
-    /// A future follow-up that cannot be queued because no slot remains is a scheduling failure.
+    /// A future follow-up left unqueued because the center has less room than the 50-date cap.
+    /// Callers pass at most 50 future days, so the product cap itself is not a failure.
     static func reportsCapacityFailure(capacity: Int, futureCount: Int) -> Bool {
-        capacity <= 0 && futureCount > 0
+        futureCount > max(0, capacity)
     }
 }
 
