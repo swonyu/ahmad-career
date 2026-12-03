@@ -181,14 +181,16 @@ struct NativeDiscoveryScreen: View {
                     DisclosureGroup(l10n("Employer coverage and freshness")) {
                         ForEach(page.sources) { source in
                             VStack(alignment: .leading, spacing: 5) {
-                                Label(source.name, systemImage: source.status == "unavailable" ? "exclamationmark.circle" : source.status == "stale" ? "clock" : "building.2")
-                                    .font(.subheadline.weight(.semibold))
-                                Text(sourceLine(source)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                if let message = source.error?.message { Text(l10n(message)).font(.caption).fixedSize(horizontal: false, vertical: true) }
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Label(source.name, systemImage: source.status == "unavailable" ? "exclamationmark.circle" : source.status == "stale" ? "clock" : "building.2")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(sourceLine(source)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    if let message = source.error?.message { Text(l10n(message)).font(.caption).fixedSize(horizontal: false, vertical: true) }
+                                }.accessibilityElement(children: .combine)
                                 if let identity = DiscoveryPolicy.canonicalBoard(source.boardUrl) {
                                     boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: source.name, identity: identity) { l10n.format($0, $1) })
                                 }
-                            }.padding(.vertical, 4).accessibilityElement(children: .combine)
+                            }.padding(.vertical, 4)
                         }
                         if discovery.error == nil && discovery.canRetrySubmittedSearch && (page.status == "partial" || page.status == "unavailable") {
                             Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
@@ -483,8 +485,10 @@ struct NativeDiscoveryBoards: View {
                     if let choice = discovery.saudiEmployerChoice() {
                         let title = l10n(discovery.query.sources.isEmpty ? "Select Saudi employers only" : "Add Saudi employers")
                         let arabic = l10n.locale.language.languageCode?.identifier == "ar"
-                        let names = choice.names.map { "\u{2068}" + $0 + "\u{2069}" }
-                            .joined(separator: arabic ? "، " : ", ")
+                        let names = zip(choice.names, choice.sourceIDs).map { name, id in
+                            let boardUrl = discovery.catalog?.sources.first { $0.id == id }?.boardUrl ?? ""
+                            return "\u{2068}" + DiscoveryPresentation.directoryBoardLine(name: name, boardUrl: boardUrl) + "\u{2069}"
+                        }.joined(separator: arabic ? "، " : ", ")
                         Button { discovery.selectSaudiEmployers() } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(title)
@@ -506,8 +510,12 @@ struct NativeDiscoveryBoards: View {
                             Button { discovery.toggleSource(source.id) } label: {
                                 HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(source.name).foregroundStyle(.primary)
+                                        Text(source.name).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                                         Text(l10n(source.provider == "greenhouse" ? "Greenhouse board" : "Lever board")).font(.caption).foregroundStyle(.secondary)
+                                        let caption = DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: source.boardUrl)
+                                        if !caption.isEmpty {
+                                            Text(caption).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                        }
                                     }
                                     Spacer(minLength: 8)
                                     Image(systemName: discovery.boardSelected(source.id) ? "checkmark.circle.fill" : "circle")

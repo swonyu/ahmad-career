@@ -1503,6 +1503,17 @@ private final class DiscoverySuite {
         try check(model.page == nil && model.recoveryBoardFallbacks.map(\.id) == [global.id, europe.id]
             && model.recoveryBoardFallbacks.map(\.boardUrl) == [globalURL, europeURL],
             "A no-page outage keeps both colliding boards and their own destinations")
+        let globalLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL)
+        let europeLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL)
+        try check(globalLine == "East Studio · https://jobs.lever.co/synthetic-east"
+            && europeLine == "East Studio · https://jobs.eu.lever.co/synthetic-east"
+            && globalLine != europeLine,
+            "Employer chooser lines distinguish a shared name on the EU and global hosts")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "South Studio", boardUrl: "https://job-boards.eu.greenhouse.io/synthetic-south")
+            == "South Studio · https://job-boards.greenhouse.io/synthetic-south",
+            "A Greenhouse EU host is shown as the one canonical board")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "  ", boardUrl: europeURL) == europe.boardUrl,
+            "A directory caption can show the canonical board without repeating a blank employer name")
         scenarios += 1
     }
 }
