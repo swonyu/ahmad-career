@@ -1782,6 +1782,41 @@ private final class LifecycleSuite {
                 }
             }
             try check(MobileApplicationPolicy.jobIdentity("HTTPS://CAREERS.example.com:443/roles/designer/?utm_source=a#top") == MobileApplicationPolicy.jobIdentity(publicURL), "Existing URL identity unifies host/default-port/tracking variants for private records")
+            let riyadh = TimeZone(identifier: "Asia/Riyadh")!
+            var riyadhCalendar = Calendar(identifier: .gregorian)
+            riyadhCalendar.timeZone = riyadh
+            let beforeMidnight = riyadhCalendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 23, minute: 59, second: 59))!
+            let afterMidnight = riyadhCalendar.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 0, minute: 0, second: 0))!
+            let records = ["2026-06-14", "2026-06-15", "2026-06-17"]
+            let todayBefore = PhoneRecordDay.string(beforeMidnight, zone: riyadh)
+            let todayAfter = PhoneRecordDay.string(afterMidnight, zone: riyadh)
+            try check(todayBefore == "2026-06-15" && todayAfter == "2026-06-16"
+                && PhoneRecordDay.string(afterMidnight, zone: TimeZone(identifier: "America/New_York")!) == "2026-06-15",
+                "Riyadh midnight advances the civil day and the same instant stays on the previous day in New York")
+            try check(PhoneRecordDay.followUpCaption("2026-06-14", today: todayBefore) == "Overdue follow-up · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-15", today: todayBefore) == "Follow up today · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-17", today: todayBefore) == "Follow up · {0}",
+                "Before midnight in Riyadh the stored days read overdue, today, and future")
+            try check(PhoneRecordDay.followUpCaption("2026-06-15", today: todayAfter) == "Overdue follow-up · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-16", today: todayAfter) == "Follow up today · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-17", today: todayAfter) == "Follow up · {0}"
+                && records == ["2026-06-14", "2026-06-15", "2026-06-17"],
+                "After midnight the same stored days read overdue, today, and future without changing the records")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeCareerViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            guard let rootStart = source.range(of: "struct NativeCareerRoot: View {"),
+                  let savedStart = source.range(of: "private struct NativeSavedScreen: View {") else {
+                throw MobileApplicationError(message: "Saved follow-up refresh markers moved")
+            }
+            let root = String(source[rootStart.lowerBound..<savedStart.lowerBound])
+            let saved = String(source[savedStart.lowerBound...])
+            try check(root.contains(".onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }")
+                && root.contains("UIApplication.significantTimeChangeNotification)) { _ in\n            followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)"),
+                "The existing active-scene and significant-time handlers refresh the Saved follow-up day")
+            try check(saved.contains("PhoneRecordDay.followUpCaption(day, today: followUpToday)")
+                && !saved.contains("significantTimeChangeNotification"),
+                "Saved uses the refreshed day and does not add a second midnight subscription")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.
