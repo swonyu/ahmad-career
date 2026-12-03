@@ -1467,6 +1467,7 @@
     <string name="c_f0bad40061c9" formatted="false">"Skills (separate with commas)"</string>
     <string name="c_5bc21d65de1f" formatted="false">"Skills, separated by commas"</string>
     <string name="c_1d46320bfa54" formatted="false">"Skipped · {0}"</string>
+    <string name="c_6fef2df39dbf" formatted="false">"Some CV details differ from your profile. Review them to choose which values to use."</string>
     <string name="c_fc01531d66ba" formatted="false">"Some boards have more openings than this search can include. Narrow your search or open the original board."</string>
     <string name="c_84b2cc451e6c" formatted="false">"Some employer checks were incomplete: "</string>
     <string name="c_b2a61242bb56" formatted="false">"Some employer checks were incomplete: {0}"</string>
@@ -1993,10 +1994,12 @@
     <string name="c_d665505c7519" formatted="false">"Use up to 120 characters for role words and 100 for location."</string>
     <string name="c_2b9144f1335d" formatted="false">"Use up to 200 characters for role keywords."</string>
     <string name="c_32aceb1d75bb" formatted="false">"Use up to 500 characters. A date or a completed action needs a note. No reminder, message or application is sent."</string>
+    <string name="c_b9adee1c8885" formatted="false">"Use value from CV"</string>
     <string name="c_31c52930649c" formatted="false">"Use verified achievements when negotiating. Compare commute, hours, probation and progression before committing."</string>
     <string name="c_1cc5eb068052" formatted="false">"Use your HTTPS LinkedIn personal profile link, beginning with /in/."</string>
     <string name="c_9013acb19714" formatted="false">"Use your device language, or choose English or Arabic."</string>
     <string name="c_e9a5035bb0b4" formatted="false">"Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."</string>
+    <string name="c_4b4842a5c154" formatted="false">"Use {0} from CV: {1}"</string>
     <string name="c_00a993bc2e78" formatted="false">"Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save."</string>
     <string name="c_4f7838402f37" formatted="false">"Verified"</string>
     <string name="c_5a7cee746e28" formatted="false">"Verified support"</string>

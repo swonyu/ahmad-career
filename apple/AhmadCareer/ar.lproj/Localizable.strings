@@ -1465,6 +1465,7 @@
 "Skills (separate with commas)" = "المهارات (افصل بينها بفواصل)";
 "Skills, separated by commas" = "المهارات، مفصولة بفواصل";
 "Skipped · {0}" = "تم تخطيها · {0}";
+"Some CV details differ from your profile. Review them to choose which values to use." = "تختلف بعض بيانات السيرة الذاتية عن بيانات ملفك. راجعها واختر البيانات التي تريد استخدامها.";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية.";
 "Some employer checks were incomplete: " = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: ";
 "Some employer checks were incomplete: {0}" = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}";
@@ -1991,10 +1992,12 @@
 "Use up to 120 characters for role words and 100 for location." = "استخدم ما يصل إلى 120 حرفًا للكلمات الوظيفية و100 حرف للموقع.";
 "Use up to 200 characters for role keywords." = "استخدم ما يصل إلى 200 حرف للكلمات الوظيفية.";
 "Use up to 500 characters. A date or a completed action needs a note. No reminder, message or application is sent." = "استخدم حتى 500 حرف. يتطلب تحديد تاريخ أو اكتمال الخطوة وجود ملاحظة. لا يُرسَل تذكير أو رسالة أو طلب تقديم.";
+"Use value from CV" = "استخدام القيمة من السيرة الذاتية";
 "Use verified achievements when negotiating. Compare commute, hours, probation and progression before committing." = "استند إلى إنجازات يمكن إثباتها عند التفاوض. قارن مدة التنقل وساعات العمل وفترة التجربة ومسار التطور قبل الالتزام.";
 "Use your HTTPS LinkedIn personal profile link, beginning with /in/." = "استخدم رابط ملفك الشخصي على LinkedIn ببروتوكول HTTPS، على أن يبدأ مساره بـ /in/.";
 "Use your device language, or choose English or Arabic." = "استخدم لغة جهازك، أو اختر الإنجليزية أو العربية.";
 "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." = "استخدم خبرتك الفعلية والسيرة الذاتية التي تريد إرسالها إلى جهات العمل. حفظ هذا الملف الشخصي لا يرسل طلب توظيف.";
+"Use {0} from CV: {1}" = "استخدام {0} من السيرة الذاتية: {1}";
 "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." = "يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ.";
 "Verified" = "متحقق منه";
 "Verified support" = "دعم تقديم متحقق منه";

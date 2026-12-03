@@ -372,6 +372,43 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("corrupt-arabic-contact-fields", app: app)
     }
 
+    func testChooseCVValueForAnExistingFieldAndUndo() throws {
+        try configure("en")
+        var app = try launchIsolatedGuest()
+        try openProfile(app)
+        try enter("application.firstName", value: "Synthetic", app: app)
+        try enter("application.email", value: "synthetic@example.invalid", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try tap(item("profile.cvReview.expand", app: app), app: app)
+        let useName = item("profile.cvReview.use.firstName", app: app)
+        try reveal(useName, app: app)
+        try require(useName.label.contains("First or single name") && useName.label.contains("Ada"),
+                    "The choice identifies the field and CV value to VoiceOver", app: app)
+        try tap(useName, app: app)
+        try require(try profileValue("application.firstName", app: app, forward: false) == "Ada",
+                    "The chosen CV name replaces the current draft name", app: app)
+        try require(try profileValue("application.email", app: app, forward: true) == "synthetic@example.invalid",
+                    "The untouched account email stays in the draft", app: app)
+
+        try tap(item("profile.cvImport.undo", app: app), app: app)
+        try require(try profileValue("application.firstName", app: app, forward: false) == "Synthetic",
+                    "Undo restores the value present before the choice", app: app)
+        try tap(item("profile.cvReview.read", app: app), app: app)
+        try tap(item("profile.cvReview.expand", app: app), app: app)
+        try tap(item("profile.cvReview.use.email", app: app), app: app)
+        try nav("Save", app: app)
+        try wait("The profile closes after saving the chosen CV value", app: app) {
+            modalIsClosed("Application profile", app: app)
+        }
+        app.terminate()
+        app = try launchIsolatedGuest()
+        try openProfile(app)
+        try require(try profileValue("application.email", app: app, forward: true) == "a.example@example.test",
+                    "The selected email survives Save and reopening", app: app)
+        try require(try profileValue("application.firstName", app: app, forward: false) == "Synthetic",
+                    "The restored name is still saved", app: app)
+    }
+
     func testCVSectionWordingAndEditingSurviveReopening() throws {
         try configure("en")
         let app = try launch()
