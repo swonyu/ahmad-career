@@ -1557,6 +1557,13 @@ private final class DiscoverySuite {
             && DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL + "/" + posting)
             == "East Studio · " + europe.boardUrl,
             "A posting URL keeps the EU and global boards distinct from the employer name")
+        let arabicGlobal = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL, isolate: true)
+        let arabicEurope = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL, isolate: true)
+        try check(arabicGlobal != arabicEurope
+            && arabicGlobal.hasPrefix("\u{2068}") && arabicGlobal.hasSuffix("\u{2069}")
+            && arabicEurope.hasPrefix("\u{2068}") && arabicEurope.hasSuffix("\u{2069}")
+            && arabicGlobal.contains(global.boardUrl) && arabicEurope.contains(europe.boardUrl),
+            "Arabic board lines isolate each host so the shared name cannot reorder the URL")
         scenarios += 1
     }
 }

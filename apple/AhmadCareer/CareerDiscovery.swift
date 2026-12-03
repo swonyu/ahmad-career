@@ -177,10 +177,15 @@ enum DiscoveryPresentation {
     }
     /// Chooser rows and the Saudi action share one visible identity.
     /// A repeated employer name still has to show the public board that will be used.
-    static func directoryBoardLine(name: String, boardUrl: String) -> String {
+    static func directoryBoardLine(name: String, boardUrl: String, isolate: Bool = false) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let caption = DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, !caption.isEmpty else { return trimmed }
-        return trimmed.isEmpty ? caption : trimmed + " · " + caption
+        let line: String
+        if let caption = DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, !caption.isEmpty {
+            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
+        } else {
+            line = trimmed
+        }
+        return isolate ? "\u{2068}" + line + "\u{2069}" : line
     }
 }
 
