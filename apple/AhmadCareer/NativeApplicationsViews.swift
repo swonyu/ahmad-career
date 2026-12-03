@@ -966,7 +966,14 @@ struct NativeApplicationProfileEditor: View {
                             NavigationLink {
                                 cvSectionsEditor
                             } label: {
-                                Label(l10n("CV sections"), systemImage: "text.alignleading")
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(l10n("CV sections"))
+                                        Text(l10n("On this phone")).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "text.alignleading")
+                                }
                             }.accessibilityIdentifier("profile.cvSections")
                         }
                         Button(l10n("Remove CV"), role: .destructive) {
