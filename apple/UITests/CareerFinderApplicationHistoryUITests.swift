@@ -201,13 +201,14 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let companions = after ? [detail("record." + recordID, suffix: ".resume", app: app)] : []
         try capture(name, anchor: stage, app: app, companions: companions)
     }
-    func launch() throws -> XCUIApplication {
+    func launch(riyadhBoardSuggestion: Bool = false) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = "cv-details"
+        if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         app.launch()
         let frame = app.frame
         try require(frame.width.isFinite && frame.height.isFinite && frame.width > 0 && frame.height > frame.width,

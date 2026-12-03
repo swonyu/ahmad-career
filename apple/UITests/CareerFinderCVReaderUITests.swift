@@ -230,4 +230,61 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         captureCV("arabic-saved-reread", app: app)
     }
+
+    func testRealisticPDFCityFlowsThroughExplicitSearchAndActionableZero() throws {
+        try configure("en")
+        phase = "cv-search"
+        let app = try launch(riyadhBoardSuggestion: true)
+        try openProfile(app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+
+        let review = item("profile.cvReview.expand", app: app)
+        try wait("The selected synthetic PDF offers its on-device detail review", app: app, timeout: 15) { review.exists }
+        try tap(review, app: app)
+        let reviewCity = item("profile.cvReview.city", app: app)
+        try wait("The CV review names its source-backed city", app: app) {
+            reviewCity.exists && (reviewCity.label.contains("Riyadh") || reviewCity.staticTexts["Riyadh"].exists)
+        }
+        try require(try profileValue("application.city", app: app, forward: false) == "Riyadh",
+                    "The empty application city is filled from the actual selected PDF", app: app)
+        let targetRoles = item("application.targetRoles", app: app)
+        try reveal(targetRoles, app: app)
+        try require(["", "Target roles, separated by commas"].contains(targetRoles.value as? String ?? ""),
+                    "The PDF headline does not silently become a target role", app: app)
+        captureCV("reviewed-imported-city", app: app)
+
+        try nav("Cancel", app: app)
+        let keep = app.buttons["Save draft on this phone"]
+        try wait("The imported city and exact PDF can be saved as a phone draft", app: app) { keep.exists }
+        keep.tap()
+        modalNavigationTitle = nil
+        try tab("Search", "البحث", app: app)
+        let location = item("discovery.location", app: app)
+        try wait("Search still has its own unfilled location", app: app) {
+            location.exists && ["", "Location text (optional)"].contains(location.value as? String ?? "")
+        }
+        try require(!item("discovery.profileRoles", app: app).exists,
+                    "No target role is inferred from the CV headline", app: app)
+        let city = item("discovery.profileCity", app: app)
+        try tap(city, app: app, forward: false)
+        try require((location.value as? String) == "Riyadh",
+                    "The saved city enters Search only after the user's explicit choice", app: app)
+        let empty = item("discovery.empty", app: app)
+        try reveal(empty, app: app)
+        try require(empty.label.contains("Start a job search"),
+                    "Choosing the city must not search employer boards", app: app)
+        captureCV("city-chosen-before-search", app: app)
+
+        try tap(item("discovery.search", app: app), app: app, forward: false)
+        let outcome = item("discovery.searchOutcome", app: app)
+        try wait("The explicit offline search returns a complete zero with a visible route to options", app: app, timeout: 20) {
+            outcome.exists && outcome.label.contains("No matches")
+        }
+        try tap(outcome, app: app, forward: false)
+        let saudiBoards = item("discovery.saudiBoardSuggestion", app: app)
+        try wait("The zero-result view offers a concrete Saudi employer-board search", app: app) { saudiBoards.exists }
+        try reveal(saudiBoards, app: app)
+        try require(saudiBoards.isEnabled, "The Saudi-board recovery is actionable", app: app)
+        captureCV("actionable-riyadh-zero", app: app)
+    }
 }
