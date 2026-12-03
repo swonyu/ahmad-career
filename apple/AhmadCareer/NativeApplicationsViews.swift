@@ -1507,6 +1507,17 @@ struct NativeApplicationConnection: View {
                         }
                     }
                 } else {
+                    if model.message?.hasPrefix("Disconnected for this session") == true {
+                        Section {
+                            Button(l10n("Disconnect this phone"), role: .destructive) {
+                                Task { await model.disconnect() }
+                            }
+                            .accessibilityIdentifier("connection.retryDisconnect")
+                        } footer: {
+                            Text(l10n("The connection token stays in this phone's Keychain. Disconnecting keeps your phone draft and service history."))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if MobileApplicationPolicy.isHostedService(address),
                        let setup = MobileApplicationPolicy.servicePageURL(.connect, address: address) {
                         Section(l10n(signInIsNextAction ? "Sign in and get a code" : "1. Sign in and get a code")) {
@@ -1638,7 +1649,10 @@ struct NativeApplicationConnection: View {
                     guard let captured = disconnectContext,
                           captured.workspaceID == model.editContext.workspaceID,
                           captured.serviceAddress == model.editContext.serviceAddress else { issue = "The connection changed. It has been kept."; return }
-                    Task { await model.disconnect(); if !model.connected { dismiss() } }
+                    Task {
+                        await model.disconnect()
+                        if !model.connected, model.message?.hasPrefix("Disconnected for this session") != true { dismiss() }
+                    }
                 }
                 Button(l10n("Keep connected"), role: .cancel) { disconnectContext = nil }
             } message: { Text(l10n("Your phone draft and service application history will be kept. You can reconnect with a new code.")) }
