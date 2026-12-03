@@ -1976,6 +1976,9 @@ struct NativeApplicationReview: View {
     private func eligible(_ item: [String: ApplicationValue]) -> Bool {
         ApplicationReviewPolicy.eligible(item)
     }
+    private var postingSplit: ApplicationPostingIdentity.ReviewSplit {
+        ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs)
+    }
     private var ready: Int { items.filter(eligible).count }
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
                                "consentStore": "Application data permission", "consentMarketing": "Future opportunities"]
@@ -2121,22 +2124,19 @@ struct NativeApplicationReview: View {
                     }
                 }
                 Section {
+                    if postingSplit.unidentifiedEligible > 0 {
+                        Text(l10n("This review no longer matches the prepared jobs. No application was sent."))
+                            .font(.subheadline).foregroundStyle(NativeDesign.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("application.review.unidentified")
+                    }
                     Button {
                         Task {
                             let reviewedID = model.plan?["id"]?.string
-                            let reviewedItems = model.plan?["items"]?.array.map(\.object) ?? []
-                            let reviewedReady = Set(reviewedItems
-                                .filter { ApplicationReviewPolicy.eligible($0) }
-                                .compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) })
-                            var reviewedBlocked: [String: String] = [:]
-                            for item in reviewedItems where !ApplicationReviewPolicy.eligible(item) {
-                                if let url = item["job"]?.object["url"]?.string {
-                                    reviewedBlocked[MobileApplicationPolicy.jobIdentity(url)] =
-                                        item["reason"]?.string ?? "Complete this application on the employer's website."
-                                }
-                            }
+                            let split = postingSplit
+                            guard split.unidentifiedEligible == 0 else { return }
                             if await model.submitReviewed() {
-                                if let reviewedID { onSubmitted?(reviewedID, reviewedReady, reviewedBlocked) }
+                                if let reviewedID { onSubmitted?(reviewedID, split.ready, split.blocked) }
                                 dismiss()
                             }
                         }
@@ -2144,7 +2144,7 @@ struct NativeApplicationReview: View {
                         Label(l10n.format("Auto Apply · jobs: {0}", [String(describing: ready)]), systemImage: "paperplane.fill")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
-                        .disabled(!approved || changed || ready == 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
+                        .disabled(!approved || changed || ready == 0 || postingSplit.unidentifiedEligible > 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
                         .accessibilityIdentifier("application.review.submit")
                 }
@@ -2281,14 +2281,27 @@ private struct NativeApplicationReceipt: View {
             if state == "uncertain" {
                 Text(l10n("The service could not establish whether the employer accepted this application. It will not be sent again automatically."))
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let reasonSource = (attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let renderedReason = reasonSource.isEmpty ? "" : OfficialReceiptCopy.display(
+                reasonSource, arabic: l10n.locale.language.languageCode?.identifier == "ar",
+                translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })
+            if MobileApplicationPolicy.showsStoppedBeforeSendSentence(attempt, renderedReason: renderedReason) {
+                Text(l10n(MobileApplicationPolicy.stoppedBeforeSendMessage))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("application.stoppedBeforeSend." + contextID)
             }
             if state == "dispatching", let onStop,
                let planID = attempt["planId"]?.string, !planID.isEmpty, planID.utf16.count <= 200,
                let attemptID = attempt["attemptId"]?.string ?? attempt["id"]?.string, !attemptID.isEmpty, attemptID.utf16.count <= 200 {
                 Button(l10n("Stop")) { onStop(planID, attemptID) }.frame(minHeight: 44)
             }
-            if let message = attempt["error"]?.object["message"]?.string ?? attempt["reason"]?.string, !message.isEmpty {
-                Text(OfficialReceiptCopy.display(message, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n($0) })).font(.caption).foregroundStyle(.secondary)
+            if MobileApplicationPolicy.showsRenderedReason(attempt, renderedReason: renderedReason) {
+                Text(renderedReason).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)

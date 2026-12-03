@@ -1272,7 +1272,8 @@ final class NativeApplicationsStore: ObservableObject {
     }
     func hasPriorApplicationOrMarked(url: String) -> Bool {
         let identity = MobileApplicationPolicy.jobIdentity(url)
-        return attempts.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+        guard !identity.isEmpty else { return false }
+        return attempts.contains { ApplicationPostingIdentity.priorAttemptIdentities($0, jobs: jobs).contains(identity) }
             || state.applicationRecords.contains { ($0.scope == state.recordScope || $0.scope.isLocal)
                 && MobileApplicationPolicy.jobIdentity($0.job.url) == identity && !$0.archived && $0.appliedElsewhere }
     }
