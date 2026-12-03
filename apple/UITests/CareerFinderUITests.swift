@@ -2283,7 +2283,7 @@ final class CareerFinderUITests: XCTestCase {
         let lines = ["Interface designer", "Synthetic employer", "Synthetic employer"]
         for (language, largeText) in [("en", false), ("ar", false), ("en", true), ("ar", true)] {
             let arabic = language == "ar"
-            let app = launch(languages: arabic ? "(ar)" : "(en)", largeText: largeText)
+            let app = launch(largeText: largeText, languages: arabic ? "(ar)" : "(en)")
             tab(arabic ? "البحث" : "Search", in: app)
             app.buttons["discovery.search"].tap()
             let role = element("discovery.job.fixture-design", app: app)
