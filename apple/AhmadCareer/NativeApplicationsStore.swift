@@ -1049,6 +1049,9 @@ final class NativeApplicationsStore: ObservableObject {
             if staged {
                 let retired = detachLocally()
                 if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
+                message = needsDisconnectCleanup
+                    ? "Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again."
+                    : "Disconnected on this phone. The new connection was not saved. Try pairing again."
             }
             if let recovery = error as? ApplicationRecoveryRequiredError, let candidate, generation == sessionGeneration {
                 pendingRecoveryClient?.invalidate(); pendingRecoveryClient = candidate

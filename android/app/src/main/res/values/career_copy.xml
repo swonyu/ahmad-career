@@ -492,10 +492,12 @@
     <string name="c_04dfac3671b4" formatted="false">"Disconnected"</string>
     <string name="c_a122dba2e7d4" formatted="false">"Disconnected for this session. "</string>
     <string name="c_b2034caeacd7" formatted="false">"Disconnected for this session. Open connection setup to finish local token cleanup."</string>
+    <string name="c_8c6874fd2e0e" formatted="false">"Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again."</string>
     <string name="c_fb6e9ac44414" formatted="false">"Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved."</string>
     <string name="c_268ac4986322" formatted="false">"Disconnected for this session. The saved connection token could not be removed from this phone."</string>
     <string name="c_ad2dbcac98fa" formatted="false">"Disconnected for this session. {0}"</string>
     <string name="c_32d87cef453c" formatted="false">"Disconnected on this phone. Existing applications remain with the service."</string>
+    <string name="c_463eef9fd993" formatted="false">"Disconnected on this phone. The new connection was not saved. Try pairing again."</string>
     <string name="c_3472197b3cd1" formatted="false">"Disconnected on this phone. The service could not confirm remote revocation; existing applications and the old session remain governed by that service."</string>
     <string name="c_ddfc6215a0af" formatted="false">"Disconnecting keeps your phone draft and does not delete service data. Manage account opens the separate deletion option. Employer copies are governed by that employer."</string>
     <string name="c_d4a33d5b78bc" formatted="false">"Discover"</string>

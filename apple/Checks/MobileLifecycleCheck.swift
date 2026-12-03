@@ -1025,7 +1025,8 @@ private final class LifecycleSuite {
             }
             let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
             try check(!paired && !store.connected && store.needsDisconnectCleanup
-                      && tokens.values == ["fixture-account": "synthetic-token"],
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again.",
                       "A failed rollback detaches the old client and keeps the old token named")
             try restoreBlockedDraftFile(folder, backup: backup!)
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
@@ -1049,7 +1050,8 @@ private final class LifecycleSuite {
             }
             let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
             try check(!paired && !store.connected && store.needsDisconnectCleanup && newAccount != nil
-                      && tokens.values == [newAccount!: "new-synthetic-token"],
+                      && tokens.values == [newAccount!: "new-synthetic-token"]
+                      && store.message == "Disconnected for this session. The new connection was not saved. Tap Disconnect this phone to finish cleanup before trying again.",
                       "Failed final write and failed cleanup retain only the newly saved token with its locator")
             try restoreBlockedDraftFile(folder, backup: backup!)
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
@@ -1061,6 +1063,31 @@ private final class LifecycleSuite {
             try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
                       && (try storedDraft(folder)).credentialAccount == nil,
                       "Retry removes the interrupted candidate token without activating it")
+            scenarios += 1
+        }
+        // A failed final pairing write can clean the new token and locator immediately;
+        // the screen must still say that the requested pairing did not finish.
+        do {
+            let service = pairingService(), tokens = TestTokens()
+            let (store, folder, _) = try fixture(initial(), service: TestService(), tokens: tokens,
+                factory: { url, _ in url.host == "second.example" ? service : TestService() })
+            var backup: URL?
+            tokens.onSave = { _ in backup = try self.blockedDraftFile(folder) }
+            tokens.onRemove = { account in
+                if account != "fixture-account", let saved = backup {
+                    try self.restoreBlockedDraftFile(folder, backup: saved)
+                    backup = nil
+                }
+            }
+            let paired = await store.connect(address: service.origin.absoluteString, code: "SYNTHETIC")
+            try check(!paired && !store.connected && !store.needsDisconnectCleanup && tokens.values.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == nil
+                      && store.message == "Disconnected on this phone. The new connection was not saved. Try pairing again.",
+                      "A cleaned pairing failure names the unfinished connection instead of showing only a generic disconnect")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in TestService() })
+            try check(!reopened.connected && !reopened.needsDisconnectCleanup
+                      && reopened.profile.firstName == "Example",
+                      "Relaunch after successful candidate cleanup preserves only the original disconnected draft")
             scenarios += 1
         }
     }
