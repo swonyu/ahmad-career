@@ -39,7 +39,7 @@ async function addJob(a,behavior='success'){
   const id=posting(behavior),res=await call('/api/apply/jobs',{method:'POST',token:a.token,body:{url:`https://jobs.lever.co/career-fixture/${id}`}});assert.equal(res.status,201,JSON.stringify(res.data));return{id:res.data.job.id,postingId:id};
 }
 async function review(a,jobs){const res=await call('/api/apply/prepare',{method:'POST',token:a.token,body:{jobIds:jobs.map(j=>j.id),answers:Object.fromEntries(jobs.map(j=>[j.id,{comments:'Synthetic message',consentStore:true,consentMarketing:false}]))}});assert.equal(res.status,201,JSON.stringify(res.data));return res.data.plan}
-async function approve(a,plan,approvedJobIds){return call('/api/apply/submit',{method:'POST',token:a.token,body:{planId:plan.id,digest:plan.digest,approved:true,...(approvedJobIds===undefined?{}:{approvedJobIds})}})}
+async function approve(a,plan,approvedJobIds,expectedApprovalGeneration){return call('/api/apply/submit',{method:'POST',token:a.token,body:{planId:plan.id,digest:plan.digest,approved:true,...(approvedJobIds===undefined?{}:{approvedJobIds,expectedApprovalGeneration})}})}
 async function advance(a,plan,extra={}){time+=1100;return call('/api/apply/advance',{method:'POST',token:a.token,body:{planId:plan.id},...extra})}
 async function fetchFixture(url,options={}){
   const target=new URL(url),id=target.pathname.split('/').at(-1);assert.ok(['api.lever.co','api.eu.lever.co'].includes(target.hostname));
@@ -114,23 +114,29 @@ try {
   // Select the rate-limited item first without depending on randomized attempt ordering.
   await db.prepare("UPDATE attempts SET created_at=? WHERE plan_id=? AND job_id=?").bind(new Date(time-10000).toISOString(),mixed.id,rateJob.id).run();
   const limited=await advance(a,mixed);assert.equal(limited.data.attempts.find(x=>x.jobId===rateJob.id).state,'rate_limited');
-  assert.equal((await approve(a,mixed,[readyJob.id])).status,202);await advance(a,mixed);const beforeCooldown=postCount;time+=31000;
+  assert.equal((await approve(a,mixed,[readyJob.id],1)).status,202);await advance(a,mixed);const beforeCooldown=postCount;time+=31000;
   const paused=await call('/api/apply/workspace',{token:a.token});assert.ok(!paused.data.activePlanIds.includes(mixed.id));await advance(a,mixed);assert.equal(postCount,beforeCooldown);
   const generationBeforeCooldown=(await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation;
-  const staleScope=await approve(a,mixed,[readyJob.id]);assert.equal(staleScope.status,409);assert.equal(staleScope.data.error.code,'approval_scope_changed');
+  const staleScope=await approve(a,mixed,[readyJob.id],2);assert.equal(staleScope.status,409);assert.equal(staleScope.data.error.code,'approval_scope_changed');
   assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation,generationBeforeCooldown);
-  assert.equal((await approve(a,mixed,[rateJob.id])).status,202);const resumed=await advance(a,mixed);assert.equal(resumed.data.attempts.find(x=>x.jobId===rateJob.id).state,'confirmed');assert.equal(postCount,beforeCooldown+1);
+  assert.equal((await approve(a,mixed,[rateJob.id],2)).status,202);const resumed=await advance(a,mixed);assert.equal(resumed.data.attempts.find(x=>x.jobId===rateJob.id).state,'confirmed');assert.equal(postCount,beforeCooldown+1);
   const finishedGeneration=(await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation;
-  const repeatedScope=await approve(a,mixed,[rateJob.id]);assert.equal(repeatedScope.status,409);assert.equal(repeatedScope.data.error.code,'approval_scope_changed');
-  const emptyScope=await approve(a,mixed,[]);assert.equal(emptyScope.status,409);assert.equal(emptyScope.data.error.code,'approval_scope_changed');
+  const repeatedScope=await approve(a,mixed,[rateJob.id],3);assert.equal(repeatedScope.status,409);assert.equal(repeatedScope.data.error.code,'approval_scope_changed');
+  const emptyScope=await approve(a,mixed,[],3);assert.equal(emptyScope.status,409);assert.equal(emptyScope.data.error.code,'approval_scope_changed');
   assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(mixed.id).first()).approval_generation,finishedGeneration);
   assert.equal((await approve(a,mixed)).status,200);checkpoint('Exact scoped approval follows the eligible jobs through cooldown; stale, empty and repeated scopes never add approval, while legacy no-pending behavior remains');
   const scoped=await account('scope-guard');await save(scoped);
   const scopeJobs=[await addJob(scoped),await addJob(scoped)],scopePlan=await review(scoped,scopeJobs);
-  const initialScope=await approve(scoped,scopePlan,[scopeJobs[0].id]);assert.equal(initialScope.status,409);assert.equal(initialScope.data.error.code,'approval_scope_changed');
+  assert.equal(scopePlan.approvalGeneration,0);
+  const initialScope=await approve(scoped,scopePlan,[scopeJobs[0].id],0);assert.equal(initialScope.status,409);assert.equal(initialScope.data.error.code,'approval_scope_changed');
   for(const ids of [null,[scopeJobs[0].id,scopeJobs[0].id],['not-a-job-id']]){
-    const invalid=await approve(scoped,scopePlan,ids);assert.equal(invalid.status,422);assert.equal(invalid.data.error.code,'invalid_approval_scope');
+    const invalid=await approve(scoped,scopePlan,ids,0);assert.equal(invalid.status,422);assert.equal(invalid.data.error.code,'invalid_approval_scope');
   }
+  const missingGeneration=await approve(scoped,scopePlan,[scopeJobs[0].id]);assert.equal(missingGeneration.status,422);assert.equal(missingGeneration.data.error.code,'invalid_approval_scope');
+  for(const invalidGeneration of [-1,0.5,'0']){
+    const invalid=await approve(scoped,scopePlan,[scopeJobs[0].id],invalidGeneration);assert.equal(invalid.status,422);assert.equal(invalid.data.error.code,'invalid_approval_scope');
+  }
+  const missingScope=await call('/api/apply/submit',{method:'POST',token:scoped.token,body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,expectedApprovalGeneration:0}});assert.equal(missingScope.status,422);assert.equal(missingScope.data.error.code,'invalid_approval_scope');
   assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(scopePlan.id).first()).approval_generation,0);
   let changedAtApproval=false;
   const changingDB=wrapDB(db,async sql=>{
@@ -140,13 +146,38 @@ try {
     }
     return false;
   });
-  const raced=await call('/api/apply/submit',{method:'POST',token:scoped.token,environment:{...env,DB:changingDB},body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,approvedJobIds:scopeJobs.map(j=>j.id)}});
+  const raced=await call('/api/apply/submit',{method:'POST',token:scoped.token,environment:{...env,DB:changingDB},body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,approvedJobIds:scopeJobs.map(j=>j.id),expectedApprovalGeneration:0}});
   assert.equal(raced.status,409);assert.equal(raced.data.error.code,'approval_scope_changed');assert.equal(changedAtApproval,true);
   assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(scopePlan.id).first()).approval_generation,0);
-  const scopedV2=await call('/api/apply/submit',{method:'POST',token:scoped.token,headers:{'X-Career-Read-Version':'2'},body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,approvedJobIds:[scopeJobs[0].id]}});
+  const scopedV2=await call('/api/apply/submit',{method:'POST',token:scoped.token,headers:{'X-Career-Read-Version':'2'},body:{planId:scopePlan.id,digest:scopePlan.digest,approved:true,approvedJobIds:[scopeJobs[0].id],expectedApprovalGeneration:0}});
   assert.equal(scopedV2.status,202);assert.equal(scopedV2.data.operation.kind,'submit');assert.equal(scopedV2.data.operation.acknowledged,true);
+  const planV1=await call('/api/apply/workspace',{token:scoped.token});assert.equal(planV1.data.recoverablePlans.find(p=>p.id===scopePlan.id).approvalGeneration,1);
+  const planV2=await call('/api/apply/workspace',{token:scoped.token,headers:{'X-Career-Read-Version':'2'}});
+  assert.equal(JSON.parse(Buffer.from(planV2.data.payloadBase64,'base64').toString('utf8')).data.recoverablePlans.find(p=>p.id===scopePlan.id).approvalGeneration,1);
   await call('/api/apply/stop',{method:'POST',token:scoped.token,body:{planId:scopePlan.id}});
   checkpoint('Scoped submit validates its bounded job-ID set at the approval write, without an approval generation on mismatch or state change');
+  const replay=await account('scope-replay');await save(replay);
+  const replayJob=await addJob(replay,'429'),replayPlan=await review(replay,[replayJob]);
+  const secondCode=await call('/api/account/pairing',{method:'POST',user:replay.user,body:{expectedAccountId:replay.user['oai-authenticated-user-id']}});
+  assert.equal(secondCode.status,201);
+  const secondSession=await call('/api/apply/session',{method:'POST',body:{pairingCode:secondCode.data.pairingCode},headers:{'cf-connecting-ip':'scope-replay-second'}});
+  assert.equal(secondSession.status,200);assert.equal(secondSession.data.workspaceId,replay.workspaceId);
+  const deviceB={...replay,token:secondSession.data.sessionToken};
+  assert.equal((await approve(replay,replayPlan,[replayJob.id],0)).status,202);
+  assert.equal((await advance(replay,replayPlan)).data.attempts.find(x=>x.jobId===replayJob.id).state,'rate_limited');
+  time+=31000;behaviors.set(replayJob.postingId,'429');
+  const secondApproval=await approve(deviceB,replayPlan,[replayJob.id],1);assert.equal(secondApproval.status,202);
+  assert.equal((await advance(deviceB,replayPlan)).data.attempts.find(x=>x.jobId===replayJob.id).state,'rate_limited');
+  time+=31000;
+  const oldDeviceReplay=await approve(replay,replayPlan,[replayJob.id],1);
+  assert.equal(oldDeviceReplay.status,409);assert.equal(oldDeviceReplay.data.error.code,'approval_scope_changed');
+  assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(replayPlan.id).first()).approval_generation,2);
+  const contemporaneous=await Promise.all([approve(replay,replayPlan,[replayJob.id],2),approve(deviceB,replayPlan,[replayJob.id],2)]);
+  assert.deepEqual(contemporaneous.map(r=>r.status).sort(),[202,409]);
+  assert.equal(contemporaneous.find(r=>r.status===409).data.error.code,'approval_scope_changed');
+  assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(replayPlan.id).first()).approval_generation,3);
+  await call('/api/apply/stop',{method:'POST',token:replay.token,body:{planId:replayPlan.id}});
+  checkpoint('A second device cannot replay the same job IDs after another approval, and two submissions at one expected generation commit once');
   const persistenceJob=await addJob(a),persistencePlan=await review(a,[persistenceJob]);await approve(a,persistencePlan);let failResult=true;
   const faultDB=wrapDB(db,(sql,args)=>{if(failResult&&sql.startsWith('UPDATE attempts SET state=?')&&args[0]==='confirmed'){failResult=false;return true}return false});
   const failedResult=await advance(a,persistencePlan,{environment:{...env,DB:faultDB}});assert.equal(failedResult.status,200,JSON.stringify(failedResult.data));assert.equal(failedResult.data.attempts[0].state,'uncertain');checkpoint('Provider acceptance followed by result-write failure stays uncertain');

@@ -140,7 +140,8 @@ try{
   assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(readyPlan.id).first()).approval_generation,0);assert.equal((await fixture()).posts.length,0);
   check('Stale profile replay and unapproved, changed-digest or old-schema reviews cannot replace data or authorize a send');
 
-  const approved=await call('/api/phone/submit',{method:'POST',body:{...approval(a.workspaceId,readyPlan),approvedJobIds:[readyJob.id]},expected:202});assert.ok(approved.activePlanIds.includes(readyPlan.id));assert.equal((await fixture()).posts.length,0);
+  assert.equal(readyPlan.approvalGeneration,0);
+  const approved=await call('/api/phone/submit',{method:'POST',body:{...approval(a.workspaceId,readyPlan),approvedJobIds:[readyJob.id],expectedApprovalGeneration:0},expected:202});assert.ok(approved.activePlanIds.includes(readyPlan.id));assert.equal((await fixture()).posts.length,0);
   const confirmed=await call('/api/phone/advance',{method:'POST',body:{expectedWorkspaceId:a.workspaceId,planId:readyPlan.id}});assert.equal(confirmed.attempts[0].state,'confirmed');assert.equal(confirmed.attempts[0].evidenceMode,'test');
   await call('/api/phone/advance',{method:'POST',body:{expectedWorkspaceId:a.workspaceId,planId:readyPlan.id}});
   await call('/api/phone/submit',{method:'POST',body:approval(a.workspaceId,readyPlan)});
