@@ -84,6 +84,32 @@ struct SearchJobsIntent: AppIntent {
     }
 }
 
+@available(iOS 27.0, *)
+@AppIntent(schema: .system.searchInApp)
+struct SearchInCareerFinderIntent: ShowInAppSearchResultsIntent, TargetContentProvidingIntent {
+    static var searchScopes: [StringSearchScope] = [.general]
+    var criteria: StringSearchCriteria
+
+    func validatedQuery() throws -> DiscoveryQuery {
+        let term = criteria.term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { throw CareerAutomationFailure.emptyRole }
+        let query = DiscoveryQuery(keywords: term)
+        if let issue = query.validationError { throw CareerAutomationFailure.invalidQuery(issue) }
+        return query
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        do { _ = try validatedQuery() }
+        catch {
+            let locale = CareerAutomationSearch.locale
+            let message = (error as? CareerAutomationFailure)?.localizedMessage(locale: locale) ?? error.localizedDescription
+            throw CareerIntentLocalizedFailure(message: message, locale: locale)
+        }
+        return .result()
+    }
+}
+
 struct CheckWatchedSearchIntent: AppIntent {
     static let title: LocalizedStringResource = "Check watched search now"
     static let description = IntentDescription("Check the saved watched search now and report newly found jobs.")

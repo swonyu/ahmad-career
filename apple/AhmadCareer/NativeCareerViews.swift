@@ -108,6 +108,21 @@ final class NativeCareerNavigation: ObservableObject {
     }
 }
 
+private extension View {
+    @ViewBuilder
+    func handleCareerSiriSearch(_ action: @escaping @MainActor (DiscoveryQuery) -> Void) -> some View {
+        if #available(iOS 27.0, *) {
+            handlesExternalEvents(preferring: [SearchInCareerFinderIntent.persistentIdentifier],
+                                  allowing: [SearchInCareerFinderIntent.persistentIdentifier])
+                .onAppIntentExecution(SearchInCareerFinderIntent.self) { intent in
+                    if let query = try? intent.validatedQuery() { action(query) }
+                }
+        } else {
+            self
+        }
+    }
+}
+
 @MainActor
 private struct NativeAcceptanceProvenance: ViewModifier {
     let text: String
@@ -204,6 +219,14 @@ struct NativeCareerRoot: View {
         }
     }
 
+    private func openSiriSearch(_ query: DiscoveryQuery) {
+        discovery.attach(to: applications.workspaceScope)
+        discovery.query = query
+        navigation.searchNavigationID = UUID()
+        navigation.selectedTab = 1
+        Task { await discovery.search() }
+    }
+
     private func openSavedSearchAlertForAcceptance() {
         #if DEBUG
         guard CareerAppEnvironment.isUIAcceptance,
@@ -239,6 +262,7 @@ struct NativeCareerRoot: View {
         .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
+        .handleCareerSiriSearch { openSiriSearch($0) }
         .modifier(WorkspaceToolPreferences(scope: applications.workspaceScope))
         .onReceive(CareerApplicationReviewRoutes.shared.$request.compactMap { $0 }) { _ in
             navigation.selectedTab = 2

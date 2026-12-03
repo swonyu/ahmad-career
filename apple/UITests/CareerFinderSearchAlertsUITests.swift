@@ -283,6 +283,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
 #if CAREER_SYSTEM_INTENT_TESTS && canImport(AppIntentsTesting)
 // Run on a runtime matching the Xcode SDK with CAREER_SYSTEM_INTENT_TESTS enabled.
+import AppIntents
 import AppIntentsTesting
 
 final class CareerFinderSystemIntentTests: XCTestCase {
@@ -331,6 +332,16 @@ final class CareerFinderSystemIntentTests: XCTestCase {
     }
 
     @MainActor
+    func testSiriSearchSchemaAcceptsValidCriteria() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("The in-app search schema requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+            .intents["SearchInCareerFinderIntent"]
+            .makeIntent(criteria: StringSearchCriteria(term: "Interface designer"))
+        _ = try await intent.run()
+    }
+
+    @MainActor
     func testPostingAnalysisThroughShortcutsReturnsOnlySourceText() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
         _ = launchOfflineIntentHost()
@@ -345,6 +356,21 @@ final class CareerFinderSystemIntentTests: XCTestCase {
             XCTAssertFalse(lines.isEmpty)
             XCTAssertLessThanOrEqual(lines.count, 3)
             XCTAssertTrue(lines.allSatisfy { posting.contains($0) }, "The intent must return verbatim posting excerpts.")
+        }
+    }
+
+    @MainActor
+    func testEmptyPostingAnalysisExplainsMissingText() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+            .intents["AnalyzeJobPostingIntent"].makeIntent(postingText: " \n\t")
+        do {
+            let _: String = try await intent.run().value
+            XCTFail("Empty posting text must not produce a successful analysis.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Paste some job-posting text"),
+                "Expected the missing-text failure, got: \(error.localizedDescription)")
         }
     }
 
