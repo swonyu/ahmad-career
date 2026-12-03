@@ -920,6 +920,7 @@
     "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location.": "يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط.",
     "Only this frozen search is included. New alerts and later searches are excluded.": "يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة.",
     "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.": "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.",
+    "Open": "فتح",
     "Open LinkedIn profile": "فتح الملف الشخصي على LinkedIn",
     "Open a role and update its status after you complete a step.": "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.",
     "Open an opportunity and add a follow-up date to Your record.": "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».",
