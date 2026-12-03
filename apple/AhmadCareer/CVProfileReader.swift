@@ -905,10 +905,17 @@ struct CVProfileSuggestions {
                 && text.first(where: { $0.isLetter })?.isUppercase == true
                 && text.range(of: narrative, options: .regularExpression) == nil
         }
+        var rows: [String] = []
+        for line in lines {
+            if let last = rows.indices.last, rows[last].hasSuffix(","), !line.contains(":"),
+               !["•", "-", "–"].contains(where: { line.hasPrefix($0) }) {
+                rows[last] += " " + line
+            } else { rows.append(line) }
+        }
         var inDescription = false
-        let listLabels: Set<String> = ["languages", "core languages", "programming languages", "languages and frameworks",
+        let listLabels: Set<String> = ["languages", "core languages", "programming", "programming languages", "languages and frameworks",
                                        "frameworks", "tools", "platforms", "libraries", "databases", "methods", "skills"]
-        return lines.flatMap { raw -> [String] in
+        return rows.flatMap { raw -> [String] in
             var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let bullet = ["•", "-", "–"].contains { text.hasPrefix($0) }
             text = text.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
@@ -925,7 +932,11 @@ struct CVProfileSuggestions {
                         ? [shortened] : []
                 }
                 text = String(text[text.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
-                if label.lowercased().contains("languages") {
+                if label.lowercased() == "programming" || label.lowercased().contains("languages") {
+                    text = text.replacingOccurrences(of: #"(?i)^(?:personal use of|practical experience with|experience with)\s+"#,
+                                                     with: "", options: .regularExpression)
+                    text = text.replacingOccurrences(of: #"(?i)\s*\((?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\+? (?:years?|months?)\)"#,
+                                                     with: "", options: .regularExpression)
                     text = text.replacingOccurrences(of: #"(?i)\s+and\s+"#, with: ", ", options: .regularExpression)
                 }
             } else {
