@@ -871,7 +871,8 @@ final class NativeApplicationsStore: ObservableObject {
         #else
         try data.write(to: folder.appendingPathComponent("phone-draft.json"), options: [.atomic])
         #endif
-        if next.profile != state.profile || next.profileRevision != state.profileRevision || next.jobs != state.jobs
+        if next.profile.hasUserFacingChanges(comparedTo: state.profile)
+            || next.profileRevision != state.profileRevision || next.jobs != state.jobs
             || next.applicationRecords != state.applicationRecords || next.opportunityDraft != state.opportunityDraft
             || next.recordDrafts != state.recordDrafts || next.recordDraftAlternatives != state.recordDraftAlternatives
             || next.recoveredOpportunityDrafts != state.recoveredOpportunityDrafts
@@ -1210,6 +1211,19 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state; next.retainDraft(draft, basedOn: context.revision)
             try persist(next); plan = nil
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
+    /// A successful read with no field changes only records local work; it does not dirty or upload the profile.
+    @discardableResult
+    func completeLocalCVAutofill(for fingerprint: String, context: ApplicationProfileEditContext) -> Bool {
+        guard context.matches(state), !busy, !hasConflict(for: context),
+              state.profile.resumeData != nil,
+              state.profile.resumeSHA256?.lowercased() == fingerprint.lowercased() else { return false }
+        do {
+            var next = state
+            next.profile.completeCVAutofill(for: fingerprint)
+            try persist(next)
             return true
         } catch { message = error.localizedDescription; return false }
     }

@@ -623,6 +623,7 @@
     <string name="c_7691bc08dea7" formatted="false">"Fill from LinkedIn"</string>
     <string name="c_07545e91b899" formatted="false">"Filters changed · search to update results"</string>
     <string name="c_4f5af4200fcb" formatted="false">"Find an employer in the catalog"</string>
+    <string name="c_389c1684fa63" formatted="false">"Find jobs from my CV"</string>
     <string name="c_4622feb5d8e0" formatted="false">"Find opportunities"</string>
     <string name="c_a39024eeb019" formatted="false">"Finish or stop this opportunity\'s application review before removing the saved link."</string>
     <string name="c_551d6bdb4270" formatted="false">"First or single name"</string>
@@ -660,6 +661,7 @@
     <string name="c_0a069a5194ff" formatted="false">"Future opportunities: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"Get application-service support"</string>
     <string name="c_7349a6f81256" formatted="false">"Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing."</string>
+    <string name="c_98797ae75385" formatted="false">"Government employer · employer posting"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>
     <string name="c_443e8d0d3236" formatted="false">"HTTPS service address"</string>
@@ -1498,6 +1500,7 @@
     <string name="c_07595e0d7d72" formatted="false">"Start a separate phone workspace"</string>
     <string name="c_2d00f171174a" formatted="false">"Start with an opportunity"</string>
     <string name="c_e5f625beda4f" formatted="false">"Start with the essentials. Everything else is optional, and you can save an unfinished draft."</string>
+    <string name="c_7610422fa308" formatted="false">"Startup · employer posting"</string>
     <string name="c_920e413c7d41" formatted="false">"Status"</string>
     <string name="c_7eb5af92e49c" formatted="false">"Status unavailable"</string>
     <string name="c_cae7d57bc067" formatted="false">"Stop"</string>
@@ -1885,6 +1888,7 @@
     <string name="c_5db4e6cb1b70" formatted="false">"This review was stopped. Provider cooldowns still apply to rejected attempts."</string>
     <string name="c_493f52a316e0" formatted="false">"This role appeared in that search. Recheck the official page for changes before applying."</string>
     <string name="c_ebbf7853ec66" formatted="false">"This role note excludes your profile fields. Review the requirements and your local application status before sharing."</string>
+    <string name="c_d1cc1ef7e054" formatted="false">"This saved PDF snapshot could not be verified. Choose the PDF again to read its details."</string>
     <string name="c_4d3a37b5ccf2" formatted="false">"This saved link changed. Close this editor and reopen its record."</string>
     <string name="c_dbcb4576347c" formatted="false">"This saved link remains on your phone. The connected service accepts employer names up to 250 characters and links up to 2,048 characters; use the employer website or add a shorter corrected link to sync."</string>
     <string name="c_cca5d4dede77" formatted="false">"This saved opportunity changed. Reopen its record."</string>

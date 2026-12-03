@@ -1292,7 +1292,70 @@ private final class DiscoverySuite {
             "A failed default search keeps its retry controls instead of changing scope")
         scenarios += 1
     }
+    private func runEmployerTypeChecks() throws {
+        let sample = fixture.jobs[0]
+        func posting(_ summary: String, title: String = "Fictional role", company: String = "Fictional employer") -> DiscoveryJob {
+            DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
+                provider: sample.provider, title: title, company: company, url: sample.url,
+                location: sample.location, country: sample.country, remote: sample.remote, summary: summary,
+                publishedAt: sample.publishedAt, updatedAt: sample.updatedAt, checkedAt: sample.checkedAt, stale: sample.stale)
+        }
+        for summary in [
+            "We are an early-stage startup building scheduling software.",
+            "About us: We're a startup that designs accessible tools.",
+            "Company type: Startup. This role is open in Riyadh.",
+            "نحن شركة ناشئة نطوّر أدوات تعليمية.",
+            "نوع الشركة: شركة ناشئة، الوظيفة في الرياض."
+        ] {
+            try check(DiscoveryPresentation.employerType(posting(summary)) == .startup,
+                "An explicit employer startup statement in the posting supplies the startup label")
+        }
+        for summary in [
+            "We are a government agency providing public services.",
+            "Our organization is a Saudi government entity.",
+            "Employer type: Government department. This role is in Riyadh.",
+            "نحن جهة حكومية نقدّم خدمات عامة.",
+            "نوع جهة العمل: هيئة حكومية، الوظيفة في الرياض."
+        ] {
+            try check(DiscoveryPresentation.employerType(posting(summary)) == .government,
+                "An explicit employer government statement in the posting supplies the government label")
+        }
+        for candidate in [
+            posting("The employer posted an opening.", title: "Government Relations", company: "Startup Government Agency"),
+            posting("We serve government clients and startup founders."),
+            posting("Our funding comes from a government program; we are a private company."),
+            posting("We are not a startup; we support startup incubators."),
+            posting("We are a startup incubator for other founders."),
+            posting("We are a startup-focused consultancy."),
+            posting("Our team works with a government agency on this project."),
+            posting("Our client states, 'we are a startup', while this agency handles recruiting."),
+            posting("In this industry, another employer says \"we are a government agency\"."),
+            posting("We are not a startup. Later our client says we are a startup."),
+            posting("We are not a government agency; another employer says we are a government agency."),
+            posting("We are a startup building software. We are a government agency serving citizens."),
+            posting("")
+        ] {
+            try check(DiscoveryPresentation.employerType(candidate) == nil,
+                "Names, roles, clients, funding, negation, ambiguous claims, and missing summaries supply no type")
+        }
+        try check(DiscoveryPresentation.employerType(posting("We are a government agency supporting a startup program.")) == .government,
+            "Mentioning a startup program does not override the government's own description")
+        try check(DiscoveryPresentation.employerType(posting("We are a startup serving government clients.")) == .startup,
+            "Government clients do not make a self-described startup a government employer")
+        try check(DiscoveryPresentation.employerType(posting("Our clients use public services. We are a startup building local tools.")) == .startup,
+            "A separate client sentence does not hide the employer's later direct description")
+        try check(DiscoveryPresentation.employerType(posting("We are not a startup; we are a government agency.")) == .government,
+            "Denying startup status does not hide an explicit government-employer statement")
+        try check(DiscoveryPresentation.employerType(posting("We are not a government agency. We are a startup.")) == .startup,
+            "Denying government status does not hide an explicit startup statement")
+        let oldPage = try JSONDecoder().decode(DiscoveryPage.self,
+            from: JSONEncoder().encode(page(jobs: [posting("No employer type is stated.")])))
+        try check(oldPage.jobs.count == 1 && DiscoveryPresentation.employerType(oldPage.jobs[0]) == nil,
+            "An older result without employer-type evidence remains readable and unlabeled")
+        scenarios += 1
+    }
     func run() async throws {
+        try runEmployerTypeChecks()
         let sample = fixture.jobs[0]
         func dated(_ published: String?, _ updated: String?) -> DiscoveryJob {
             DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
