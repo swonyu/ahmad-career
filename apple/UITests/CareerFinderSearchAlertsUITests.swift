@@ -137,6 +137,17 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(search.isHittable, search.label)
             XCTAssertTrue(search.label.contains(language == "ar" ? "البحث عن وظائف" : "Search jobs"), search.label)
             search.tap()
+            let searchAgain = app.buttons["discovery.search"]
+            for _ in 0..<16 {
+                if searchAgain.exists && searchAgain.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(searchAgain.isHittable, searchAgain.label)
+            searchAgain.tap()
+            let fresh = app.descendants(matching: .any).matching(identifier: "discovery.newSince").firstMatch
+            reveal(fresh, in: app)
+            XCTAssertTrue(fresh.isHittable, fresh.label)
+            XCTAssertTrue(fresh.label.contains(language == "ar" ? "الجديد منذ بحثي السابق" : "New since my last search"), fresh.label)
             let coverage = app.descendants(matching: .any).matching(identifier: "discovery.coverage").firstMatch
             reveal(coverage, in: app)
             XCTAssertTrue(coverage.isHittable, coverage.label)

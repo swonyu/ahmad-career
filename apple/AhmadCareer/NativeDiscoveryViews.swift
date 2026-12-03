@@ -180,7 +180,10 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.hasSearchComparison {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(l10n("New since my last search")).font(.headline)
+                            Text(l10n("New since my last search"))
+                                .font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("discovery.newSince")
                             Text(l10n.format(discovery.newJobCount == 1 ? "{0} role new to this search" : "{0} roles new to this search", [String(discovery.newJobCount)]))
                                 .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("discovery.newCount")
