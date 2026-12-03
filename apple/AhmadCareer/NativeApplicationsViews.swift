@@ -1974,19 +1974,17 @@ private struct NativeApplicationReceipt: View {
     private var state: String { MobileApplicationPolicy.displayState(attempt) }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application")).font(.headline)
-                    Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: verified ? "checkmark.seal.fill" : state == "uncertain" ? "clock.badge.questionmark" : "paperplane")
-                    .foregroundStyle(verified && !test ? ApplyDesign.accent : NativeDesign.muted)
-            }
             Text(l10n(MobileApplicationPolicy.stateTitle(state, test: test))).font(.caption.weight(.semibold))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(verified && !test ? ApplyDesign.accentSurface : Color.secondary.opacity(0.09), in: Capsule())
                 .accessibilityIdentifier("application.state." + contextID)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application"))
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
+                Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? "")
+                    .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
             if state == "uncertain" {
                 Text(l10n("The service could not establish whether the employer accepted this application. It will not be sent again automatically."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -2021,7 +2019,8 @@ private struct NativeApplicationReceipt: View {
                     if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(.orange) }
                 }.font(.caption).padding(.top, 10)
             }.font(.caption)
-        }.padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
