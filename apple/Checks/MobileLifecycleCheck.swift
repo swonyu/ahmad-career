@@ -410,8 +410,9 @@ private final class LifecycleSuite {
             await store.prepare()
             try check(store.plan?["id"]?.string == "shown-choices" && store.answers["job-1"] == shown,
                       "The choice editor starts from the message and permissions shown on the prepared review")
-            try check(!service.calls.contains { ["submit", "advance", "stop"].contains($0.route) },
-                      "Opening shown choices does not send, advance, or stop an application")
+            try check(service.calls.filter { $0.route == "prepare" }.count == 1
+                      && !service.calls.contains { ["submit", "advance", "stop"].contains($0.route) },
+                      "Opening shown choices makes one prepare and does not send, advance, or stop an application")
             scenarios += 1
         }
     }
