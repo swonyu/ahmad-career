@@ -335,14 +335,14 @@ private struct NativeSavedScreen: View {
     }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
-    private var jobs: [CareerJob] {
-        let requested = NativeSavedSearch.terms(query)
-        return store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
+    private var jobs: [CareerJob] { legacyJobs(matching: NativeSavedSearch.terms(query)) }
+    private func legacyJobs(matching requested: [String]) -> [CareerJob] {
+        store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
             && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(store.status(for: $0))) }
     }
-    private var applicationJobs: [NativeApplicationRow] {
-        let requested = NativeSavedSearch.terms(query)
-        return applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
+    private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
+    private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
+        applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
             let notes = applications.recordVersions(for: row.value).filter { !$0.archived }.map(\.note)
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
@@ -356,6 +356,17 @@ private struct NativeSavedScreen: View {
             }
             return (left.value["title"]?.string ?? "").localizedStandardCompare(right.value["title"]?.string ?? "") == .orderedAscending
         }
+    }
+    private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
+        guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
+        let listFilter: NativeSavedListFilter
+        switch filter {
+        case .all: listFilter = .all
+        case .applied: listFilter = .applied
+        case .followUps: listFilter = .followUps
+        }
+        return NativeSavedEmptyRecovery.decide(filter: listFilter, query: query,
+            currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
     var body: some View {
         NativeList {
@@ -386,10 +397,14 @@ private struct NativeSavedScreen: View {
                     Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
                     Button(l10n("Add a job link")) { adding = true }
                 }
-            } else if applicationJobs.isEmpty && jobs.isEmpty {
+            } else if let recovery = savedEmptyRecovery {
                 Section {
-                    NativeEmpty(title: filter == .followUps ? "No follow-ups to show." : "No saved roles match this view.", message: filter == .followUps ? "Open an opportunity and add a follow-up date to Your record." : "Your opportunities are still here. Try another term or show all records.", icon: filter == .followUps ? "calendar" : "magnifyingglass")
-                    Button(l10n("Show all opportunities")) { query = ""; filter = .all }
+                    NativeEmpty(title: recovery.title, message: recovery.message, icon: recovery == .noSavedFollowUps ? "calendar" : "magnifyingglass")
+                    Button(l10n(recovery.buttonTitle)) {
+                        query = ""
+                        if recovery.resetsFilterToAll { filter = .all }
+                    }
+                    .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
             }
             if !applicationJobs.isEmpty {

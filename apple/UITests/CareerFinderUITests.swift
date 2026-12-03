@@ -2362,6 +2362,59 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedFollowUpSearchDistinguishesNoMatchFromNoFollowUp() {
+        let title = "Synthetic follow-up role"
+        let note = "Private follow-up note"
+        let cases: [(language: String, saved: String, followUps: String, all: String, applied: String, done: String, marked: String, none: String, missed: String)] = [
+            ("(en)", "Saved", "Follow-ups", "All", "Applied", "Done typing", "You marked: Applied", "No follow-ups to show.", "No follow-ups match."),
+            ("(ar)", "المحفوظات", "المتابعات", "الكل", "تم التقديم", "انتهيت من الكتابة", "وضعت علامة: تم التقديم", "لا توجد متابعات لعرضها.", "لا توجد متابعات مطابقة.")
+        ]
+        for item in cases {
+            let app = launch(languages: item.language)
+            addLocalOpportunity(in: app, title: title)
+            tab(item.saved, in: app)
+            let row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+            let edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+            element("record.stage", app: app).tap(); chooseMenu(item.applied, in: app)
+            let noteField = app.textViews["record.note"]; reveal(noteField, in: app); replace(noteField, with: note, in: app)
+            app.buttons[item.done].tap(); app.buttons["record.save"].tap()
+            XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            element("saved.filter", app: app).tap(); chooseMenu(item.followUps, in: app)
+            XCTAssertTrue(app.staticTexts[item.none].waitForExistence(timeout: 5), "A saved role with no follow-up date is not a search miss")
+            XCTAssertFalse(app.staticTexts[item.missed].exists)
+            let showAll = element("saved.empty.showAll", app: app); reveal(showAll, in: app); showAll.tap()
+            let restoredFilter = element("saved.filter", app: app)
+            XCTAssertTrue((restoredFilter.label + " " + ((restoredFilter.value as? String) ?? "")).contains(item.all), "Showing every saved row leaves the private record in place")
+            let restored = app.staticTexts[title]; reveal(restored, in: app); restored.tap()
+            XCTAssertEqual(element("record.stageSummary", app: app).label, item.marked)
+            XCTAssertTrue(app.staticTexts[note].exists, "Showing all saved rows keeps the private note")
+            let followUpEdit = app.buttons["record.edit"]; reveal(followUpEdit, in: app); followUpEdit.tap()
+            let followUp = app.switches["record.hasFollowUp"]; reveal(followUp, in: app)
+            followUp.switches.firstMatch.tap()
+            XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5))
+            app.buttons["record.save"].tap()
+            XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            element("saved.filter", app: app).tap(); chooseMenu(item.followUps, in: app)
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+            top(app)
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            replace(search, with: "nomatch-query", in: app)
+            XCTAssertTrue(app.staticTexts[item.missed].waitForExistence(timeout: 5), "A query that hides a dated follow-up is a search miss")
+            XCTAssertFalse(app.staticTexts[item.none].exists)
+            let clearQuery = element("saved.empty.clearQuery", app: app); reveal(clearQuery, in: app); clearQuery.tap()
+            let keptFilter = element("saved.filter", app: app)
+            XCTAssertTrue((keptFilter.label + " " + ((keptFilter.value as? String) ?? "")).contains(item.followUps), "Clearing only the query keeps Follow-ups selected")
+            let returned = app.staticTexts[title]; reveal(returned, in: app); returned.tap()
+            XCTAssertEqual(element("record.stageSummary", app: app).label, item.marked)
+            XCTAssertTrue(app.staticTexts[note].exists, "Clearing the query keeps the private note and stage")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testRetainedRecordAssociationNeedsConfirmationWithoutRestoringBookmark() {
         let app = launch(availability: "disabled", orphanRecord: true)
         tab("Saved", in: app)
