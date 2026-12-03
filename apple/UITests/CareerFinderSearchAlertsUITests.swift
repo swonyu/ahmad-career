@@ -113,6 +113,14 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
     func testWatchedSearchStaysReachableAtLargestTextInEnglishAndArabic() {
         for language in ["en", "ar"] {
             let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
+            let boards = app.buttons["discovery.chooseBoards"]
+            reveal(boards, in: app)
+            XCTAssertTrue(boards.isHittable, boards.label)
+            XCTAssertTrue(boards.label.contains(language == "ar" ? "صفحات وظائف جهات العمل · مجموعة مقترحة" : "Employer boards · suggested selection"), boards.label)
+            let privacy = app.descendants(matching: .any).matching(identifier: "discovery.searchPrivacy").firstMatch
+            reveal(privacy, in: app)
+            XCTAssertTrue(privacy.isHittable, privacy.label)
+            XCTAssertTrue(privacy.label.contains(language == "ar" ? "يرسل البحث هذه الكلمات والصفحات المختارة فقط" : "Search sends only these words and board choices"), privacy.label)
             tap("discovery.search", in: app)
             let heading = app.descendants(matching: .any).matching(identifier: "discovery.alerts.heading").firstMatch
             reveal(heading, in: app)

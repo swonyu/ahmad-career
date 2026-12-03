@@ -56,19 +56,35 @@ struct NativeDiscoveryScreen: View {
                 Toggle(l10n("Remote roles only"), isOn: $discovery.query.remoteOnly)
                     .accessibilityIdentifier("discovery.remote")
                 if discovery.isSearching {
-                    ProgressView(l10n("Checking your employer boards…"))
-                    Button(l10n("Cancel search"), role: .cancel) { discovery.cancelSearch() }
-                        .accessibilityIdentifier("discovery.cancel")
+                    ProgressView {
+                        Text(l10n("Checking your employer boards…"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityIdentifier("discovery.searchProgress")
+                    Button(role: .cancel) { discovery.cancelSearch() } label: {
+                        Text(l10n("Cancel search"))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityIdentifier("discovery.cancel")
                 } else {
                     Button(action: beginSearch) {
                         Label(l10n("Search jobs"), systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
                     }.accessibilityIdentifier("discovery.search")
                 }
                 Button { focusedField = nil; choosingBoards = true } label: {
-                    Label(l10n(boardLabel), systemImage: "building.2")
+                    Label {
+                        Text(l10n(boardLabel))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "building.2")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }.accessibilityIdentifier("discovery.chooseBoards")
             } footer: {
                 Text(l10n("Search sends only these words and board choices to the public discovery service. No account, application profile or CV is sent. Remote wording does not establish where you can legally work."))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.searchPrivacy")
             }
             Section {
                 if let url = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) {
