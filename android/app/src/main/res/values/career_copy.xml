@@ -650,7 +650,6 @@
     <string name="c_0a069a5194ff" formatted="false">"Future opportunities: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"Get application-service support"</string>
     <string name="c_7349a6f81256" formatted="false">"Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing."</string>
-    <string name="c_17544944d241" formatted="false">"Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates."</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>
     <string name="c_443e8d0d3236" formatted="false">"HTTPS service address"</string>
@@ -979,9 +978,12 @@
     <string name="c_7e254e8af23d" formatted="false">"Outcome uncertain"</string>
     <string name="c_bf0285fa0441" formatted="false">"Outside current city criteria"</string>
     <string name="c_5b6ef13156d7" formatted="false">"Outside current country coverage"</string>
+    <string name="c_f759e78167c5" formatted="false">"Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts."</string>
+    <string name="c_bfe6db7e75fe" formatted="false">"Overdue first. Some reminders could not be scheduled. Reopen the app to retry."</string>
+    <string name="c_b724aa811cc8" formatted="false">"Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."</string>
+    <string name="c_003e9bde9e0f" formatted="false">"Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped."</string>
     <string name="c_712afa80a899" formatted="false">"Overdue follow-up · "</string>
     <string name="c_55c59944bfe0" formatted="false">"Overdue follow-up · {0}"</string>
-    <string name="c_b96e6b4bf502" formatted="false">"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date."</string>
     <string name="c_04a9b172860b" formatted="false">"PDF CV added"</string>
     <string name="c_4625a5c1f016" formatted="false">"PDF CV needed"</string>
     <string name="c_75fb3c94bb6d" formatted="false">"PDF kept in your private draft. Save the connected profile when you are ready to share it."</string>
@@ -1986,6 +1988,7 @@
     <string name="c_b19832280f3d" formatted="false">"Website or portfolio (optional)"</string>
     <string name="c_2975132481a7" formatted="false">"Weekly"</string>
     <string name="c_1afde71b02ce" formatted="false">"What comes next"</string>
+    <string name="c_cb5a73d32bd4" formatted="false">"With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."</string>
     <string name="c_189b4e11cdad" formatted="false">"Work arrangement"</string>
     <string name="c_d0a9fd643f5c" formatted="false">"Work preferences"</string>
     <string name="c_87bb59ba2f92" formatted="false">"Workspace"</string>
