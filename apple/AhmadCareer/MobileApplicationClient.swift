@@ -256,6 +256,26 @@ enum MobileApplicationPolicy {
         let state = value["state"]?.string ?? ""
         return state == "confirmed" && !isVerified(value) ? "uncertain" : state
     }
+    /// The next application batch waits until this row is a verified receipt, a rejection, or a stop.
+    /// A confirmed row that still displays as needing verification is not settled.
+    static func receiptIsSettled(_ value: [String: ApplicationValue]) -> Bool {
+        switch displayState(value) {
+        case "confirmed", "rejected", "cancelled": return true
+        default: return false
+        }
+    }
+    /// Match the workspace query: newest `createdAt` first, then attempt id.
+    /// A reversed list hides a late receipt and swaps rows that share a timestamp.
+    static func receiptDisplayOrder(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
+        attempts.sorted { left, right in
+            let leftAt = left["createdAt"]?.string ?? ""
+            let rightAt = right["createdAt"]?.string ?? ""
+            if leftAt != rightAt { return leftAt > rightAt }
+            let leftID = left["id"]?.string ?? left["attemptId"]?.string ?? ""
+            let rightID = right["id"]?.string ?? right["attemptId"]?.string ?? ""
+            return leftID < rightID
+        }
+    }
     static func jobIdentity(_ text: String) -> String {
         guard var parts = URLComponents(string: text), let host = parts.host?.lowercased() else { return text }
         parts.scheme = parts.scheme?.lowercased(); parts.host = host; parts.fragment = nil
