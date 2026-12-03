@@ -1318,7 +1318,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func openOptionalTools(_ app: XCUIApplication) {
         let settings = app.buttons["settings.tools"]
-        reveal(settings, in: app)
+        revealTowardTop(settings, in: app)
         settings.tap()
         XCTAssertTrue(app.navigationBars["Optional tools"].waitForExistence(timeout: 5))
     }
