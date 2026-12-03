@@ -193,7 +193,14 @@ struct NativeDiscoveryScreen: View {
                 } else {
                     Button(action: beginSearch) {
                         Label(l10n("Search jobs"), systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
-                    }.accessibilityIdentifier("discovery.search")
+                    }
+                    .disabled(waitingForRetry)
+                    .accessibilityIdentifier("discovery.search")
+                    if waitingForRetry, let retry = discovery.retryAfter {
+                        Text(l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))]))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.retryDeadline")
+                    }
                     if let page = discovery.page, !discovery.restoredResults, !discovery.criteriaChanged, discovery.error == nil {
                         let complete = page.status == "complete"
                         let title = complete
@@ -261,9 +268,6 @@ struct NativeDiscoveryScreen: View {
                         .frame(minHeight: 44)
                         .disabled(waitingForRetry)
                         .accessibilityIdentifier("discovery.retrySearch")
-                    if let retry = discovery.retryAfter {
-                        Text(l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))])).font(.footnote)
-                    }
                     if discovery.catalog == nil && !discovery.loadingCatalog && discovery.catalogError == nil {
                         Button(l10n("Retry employer directory")) { Task { await discovery.loadCatalog() } }
                     }
@@ -582,7 +586,8 @@ struct NativeDiscoveryScreen: View {
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Button(l10n("Search jobs"), action: beginSearch)
-                    .disabled(discovery.isSearching).accessibilityIdentifier("discovery.keyboardSearch")
+                    .disabled(discovery.isSearching || waitingForRetry)
+                    .accessibilityIdentifier("discovery.keyboardSearch")
                 Spacer()
                 Button(l10n("Done typing")) { focusedField = nil }
             }
@@ -666,6 +671,7 @@ struct NativeDiscoveryScreen: View {
 
     private func beginSearch() {
         focusedField = nil
+        guard !waitingForRetry else { return }
         searchAlerts.clearOpenedAlert()
         Task { await discovery.search() }
     }

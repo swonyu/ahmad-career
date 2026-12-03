@@ -3586,6 +3586,40 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testPrimarySearchShowsServiceCooldownAndRecovers() {
+        for (language, searchTab, retryMessage) in [("en", "Search", "Try again after"), ("ar", "البحث", "حاول مجددًا بعد")] {
+            let app = launch(languages: "(\(language))", rateLimitDelay: "30")
+            tab(searchTab, in: app)
+            let keywords = app.textFields["discovery.keywords"]
+            replace(keywords, with: "Interface designer", in: app)
+            searchFromKeyboard(in: app)
+
+            let search = app.buttons["discovery.search"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            XCTAssertFalse(search.isEnabled, "The main Search button must reflect the service wait")
+            let deadline = app.staticTexts["discovery.retryDeadline"]
+            XCTAssertTrue(deadline.waitForExistence(timeout: 5))
+            XCTAssertTrue(deadline.label.contains(retryMessage))
+            XCTAssertGreaterThanOrEqual(deadline.frame.minY, search.frame.maxY)
+            capture("search-cooldown-\(language)", app: app)
+
+            keywords.tap()
+            let keyboardSearch = app.buttons["discovery.keyboardSearch"]
+            XCTAssertTrue(keyboardSearch.waitForExistence(timeout: 5))
+            XCTAssertFalse(keyboardSearch.isEnabled, "Keyboard Search must reflect the same wait")
+            finishTyping(in: app)
+
+            XCTAssertEqual(waitForObservation(timeout: 35) { search.isEnabled && !deadline.exists }, .completed)
+            reveal(search, in: app)
+            search.tap()
+            let result = element("discovery.job.fixture-design", app: app)
+            reveal(result, in: app)
+            XCTAssertTrue(result.exists, "Search must recover the matching job after the wait ends")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSearchEmptyAndFailurePreservesPreviousResults() {
         let app = launch(recoverableRetry: true); tab("Search", in: app)
         replace(app.textFields["discovery.keywords"], with: "nothing matches", in: app)
