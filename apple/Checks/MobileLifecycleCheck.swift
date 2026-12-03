@@ -1701,6 +1701,79 @@ private final class LifecycleSuite {
             try check(store.currentRecord(for: remoteJob)?.manualResumeName == "Private-CV-A.pdf", "The private filename returns only with its original record scope")
             scenarios += 1
         }
+        // The same posting can already have a workspace note. Linking must not replace either saved note.
+        do {
+            let tracked = publicURL + "?utm_source=phone&b=2&a=1"
+            let ordered = publicURL + "?a=1&b=2&lever-source=board"
+            let serviceURL = publicURL + "?fbclid=synthetic&b=2&a=1"
+            try check(MobileApplicationPolicy.jobIdentity(tracked) == MobileApplicationPolicy.jobIdentity(ordered)
+                && MobileApplicationPolicy.jobIdentity(ordered) == MobileApplicationPolicy.jobIdentity(serviceURL),
+                "Tracking parameters and query order are the same posting")
+            var phoneJob = localJob; phoneJob["url"] = .string(tracked)
+            var workspaceJob = localJob; workspaceJob["id"] = .string("workspace-copy"); workspaceJob["url"] = .string(ordered); workspaceJob.removeValue(forKey: "localOnly")
+            var otherJob = localJob; otherJob["id"] = .string("other-posting"); otherJob["url"] = .string("https://careers.example.com/roles/another-role")
+            var state = PhoneApplicationState(); state.jobs = [phoneJob]
+            var local = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(phoneJob))
+            local.stage = .interview; local.appliedElsewhere = true; local.note = "Local interview note"; local.followUpOn = "2026-12-20"
+            let destinationScope = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            var existing = PhoneOpportunityRecord(scope: destinationScope, job: PhoneRecordJob(workspaceJob))
+            existing.stage = .offer; existing.appliedElsewhere = true; existing.note = "Workspace offer note"; existing.followUpOn = "2026-12-01"
+            var unrelated = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(otherJob)); unrelated.note = "Other posting note"
+            state.applicationRecords = [local, existing, unrelated]
+            var unfinished = PhoneRecordDraft(); unfinished.note = "Unfinished local edit"; unfinished.stage = .interview
+            var unrelatedDraft = PhoneRecordDraft(); unrelatedDraft.note = "Different posting draft"
+            state.recordDrafts = [
+                PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: local.identity, job: local.job, recordID: local.id, revision: local.revision, draft: unfinished),
+                PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: unrelated.identity, job: unrelated.job, recordID: unrelated.id, revision: unrelated.revision, draft: unrelatedDraft)
+            ]
+            var serviceJob = workspaceJob; serviceJob["id"] = .string("service-designer"); serviceJob["url"] = .string(serviceURL)
+            let service = TestService()
+            service.handle = { call in
+                if call.route == "session" { return ["ok": .bool(true), "sessionToken": .string("linked-token"), "workspaceId": .string("workspace-a"), "profile": .object(self.server(3))] }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3, jobs: [serviceJob])
+            }
+            let (store, folder, _) = try fixture(state, service: service)
+            let linked = await store.connect(address: service.origin.absoluteString, code: "PAIR")
+            let serviceRow = store.savedOpportunities.first { $0["id"]?.string == "service-designer" }!
+            let localRow = store.savedOpportunities.first { $0["id"]?.string == "record-" + local.id }!
+            try check(linked && store.currentRecord(for: serviceRow)?.note == existing.note && store.currentRecord(for: serviceRow)?.stage == .offer
+                && store.currentRecord(for: localRow)?.note == local.note && store.currentRecord(for: localRow)?.stage == .interview,
+                "Connecting and its refresh keep both saved notes and stages for one posting")
+            var edited = PhoneRecordDraft(store.currentRecord(for: serviceRow)); edited.note = "Saved only on the workspace row"
+            try check(store.saveRecord(edited, context: store.recordEditContext(for: serviceRow)!, now: now)
+                && store.currentRecord(for: serviceRow)?.note == edited.note
+                && store.currentRecord(for: localRow)?.note == local.note && store.currentRecord(for: localRow)?.stage == .interview,
+                "Saving the workspace record does not replace the separate phone note")
+            let refreshed = await store.refresh()
+            try check(refreshed && store.currentRecord(for: serviceRow)?.note == edited.note && store.currentRecord(for: localRow)?.note == local.note,
+                "A later refresh still leaves both saved notes in place")
+            let phoneEditor = store.recordEditContext(for: localRow)!
+            try check(store.unfinishedRecordDrafts.isEmpty && store.restoredRecordDraft(for: phoneEditor)?.note == unfinished.note,
+                "Before association, the unfinished phone edit is recovered from its own row rather than the workspace note")
+            let adopted = store.adoptUnpairedRecord(store.recordAdoptionContext(for: localRow)!)
+            let shared = store.savedOpportunities.first { $0["id"]?.string == "service-designer" }!
+            let notes = Set(store.recordVersions(for: shared).map { "\($0.archived):\($0.stage.rawValue):\($0.note)" })
+            try check(adopted && store.recordEditContext(for: shared) == nil && notes == ["false:offer:\(edited.note)", "false:interview:\(local.note)"],
+                "Associating the phone record keeps both saved notes and blocks a silent replacement")
+            try check(!store.saveRecord(PhoneRecordDraft(), context: phoneEditor, now: now),
+                "An editor captured before association cannot write over either saved note")
+            try check(store.recoveredRecordDrafts.map(\.draft.note) == [unfinished.note] && store.unfinishedRecordDrafts.isEmpty,
+                "The unfinished phone edit is offered for recovery beside the two saved notes")
+            try check(store.useRecordVersion(local.id, context: store.recordChoiceContext(for: shared))
+                && store.currentRecord(for: shared)?.note == local.note
+                && store.recordVersions(for: shared).contains { $0.archived && $0.note == edited.note },
+                "Choosing the phone note archives the workspace note instead of deleting it")
+            let recovered = store.recoveredRecordDrafts.first { $0.draft.note == unfinished.note }!
+            try check(store.useRecoveredRecordDraft(recovered) && store.unfinishedRecordDrafts.map(\.draft.note) == [unfinished.note]
+                && store.currentRecord(for: shared)?.note == local.note,
+                "Using the unfinished edit restores it for review without replacing the saved note")
+            let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(stored.recordDrafts.contains { $0.scope.isLocal && $0.draft.note == unrelatedDraft.note }
+                && stored.applicationRecords.contains { $0.scope.isLocal && $0.note == unrelated.note },
+                "A different posting's note and unfinished edit stay on the phone")
+            scenarios += 1
+        }
         // Conflicting copies retain both versions and conservatively keep the applied mark until explicit correction.
         do {
             var state = try initial(); state.jobs = [localJob]

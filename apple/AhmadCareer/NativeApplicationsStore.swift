@@ -341,6 +341,42 @@ final class NativeApplicationsStore: ObservableObject {
             sourceVersions: Dictionary(uniqueKeysWithValues: source.map { ($0.id, $0.revision) }),
             destinationVersions: Dictionary(uniqueKeysWithValues: destination.map { ($0.id, $0.revision) }))
     }
+    /// Saved records are compared in place. Unfinished edits for those same records move with them.
+    /// A workspace that already has its own edit keeps that edit current and parks the phone edit for recovery.
+    private func carryAdoptedDrafts(identity: String, movedIDs: Set<String>, destination: PhoneRecordScope, into next: inout PhoneApplicationState) throws {
+        func belongs(_ draft: PhoneRecordDraftCheckpoint) -> Bool {
+            draft.scope.isLocal && draft.identity == identity && (draft.recordID == nil || movedIDs.contains(draft.recordID!))
+        }
+        let carried = next.recordDrafts.filter(belongs) + next.recordDraftAlternatives.filter(belongs)
+        guard !carried.isEmpty else { return }
+        let active = next.applicationRecords.filter { $0.scope == destination && $0.identity == identity && !$0.archived }
+        var moved: [PhoneRecordDraftCheckpoint] = []
+        var sources: [PhoneRecordDraftCheckpoint] = []
+        for draft in carried {
+            var copy = draft
+            copy.scope = destination
+            if active.count == 1, copy.recordID == nil || copy.recordID == active[0].id {
+                copy.recordID = active[0].id
+                copy.revision = active[0].revision
+            }
+            guard copy.valid else { continue }
+            moved.append(copy)
+            sources.append(draft)
+        }
+        guard !moved.isEmpty else { return }
+        next.recordDrafts.removeAll { sources.contains($0) }
+        next.recordDraftAlternatives.removeAll { sources.contains($0) }
+        let destinationHasCurrentDraft = next.recordDrafts.contains { $0.scope == destination && $0.identity == identity }
+        for draft in moved where !storesDraftVersion(next, draft) {
+            let canRestoreInEditor = active.count == 1 && !destinationHasCurrentDraft
+                && !next.recordDrafts.contains { $0.scope == destination && $0.identity == identity }
+            if canRestoreInEditor { next.recordDrafts.append(draft) }
+            else { next.recordDraftAlternatives.append(draft) }
+        }
+        guard next.recordDrafts.count + next.recordDraftAlternatives.count <= 200 else {
+            throw MobileApplicationError(message: "This phone already keeps 200 unfinished edits. Existing drafts were kept.")
+        }
+    }
     @discardableResult
     func adoptUnpairedRecord(_ context: PhoneRecordAdoptionContext) -> Bool {
         guard connected, !busy, context.connection == sessionGeneration,
@@ -360,6 +396,9 @@ final class NativeApplicationsStore: ObservableObject {
                 next.applicationRecords[index].scope = context.destination
                 next.applicationRecords[index].revision += 1
             }
+            // The saved notes stay intact. Carry this posting's unfinished edits into the same workspace
+            // so a different saved note does not hide the draft the person had not saved yet.
+            try carryAdoptedDrafts(identity: context.identity, movedIDs: Set(context.sourceVersions.keys), destination: context.destination, into: &next)
             try persist(next)
             plan = nil; contentGeneration = UUID(); refreshTicket = nil
             message = "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded."
