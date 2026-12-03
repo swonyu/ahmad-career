@@ -2458,27 +2458,38 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    func testPreparedChoiceEditorMatchesShownReviewInEnglishAndArabic() {
+    func testPrefilledChoiceEditorMatchesShownReviewInEnglishAndArabic() {
         for arabic in [false, true] {
-            let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic, expectedResults: "1")
-            let consent = app.switches["discovery.currentSearchApply.consent"]
-            reveal(consent, in: app)
-            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
-            XCTAssertEqual(consent.value as? String, "1")
-            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
-            reveal(prepare, in: app); prepare.tap()
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "prefilled-review")
+            tab(arabic ? "التقديم" : "Apply", in: app)
+            let continueReview = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
+            reveal(continueReview, in: app)
+            XCTAssertTrue(continueReview.isEnabled, "The isolated review must be available without Search consent")
+            continueReview.tap()
             XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
             let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
             XCTAssertTrue(shown.waitForExistence(timeout: 5), "The synthetic review shows the server's message")
             let permission = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                 arabic ? "إذن استخدام بيانات التقديم" : "Application data permission", arabic ? "نعم" : "Yes")).firstMatch
             XCTAssertTrue(permission.exists, "The review displays the prefilled data permission")
+            let contactChoice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
+            XCTAssertTrue(contactChoice.exists, "The review displays the prefilled future-contact choice")
             let choices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
                 arabic ? "خيارات التقديم" : "Application choices")).firstMatch
             reveal(choices, in: app); choices.tap()
             let message = app.descendants(matching: .any)["application.review.message.synthetic-job-1"]
             reveal(message, in: app)
             XCTAssertEqual(message.value as? String, "Shown message")
+            let storePermission = app.buttons["application.review.consentStore.synthetic-job-1"]
+            reveal(storePermission, in: app)
+            XCTAssertTrue(storePermission.staticTexts[arabic ? "أوافق" : "I agree"].exists,
+                          "The editor must start with the displayed data permission")
+            let futureContact = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+            reveal(futureContact, in: app)
+            XCTAssertTrue(futureContact.staticTexts[arabic ? "لا" : "No"].exists,
+                          "The editor must start with the displayed future-contact choice")
             replace(message, with: "Updated message", in: app)
             finishTyping(in: app)
             let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
@@ -2488,6 +2499,38 @@ final class CareerFinderUITests: XCTestCase {
             reveal(choices, in: app)
             if !message.exists { choices.tap() }
             XCTAssertEqual(message.value as? String, "Updated message")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testCurrentSearchConsentVisualSwitchEnablesPrepare() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic, expectedResults: "1")
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(consent, in: app)
+            XCTAssertTrue(consent.isEnabled && consent.isHittable, "The Search consent switch must accept a tap")
+            XCTAssertFalse(prepare.isEnabled)
+            let beforeFrame = consent.frame
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let visualOn = waitForObservation(timeout: 2) { (consent.value as? String) == "1" } == .completed
+            let prepareAfterVisual = waitForObservation(timeout: 2) { prepare.isEnabled } == .completed
+            if !visualOn || !prepareAfterVisual {
+                captureObservation("search-consent-after-visual-tap", app: app,
+                    details: "arabic=\(arabic); initialFrame=\(beforeFrame); currentFrame=\(consent.frame); switchEnabled=\(consent.isEnabled); switchValue=\(String(describing: consent.value)); prepareEnabled=\(prepareAfterVisual)")
+            }
+            var directOn = visualOn
+            var prepareAfterDirect = prepareAfterVisual
+            if !visualOn {
+                consent.tap()
+                directOn = waitForObservation(timeout: 2) { (consent.value as? String) == "1" } == .completed
+                prepareAfterDirect = waitForObservation(timeout: 2) { prepare.isEnabled } == .completed
+                captureObservation("search-consent-after-accessibility-tap", app: app,
+                    details: "arabic=\(arabic); switchEnabled=\(consent.isEnabled); switchValue=\(String(describing: consent.value)); prepareEnabled=\(prepareAfterDirect)")
+            }
+            XCTAssertTrue(visualOn && prepareAfterVisual,
+                "The visual switch tap must enable Prepare; accessibilityTapOn=\(directOn), accessibilityTapPrepare=\(prepareAfterDirect)")
             app.terminate()
         }
     }
