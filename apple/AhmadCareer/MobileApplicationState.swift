@@ -261,7 +261,7 @@ enum PhoneSavedJobMetadata {
         guard valid(preferred), valid(previous),
               let nextURL = preferred["url"]?.string, let oldURL = previous["url"]?.string,
               MobileApplicationPolicy.jobURL(nextURL) != nil, MobileApplicationPolicy.jobURL(oldURL) != nil,
-              MobileApplicationPolicy.jobIdentity(nextURL) == MobileApplicationPolicy.jobIdentity(oldURL) else { return preferred }
+              MobileApplicationPolicy.savedPresentationIdentity(nextURL) == MobileApplicationPolicy.savedPresentationIdentity(oldURL) else { return preferred }
         var result = preferred
         if (result["sourceName"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
            let name = previous["sourceName"]?.string { result["sourceName"] = .string(name) }
@@ -293,6 +293,13 @@ struct PhoneSavedComparisonItem {
     let conflictingRecords: Bool
 }
 
+enum PhoneSavedComparisonFacts {
+    /// A bookmark with no private record is not the explicit Saved stage. Several active records stay unresolved.
+    static func stage(activeRecords: Int, recorded: PhoneApplicationStage?) -> PhoneApplicationStage? {
+        activeRecords == 1 ? recorded : nil
+    }
+}
+
 struct PhoneRecordJob: Codable, Equatable {
     var url: String
     var title: String
@@ -311,7 +318,7 @@ struct PhoneRecordJob: Codable, Equatable {
         sourceName = job["sourceName"]?.string; checkedAt = job["checkedAt"]?.string
         historicalProjection = job["_careerHistoricalText"]?.bool == true ? true : nil
     }
-    var identity: String { MobileApplicationPolicy.jobIdentity(url) }
+    var identity: String { MobileApplicationPolicy.savedPresentationIdentity(url) }
     var valid: Bool {
         // A stored opportunity may predate the new-entry URL limit. Keep its exact safe URL.
         historicalProjection != true && MobileApplicationPolicy.jobURL(url) != nil
@@ -373,7 +380,7 @@ struct PhoneRecordDraft: Codable, Equatable {
 }
 
 /// A checkpoint is an unfinished edit, never an applied mark or provider receipt.
-struct PhoneRecordDraftCheckpoint: Codable, Equatable {
+struct PhoneRecordDraftCheckpoint: Equatable {
     var scope: PhoneRecordScope
     var identity: String
     var job: PhoneRecordJob
@@ -386,6 +393,34 @@ struct PhoneRecordDraftCheckpoint: Codable, Equatable {
             && PhoneRecordDay.valid(draft.appliedOn) && PhoneRecordDay.valid(draft.followUpOn)
             && (recordID == nil || UUID(uuidString: recordID!) != nil)
             && (revision == nil || revision! > 0)
+    }
+}
+
+extension PhoneRecordDraftCheckpoint: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case scope, identity, job, recordID, revision, draft
+    }
+    /// An older comparison key can spell the same posting with a different query order or attribution key.
+    /// Reading it adopts the current key so the unfinished note stays attached. A different posting stays unchanged.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scope = try c.decode(PhoneRecordScope.self, forKey: .scope)
+        var stored = try c.decode(String.self, forKey: .identity)
+        job = try c.decode(PhoneRecordJob.self, forKey: .job)
+        recordID = try c.decodeIfPresent(String.self, forKey: .recordID)
+        revision = try c.decodeIfPresent(Int.self, forKey: .revision)
+        draft = try c.decode(PhoneRecordDraft.self, forKey: .draft)
+        if stored != job.identity, MobileApplicationPolicy.savedPresentationIdentity(stored) == job.identity { stored = job.identity }
+        identity = stored
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(scope, forKey: .scope)
+        try c.encode(identity, forKey: .identity)
+        try c.encode(job, forKey: .job)
+        try c.encodeIfPresent(recordID, forKey: .recordID)
+        try c.encodeIfPresent(revision, forKey: .revision)
+        try c.encode(draft, forKey: .draft)
     }
 }
 
