@@ -115,7 +115,7 @@ struct NativeDiscoveryScreen: View {
                 .id("discovery.alert.original")
             }
             Section {
-                if discovery.page == nil && (!profileRoleShortcuts.isEmpty || profileCitySuggestion != nil) {
+                if discovery.page == nil && applications.profile.hasContent {
                     Text(l10n("Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs."))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

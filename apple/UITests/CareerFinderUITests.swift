@@ -1485,7 +1485,8 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testCityOnlyProfileOffersExplicitSearchLocation() {
-        let app = launch()
+        let id = UUID().uuidString
+        var app = launch(id: id)
         let edit = app.buttons["home.applicationProfile"]; reveal(edit, in: app); edit.tap()
         replace(app.textFields["application.city"], with: "Jeddah", in: app)
         finishTyping(in: app)
@@ -1498,6 +1499,27 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertEqual(app.textFields["discovery.location"].value as? String, "Jeddah")
         let empty = element("discovery.empty", app: app); reveal(empty, in: app)
         XCTAssertTrue(empty.label.contains("Start a job search"), "A location-only choice must not run Search")
+        let search = app.buttons["discovery.search"]; reveal(search, in: app); search.tap()
+        let summary = element("discovery.summary", app: app)
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "The explicit search reaches the offline synthetic discovery service")
+        reveal(summary, in: app)
+        XCTAssertTrue(summary.label.contains("Jeddah"))
+
+        tab("Start", in: app)
+        let profile = app.buttons["home.applicationProfile"]; reveal(profile, in: app); profile.tap()
+        replace(app.textFields["application.city"], with: "Riyadh", in: app)
+        finishTyping(in: app)
+        app.navigationBars.buttons["Save"].tap()
+        tab("Search", in: app)
+        XCTAssertEqual(app.textFields["discovery.location"].value as? String, "Jeddah",
+                       "Changing the profile must not replace an earlier submitted Search location")
+        XCTAssertFalse(app.buttons["discovery.profileCity"].exists)
+        let earlier = element("discovery.summary", app: app); reveal(earlier, in: app)
+        XCTAssertTrue(earlier.label.contains("Jeddah"), "The previous search remains visible after a profile edit")
+        app.terminate(); app = launch(id: id)
+        tab("Search", in: app)
+        XCTAssertEqual(app.textFields["discovery.location"].value as? String, "Jeddah")
+        XCTAssertTrue(element("discovery.summary", app: app).exists, "The earlier search survives relaunch")
     }
 
     @MainActor
