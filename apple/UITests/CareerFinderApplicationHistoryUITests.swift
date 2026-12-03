@@ -17,7 +17,8 @@ class ApplicationHistoryUITestCase: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     func localized(_ en: String, _ ar: String) -> String { language == "ar" ? ar : en }
-    func revisionText(_ value: Int) -> String { value.formatted(.number.locale(Locale(identifier: language))) }
+    func revisionText(_ value: Int) -> String { value.formatted(.number.locale(Locale(identifier: language == "ar" && phase == "after" ? "ar@numbers=arab" : language))) }
+    func sizeText() -> String { 512.formatted(.byteCount(style: .file).locale(Locale(identifier: language == "ar" ? "ar@numbers=arab" : "en"))) }
     func normalized(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
     }
@@ -294,6 +295,11 @@ class ApplicationHistoryUITestCase: XCTestCase {
         try reveal(filename, app: app)
         try require(whole(filename, app: app) && normalized(filename.label) == "CV-B.pdf",
                     "The actual current profile holds CV-B while older activity uses CV-A", app: app)
+        if phase == "after" {
+            let size = text(sizeText(), app: app)
+            try reveal(size, app: app)
+            try require(whole(size, app: app), "The current CV size uses the selected language's digits", app: app)
+        }
         record("current-profile-b", app: app)
         try nav(localized("Cancel", "إلغاء"), app: app)
         try wait("The unchanged profile editor closes without saving", app: app) {
@@ -334,6 +340,12 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let oldFilename = reviewContent(app).staticTexts.matching(NSPredicate(format: "label == %@", "CV-B.pdf")).element
         try wait("The actual saved review opens", app: app) {
             navigationBars(modalTitle, app: app).count == 1 && reviewContainers(app).count == 1 && titles.count == 1
+        }
+        if after {
+            let size = text(sizeText(), app: app)
+            try reveal(size, app: app)
+            try require(whole(size, app: app), "The immutable review CV size uses the selected language's digits", app: app)
+            record("review-size", app: app)
         }
         if after { try openDetails("review.cv-review-b.review-b", filename: "CV-B.pdf", revision: revisionText(8), app: app) }
         else { try reveal(oldFilename, app: app) }

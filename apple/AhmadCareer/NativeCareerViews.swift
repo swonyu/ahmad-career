@@ -138,6 +138,7 @@ struct NativeCareerRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var applications = CareerAppEnvironment.makeApplicationsStore()
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
+    @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders()
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
@@ -196,6 +197,7 @@ struct NativeCareerRoot: View {
         .environmentObject(store)
         .environmentObject(applications)
         .environmentObject(discovery)
+        .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
@@ -453,7 +455,7 @@ private struct NativeSavedScreen: View {
                 }
             }
             if !applicationJobs.isEmpty {
-                Section(l10n.format("Application opportunities · {0}", [String(describing: applicationJobs.count)])) {
+                Section(l10n.format("Application opportunities · {0}", [applicationJobs.count.formatted(.number.locale(l10n.locale))])) {
                     ForEach(applicationJobs) { row in
                         VStack(alignment: .leading, spacing: 6) {
                         NavigationLink { NativeSavedApplicationDetail(id: row.id) } label: {
@@ -511,7 +513,7 @@ private struct NativeSavedScreen: View {
             if !jobs.isEmpty {
                 Section {
                     ForEach(jobs) { NativeJobLink(job: $0) }
-                } header: { Text(l10n.format("Earlier planning records · {0}", [String(describing: jobs.count)])) } footer: {
+                } header: { Text(l10n.format("Earlier planning records · {0}", [jobs.count.formatted(.number.locale(l10n.locale))])) } footer: {
                     Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
                 }
             }
