@@ -857,6 +857,7 @@ private struct NativeModernRecordEditor: View {
     @State private var discard = false
     @State private var clearApplied = false
     @State private var closingIntentionally = false
+    @State private var needsRevertCleanup = false
     @FocusState private var noteFocused: Bool
     @FocusState private var filenameFocused: Bool
     init(model: NativeApplicationsStore, job: [String: ApplicationValue]) {
@@ -904,9 +905,12 @@ private struct NativeModernRecordEditor: View {
                             Text(kept.draft.note).font(.footnote).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        Button(l10n("Use this unfinished edit")) { useKeptDraft(kept) }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .accessibilityIdentifier("record.useKeptDraft")
+                        Button { useKeptDraft(kept) } label: {
+                            Text(l10n("Use this unfinished edit"))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("record.useKeptDraft")
                     } header: { Text(l10n("Unfinished record edits")) }
                 }
                 if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true) } }
@@ -986,6 +990,10 @@ private struct NativeModernRecordEditor: View {
         }.tint(.careerAccent).interactiveDismissDisabled(changed || model.busy)
             .onChange(of: scenePhase) { phase in if phase != .active { checkpoint() } }
             .onDisappear { if !closingIntentionally { checkpoint() } }
+            .onChange(of: changed) { hasChanges in
+                needsRevertCleanup = !hasChanges
+                if !hasChanges { releaseRevertedDraft() }
+            }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
@@ -996,7 +1004,17 @@ private struct NativeModernRecordEditor: View {
             }
     }
     private func checkpoint() {
-        if changed, let context, !model.keepRecordDraft(draft, context: context) { issue = model.message }
+        guard let context else { return }
+        if changed {
+            if !model.keepRecordDraft(draft, context: context) { issue = model.message }
+        } else if needsRevertCleanup {
+            releaseRevertedDraft()
+        }
+    }
+    private func releaseRevertedDraft() {
+        guard let context else { return }
+        if model.releaseUnchangedRecordDraft(context: context) { needsRevertCleanup = false }
+        else { issue = model.message }
     }
     private func dayBinding(_ path: WritableKeyPath<PhoneRecordDraft, String>) -> Binding<Date> {
         Binding(get: { PhoneRecordDay.date(draft[keyPath: path]) ?? Date() }, set: { draft[keyPath: path] = PhoneRecordDay.string($0) })

@@ -507,7 +507,11 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state
             next.applicationRecords.removeAll { $0.id == record.id }; next.applicationRecords.append(record)
-            next.recordDrafts.removeAll { $0.scope == context.scope && $0.identity == context.identity }
+            // This save replaces the open revision only. A refused edit from another revision stays choosable.
+            next.recordDrafts.removeAll {
+                $0.scope == context.scope && $0.identity == context.identity
+                    && $0.recordID == context.recordID && $0.revision == context.revision
+            }
             guard next.applicationRecords.count <= 1_000 else { throw MobileApplicationError(message: "This phone has reached its private record limit. Your existing records and this draft are kept.") }
             try persist(next)
             if applied != (base?.appliedElsewhere ?? false) { plan = nil; contentGeneration = UUID(); refreshTicket = nil }
@@ -1699,12 +1703,14 @@ final class NativeApplicationsStore: ObservableObject {
     }
     /// A refused save keeps its draft under the editor revision that wrote it. The current editor
     /// does not restore that revision, so the follow-up stays available for an explicit choice.
+    /// A later checkpoint parks that draft with the other recovered edits; the newest one stays choosable.
     func recoverableRecordDraft(for job: [String: ApplicationValue]) -> PhoneRecordDraftCheckpoint? {
         guard let context = recordEditContext(for: job) else { return nil }
-        return state.recordDrafts.first {
+        let matches: (PhoneRecordDraftCheckpoint) -> Bool = {
             $0.scope == context.scope && $0.identity == context.identity
                 && ($0.recordID != context.recordID || $0.revision != context.revision)
         }
+        return state.recordDrafts.first(where: matches) ?? state.recordDraftAlternatives.last(where: matches)
     }
     private func draftVersionMatches(_ left: PhoneRecordDraftCheckpoint, _ right: PhoneRecordDraftCheckpoint) -> Bool {
         left.scope == right.scope && left.identity == right.identity && left.draft == right.draft && left.revision == right.revision
@@ -1782,6 +1788,7 @@ final class NativeApplicationsStore: ObservableObject {
             try persist(next); return true
         } catch { message = error.localizedDescription; return false }
     }
+    /// Drops the checkpoint for this editor revision. A refused edit stored under another revision stays.
     @discardableResult
     func discardRecordDraft(context: PhoneRecordEditContext) -> Bool {
         guard acceptsRecordDraftContext(context) else {
@@ -1790,8 +1797,32 @@ final class NativeApplicationsStore: ObservableObject {
         }
         do {
             var next = state
-            next.recordDrafts.removeAll { $0.scope == context.scope && $0.identity == context.identity }
+            next.recordDrafts.removeAll {
+                $0.scope == context.scope && $0.identity == context.identity
+                    && $0.recordID == context.recordID && $0.revision == context.revision
+            }
             try persist(next); return true
+        } catch { message = error.localizedDescription; return false }
+    }
+    /// The open editor matches the saved record again. Drop checkpoints for this revision only.
+    /// A refused edit stored under an older revision stays available.
+    @discardableResult
+    func releaseUnchangedRecordDraft(context: PhoneRecordEditContext) -> Bool {
+        guard acceptsRecordDraftContext(context) else {
+            message = "The workspace changed. Keep this editor open and reconnect to the original workspace before saving its draft."
+            return false
+        }
+        let matches: (PhoneRecordDraftCheckpoint) -> Bool = {
+            $0.scope == context.scope && $0.identity == context.identity
+                && $0.recordID == context.recordID && $0.revision == context.revision
+        }
+        guard state.recordDrafts.contains(where: matches) || state.recordDraftAlternatives.contains(where: matches) else { return true }
+        do {
+            var next = state
+            next.recordDrafts.removeAll(where: matches)
+            next.recordDraftAlternatives.removeAll(where: matches)
+            try persist(next)
+            return true
         } catch { message = error.localizedDescription; return false }
     }
     @discardableResult
