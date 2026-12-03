@@ -1989,7 +1989,10 @@ struct NativeApplicationDetails: View {
                 }
             }.font(.caption).padding(.top, 6)
         } label: {
-            Text(l10n("Application details")).accessibilityIdentifier("application.details." + contextID)
+            Text(l10n("Application details"))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("application.details." + contextID)
         }.font(.subheadline)
     }
 }
@@ -2029,7 +2032,7 @@ private struct NativeApplicationReceipt: View {
             }
             let cvDetails = ApplicationCVDetails(attempt: attempt)
             NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision, contextID: contextID)
-            DisclosureGroup(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details")) {
+            DisclosureGroup {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id = attempt["applicationId"]?.string, verified {
                         LabeledContent(l10n("Provider application ID"), value: id).textSelection(.enabled)
@@ -2048,6 +2051,10 @@ private struct NativeApplicationReceipt: View {
                     }
                     if test { Text(l10n("Synthetic test evidence. This is not a real employer receipt.")).foregroundStyle(.orange) }
                 }.font(.caption).padding(.top, 10)
+            } label: {
+                Text(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details"))
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }.font(.caption)
         }.frame(maxWidth: .infinity, alignment: .leading)
             .padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
