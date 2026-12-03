@@ -543,7 +543,25 @@ final class CareerSearchAlerts: ObservableObject {
         openedAlert = notificationID.map { id in
             SearchAlertOpenedNotification(id: id, roles: saved.alertRecords?.first(where: { $0.id == id })?.roles)
         }
+        let advertisedIDs = Set(openedAlert?.roles?.map(\.id) ?? [])
         await discovery.search()
+        guard ticket == generation, request == openedAlertRequest, watch?.id == saved.id,
+              discovery.currentScope == saved.scope, activeScopeMatches(saved),
+              discovery.query == saved.query, discovery.lastQuery == saved.query,
+              discovery.error == nil, !Task.isCancelled else { return }
+        // The original card stays visible even when the role has moved off the
+        // first page. Load only this notification's still-live roles for native
+        // details; an unavailable role keeps its original employer link above.
+        var pages = 0
+        while !advertisedIDs.isEmpty, discovery.canLoadMore, pages < 40,
+              !advertisedIDs.isSubset(of: Set(discovery.jobs.map(\.id))) {
+            pages += 1
+            await discovery.search(more: true)
+            guard ticket == generation, request == openedAlertRequest, watch?.id == saved.id,
+                  discovery.currentScope == saved.scope, activeScopeMatches(saved),
+                  discovery.query == saved.query, discovery.lastQuery == saved.query,
+                  discovery.error == nil, !Task.isCancelled else { return }
+        }
     }
 
     @discardableResult
