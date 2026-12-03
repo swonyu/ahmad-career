@@ -1390,6 +1390,48 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testRevertingCheckpointedFollowUpKeepsTheSavedDayAfterRelaunch() {
+        let id = UUID().uuidString
+        let title = "Follow-up revert example"
+        var app = launch(id: id)
+        addLocalOpportunity(in: app, title: title)
+
+        func openFollowUp() -> XCUIElement {
+            tab("Saved", in: app)
+            let row = app.staticTexts[title]
+            reveal(row, in: app)
+            row.tap()
+            let edit = app.buttons["record.edit"]
+            reveal(edit, in: app)
+            edit.tap()
+            let followUp = app.switches["record.hasFollowUp"]
+            reveal(followUp, in: app)
+            return followUp
+        }
+
+        var followUp = openFollowUp()
+        XCTAssertEqual(followUp.value as? String, "0")
+        followUp.switches.firstMatch.tap()
+        XCTAssertEqual(followUp.value as? String, "1")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5)
+                      || app.state == .runningBackgroundSuspended)
+        app.terminate()
+        app = launch(id: id)
+        followUp = openFollowUp()
+        XCTAssertEqual(followUp.value as? String, "1", "The interrupted draft must actually have been restored")
+        followUp.switches.firstMatch.tap()
+        XCTAssertEqual(followUp.value as? String, "0")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app = launch(id: id)
+        followUp = openFollowUp()
+        XCTAssertEqual(followUp.value as? String, "0", "A reverted draft must not restore the discarded date")
+    }
+
+    @MainActor
     func testPrivateApplicationRecordPersistsAndCorrectionIsExplicit() {
         let id = UUID().uuidString, title = "Private record opportunity"
         var app = launch(id: id)
