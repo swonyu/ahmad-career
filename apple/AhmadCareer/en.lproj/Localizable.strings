@@ -75,6 +75,7 @@
 "Achievements you can substantiate" = "Achievements you can substantiate";
 "Action needed" = "Action needed";
 "Activity" = "Activity";
+"Ad" = "Ad";
 "Add" = "Add";
 "Add Saudi employers" = "Add Saudi employers";
 "Add a follow-up date in an application record to see it here." = "Add a follow-up date in an application record to see it here.";
@@ -335,6 +336,7 @@
 "Clarify the responsibilities, working hours, decision-making scope and expectations for this role." = "Clarify the responsibilities, working hours, decision-making scope and expectations for this role.";
 "Clear " = "Clear ";
 "Clear date" = "Clear date";
+"Clear only the job title or keywords; keep the same boards, location and remote setting." = "Clear only the job title or keywords; keep the same boards, location and remote setting.";
 "Clear phone data" = "Clear phone data";
 "Clear search" = "Clear search";
 "Clear search filters" = "Clear search filters";
@@ -1200,6 +1202,7 @@
 "Replace résumé with the backup PDF" = "Replace résumé with the backup PDF";
 "Replace this phone draft?" = "Replace this phone draft?";
 "Replace this workspace's last search" = "Replace this workspace's last search";
+"Report ad" = "Report ad";
 "Research checked" = "Research checked";
 "Research checked: {0} · Employer checked: {1}" = "Research checked: {0} · Employer checked: {1}";
 "Resolve profile changes" = "Resolve profile changes";
@@ -1212,6 +1215,7 @@
 "Resume record edit" = "Resume record edit";
 "Retention and removal" = "Retention and removal";
 "Retry Stop" = "Retry Stop";
+"Retry becomes available after {0}." = "Retry becomes available after {0}.";
 "Retry becomes available after {0}. Refresh this review when the waiting period ends." = "Retry becomes available after {0}. Refresh this review when the waiting period ends.";
 "Retry employer catalog" = "Retry employer catalog";
 "Retry employer directory" = "Retry employer directory";
@@ -1247,6 +1251,7 @@
 "Review saved phone draft" = "Review saved phone draft";
 "Review selected role requirements" = "Review selected role requirements";
 "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted." = "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted.";
+"Review the eligible jobs before approving." = "Review the eligible jobs before approving.";
 "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission." = "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission.";
 "Review the exact details below. Only eligible applications in this review will be sent." = "Review the exact details below. Only eligible applications in this review will be sent.";
 "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included." = "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.";
@@ -1370,6 +1375,7 @@
 "Search countries" = "Search countries";
 "Search is temporarily busy. Wait before trying again." = "Search is temporarily busy. Wait before trying again.";
 "Search jobs" = "Search jobs";
+"Search listed Saudi employer boards" = "Search listed Saudi employer boards";
 "Search privacy and data use" = "Search privacy and data use";
 "Search receipts by role, employer or reference" = "Search receipts by role, employer or reference";
 "Search saved opportunities" = "Search saved opportunities";
@@ -1384,6 +1390,7 @@
 "Search target countries" = "Search target countries";
 "Search the public employer board for " = "Search the public employer board for ";
 "Search the public employer board for {0}" = "Search the public employer board for {0}";
+"Search without job title or keywords" = "Search without job title or keywords";
 "Searches titles, employers and available summaries." = "Searches titles, employers and available summaries.";
 "Searching employer boards…" = "Searching employer boards…";
 "Select Saudi employers only" = "Select Saudi employers only";
@@ -1707,6 +1714,7 @@
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "The suggested boards found no matches. Search Tamara's public board with these filters.";
+"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting." = "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.";
 "The watched boards could not be checked completely. No alert was sent." = "The watched boards could not be checked completely. No alert was sent.";
 "The workspace changed during its read." = "The workspace changed during its read.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "The workspace changed while choosing a PDF. Choose it again from the intended profile.";
@@ -1770,6 +1778,7 @@
 "This change could not be saved. Your previous records are intact. Check device storage and try again." = "This change could not be saved. Your previous records are intact. Check device storage and try again.";
 "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept." = "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept.";
 "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone." = "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone.";
+"This connection can approve these jobs after the remaining retry wait ends." = "This connection can approve these jobs after the remaining retry wait ends.";
 "This connection cannot download a complete recovery file." = "This connection cannot download a complete recovery file.";
 "This connection has expired. Pair this phone again to reconnect to your workspace." = "This connection has expired. Pair this phone again to reconnect to your workspace.";
 "This count covers the boards we could compare. Other results may need a complete check first." = "This count covers the boards we could compare. Other results may need a complete check first.";
@@ -1837,6 +1846,7 @@
 "This replaces the phone draft and any PDF selected only on this phone." = "This replaces the phone draft and any PDF selected only on this phone.";
 "This replaces the profile draft shown here. It is sent to the service only when you save your profile there." = "This replaces the profile draft shown here. It is sent to the service only when you save your profile there.";
 "This restores the same reviewed details. Stop this review first if you need to change them." = "This restores the same reviewed details. Stop this review first if you need to change them.";
+"This review changed. Check the jobs and approve again." = "This review changed. Check the jobs and approve again.";
 "This review has already started or changed. Stop it explicitly before creating a different review." = "This review has already started or changed. Stop it explicitly before creating a different review.";
 "This review has expired or your profile changed. Prepare it again." = "This review has expired or your profile changed. Prepare it again.";
 "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first." = "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first.";
