@@ -432,6 +432,48 @@ private final class HistorySuite {
             && isolated.jobs.first?["title"]?.string == "Workspace B Role" && isolatedService.calls.isEmpty,
             "Relaunch stays on workspace B and does not restore workspace A's mixed receipts")
     }
+    func lateConfirmationAfterWorkspaceSwitch() async throws {
+        scenarios.append("late confirmation of an uncertain receipt cannot enter the other workspace that saved the same posting")
+        let sharedURL = job["url"]!.string!
+        let second = "10000000-0000-4000-8000-000000000002"
+        var parked = try initial()
+        let bJob: [String: ApplicationValue] = ["id": .string("20000000-0000-4000-8000-000000000099"),
+            "url": .string(sharedURL), "title": .string("Workspace B Role"), "company": .string("Synthetic B"), "location": .string("Jeddah")]
+        parked.workspaceDrafts.append(PhoneWorkspaceDraft(scope: PhoneRecordScope(origin: origin, workspaceID: second),
+            profile: PhoneApplicationProfile(), profileNeedsSync: false, profileRevision: nil,
+            latestServerRevision: nil, latestServerProfile: nil, jobs: [bJob], opportunityDraft: PhoneOpportunityDraft()))
+        let uncertain = attempt(state: "uncertain", evidence: "live")
+        let (store, service, folder, _) = try fixture("late-switch", bytes: JSONEncoder().encode(parked), snapshot: snapshot([uncertain]))
+        let shown = await store.refresh()
+        try check(shown && store.workspaceScope.workspaceID == workspaceID && label(store.displayAttempts[0]) == "Needs verification"
+            && store.displayUncertainApplicationCount == 1 && store.displayAttempts[0]["url"]?.string == sharedURL,
+            "Workspace A shows the uncertain receipt for the shared posting before the switch")
+        let gate = HistoryGate(); service.delayedWorkspace = { try await gate.wait() }
+        let confirmed = attempt(state: "confirmed", evidence: "live")
+        let task = Task { await store.refresh() }
+        for _ in 0..<1000 {
+            if gate.started { break }
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        try check(gate.started, "late confirmation reached the in-flight workspace read")
+        let opened = store.openPhoneWorkspace(PhoneRecordScope(origin: origin, workspaceID: second), context: store.workspaceActionContext)
+        gate.finish(snapshot([confirmed]))
+        let accepted = await task.value
+        for _ in 0..<1000 {
+            if service.calls.contains("POST session/revoke") { break }
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        let saved = try bytes(folder)
+        let text = String(data: saved, encoding: .utf8) ?? ""
+        try check(opened && !accepted && store.workspaceScope.workspaceID == second
+            && store.attempts.isEmpty && store.displayAttempts.isEmpty
+            && store.displayConfirmedApplicationCount == 0 && store.displayUncertainApplicationCount == 0
+            && store.jobs.count == 1 && store.jobs[0]["url"]?.string == sharedURL && store.jobs[0]["title"]?.string == "Workspace B Role"
+            && !store.showingSavedApplicationHistory && !store.canExportApplicationReceipts
+            && service.calls == ["GET workspace", "GET workspace", "POST session/revoke"]
+            && !text.contains("synthetic-provider-receipt") && !text.contains(attemptID),
+            "refresh discards the old confirmation after openPhoneWorkspace rotates the session, so workspace B keeps only its saved posting")
+    }
     func run() async throws {
         try closedCopy()
         let good = try await actualOfflineRestart()
@@ -439,6 +481,7 @@ private final class HistorySuite {
         try await classifications(good)
         try twoWorkspaces(good)
         try await mixedReceiptCounts()
+        try await lateConfirmationAfterWorkspaceSwitch()
         try rejectedCaches(good)
         try await connectionChanges(good)
         try await failedWrite(good)
