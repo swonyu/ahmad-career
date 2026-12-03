@@ -360,13 +360,17 @@ final class CareerSearchAlerts: ObservableObject {
     func attach(to scope: PhoneRecordScope) {
         guard scope.valid else { return }
         UserDefaults.standard.set(scopeTag(scope), forKey: scopePreferenceKey)
+        if watch == nil, !storageProblem, FileManager.default.fileExists(atPath: file.path) {
+            // A cold launch can reach this workspace before its scope preference
+            // was available, so reload suppressed a watch that belongs here.
+            reload()
+        }
         if let watch {
             if watch.scope != scope {
                 discardWatch(reason: "The earlier search alert watch was cleared after changing workspaces.")
             }
         } else if !storageProblem && FileManager.default.fileExists(atPath: file.path) {
-            // A saved watch for a different active scope was suppressed on
-            // reload. Remove its private query when this workspace attaches.
+            // The file belongs to another workspace. Remove its private query.
             discardWatch(reason: "The earlier search alert watch was cleared after changing workspaces.")
         }
     }

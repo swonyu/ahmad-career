@@ -490,6 +490,44 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         center.delegate = previous
     }
 
+    func testColdLaunchWithMissingScopePreferenceRestoresTheSameWatch() async throws {
+        let fixture = try await startedWatch()
+        let role = try XCTUnwrap(fixture.discovery.jobs.first)
+        var watch = try XCTUnwrap(fixture.alerts.watch)
+        watch.latestMatchIDs = [role.id]
+        let restored = fixture.root.appendingPathComponent("cold-same/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: restored.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: restored)
+        UserDefaults.standard.removeObject(forKey: "career.search.activeScope." + fixture.root.lastPathComponent)
+        fixture.alerts.configure(file: restored, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: restored.path))
+        fixture.discovery.attach(to: PhoneRecordScope())
+        XCTAssertEqual(fixture.alerts.watch?.id, watch.id)
+        XCTAssertEqual(fixture.alerts.watch?.latestMatchIDs, [role.id])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: restored.path))
+        XCTAssertNil(fixture.alerts.statusKey)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+    }
+
+    func testMissingScopePreferenceStillRemovesAnotherWorkspaceWatch() async throws {
+        let fixture = try await startedWatch()
+        let watch = try XCTUnwrap(fixture.alerts.watch)
+        let copy = fixture.root.appendingPathComponent("cold-other/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: copy)
+        UserDefaults.standard.removeObject(forKey: "career.search.activeScope." + fixture.root.lastPathComponent)
+        fixture.alerts.configure(file: copy, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.watch)
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertEqual(fixture.alerts.statusKey, "The earlier search alert watch was cleared after changing workspaces.")
+    }
+
     func testNewSummaryReplacesOlderSearchAlertsAndKeepsFollowUps() async throws {
         let fixture = try await startedWatch()
         let due = try makeDue(fixture)
