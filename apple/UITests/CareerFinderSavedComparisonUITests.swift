@@ -450,6 +450,13 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
                 app.staticTexts["jobShare.line.\(index)"].label == line
             } && app.staticTexts["jobShare.url"].label == address
         }
+        try require(app.links.matching(NSPredicate(format: "label == %@", "Open employer posting")).count == 1,
+            "The employer posting is a link", app: app)
+        try require(app.buttons["jobShare.send"].exists
+            && app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count == 0,
+            "Share is a button and is not a link", app: app)
+        try require(app.links.matching(NSPredicate(format: "label == %@", address)).count == 0,
+            "The preview URL is text and is not a second destination", app: app)
         try capture("public-preview", anchor: app.staticTexts["jobShare.url"], app: app,
             companions: lines.indices.map { app.staticTexts["jobShare.line.\($0)"] })
         try tap(app.buttons["Share job link"], app: app)
@@ -498,11 +505,11 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
         let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
         let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))
-        try wait("The employer link is one reachable control", app: app) {
-            let sameControl = linkQuery.count == 1 && buttonQuery.count == 1 && linkQuery.element.frame.equalTo(buttonQuery.element.frame)
-            return linkQuery.count + buttonQuery.count == 1 || sameControl
+        try wait("The employer posting is one link", app: app) {
+            let sameControl = buttonQuery.count == 1 && linkQuery.element.frame.equalTo(buttonQuery.element.frame)
+            return linkQuery.count == 1 && (buttonQuery.count == 0 || sameControl)
         }
-        let employerLink = linkQuery.count == 1 ? linkQuery.element : buttonQuery.element
+        let employerLink = linkQuery.element
         try reveal(employerLink, app: app)
         try require(whole(employerLink, app: app) && employerLink.frame.height >= 44,
             "The employer link stays whole and at least 44 points at the largest text", app: app)
@@ -520,8 +527,11 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
             "The public URL wraps inside the row at the largest text", app: app)
         let send = app.buttons["jobShare.send"]
         try reveal(send, app: app)
-        try require(whole(send, app: app) && send.frame.height >= 44,
-            "Share stays a whole 44-point control and is not activated", app: app)
+        try require(whole(send, app: app) && send.frame.height >= 44
+            && app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count == 0,
+            "Share stays a whole 44-point button and is not a link", app: app)
+        try require(app.links.matching(NSPredicate(format: "label == %@", address)).count == 0,
+            "The preview URL is text and is not a second destination", app: app)
         let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
         let shown = lines.indices.map { app.staticTexts["jobShare.line.\($0)"].label } + [url.label]
         try require(shown.allSatisfy { line in privateMarks.allSatisfy { !line.contains($0) } },

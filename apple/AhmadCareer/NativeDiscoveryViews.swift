@@ -661,9 +661,9 @@ struct NativeJobShare: View {
             }
             Text(display.address)
                 .font(.subheadline).textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .environment(\.layoutDirection, .leftToRight)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("jobShare.url")
         }
     }
@@ -671,14 +671,16 @@ struct NativeJobShare: View {
     @ViewBuilder private func shareLine(_ line: ShareDisplay.Line, identifier: String) -> some View {
         let text = Text(line.text)
             .font(.subheadline).textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier(identifier)
-        if line.leftToRight {
-            text.environment(\.layoutDirection, .leftToRight)
-        } else {
-            text
+        Group {
+            if line.leftToRight {
+                text.environment(\.layoutDirection, .leftToRight)
+            } else {
+                text
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier(identifier)
     }
 }
 
