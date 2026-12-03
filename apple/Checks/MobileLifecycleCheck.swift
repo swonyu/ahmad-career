@@ -459,15 +459,20 @@ private final class LifecycleSuite {
         try check(restoredRead && store.currentLinkedInSuggestion(for: context) == suggestion,
                   "The same workspace may later offer a fresh suggestion again")
         await store.disconnect()
-        try check(store.currentLinkedInSuggestion(for: context) == nil,
-                  "Disconnect discards suggestion authority even when the old editor remains open")
+        try check(store.currentLinkedInSuggestion(for: context) == nil && store.offersHostedLinkedInSignIn,
+                  "Disconnect discards suggestion authority and still offers LinkedIn sign-in for the hosted workspace")
 
         let custom = TestService("https://custom.example")
         custom.handle = { _ in response }
         let (customStore, _, _) = try fixture(try initial(), service: custom)
         let customRead = await customStore.refresh()
-        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil
+                  && !customStore.offersHostedLinkedInSignIn,
                   "A custom service cannot impersonate the hosted LinkedIn suggestion source")
+        await customStore.disconnect()
+        try check(!customStore.connected && customStore.serviceAddress == "https://first.example"
+                  && !customStore.offersHostedLinkedInSignIn && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+                  "Disconnecting a custom service keeps that address and does not offer hosted LinkedIn sign-in")
         scenarios += 1
     }
 
@@ -521,8 +526,274 @@ private final class LifecycleSuite {
         scenarios += 1
     }
 
+    func expiredConnectionKeepsDrafts() async throws {
+        let expiry = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+        let job: [String: ApplicationValue] = ["id": .string("local-expiry"), "url": .string("https://jobs.example.com/expiry-note"),
+            "title": .string("Expiry role"), "company": .string("Synthetic"), "localOnly": .bool(true)]
+        func prepared() throws -> PhoneApplicationState {
+            var state = try initial()
+            state.jobs = [job]
+            var parked = PhoneApplicationProfile(); parked.firstName = "Workspace B"
+            state.workspaceDrafts = [PhoneWorkspaceDraft(scope: PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b"),
+                profile: parked, profileNeedsSync: false, profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil,
+                jobs: [], opportunityDraft: PhoneOpportunityDraft())]
+            return state
+        }
+        // A cancelled read returns to the open editor without dropping the session or the local note.
+        do {
+            let service = TestService(); service.handle = { _ in throw CancellationError() }
+            let (store, _, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing cancellation context") }
+            await store.refresh()
+            var note = PhoneRecordDraft(); note.note = "Note kept after cancellation"
+            var profile = store.profile; profile.firstName = "Kept after cancellation"
+            try check(store.connected && !tokens.values.isEmpty && store.message == nil
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == nil,
+                      "Cancelling a workspace read leaves the phone connected and does not invent a reconnect notice")
+            try check(store.keepRecordDraft(note, context: context) && store.keepProfileDraft(profile, context: store.editContext)
+                      && store.restoredRecordDraft(for: context)?.note == note.note && store.profile.firstName == profile.firstName,
+                      "Return after cancellation keeps the unfinished note and profile edit")
+            try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" }, "Cancellation performs no profile save or application request")
+            scenarios += 1
+        }
+        // Expiry while editing disconnects, names the next action, and still accepts the open editor's note.
+        do {
+            let service = TestService(); service.handle = { _ in throw MobileApplicationError(message: expiry, statusCode: 401) }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing expiry context") }
+            var profile = store.profile; profile.firstName = "Kept locally"
+            try check(store.keepProfileDraft(profile, context: store.editContext), "The open profile edit is checkpointed before the session expires")
+            await store.refresh()
+            try check(!store.connected && tokens.values.isEmpty && store.message == expiry
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && store.profile.firstName == "Kept locally" && store.profileNeedsSync,
+                      "A 401 expires the session, keeps the phone profile, and shows one reconnect notice")
+            var temporary = PhoneRecordDraft(); temporary.note = "Discarded after expiry"
+            try check(store.keepRecordDraft(temporary, context: context) && store.discardRecordDraft(context: context)
+                      && store.restoredRecordDraft(for: context) == nil, "Discard after expiry still removes only the unfinished note")
+            var note = PhoneRecordDraft(); note.note = "ملاحظة أثناء انتهاء الاتصال"
+            try check(!store.saveRecord(note, context: context) && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."
+                      && !store.connected && store.profile.firstName == "Kept locally",
+                      "Saving after expiry keeps the unfinished note locally and does not commit it")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing restored expiry context") }
+            try check(!reopened.connected && reopened.profile.firstName == "Kept locally"
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note && service.calls.allSatisfy { $0.route == "workspace" },
+                      "Relaunch after expiry stays disconnected and restores the profile and note")
+            scenarios += 1
+        }
+        // Explicit disconnect keeps the same local edits and names the disconnected state.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing disconnect context") }
+            var profile = store.profile; profile.firstName = "Kept after disconnect"
+            try check(store.keepProfileDraft(profile, context: store.editContext), "Disconnect starts from a checkpointed profile edit")
+            await store.disconnect()
+            var note = PhoneRecordDraft(); note.note = "Note kept after disconnect"
+            try check(!store.connected && tokens.values.isEmpty
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == store.message
+                      && store.message?.hasPrefix("Disconnected on this phone") == true
+                      && store.keepRecordDraft(note, context: context) && store.profile.firstName == profile.firstName,
+                      "Explicit disconnect removes the token, keeps local edits, and shows the disconnected next action")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing restored disconnect context") }
+            try check(!reopened.connected && reopened.profile.firstName == profile.firstName
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note,
+                      "Relaunch after an explicit disconnect does not restore the session and keeps the note")
+            scenarios += 1
+        }
+        // Switching workspaces parks the unfinished note with its original workspace.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return ["ok": .bool(true)]
+            }
+            var state = try prepared(); state.profile.firstName = "Workspace A"
+            let (store, folder, tokens) = try fixture(state, service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing switch context") }
+            let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext) && store.profile.firstName == "Workspace B"
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message)?.hasPrefix("Opened the saved phone workspace.") == true,
+                      "Opening another workspace disconnects and names reconnecting as the next action")
+            var note = PhoneRecordDraft(); note.note = "Note kept while switching"
+            try check(store.keepRecordDraft(note, context: context) && store.profile.firstName == "Workspace B",
+                      "The open editor can still checkpoint its note after the workspace switch")
+            let original = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            try check(store.openPhoneWorkspace(original, context: store.workspaceActionContext) && store.profile.firstName == "Workspace A",
+                      "Returning to the original workspace restores its profile and not the other workspace's")
+            guard let restored = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing returned switch context") }
+            let parked = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(store.restoredRecordDraft(for: restored)?.note == note.note
+                      && parked.workspaceDrafts.first { $0.scope.workspaceID == "workspace-b" }?.profile.firstName == "Workspace B",
+                      "The unfinished note returns with its workspace and the other profile stays parked")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName == "Workspace A", "Relaunch stays on the workspace that was open")
+            scenarios += 1
+        }
+        // Clearing the phone workspace still rejects the editor that was open before the clear,
+        // including after that workspace was left and opened again.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return ["ok": .bool(true)]
+            }
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing clear context") }
+            let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            let original = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext)
+                      && store.openPhoneWorkspace(original, context: store.workspaceActionContext)
+                      && store.clearWorkspaceOnPhone(context: store.workspaceActionContext),
+                      "Clearing succeeds after the workspace is left and reopened")
+            var note = PhoneRecordDraft(); note.note = "Must not return after clear"
+            try check(!store.keepRecordDraft(note, context: context) && store.restoredRecordDraft(for: context) == nil
+                      && store.profile.firstName.isEmpty && service.calls.allSatisfy { $0.route == "session/revoke" },
+                      "A cleared workspace does not accept the editor that was open before the clear")
+            scenarios += 1
+        }
+        // Cancelled pairing keeps the expiry notice. A later valid code for the same custom workspace restores the session and the private draft.
+        do {
+            let service = TestService()
+            var phase = "expire"
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" {
+                    if phase == "cancel" { throw CancellationError() }
+                    return ["sessionToken": .string("renewed-synthetic-token"), "workspaceId": .string("workspace-a"),
+                            "profile": .object(self.server(3, name: "Server person"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                if phase == "expire" { throw MobileApplicationError(message: expiry, statusCode: 401) }
+                return self.workspace(3, name: "Server person")
+            }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing re-pair context") }
+            var profile = store.profile; profile.firstName = "Private before expiry"
+            var note = PhoneRecordDraft(); note.note = "ملاحظة تبقى بعد إعادة الربط"
+            try check(store.keepProfileDraft(profile, context: store.editContext) && store.keepRecordDraft(note, context: context),
+                      "The private profile and Arabic note are checkpointed before expiry")
+            await store.refresh()
+            try check(!store.connected && tokens.values.isEmpty
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && store.profile.firstName == "Private before expiry" && store.profileNeedsSync
+                      && store.restoredRecordDraft(for: context)?.note == note.note,
+                      "Expired fake auth disconnects the custom workspace and keeps the private draft")
+            phase = "cancel"
+            let cancelled = await store.connect(address: "https://first.example", code: "CANCELLED")
+            try check(!cancelled && !store.connected && tokens.values.isEmpty
+                      && store.message == expiry
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && NativeApplicationsStore.connectionFailureIssue(connected: store.connected, message: store.message) == nil
+                      && NativeApplicationsStore.connectionFailureIssue(connected: false, message: "The pairing code was not accepted.") == "The pairing code was not accepted."
+                      && store.profile.firstName == "Private before expiry"
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("CANCELLED") }
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "Cancelling fake pairing does not connect, upload, or replace the reconnect notice")
+            phase = "valid"
+            let paired = await store.connect(address: "https://first.example", code: " VALID ")
+            try check(paired && store.connected && !tokens.values.isEmpty
+                      && store.serviceAddress == "https://first.example" && !store.offersHostedLinkedInSignIn
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == nil
+                      && store.profile.firstName == "Private before expiry" && store.profileNeedsSync
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("VALID") }
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A valid code reconnects the same custom workspace and keeps the private draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing relaunched re-pair context") }
+            let resumed = await reopened.refresh()
+            try check(resumed && reopened.connected && reopened.serviceAddress == "https://first.example"
+                      && !reopened.offersHostedLinkedInSignIn
+                      && reopened.profile.firstName == "Private before expiry"
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note,
+                      "Relaunch after a valid re-pair restores the custom connection and the private draft")
+            scenarios += 1
+        }
+        // A save while pairing is in flight must checkpoint the note, not merely say that it did.
+        do {
+            let service = TestService()
+            let gate = DelayedResponse()
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" { return try await gate.wait() }
+                return self.workspace(3)
+            }
+            let (store, _, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing busy-save context") }
+            let originalConnection = store.editContext, originalTokens = tokens.values
+            try check(store.connected && !originalTokens.isEmpty, "The pairing retry starts with an existing phone connection")
+            let connecting = Task { _ = await store.connect(address: "https://first.example", code: "BUSY") }
+            try await waitUntil { gate.started }
+            var note = PhoneRecordDraft(); note.note = "Note kept while pairing is busy"
+            try check(store.busy && !store.saveRecord(note, context: context)
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "Saving during a pairing request checkpoints the private note and does not upload it")
+            gate.fail(CancellationError())
+            _ = await connecting.value
+            try check(store.connected && store.editContext == originalConnection && tokens.values == originalTokens
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving.",
+                      "Cancelling the busy pairing keeps the original token, workspace, checkpointed note, and notice")
+            scenarios += 1
+        }
+        // Removing the saved link must still store the open note. The refusal already says that it does.
+        do {
+            let service = TestService()
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job),
+                  let removal = store.removalContext("local-expiry"), store.removeLocalJob(removal) else {
+                throw MobileApplicationError(message: "Missing removed-link context")
+            }
+            var note = PhoneRecordDraft(); note.note = "Note kept after the saved link was removed"
+            try check(!store.saveRecord(note, context: context)
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+                      && service.calls.isEmpty && store.currentRecord(for: job) == nil,
+                      "A removed saved link checkpoints the open private note and does not upload it")
+            scenarios += 1
+        }
+        // A second tap while pairing is in flight must not replace the reconnect notice or send another code.
+        do {
+            let service = TestService()
+            let gate = DelayedResponse()
+            var phase = "expire"
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" { return try await gate.wait() }
+                if phase == "expire" { throw MobileApplicationError(message: expiry, statusCode: 401) }
+                return self.workspace(3)
+            }
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing second-pairing context") }
+            var note = PhoneRecordDraft(); note.note = "Note kept when pairing is already running"
+            try check(store.keepRecordDraft(note, context: context), "The private note is stored before the second pairing attempt")
+            await store.refresh()
+            phase = "pair"
+            let connecting = Task { _ = await store.connect(address: "https://first.example", code: "FIRST") }
+            try await waitUntil { gate.started && store.busy }
+            let second = await store.connect(address: "https://first.example", code: "SECOND")
+            let sessionPosts = service.calls.filter { $0.route == "session" && $0.method == "POST" }
+            try check(!second && store.busy && store.message == expiry
+                      && sessionPosts.count == 1 && sessionPosts.first?.body?["pairingCode"] == .string("FIRST")
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A second pairing attempt keeps the expiry notice, the private note, and sends no other code")
+            gate.fail(CancellationError())
+            _ = await connecting.value
+            try check(!store.connected && store.message == expiry && store.restoredRecordDraft(for: context)?.note == note.note,
+                      "Cancelling the in-flight pairing leaves the expiry notice and the private note")
+            scenarios += 1
+        }
+    }
+
     func run() async throws {
         try await blankPairingCodeRejection()
+        try await expiredConnectionKeepsDrafts()
         try await linkedInSuggestionLifecycle()
         try await replacementReviewTransitions()
         try await savedComparisonLifecycle()
@@ -2466,14 +2737,16 @@ private final class LifecycleSuite {
         do {
             let service = TestService()
             let (fresh, folder, _) = try fixture(PhoneApplicationState(), service: service)
-            try check(fresh.connectionSetupAddress == MobileApplicationPolicy.hostedServiceOrigin && fresh.serviceAddress.isEmpty,
-                      "The new-service preset is presentation only")
+            try check(fresh.connectionSetupAddress == MobileApplicationPolicy.hostedServiceOrigin && fresh.serviceAddress.isEmpty
+                      && fresh.offersHostedLinkedInSignIn,
+                      "The new-service preset is presentation only and can start hosted LinkedIn sign-in")
             try check(!fresh.connected && service.calls.isEmpty, "Opening a new phone workspace makes no hosted request")
             let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
             try check(stored.serviceAddress.isEmpty && !stored.connectionEnabled, "The preset does not persist a connection without pairing")
             let (existing, _, _) = try fixture(initial(), service: service)
-            try check(existing.connectionSetupAddress == "https://first.example" && existing.serviceAddress == "https://first.example",
-                      "An existing companion origin is preserved exactly")
+            try check(existing.connectionSetupAddress == "https://first.example" && existing.serviceAddress == "https://first.example"
+                      && !existing.offersHostedLinkedInSignIn,
+                      "An existing companion origin is preserved exactly and does not offer hosted LinkedIn sign-in")
             scenarios += 1
         }
         // Node companions and unknown future capabilities keep their existing GET-only polling behavior.
