@@ -966,6 +966,12 @@ struct CVProfileSuggestions {
                 guard let code = countryCodes[country.lowercased()], country.count > 2 || country == country.uppercased() else { continue }
                 let city = String(line[..<boundary]).trimmingCharacters(in: separators)
                 let words = city.split(whereSeparator: { $0.isWhitespace })
+                // QA and IT are both country codes and common job-title abbreviations.
+                if ["QA", "IT"].contains(country), ![",", "،", "-", "–"].contains(line[boundary]),
+                   ["software", "quality", "technical", "engineering", "engineer", "developer", "analyst",
+                    "senior", "junior", "automation", "support", "systems", "manager", "lead"].contains(where: { term in
+                       words.contains { $0.lowercased() == term }
+                   }) { continue }
                 guard (1...3).contains(words.count), (2...50).contains(city.count),
                       city.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters).union(.whitespaces).contains($0) }),
                       words.allSatisfy({ !forbidden.contains($0.lowercased()) }) else { continue }

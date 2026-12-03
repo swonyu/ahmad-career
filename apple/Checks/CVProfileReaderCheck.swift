@@ -86,6 +86,15 @@ struct CVProfileReaderCheck {
                 && header.values[.workModes] == "on-site, hybrid, remote",
                 "read location and explicit availability as separate contact header details")
         }
+        let qaRole = "Nora Example\nSoftware QA | Web, Mobile & API Testing\n"
+        let noLocation = CVProfileSuggestions(text: qaRole + "nora@example.test", fingerprint: "role-only")
+        let withLocation = CVProfileSuggestions(text: qaRole + "Jeddah, Saudi Arabia | Available immediately\nnora@example.test",
+                                                fingerprint: "role-and-location")
+        let inQatar = CVProfileSuggestions(text: "Nora Example\nDoha QA\nnora@example.test", fingerprint: "qatar")
+        check(noLocation.values[.city] == nil && noLocation.values[.country] == nil
+            && withLocation.values[.city] == "Jeddah" && withLocation.values[.country] == "SA"
+            && inQatar.values[.city] == "Doha" && inQatar.values[.country] == "QA",
+            "job abbreviations never override a real location, and city plus country code remains supported")
         let nonPreference = CVProfileSuggestions(text: "Nora Example\nTarget countries: Saudi Arabia (Saudi National)\nWorked on on-site, hybrid or remote tooling\nnora@example.test",
                                                  fingerprint: "fictional-narrative")
         check(nonPreference.values[.city] == nil && nonPreference.values[.country] == nil
