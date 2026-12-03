@@ -1026,10 +1026,36 @@ final class CareerFinderUITests: XCTestCase {
             ("(en)", "Search", "Application profile", "Profile and résumé", "Set up my profile"),
             ("(ar)", "البحث", "ملف التقديم", "الملف الشخصي والسيرة الذاتية", "إعداد ملفي الشخصي")
         ] {
-            let app = launch(languages: language)
+            let id = UUID().uuidString
+            var app = launch(id: id, languages: language)
             let suffix = language == "(ar)" ? "ar" : "en"
             capture("home-dark-before-" + suffix, app: app)
             XCTAssertTrue(app.staticTexts[profileSection].exists, "The first-run section names both the profile and CV")
+            let missingCV = app.buttons["profile.essential.resume"]
+            XCTAssertEqual(missingCV.label, language == "(ar)" ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed")
+            XCTAssertTrue(missingCV.isHittable, "The missing-CV checklist row is a reachable Home action")
+            missingCV.tap()
+            let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            XCTAssertTrue(files.waitForExistence(timeout: 20), "One Home tap opens the existing system PDF picker")
+            let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+                NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+            XCTAssertTrue(recents.waitForExistence(timeout: 10))
+            recents.tap()
+            let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"]))
+            XCTAssertTrue(cancel.element.waitForExistence(timeout: 10))
+            XCTAssertEqual(cancel.count, 1)
+            XCTAssertTrue(cancel.element.isHittable)
+            capture("home-dark-cv-files-" + suffix, app: app)
+            cancel.element.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5),
+                          "Cancelling Files returns to the same profile editor")
+            app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "Cancelling selection leaves the Home CV need unchanged")
+            app.terminate()
+            app = launch(id: id, languages: language)
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "The unsatisfied CV row remains actionable after relaunch")
             let profile = app.buttons["home.applicationProfile"]
             XCTAssertEqual(profile.label, setupTitle, "The first-run action describes the full editor rather than only one field")
             reveal(profile, in: app); profile.tap()
@@ -2100,6 +2126,41 @@ final class CareerFinderUITests: XCTestCase {
             refresh.tap()
             XCTAssertTrue(explanation.exists, "Refreshing an offline service must preserve its explicit availability state")
             capture("15-\(availability)-refresh-reachable", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testApplicationCoverageFollowsServiceAvailability() {
+        let cases: [(availability: String?, language: String, title: String, status: String?, action: String)] = [
+            (nil, "(en)", "Job links and applications", nil, "Search jobs"),
+            ("unverified", "(en)", "Job links and applications", "Submission availability is unverified", "Select opportunities to check"),
+            ("disabled", "(en)", "Job links and applications", "Auto Apply is not activated", "Select opportunities to check"),
+            ("enabled", "(en)", "Job links and applications", nil, "Select opportunities to apply"),
+            (nil, "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "البحث عن وظائف"),
+            ("unverified", "(ar)", "روابط الوظائف وطلبات التوظيف", "لم يُتحقق من إتاحة الإرسال", "اختر فرصًا للتحقق منها"),
+            ("disabled", "(ar)", "روابط الوظائف وطلبات التوظيف", "التقديم التلقائي غير مفعّل", "اختر فرصًا للتحقق منها"),
+            ("enabled", "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "اختر فرصًا للتقديم عليها")
+        ]
+        for state in cases {
+            let app = launch(availability: state.availability, languages: state.language)
+            tab(state.language == "(ar)" ? "التقديم" : "Apply", in: app)
+            let content = app.scrollViews["applications.content"]
+            let status = content.staticTexts["applications.availability.heading"]
+            if let expected = state.status {
+                revealInApplicationContent(status, app: app)
+                XCTAssertEqual(status.label, expected)
+            } else {
+                XCTAssertFalse(status.exists, "No disabled or unverified card belongs in an enabled or disconnected workspace")
+            }
+            let action = app.buttons[state.availability == nil ? "applications.manual" : "applications.review"]
+            XCTAssertEqual(action.label, state.action)
+            let coverage = content.staticTexts[state.title]
+            revealInApplicationContent(coverage, app: app)
+            XCTAssertTrue(coverage.isHittable)
+            let staleCopy = state.language == "(ar)" ? "الإرسال التلقائي الفعلي معطّل حاليًا في المعاينة المستضافة" : "Live automatic submissions are currently disabled on the hosted preview"
+            XCTAssertFalse(content.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", staleCopy)).firstMatch.exists)
+            capture("application-coverage-\(state.availability ?? "offline")-\(state.language == "(ar)" ? "ar" : "en")", app: app)
             app.terminate()
         }
     }

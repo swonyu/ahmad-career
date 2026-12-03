@@ -230,7 +230,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, opportunity, boards
+    case profile, resume, opportunity, boards
     var id: String { rawValue }
 }
 
@@ -266,7 +266,7 @@ private struct NativeShortlistScreen: View {
                           systemImage: "person.crop.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
-                NativeProfileEssentials(profile: applications.profile)
+                NativeProfileEssentials(profile: applications.profile) { sheet = .resume }
             }
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
@@ -294,6 +294,7 @@ private struct NativeShortlistScreen: View {
         .sheet(item: $sheet) { destination in
             switch destination {
             case .profile: NativeApplicationProfileEditor(model: applications)
+            case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
             case .boards: NativeDiscoveryBoards()
             }
@@ -484,7 +485,7 @@ private struct NativeSavedComparisonSheet: View {
         NavigationStack {
             NativeList {
                 if let items = model.savedComparisonItems(keys) {
-                    if dynamicTypeSize.isAccessibilitySize {
+                    if dynamicTypeSize >= .xxxLarge {
                         ForEach(Array(items.enumerated()), id: \.element.key.rowID) { index, item in
                             NativeSavedComparisonCard(item: item, index: index)
                         }
@@ -532,8 +533,8 @@ private func savedComparisonFactContext(_ item: PhoneSavedComparisonItem, index:
         + l10n.format("{0} at {1}", [title, company]) + " · " + savedComparisonLocation(item, l10n)
 }
 
-/// At standard text sizes, shared rows keep both openings visible together.
-/// Accessibility text keeps the existing full-width cards and natural reading order.
+/// Below XXXL, shared rows keep both openings visible together.
+/// XXXL and accessibility text use full-width cards and natural reading order.
 private struct NativeSavedComparisonColumns: View {
     @NativeLocalization private var l10n
     let items: [PhoneSavedComparisonItem]

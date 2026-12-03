@@ -846,8 +846,19 @@ final class NativeApplicationsStore: ObservableObject {
             : "Disconnected for this session. " + issues.joined(separator: " ")
         return retired
     }
+    /// Leading and trailing whitespace is removed. A blank or whitespace-only code is absent.
+    static func acceptedPairingCode(_ raw: String) -> String? {
+        let code = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return code.isEmpty ? nil : code
+    }
     func connect(address: String, code: String) async -> Bool {
-        guard let origin = MobileApplicationPolicy.serviceURL(address), let operation = beginOperation() else {
+        guard let origin = MobileApplicationPolicy.serviceURL(address) else {
+            message = "Enter the HTTPS address from your application-service invitation."; return false
+        }
+        guard let pairingCode = Self.acceptedPairingCode(code) else {
+            message = "Enter the one-time pairing code from your service."; return false
+        }
+        guard let operation = beginOperation() else {
             message = "Enter the HTTPS address from your application-service invitation."; return false
         }
         defer { finishOperation(operation) }
@@ -857,7 +868,7 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             let created = try clientFactory(origin, nil); candidate = created
             let response = try await created.response("session", method: "POST",
-                body: ["pairingCode": .string(code.trimmingCharacters(in: .whitespacesAndNewlines))])
+                body: ["pairingCode": .string(pairingCode)])
             guard generation == sessionGeneration else { created.invalidate(); return false }
             guard let token = response["sessionToken"]?.string, !token.isEmpty,
                   let workspace = response["workspaceId"]?.string, !workspace.isEmpty else {

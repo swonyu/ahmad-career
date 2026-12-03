@@ -218,10 +218,10 @@ enum CareerAppEnvironment {
                     clientFactory: { _, _ in service })
             }
             if let availability = ProcessInfo.processInfo.environment["CAREER_UI_APPLICATION_AVAILABILITY"],
-               ["disabled", "unverified"].contains(availability) {
+               ["disabled", "unverified", "enabled"].contains(availability) {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
                 do {
-                    return try makeAvailabilityAcceptanceStore(folder: folder, liveEnabled: availability == "disabled" ? false : nil,
+                    return try makeAvailabilityAcceptanceStore(folder: folder, liveEnabled: availability == "unverified" ? nil : availability == "enabled",
                         includeOrphanRecord: ProcessInfo.processInfo.environment["CAREER_UI_ORPHAN_RECORD"] == "1",
                         includeConnectedBookmark: ProcessInfo.processInfo.environment["CAREER_UI_CONNECTED_BOOKMARK"] == "1",
                         includeLinkedInSuggestion: ProcessInfo.processInfo.environment["CAREER_UI_LINKEDIN_SUGGESTION"] == "1")

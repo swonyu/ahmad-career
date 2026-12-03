@@ -449,7 +449,58 @@ private final class LifecycleSuite {
         scenarios += 1
     }
 
+    func blankPairingCodeRejection() async throws {
+        let service = TestService()
+        service.handle = { call in
+            throw MobileApplicationError(message: "Synthetic transport refused \(call.method) \(call.route)")
+        }
+        final class TransportCount { var value = 0 }
+        let transports = TransportCount()
+        var state = PhoneApplicationState()
+        state.profile.firstName = "Kept"
+        let (store, folder, _) = try fixture(state, service: service, factory: { _, _ in
+            transports.value += 1
+            return service
+        })
+        let draftURL = folder.appendingPathComponent("phone-draft.json")
+        let preserved = try Data(contentsOf: draftURL)
+        try check(transports.value == 0 && service.calls.isEmpty && !store.connected && !store.busy
+                  && store.profile.firstName == "Kept",
+                  "A disconnected phone with a saved draft does not open a transport")
+        let blanks = ["", " ", "\n", "\t", " \n\t ", "\u{00a0}", "\u{2003}\u{000c}"]
+        for code in blanks {
+            try check(NativeApplicationsStore.acceptedPairingCode(code) == nil,
+                      "The connection button treats a blank code as ineligible")
+            let accepted = await store.connect(address: "https://first.example", code: code)
+            try check(!accepted && transports.value == 0 && service.calls.isEmpty && !store.connected && !store.busy
+                      && store.profile.firstName == "Kept"
+                      && store.message == "Enter the one-time pairing code from your service.",
+                      "A blank or whitespace-only pairing code is refused before any transport")
+        }
+        let wrongAddress = await store.connect(address: "http://insecure.example", code: "  SYNTHETIC  ")
+        try check(!wrongAddress && transports.value == 0 && service.calls.isEmpty && !store.connected
+                  && store.profile.firstName == "Kept"
+                  && store.message == "Enter the HTTPS address from your application-service invitation.",
+                  "An invalid service address is refused before the pairing transport")
+        let kept = [("  SYNTHETIC  ", "SYNTHETIC"), ("SYNTHETIC\n", "SYNTHETIC"), (" AB CD ", "AB CD")]
+        for (entered, expected) in kept {
+            try check(NativeApplicationsStore.acceptedPairingCode(entered) == expected,
+                      "A usable pairing code keeps its trimmed text")
+            let before = transports.value
+            let accepted = await store.connect(address: "https://first.example", code: entered)
+            try check(!accepted && transports.value == before + 1 && service.calls.count == transports.value
+                      && service.calls.last?.route == "session" && service.calls.last?.method == "POST"
+                      && service.calls.last?.body?["pairingCode"] == .string(expected)
+                      && !store.connected && !store.busy && store.profile.firstName == "Kept",
+                      "A trimmed pairing code is the only value offered to the refusing transport")
+        }
+        let after = try Data(contentsOf: draftURL)
+        try check(after == preserved, "Rejected and refused pairing attempts leave the saved phone draft unchanged")
+        scenarios += 1
+    }
+
     func run() async throws {
+        try await blankPairingCodeRejection()
         try await linkedInSuggestionLifecycle()
         try await replacementReviewTransitions()
         try await savedComparisonLifecycle()
