@@ -1228,6 +1228,29 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningScreenOffersBothLoginsAndKeepsGuestAccess() {
+        for (languages, google, linkedin, back) in [("(en)", "Log in with Google", "Log in with LinkedIn", "Done"),
+                                                    ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام لينكدإن", "تم")] {
+            let app = launch(largeText: true, languages: languages)
+            let g = app.buttons["home.login.google"], li = app.buttons["home.login.linkedin"]
+            XCTAssertTrue(g.waitForExistence(timeout: 5))
+            XCTAssertEqual(g.label, google)
+            XCTAssertEqual(li.label, linkedin)
+            XCTAssertTrue(g.isHittable && li.isHittable)
+            let code = app.buttons["home.login.code"]
+            reveal(code, in: app); code.tap()
+            let codeField = app.secureTextFields["connection.code"]
+            XCTAssertTrue(codeField.waitForExistence(timeout: 5))
+            XCTAssertTrue(codeField.isHittable, "Home code entry must be visible at accessibility text sizes")
+            app.navigationBars.buttons[back].tap()
+            let find = app.buttons["home.discover"]
+            reveal(find, in: app); find.tap()
+            XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testLinkedInSignInEntryFollowsProviderStatusOffline() {
         var app = launch(linkedInStatus: "available")
         var profile = app.buttons["home.applicationProfile"]
