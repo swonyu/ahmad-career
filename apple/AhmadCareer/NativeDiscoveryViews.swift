@@ -297,8 +297,13 @@ struct NativeDiscoveryScreen: View {
                 Section {
                     if let watch = searchAlerts.watch {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
-                                .font(.subheadline.weight(.semibold))
+                            Label {
+                                Text(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "bell.badge")
+                            }
+                            .font(.subheadline.weight(.semibold))
                             Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
                             Text(watchedEmployerNames(watch))
                         }
@@ -349,7 +354,11 @@ struct NativeDiscoveryScreen: View {
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     if searchAlerts.busy {
-                        ProgressView(l10n("Checking watched search for new matches…"))
+                        ProgressView {
+                            Text(l10n("Checking watched search for new matches…"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alerts.checking")
                     }
                     if let count = searchAlerts.newCount, count > 0 {
                         Text(count == 1 ? l10n("One new match found in the latest complete check.")

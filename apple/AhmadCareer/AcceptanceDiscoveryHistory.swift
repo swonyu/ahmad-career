@@ -57,7 +57,10 @@ final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
     }
 
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        guard cursor == nil, query.keywords.isEmpty, query.location.isEmpty, !query.remoteOnly,
+        // synthetic-switch is the one extra complete search the alert UI uses to
+        // show "Watching a previous search" without leaving this fixture.
+        let allowedKeywords = query.keywords.isEmpty || query.keywords == "synthetic-switch"
+        guard cursor == nil, allowedKeywords, query.location.isEmpty, !query.remoteOnly,
               query.sources.isEmpty || query.sources == [source.id] else {
             try record("rejected")
             throw DiscoveryFailure(message: "The synthetic search fixture rejected an unexpected request.")

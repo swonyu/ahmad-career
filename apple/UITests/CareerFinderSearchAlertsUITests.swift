@@ -149,6 +149,54 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         }
     }
 
+    func testReplacingTheWatchedSearchStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            let summary = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 8))
+            let field = app.textFields["discovery.keywords"]
+            for _ in 0..<16 {
+                if field.exists && field.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(field.isHittable, field.label)
+            field.tap()
+            field.typeText("synthetic-switch")
+            let keyboardSearch = app.buttons["discovery.keyboardSearch"]
+            if keyboardSearch.waitForExistence(timeout: 2), keyboardSearch.isHittable {
+                keyboardSearch.tap()
+            } else {
+                tap("discovery.search", in: app)
+            }
+            let previous = language == "ar" ? "تتم مراقبة بحث سابق" : "Watching a previous search"
+            let deadline = Date().addingTimeInterval(18)
+            while Date() < deadline {
+                if summary.exists && summary.label.contains(previous) { break }
+                if !summary.exists || !summary.isHittable { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(summary, in: app)
+            XCTAssertTrue(summary.isHittable, summary.label)
+            XCTAssertTrue(summary.label.contains(previous), summary.label)
+            let replace = app.buttons["discovery.alerts.replace"]
+            reveal(replace, in: app)
+            XCTAssertTrue(replace.isHittable, replace.label)
+            XCTAssertTrue(replace.label.contains(language == "ar" ? "راقب هذه النتائج بدلاً منها" : "Watch these results instead"), replace.label)
+            replace.tap()
+            let current = language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"
+            let replaced = Date().addingTimeInterval(18)
+            while Date() < replaced {
+                if summary.exists && summary.label.contains(current) { break }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            XCTAssertTrue(summary.label.contains(current), summary.label)
+            XCTAssertFalse(summary.label.contains(previous), summary.label)
+            app.terminate()
+        }
+    }
+
     func testOpenedAlertKeepsShowAllReachableAtLargestTextInEnglishAndArabic() {
         let role = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
         let earlier = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
