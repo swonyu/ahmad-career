@@ -248,6 +248,7 @@
     <string name="c_f0750058f390" formatted="false">"التحقق من خيارات التقديم"</string>
     <string name="c_8efb2035a282" formatted="false">"التحقق من الحالة لدى جهة العمل"</string>
     <string name="c_5eae821ef729" formatted="false">"التحقق من بصمة الملف"</string>
+    <string name="c_e17f8127b606" formatted="false">"تحقق من إعلان جهة العمل الأصلي"</string>
     <string name="c_feee917a8150" formatted="false">"التحقق من المواعيد النهائية المختارة"</string>
     <string name="c_0344e68a3e84" formatted="false">"تحقق من أن الوظيفة لا تزال مفتوحة وقارن جميع المتطلبات الإلزامية."</string>
     <string name="c_ce896a46888b" formatted="false">"تحقق من العنوان ضمن «استخدام خدمة أخرى» قبل الاتصال."</string>
@@ -1269,6 +1270,7 @@
     <string name="c_4b51d043e80c" formatted="false">"كلمات الوظيفة: {0}"</string>
     <string name="c_249a7e44258f" formatted="false">"دور أو مهارة أو كلمة مفتاحية"</string>
     <string name="c_c25337055464" formatted="false">"الأدوار"</string>
+    <string name="c_ab590571d44d" formatted="false">"الوظائف المذكورة في هذا التنبيه"</string>
     <string name="c_6c0eb53c884f" formatted="false">"الأدوار التي ترغب بها (افصل بينها بفواصل)"</string>
     <string name="c_6143d6e156cd" formatted="false">"أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج."</string>
     <string name="c_caa413ba667e" formatted="false">"تشغيل طلبات الاختبار الموافق عليها"</string>
@@ -1736,6 +1738,7 @@
     <string name="c_0859c7a5d6c7" formatted="false">"هذه السجلات منفصلة عن جميع الحسابات المتصلة. تشمل النسخة الاحتياطية الوظائف المحفوظة وملاحظات الإيصالات التي أدخلتها والخطوات التالية وملف التخطيط المحفوظ. ولا تتضمن بيانات الدخول أو موافقات التقديم."</string>
     <string name="c_83bd4d412731" formatted="false">"تغيرت هذه السجلات. راجع أحدث نسخها قبل الاختيار."</string>
     <string name="c_6238c72f230c" formatted="false">"تغيرت هذه النتائج أثناء التصفح. ابدأ بحثًا جديدًا؛ لا تزال النتائج السابقة موجودة."</string>
+    <string name="c_685d0d5527f7" formatted="false">"طابقت هذه الوظائف بحثك عند إرسال التنبيه. ربما غيّرت جهة العمل الإعلان أو أغلقته."</string>
     <string name="c_c8c635191404" formatted="false">"تحتاج سجلات الطلبات المحفوظة هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية."</string>
     <string name="c_378241ff2386" formatted="false">"تتجاوز حقول البحث الحدود المدعومة. احتُفظ ببيانات البحث المحفوظة سابقًا."</string>
     <string name="c_dba539cb87f7" formatted="false">"نتائج البحث متاحة الآن، لكن تعذر حفظها على هذا الهاتف."</string>
@@ -1797,6 +1800,7 @@
     <string name="c_eb0b37b02f6c" formatted="false">"هذا الرابط محفوظ بالفعل. تم الاحتفاظ بمسودتك غير المكتملة لتتمكن من مراجعة تفاصيلها أو تغيير الرابط."</string>
     <string name="c_626d66d10bf4" formatted="false">"هذا الرابط طويل جدًا. استخدم رابطًا أقصر."</string>
     <string name="c_41ab1155c42c" formatted="false">"تغيرت هذه الخطوة التالية. بقيت مسودتك محفوظة. صدّرها قبل إعادة تحميل النسخة المحفوظة."</string>
+    <string name="c_315737e0dcb2" formatted="false">"لم تعد الوظائف الأصلية لهذا التنبيه القديم محفوظة. راجع النتائج الحالية للبحث المتابَع."</string>
     <string name="c_b5ad610df328" formatted="false">"يفتح هذا مساحة عمل محلية فارغة مع الاحتفاظ بالملفات المشفرة الحالية. لا يسترجع المسودات غير القابلة للقراءة ولا يلغي أي جلسة خدمة سابقة. تبقى سجلات الخادم كما هي."</string>
     <string name="c_c97e92f5ae7a" formatted="false">"تغيرت هذه الفرصة أو أصبحت ضمن مراجعة. احتُفظ بها؛ حدّث الحالة قبل إزالتها."</string>
     <string name="c_ba0e33d18a4f" formatted="false">"تغيرت هذه الفرصة أو أُزيلت. احتُفظ بمسودة سجلك؛ أعد فتح تفاصيلها الحالية قبل الحفظ."</string>

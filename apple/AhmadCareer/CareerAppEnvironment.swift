@@ -17,6 +17,16 @@ enum CareerAppEnvironment {
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
 
     #if DEBUG
+    static func recordAcceptedExternalURL(_ url: URL) {
+        guard let root = acceptanceRoot else { return }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("external-link.txt")
+        let existing = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? Data((existing + url.absoluteString + "\n").utf8).write(to: file, options: .atomic)
+    }
+    #endif
+
+    #if DEBUG
     private static var currentSearchFixtures: [URL: AcceptanceCurrentSearchApply] = [:]
     private static func currentSearchFixture(_ root: URL) -> AcceptanceCurrentSearchApply {
         if let existing = currentSearchFixtures[root] { return existing }

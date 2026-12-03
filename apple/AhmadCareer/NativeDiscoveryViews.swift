@@ -28,6 +28,34 @@ struct NativeDiscoveryScreen: View {
     var body: some View {
       ScrollViewReader { scroll in
         NativeList {
+            if let opened = searchAlerts.openedAlert {
+                Section {
+                    if let roles = opened.roles {
+                        Text(l10n("These roles matched when this alert was sent. The employer may have changed or closed a posting."))
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        ForEach(roles, id: \.id) { role in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(role.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                                Text(role.company).font(.subheadline).foregroundStyle(.secondary)
+                                if let raw = role.url, let url = DiscoveryPolicy.supportedBoardURL(raw) {
+                                    Link(l10n("Check original employer posting"), destination: url)
+                                        .font(.subheadline).frame(minHeight: 44, alignment: .leading)
+                                        .accessibilityIdentifier("discovery.alert.originalLink.\(role.id)")
+                                }
+                            }
+                            .padding(.vertical, 5)
+                            .accessibilityIdentifier("discovery.alert.role.\(role.id)")
+                        }
+                    } else {
+                        Text(l10n("This older alert’s original roles are no longer saved. Review the watched search’s current results."))
+                            .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.alert.rolesUnavailable")
+                    }
+                } header: {
+                    Text(l10n("Roles from this alert"))
+                }
+                .id("discovery.alert.original")
+            }
             Section {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
@@ -168,31 +196,34 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.summary")
                     }
                     if discovery.hasSearchComparison {
+                        let compactZero = discovery.showsCompactZeroNewComparison
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(l10n("New since my last search")).font(.headline)
+                            if !compactZero { Text(l10n("New since my last search")).font(.headline) }
                             Text(l10n.format(discovery.newJobCount == 1 ? "{0} role new to this search" : "{0} roles new to this search", [String(discovery.newJobCount)]))
                                 .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("discovery.newCount")
-                            Text(l10n("First seen in this search, based on history saved on this phone."))
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            Button { discovery.showNewOnly.toggle() } label: {
-                                HStack {
-                                    Text(l10n("New only"))
-                                    Spacer(minLength: 8)
-                                    Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(NativeDesign.accent)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(l10n("New only"))
-                            .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
-                            .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
-                            .accessibilityIdentifier("discovery.newOnly")
-                            if discovery.searchNewResult?.coverageLimited == true {
-                                Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
+                            if !compactZero {
+                                Text(l10n("First seen in this search, based on history saved on this phone."))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Button { discovery.showNewOnly.toggle() } label: {
+                                    HStack {
+                                        Text(l10n("New only"))
+                                        Spacer(minLength: 8)
+                                        Image(systemName: discovery.showNewOnly ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(NativeDesign.accent)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(l10n("New only"))
+                                .accessibilityValue(l10n(discovery.showNewOnly ? "Selected" : "Not selected"))
+                                .accessibilityAddTraits(discovery.showNewOnly ? .isSelected : [])
+                                .accessibilityIdentifier("discovery.newOnly")
+                                if discovery.searchNewResult?.coverageLimited == true {
+                                    Text(l10n("This count covers the boards we could compare. Other results may need a complete check first."))
+                                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
                     }
@@ -453,7 +484,11 @@ struct NativeDiscoveryScreen: View {
     private var boardLabel: String {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
-    private func beginSearch() { focusedField = nil; Task { await discovery.search() } }
+    private func beginSearch() {
+        focusedField = nil
+        searchAlerts.clearOpenedAlert()
+        Task { await discovery.search() }
+    }
     private var coverageOpenToken: String {
         DiscoveryPresentation.coverageOpenToken(status: discovery.page?.status, jobIDs: discovery.jobs.map(\.id),
             sourceKeys: discovery.page?.sources.map { $0.id + ":" + $0.status } ?? []) ?? ""
@@ -665,7 +700,10 @@ private struct NativeDiscoveryJobDetail: View {
                 }
                 if let saveMessage { Text(l10n(saveMessage)).font(.footnote).foregroundStyle(.secondary) }
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                    Link(destination: url) {
+                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
+                              systemImage: "arrow.up.right.square")
+                    }.accessibilityIdentifier("discovery.externalPosting")
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
             } footer: {

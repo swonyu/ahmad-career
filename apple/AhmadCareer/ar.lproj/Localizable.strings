@@ -246,6 +246,7 @@
 "Check application options" = "التحقق من خيارات التقديم";
 "Check employer status" = "التحقق من الحالة لدى جهة العمل";
 "Check file fingerprint" = "التحقق من بصمة الملف";
+"Check original employer posting" = "تحقق من إعلان جهة العمل الأصلي";
 "Check selected deadlines" = "التحقق من المواعيد النهائية المختارة";
 "Check that the position is open and compare all mandatory requirements." = "تحقق من أن الوظيفة لا تزال مفتوحة وقارن جميع المتطلبات الإلزامية.";
 "Check the address under Use another service before connecting." = "تحقق من العنوان ضمن «استخدام خدمة أخرى» قبل الاتصال.";
@@ -1267,6 +1268,7 @@
 "Role words: {0}" = "كلمات الوظيفة: {0}";
 "Role, skill or keyword" = "دور أو مهارة أو كلمة مفتاحية";
 "Roles" = "الأدوار";
+"Roles from this alert" = "الوظائف المذكورة في هذا التنبيه";
 "Roles you want (separate with commas)" = "الأدوار التي ترغب بها (افصل بينها بفواصل)";
 "Run a complete current search before reviewing all results." = "أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج.";
 "Run approved test applications" = "تشغيل طلبات الاختبار الموافق عليها";
@@ -1734,6 +1736,7 @@
 "These records are separate from every connected account. A backup includes saved roles, self-entered receipt notes, next actions and the saved planning profile. It contains no account credentials or application approvals." = "هذه السجلات منفصلة عن جميع الحسابات المتصلة. تشمل النسخة الاحتياطية الوظائف المحفوظة وملاحظات الإيصالات التي أدخلتها والخطوات التالية وملف التخطيط المحفوظ. ولا تتضمن بيانات الدخول أو موافقات التقديم.";
 "These records changed. Review their latest versions before choosing." = "تغيرت هذه السجلات. راجع أحدث نسخها قبل الاختيار.";
 "These results changed while you were browsing. Start a new search; the previous results are still here." = "تغيرت هذه النتائج أثناء التصفح. ابدأ بحثًا جديدًا؛ لا تزال النتائج السابقة موجودة.";
+"These roles matched when this alert was sent. The employer may have changed or closed a posting." = "طابقت هذه الوظائف بحثك عند إرسال التنبيه. ربما غيّرت جهة العمل الإعلان أو أغلقته.";
 "These saved application records need a compatible app version. The original phone data has been preserved." = "تحتاج سجلات الطلبات المحفوظة هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية.";
 "These search fields exceed the supported limits. Earlier saved search data is kept." = "تتجاوز حقول البحث الحدود المدعومة. احتُفظ ببيانات البحث المحفوظة سابقًا.";
 "These search results are available now, but could not be saved on this phone." = "نتائج البحث متاحة الآن، لكن تعذر حفظها على هذا الهاتف.";
@@ -1795,6 +1798,7 @@
 "This link is already saved. Your unfinished draft is kept so you can review its details or change the link." = "هذا الرابط محفوظ بالفعل. تم الاحتفاظ بمسودتك غير المكتملة لتتمكن من مراجعة تفاصيلها أو تغيير الرابط.";
 "This link is too long. Use a shorter link." = "هذا الرابط طويل جدًا. استخدم رابطًا أقصر.";
 "This next action changed. Your draft is preserved. Export it before reloading the saved version." = "تغيرت هذه الخطوة التالية. بقيت مسودتك محفوظة. صدّرها قبل إعادة تحميل النسخة المحفوظة.";
+"This older alert’s original roles are no longer saved. Review the watched search’s current results." = "لم تعد الوظائف الأصلية لهذا التنبيه القديم محفوظة. راجع النتائج الحالية للبحث المتابَع.";
 "This opens an empty local workspace while preserving the existing encrypted files. It does not recover unreadable drafts or revoke any earlier service session. Your server records stay unchanged." = "يفتح هذا مساحة عمل محلية فارغة مع الاحتفاظ بالملفات المشفرة الحالية. لا يسترجع المسودات غير القابلة للقراءة ولا يلغي أي جلسة خدمة سابقة. تبقى سجلات الخادم كما هي.";
 "This opportunity changed or is part of a review. It was kept; refresh before removing it." = "تغيرت هذه الفرصة أو أصبحت ضمن مراجعة. احتُفظ بها؛ حدّث الحالة قبل إزالتها.";
 "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving." = "تغيرت هذه الفرصة أو أُزيلت. احتُفظ بمسودة سجلك؛ أعد فتح تفاصيلها الحالية قبل الحفظ.";

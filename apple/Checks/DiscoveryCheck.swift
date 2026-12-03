@@ -319,6 +319,27 @@ private final class DiscoverySuite {
         do {
             let service = DiscoveryStub(historyPage([1, 2])); let (model, _) = store(service)
             model.query = query; await model.search()
+            try check(!model.showsCompactZeroNewComparison, "A first baseline does not claim a completed zero-new comparison")
+            service.handle = { _, _ in self.historyPage([2, 3]) }; await model.search()
+            try check(model.newJobCount == 1 && !model.showsCompactZeroNewComparison,
+                      "A genuinely new result keeps the full comparison controls")
+            service.handle = { _, _ in self.historyPage([3, 2]) }; await model.search()
+            try check(model.newJobCount == 0 && model.showsCompactZeroNewComparison && model.visibleJobs.count == 2,
+                      "Only the complete, unfiltered zero-new comparison condenses to its count")
+            model.showNewOnly = true
+            try check(model.newJobCount == 0 && model.showNewOnly && !model.showsCompactZeroNewComparison && model.visibleJobs.isEmpty,
+                      "A selected zero-new filter keeps its reset controls available")
+            model.showNewOnly = false
+            try check(model.showsCompactZeroNewComparison && model.visibleJobs.count == 2,
+                      "Clearing the selected filter restores all results and the compact count")
+            service.handle = { _, _ in self.historyPage([3, 2], matched: 3, cursor: "more") }; await model.search()
+            try check(model.searchNewResult?.coverageLimited == true && !model.showsCompactZeroNewComparison,
+                      "Incomplete comparison coverage keeps the explanation and filter visible")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(historyPage([1, 2])); let (model, _) = store(service)
+            model.query = query; await model.search()
             service.handle = { _, _ in self.historyPage([2, 3], matched: 3, cursor: "more") }; await model.search()
             model.showNewOnly = true; service.handle = { _, _ in self.historyPage([4], matched: 3) }; await model.search(more: true)
             try check(model.searchNewResult?.newIds == [historyJob(3).id, historyJob(4).id] && model.showNewOnly && model.visibleJobs.count == 2 && model.jobs.count == 3,
@@ -1493,6 +1514,15 @@ private final class DiscoverySuite {
                 && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: false) == "Earlier result · confirm the posting is still open"
                 && DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false) == nil,
                 "A restored posting warns on its detail, and a stale posting keeps the stronger confirmation wording")
+            var supported = fixture.jobs[0]
+            supported.autoApplySupported = true
+            var stale = fixture.jobs[0]
+            stale.stale = true
+            try check(DiscoveryPresentation.detailExternalLinkKey(job: fixture.jobs[0], restored: false) == "Apply on the employer’s website"
+                && DiscoveryPresentation.detailExternalLinkKey(job: stale, restored: false) == "Open employer posting"
+                && DiscoveryPresentation.detailExternalLinkKey(job: fixture.jobs[0], restored: true) == "Open employer posting"
+                && DiscoveryPresentation.detailExternalLinkKey(job: supported, restored: false) == "Open employer posting",
+                "Only a fresh current manual-only result invites the employer website application route")
             try check(DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "complete") == "No matching jobs in these boards."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "partial") == "No matches in the results we could check."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "unavailable") == "Current openings could not be checked.", "Empty outcomes stay distinct")
