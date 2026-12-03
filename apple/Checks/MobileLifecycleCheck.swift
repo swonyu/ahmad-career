@@ -77,6 +77,28 @@ private final class LifecycleSuite {
         .object(["name": .string(profile.resumeName), "mime": .string("application/pdf"),
                  "size": .number(Double(profile.resumeSize ?? 0)), "sha256": .string(profile.resumeSHA256 ?? "")])
     }
+    /// The service résumé contract: the request carries name, mime, and dataBase64.
+    /// The stored public résumé is name, mime, size, and the SHA-256 of the decoded bytes.
+    func acceptedPublicResume(_ upload: [String: ApplicationValue]) throws -> [String: ApplicationValue] {
+        let allowed: Set<String> = ["name", "mime", "dataBase64"]
+        guard upload.keys.allSatisfy(allowed.contains),
+              let rawName = upload["name"]?.string, rawName.utf16.count <= 180,
+              upload["mime"]?.string == "application/pdf",
+              let encoded = upload["dataBase64"]?.string,
+              encoded.utf8.count <= ((MobileApplicationPolicy.maximumResumeBytes + 2) / 3) * 4,
+              let bytes = ApplicationReadWire.canonicalBase64(encoded),
+              (8...MobileApplicationPolicy.maximumResumeBytes).contains(bytes.count),
+              bytes.starts(with: Data("%PDF-".utf8)) else {
+            throw MobileApplicationError(message: "The uploaded résumé is not a valid PDF byte stream.")
+        }
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.lowercased().hasSuffix(".pdf"), !name.hasPrefix("."),
+              !name.contains("/"), !name.contains("\\"), !name.contains(":") else {
+            throw MobileApplicationError(message: "Choose a PDF résumé with a plain filename.")
+        }
+        return ["name": .string(name), "mime": .string("application/pdf"),
+                "size": .number(Double(bytes.count)), "sha256": .string(ApplicationReadWire.sha256(bytes))]
+    }
     func initial(_ revision: Int = 3) throws -> PhoneApplicationState {
         var state = PhoneApplicationState(); state.acknowledge(try ApplicationServerProfile(server(revision)))
         state.serviceAddress = "https://first.example"; state.workspaceID = "workspace-a"
@@ -1546,45 +1568,48 @@ private final class LifecycleSuite {
         try check(pdfA != pdfB && pdfA.starts(with: Data("%PDF-".utf8)) && pdfB.starts(with: Data("%PDF-".utf8))
                   && fileA.resumeSHA256 != fileB.resumeSHA256,
                   "The replacement PDF is a different valid file from the CV that prepare will snapshot")
-        let bytesService = TestService(); var replaced = false
+        let bytesService = TestService()
+        var persistedRevision = 3
+        var persistedResume = try acceptedPublicResume([
+            "name": .string("Prepared-A.pdf"), "mime": .string("application/pdf"),
+            "dataBase64": .string(pdfA.base64EncodedString())
+        ])
         var generatedPlans: [[String: ApplicationValue]] = []
         var generatedAttempts: [[String: ApplicationValue]] = []
         bytesService.handle = { call in
             switch call.route {
             case "profile":
-                let resume = call.body?["profile"]?.object["resume"]?.object
-                guard call.method == "PUT", call.body?["expectedRevision"] == .number(3),
-                      resume?["name"]?.string == fileB.resumeName,
-                      resume?["sha256"]?.string == fileB.resumeSHA256,
-                      resume?["dataBase64"]?.string == pdfB.base64EncodedString(),
-                      resume?["dataBase64"]?.string != pdfA.base64EncodedString() else {
-                    throw MobileApplicationError(message: "The replacement upload did not carry the new PDF bytes")
+                guard call.method == "PUT", call.body?["expectedRevision"]?.integer == persistedRevision,
+                      let upload = call.body?["profile"]?.object["resume"]?.object else {
+                    throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
                 }
-                replaced = true
-                return ["ok": .bool(true), "profile": .object(self.server(4, resume: self.metadata(fileB)))]
+                let accepted = try self.acceptedPublicResume(upload)
+                persistedRevision += 1
+                persistedResume = accepted
+                return ["ok": .bool(true), "profile": .object(self.server(persistedRevision, resume: .object(accepted)))]
             case "prepare":
-                let current = replaced ? fileB : fileA
-                let revision = replaced ? 4 : 3
-                let job = replaced ? jobB : jobA
-                let expectedJob = job["id"]?.string
-                guard call.method == "POST",
-                      call.body?["jobIds"]?.array.compactMap(\.string) == [expectedJob].compactMap({ $0 }) else {
+                let ids = call.body?["jobIds"]?.array.compactMap(\.string) ?? []
+                guard call.method == "POST", ids.count == 1,
+                      let job = [jobA, jobB].first(where: { $0["id"]?.string == ids[0] }) else {
                     throw MobileApplicationError(message: "Prepare did not start from the selected opportunity")
                 }
-                let planID = replaced ? "prepared-plan-b" : "prepared-plan-a"
-                let plan = cvReview(planID, profile: current, revision: revision, job: job)
+                let label = ids[0] == "cv-job-b" ? "b" : "a"
+                let planID = "prepared-plan-" + label
+                var plan = self.review(planID, revision: persistedRevision)
+                var item = self.review(planID, revision: persistedRevision)["items"]!.array[0].object
+                item["jobId"] = job["id"]; item["job"] = .object(job); item["resume"] = .object(persistedResume)
+                plan["items"] = .array([.object(item)])
                 generatedPlans.append(plan)
                 generatedAttempts.append([
-                    "id": .string(replaced ? "prepared-attempt-b" : "prepared-attempt-a"),
+                    "id": .string("prepared-attempt-" + label),
                     "planId": .string(planID), "state": .string("ready"), "jobId": job["id"]!,
-                    "resumeName": .string(current.resumeName), "resumeSHA256": .string(current.resumeSHA256!),
-                    "profileRevision": .number(Double(revision)), "evidenceMode": .string("test")
+                    "resumeName": persistedResume["name"]!, "resumeSHA256": persistedResume["sha256"]!,
+                    "profileRevision": .number(Double(persistedRevision)), "evidenceMode": .string("test")
                 ])
                 return ["ok": .bool(true), "plan": .object(plan)]
             case "workspace":
-                let current = replaced ? fileB : fileA
-                return self.workspace(replaced ? 4 : 3, jobs: [jobA, jobB], attempts: generatedAttempts,
-                                      plans: generatedPlans, resume: self.metadata(current))
+                return self.workspace(persistedRevision, jobs: [jobA, jobB], attempts: generatedAttempts,
+                                      plans: generatedPlans, resume: .object(persistedResume))
             default:
                 throw MobileApplicationError(message: "A CV replacement review must not submit or advance")
             }
