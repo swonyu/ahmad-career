@@ -199,6 +199,7 @@
 "Attempt details" = "تفاصيل محاولة التقديم";
 "Auto Apply is not activated" = "التقديم التلقائي غير مفعّل";
 "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone." = "التقديم التلقائي متوقف مؤقتًا على هذا الهاتف لأن سجل تقديم يحتاج إلى مراجعة. أوقف العمل النشط وحدّث إيصالات الإرسال. لا يوقف هذا الخدمة أو هاتفًا آخر.";
+"Auto Apply support" = "تدعم التقديم التلقائي";
 "Auto Apply to current results" = "التقديم التلقائي على نتائج البحث الحالي";
 "Auto Apply · jobs: {0}" = "التقديم التلقائي · الوظائف: {0}";
 "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site." = "الإرسال التلقائي إلى جهات العمل غير مفعّل لهذه الخدمة. لا يزال بإمكانك التقديم مباشرةً على موقع جهة العمل.";
@@ -224,6 +225,7 @@
 "CV" = "السيرة الذاتية";
 "CV filename (optional)" = "اسم ملف السيرة الذاتية (اختياري)";
 "CV fingerprint" = "بصمة السيرة الذاتية";
+"CV in your profile" = "السيرة الذاتية في ملفك الشخصي";
 "CV not recorded" = "لم يُسجّل ملف السيرة الذاتية";
 "CV stored in this application workspace." = "السيرة الذاتية محفوظة في مساحة التقديم هذه.";
 "Cancel" = "إلغاء";
@@ -904,6 +906,7 @@
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة.";
 "Only part of this board was included." = "تم تضمين جزء من هذه الصفحة فقط.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة.";
+"Only the results in this search are included." = "تشمل المراجعة نتائج هذا البحث فقط.";
 "Only this frozen search is included. New alerts and later searches are excluded." = "يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
@@ -1726,6 +1729,7 @@
 "This HTTPS link could not be opened." = "تعذّر فتح رابط HTTPS هذا.";
 "This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept." = "لا يمكن قراءة ملف PDF هذا من دون كلمة مرور. صدّر سيرة ذاتية بصيغة PDF غير مشفّرة واخترها مجددًا. احتُفظ بالسيرة السابقة.";
 "This PDF could not be opened as a readable document. Choose an unencrypted PDF with at least one page. Your previous résumé is kept." = "تعذّر فتح ملف PDF هذا كمستند قابل للقراءة. اختر ملف PDF غير مشفر يحتوي على صفحة واحدة على الأقل. سيرتك الذاتية السابقة محفوظة.";
+"This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept." = "تعذّر فتح ملف PDF هذا من «الملفات». إذا كان ما يزال في iCloud فقط، نزّله من هناك ثم اختره مجددًا. احتُفظ بالسيرة السابقة.";
 "This PDF has an unsupported page size. Export it using a standard paper size." = "حجم صفحة في ملف PDF غير مدعوم. صدّره باستخدام مقاس ورق قياسي.";
 "This action could not be completed. Original details:" = "تعذر إكمال هذا الإجراء. التفاصيل الأصلية:";
 "This application action is unavailable." = "إجراء التقديم هذا غير متاح.";

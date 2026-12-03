@@ -199,6 +199,7 @@
 "Attempt details" = "Attempt details";
 "Auto Apply is not activated" = "Auto Apply is not activated";
 "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone." = "Auto Apply is paused on this phone because an application record needs review. Stop active work and refresh receipts. This does not stop the service or another phone.";
+"Auto Apply support" = "Auto Apply support";
 "Auto Apply to current results" = "Auto Apply to current results";
 "Auto Apply · jobs: {0}" = "Auto Apply · jobs: {0}";
 "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site." = "Automatic employer sending is not enabled for this service. You can still apply directly on the employer’s site.";
@@ -224,6 +225,7 @@
 "CV" = "CV";
 "CV filename (optional)" = "CV filename (optional)";
 "CV fingerprint" = "CV fingerprint";
+"CV in your profile" = "CV in your profile";
 "CV not recorded" = "CV not recorded";
 "CV stored in this application workspace." = "CV stored in this application workspace.";
 "Cancel" = "Cancel";
@@ -904,6 +906,7 @@
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded.";
 "Only part of this board was included." = "Only part of this board was included.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
+"Only the results in this search are included." = "Only the results in this search are included.";
 "Only this frozen search is included. New alerts and later searches are excluded." = "Only this frozen search is included. New alerts and later searches are excluded.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
@@ -1726,6 +1729,7 @@
 "This HTTPS link could not be opened." = "This HTTPS link could not be opened.";
 "This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept." = "This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept.";
 "This PDF could not be opened as a readable document. Choose an unencrypted PDF with at least one page. Your previous résumé is kept." = "This PDF could not be opened as a readable document. Choose an unencrypted PDF with at least one page. Your previous résumé is kept.";
+"This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept." = "This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept.";
 "This PDF has an unsupported page size. Export it using a standard paper size." = "This PDF has an unsupported page size. Export it using a standard paper size.";
 "This action could not be completed. Original details:" = "This action could not be completed. Original details:";
 "This application action is unavailable." = "This application action is unavailable.";

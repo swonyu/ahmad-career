@@ -134,6 +134,8 @@ enum MobileApplicationPolicy {
         }
         return String(decoding: bytes, as: UTF8.self)
     }
+    static let invalidJobLinkMessage = "Use a complete public HTTPS job link."
+
     /// New opportunity entry keeps its input and encoded URL bound. Historical reads use jobURL.
     static func newJobURL(_ text: String) -> URL? {
         guard text.utf16.count <= 4_096, let accepted = jobURL(encodedNewURLSpelling(text)),
@@ -204,8 +206,11 @@ enum MobileApplicationPolicy {
     static func resumeError(_ data: Data, filename: String) -> String? {
         if data.count > maximumResumeBytes { return "Choose a PDF no larger than 5 MB." }
         if data.count < 8 || !data.starts(with: Data("%PDF-".utf8)) { return "This file is not a readable PDF. Choose your CV as a PDF." }
+        // Hosted validation.resume passes the name through text(), whose length is JavaScript
+        // string length: UTF-16 code units. Swift String.count is grapheme clusters and would
+        // accept a non-BMP name that the service then rejects as too long.
         if filename.isEmpty || filename.contains("/") || filename.contains("\\") || filename.contains(":")
-            || filename.hasPrefix(".") || !filename.lowercased().hasSuffix(".pdf") || filename.count > 180 {
+            || filename.hasPrefix(".") || !filename.lowercased().hasSuffix(".pdf") || filename.utf16.count > 180 {
             return "Use a short PDF filename without path characters."
         }
         #if canImport(PDFKit)
@@ -226,14 +231,30 @@ enum MobileApplicationPolicy {
         #endif
         return nil
     }
+    /// Shown when FileHandle cannot open or finish reading the selected URL.
+    /// The profile editor starts security-scoped access and then calls readResume.
+    /// This function does not download ubiquitous items: an evicted Files provider
+    /// item fails in FileHandle(forReadingFrom:) or the following read. Picker
+    /// cancellation is NSUserCancelledError and is left unchanged.
+    static let unavailableResumeMessage = "This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept."
     static func readResume(at url: URL) throws -> Data {
-        let file = try FileHandle(forReadingFrom: url)
+        let file: FileHandle
+        do { file = try FileHandle(forReadingFrom: url) }
+        catch {
+            if isFileSelectionCancelled(error) { throw error }
+            throw MobileApplicationError(message: unavailableResumeMessage)
+        }
         defer { try? file.close() }
         var bytes = Data()
-        while bytes.count <= maximumResumeBytes {
-            let chunk = try file.read(upToCount: min(64 * 1024, maximumResumeBytes + 1 - bytes.count)) ?? Data()
-            if chunk.isEmpty { break }
-            bytes.append(chunk)
+        do {
+            while bytes.count <= maximumResumeBytes {
+                let chunk = try file.read(upToCount: min(64 * 1024, maximumResumeBytes + 1 - bytes.count)) ?? Data()
+                if chunk.isEmpty { break }
+                bytes.append(chunk)
+            }
+        } catch {
+            if isFileSelectionCancelled(error) { throw error }
+            throw MobileApplicationError(message: unavailableResumeMessage)
         }
         if let error = resumeError(bytes, filename: url.lastPathComponent) { throw MobileApplicationError(message: error) }
         return bytes
@@ -253,6 +274,38 @@ enum MobileApplicationPolicy {
     static func displayState(_ value: [String: ApplicationValue]) -> String {
         let state = value["state"]?.string ?? ""
         return state == "confirmed" && !isVerified(value) ? "uncertain" : state
+    }
+    /// The next application batch waits until this row is a verified receipt, a rejection, or a stop.
+    /// A confirmed row that still displays as needing verification is not settled.
+    static func receiptIsSettled(_ value: [String: ApplicationValue]) -> Bool {
+        switch displayState(value) {
+        case "confirmed", "rejected", "cancelled": return true
+        default: return false
+        }
+    }
+    /// Internet datetime with an optional fraction, including a numeric offset.
+    /// The standalone policy check compiles this file without the review state, so both layers call this parser.
+    static func date(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)
+    }
+    /// Newest parsed `createdAt` first, then attempt id.
+    /// The receipt cache accepts an internet datetime with an offset or a shorter fraction.
+    /// Comparing those strings puts a later offset behind an earlier UTC instant across midnight.
+    static func receiptDisplayOrder(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
+        attempts.sorted { left, right in
+            let leftAt = date(left["createdAt"]?.string)
+            let rightAt = date(right["createdAt"]?.string)
+            if let leftDate = leftAt, let rightDate = rightAt, leftDate != rightDate { return leftDate > rightDate }
+            if (leftAt == nil) != (rightAt == nil) { return leftAt != nil }
+            let leftID = left["id"]?.string ?? left["attemptId"]?.string ?? ""
+            let rightID = right["id"]?.string ?? right["attemptId"]?.string ?? ""
+            return leftID < rightID
+        }
     }
     static func jobIdentity(_ text: String) -> String {
         guard var parts = URLComponents(string: text), let host = parts.host?.lowercased() else { return text }

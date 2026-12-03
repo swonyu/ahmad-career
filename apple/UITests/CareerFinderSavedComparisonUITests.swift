@@ -244,7 +244,7 @@ class SavedComparisonUITestCase: XCTestCase {
                         companions: [title, fact(id, "location", app: app), fact(id, "source", app: app)])
                 }
             }
-            let link = button("saved.comparison." + id + ".employer", app: app)
+            let link = fact(id, "employer", app: app)
             try reveal(link, app: app)
             try require(whole(link, app: app), "Each opening keeps one reachable employer-link control; it is never activated", app: app)
             // Each row has two contextual captures. They do not force every
