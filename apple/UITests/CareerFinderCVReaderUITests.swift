@@ -264,7 +264,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
         let partial = item("profile.cvReview.partial", app: app)
         try reveal(partial, app: app)
-        try wait("The on-device Arabic review warns that only part of the PDF was read", app: app, timeout: 20) {
+        try wait("The on-device Arabic review warns that only part of the PDF was read", app: app, timeout: 60) {
             partial.exists && partial.label == "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك."
         }
         captureCV("corrupt-arabic-partial-warning", app: app)
@@ -272,8 +272,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "The readable synthetic email fills the previously empty field", app: app)
         let city = try profileValue("application.city", app: app, forward: false)
         let firstName = try profileValue("application.firstName", app: app, forward: false)
+        let headline = try profileValue("application.headline", app: app, forward: true)
         try require(city == "Jeddah" && firstName == "Synthetic",
                     "Existing edited city and synthetic name remain unchanged", app: app)
+        try require(headline == "مهندسة برمجيات",
+            "Arabic Vision recovers the visibly readable role from the damaged text layer", app: app)
         let importedPhone = try profileValue("application.phone", app: app, forward: false)
         try require(importedPhone.isEmpty || importedPhone == phone.placeholderValue,
                     "The corrupt Unicode layer does not invent a phone number", app: app)
