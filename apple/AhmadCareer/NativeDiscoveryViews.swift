@@ -69,7 +69,14 @@ struct NativeDiscoveryScreen: View {
                     .accessibilityIdentifier("discovery.cancel")
                 } else {
                     Button(action: beginSearch) {
-                        Label(l10n("Search jobs"), systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
+                        Label {
+                            Text(l10n("Search jobs"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "magnifyingglass")
+                        }
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.accessibilityIdentifier("discovery.search")
                 }
                 Button { focusedField = nil; choosingBoards = true } label: {
@@ -88,8 +95,16 @@ struct NativeDiscoveryScreen: View {
             }
             Section {
                 if let url = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) {
-                    Link(destination: url) { Label(l10n("Search LinkedIn"), systemImage: "arrow.up.right.square") }
-                        .accessibilityIdentifier("discovery.linkedin")
+                    Link(destination: url) {
+                        Label {
+                            Text(l10n("Search LinkedIn"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "arrow.up.right.square")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("discovery.linkedin")
                 } else {
                     Text(l10n("Shorten your search to 120 characters and location to 100 characters to open LinkedIn."))
                         .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
@@ -97,6 +112,8 @@ struct NativeDiscoveryScreen: View {
                 }
             } footer: {
                 Text(l10n("Opens LinkedIn with only your keyword and location text. LinkedIn manages its own sign-in and applications. Career Finder does not read your LinkedIn account or verify applications submitted there."))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.linkedinPrivacy")
             }
             if let error = discovery.error {
                 Section {

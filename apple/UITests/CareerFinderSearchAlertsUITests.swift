@@ -121,7 +121,22 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             reveal(privacy, in: app)
             XCTAssertTrue(privacy.isHittable, privacy.label)
             XCTAssertTrue(privacy.label.contains(language == "ar" ? "يرسل البحث هذه الكلمات والصفحات المختارة فقط" : "Search sends only these words and board choices"), privacy.label)
-            tap("discovery.search", in: app)
+            let linkedIn = app.descendants(matching: .any).matching(identifier: "discovery.linkedin").firstMatch
+            reveal(linkedIn, in: app)
+            XCTAssertTrue(linkedIn.isHittable, linkedIn.label)
+            XCTAssertTrue(linkedIn.label.contains(language == "ar" ? "البحث في LinkedIn" : "Search LinkedIn"), linkedIn.label)
+            let linkedInNote = app.descendants(matching: .any).matching(identifier: "discovery.linkedinPrivacy").firstMatch
+            reveal(linkedInNote, in: app)
+            XCTAssertTrue(linkedInNote.isHittable, linkedInNote.label)
+            XCTAssertTrue(linkedInNote.label.contains(language == "ar" ? "يفتح LinkedIn باستخدام كلماتك المفتاحية" : "Opens LinkedIn with only your keyword"), linkedInNote.label)
+            let search = app.buttons["discovery.search"]
+            for _ in 0..<16 {
+                if search.exists && search.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(search.isHittable, search.label)
+            XCTAssertTrue(search.label.contains(language == "ar" ? "البحث عن وظائف" : "Search jobs"), search.label)
+            search.tap()
             let heading = app.descendants(matching: .any).matching(identifier: "discovery.alerts.heading").firstMatch
             reveal(heading, in: app)
             XCTAssertTrue(heading.isHittable, heading.label)
