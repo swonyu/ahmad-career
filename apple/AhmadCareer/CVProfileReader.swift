@@ -108,7 +108,11 @@ enum CVProfileReader {
                         let recovered = corruptArabicLayer
                             ? trustedOCRTextOnCorruptArabicPage(candidate.string) : candidate.string
                         let key = comparisonKey(recovered)
-                        guard key.count >= 3, !textKey.contains(key), seen.insert(key).inserted else { return nil }
+                        guard key.count >= 3, !textKey.contains(key) else { return nil }
+                        if !corruptArabicLayer && !trustedText.isEmpty,
+                           overlapsPrintedText(key, box: observation.boundingBox, on: page,
+                                               imageSize: CGSize(width: image.width, height: image.height)) { return nil }
+                        guard seen.insert(key).inserted else { return nil }
                         return recovered
                     }
                     let ocr = limited(novel.joined(separator: "\n"), characters: maximumOCRCharactersPerPage,
@@ -154,6 +158,22 @@ enum CVProfileReader {
             if line < 12 { links[line, default: []].append(profile.absoluteString) }
         }
         return links
+    }
+
+    /// OCR can misread a selectable line on a page containing a photo. Compare only
+    /// with text under that observation so genuine text in a separate image survives.
+    static func overlapsPrintedText(_ key: String, box: CGRect, on page: PDFPage, imageSize: CGSize) -> Bool {
+        guard (5...500).contains(key.count), let ref = page.pageRef else { return false }
+        let canvas = CGRect(origin: .zero, size: imageSize)
+        let transform = ref.getDrawingTransform(.mediaBox, rect: canvas, rotate: 0, preserveAspectRatio: true)
+        let rect = box.applying(CGAffineTransform(scaleX: imageSize.width, y: imageSize.height))
+            .applying(transform.inverted()).insetBy(dx: -1, dy: -1)
+        guard let selected = page.selection(for: rect)?.string else { return false }
+        return selected.components(separatedBy: .newlines).contains { line in
+            let printed = comparisonKey(line), tolerance = max(2, key.count / 4)
+            guard !printed.isEmpty, abs(printed.count - key.count) <= tolerance else { return false }
+            return key.difference(from: printed).count <= tolerance
+        }
     }
 
     private static func trustedTextOnCorruptArabicPage(_ text: String) -> String {
