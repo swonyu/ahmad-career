@@ -519,8 +519,6 @@ struct NativeApplicationsScreen: View {
             Label(l10n("Job links and applications"), systemImage: "globe").font(.subheadline.weight(.semibold))
             Text(l10n("Save job links from any country or profession and prepare applications. Open employer links to apply manually."))
                 .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
-            Text(l10n("Live automatic submissions are currently disabled on the hosted preview. A custom application service requires an activated, authorized employer integration and your approval of the reviewed details."))
-                .font(.caption).foregroundStyle(.secondary).lineSpacing(3)
             if model.connected && dynamicTypeSize.isAccessibilitySize {
                 Text(l10n("Confirmed submissions include a provider receipt."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
