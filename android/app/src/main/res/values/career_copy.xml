@@ -1010,6 +1010,7 @@
     <string name="c_08763d2ac5da" formatted="false">"Optional dates"</string>
     <string name="c_b83e3af19274" formatted="false">"Optional record detail; an unknown date is allowed."</string>
     <string name="c_403eaf79cb31" formatted="false">"Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings."</string>
+    <string name="c_406b41f8b09f" formatted="false">"Optional tools"</string>
     <string name="c_cd7a96fbf9c8" formatted="false">"Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone."</string>
     <string name="c_edccd2966acf" formatted="false">"Original date unavailable"</string>
     <string name="c_b7bce5204643" formatted="false">"Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications."</string>
@@ -1496,8 +1497,10 @@
     <string name="c_a85bd823f18f" formatted="false">"Show all receipts"</string>
     <string name="c_3d48c2f198c3" formatted="false">"Show all results"</string>
     <string name="c_0b8b575ab0f0" formatted="false">"Show all saved opportunities"</string>
+    <string name="c_51441b8d1e25" formatted="false">"Show employer labels in Search"</string>
     <string name="c_03875a812907" formatted="false">"Show for review"</string>
     <string name="c_94ea9b1d33a0" formatted="false">"Show less"</string>
+    <string name="c_eb320a1859af" formatted="false">"Show posting analysis in job details"</string>
     <string name="c_94d18ce0e3e1" formatted="false">"Show source details"</string>
     <string name="c_cb514829e9c1" formatted="false">"Showing {0} of {1} matches within these boards"</string>
     <string name="c_84d32dbb8997" formatted="false">"Showing {0} of {1} records"</string>
@@ -1808,6 +1811,7 @@
     <string name="c_4a1aa11a6a4b" formatted="false">"These application records need a newer app. Their saved file is preserved."</string>
     <string name="c_9841990051c6" formatted="false">"These are the details you can review for employer applications. New profiles start blank. Saving a profile never submits an application."</string>
     <string name="c_925c9614328a" formatted="false">"These boards could not be checked."</string>
+    <string name="c_1a72d497af67" formatted="false">"These choices are saved for this workspace on this iPhone."</string>
     <string name="c_eaed8585066b" formatted="false">"These employer boards changed since the last page. Start a new search; your earlier results are still shown."</string>
     <string name="c_596b2e412a1b" formatted="false">"These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share."</string>
     <string name="c_556c27549fc3" formatted="false">"These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."</string>

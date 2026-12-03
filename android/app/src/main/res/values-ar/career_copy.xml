@@ -1010,6 +1010,7 @@
     <string name="c_08763d2ac5da" formatted="false">"تواريخ اختيارية"</string>
     <string name="c_b83e3af19274" formatted="false">"تفصيل اختياري في السجل؛ يمكنك ترك التاريخ دون تحديد إذا لم تعرفه."</string>
     <string name="c_403eaf79cb31" formatted="false">"مرجع اختياري لأدوار مختارة في السعودية. هذه الأمثلة المؤرخة ليست تقديرًا لراتب مهنتك أو بلدك أو خبرتك. تحتفظ المبالغ بوحداتها الأصلية الشهرية بعملة SAR بغض النظر عن إعدادات الحاسبة."</string>
+    <string name="c_406b41f8b09f" formatted="false">"أدوات اختيارية"</string>
     <string name="c_cd7a96fbf9c8" formatted="false">"تفاصيل متابعة اختيارية تُدخلها بنفسك. اترك التاريخ فارغًا إذا لم تعرفه. يُحدَّد أحدث تاريخ مسموح به حسب اليوم في الرياض؛ ولا تغيّر المنطقة الزمنية للعرض التواريخ المسجّلة. الحفظ لا يغيّر الحالة ولا يتواصل مع أي شخص."</string>
     <string name="c_edccd2966acf" formatted="false">"التاريخ الأصلي غير متاح"</string>
     <string name="c_b7bce5204643" formatted="false">"صُدّرت السجلات السابقة الأصلية. يحفظ ملف الاسترداد الخاص النص والأدلة كما هي تمامًا؛ ولا يحتوي على رمز اتصال ولا يمنح موافقة على الطلبات."</string>
@@ -1496,8 +1497,10 @@
     <string name="c_a85bd823f18f" formatted="false">"عرض جميع إيصالات الإرسال"</string>
     <string name="c_3d48c2f198c3" formatted="false">"عرض كل النتائج"</string>
     <string name="c_0b8b575ab0f0" formatted="false">"عرض جميع الفرص المحفوظة"</string>
+    <string name="c_51441b8d1e25" formatted="false">"إظهار نوع جهة العمل في نتائج البحث"</string>
     <string name="c_03875a812907" formatted="false">"إظهار للمراجعة"</string>
     <string name="c_94ea9b1d33a0" formatted="false">"عرض أقل"</string>
+    <string name="c_eb320a1859af" formatted="false">"إظهار تحليل الإعلان في تفاصيل الوظيفة"</string>
     <string name="c_94d18ce0e3e1" formatted="false">"عرض تفاصيل المصادر"</string>
     <string name="c_cb514829e9c1" formatted="false">"عرض {0} من {1} نتيجة مطابقة ضمن هذه الصفحات"</string>
     <string name="c_84d32dbb8997" formatted="false">"عرض {0} من {1} سجل"</string>
@@ -1808,6 +1811,7 @@
     <string name="c_4a1aa11a6a4b" formatted="false">"تحتاج سجلات التقديم هذه إلى إصدار أحدث من التطبيق. تم الاحتفاظ بملفها المحفوظ."</string>
     <string name="c_9841990051c6" formatted="false">"هذه هي التفاصيل التي يمكنك مراجعتها لطلبات التوظيف لدى جهات العمل. تبدأ الملفات الشخصية الجديدة فارغة. ولا يؤدي حفظ ملف شخصي إلى إرسال طلب توظيف مطلقًا."</string>
     <string name="c_925c9614328a" formatted="false">"تعذّر التحقق من هذه الصفحات."</string>
+    <string name="c_1a72d497af67" formatted="false">"تُحفظ هذه الخيارات لمساحة العمل هذه على جهاز iPhone هذا."</string>
     <string name="c_eaed8585066b" formatted="false">"تغيرت صفحات وظائف جهات العمل منذ الصفحة السابقة. ابدأ بحثًا جديدًا؛ ما تزال نتائجك السابقة معروضة."</string>
     <string name="c_596b2e412a1b" formatted="false">"تتضمن هذه الملاحظات ملفك الشخصي الذي أدخلته بنفسك وسجلات التقديم وملاحظات الإيصالات وأي مسودات سجلات غير محفوظة. أزِل أي شيء لا تريد مشاركته."</string>
     <string name="c_556c27549fc3" formatted="false">"تبقى هذه السجلات الأصلية على هذا الجهاز. افتح دورًا لنسخ تفاصيله العامة إلى مساحة عمل التقديم؛ تبقى ملاحظاتك وحالتك محفوظتين."</string>

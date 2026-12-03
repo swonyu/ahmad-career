@@ -2253,6 +2253,10 @@
     "Turn on follow-up reminders with \\(.applicationName)": "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)",
     "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)": "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)",
     "Prepare my selected applications with \\(.applicationName)": "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)",
-    "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)": "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"
+    "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)": "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)",
+    "Optional tools": "أدوات اختيارية",
+    "Show employer labels in Search": "إظهار نوع جهة العمل في نتائج البحث",
+    "Show posting analysis in job details": "إظهار تحليل الإعلان في تفاصيل الوظيفة",
+    "These choices are saved for this workspace on this iPhone.": "تُحفظ هذه الخيارات لمساحة العمل هذه على جهاز iPhone هذا."
   }
 }

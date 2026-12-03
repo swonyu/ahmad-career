@@ -232,6 +232,9 @@ enum PhoneRecordDay {
 struct PhoneRecordScope: Codable, Hashable {
     var origin = ""
     var workspaceID = ""
+    var toolPreferencesKey: String {
+        [origin, workspaceID].map { Data($0.utf8).base64EncodedString() }.joined(separator: ":")
+    }
     var isLocal: Bool { origin.isEmpty && workspaceID.isEmpty }
     var valid: Bool {
         isLocal || (!workspaceID.isEmpty && workspaceID.utf16.count <= 256

@@ -1283,7 +1283,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(element("profile.essential.resume", app: app).exists)
             capture(arabic ? "simple-home-ar" : "simple-home-en", app: app)
             action.tap()
-            let role = app.textFields["discovery.keywords"], city = app.textFields["discovery.location"]
+            let role = element("discovery.keywords", app: app), city = app.textFields["discovery.location"]
             XCTAssertTrue(role.waitForExistence(timeout: 10))
             XCTAssertEqual(role.value as? String, expectedRole)
             XCTAssertEqual(city.value as? String, cityName)
@@ -1293,6 +1293,104 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(action.label, arabic ? "البحث عن وظائف" : "Search jobs")
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testLargestTextWrappedTitleSubmitsWithSearchKey() {
+        let app = launch(largeText: true)
+        tab("Search", in: app)
+        let role = element("discovery.keywords", app: app)
+        let title = "Senior Software Quality Engineering Lead"
+        reveal(role, in: app)
+        role.tap()
+        role.typeText(title)
+        XCTAssertEqual(role.value as? String, title)
+        let city = app.textFields["discovery.location"]
+        XCTAssertGreaterThan(role.frame.height, city.frame.height * 1.4, "Long input should wrap at the largest text size")
+        role.typeText("\n")
+        let outcome = app.buttons["discovery.searchOutcome"]
+        reveal(outcome, in: app)
+        XCTAssertTrue(outcome.exists, "The keyboard Search action must run the search")
+        revealTowardTop(role, in: app)
+        XCTAssertEqual(role.value as? String, title)
+    }
+
+    @MainActor
+    private func openOptionalTools(_ app: XCUIApplication) {
+        let settings = app.buttons["settings.tools"]
+        revealTowardTop(settings, in: app)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Optional tools"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func assertEmployerTools(labels: Bool, analysis: Bool, app: XCUIApplication) {
+        let labelsSwitch = app.switches["tools.employerLabels"]
+        let analysisSwitch = app.switches["tools.postingAnalysis"]
+        XCTAssertTrue(labelsSwitch.waitForExistence(timeout: 5))
+        XCTAssertEqual(labelsSwitch.value as? String, labels ? "1" : "0")
+        XCTAssertEqual(analysisSwitch.value as? String, analysis ? "1" : "0")
+    }
+
+    @MainActor
+    func testOptionalToolsPersistAndControlSearchVisibility() {
+        let id = UUID().uuidString
+        let app = launch(id: id, employerLabels: true)
+        tab("Settings", in: app)
+        openOptionalTools(app)
+        assertEmployerTools(labels: true, analysis: true, app: app)
+        app.switches["tools.employerLabels"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        app.switches["tools.postingAnalysis"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        assertEmployerTools(labels: false, analysis: false, app: app)
+        app.terminate()
+
+        let relaunched = launch(id: id, employerLabels: true)
+        tab("Settings", in: relaunched)
+        openOptionalTools(relaunched)
+        assertEmployerTools(labels: false, analysis: false, app: relaunched)
+        tab("Search", in: relaunched)
+        let search = relaunched.buttons["discovery.search"]
+        reveal(search, in: relaunched)
+        search.tap()
+        let row = element("discovery.job.fixture-design", app: relaunched)
+        reveal(row, in: relaunched)
+        XCTAssertFalse(row.label.contains("Startup"))
+        row.tap()
+        XCTAssertTrue(relaunched.navigationBars["Opportunity"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element("discovery.detail.employerType", app: relaunched).exists)
+        let save = relaunched.buttons["discovery.saveOpportunity"]
+        reveal(save, in: relaunched)
+        XCTAssertFalse(relaunched.buttons["discovery.analyzePosting"].exists)
+        XCTAssertTrue(save.isHittable)
+        capture("optional-tools-hidden", app: relaunched)
+    }
+
+    @MainActor
+    func testOptionalToolsStayWithTheActiveWorkspace() {
+        let app = launch(availability: "disabled")
+        tab("Settings", in: app)
+        openOptionalTools(app)
+        assertEmployerTools(labels: true, analysis: true, app: app)
+        app.switches["tools.employerLabels"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        assertEmployerTools(labels: false, analysis: true, app: app)
+
+        func switchWorkspace(_ label: NSPredicate) {
+            app.navigationBars["Optional tools"].buttons.firstMatch.tap()
+            let data = app.buttons["settings.data"]
+            reveal(data, in: app)
+            data.tap()
+            let other = app.buttons.matching(label).firstMatch
+            reveal(other, in: app)
+            other.tap()
+            app.navigationBars["Phone data"].buttons.firstMatch.tap()
+            openOptionalTools(app)
+        }
+        switchWorkspace(NSPredicate(format: "label == %@", "Open unpaired phone workspace"))
+        assertEmployerTools(labels: true, analysis: true, app: app)
+        app.switches["tools.postingAnalysis"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        assertEmployerTools(labels: true, analysis: false, app: app)
+        switchWorkspace(NSPredicate(format: "label BEGINSWITH %@", "Open saved workspace"))
+        assertEmployerTools(labels: false, analysis: true, app: app)
     }
 
     @MainActor

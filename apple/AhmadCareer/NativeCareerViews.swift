@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import AppIntents
 import UIKit
 import UniformTypeIdentifiers
 
@@ -131,6 +132,30 @@ private struct NativeAcceptanceProvenance: ViewModifier {
     }
 }
 
+struct CareerToolOptions {
+    var employerLabels: Binding<Bool>
+    var postingAnalysis: Binding<Bool>
+}
+
+extension EnvironmentValues {
+    @Entry var careerToolOptions = CareerToolOptions(employerLabels: .constant(true), postingAnalysis: .constant(true))
+}
+
+private struct WorkspaceToolPreferences: ViewModifier {
+    @AppStorage private var employerLabels: Bool
+    @AppStorage private var postingAnalysis: Bool
+
+    @MainActor init(scope: PhoneRecordScope) {
+        let prefix = NativeAppearance.storageKey + ".tools." + scope.toolPreferencesKey
+        _employerLabels = AppStorage(wrappedValue: true, prefix + ".employerLabels")
+        _postingAnalysis = AppStorage(wrappedValue: true, prefix + ".postingAnalysis")
+    }
+
+    func body(content: Content) -> some View {
+        content.environment(\.careerToolOptions, CareerToolOptions(employerLabels: $employerLabels, postingAnalysis: $postingAnalysis))
+    }
+}
+
 @MainActor
 struct NativeCareerRoot: View {
     private var l10n: NativeCopy { NativeCopy(locale: (NativeLanguage(rawValue: language) ?? .system).locale) }
@@ -214,6 +239,7 @@ struct NativeCareerRoot: View {
         .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
+        .modifier(WorkspaceToolPreferences(scope: applications.workspaceScope))
         .onReceive(CareerApplicationReviewRoutes.shared.$request.compactMap { $0 }) { _ in
             navigation.selectedTab = 2
         }
@@ -1670,6 +1696,7 @@ private struct NativeSettingsScreen: View {
     @Environment(\.openURL) private var openURL
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var requestingReminderPermission = false
+    @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
@@ -1722,6 +1749,21 @@ private struct NativeSettingsScreen: View {
                         }.padding(.vertical, 5)
                     } icon: { Image(systemName: "person.crop.circle").foregroundStyle(NativeDesign.accent) }
                 }.accessibilityIdentifier("settings.profile")
+                NavigationLink {
+                    NativeList {
+                        Section {
+                            Toggle(l10n("Show employer labels in Search"), isOn: tools.employerLabels)
+                                .accessibilityIdentifier("tools.employerLabels")
+                            Toggle(l10n("Show posting analysis in job details"), isOn: tools.postingAnalysis)
+                                .accessibilityIdentifier("tools.postingAnalysis")
+                        } footer: { Text(l10n("These choices are saved for this workspace on this iPhone.")) }
+                        Section { ShortcutsLink() }
+                    }
+                    .navigationTitle(l10n("Optional tools"))
+                } label: {
+                    Label(l10n("Optional tools"), systemImage: "slider.horizontal.3")
+                }.accessibilityIdentifier("settings.tools")
+
             }
             Section {
                 ViewThatFits(in: .horizontal) {

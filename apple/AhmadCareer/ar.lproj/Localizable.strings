@@ -1008,6 +1008,7 @@
 "Optional dates" = "تواريخ اختيارية";
 "Optional record detail; an unknown date is allowed." = "تفصيل اختياري في السجل؛ يمكنك ترك التاريخ دون تحديد إذا لم تعرفه.";
 "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings." = "مرجع اختياري لأدوار مختارة في السعودية. هذه الأمثلة المؤرخة ليست تقديرًا لراتب مهنتك أو بلدك أو خبرتك. تحتفظ المبالغ بوحداتها الأصلية الشهرية بعملة SAR بغض النظر عن إعدادات الحاسبة.";
+"Optional tools" = "أدوات اختيارية";
 "Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone." = "تفاصيل متابعة اختيارية تُدخلها بنفسك. اترك التاريخ فارغًا إذا لم تعرفه. يُحدَّد أحدث تاريخ مسموح به حسب اليوم في الرياض؛ ولا تغيّر المنطقة الزمنية للعرض التواريخ المسجّلة. الحفظ لا يغيّر الحالة ولا يتواصل مع أي شخص.";
 "Original date unavailable" = "التاريخ الأصلي غير متاح";
 "Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications." = "صُدّرت السجلات السابقة الأصلية. يحفظ ملف الاسترداد الخاص النص والأدلة كما هي تمامًا؛ ولا يحتوي على رمز اتصال ولا يمنح موافقة على الطلبات.";
@@ -1494,8 +1495,10 @@
 "Show all receipts" = "عرض جميع إيصالات الإرسال";
 "Show all results" = "عرض كل النتائج";
 "Show all saved opportunities" = "عرض جميع الفرص المحفوظة";
+"Show employer labels in Search" = "إظهار نوع جهة العمل في نتائج البحث";
 "Show for review" = "إظهار للمراجعة";
 "Show less" = "عرض أقل";
+"Show posting analysis in job details" = "إظهار تحليل الإعلان في تفاصيل الوظيفة";
 "Show source details" = "عرض تفاصيل المصادر";
 "Showing {0} of {1} matches within these boards" = "عرض {0} من {1} نتيجة مطابقة ضمن هذه الصفحات";
 "Showing {0} of {1} records" = "عرض {0} من {1} سجل";
@@ -1806,6 +1809,7 @@
 "These application records need a newer app. Their saved file is preserved." = "تحتاج سجلات التقديم هذه إلى إصدار أحدث من التطبيق. تم الاحتفاظ بملفها المحفوظ.";
 "These are the details you can review for employer applications. New profiles start blank. Saving a profile never submits an application." = "هذه هي التفاصيل التي يمكنك مراجعتها لطلبات التوظيف لدى جهات العمل. تبدأ الملفات الشخصية الجديدة فارغة. ولا يؤدي حفظ ملف شخصي إلى إرسال طلب توظيف مطلقًا.";
 "These boards could not be checked." = "تعذّر التحقق من هذه الصفحات.";
+"These choices are saved for this workspace on this iPhone." = "تُحفظ هذه الخيارات لمساحة العمل هذه على جهاز iPhone هذا.";
 "These employer boards changed since the last page. Start a new search; your earlier results are still shown." = "تغيرت صفحات وظائف جهات العمل منذ الصفحة السابقة. ابدأ بحثًا جديدًا؛ ما تزال نتائجك السابقة معروضة.";
 "These notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Remove anything you do not want to share." = "تتضمن هذه الملاحظات ملفك الشخصي الذي أدخلته بنفسك وسجلات التقديم وملاحظات الإيصالات وأي مسودات سجلات غير محفوظة. أزِل أي شيء لا تريد مشاركته.";
 "These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved." = "تبقى هذه السجلات الأصلية على هذا الجهاز. افتح دورًا لنسخ تفاصيله العامة إلى مساحة عمل التقديم؛ تبقى ملاحظاتك وحالتك محفوظتين.";

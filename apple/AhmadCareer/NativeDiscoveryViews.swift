@@ -65,6 +65,8 @@ private struct NativeSearchInlineAdCard: View {
 }
 
 struct NativeDiscoveryScreen: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var applications: NativeApplicationsStore
@@ -135,8 +137,13 @@ struct NativeDiscoveryScreen: View {
                 }
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
-                    TextField(l10n("Job title or keyword"), text: $discovery.query.keywords)
+                    TextField(l10n("Job title or keyword"), text: $discovery.query.keywords,
+                              axis: dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal)
+                        .lineLimit(1...4)
                         .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
+                        .onChange(of: discovery.query.keywords) { [previous = discovery.query.keywords] value in
+                            handleWrappedKeywordEdit(value, previous: previous)
+                        }
                         .accessibilityIdentifier("discovery.keywords")
                 }
                 if !profileRoleShortcuts.isEmpty && profileRoleShortcuts != [discovery.query.keywords] {
@@ -453,7 +460,7 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
-                                if let employerType = DiscoveryPresentation.employerType(job) {
+                                if tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
                                     Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
                                         .font(.caption).foregroundStyle(.secondary)
                                         .accessibilityIdentifier("discovery.employerType.\(job.id)")
@@ -645,6 +652,18 @@ struct NativeDiscoveryScreen: View {
     private var boardLabel: String {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
+    private func handleWrappedKeywordEdit(_ value: String, previous: String) {
+        guard dynamicTypeSize.isAccessibilitySize, focusedField == .keywords, value.contains(where: \.isNewline) else { return }
+        // SwiftUI inserts Return into a vertical TextField instead of calling onSubmit.
+        if value.count == previous.count + 1, value.filter({ !$0.isNewline }) == previous {
+            discovery.query.keywords = previous
+            beginSearch()
+        } else {
+            discovery.query.keywords = value.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                .joined(separator: " ")
+        }
+    }
+
     private func beginSearch() {
         focusedField = nil
         searchAlerts.clearOpenedAlert()
@@ -841,6 +860,7 @@ struct NativeDiscoveryBoards: View {
 }
 
 private struct NativeDiscoveryJobDetail: View {
+    @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
@@ -861,7 +881,7 @@ private struct NativeDiscoveryJobDetail: View {
             Section {
                 Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                 Text(job.company).font(.headline)
-                if let employerType = DiscoveryPresentation.employerType(job) {
+                if tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
                     Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
                         .font(.subheadline).foregroundStyle(.secondary)
                         .accessibilityIdentifier("discovery.detail.employerType")
@@ -875,8 +895,10 @@ private struct NativeDiscoveryJobDetail: View {
                 }
             }
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
-            let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
-            NativeJobPostingAnalysis(source: source).id(source).id(l10n.locale)
+            if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
+                NativeJobPostingAnalysis(source: source).id(source).id(l10n.locale)
+            }
             Section {
                 if saved {
                     Label(savedStatus, systemImage: "checkmark.circle")
