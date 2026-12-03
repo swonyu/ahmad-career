@@ -2032,10 +2032,18 @@ private struct NativeApplicationReceipt: View {
             DisclosureGroup(l10n(verified ? "Receipt details" : state == "ready" ? "Draft details" : "Attempt details")) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let id = attempt["applicationId"]?.string, verified {
-                        LabeledContent(l10n("Provider application ID"), value: id).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n("Provider application ID")).foregroundStyle(.secondary)
+                            Text(id).font(.caption.monospaced()).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if let at = attempt["confirmedAt"]?.string ?? attempt["dispatchedAt"]?.string {
-                        LabeledContent(l10n("Recorded at"), value: ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at).textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n("Recorded at")).foregroundStyle(.secondary)
+                            Text(ApplicationReviewPolicy.date(at).map { l10n.date($0, includeTime: true) } ?? at)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     ForEach(["attemptId", "resumeSHA256", "payloadSHA256", "requirementsRevision"], id: \.self) { key in
                         if let value = attempt[key]?.string {
