@@ -2077,6 +2077,9 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Your chosen record is current. Earlier versions are kept on this phone." to R.string.c_6672e352a366,
     "Your configured application service stores the applicant details, CV, opportunities, review choices and submission history you send to it. Its operator controls account access, retention, recovery and deletion. Consult that operator's privacy and support information." to R.string.c_4a3497f2cafd,
     "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept." to R.string.c_098c58b2ae22,
+    "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The phone draft file could not record this change. Its existing contents are preserved." to R.string.c_0280d618c87c,
+    "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone." to R.string.c_4bc7c9734be6,
+    "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept. Disconnected for this session. The saved connection token could not be removed from this phone. The phone draft file could not record this change. Its existing contents are preserved." to R.string.c_62049e2bd59c,
     "Your country (optional)" to R.string.c_3fbddbd2d9a9,
     "Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application." to R.string.c_dd2761374f4e,
     "Your custom service" to R.string.c_d1063fb5b950,
@@ -2158,12 +2161,12 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "{0} at {1}" to R.string.c_f0a220c816cc,
     "{0} before choosing what to keep." to R.string.c_64031fdbf25a,
     "{0} conflicting versions · {1} history versions" to R.string.c_667436702f2d,
-    "{0} file records are kept for reference. They are not counted as verified applications. Connect to the original account and refresh service receipts to recover provider evidence." to R.string.c_151d1d80ee3f,
-    "{0} invalid listings were excluded." to R.string.c_2588867f5e4e,
-    "{0} listing checks failed; results may be incomplete." to R.string.c_bb2ea2de0493,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "{0} file records are kept for reference. They are not counted as verified applications. Connect to the original account and refresh service receipts to recover provider evidence." to R.string.c_151d1d80ee3f,
+    "{0} invalid listings were excluded." to R.string.c_2588867f5e4e,
+    "{0} listing checks failed; results may be incomplete." to R.string.c_bb2ea2de0493,
     "{0} must be on one line with no more than 500 characters. Your unfinished draft is kept." to R.string.c_cf8ed2be7c64,
     "{0} need the employer website" to R.string.c_8b54c8664a49,
     "{0} new matches found in the latest complete check." to R.string.c_994fb74acb4c,
