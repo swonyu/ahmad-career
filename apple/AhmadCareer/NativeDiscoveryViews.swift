@@ -988,7 +988,9 @@ private struct NativeCurrentSearchApply: View {
                                 Text(l10n.format("Skipped · {0}", [String(skippedIdentities.count)]))
                             }
                             if !preflightTargets.isEmpty && applications.currentSearchWorkspaceUsage == nil {
-                                Text(l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."))
+                                Text(l10n(snapshot.limitsToShownMatches
+                                          ? "Workspace capacity is unavailable. Refresh before preparing the shown matches."
+                                          : "Workspace capacity is unavailable. Refresh before preparing this complete search."))
                                     .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.capacityUnknown")
                                 Button(l10n("Refresh application status")) { Task { await applications.refresh() } }

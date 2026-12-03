@@ -1970,6 +1970,7 @@
     <string name="c_d0a9fd643f5c" formatted="false">"تفضيلات العمل"</string>
     <string name="c_87bb59ba2f92" formatted="false">"مساحة العمل"</string>
     <string name="c_bb0488ec9641" formatted="false">"تعذّر التحقق من سعة مساحة العمل. حدّثها قبل تجهيز المراجعات."</string>
+    <string name="c_0d9c48ae569b" formatted="false">"سعة مساحة العمل غير متاحة. حدّث الحالة قبل تجهيز التطابقات المعروضة."</string>
     <string name="c_397f3340bdec" formatted="false">"سعة مساحة العمل غير متاحة. حدّث الحالة قبل تجهيز هذا البحث الكامل."</string>
     <string name="c_df16aac567e2" formatted="false">"مساحة عملك المهنية"</string>
     <string name="c_75a89c0d0e8d" formatted="false">"قائمتك المختصرة الخاصة"</string>

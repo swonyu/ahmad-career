@@ -1968,6 +1968,7 @@
 "Work preferences" = "تفضيلات العمل";
 "Workspace" = "مساحة العمل";
 "Workspace capacity could not be verified. Refresh before preparing reviews." = "تعذّر التحقق من سعة مساحة العمل. حدّثها قبل تجهيز المراجعات.";
+"Workspace capacity is unavailable. Refresh before preparing the shown matches." = "سعة مساحة العمل غير متاحة. حدّث الحالة قبل تجهيز التطابقات المعروضة.";
 "Workspace capacity is unavailable. Refresh before preparing this complete search." = "سعة مساحة العمل غير متاحة. حدّث الحالة قبل تجهيز هذا البحث الكامل.";
 "YOUR CAREER WORKSPACE" = "مساحة عملك المهنية";
 "YOUR OWN SHORTLIST" = "قائمتك المختصرة الخاصة";

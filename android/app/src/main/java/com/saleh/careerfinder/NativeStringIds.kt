@@ -2030,6 +2030,7 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Work preferences" to R.string.c_d0a9fd643f5c,
     "Workspace" to R.string.c_87bb59ba2f92,
     "Workspace capacity could not be verified. Refresh before preparing reviews." to R.string.c_bb0488ec9641,
+    "Workspace capacity is unavailable. Refresh before preparing the shown matches." to R.string.c_0d9c48ae569b,
     "Workspace capacity is unavailable. Refresh before preparing this complete search." to R.string.c_397f3340bdec,
     "YOUR CAREER WORKSPACE" to R.string.c_df16aac567e2,
     "YOUR OWN SHORTLIST" to R.string.c_75a89c0d0e8d,
@@ -2160,10 +2161,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "{0} of 3 application essentials ready" to R.string.c_d267a3a4a970,
     "{0} of 30 selected · Leave empty for no preference." to R.string.c_e9af4fe9ef47,
     "{0} of {1} preparation steps complete" to R.string.c_cf446aa7787a,
-    "{0} of {1} selected" to R.string.c_d06c59a5a557,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "{0} of {1} selected" to R.string.c_d06c59a5a557,
     "{0} of {1} shown" to R.string.c_126813912ddb,
     "{0} private records" to R.string.c_5afa9d80a0d9,
     "{0} remain" to R.string.c_588647c006cd,

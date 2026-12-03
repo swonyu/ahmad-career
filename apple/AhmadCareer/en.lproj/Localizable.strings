@@ -1968,6 +1968,7 @@
 "Work preferences" = "Work preferences";
 "Workspace" = "Workspace";
 "Workspace capacity could not be verified. Refresh before preparing reviews." = "Workspace capacity could not be verified. Refresh before preparing reviews.";
+"Workspace capacity is unavailable. Refresh before preparing the shown matches." = "Workspace capacity is unavailable. Refresh before preparing the shown matches.";
 "Workspace capacity is unavailable. Refresh before preparing this complete search." = "Workspace capacity is unavailable. Refresh before preparing this complete search.";
 "YOUR CAREER WORKSPACE" = "YOUR CAREER WORKSPACE";
 "YOUR OWN SHORTLIST" = "YOUR OWN SHORTLIST";
