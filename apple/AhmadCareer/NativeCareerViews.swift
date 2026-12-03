@@ -279,7 +279,9 @@ private struct NativeShortlistScreen: View {
             }
             Section(l10n("Opportunities")) {
                 Button { sheet = .opportunity } label: {
-                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"), systemImage: "link")
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }.accessibilityIdentifier("home.addOpportunity")
                 if !applications.availableReviews.isEmpty {
                     Button { navigation.selectedTab = 2 } label: {
@@ -403,7 +405,11 @@ private struct NativeSavedScreen: View {
                 Section {
                     NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
                     Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
-                    Button(l10n("Add a job link")) { adding = true }
+                    Button { adding = true } label: {
+                        Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("saved.addJobLink")
                 }
             } else if let recovery = savedEmptyRecovery {
                 Section {
@@ -482,7 +488,9 @@ private struct NativeSavedScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: Text(l10n("Search saved opportunities")))
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) {
-                Button { adding = true } label: { Label(l10n("Add opportunity"), systemImage: "plus") }.accessibilityIdentifier("saved.addOpportunity")
+                Button { adding = true } label: {
+                    Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add opportunity"), systemImage: "plus")
+                }.accessibilityIdentifier("saved.addOpportunity")
             } }
             .sheet(isPresented: $adding) { NativeOpportunityEditor(model: applications) }
             .sheet(item: $comparisonSheet) { selection in
@@ -721,8 +729,10 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("Application record · bookmark removed"))
                             .font(.footnote).foregroundStyle(.secondary)
                         if let link = job["url"]?.string, !applications.containsOpportunity(url: link) {
-                            Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
-                                addingLink = true
+                            Button { addingLink = true } label: {
+                                Text(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }.accessibilityIdentifier("record.addSavedLink")
                         }
                     } else {

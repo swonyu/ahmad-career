@@ -67,6 +67,8 @@ final class NativeApplicationsStore: ObservableObject {
     @Published private(set) var recoverablePlans: [[String: ApplicationValue]] = []
     @Published private(set) var connected = false
     @Published private(set) var busy = false
+    /// The snapshot `addJob` just consumed. A second tap must not write it back.
+    private var consumedOpportunityDraft: PhoneOpportunityDraft?
     @Published var message: String?
     @Published private(set) var mode = "local"
     @Published private(set) var liveSubmissionEnabled: Bool?
@@ -864,7 +866,9 @@ final class NativeApplicationsStore: ObservableObject {
             || next.submissionHolds != state.submissionHolds { workspaceMutation = UUID() }
         let reload = next.historicalRecovery != state.historicalRecovery || next.recordScope != state.recordScope
             || next.historicalWorkspaceProjectionSHA256 != state.historicalWorkspaceProjectionSHA256
+        let scopeChanged = next.recordScope != state.recordScope
         state = next
+        if scopeChanged { consumedOpportunityDraft = nil }
         if reload { reloadHistoricalEvidence() }
     }
     private func beginOperation() -> UUID? {
@@ -1261,6 +1265,10 @@ final class NativeApplicationsStore: ObservableObject {
     @discardableResult
     func keepOpportunityDraft(_ draft: PhoneOpportunityDraft) -> Bool {
         if let error = draft.storageError { message = error; return false }
+        // Add already removed this exact snapshot. A second tap must not write it back
+        // while that opportunity is still saved. Removing the link allows the draft again.
+        if draft.hasContent, draft == consumedOpportunityDraft, state.opportunityDraft != draft,
+           containsOpportunity(url: draft.url) { return true }
         do {
             var next = state; next.opportunityDraft = draft; try persist(next)
             return true
@@ -1296,13 +1304,13 @@ final class NativeApplicationsStore: ObservableObject {
             try requireReconciledWrite()
             let identity = MobileApplicationPolicy.jobIdentity(valid.absoluteString)
             guard !jobs.contains(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }) else {
-                throw MobileApplicationError(message: "This opportunity is already in your workspace.")
+                throw MobileApplicationError(message: MobileApplicationPolicy.duplicateOpportunityMessage)
             }
             if client != nil { try checkUnpairedRecordAdoption(MobileApplicationPolicy.savedPresentationIdentity(valid.absoluteString)) }
             let lever = ["jobs.lever.co", "jobs.eu.lever.co"].contains(valid.host?.lowercased() ?? "")
             if client == nil || !lever {
                 guard fields["title"]?.string != nil, fields["company"]?.string != nil else {
-                    throw MobileApplicationError(message: "Add the role and employer so you can recognize this opportunity offline.")
+                    throw MobileApplicationError(message: MobileApplicationPolicy.missingOpportunityDetailsMessage)
                 }
             }
             // Service jobs in the merged list are not part of this phone's backup. Count the draft.
@@ -1318,8 +1326,10 @@ final class NativeApplicationsStore: ObservableObject {
             }
             var next = state; next.jobs.append(local)
             let submitted = PhoneOpportunityDraft(url: url, title: title, company: company, location: location, country: country)
-            if next.opportunityDraft == submitted { next.opportunityDraft = PhoneOpportunityDraft() }
+            let consumed = next.opportunityDraft == submitted
+            if consumed { next.opportunityDraft = PhoneOpportunityDraft() }
             try persist(next); mergeJobs()
+            if consumed { consumedOpportunityDraft = submitted }
             guard let client else { message = "Opportunity saved on this phone."; return true }
             do {
                 let response = try await client.response("jobs", method: "POST", body: fields)
