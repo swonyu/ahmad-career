@@ -60,13 +60,32 @@ struct CVProfileReaderCorruptArabicCheck {
         check(!suggestions.sections.map(\.text).joined(separator: "\n").contains("ٮ#"),
             "damaged Arabic text does not shadow the recovered review sections")
 
+        let prose = "الملخص: طورت أنظمة موثوقة."
+        let dateRange = "الخبرة: ٢٠١٩–٢٠٢٤ في مشاريع/منتجات."
+        check(CVProfileReader.trustedOCRTextOnCorruptArabicPage(prose) == prose
+            && CVProfileReader.trustedOCRTextOnCorruptArabicPage(dateRange) == dateRange
+            && CVProfileReader.trustedOCRTextOnCorruptArabicPage("الخبرة: ٢٠١٩/٢٠٢٤.") == "الخبرة: ٢٠١٩/٢٠٢٤.",
+            "Arabic summary punctuation, slash and ordinary year range remain reviewable")
+        let contact = "الموقع: الرياض | الجوال: ٤٥٦٧ ١٢٣٠٥٠ | البريد: invented@example.test"
+        check(CVProfileReader.trustedOCRTextOnCorruptArabicPage(contact) == "الموقع: الرياض"
+            && CVProfileReader.trustedOCRTextOnCorruptArabicPage("الجوال: ٠٥٠–١٢٣–٤٥٦٧").isEmpty
+            && CVProfileReader.trustedOCRTextOnCorruptArabicPage("الجوال: ٠٥٠/١٢٣/٤٥٦٧").isEmpty
+            && CVProfileReader.trustedOCRTextOnCorruptArabicPage("المعرض: https://example.test/profile").isEmpty,
+            "reordered OCR phone, email and URL segments remain excluded")
+
         let mixed = systemFontPDF([
-            "منى مثال", "مهندسة برمجيات", "Email: mixed@example.test", "Phone: +966 501234567"
+            "منى مثال", "مهندسة برمجيات", prose, dateRange,
+            "Email: mixed@example.test", "Phone: +966 501234567"
         ])
         let mixedRead = CVProfileReader.inspect(mixed, fingerprint: "synthetic-mixed-corrupt-arabic")
         guard case .suggestions(let mixedSuggestions, scanned: true) = mixedRead.outcome else {
             preconditionFailure("mixed text page is reviewed")
         }
+        let reviewedText = mixedSuggestions.sections.map(\.text).joined(separator: "\n")
+        check(reviewedText.contains("طورت أنظمة موثوقة.")
+            && (reviewedText.contains("٢٠١٩") || reviewedText.contains("2019"))
+            && (reviewedText.contains("٢٠٢٤") || reviewedText.contains("2024")),
+            "actual Arabic Vision review retains fictional summary punctuation and year range")
         check(mixedRead.coverage.ocrPages == 1 && mixedRead.coverage.isPartial,
             "mixed contact page retains the partial warning")
         check(mixedSuggestions.values[.email] == "mixed@example.test"

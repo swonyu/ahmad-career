@@ -145,9 +145,10 @@ enum CVProfileReader {
         }.joined(separator: "\n")
     }
 
-    private static func trustedOCRTextOnCorruptArabicPage(_ text: String) -> String {
-        // On this type of PDF Vision can reverse a phone's digit groups. Recover
-        // Arabic words only; a phone, email or link must come from readable PDF text.
+    static func trustedOCRTextOnCorruptArabicPage(_ text: String) -> String {
+        // On this type of PDF Vision can reverse a phone's digit groups. Preserve
+        // Arabic prose, including dates and punctuation; contact must come from
+        // readable PDF text rather than an unverified OCR phone, email or link.
         let separators = CharacterSet(charactersIn: "|¦·•")
         return text.components(separatedBy: separators).map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -155,9 +156,17 @@ enum CVProfileReader {
             let hasArabic = segment.unicodeScalars.contains {
                 (0x0600...0x06FF).contains($0.value) && CharacterSet.letters.contains($0)
             }
-            let digits = segment.unicodeScalars.filter { CharacterSet.decimalDigits.contains($0) }.count
-            return hasArabic && digits < 7 && !segment.contains("@")
-                && !segment.contains(".") && !segment.contains("/")
+            guard hasArabic && !segment.contains("@") else { return false }
+            let urlPattern = #"(?i)(?:https?://|www\.|\b[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\b)"#
+            guard segment.range(of: urlPattern, options: .regularExpression) == nil else { return false }
+            let latinDigits = String(segment.map { character in
+                guard let digit = character.wholeNumberValue, (0...9).contains(digit) else { return character }
+                return Character(String(digit))
+            })
+            let yearRange = #"(?<![0-9])(?:1[0-9]{3}|20[0-9]{2})\s*[-–—/.]\s*(?:1[0-9]{3}|20[0-9]{2})(?![0-9])"#
+            let withoutYearRange = latinDigits.replacingOccurrences(of: yearRange, with: " ", options: .regularExpression)
+            let phonePattern = #"(?<![0-9])\+?(?:[0-9][()\s./–—‑-]*){7,}(?![0-9])"#
+            return withoutYearRange.range(of: phonePattern, options: .regularExpression) == nil
         }.joined(separator: " | ")
     }
 
