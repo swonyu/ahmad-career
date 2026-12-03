@@ -318,6 +318,18 @@ struct CVProfileReaderCheck {
             check(pdfExpertise.values[.skills] == expectedExpertise,
                   "the physical PDFKit line breaks produce the same source-backed skills")
         } else { preconditionFailure("synthetic expertise PDF must provide text suggestions") }
+        let projectCapabilities = CVProfileSuggestions(text: """
+            Full name: Nora Example
+            TECHNICAL & AI CAPABILITIES — PERSONAL PROJECTS
+            Core languages: Ruby, Lua, Dart and Kotlin.
+            Data pipelines — personal projects: Five years of development; private and community work,
+            including test cases and deployment notes.
+            Credentials
+            Fictional badge
+            """, fingerprint: "fictional-capability-claims")
+        check(projectCapabilities.values[.skills] == "Ruby, Lua, Dart, Kotlin, Data pipelines"
+            && projectCapabilities.sections.contains { $0.text.contains("Five years of development") },
+            "project-scoped lists retain individual languages and capability labels without turning prose into skills")
         let professionalSectionsText = """
             Full name: Talia Example
             Email: talia@example.test

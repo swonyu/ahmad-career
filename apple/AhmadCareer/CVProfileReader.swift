@@ -591,6 +591,11 @@ struct CVProfileSuggestions {
         "credentials", "education and languages"
     ]
     private static let capabilityHeadings: Set<String> = ["technical & ai capabilities", "technical and ai capabilities"]
+    private static func isCapabilityHeading(_ title: String) -> Bool {
+        let base = title.replacingOccurrences(of: #"\s+[-–—]\s+(?:personal|independent|academic) projects$"#,
+                                              with: "", options: .regularExpression)
+        return capabilityHeadings.contains(base)
+    }
     private static let sectionHeadings: Set<String> = Set([
         "profile", "professional profile", "personal profile", "about me", "summary", "professional summary",
         "career summary", "career objective", "objective", "overview", "executive summary",
@@ -631,7 +636,7 @@ struct CVProfileSuggestions {
         let prefix = colon.map { String(line[..<$0]) } ?? line
         let normalized = heading(prefix)
         let inline = colon.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespacesAndNewlines) }
-        if sectionHeadings.contains(normalized) || toolsHeadings.contains(normalized)
+        if sectionHeadings.contains(normalized) || toolsHeadings.contains(normalized) || isCapabilityHeading(normalized)
             || (candidateContactSectionHeadings.contains(normalized)
                 && (!standaloneContactSectionHeadings.contains(normalized) || inline?.isEmpty != false)) {
             let sourceTitle = colon.map { String(line[...$0]) } ?? line
@@ -826,10 +831,11 @@ struct CVProfileSuggestions {
         var seen = Set<String>(), result: [String] = []
         for index in lines.indices {
             let title = heading(lines[index])
-            let inline = labeled([lines[index]], labels: Array(skillsHeadings))
-            guard skillsHeadings.contains(title) || inline != nil else { continue }
+            let isCapabilitySection = isCapabilityHeading(title)
+            let inline = isCapabilitySection ? nil : labeled([lines[index]], labels: Array(skillsHeadings))
+            guard skillsHeadings.contains(title) || isCapabilitySection || inline != nil else { continue }
             let tools = toolsHeadings.contains(title) || labeled([lines[index]], labels: Array(toolsHeadings)) != nil
-            let capabilities = capabilityHeadings.contains(title)
+            let capabilities = isCapabilitySection
                 || labeled([lines[index]], labels: Array(capabilityHeadings)) != nil
             var body = inline.map { [$0] } ?? []
             if inline == nil {
@@ -842,7 +848,7 @@ struct CVProfileSuggestions {
                         || line.range(of: #"\b(?:19|20)[0-9]{2}\b"#, options: .regularExpression) != nil { break }
                     let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !trimmed.isEmpty, trimmed.count <= 1200 else { break }
-                    if !tools && !trimmed.contains("|") && !["•", "-", "–"].contains(where: { trimmed.hasPrefix($0) })
+                    if !tools && !capabilities && !trimmed.contains("|") && !["•", "-", "–"].contains(where: { trimmed.hasPrefix($0) })
                         && listParts(trimmed).count == 1 && trimmed.split(whereSeparator: { $0.isWhitespace }).count > 6 { break }
                     body.append(trimmed)
                 }
@@ -899,13 +905,32 @@ struct CVProfileSuggestions {
                 && text.first(where: { $0.isLetter })?.isUppercase == true
                 && text.range(of: narrative, options: .regularExpression) == nil
         }
+        var inDescription = false
+        let listLabels: Set<String> = ["languages", "core languages", "programming languages", "languages and frameworks",
+                                       "frameworks", "tools", "platforms", "libraries", "databases", "methods", "skills"]
         return lines.flatMap { raw -> [String] in
             var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let bullet = ["•", "-", "–"].contains { text.hasPrefix($0) }
-            guard bullet || plainList || text.contains(where: { ",،;؛|•·".contains($0) }) else { return [] }
             text = text.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
-            if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) <= 35 {
-                text = String(text[text.index(after: colon)...])
+            if let colon = text.firstIndex(of: ":") {
+                let label = String(text[..<colon]).trimmingCharacters(in: .whitespaces)
+                inDescription = !listLabels.contains(label.lowercased())
+                if inDescription {
+                    // A capability can introduce a paragraph about project history. Its
+                    // explicit label is usable, while the following experience claims are not skills.
+                    let shortened = label.replacingOccurrences(of: #"(?i)\s+[-–—]\s+(?:personal|independent|academic) projects$"#,
+                                                               with: "", options: .regularExpression)
+                    return shortened != label && (1...5).contains(shortened.split(separator: " ").count)
+                        && shortened.count <= 60 && shortened.range(of: narrative, options: .regularExpression) == nil
+                        ? [shortened] : []
+                }
+                text = String(text[text.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+                if label.lowercased().contains("languages") {
+                    text = text.replacingOccurrences(of: #"(?i)\s+and\s+"#, with: ", ", options: .regularExpression)
+                }
+            } else {
+                if bullet { inDescription = false }
+                guard !inDescription, bullet || plainList || text.contains(where: { ",،;؛|•·".contains($0) }) else { return [] }
             }
             let items = listParts(text)
             guard !items.isEmpty, items.allSatisfy({ item in
