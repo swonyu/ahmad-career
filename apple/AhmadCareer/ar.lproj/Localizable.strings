@@ -128,7 +128,9 @@
 "An unfinished edit was recovered" = "تم استرجاع تعديل غير مكتمل";
 "Analyze a job posting with \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "Analyze job posting" = "حلل إعلان وظيفة";
+"Analyze posting" = "حلّل إعلان الوظيفة";
 "Analyze this job posting: \\(.$postingText)" = "حلل إعلان الوظيفة هذا: \\(.$postingText)";
+"Analyzing posting…" = "جارٍ تحليل الإعلان…";
 "Annual" = "سنوي";
 "Annual fixed amounts" = "مبالغ سنوية ثابتة";
 "Another app instance changed saved records. Export your unsaved drafts, then reopen this app before saving. Existing disk records were preserved." = "غيّرت جلسة أخرى للتطبيق السجلات المحفوظة. صدّر مسوداتك غير المحفوظة ثم أعد فتح التطبيق قبل الحفظ. بقيت السجلات الموجودة على الجهاز كما هي.";
@@ -600,6 +602,7 @@
 "Evidence and freshness" = "المصادر وحداثة المعلومات";
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات.";
 "Exact file bytes saved with your phone draft." = "حُفظت نسخة مطابقة من الملف مع مسودة هاتفك.";
+"Excerpts from the posting" = "مقتطفات من الإعلان";
 "Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared." = "يبقى سجل التغييرات الحالي محفوظًا. تحتاج النسخ المحفوظة المتعارضة إلى مراجعتك. تبقى نسخ إيصالات الإرسال المستوردة غير متحقق منها. تُزال علامات تحديد موافقات جهات العمل.";
 "Existing notes, saved roles and application history stay available. A search result or a saved link is not an application." = "تبقى الملاحظات الحالية والأدوار المحفوظة وسجل التقديم متاحة. نتيجة البحث أو الرابط المحفوظ ليسا طلب تقديم.";
 "Expanded" = "موسّع";
@@ -683,6 +686,7 @@
 "Hide source details" = "إخفاء تفاصيل المصادر";
 "Hide storage details" = "إخفاء تفاصيل التخزين";
 "Hide unverified earlier leads" = "إخفاء الفرص السابقة غير المتحقق منها";
+"Highlights selected on this iPhone" = "أبرز التفاصيل المختارة على هذا الجهاز";
 "Historical Saudi salary examples · 2025" = "أمثلة سابقة للرواتب في السعودية · 2025";
 "Historical data recovery" = "استرداد البيانات القديمة";
 "Historical fields to repair" = "حقول محفوظة سابقًا تحتاج إلى تصحيح";
@@ -1056,6 +1060,7 @@
 "Portfolio" = "ملف الأعمال";
 "Portfolio HTTPS link (optional)" = "رابط أعمالك بصيغة HTTPS (اختياري)";
 "Posted" = "تاريخ النشر";
+"Posting analysis" = "تحليل إعلان الوظيفة";
 "Preferences help describe your search. They do not confirm work authorization or employer eligibility." = "تساعد التفضيلات في وصف بحثك. لا تؤكد امتلاك تصريح عمل أو استيفاء متطلبات جهة العمل.";
 "Preferred city text, optional" = "اسم المدينة المفضلة، اختياري";
 "Prepare a fresh review before applying." = "أعدّ مراجعة جديدة قبل التقديم.";
@@ -1868,6 +1873,7 @@
 "This phone is connected" = "هذا الهاتف متصل";
 "This phone reached its private workspace storage limit. Existing drafts were kept; export and clear an unused workspace before adding another." = "بلغ هذا الهاتف حد تخزين مساحات العمل الخاصة. احتُفظ بالمسودات الحالية؛ صدّر مساحة عمل غير مستخدمة وامسحها قبل إضافة أخرى.";
 "This portable backup would contain displayed historical escapes. Export the complete raw recovery file, or repair the affected details first." = "ستحتوي هذه النسخة الاحتياطية على رموز العرض البديلة للنص القديم. صدّر ملف الاسترداد الأصلي الكامل أو أصلح التفاصيل المتأثرة أولًا.";
+"This posting has no description to analyze." = "لا يتضمن هذا الإعلان وصفًا لتحليله.";
 "This preserved copy is no longer available." = "لم تعد هذه النسخة المحتفظ بها متاحة.";
 "This private plan stays with the earlier local record. It is not an application receipt and is not copied into a connected account." = "تبقى هذه الخطة الخاصة مع السجل المحلي السابق. ولا تُعد إيصال تقديم ولا تُنسخ إلى حساب متصل.";
 "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded." = "أصبح هذا السجل الخاص محفوظًا مع مساحة العمل المتصلة على هذا الهاتف. لم تتغير إشارته المرجعية، ولم تُرفع أي ملاحظات.";
@@ -2213,4 +2219,7 @@
 "{0} · your record" = "{0} · سجلك";
 "{0} · {1}" = "{0} · {1}";
 "{0}'s application profile" = "ملف التقديم الخاص بـ {0}";
+"ابحث عن وظائف باستخدام \\(.applicationName)" = "ابحث عن وظائف باستخدام \\(.applicationName)";
 "العربية" = "العربية";
+"تحقق من بحثي المحفوظ باستخدام \\(.applicationName)" = "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)";
+"حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";

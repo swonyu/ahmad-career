@@ -130,7 +130,9 @@
     <string name="c_2c15470a0d78" formatted="false">"تم استرجاع تعديل غير مكتمل"</string>
     <string name="c_c6a582a00490" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_cacafaca7885" formatted="false">"حلل إعلان وظيفة"</string>
+    <string name="c_ad6d74f4b4ea" formatted="false">"حلّل إعلان الوظيفة"</string>
     <string name="c_234a15bb251c" formatted="false">"حلل إعلان الوظيفة هذا: \\(.$postingText)"</string>
+    <string name="c_f7c276969a72" formatted="false">"جارٍ تحليل الإعلان…"</string>
     <string name="c_2c5e81714652" formatted="false">"سنوي"</string>
     <string name="c_65095904d6da" formatted="false">"مبالغ سنوية ثابتة"</string>
     <string name="c_471877b7f960" formatted="false">"غيّرت جلسة أخرى للتطبيق السجلات المحفوظة. صدّر مسوداتك غير المحفوظة ثم أعد فتح التطبيق قبل الحفظ. بقيت السجلات الموجودة على الجهاز كما هي."</string>
@@ -602,6 +604,7 @@
     <string name="c_bd0b1f1eed33" formatted="false">"المصادر وحداثة المعلومات"</string>
     <string name="c_92a45144a40d" formatted="false">"المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات."</string>
     <string name="c_5675fc37971c" formatted="false">"حُفظت نسخة مطابقة من الملف مع مسودة هاتفك."</string>
+    <string name="c_79f1b6cf630c" formatted="false">"مقتطفات من الإعلان"</string>
     <string name="c_c8199d708c2b" formatted="false">"يبقى سجل التغييرات الحالي محفوظًا. تحتاج النسخ المحفوظة المتعارضة إلى مراجعتك. تبقى نسخ إيصالات الإرسال المستوردة غير متحقق منها. تُزال علامات تحديد موافقات جهات العمل."</string>
     <string name="c_69fddde86a02" formatted="false">"تبقى الملاحظات الحالية والأدوار المحفوظة وسجل التقديم متاحة. نتيجة البحث أو الرابط المحفوظ ليسا طلب تقديم."</string>
     <string name="c_e72d5d8d0b16" formatted="false">"موسّع"</string>
@@ -685,6 +688,7 @@
     <string name="c_866f1efdcff4" formatted="false">"إخفاء تفاصيل المصادر"</string>
     <string name="c_bef6d05a7949" formatted="false">"إخفاء تفاصيل التخزين"</string>
     <string name="c_8a5f1ab00ad1" formatted="false">"إخفاء الفرص السابقة غير المتحقق منها"</string>
+    <string name="c_37b7007b5a16" formatted="false">"أبرز التفاصيل المختارة على هذا الجهاز"</string>
     <string name="c_8d406a98f135" formatted="false">"أمثلة سابقة للرواتب في السعودية · 2025"</string>
     <string name="c_7f387db0fcf6" formatted="false">"استرداد البيانات القديمة"</string>
     <string name="c_e06112b0fa4a" formatted="false">"حقول محفوظة سابقًا تحتاج إلى تصحيح"</string>
@@ -1058,6 +1062,7 @@
     <string name="c_1853eb2e9e5e" formatted="false">"ملف الأعمال"</string>
     <string name="c_bf69509f089d" formatted="false">"رابط أعمالك بصيغة HTTPS (اختياري)"</string>
     <string name="c_afd80c5a1b84" formatted="false">"تاريخ النشر"</string>
+    <string name="c_b3245b8fe64f" formatted="false">"تحليل إعلان الوظيفة"</string>
     <string name="c_7189ae0c996d" formatted="false">"تساعد التفضيلات في وصف بحثك. لا تؤكد امتلاك تصريح عمل أو استيفاء متطلبات جهة العمل."</string>
     <string name="c_a212566e6237" formatted="false">"اسم المدينة المفضلة، اختياري"</string>
     <string name="c_2612d3d490bb" formatted="false">"أعدّ مراجعة جديدة قبل التقديم."</string>
@@ -1870,6 +1875,7 @@
     <string name="c_3564c181c43a" formatted="false">"هذا الهاتف متصل"</string>
     <string name="c_b3831fdaba69" formatted="false">"بلغ هذا الهاتف حد تخزين مساحات العمل الخاصة. احتُفظ بالمسودات الحالية؛ صدّر مساحة عمل غير مستخدمة وامسحها قبل إضافة أخرى."</string>
     <string name="c_fd799aa91f5a" formatted="false">"ستحتوي هذه النسخة الاحتياطية على رموز العرض البديلة للنص القديم. صدّر ملف الاسترداد الأصلي الكامل أو أصلح التفاصيل المتأثرة أولًا."</string>
+    <string name="c_4e5f06b918e4" formatted="false">"لا يتضمن هذا الإعلان وصفًا لتحليله."</string>
     <string name="c_b0259a4c47c3" formatted="false">"لم تعد هذه النسخة المحتفظ بها متاحة."</string>
     <string name="c_cfbab32a3d8a" formatted="false">"تبقى هذه الخطة الخاصة مع السجل المحلي السابق. ولا تُعد إيصال تقديم ولا تُنسخ إلى حساب متصل."</string>
     <string name="c_b72835e049f8" formatted="false">"أصبح هذا السجل الخاص محفوظًا مع مساحة العمل المتصلة على هذا الهاتف. لم تتغير إشارته المرجعية، ولم تُرفع أي ملاحظات."</string>
@@ -2215,5 +2221,8 @@
     <string name="c_cda300621627" formatted="false">"{0} · سجلك"</string>
     <string name="c_cd55a9d95751" formatted="false">"{0} · {1}"</string>
     <string name="c_071865fbf4b0" formatted="false">"ملف التقديم الخاص بـ {0}"</string>
+    <string name="c_8351c62c5230" formatted="false">"ابحث عن وظائف باستخدام \\(.applicationName)"</string>
     <string name="c_d27415986305" formatted="false">"العربية"</string>
+    <string name="c_aae6b827c5ec" formatted="false">"تحقق من بحثي المحفوظ باستخدام \\(.applicationName)"</string>
+    <string name="c_d4867b2c895b" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
 </resources>

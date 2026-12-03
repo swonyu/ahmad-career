@@ -13,12 +13,28 @@ enum CareerAutomationFailure: LocalizedError {
         switch self {
         case .emptyRole: return "Enter a job title or skill to search."
         case .invalidQuery(let issue): return issue
-        case .incompleteSearch(let count): return "Search incomplete. {0} jobs matched so far, but a complete total is unavailable."
+        case .incompleteSearch: return "Search incomplete. A complete total is unavailable."
         case .noSavedSearch: return "No watched search is saved for the current workspace."
         case .checkInProgress: return "A watched-search check is already running. Try again when it finishes."
         case .unreadableWatch: return "The saved watched search cannot be read. Its data was preserved."
         case .incompleteWatch: return "The watched search could not be checked completely. Its baseline was not changed."
         }
+    }
+
+    func localizedMessage(locale: Locale) -> String {
+        let copy = NativeCopy(locale: locale)
+        if case .incompleteSearch(let count) = self {
+            return copy.format("Search incomplete. {0} jobs matched so far, but a complete total is unavailable.", [String(count)])
+        }
+        return copy(localizedDescription)
+    }
+}
+
+struct CareerIntentLocalizedFailure: Error, CustomLocalizedStringResourceConvertible {
+    let message: String
+    let locale: Locale
+    var localizedStringResource: LocalizedStringResource {
+        LocalizedStringResource(String.LocalizationValue(message), locale: locale)
     }
 }
 
@@ -33,7 +49,6 @@ enum CareerAutomationSearch {
         let page = try await service.search(DiscoveryPolicy.serviceQuery(query), cursor: nil)
         try DiscoveryPolicy.validate(page)
         let copy = NativeCopy(locale: locale)
-        let state: String
         guard page.status == "complete", !page.limited,
               page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
             throw CareerAutomationFailure.incompleteSearch(page.totalMatches)
@@ -51,13 +66,8 @@ enum CareerAutomationSearch {
 struct SearchJobsIntent: AppIntent {
     static let title: LocalizedStringResource = "Search jobs"
     static let description = IntentDescription("Search public employer postings for a job title and optional city.")
-    static var parameterSummary: some ParameterSummary {
-        Summary("Search jobs for \(.$role) near \(.$city)")
-    }
-
     @Parameter(title: "Job title or skill") var role: String
     @Parameter(title: "City", requestValueDialog: "Which city should I search?") var city: String?
-
     static var openAppWhenRun = false
 
     @MainActor
@@ -66,8 +76,9 @@ struct SearchJobsIntent: AppIntent {
             let result = try await CareerAutomationSearch.run(role: role, city: city, service: CareerDiscoveryClient())
             return .result(value: result.count, dialog: IntentDialog(stringLiteral: result.message))
         } catch {
-            let message = CareerAutomationSearch.localeCopy(error.localizedDescription)
-            throw AppIntentError(description: LocalizedStringResource(stringLiteral: message))
+            let message = (error as? CareerAutomationFailure)?.localizedMessage(locale: CareerAutomationSearch.locale)
+                ?? CareerAutomationSearch.localeCopy(error.localizedDescription)
+            throw CareerIntentLocalizedFailure(message: message, locale: CareerAutomationSearch.locale)
         }
     }
 }
@@ -81,17 +92,17 @@ struct CheckWatchedSearchIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         switch await CareerSearchAlerts.shared.checkNow() {
         case .noSavedSearch:
-            throw AppIntentError(description: LocalizedStringResource(stringLiteral:
-                CareerAutomationSearch.localeCopy(CareerAutomationFailure.noSavedSearch.localizedDescription)))
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.noSavedSearch.localizedMessage(locale: CareerAutomationSearch.locale),
+                                                locale: CareerAutomationSearch.locale)
         case .busy:
-            throw AppIntentError(description: LocalizedStringResource(stringLiteral:
-                CareerAutomationSearch.localeCopy(CareerAutomationFailure.checkInProgress.localizedDescription)))
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.checkInProgress.localizedMessage(locale: CareerAutomationSearch.locale),
+                                                locale: CareerAutomationSearch.locale)
         case .unreadable:
-            throw AppIntentError(description: LocalizedStringResource(stringLiteral:
-                CareerAutomationSearch.localeCopy(CareerAutomationFailure.unreadableWatch.localizedDescription)))
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.unreadableWatch.localizedMessage(locale: CareerAutomationSearch.locale),
+                                                locale: CareerAutomationSearch.locale)
         case .incomplete:
-            throw AppIntentError(description: LocalizedStringResource(stringLiteral:
-                CareerAutomationSearch.localeCopy(CareerAutomationFailure.incompleteWatch.localizedDescription)))
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.incompleteWatch.localizedMessage(locale: CareerAutomationSearch.locale),
+                                                locale: CareerAutomationSearch.locale)
         case .complete(let count, let titles, let earlierPendingCount):
             let copy = NativeCopy(locale: CareerAutomationSearch.locale)
             let message: String
@@ -112,9 +123,6 @@ struct CheckWatchedSearchIntent: AppIntent {
 struct AnalyzeJobPostingIntent: AppIntent {
     static let title: LocalizedStringResource = "Analyze job posting"
     static let description = IntentDescription("Use on-device AI when available to select useful verbatim excerpts from pasted job-posting text.")
-    static var parameterSummary: some ParameterSummary {
-        Summary("Analyze this job posting: \(.$postingText)")
-    }
     @Parameter(title: "Job posting text") var postingText: String
     static var openAppWhenRun = false
 
@@ -124,7 +132,8 @@ struct AnalyzeJobPostingIntent: AppIntent {
         let analysis = await JobPostingAnalysis.analyze(
             .init(title: "", employer: "", description: postingText), locale: CareerAutomationSearch.locale)
         guard !analysis.excerpts.isEmpty else {
-            throw AppIntentError(description: "Paste some job-posting text to analyze.")
+            let locale = CareerAutomationSearch.locale
+            throw CareerIntentLocalizedFailure(message: NativeCopy(locale: locale)("Paste some job-posting text to analyze."), locale: locale)
         }
         let output = analysis.excerpts.joined(separator: "\n")
         let message = copy.format(analysis.usedModel ? "On-device AI selected these posting excerpts: {0}"
@@ -143,7 +152,8 @@ struct CareerFinderShortcuts: AppShortcutsProvider {
             intent: SearchJobsIntent(),
             phrases: [
                 "Search for jobs with \(.applicationName)",
-                "Find jobs with \(.applicationName)"
+                "Find jobs with \(.applicationName)",
+                "ابحث عن وظائف باستخدام \(.applicationName)"
             ],
             shortTitle: "Search jobs",
             systemImageName: "magnifyingglass"
@@ -152,14 +162,18 @@ struct CareerFinderShortcuts: AppShortcutsProvider {
             intent: CheckWatchedSearchIntent(),
             phrases: [
                 "Check my watched search with \(.applicationName)",
-                "Check for new jobs with \(.applicationName)"
+                "Check for new jobs with \(.applicationName)",
+                "تحقق من بحثي المحفوظ باستخدام \(.applicationName)"
             ],
             shortTitle: "Check new jobs",
             systemImageName: "bell.badge"
-        ),
+        )
         AppShortcut(
             intent: AnalyzeJobPostingIntent(),
-            phrases: ["Analyze a job posting with \(.applicationName)"],
+            phrases: [
+                "Analyze a job posting with \(.applicationName)",
+                "حلل إعلان وظيفة باستخدام \(.applicationName)"
+            ],
             shortTitle: "Analyze posting",
             systemImageName: "text.magnifyingglass"
         )
