@@ -154,6 +154,35 @@ class SavedComparisonUITestCase: XCTestCase {
         try require(whole(element, app: app), "A touch needs fresh whole geometry and current live hittability", app: app)
         element.tap()
     }
+    /// A Saved card at the largest text can be taller than the content area.
+    /// Controls that fit still use whole bounds. A naturally tall row keeps its
+    /// identity and receives the tap on the visible intersection.
+    func tapReadableRow(_ element: XCUIElement, app: XCUIApplication) throws {
+        for attempt in 0..<24 {
+            let bounds = viewport(app)
+            guard element.exists, finite(bounds), bounds.height > 120 else {
+                if attempt < 23 { try scroll(170, app: app) }
+                continue
+            }
+            let frame = element.frame
+            guard finite(frame) else {
+                if attempt < 23 { try scroll(170, app: app) }
+                continue
+            }
+            if frame.height <= bounds.height && frame.width <= bounds.width {
+                try tap(element, app: app)
+                return
+            }
+            let visible = frame.intersection(bounds)
+            if finite(visible) && visible.width >= 44 && visible.height >= 44 {
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: visible.midX - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
+                return
+            }
+            if attempt < 23 { try scroll((frame.midY < bounds.midY ? -1 : 1) * 170, app: app) }
+        }
+        try require(false, "The exact saved row needs a readable visible part", app: app)
+    }
     func chromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
         try wait("The unique navigation/menu control is whole and hittable", app: app) { whole(element, app: app, chrome: true) }
         try require(whole(element, app: app, chrome: true), "The navigation/menu control remains valid before one touch", app: app)
@@ -498,10 +527,10 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         self.largeText = largeText
         let size = largeText ? "Largest text" : "Standard text"
         begin(language: language, phase: largeText ? "employer-return-accessibility" : "employer-return", note:
-            "\(size) Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh, leaves the app, and returns to that posting. Share job with a friend is a disclosure; after that tap expands it, the preview is the one combined jobShare.preview text. A jobShare.url element is read only when it exists. The fixture stays offline. The test does not read a browser page, choose a destination, or contact an employer. Back keeps the same comparison selection.")
+            "\(size). The Riyadh row stays the exact title, employer and city control. When that card fits, the test requires its full bounds. When it is taller than the content area, the test taps the visible intersection, at least 44 by 44 points, and still requires full bounds for controls that fit, including the employer link. Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh, leaves the app, and returns to that posting. Share job with a friend is a disclosure; after that tap expands it, the preview is the one combined jobShare.preview text. A jobShare.url element is read only when it exists. The fixture stays offline. The test does not read a browser page, choose a destination, or contact an employer. Back keeps the same comparison selection.")
         let app = try launch()
         try choose(a, selected: true, count: 1, app: app)
-        try tap(row("Riyadh", app: app), app: app)
+        try tapReadableRow(row("Riyadh", app: app), app: app)
         let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
         let listTitle = localized("Saved opportunities", "الفرص المحفوظة")
         let englishDetail = "Saved opportunity"
