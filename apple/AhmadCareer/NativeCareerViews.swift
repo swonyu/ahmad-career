@@ -237,6 +237,7 @@ private enum NativeStartSheet: String, Identifiable {
 
 private struct NativeShortlistScreen: View {
     @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
@@ -251,11 +252,15 @@ private struct NativeShortlistScreen: View {
             Section {
                 Button { navigation.selectedTab = 1 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
+                        }
                         Text(l10n("Find opportunities")).font(.title2.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                        Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "arrow.forward").font(.body.weight(.semibold))
+                        }
                     }
                     .padding(20).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
                     .foregroundStyle(NativeDesign.actionText)
