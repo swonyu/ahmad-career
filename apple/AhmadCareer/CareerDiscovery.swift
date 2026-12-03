@@ -168,6 +168,14 @@ enum DiscoveryPresentation {
         }
     }
     static func offersSubmittedRetry(status: String?) -> Bool { status == "partial" || status == "unavailable" }
+    /// The result list warns for every restored row. The posting detail only
+    /// receives the job, so a saved row that is not itself stale still needs
+    /// the earlier-check warning. A stale posting keeps the stronger wording.
+    static func detailFreshnessKey(stale: Bool, restored: Bool) -> String? {
+        if stale { return "Earlier result · confirm the posting is still open" }
+        if restored { return "Previous result · check employer" }
+        return nil
+    }
     /// Identifies one incomplete result. The page time is not enough: a later
     /// page can reuse it while the hits or board states change.
     static func coverageOpenToken(status: String?, jobIDs: [String], sourceKeys: [String]) -> String? {

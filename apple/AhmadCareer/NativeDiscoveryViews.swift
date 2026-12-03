@@ -248,7 +248,7 @@ struct NativeDiscoveryScreen: View {
                             .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
                     }
                     ForEach(discovery.visibleJobs) { job in
-                        NavigationLink { NativeDiscoveryJobDetail(job: job) } label: {
+                        NavigationLink { NativeDiscoveryJobDetail(job: job, restored: discovery.restoredResults) } label: {
                             VStack(alignment: .leading, spacing: 7) {
                                 if discovery.newJobIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
@@ -599,6 +599,9 @@ private struct NativeDiscoveryJobDetail: View {
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     let job: DiscoveryJob
+    /// The whole visible search was kept from an earlier check. Individual rows
+    /// stay unmarked unless their own board was weakened.
+    let restored: Bool
     @State private var saveMessage: String?
     private var saved: Bool { applications.containsOpportunity(url: job.url) }
     var body: some View {
@@ -608,7 +611,11 @@ private struct NativeDiscoveryJobDetail: View {
                 Text(job.company).font(.headline)
                 Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
-                if job.stale { Label(l10n("Earlier result · confirm the posting is still open"), systemImage: "clock") }
+                if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {
+                    Label(l10n(freshness), systemImage: "clock")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.detail.freshness")
+                }
             }
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             Section {

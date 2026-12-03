@@ -734,6 +734,9 @@ private final class DiscoverySuite {
             await model.search(more: true)
             try check(model.jobs == [originalA, originalB] && model.restoredResults && model.needsNewSearch
                 && model.error != nil, "An empty unavailable continuation keeps the prior rows and marks the whole visible result historical")
+            try check(model.jobs.allSatisfy { !$0.stale }
+                && model.jobs.allSatisfy { DiscoveryPresentation.detailFreshnessKey(stale: $0.stale, restored: model.restoredResults) == "Previous result · check employer" },
+                "Those retained rows are not individually stale, so the posting detail still has to warn that the search is an earlier check")
             scenarios += 1
         }
         do {
@@ -1296,6 +1299,11 @@ private final class DiscoverySuite {
             try check(DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: true) == "Saved result from an earlier check"
                 && DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: false) == "Recent cached result",
                 "A restored cached source is an earlier check, not a recent cache")
+            try check(DiscoveryPresentation.detailFreshnessKey(stale: false, restored: true) == "Previous result · check employer"
+                && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: true) == "Earlier result · confirm the posting is still open"
+                && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: false) == "Earlier result · confirm the posting is still open"
+                && DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false) == nil,
+                "A restored posting warns on its detail, and a stale posting keeps the stronger confirmation wording")
             try check(DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "complete") == "No matching jobs in these boards."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "partial") == "No matches in the results we could check."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "unavailable") == "Current openings could not be checked.", "Empty outcomes stay distinct")
