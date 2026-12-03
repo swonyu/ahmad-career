@@ -1391,6 +1391,7 @@ struct NativeApplicationConnection: View {
                     Section {
                         SecureField(l10n("One-time connection code"), text: $code).keyboardType(.asciiCapable)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
                             .focused($focusedField, equals: "code").submitLabel(.done).onSubmit { focusedField = nil }
                             .accessibilityIdentifier("connection.code")
                         Button {
