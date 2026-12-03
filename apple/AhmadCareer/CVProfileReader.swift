@@ -70,34 +70,41 @@ enum CVProfileReader {
             let text = limited(repairPDFKitMonthDateSeams(bounded.value), characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             if bounded.clipped || text.clipped { limitations.insert(.textLimit) }
-            if hasCorruptArabicTextLayer(text.value) { limitations.insert(.corruptTextLayer) }
-            var pageLines = text.value.isEmpty ? [] : [text.value]
+            let corruptArabicLayer = hasCorruptArabicTextLayer(text.value)
+            if corruptArabicLayer { limitations.insert(.corruptTextLayer) }
+            // A damaged ToUnicode map can leave valid ASCII contact among unreadable
+            // Arabic. Keep those exact tokens, but never let broken Arabic shadow OCR.
+            let trustedText = corruptArabicLayer ? trustedTextOnCorruptArabicPage(text.value) : text.value
+            var pageLines = trustedText.isEmpty ? [] : [trustedText]
             let textLetters = text.value.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
-            let needsOCR = textLetters < 20 || hasSubstantialRaster(on: page)
+            let needsOCR = textLetters < 20 || hasSubstantialRaster(on: page) || corruptArabicLayer
             if !needsOCR {
                 // A text-only page is already readable; rendering and Vision would add latency.
-            } else if languages.isEmpty {
-                if textLetters < 20 { needsUnavailableOCR = true }
+            } else if languages.isEmpty || (corruptArabicLayer && !languages.contains(where: { $0.hasPrefix("ar") })) {
+                if textLetters < 20 || corruptArabicLayer { needsUnavailableOCR = true }
                 limitations.insert(.ocrUnavailable)
             } else if let image = render(page: page) {
                 ocrPages += 1
                 let request = VNRecognizeTextRequest()
                 request.recognitionLevel = .accurate
                 request.usesLanguageCorrection = false
-                request.recognitionLanguages = languages
-                request.automaticallyDetectsLanguage = languages.count > 1
+                request.recognitionLanguages = corruptArabicLayer
+                    ? languages.filter { $0.hasPrefix("ar") } : languages
+                request.automaticallyDetectsLanguage = !corruptArabicLayer && languages.count > 1
                 do {
                     try VNImageRequestHandler(cgImage: image).perform([request])
-                    let textKey = comparisonKey(text.value)
+                    let textKey = comparisonKey(trustedText)
                     var seen: Set<String> = []
                     let novel = (request.results ?? []).compactMap { observation -> String? in
                         guard let candidate = observation.topCandidates(1).first else { return nil }
                         // Arabic recognition may report 0.5 for a correct line.
                         let arabic = candidate.string.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
                         guard candidate.confidence >= (arabic ? 0.5 : 0.8) else { return nil }
-                        let key = comparisonKey(candidate.string)
+                        let recovered = corruptArabicLayer
+                            ? trustedOCRTextOnCorruptArabicPage(candidate.string) : candidate.string
+                        let key = comparisonKey(recovered)
                         guard key.count >= 3, !textKey.contains(key), seen.insert(key).inserted else { return nil }
-                        return candidate.string
+                        return recovered
                     }
                     let ocr = limited(novel.joined(separator: "\n"), characters: maximumOCRCharactersPerPage,
                         lines: maximumOCRLinesPerPage)
@@ -120,6 +127,47 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    private static func trustedTextOnCorruptArabicPage(_ text: String) -> String {
+        let emailPattern = #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
+        let emailRegex = try? NSRegularExpression(pattern: emailPattern, options: [.caseInsensitive])
+        return text.components(separatedBy: .newlines).flatMap { line -> [String] in
+            let hasArabic = line.unicodeScalars.contains {
+                (0x0600...0x06FF).contains($0.value)
+                    || (0xFB50...0xFDFF).contains($0.value) || (0xFE70...0xFEFC).contains($0.value)
+            }
+            guard hasArabic else { return [line] }
+            let range = NSRange(line.startIndex..<line.endIndex, in: line)
+            return (emailRegex?.matches(in: line, range: range) ?? []).compactMap {
+                Range($0.range, in: line).map { String(line[$0]) }
+            }
+        }.joined(separator: "\n")
+    }
+
+    static func trustedOCRTextOnCorruptArabicPage(_ text: String) -> String {
+        // On this type of PDF Vision can reverse a phone's digit groups. Preserve
+        // Arabic prose, including dates and punctuation; contact must come from
+        // readable PDF text rather than an unverified OCR phone, email or link.
+        let separators = CharacterSet(charactersIn: "|¦·•")
+        return text.components(separatedBy: separators).map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.filter { segment in
+            let hasArabic = segment.unicodeScalars.contains {
+                (0x0600...0x06FF).contains($0.value) && CharacterSet.letters.contains($0)
+            }
+            guard hasArabic && !segment.contains("@") else { return false }
+            let urlPattern = #"(?i)(?:https?://|www\.|\b[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\b)"#
+            guard segment.range(of: urlPattern, options: .regularExpression) == nil else { return false }
+            let latinDigits = String(segment.map { character in
+                guard let digit = character.wholeNumberValue, (0...9).contains(digit) else { return character }
+                return Character(String(digit))
+            })
+            let yearRange = #"(?<![0-9])(?:1[0-9]{3}|20[0-9]{2})\s*[-–—/.]\s*(?:1[0-9]{3}|20[0-9]{2})(?![0-9])"#
+            let withoutYearRange = latinDigits.replacingOccurrences(of: yearRange, with: " ", options: .regularExpression)
+            let phonePattern = #"(?<![0-9])\+?(?:[0-9][()\s./–—‑-]*){7,}(?![0-9])"#
+            return withoutYearRange.range(of: phonePattern, options: .regularExpression) == nil
+        }.joined(separator: " | ")
     }
 
     /// PDFKit sometimes joins the last word of a role with a following month/year.
