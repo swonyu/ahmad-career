@@ -2099,27 +2099,37 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testDuplicateLinkCorrectionReturnsToURLAtLargestText() {
         let link = "https://careers.example.com/jobs/duplicate-focus"
-        let app = launch(largeText: true)
-        for attempt in 0..<2 {
-            let open = app.buttons["home.addOpportunity"]
-            reveal(open, in: app); open.tap()
-            typeReturn(on: app.textFields["opportunity.url"], text: link, begin: true, in: app)
-            typeReturn(on: app.textFields["opportunity.title"], text: "Synthetic designer", in: app)
-            typeReturn(on: app.textFields["opportunity.company"], text: "Synthetic employer", in: app)
-            app.buttons["opportunity.save"].tap()
-            if attempt == 0 {
-                XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars["Add opportunity"].exists }, .completed)
+        for (language, editor, message) in [
+            ("(en)", "Add opportunity", "This opportunity is already in your workspace."),
+            ("(ar)", "إضافة فرصة", "هذه الفرصة موجودة بالفعل في مساحة عملك.")
+        ] {
+            let app = launch(largeText: true, languages: language)
+            for attempt in 0..<2 {
+                let open = app.buttons["home.addOpportunity"]
+                reveal(open, in: app); open.tap()
+                typeReturn(on: app.textFields["opportunity.url"], text: link, begin: true, in: app)
+                typeReturn(on: app.textFields["opportunity.title"], text: "Synthetic designer", in: app)
+                typeReturn(on: app.textFields["opportunity.company"], text: "Synthetic employer", in: app)
+                app.buttons["opportunity.save"].tap()
+                if attempt == 0 {
+                    XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[editor].exists }, .completed)
+                }
             }
+            let url = app.textFields["opportunity.url"]
+            let correction = app.staticTexts["opportunity.error"]
+            XCTAssertTrue(correction.waitForExistence(timeout: 6), "The duplicate correction must render")
+            XCTAssertEqual(correction.label, message, "The duplicate correction is localized")
+            XCTAssertTrue(url.isHittable, "The editor must return to the URL after a duplicate")
+            XCTAssertGreaterThanOrEqual(correction.frame.minY, url.frame.maxY)
+            app.typeText("-next")
+            XCTAssertEqual(url.value as? String, link + "-next", "Keyboard input must reach the link after correction")
+            XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
+                           "Changing the duplicate URL clears its correction")
+            app.buttons["opportunity.save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 6) { !app.navigationBars[editor].exists }, .completed,
+                           "The corrected opportunity can be added")
+            app.terminate()
         }
-        let url = app.textFields["opportunity.url"]
-        let correction = app.staticTexts["opportunity.error"]
-        XCTAssertTrue(correction.waitForExistence(timeout: 6), "The duplicate correction must render")
-        XCTAssertTrue(url.isHittable, "The editor must return to the URL after a duplicate")
-        XCTAssertGreaterThanOrEqual(correction.frame.minY, url.frame.maxY)
-        app.typeText("-next")
-        XCTAssertEqual(url.value as? String, link + "-next", "Keyboard input must reach the link after correction")
-        XCTAssertEqual(waitForObservation(timeout: 6) { !correction.exists }, .completed,
-                       "Changing the duplicate URL clears its correction")
     }
 
     @MainActor
