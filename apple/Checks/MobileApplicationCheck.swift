@@ -357,6 +357,31 @@ struct MobileApplicationCheck {
         check(named.resumeName == bilingual && named.resumeData == pdf
             && named.payload()["resume"]?.object["name"]?.string == bilingual,
             "A 180-unit bilingual filename is uploaded unchanged")
+        let document = "\u{1F4C4}"
+        let serviceName = String(repeating: "a", count: 144) + String(repeating: document, count: 16) + ".pdf"
+        let serviceRejectedName = String(repeating: "a", count: 145) + String(repeating: document, count: 16) + ".pdf"
+        check(serviceName.utf16.count == 180 && serviceName.count == 164 && serviceName.utf8.count == 212
+            && serviceRejectedName.utf16.count == 181 && serviceRejectedName.count == 165
+            && serviceRejectedName.utf8.count == 213,
+            "The non-BMP filename is 144 or 145 ASCII letters, sixteen document emoji, and .pdf")
+        let acceptedURL = directory.appendingPathComponent(serviceName)
+        try pdf.write(to: acceptedURL)
+        let acceptedBytes = try MobileApplicationPolicy.readResume(at: acceptedURL)
+        let beforeNonBMP = named
+        var nonBMPRejected = false
+        var nonBMPRead: Error?
+        do { try named.selectResume(pdf, filename: serviceRejectedName) } catch { nonBMPRejected = true }
+        let rejectedURL = directory.appendingPathComponent(serviceRejectedName)
+        try pdf.write(to: rejectedURL)
+        do { _ = try MobileApplicationPolicy.readResume(at: rejectedURL) } catch { nonBMPRead = error }
+        check(nonBMPRejected && named == beforeNonBMP
+            && MobileApplicationPolicy.resumeError(pdf, filename: serviceRejectedName) == "Use a short PDF filename without path characters."
+            && (nonBMPRead as? MobileApplicationError)?.message == "Use a short PDF filename without path characters.",
+            "181 UTF-16 units are rejected at selection with the existing filename message and the previous CV stays")
+        try named.selectResume(acceptedBytes, filename: acceptedURL.lastPathComponent)
+        check(acceptedBytes == pdf && named.resumeName == serviceName && named.resumeData == pdf
+            && named.payload()["resume"]?.object["name"]?.string == serviceName,
+            "180 UTF-16 units open through readResume and selectResume and the filename is stored unchanged")
         let directional = "CV-\u{202E}سيرة.pdf"
         try named.selectResume(pdf, filename: directional)
         check(named.resumeName == directional && named.resumeData == pdf
