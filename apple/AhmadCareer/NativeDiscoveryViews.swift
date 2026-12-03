@@ -231,7 +231,9 @@ struct NativeDiscoveryScreen: View {
                     } label: {
                         Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
                               systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .disabled(discovery.isSearching)
                     .accessibilityIdentifier("discovery.currentSearchApply")

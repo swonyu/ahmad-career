@@ -844,6 +844,15 @@ final class CareerDiscoveryStore: ObservableObject {
               first.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
             throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
         }
+        // The opened alert hides the other rows. Review those shown roles, not the hidden ones.
+        if !alertMatchIDs.isEmpty {
+            let shown = jobs.filter { alertMatchIDs.contains($0.id) }
+            guard !shown.isEmpty else {
+                throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
+            }
+            return CurrentSearchApplicationSnapshot(query: captured, scope: scope,
+                searchRevision: searchRevision, jobs: shown, totalMatches: shown.count)
+        }
         let capturedScope = scope
         let capturedRevision = searchRevision
         let capturedJobs = jobs
