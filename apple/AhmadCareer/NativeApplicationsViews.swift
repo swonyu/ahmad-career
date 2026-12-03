@@ -1328,6 +1328,17 @@ struct NativeOpportunityEditor: View {
     }
 }
 
+private struct ConnectionNextAction: ViewModifier {
+    let active: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if active {
+            content.buttonStyle(.plain).listRowBackground(ApplyDesign.actionFill)
+        } else {
+            content
+        }
+    }
+}
+
 /// Shared entry from Apply and Settings; connection fields remain private view state.
 struct NativeApplicationConnection: View {
     @NativeLocalization private var l10n
@@ -1340,19 +1351,51 @@ struct NativeApplicationConnection: View {
     @State private var disconnecting = false
     @State private var disconnectContext: ApplicationProfileEditContext?
     @FocusState private var focusedField: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(model: NativeApplicationsStore) {
         self.model = model; _address = State(initialValue: model.connectionSetupAddress)
         _advanced = State(initialValue: !MobileApplicationPolicy.isHostedService(model.connectionSetupAddress))
+    }
+    private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// Model messages stay in English until this view localizes them.
+    private var endedSessionNotice: String? {
+        NativeApplicationsStore.endedConnectionNotice(connected: model.connected, message: model.message)
+    }
+    private var hostedSignInAvailable: Bool {
+        MobileApplicationPolicy.isHostedService(address)
+            && MobileApplicationPolicy.servicePageURL(.connect, address: address) != nil
+    }
+    private var signInIsNextAction: Bool {
+        endedSessionNotice != nil && trimmedCode.isEmpty && hostedSignInAvailable
+    }
+    private var connectIsNextAction: Bool { endedSessionNotice != nil && !signInIsNextAction }
+    private func wrappedAddress(_ value: String) -> some View {
+        Text(value)
+            .font(.footnote)
+            .textSelection(.enabled)
+            .multilineTextAlignment(.leading)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.layoutDirection, .leftToRight)
     }
     var body: some View {
         NavigationStack {
             NativeForm {
                 Section {
                     Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(ApplyDesign.accent).padding(.vertical, 8)
-                    Text(l10n(model.connected ? "Your application workspace is connected." : "Connect your phone in two steps."))
-                        .font(.title3.weight(.semibold))
+                    Group {
+                        if let notice = endedSessionNotice {
+                            Text(l10n(notice)).accessibilityIdentifier("connection.status")
+                        } else {
+                            Text(l10n(model.connected ? "Your application workspace is connected." : "Connect your phone in two steps."))
+                        }
+                    }
+                    .font(.title3.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
                     Text(l10n("Your phone draft is uploaded only when you choose to save it to the connected service."))
                         .font(.subheadline).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if model.connected {
                     Section(l10n("Connected service")) {
@@ -1360,28 +1403,39 @@ struct NativeApplicationConnection: View {
                         Button(l10n("Refresh applications")) { Task { await model.refresh() } }
                         Button(l10n("Disconnect this phone"), role: .destructive) { disconnectContext = model.editContext; disconnecting = true }
                         DisclosureGroup(l10n("Connection details")) {
-                            Text(model.serviceAddress).environment(\.layoutDirection, .leftToRight).font(.footnote).textSelection(.enabled)
+                            wrappedAddress(model.serviceAddress).accessibilityIdentifier("connection.serviceAddress")
                             Text(l10n("The connection token stays in this phone's Keychain. Disconnecting keeps your phone draft and service history."))
                                 .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 } else {
                     if MobileApplicationPolicy.isHostedService(address),
                        let setup = MobileApplicationPolicy.servicePageURL(.connect, address: address) {
-                        Section(l10n("1. Sign in and get a code")) {
+                        Section(l10n(signInIsNextAction ? "Sign in and get a code" : "1. Sign in and get a code")) {
                             Text(l10n("Career Finder")).font(.headline)
                             NativeHostedServiceLink(url: setup, prepare: { focusedField = nil }) {
                                 Label(l10n("Sign in and get a code"), systemImage: "safari")
+                                    .font(signInIsNextAction ? .headline : .body)
+                                    .foregroundStyle(signInIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                                    .frame(maxWidth: .infinity, minHeight: signInIsNextAction ? 44 : 0, alignment: .leading)
                             }
                                 .accessibilityIdentifier("connection.signIn")
                                 .disabled(model.busy)
+                                .modifier(ConnectionNextAction(active: signInIsNextAction))
                             Text(l10n("Choose an available sign-in method, or use Google through ChatGPT. Return to your existing account before connecting another provider; matching emails do not merge workspaces. Create a code, then return here."))
                                 .font(.footnote).foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     } else {
                         Section(l10n("1. Get a code")) {
                             Text(l10n("Ask your custom service operator for a one-time connection code."))
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(l10n("Check the address under Use another service before connecting.")).font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Section {
@@ -1395,18 +1449,33 @@ struct NativeApplicationConnection: View {
                                 else { code = ""; issue = model.message }
                             }
                         } label: {
-                            HStack { if model.busy { ProgressView() }; Text(l10n("Connect this phone")) }
+                            HStack {
+                                if model.busy { ProgressView().tint(connectIsNextAction ? ApplyDesign.actionText : ApplyDesign.accent) }
+                                Text(l10n("Connect this phone"))
+                                    .font(connectIsNextAction ? .headline : .body)
+                                    .foregroundStyle(connectIsNextAction ? ApplyDesign.actionText : Color.primary)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                    .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: connectIsNextAction ? 44 : 0, alignment: .leading)
+                            .opacity(connectIsNextAction && (model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil) ? 0.55 : 1)
                         }.disabled(model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil)
                             .accessibilityIdentifier("connection.connect")
-                    } header: { Text(l10n("2. Paste your code")) } footer: {
+                            .modifier(ConnectionNextAction(active: connectIsNextAction))
+                    } header: { Text(l10n(connectIsNextAction ? "Connect this phone" : "2. Paste your code")) } footer: {
                         Text(l10n("Enter the code you just created. Connecting alone does not upload your profile or apply for a job."))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Section {
                         DisclosureGroup(l10n("Use another service"), isExpanded: $advanced) {
-                            HStack(spacing: 8) {
-                                TextField("https://service.example", text: $address).keyboardType(.URL)
+                            HStack(alignment: .top, spacing: 8) {
+                                TextField("https://service.example", text: $address, axis: .vertical)
+                                    .lineLimit(1...6)
+                                    .keyboardType(.URL)
                                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                                     .focused($focusedField, equals: "address").submitLabel(.done).onSubmit { focusedField = nil }
+                                    .environment(\.layoutDirection, .leftToRight)
                                     .accessibilityLabel(l10n("Application service HTTPS address")).accessibilityIdentifier("connection.address")
                                 if !address.isEmpty {
                                     Button {
@@ -1422,6 +1491,7 @@ struct NativeApplicationConnection: View {
                             }
                             Text(l10n("Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ."))
                                 .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                             if !MobileApplicationPolicy.isHostedService(address) {
                                 Button(l10n("Use Career Finder")) { address = MobileApplicationPolicy.hostedServiceOrigin; advanced = false }
                             }
@@ -1433,7 +1503,7 @@ struct NativeApplicationConnection: View {
                         Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("connection.issue")
                     }
-                } else if let notice = model.message {
+                } else if let notice = model.message, endedSessionNotice == nil {
                     Section { Text(l10n(notice)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 Section(l10n("Account and privacy")) {
@@ -1450,7 +1520,11 @@ struct NativeApplicationConnection: View {
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) { focusedField = nil } }
                 }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy)
-            .onChange(of: address) { _ in code = ""; issue = nil }
+            .onChange(of: address) { value in
+                let singleLine = value.replacingOccurrences(of: "\n", with: "")
+                if singleLine != value { address = singleLine; return }
+                code = ""; issue = nil
+            }
             .onChange(of: issue) { value in
                 if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
