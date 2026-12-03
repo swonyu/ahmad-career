@@ -264,13 +264,23 @@ enum MobileApplicationPolicy {
         default: return false
         }
     }
+    /// Internet datetime with an optional fraction, including a numeric offset.
+    /// The standalone policy check compiles this file without the review state, so both layers call this parser.
+    static func date(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)
+    }
     /// Newest parsed `createdAt` first, then attempt id.
     /// The receipt cache accepts an internet datetime with an offset or a shorter fraction.
     /// Comparing those strings puts a later offset behind an earlier UTC instant across midnight.
     static func receiptDisplayOrder(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
         attempts.sorted { left, right in
-            let leftAt = ApplicationReviewPolicy.date(left["createdAt"]?.string)
-            let rightAt = ApplicationReviewPolicy.date(right["createdAt"]?.string)
+            let leftAt = date(left["createdAt"]?.string)
+            let rightAt = date(right["createdAt"]?.string)
             if let leftDate = leftAt, let rightDate = rightAt, leftDate != rightDate { return leftDate > rightDate }
             if (leftAt == nil) != (rightAt == nil) { return leftAt != nil }
             let leftID = left["id"]?.string ?? left["attemptId"]?.string ?? ""
