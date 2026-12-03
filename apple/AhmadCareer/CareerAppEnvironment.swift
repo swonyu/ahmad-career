@@ -533,7 +533,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         let checked = ISO8601DateFormatter().string(from: Date())
-        let all = (1...25).map { number in
+        let all = (1...(mode == "prefilled-choices" ? 1 : 25)).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
                 url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
@@ -590,8 +590,15 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             let id = "synthetic-plan-\(planCount)"
             let items: [[String: ApplicationValue]] = ids.compactMap { jobID in
                 guard let job = savedJobs.first(where: { $0["id"]?.string == jobID }) else { return nil }
+                var summary: [String: ApplicationValue] = ["name": .string("Synthetic candidate")]
+                if mode == "prefilled-choices" && jobID == "synthetic-job-1" {
+                    let shown: [String: ApplicationValue] = planCount == 1
+                        ? ["comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)]
+                        : body?["answers"]?.object[jobID]?.object ?? [:]
+                    summary.merge(shown) { _, updated in updated }
+                }
                 return ["jobId": .string(jobID), "state": .string("ready"), "job": .object(job),
-                        "payloadSummary": .object(["name": .string("Synthetic candidate")])]
+                        "payloadSummary": .object(summary)]
             }
             let plan: [String: ApplicationValue] = ["id": .string(id), "digest": .string("synthetic-digest-\(planCount)"),
                 "profileRevision": .number(Double(profileRevision)),

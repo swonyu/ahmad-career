@@ -1544,9 +1544,11 @@ final class NativeApplicationsStore: ObservableObject {
                 searchPlanOwnership = SearchPlanOwnership(id: preparedID, digest: preparedDigest, revision: revision,
                     generation: generation, current: searchStillCurrent)
                 plan = current; selected = Set(ids)
+                adoptShownChoices(from: current)
             } else {
                 searchPlanOwnership = nil
                 plan = prepared; selected = Set(ids)
+                adoptShownChoices(from: prepared)
                 finishOperation(operation); await refresh()
             }
         } catch {
@@ -1664,12 +1666,15 @@ final class NativeApplicationsStore: ObservableObject {
         if current["_careerHistoricalText"]?.bool == true {
             selected = []; answers = [:]; message = Self.historicalWriteMessage; return true
         }
-        for item in current["items"]?.array.map(\.object) ?? [] {
+        adoptShownChoices(from: current)
+        selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
+        return true
+    }
+    private func adoptShownChoices(from review: [String: ApplicationValue]) {
+        for item in review["items"]?.array.map(\.object) ?? [] {
             guard let id = item["jobId"]?.string else { continue }
             answers[id] = (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
         }
-        selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
-        return true
     }
     func stopReview(_ id: String) async {
         guard retainStopHolds([id]), let client, let operation = beginOperation() else { return }

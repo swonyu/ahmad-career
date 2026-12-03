@@ -2306,7 +2306,7 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false) -> XCUIApplication {
+    private func openSyntheticCurrentSearchApply(_ mode: String, arabic: Bool = false, expectedResults: String = "25") -> XCUIApplication {
         let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: mode)
         tab(arabic ? "البحث" : "Search", in: app)
         let search = app.buttons["discovery.search"]
@@ -2319,8 +2319,8 @@ final class CareerFinderUITests: XCTestCase {
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
         let results = app.staticTexts["discovery.currentSearchApply.results"]
-        XCTAssertTrue(results.exists && results.label.contains("25"),
-                      "The frozen search must include all 25 postings, not just the first 20")
+        XCTAssertTrue(results.exists && results.label.contains(expectedResults),
+                      "The frozen search must include the expected synthetic postings")
         return app
     }
 
@@ -2357,6 +2357,41 @@ final class CareerFinderUITests: XCTestCase {
                                                                "application.review.consentStore.", jobContext)).firstMatch
             reveal(consentField, in: app)
             XCTAssertTrue(consentField.isHittable, "The expanded consent control must belong to the advertised job")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testPreparedChoiceEditorMatchesShownReviewInEnglishAndArabic() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic, expectedResults: "1")
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(consent.value as? String, "1")
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app); prepare.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
+            XCTAssertTrue(shown.waitForExistence(timeout: 5), "The synthetic review shows the server's message")
+            let permission = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "إذن استخدام بيانات التقديم" : "Application data permission", arabic ? "نعم" : "Yes")).firstMatch
+            XCTAssertTrue(permission.exists, "The review displays the prefilled data permission")
+            let choices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
+                arabic ? "خيارات التقديم" : "Application choices")).firstMatch
+            reveal(choices, in: app); choices.tap()
+            let message = app.descendants(matching: .any)["application.review.message.synthetic-job-1"]
+            reveal(message, in: app)
+            XCTAssertEqual(message.value as? String, "Shown message")
+            replace(message, with: "Updated message", in: app)
+            finishTyping(in: app)
+            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
+            reveal(update, in: app); update.tap()
+            let updated = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Updated message")).firstMatch
+            XCTAssertTrue(updated.waitForExistence(timeout: 20), "Updating a synthetic review shows the edited message")
+            reveal(choices, in: app)
+            if !message.exists { choices.tap() }
+            XCTAssertEqual(message.value as? String, "Updated message")
             app.terminate()
         }
     }
