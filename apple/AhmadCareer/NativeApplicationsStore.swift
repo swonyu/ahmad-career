@@ -1381,9 +1381,11 @@ final class NativeApplicationsStore: ObservableObject {
                 searchPlanOwnership = SearchPlanOwnership(id: preparedID, digest: preparedDigest, revision: revision,
                     generation: generation, current: searchStillCurrent)
                 plan = current; selected = Set(ids)
+                adoptShownChoices(from: current)
             } else {
                 searchPlanOwnership = nil
                 plan = prepared; selected = Set(ids)
+                adoptShownChoices(from: prepared)
                 finishOperation(operation); await refresh()
             }
         } catch {
@@ -1457,6 +1459,16 @@ final class NativeApplicationsStore: ObservableObject {
         finishOperation(operation); await refresh()
         return true
     }
+    /// The choice editor starts from the message and permissions shown on this review, not from an empty draft.
+    private func adoptShownChoices(from plan: [String: ApplicationValue]) {
+        for item in plan["items"]?.array.map(\.object) ?? [] {
+            guard let id = item["jobId"]?.string else { continue }
+            answers[id] = shownChoices(item)
+        }
+    }
+    private func shownChoices(_ item: [String: ApplicationValue]) -> [String: ApplicationValue] {
+        (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
+    }
     func acknowledgeUnconfirmedApproval() {
         plan = nil
         approvalResultUnconfirmed = false
@@ -1503,7 +1515,7 @@ final class NativeApplicationsStore: ObservableObject {
         }
         for item in current["items"]?.array.map(\.object) ?? [] {
             guard let id = item["jobId"]?.string else { continue }
-            answers[id] = (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
+            answers[id] = shownChoices(item)
         }
         selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
         return true
