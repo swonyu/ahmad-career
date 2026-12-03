@@ -1515,6 +1515,7 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "Skills (separate with commas)" to R.string.c_f0bad40061c9,
     "Skills, separated by commas" to R.string.c_5bc21d65de1f,
     "Skipped · {0}" to R.string.c_1d46320bfa54,
+    "Some CV details differ from your profile. Review them to choose which values to use." to R.string.c_6fef2df39dbf,
     "Some boards have more openings than this search can include. Narrow your search or open the original board." to R.string.c_fc01531d66ba,
     "Some employer checks were incomplete: " to R.string.c_84b2cc451e6c,
     "Some employer checks were incomplete: {0}" to R.string.c_b2a61242bb56,
@@ -1548,10 +1549,10 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "Stop active Auto Apply work and refresh receipts before deleting this workspace from the phone." to R.string.c_d8c07bd85c76,
     "Stop active applications before replacing this phone's profile with a backup. Existing data is unchanged." to R.string.c_e1e2fb964041,
     "Stop collecting" to R.string.c_fd2c7b7ba7f2,
-    "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. " to R.string.c_3d5aeefd1425,
 )
 
 private fun nativeCopyIds10(): Map<String, Int> = mapOf(
+    "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. " to R.string.c_3d5aeefd1425,
     "Stop could not be saved safely, so this phone disconnected and sent no Stop request. Use Account to revoke the connection or retry after storage is available. {0}" to R.string.c_8a5b2d174b9b,
     "Stop earlier review and prepare update" to R.string.c_781eda3f0d99,
     "Stop is saved on this phone. Reconnect to request the server stop and recover receipts. An already dispatched application can still finish." to R.string.c_b28a5d566641,
@@ -1701,10 +1702,10 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "The recovery snapshot is unavailable or expired. Refresh and open recovery export again." to R.string.c_31185258a245,
     "The rejected request cooldown ended and an obsolete review was retired. No automatic resend occurred." to R.string.c_f7905d5029ff,
     "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again." to R.string.c_ecbfe9aad8f4,
-    "The research bundle is missing or unreadable." to R.string.c_0774fbf223fe,
 )
 
 private fun nativeCopyIds11(): Map<String, Int> = mapOf(
+    "The research bundle is missing or unreadable." to R.string.c_0774fbf223fe,
     "The response belongs to a different account." to R.string.c_d3b9a1187c15,
     "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving." to R.string.c_42be37a04a99,
     "The saved LinkedIn draft could not be read." to R.string.c_898e9666ea7f,
@@ -1854,10 +1855,10 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "This connection cannot download a complete recovery file." to R.string.c_f1e3a981844d,
     "This connection has expired. Pair this phone again to reconnect to your workspace." to R.string.c_b593f0e8f15b,
     "This count covers the boards we could compare. Other results may need a complete check first." to R.string.c_5191cce5b502,
-    "This device cannot load this saved information safely." to R.string.c_84307d450ecc,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
+    "This device cannot load this saved information safely." to R.string.c_84307d450ecc,
     "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself." to R.string.c_3a0201fbf5f3,
     "This document could not be opened. Choose it again from Files." to R.string.c_f1f6034bd9e7,
     "This draft list changed. Open it again." to R.string.c_d8978f97935d,
@@ -2007,10 +2008,10 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "Unsent applications were stopped. Applications already sending will keep their actual result." to R.string.c_ec4e611c00f7,
     "Unverified imported copy" to R.string.c_9bd81f89982f,
     "Unverified record" to R.string.c_ef46ac158e99,
-    "Unverified salaries" to R.string.c_6caeec743f01,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
+    "Unverified salaries" to R.string.c_6caeec743f01,
     "Unverified salaries hidden" to R.string.c_7937ef85b585,
     "Unverified salaries shown" to R.string.c_c9fb71533397,
     "Up to 2,000 characters. Plain text only. Included in reviewed tracking exports, never in preparation drafts. Avoid passwords, codes and confidential employer data." to R.string.c_757779f5a272,
@@ -2053,10 +2054,12 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Use up to 120 characters for role words and 100 for location." to R.string.c_d665505c7519,
     "Use up to 200 characters for role keywords." to R.string.c_2b9144f1335d,
     "Use up to 500 characters. A date or a completed action needs a note. No reminder, message or application is sent." to R.string.c_32aceb1d75bb,
+    "Use value from CV" to R.string.c_b9adee1c8885,
     "Use verified achievements when negotiating. Compare commute, hours, probation and progression before committing." to R.string.c_31c52930649c,
     "Use your HTTPS LinkedIn personal profile link, beginning with /in/." to R.string.c_1cc5eb068052,
     "Use your device language, or choose English or Arabic." to R.string.c_9013acb19714,
     "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." to R.string.c_e9a5035bb0b4,
+    "Use {0} from CV: {1}" to R.string.c_4b4842a5c154,
     "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." to R.string.c_00a993bc2e78,
     "Verified" to R.string.c_4f7838402f37,
     "Verified support" to R.string.c_5a7cee746e28,
@@ -2158,12 +2161,12 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Your other application records are still available." to R.string.c_6e7c9352fbc9,
     "Your phone draft" to R.string.c_6cfd4b339243,
     "Your phone draft and service application history will be kept. You can reconnect with a new code." to R.string.c_053aca649c2c,
-    "Your phone draft is kept. Compare the latest service profile and choose which version to keep." to R.string.c_21b40c2da247,
-    "Your phone draft is kept. The service has a different version, so choose which details to keep before saving." to R.string.c_c88c58e98002,
-    "Your phone draft is uploaded only when you choose to save it to the connected service." to R.string.c_484a27adb078,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "Your phone draft is kept. Compare the latest service profile and choose which version to keep." to R.string.c_21b40c2da247,
+    "Your phone draft is kept. The service has a different version, so choose which details to keep before saving." to R.string.c_c88c58e98002,
+    "Your phone draft is uploaded only when you choose to save it to the connected service." to R.string.c_484a27adb078,
     "Your phone profile and records were imported, but the previous search was preserved: " to R.string.c_ef900ccc59ba,
     "Your phone profile and records were imported, but the previous search was preserved: {0}" to R.string.c_f8acf84b40b7,
     "Your phone workspace remains available while it is disconnected." to R.string.c_b7342fd0da0a,

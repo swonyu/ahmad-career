@@ -1263,6 +1263,15 @@
     "arguments": 2
   },
   {
+    "key": "Use {0} from CV: {1}",
+    "parts": [
+      "Use ",
+      " from CV: ",
+      ""
+    ],
+    "arguments": 2
+  },
+  {
     "key": "{0} of 2 selected",
     "parts": [
       "",

@@ -1467,6 +1467,7 @@
     <string name="c_f0bad40061c9" formatted="false">"المهارات (افصل بينها بفواصل)"</string>
     <string name="c_5bc21d65de1f" formatted="false">"المهارات، مفصولة بفواصل"</string>
     <string name="c_1d46320bfa54" formatted="false">"تم تخطيها · {0}"</string>
+    <string name="c_6fef2df39dbf" formatted="false">"تختلف بعض بيانات السيرة الذاتية عن بيانات ملفك. راجعها واختر البيانات التي تريد استخدامها."</string>
     <string name="c_fc01531d66ba" formatted="false">"تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية."</string>
     <string name="c_84b2cc451e6c" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: "</string>
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
@@ -1993,10 +1994,12 @@
     <string name="c_d665505c7519" formatted="false">"استخدم ما يصل إلى 120 حرفًا للكلمات الوظيفية و100 حرف للموقع."</string>
     <string name="c_2b9144f1335d" formatted="false">"استخدم ما يصل إلى 200 حرف للكلمات الوظيفية."</string>
     <string name="c_32aceb1d75bb" formatted="false">"استخدم حتى 500 حرف. يتطلب تحديد تاريخ أو اكتمال الخطوة وجود ملاحظة. لا يُرسَل تذكير أو رسالة أو طلب تقديم."</string>
+    <string name="c_b9adee1c8885" formatted="false">"استخدام القيمة من السيرة الذاتية"</string>
     <string name="c_31c52930649c" formatted="false">"استند إلى إنجازات يمكن إثباتها عند التفاوض. قارن مدة التنقل وساعات العمل وفترة التجربة ومسار التطور قبل الالتزام."</string>
     <string name="c_1cc5eb068052" formatted="false">"استخدم رابط ملفك الشخصي على LinkedIn ببروتوكول HTTPS، على أن يبدأ مساره بـ /in/."</string>
     <string name="c_9013acb19714" formatted="false">"استخدم لغة جهازك، أو اختر الإنجليزية أو العربية."</string>
     <string name="c_e9a5035bb0b4" formatted="false">"استخدم خبرتك الفعلية والسيرة الذاتية التي تريد إرسالها إلى جهات العمل. حفظ هذا الملف الشخصي لا يرسل طلب توظيف."</string>
+    <string name="c_4b4842a5c154" formatted="false">"استخدام {0} من السيرة الذاتية: {1}"</string>
     <string name="c_00a993bc2e78" formatted="false">"يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ."</string>
     <string name="c_4f7838402f37" formatted="false">"متحقق منه"</string>
     <string name="c_5a7cee746e28" formatted="false">"دعم تقديم متحقق منه"</string>
