@@ -213,7 +213,7 @@ final class NativeApplicationsStore: ObservableObject {
     func followUpDay(for job: [String: ApplicationValue]) -> String? {
         recordVersions(for: job).compactMap(\.activeFollowUp).min()
     }
-    var activeFollowUpDays: [String] {
+    private var followUpDaysPerJob: [String] {
         // Saved shows one row per job and workspace, with the earliest active follow-up in a conflict.
         var earliest: [PhoneRecordScope: [String: String]] = [:]
         for record in state.applicationRecords where record.scope.isLocal || record.scope == state.recordScope {
@@ -221,7 +221,12 @@ final class NativeApplicationsStore: ObservableObject {
             let previous = earliest[record.scope]?[record.identity] ?? day
             earliest[record.scope, default: [:]][record.identity] = min(previous, day)
         }
-        return Set(earliest.values.flatMap { $0.values }).sorted()
+        return earliest.values.flatMap { $0.values }
+    }
+    var activeFollowUpDays: [String] { Set(followUpDaysPerJob).sorted() }
+    func dueFollowUpCount(on day: String) -> Int? {
+        guard storageReadable else { return nil }
+        return followUpDaysPerJob.filter { $0 <= day }.count
     }
     var savedOpportunities: [[String: ApplicationValue]] {
         var values = jobs
