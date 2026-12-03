@@ -2152,6 +2152,55 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedToolbarTouchTargetAtLargestTextInBothLanguages() {
+        for (language, saved, cancel, keep, continued) in [
+            ("(en)", "Saved", "Cancel", "Save draft on this phone", "Continue job draft"),
+            ("(ar)", "المحفوظات", "إلغاء", "حفظ المسودة على هذا الهاتف", "متابعة مسودة الوظيفة")
+        ] {
+            let app = launch(largeText: true, languages: language)
+            let open = app.buttons["home.addOpportunity"]
+            reveal(open, in: app); open.tap()
+            typeReturn(on: app.textFields["opportunity.url"], text: "https://careers.example.com/jobs/toolbar-edge", begin: true, in: app)
+            typeReturn(on: app.textFields["opportunity.title"], text: "Synthetic designer", in: app)
+            app.navigationBars.buttons[cancel].tap()
+            app.buttons[keep].tap()
+            tab(saved, in: app)
+
+            let toolbar = app.buttons["saved.addOpportunity"]
+            XCTAssertTrue(toolbar.waitForExistence(timeout: 5) && toolbar.isHittable)
+            XCTAssertEqual(toolbar.label, continued)
+            let frame = toolbar.frame, navigation = app.navigationBars.firstMatch.frame
+            let pointX = frame.midX
+            // The native capsule extends beyond its AX child; probe both ends of its touch area.
+            let top = frame.midY - 21, bottom = frame.midY + 21
+            print("Saved toolbar geometry: language=\(language) toolbar=\(frame) navigation=\(navigation) top=\(top) bottom=\(bottom)")
+            let geometry = XCTAttachment(string: "language=\(language) toolbar=\(frame) navigation=\(navigation) top=\(top) bottom=\(bottom)\n\n\(app.debugDescription)")
+            geometry.name = "saved-toolbar-edges-" + language; geometry.lifetime = .keepAlways; add(geometry)
+            capture("saved-toolbar-before-edges-" + language, app: app)
+            var reached: [Bool] = []
+            for y in [top, bottom] {
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: pointX - app.frame.minX, dy: y - app.frame.minY)).tap()
+                let editorCancel = app.navigationBars.buttons[cancel]
+                let opened = editorCancel.waitForExistence(timeout: 5)
+                reached.append(opened)
+                if opened {
+                    let editor = app.textFields["opportunity.title"]
+                    reveal(editor, in: app)
+                    XCTAssertEqual(editor.value as? String, "Synthetic designer")
+                    editorCancel.tap()
+                    let saveDraft = app.buttons[keep]
+                    if saveDraft.exists { saveDraft.tap() }
+                    XCTAssertTrue(toolbar.waitForExistence(timeout: 5))
+                }
+            }
+            XCTAssertEqual(reached, [true, true],
+                           "The Saved toolbar accepts touches near both edges of a 44 pt region")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testApplyAndSavedShowDraftContinuationAtLargestTextInBothLanguages() {
         let link = "https://careers.example.com/jobs/draft-entry-label"
         let title = "مصمم منتجات"
@@ -2215,7 +2264,6 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(savedContinued.frame.height, 44)
             let toolbar = app.buttons["saved.addOpportunity"]
             XCTAssertTrue(toolbar.isHittable)
-            XCTAssertGreaterThanOrEqual(toolbar.frame.height, 44)
             XCTAssertEqual(toolbar.label, continued)
             capture("saved-draft-continuation-" + (language == "(ar)" ? "ar" : "en"), app: app)
             savedContinued.tap()
