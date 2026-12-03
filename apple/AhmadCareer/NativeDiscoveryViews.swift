@@ -258,13 +258,22 @@ struct NativeDiscoveryScreen: View {
                                 if discovery.newJobIDs.contains(job.id) || discovery.alertMatchIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
                                         .font(.caption.weight(.semibold)).foregroundStyle(NativeDesign.accent)
+                                        .fixedSize(horizontal: false, vertical: true)
                                         .accessibilityIdentifier("discovery.new.\(job.id)")
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
-                                if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
-                                if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if job.remote == true {
+                                    Label(l10n("Remote wording found"), systemImage: "globe").font(.caption)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if job.stale || discovery.restoredResults {
+                                    Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }.padding(.vertical, 6)
                         }.accessibilityIdentifier("discovery.job.\(job.id)")
                     }

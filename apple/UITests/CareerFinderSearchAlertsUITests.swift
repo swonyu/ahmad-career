@@ -165,6 +165,10 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
                 app.swipeUp()
             }
             XCTAssertTrue(remembered.isHittable, remembered.label)
+            XCTAssertTrue(remembered.label.contains("Senior Service Designer"), remembered.label)
+            XCTAssertTrue(remembered.label.contains("Synthetic Harbor Research Studio"), remembered.label)
+            XCTAssertTrue(remembered.label.contains(language == "ar" ? "جديدة في هذا البحث" : "New to this search"), remembered.label)
+            XCTAssertTrue(remembered.label.contains(language == "ar" ? "عُثر على إشارة للعمل عن بُعد" : "Remote wording found"), remembered.label)
             for _ in 0..<16 {
                 if showAll.exists && showAll.isHittable { break }
                 app.swipeDown()
