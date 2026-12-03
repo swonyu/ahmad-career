@@ -13,6 +13,15 @@ const { canonical, sha256 } = hostedValidation;
 const invalidText = ['\ud800', '\udfff', 'prefix\ud800suffix', 'prefix\udfffsuffix', '\ud800\ud800', '\udfff\udfff'];
 const target = { provider: 'lever', region: 'global', site: 'synthetic', postingId: '11111111-2222-4333-8444-555555555555', url: 'https://jobs.lever.co/synthetic/11111111-2222-4333-8444-555555555555', key: 'synthetic' };
 
+test('hosted résumé selection rejects C0 controls and DEL in a new filename', () => {
+  const pdf = { mime: 'application/pdf', dataBase64: 'JVBERi0xLjEK' };
+  const saved = hostedValidation.resume({ name: 'سيرة.pdf', ...pdf });
+  assert.equal(saved.name, 'سيرة.pdf');
+  for (const name of ['CV\u0001.pdf', 'CV\n.pdf', 'CV\t.pdf', 'CV\u007f.pdf']) {
+    assert.throws(() => hostedValidation.resume({ name, ...pdf }), error => error.code === 'invalid_field' && error.message.includes('too long'));
+  }
+});
+
 test('hosted résumé selection accepts 180 UTF-16 units of non-BMP text and rejects 181', () => {
   const document = '\u{1F4C4}';
   const accepted = 'a'.repeat(144) + document.repeat(16) + '.pdf';

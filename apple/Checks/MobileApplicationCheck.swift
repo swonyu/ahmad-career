@@ -300,6 +300,14 @@ struct MobileApplicationCheck {
         var invalidRejected = false
         do { try profile.selectResume(Data("invalid".utf8), filename: "Invalid.pdf") } catch { invalidRejected = true }
         check(invalidRejected && profile == previousPDF, "Rejected replacement keeps the previous PDF bytes, filename and fingerprint intact")
+        for name in ["CV\u{0001}.pdf", "CV\n.pdf", "CV\t.pdf", "CV\u{007f}.pdf"] {
+            var controlRejected = false
+            do { try profile.selectResume(pdf, filename: name) } catch { controlRejected = true }
+            check(controlRejected && profile == previousPDF
+                && MobileApplicationPolicy.resumeError(pdf, filename: name) == "Use a short PDF filename without path characters.",
+                "A control character in a new PDF filename keeps the previous CV")
+        }
+        check(MobileApplicationPolicy.resumeError(pdf, filename: "سيرة.pdf") == nil, "An Arabic PDF filename remains selectable")
         let replacementBytes = Data(String(decoding: pdf, as: UTF8.self)
             .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
         var replacedPDF = profile
