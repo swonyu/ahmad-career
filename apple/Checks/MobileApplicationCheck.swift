@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 @main
 struct MobileApplicationCheck {
@@ -266,6 +267,43 @@ struct MobileApplicationCheck {
         do { _ = try MobileApplicationPolicy.readResume(at: file) } catch { oversizedRejected = true }
         check(oversizedRejected && profile == previousPDF, "An unreadable replacement keeps the full previous PDF identity")
         check(MobileApplicationPolicy.isFileSelectionCancelled(CocoaError(.userCancelled)), "File-picker cancellation is distinct from an invalid PDF")
+        let missing = directory.appendingPathComponent("Evicted-from-iCloud.pdf")
+        var missingFailure: Error?
+        do { _ = try MobileApplicationPolicy.readResume(at: missing) } catch { missingFailure = error }
+        guard let missingFailure else { preconditionFailure("A missing Files item must fail before it can replace a saved CV") }
+        check((missingFailure as? MobileApplicationError)?.message == MobileApplicationPolicy.unavailableResumeMessage
+            && missingFailure.localizedDescription == MobileApplicationPolicy.unavailableResumeMessage
+            && !MobileApplicationPolicy.isFileSelectionCancelled(missingFailure)
+            && CocoaError(.userCancelled).localizedDescription != MobileApplicationPolicy.unavailableResumeMessage
+            && profile == previousPDF,
+            "An unmaterialized Files item reports an actionable open failure, distinct from cancellation, and keeps the saved CV")
+        let denied = directory.appendingPathComponent("Security-scoped-denied.pdf")
+        try pdf.write(to: denied)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: denied.path)
+        var deniedFailure: Error?
+        do { _ = try MobileApplicationPolicy.readResume(at: denied) } catch { deniedFailure = error }
+        if geteuid() == 0 {
+            let denialIsActionable = deniedFailure.map {
+                ($0 as? MobileApplicationError)?.message == MobileApplicationPolicy.unavailableResumeMessage
+                    && !MobileApplicationPolicy.isFileSelectionCancelled($0)
+            } ?? false
+            check((deniedFailure == nil || denialIsActionable) && profile == previousPDF,
+                  "Mode 000 is an OS boundary for root; any denial stays actionable and the saved CV is untouched")
+        } else {
+            guard let deniedFailure else { preconditionFailure("A mode 000 file must fail for a non-root reader") }
+            check((deniedFailure as? MobileApplicationError)?.message == MobileApplicationPolicy.unavailableResumeMessage
+                && !MobileApplicationPolicy.isFileSelectionCancelled(deniedFailure) && profile == previousPDF,
+                "A denied file read uses the same actionable failure and keeps the saved CV")
+        }
+        let retryURL = directory.appendingPathComponent("Retry-B.pdf")
+        try replacementBytes.write(to: retryURL)
+        let retried = try MobileApplicationPolicy.readResume(at: retryURL)
+        check(retried == replacementBytes && retried != previousPDF.resumeData,
+              "The retry opens the distinct PDF that is now available")
+        try profile.selectResume(retried, filename: retryURL.lastPathComponent)
+        check(profile.resumeName == "Retry-B.pdf" && profile.resumeData == retried
+            && profile.resumeSize == retried.count && profile.resumeSHA256 != previousPDF.resumeSHA256,
+            "A successful retry replaces the saved CV only after the file opens")
         var expired: MobileApplicationError?
         do { _ = try MobileApplicationResponse.decode(Data("gateway error".utf8), statusCode: 401) }
         catch let error as MobileApplicationError { expired = error }

@@ -228,14 +228,30 @@ enum MobileApplicationPolicy {
         #endif
         return nil
     }
+    /// Shown when FileHandle cannot open or finish reading the selected URL.
+    /// The profile editor starts security-scoped access and then calls readResume.
+    /// This function does not download ubiquitous items: an evicted Files provider
+    /// item fails in FileHandle(forReadingFrom:) or the following read. Picker
+    /// cancellation is NSUserCancelledError and is left unchanged.
+    static let unavailableResumeMessage = "This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept."
     static func readResume(at url: URL) throws -> Data {
-        let file = try FileHandle(forReadingFrom: url)
+        let file: FileHandle
+        do { file = try FileHandle(forReadingFrom: url) }
+        catch {
+            if isFileSelectionCancelled(error) { throw error }
+            throw MobileApplicationError(message: unavailableResumeMessage)
+        }
         defer { try? file.close() }
         var bytes = Data()
-        while bytes.count <= maximumResumeBytes {
-            let chunk = try file.read(upToCount: min(64 * 1024, maximumResumeBytes + 1 - bytes.count)) ?? Data()
-            if chunk.isEmpty { break }
-            bytes.append(chunk)
+        do {
+            while bytes.count <= maximumResumeBytes {
+                let chunk = try file.read(upToCount: min(64 * 1024, maximumResumeBytes + 1 - bytes.count)) ?? Data()
+                if chunk.isEmpty { break }
+                bytes.append(chunk)
+            }
+        } catch {
+            if isFileSelectionCancelled(error) { throw error }
+            throw MobileApplicationError(message: unavailableResumeMessage)
         }
         if let error = resumeError(bytes, filename: url.lastPathComponent) { throw MobileApplicationError(message: error) }
         return bytes
