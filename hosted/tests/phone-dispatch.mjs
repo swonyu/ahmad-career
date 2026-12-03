@@ -94,6 +94,16 @@ test('approved phone continuation is bounded, owner-bound and never grants appro
   await t.test('unchanged advance responses stop as waiting without retry or pacing',async()=>{
     let calls=0;const {value,delays}=await paced(()=>continueApprovedPlan(fixture(),planId,controls({advance:async current=>{calls++;return structuredClone(current)}})));assert.equal(value.reason,'waiting');assert.equal(calls,1);assert.deepEqual(delays,[]);
   });
+  await t.test('a missing dispatch count is the same as zero and does not authorize another advance',async()=>{
+    let calls=0;const initial=fixture();initial.attempts[0].dispatchCount=0;
+    const unchanged=await paced(()=>continueApprovedPlan(initial,planId,controls({advance:async current=>{calls++;const next=structuredClone(current);if(calls%2)delete next.attempts[0].dispatchCount;else next.attempts[0].dispatchCount=0;return next}})));
+    assert.equal(unchanged.value.reason,'waiting');assert.equal(calls,1);assert.deepEqual(unchanged.delays,[]);
+    const omitted=fixture();delete omitted.attempts[0].dispatchCount;calls=0;
+    const filled=await paced(()=>continueApprovedPlan(omitted,planId,controls({advance:async current=>{calls++;const next=structuredClone(current);next.attempts[0].dispatchCount=0;return next}})));
+    assert.equal(filled.value.reason,'waiting');assert.equal(calls,1);assert.deepEqual(filled.delays,[]);
+    let progressed=0;const moved=await paced(()=>continueApprovedPlan(fixture(),planId,controls({advance:async current=>{progressed++;const next=structuredClone(current);next.attempts[0].dispatchCount=progressed;if(progressed===1)return next;next.attempts[0].state='confirmed';next.attempts[0].applicationId='synthetic-count';next.recoverablePlans=[];next.activePlanIds=[];return next}})));
+    assert.equal(progressed,2);assert.equal(moved.value.reason,'complete');assert.deepEqual(moved.delays,[1000]);
+  });
   await t.test('malformed returned data, invalid identifiers and oversized plans fail closed',async()=>{
     await assert.rejects(continueApprovedPlan(fixture(), 'invalid-plan',controls()));await assert.rejects(continueApprovedPlan(fixture(21),planId,controls()));
     let calls=0;await assert.rejects(continueApprovedPlan(fixture(),planId,controls({advance:async current=>{calls++;return{...current,recoverablePlans:'invalid'}}})));assert.equal(calls,1);
