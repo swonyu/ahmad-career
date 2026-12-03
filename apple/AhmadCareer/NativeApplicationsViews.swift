@@ -984,6 +984,7 @@ struct NativeApplicationProfileEditor: View {
                                     draft = patch.revertingUntouched(in: draft)
                                     cvImportPatch = nil; cvReview = nil; cvReviewExpanded = false
                                     cvReadMessage = "CV-filled details were removed. Your other edits were kept."
+                                    persistReadMarkerIfOnlyChange()
                                 }.disabled(occupied || conflicts)
                                     .accessibilityIdentifier("profile.cvImport.undo")
                             }
@@ -1137,6 +1138,7 @@ struct NativeApplicationProfileEditor: View {
                 if var patch = cvImportPatch, patch.forgetEditedFields(in: draft) {
                     cvImportPatch = patch.hasChanges ? patch : nil
                 }
+                persistReadMarkerIfOnlyChange()
             }
             .navigationTitle(l10n("Application profile")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1515,6 +1517,13 @@ struct NativeApplicationProfileEditor: View {
             await readCVDetails(bytes, fingerprint: fingerprint)
         }
     }
+    private func persistReadMarkerIfOnlyChange() {
+        guard !changed, draft.cvAutofillMarker != original.cvAutofillMarker,
+              !draft.needsCVAutofill, let fingerprint = draft.resumeSHA256 else { return }
+        if model.completeLocalCVAutofill(for: fingerprint, context: context) {
+            original.cvAutofillMarker = draft.cvAutofillMarker
+        }
+    }
     private func readCVDetails(_ bytes: Data, fingerprint: String) async {
         let ticket = cvReadGate.next()
         cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil
@@ -1559,9 +1568,7 @@ struct NativeApplicationProfileEditor: View {
         }
         if !result.coverage.limitations.contains(.cancelled) {
             draft.completeCVAutofill(for: fingerprint)
-            if !changed && model.completeLocalCVAutofill(for: fingerprint, context: context) {
-                original.cvAutofillMarker = draft.cvAutofillMarker
-            }
+            persistReadMarkerIfOnlyChange()
         }
     }
     private func serverProfile(_ profile: PhoneApplicationProfile) -> some View {

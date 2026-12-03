@@ -2173,6 +2173,7 @@
     "No reliable details were found in this scanned PDF. Try a clearer or text-based PDF, or enter details yourself.": "لم نعثر على تفاصيل موثوقة في ملف PDF الممسوح ضوئيًا. جرّب ملفًا أوضح أو يحتوي على نص، أو أدخل التفاصيل بنفسك.",
     "No reliable profile details were found in this PDF. Enter details yourself or choose another PDF.": "لم نعثر على تفاصيل موثوقة للملف الشخصي في ملف PDF هذا. أدخل التفاصيل بنفسك أو اختر ملفًا آخر.",
     "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details.": "لا يتوفر على هذا الهاتف من السيرة المحفوظة سوى اسمها وبصمتها. اختر ملف PDF مرة أخرى لمراجعة تفاصيله.",
+    "This saved PDF snapshot could not be verified. Choose the PDF again to read its details.": "تعذّر التحقق من نسخة ملف PDF المحفوظة. اختر ملف PDF مرة أخرى لقراءة تفاصيله.",
     "Review details found in CV": "مراجعة التفاصيل الموجودة في السيرة الذاتية",
     "Review details from this CV": "استخراج تفاصيل هذه السيرة ومراجعتها",
     "Empty profile fields were filled from this CV on your phone. Check them before Save.": "عُبئت الحقول الفارغة في ملفك الشخصي من هذه السيرة على هاتفك. راجعها قبل الحفظ.",

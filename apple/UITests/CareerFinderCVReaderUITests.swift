@@ -262,12 +262,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try configure("en")
         let app = try launchIsolatedGuest()
         try openProfile(app)
+        try enter("application.city", value: "Tabuk", app: app)
         try selectPDF("CV-Reader-Realistic.pdf", app: app)
         try wait("The normal new Files import fills a fictional name", app: app, timeout: 15) {
             (item("application.firstName", app: app).value as? String) == "Ada"
         }
         try tap(item("profile.cvImport.undo", app: app), app: app)
-        try enter("application.city", value: "Tabuk", app: app)
         try nav("Save", app: app)
         try wait("The local PDF and manual city save", app: app) {
             modalIsClosed("Application profile", app: app)
@@ -287,15 +287,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "The rescue keeps the manual city instead of replacing it", app: app)
         captureCV("legacy-open-prefilled", app: app)
         try tap(item("profile.cvImport.undo", app: app), app: app)
-        try nav("Save", app: app)
-        try wait("Undo saves without removing the PDF", app: app) {
+        try nav("Cancel", app: app)
+        try wait("Undo restores the original profile and closes without a Save prompt", app: app) {
             modalIsClosed("Application profile", app: app)
         }
 
         try openProfile(app)
         let first = item("application.firstName", app: app)
         let read = item("profile.cvReview.read", app: app)
-        try wait("A completed rescue does not run again on reopen", app: app) { read.exists && !item("profile.cvImport.undo", app: app).exists }
+        try reveal(read, app: app)
+        try require(read.exists && !item("profile.cvImport.undo", app: app).exists,
+                    "A completed rescue leaves an explicit reread choice on reopen", app: app)
         try require((first.value as? String).map { $0.isEmpty || $0 == first.placeholderValue } ?? false,
                     "Undo remains cleared on repeat open", app: app)
         try tap(read, app: app)
