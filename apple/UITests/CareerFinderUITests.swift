@@ -1489,6 +1489,50 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor func testArabicSavedProfileSearchHandoff() { verifySavedProfileSearchHandoff(language: "(ar)") }
 
     @MainActor
+    private func verifySavedSaudiCityStartsOneSearch(language: String) {
+        let arabic = language == "(ar)"
+        let city = arabic ? "الرياض" : "Riyadh"
+        let app = launch(languages: language, riyadhBoardSuggestion: true)
+        let edit = app.buttons["home.applicationProfile"]; reveal(edit, in: app); edit.tap()
+        replace(app.textFields["application.city"], with: city, in: app)
+        finishTyping(in: app)
+        let country = app.buttons["application.country"]; reveal(country, in: app); country.tap()
+        let saudi = app.staticTexts[arabic ? "المملكة العربية السعودية" : "Saudi Arabia"]
+        XCTAssertTrue(saudi.waitForExistence(timeout: 10), "The country picker offers canonical Saudi Arabia")
+        saudi.tap()
+        XCTAssertTrue(country.label.contains(arabic ? "السعودية" : "Saudi Arabia"))
+        app.navigationBars.buttons[arabic ? "حفظ" : "Save"].tap()
+
+        tab(arabic ? "البحث" : "Search", in: app)
+        let location = app.textFields["discovery.location"]
+        XCTAssertTrue(["", arabic ? "نص الموقع (اختياري)" : "Location text (optional)"].contains(location.value as? String ?? ""),
+                      "Saving the profile never silently fills or starts Search")
+        let savedCity = app.buttons["discovery.profileCity"]
+        revealTowardTop(savedCity, in: app)
+        let title = arabic ? "ابحث في صفحات وظائف جهات العمل السعودية المذكورة" : "Search listed Saudi employer boards"
+        XCTAssertEqual(waitForObservation(timeout: 10) { savedCity.label.contains(title) }, .completed,
+                       "The loaded directory offers the explicit Saudi board shortcut")
+        XCTAssertTrue(savedCity.label.contains(city))
+        XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists, "Opening Search still does not fetch roles")
+        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains(arabic ? "مجموعة مقترحة" : "suggested selection"))
+        savedCity.tap()
+        let outcome = app.buttons["discovery.searchOutcome"]
+        XCTAssertTrue(outcome.waitForExistence(timeout: 20), "One tap runs the offline public employer-board search")
+        revealTowardTop(location, in: app)
+        XCTAssertEqual(location.value as? String, city)
+        XCTAssertFalse(savedCity.exists, "The chosen city does not offer to replace itself")
+        XCTAssertTrue(app.buttons["discovery.chooseBoards"].label.contains(arabic ? "٣" : "3"),
+                      "Only the three validated Saudi boards are selected")
+        let result = app.buttons["discovery.job.fixture-tamara-riyadh"]
+        reveal(result, in: app)
+        XCTAssertTrue(result.exists, "The selected Saudi boards return the synthetic Riyadh role")
+        capture("saved-saudi-city-one-tap-" + (arabic ? "ar" : "en"), app: app)
+    }
+
+    @MainActor func testEnglishSavedSaudiCityStartsOneSearch() { verifySavedSaudiCityStartsOneSearch(language: "(en)") }
+    @MainActor func testArabicSavedSaudiCityStartsOneSearch() { verifySavedSaudiCityStartsOneSearch(language: "(ar)") }
+
+    @MainActor
     func testCityOnlyProfileOffersExplicitSearchLocation() {
         let id = UUID().uuidString
         var app = launch(id: id)
