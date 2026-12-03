@@ -28,12 +28,33 @@ struct NativeApplicationRow: Identifiable {
 struct NativeProfileEssentials: View {
     @NativeLocalization private var l10n
     let profile: PhoneApplicationProfile
+    let onMissingResume: (() -> Void)?
     private var readiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    init(profile: PhoneApplicationProfile, onMissingResume: (() -> Void)? = nil) {
+        self.profile = profile; self.onMissingResume = onMissingResume
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             essential(readiness.nameReady ? "Name added" : "Name needed", ready: readiness.nameReady, id: "name")
             essential(readiness.emailEssentialLabel, ready: readiness.emailReady, id: "email")
-            essential(readiness.resumeReady ? "PDF CV added" : "PDF CV needed", ready: readiness.resumeReady, id: "resume")
+            if !readiness.resumeReady, let onMissingResume {
+                Button(action: onMissingResume) {
+                    HStack {
+                        Label(l10n("PDF CV needed"), systemImage: "circle")
+                            .font(.subheadline).foregroundStyle(NativeDesign.muted)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n("PDF CV needed"))
+                .accessibilityHint(l10n("Choose your PDF CV"))
+                .accessibilityIdentifier("profile.essential.resume")
+            } else {
+                essential(readiness.resumeReady ? "PDF CV added" : "PDF CV needed", ready: readiness.resumeReady, id: "resume")
+            }
         }
     }
     private func essential(_ label: String, ready: Bool, id: String) -> some View {
@@ -587,6 +608,7 @@ private struct NativeLabeledInput<Content: View>: View {
 struct NativeApplicationProfileEditor: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
+    private let openPickerOnAppear: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft: PhoneApplicationProfile
@@ -594,6 +616,7 @@ struct NativeApplicationProfileEditor: View {
     @State private var originallyDirty: Bool
     @State private var context: ApplicationProfileEditContext
     @State private var pickingPDF = false
+    @State private var initialPickerRequested = false
     @State private var readingPDF = false
     @State private var saving = false
     @State private var issue: String?
@@ -616,8 +639,9 @@ struct NativeApplicationProfileEditor: View {
         l10n.locale.language.languageCode?.identifier == "ar" ? .rightToLeft : .leftToRight
     }
 
-    init(model: NativeApplicationsStore) {
+    init(model: NativeApplicationsStore, openPickerOnAppear: Bool = false) {
         self.model = model
+        self.openPickerOnAppear = openPickerOnAppear
         _draft = State(initialValue: model.profile); _original = State(initialValue: model.profile)
         _originallyDirty = State(initialValue: model.profileNeedsSync); _context = State(initialValue: model.editContext)
     }
@@ -875,7 +899,13 @@ struct NativeApplicationProfileEditor: View {
                 UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
             }
         }
-        .task { await checkLinkedInAvailability() }
+        .task {
+            if openPickerOnAppear && !initialPickerRequested {
+                initialPickerRequested = true
+                pickingPDF = true
+            }
+            await checkLinkedInAvailability()
+        }
         .onChange(of: conflicts) { value in
             if value {
                 UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
@@ -1366,7 +1396,7 @@ struct NativeApplicationConnection: View {
                             }
                         } label: {
                             HStack { if model.busy { ProgressView() }; Text(l10n("Connect this phone")) }
-                        }.disabled(model.busy || address.isEmpty || code.isEmpty)
+                        }.disabled(model.busy || address.isEmpty || NativeApplicationsStore.acceptedPairingCode(code) == nil)
                             .accessibilityIdentifier("connection.connect")
                     } header: { Text(l10n("2. Paste your code")) } footer: {
                         Text(l10n("Enter the code you just created. Connecting alone does not upload your profile or apply for a job."))
