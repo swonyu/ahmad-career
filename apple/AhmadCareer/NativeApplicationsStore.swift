@@ -175,14 +175,14 @@ final class NativeApplicationsStore: ObservableObject {
     private func recordScope(for job: [String: ApplicationValue]) -> PhoneRecordScope {
         if let id = job["id"]?.string, id.hasPrefix("record-"),
            let record = state.applicationRecords.first(where: { "record-" + $0.id == id }) { return record.scope }
-        let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+        let identity = MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? "")
         if job["localOnly"]?.bool == true && !state.recordScope.isLocal,
            !state.applicationRecords.contains(where: { $0.scope == state.recordScope && $0.identity == identity }),
            state.applicationRecords.contains(where: { $0.scope.isLocal && $0.identity == identity }) { return PhoneRecordScope() }
         return state.recordScope
     }
     func recordVersions(for job: [String: ApplicationValue]) -> [PhoneOpportunityRecord] {
-        let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? ""), scope = recordScope(for: job)
+        let identity = MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? ""), scope = recordScope(for: job)
         return state.applicationRecords.filter { $0.scope == scope && $0.identity == identity }
             .sorted { $0.updatedAt == $1.updatedAt ? $0.id < $1.id : $0.updatedAt > $1.updatedAt }
     }
@@ -191,6 +191,15 @@ final class NativeApplicationsStore: ObservableObject {
         return active.count == 1 ? active[0] : nil
     }
     func isMarkedApplied(_ job: [String: ApplicationValue]) -> Bool {
+        let strict = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+        let scope = recordScope(for: job)
+        return state.applicationRecords.contains {
+            $0.scope == scope && !$0.archived && $0.appliedElsewhere && MobileApplicationPolicy.jobIdentity($0.job.url) == strict
+        }
+    }
+    /// The Saved Applied filter follows the private record shown on the row.
+    /// A second link that differs only by query order stays unmarked for application duplicate protection.
+    func hasVisibleAppliedRecord(_ job: [String: ApplicationValue]) -> Bool {
         recordVersions(for: job).contains { !$0.archived && $0.appliedElsewhere }
     }
     func followUpDay(for job: [String: ApplicationValue]) -> String? {
@@ -213,7 +222,7 @@ final class NativeApplicationsStore: ObservableObject {
                 (record.meaningful || state.applicationRecords.contains { $0.archived && $0.meaningful && $0.scope == record.scope && $0.identity == record.identity })
         }
         for record in visible {
-            if !values.contains(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == record.identity
+            if !values.contains(where: { MobileApplicationPolicy.savedPresentationIdentity($0["url"]?.string ?? "") == record.identity
                 && recordScope(for: $0) == record.scope }) {
                 values.append(record.job.applicationJob(id: "record-" + record.id))
             }
@@ -221,6 +230,16 @@ final class NativeApplicationsStore: ObservableObject {
         return values
     }
     func savedOpportunity(_ id: String) -> [String: ApplicationValue]? { savedOpportunities.first { $0["id"]?.string == id } }
+    /// A replaced link can reopen its one remaining row while the workspace owner is unchanged.
+    /// Two records for that posting stay separate until the person chooses one.
+    /// An unrelated workspace switch does not retarget the open detail.
+    func savedDetailOpportunity(id: String, rememberedIdentity: String?, rememberedOwner: PhoneSavedComparisonOwner? = nil) -> [String: ApplicationValue]? {
+        if let rememberedOwner, rememberedOwner != savedComparisonOwner { return nil }
+        if let current = savedOpportunity(id) { return current }
+        guard let rememberedIdentity else { return nil }
+        let matches = savedOpportunities.filter { MobileApplicationPolicy.savedPresentationIdentity($0["url"]?.string ?? "") == rememberedIdentity }
+        return matches.count == 1 ? matches[0] : nil
+    }
     var savedComparisonOwner: PhoneSavedComparisonOwner {
         PhoneSavedComparisonOwner(scope: state.recordScope, connection: sessionGeneration)
     }
@@ -228,16 +247,16 @@ final class NativeApplicationsStore: ObservableObject {
         guard let id = job["id"]?.string, !id.isEmpty, let url = job["url"]?.string,
               MobileApplicationPolicy.jobURL(url) != nil else { return nil }
         let matches = savedOpportunities.filter { $0["id"]?.string == id }
-        guard matches.count == 1, MobileApplicationPolicy.jobIdentity(matches[0]["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(url),
+        guard matches.count == 1, MobileApplicationPolicy.savedPresentationIdentity(matches[0]["url"]?.string ?? "") == MobileApplicationPolicy.savedPresentationIdentity(url),
               PhoneSavedJobMetadata.valid(matches[0]) else { return nil }
         return PhoneSavedComparisonKey(owner: savedComparisonOwner, recordScope: recordScope(for: matches[0]),
-            rowID: id, identity: MobileApplicationPolicy.jobIdentity(url))
+            rowID: id, identity: MobileApplicationPolicy.savedPresentationIdentity(url))
     }
     func savedComparisonItem(for key: PhoneSavedComparisonKey) -> PhoneSavedComparisonItem? {
         guard key.owner == savedComparisonOwner else { return nil }
         let matches = savedOpportunities.filter { $0["id"]?.string == key.rowID }
         guard matches.count == 1, let row = matches.first,
-              MobileApplicationPolicy.jobIdentity(row["url"]?.string ?? "") == key.identity,
+              MobileApplicationPolicy.savedPresentationIdentity(row["url"]?.string ?? "") == key.identity,
               recordScope(for: row) == key.recordScope, PhoneSavedJobMetadata.valid(row) else { return nil }
         let active = recordVersions(for: row).filter { !$0.archived }
         let record = active.count == 1 ? active[0] : nil
@@ -245,15 +264,27 @@ final class NativeApplicationsStore: ObservableObject {
         let job = PhoneRecordJob(facts)
         guard job.valid else { return nil }
         return PhoneSavedComparisonItem(key: key, job: job, recordOnly: row["recordOnly"]?.bool == true,
-            stage: active.count > 1 ? nil : record?.stage ?? .saved,
+            stage: PhoneSavedComparisonFacts.stage(activeRecords: active.count, recorded: record?.stage),
             followUpOn: record?.followUpOn.isEmpty == false ? record?.followUpOn : nil,
             conflictingRecords: active.count > 1)
     }
     /// Reads only: opening a comparison cannot select Apply jobs, write drafts, or contact a service.
+    /// Query order can leave two Saved rows for one posting. Those rows stay comparable.
+    /// A second copy of the same application link does not.
     func savedComparisonItems(_ keys: [PhoneSavedComparisonKey]) -> [PhoneSavedComparisonItem]? {
-        guard keys.count == 2, keys[0].identity != keys[1].identity else { return nil }
+        guard keys.count == 2, keys[0].rowID != keys[1].rowID else { return nil }
         let items = keys.compactMap(savedComparisonItem)
-        return items.count == 2 ? items : nil
+        guard items.count == 2,
+              MobileApplicationPolicy.jobIdentity(items[0].job.url) != MobileApplicationPolicy.jobIdentity(items[1].job.url) else { return nil }
+        return items
+    }
+    func savedComparisonRepeatsApplicationLink(_ key: PhoneSavedComparisonKey, among selected: [PhoneSavedComparisonKey]) -> Bool {
+        guard let url = savedComparisonItem(for: key)?.job.url else { return true }
+        let identity = MobileApplicationPolicy.jobIdentity(url)
+        return selected.contains { other in
+            guard let otherURL = savedComparisonItem(for: other)?.job.url else { return false }
+            return MobileApplicationPolicy.jobIdentity(otherURL) == identity
+        }
     }
     private var localAppliedIdentities: Set<String> {
         Set(jobs.filter(isMarkedApplied).compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity))
@@ -287,7 +318,7 @@ final class NativeApplicationsStore: ObservableObject {
     }
     private func continuationConflictsWithPrivateRecords(_ id: String) -> Bool {
         let applied = Set(state.applicationRecords.filter { $0.scope == state.recordScope && !$0.archived && $0.appliedElsewhere }
-            .map(\.identity)).union(localAppliedIdentities)
+            .map { MobileApplicationPolicy.jobIdentity($0.job.url) }).union(localAppliedIdentities)
         guard !applied.isEmpty else { return false }
         guard let review = ([plan].compactMap { $0 } + recoverablePlans).first(where: { $0["id"]?.string == id }),
               let items = review["items"]?.array, !items.isEmpty else { return true }
@@ -310,7 +341,7 @@ final class NativeApplicationsStore: ObservableObject {
             connection: sessionGeneration, recordID: active.first?.id, revision: active.first?.revision)
     }
     func recordChoiceContext(for job: [String: ApplicationValue]) -> PhoneRecordChoiceContext {
-        PhoneRecordChoiceContext(scope: recordScope(for: job), identity: MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? ""),
+        PhoneRecordChoiceContext(scope: recordScope(for: job), identity: MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? ""),
             connection: sessionGeneration, versions: Dictionary(uniqueKeysWithValues: recordVersions(for: job).map { ($0.id, $0.revision) }))
     }
     private func activeApplicationBlocksRecordChange(_ identity: String) -> Bool {
@@ -324,7 +355,7 @@ final class NativeApplicationsStore: ObservableObject {
                 let known = jobs.first(where: { $0["id"] == item["jobId"] })
                 guard let url = job["url"]?.string ?? known?["url"]?.string,
                       MobileApplicationPolicy.jobURL(url) != nil else { return true }
-                if MobileApplicationPolicy.jobIdentity(url) == identity { return true }
+                if MobileApplicationPolicy.savedPresentationIdentity(url) == identity { return true }
             }
         }
         return false
@@ -339,13 +370,49 @@ final class NativeApplicationsStore: ObservableObject {
     }
     func recordAdoptionContext(for job: [String: ApplicationValue]) -> PhoneRecordAdoptionContext? {
         guard connected, !busy, !state.recordScope.isLocal, recordScope(for: job).isLocal else { return nil }
-        let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+        let identity = MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? "")
         let source = state.applicationRecords.filter { $0.scope.isLocal && $0.identity == identity }
         guard !source.isEmpty else { return nil }
         let destination = state.applicationRecords.filter { $0.scope == state.recordScope && $0.identity == identity }
         return PhoneRecordAdoptionContext(identity: identity, destination: state.recordScope, connection: sessionGeneration,
             sourceVersions: Dictionary(uniqueKeysWithValues: source.map { ($0.id, $0.revision) }),
             destinationVersions: Dictionary(uniqueKeysWithValues: destination.map { ($0.id, $0.revision) }))
+    }
+    /// Saved records are compared in place. Unfinished edits for those same records move with them.
+    /// A workspace that already has its own edit keeps that edit current and parks the phone edit for recovery.
+    private func carryAdoptedDrafts(identity: String, movedIDs: Set<String>, destination: PhoneRecordScope, into next: inout PhoneApplicationState) throws {
+        func belongs(_ draft: PhoneRecordDraftCheckpoint) -> Bool {
+            draft.scope.isLocal && draft.identity == identity && (draft.recordID == nil || movedIDs.contains(draft.recordID!))
+        }
+        let carried = next.recordDrafts.filter(belongs) + next.recordDraftAlternatives.filter(belongs)
+        guard !carried.isEmpty else { return }
+        let active = next.applicationRecords.filter { $0.scope == destination && $0.identity == identity && !$0.archived }
+        var moved: [PhoneRecordDraftCheckpoint] = []
+        var sources: [PhoneRecordDraftCheckpoint] = []
+        for draft in carried {
+            var copy = draft
+            copy.scope = destination
+            if active.count == 1, copy.recordID == nil || copy.recordID == active[0].id {
+                copy.recordID = active[0].id
+                copy.revision = active[0].revision
+            }
+            guard copy.valid else { continue }
+            moved.append(copy)
+            sources.append(draft)
+        }
+        guard !moved.isEmpty else { return }
+        next.recordDrafts.removeAll { sources.contains($0) }
+        next.recordDraftAlternatives.removeAll { sources.contains($0) }
+        let destinationHasCurrentDraft = next.recordDrafts.contains { $0.scope == destination && $0.identity == identity }
+        for draft in moved where !storesDraftVersion(next, draft) {
+            let canRestoreInEditor = active.count == 1 && !destinationHasCurrentDraft
+                && !next.recordDrafts.contains { $0.scope == destination && $0.identity == identity }
+            if canRestoreInEditor { next.recordDrafts.append(draft) }
+            else { next.recordDraftAlternatives.append(draft) }
+        }
+        guard next.recordDrafts.count + next.recordDraftAlternatives.count <= 200 else {
+            throw MobileApplicationError(message: "This phone already keeps 200 unfinished edits. Existing drafts were kept.")
+        }
     }
     @discardableResult
     func adoptUnpairedRecord(_ context: PhoneRecordAdoptionContext) -> Bool {
@@ -366,6 +433,9 @@ final class NativeApplicationsStore: ObservableObject {
                 next.applicationRecords[index].scope = context.destination
                 next.applicationRecords[index].revision += 1
             }
+            // The saved notes stay intact. Carry this posting's unfinished edits into the same workspace
+            // so a different saved note does not hide the draft the person had not saved yet.
+            try carryAdoptedDrafts(identity: context.identity, movedIDs: Set(context.sourceVersions.keys), destination: context.destination, into: &next)
             try persist(next)
             plan = nil; contentGeneration = UUID(); refreshTicket = nil
             message = "This private record is now kept with the connected workspace on this phone. Its bookmark was not changed, and no notes were uploaded."
@@ -385,7 +455,7 @@ final class NativeApplicationsStore: ObservableObject {
             }
             return false
         }
-        guard savedOpportunities.contains(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == context.identity
+        guard savedOpportunities.contains(where: { MobileApplicationPolicy.savedPresentationIdentity($0["url"]?.string ?? "") == context.identity
             && recordScope(for: $0) == context.scope }) else {
             if keepRecordDraft(draft, context: context) {
                 message = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
@@ -477,10 +547,11 @@ final class NativeApplicationsStore: ObservableObject {
     func removalContext(_ id: String) -> PhoneLocalRemovalContext? {
         guard !busy, let job = jobs.first(where: { $0["id"]?.string == id }), job["localOnly"]?.bool == true,
               state.jobs.contains(where: { $0["id"]?.string == id }), activePlanIDs.isEmpty else { return nil }
-        let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+        let identity = MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? "")
+        let applicationIdentity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
         let references = ([plan].compactMap { $0 } + recoverablePlans).contains { review in
             review["items"]?.array.contains { item in
-                item.object["jobId"]?.string == id || item.object["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) == identity
+                item.object["jobId"]?.string == id || item.object["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) == applicationIdentity
             } == true
         }
         guard !references else { return nil }
@@ -1177,7 +1248,7 @@ final class NativeApplicationsStore: ObservableObject {
               MobileApplicationPolicy.jobIdentity(importedURL) == MobileApplicationPolicy.jobIdentity(state.jobs[index]["url"]?.string ?? "") else {
             throw MobileApplicationError(message: "The service returned a different opportunity. Your saved link and private record are kept.")
         }
-        try checkUnpairedRecordAdoption(MobileApplicationPolicy.jobIdentity(importedURL))
+        try checkUnpairedRecordAdoption(MobileApplicationPolicy.savedPresentationIdentity(importedURL))
         var next = state
         var backup = imported.filter { ["url", "title", "company", "location", "country", "provider", "workMode"].contains($0.key) }
         backup = PhoneSavedJobMetadata.preserving(backup, from: state.jobs[index])
@@ -1201,9 +1272,10 @@ final class NativeApplicationsStore: ObservableObject {
     }
     func hasPriorApplicationOrMarked(url: String) -> Bool {
         let identity = MobileApplicationPolicy.jobIdentity(url)
-        return attempts.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+        guard !identity.isEmpty else { return false }
+        return attempts.contains { ApplicationPostingIdentity.priorAttemptIdentities($0, jobs: jobs).contains(identity) }
             || state.applicationRecords.contains { ($0.scope == state.recordScope || $0.scope.isLocal)
-                && $0.identity == identity && !$0.archived && $0.appliedElsewhere }
+                && MobileApplicationPolicy.jobIdentity($0.job.url) == identity && !$0.archived && $0.appliedElsewhere }
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
@@ -1226,7 +1298,7 @@ final class NativeApplicationsStore: ObservableObject {
             guard !jobs.contains(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }) else {
                 throw MobileApplicationError(message: "This opportunity is already in your workspace.")
             }
-            if client != nil { try checkUnpairedRecordAdoption(identity) }
+            if client != nil { try checkUnpairedRecordAdoption(MobileApplicationPolicy.savedPresentationIdentity(valid.absoluteString)) }
             let lever = ["jobs.lever.co", "jobs.eu.lever.co"].contains(valid.host?.lowercased() ?? "")
             if client == nil || !lever {
                 guard fields["title"]?.string != nil, fields["company"]?.string != nil else {
@@ -1332,7 +1404,7 @@ final class NativeApplicationsStore: ObservableObject {
             for job in chosen {
                 var id = job["id"]?.string ?? ""
                 if job["localOnly"]?.bool == true {
-                    try checkUnpairedRecordAdoption(MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? ""))
+                    try checkUnpairedRecordAdoption(MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? ""))
                     guard let url = job["url"]?.string, MobileApplicationPolicy.newJobURL(url) != nil else {
                         throw MobileApplicationError(message: "This historical job link is kept exactly as saved. Add a shorter public HTTPS link before creating a new service opportunity.")
                     }

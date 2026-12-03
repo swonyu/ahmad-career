@@ -34,6 +34,13 @@ private struct SearchCase: Decodable {
         let roundTrip = try JSONDecoder().decode(ApplicationValue.self, from: original)
         precondition(roundTrip == nested)
         print("Nested typed display contract: app labels localized, source strings and payload preserved")
+        let withoutStage = ["Synthetic designer", "Synthetic employer", "Riyadh", "Private follow-up note"]
+        precondition(!NativeSavedSearch.matches(withoutStage, query: "Interview"), "A title, employer, place, or note does not imply the stage")
+        precondition(NativeSavedSearch.matches(withoutStage + ["Interview"], query: "Interview"), "The visible English stage is searchable")
+        precondition(NativeSavedSearch.matches(withoutStage + ["مقابلة"], query: "مُقابلة"), "The visible Arabic stage matches with or without vowel marks")
+        precondition(!NativeSavedSearch.matches(withoutStage + [""], query: "Not started"), "A hidden Not started status is not a search term")
+        precondition(NativeSavedSearch.matches(withoutStage + ["في مرحلة المقابلات"], query: "المقابلات"), "The visible Arabic planning status is searchable")
+        print("Saved stage search: visible English and Arabic stage text matches without changing stored fields")
         try checkEmptyRecovery(catalogPath: CommandLine.arguments[2])
     }
 

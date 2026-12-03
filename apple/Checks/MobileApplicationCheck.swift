@@ -146,6 +146,77 @@ struct MobileApplicationCheck {
         check(MobileApplicationPolicy.stateTitle("confirmed", test: true) == "Test receipt", "Test receipts stay labeled")
         check(MobileApplicationPolicy.stateTitle("uncertain") == "Needs verification", "Uncertainty is visible")
         check(MobileApplicationPolicy.stateTitle("ready") == "Prepared draft", "A prepared draft never claims submission")
+        check(MobileApplicationPolicy.stateTitle("cancelled") == "Stopped", "A stop stays distinct from a receipt that needs verification")
+        let stoppedBeforeSend: [String: ApplicationValue] = ["state": .string("cancelled"), "dispatchCount": .number(0)]
+        var stoppedAfterSend = stoppedBeforeSend
+        stoppedAfterSend["dispatchCount"] = .number(1)
+        stoppedAfterSend["dispatchedAt"] = .string("2026-12-01T00:00:00Z")
+        var countedButTimestamped = stoppedBeforeSend
+        countedButTimestamped["dispatchedAt"] = .string("2026-12-01T00:00:00Z")
+        let omittedCount: [String: ApplicationValue] = ["state": .string("cancelled")]
+        let uncertainUnsent: [String: ApplicationValue] = ["state": .string("uncertain"), "dispatchCount": .number(0)]
+        check(MobileApplicationPolicy.stoppedBeforeSend(stoppedBeforeSend)
+              && !MobileApplicationPolicy.stoppedBeforeSend(stoppedAfterSend)
+              && !MobileApplicationPolicy.stoppedBeforeSend(countedButTimestamped)
+              && !MobileApplicationPolicy.stoppedBeforeSend(omittedCount)
+              && !MobileApplicationPolicy.stoppedBeforeSend(uncertainUnsent)
+              && !MobileApplicationPolicy.stoppedBeforeSend(preparedReceipt),
+              "Only an explicit zero-dispatch stop says the application was never sent")
+        let productionStop: [String: ApplicationValue] = [
+            "state": .string("cancelled"), "dispatchCount": .number(0), "dispatchedAt": .null,
+            "error": .object(["code": .string("stopped"), "message": .string(MobileApplicationPolicy.stoppedBeforeSendMessage)])
+        ]
+        let cooldown = "The provider rejected the earlier request for rate limiting. Its queued retry was stopped; the cooldown still applies."
+        var confirmedStop = stoppedBeforeSend
+        confirmedStop["confirmedAt"] = .string("2026-12-01T00:00:00Z")
+        var providerReceipt = stoppedBeforeSend
+        providerReceipt["applicationId"] = .string("provider-receipt-1")
+        var historicalID = stoppedBeforeSend
+        historicalID["applicationId"] = .string("projected-id")
+        historicalID["_careerHistoricalApplicationId"] = .bool(true)
+        check(MobileApplicationPolicy.stoppedBeforeSend(productionStop)
+              && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(productionStop, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+              && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(productionStop, renderedReason: "\u{2068}" + MobileApplicationPolicy.stoppedBeforeSendMessageArabic + "\u{2069}")
+              && MobileApplicationPolicy.showsStoppedBeforeSendSentence(stoppedBeforeSend, renderedReason: "")
+              && MobileApplicationPolicy.showsStoppedBeforeSendSentence(stoppedBeforeSend, renderedReason: "   ")
+              && MobileApplicationPolicy.showsStoppedBeforeSendSentence(stoppedBeforeSend, renderedReason: cooldown)
+              && !MobileApplicationPolicy.saysStoppedBeforeSend(cooldown)
+              && !MobileApplicationPolicy.stoppedBeforeSend(confirmedStop)
+              && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(confirmedStop, renderedReason: "")
+              && !MobileApplicationPolicy.stoppedBeforeSend(providerReceipt)
+              && MobileApplicationPolicy.stoppedBeforeSend(historicalID),
+              "A rendered stop reason is not repeated, a cooldown stays distinct, and a receipt or confirmation time is not called never sent")
+        for field in ["dispatchedAt", "confirmedAt", "applicationId"] {
+            var malformedStop = stoppedBeforeSend
+            malformedStop[field] = .object(["unexpected": .string("value")])
+            check(MobileApplicationPolicy.displayState(malformedStop) == "uncertain"
+                  && !MobileApplicationPolicy.stoppedBeforeSend(malformedStop)
+                  && !MobileApplicationPolicy.showsStoppedBeforeSendSentence(malformedStop, renderedReason: "")
+                  && !MobileApplicationPolicy.showsRenderedReason(malformedStop, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+                  && !MobileApplicationPolicy.showsRenderedReason(malformedStop, renderedReason: "\u{2068}" + MobileApplicationPolicy.stoppedBeforeSendMessageArabic + "\u{2069}")
+                  && !MobileApplicationPolicy.receiptIsSettled(malformedStop),
+                  "Malformed \(field) cannot assert no dispatch or settle a stopped attempt")
+        }
+        check(MobileApplicationPolicy.showsRenderedReason(stoppedBeforeSend, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessage)
+              && MobileApplicationPolicy.showsRenderedReason(stoppedBeforeSend, renderedReason: MobileApplicationPolicy.stoppedBeforeSendMessageArabic)
+              && MobileApplicationPolicy.showsRenderedReason(stoppedBeforeSend, renderedReason: cooldown),
+              "Valid stops retain their original reason or distinct provider explanation")
+        var malformedHistoricalID = historicalID
+        malformedHistoricalID["applicationId"] = .object(["unexpected": .string("value")])
+        check(MobileApplicationPolicy.displayState(malformedHistoricalID) == "uncertain"
+              && !MobileApplicationPolicy.stoppedBeforeSend(malformedHistoricalID),
+              "A historical ID marker cannot turn malformed receipt evidence into a no-dispatch claim")
+        var malformedDate = stoppedBeforeSend
+        malformedDate["dispatchedAt"] = .string("not-a-date")
+        check(MobileApplicationPolicy.displayState(malformedDate) == "uncertain"
+              && !MobileApplicationPolicy.stoppedBeforeSend(malformedDate),
+              "Invalid receipt timestamp text remains uncertain")
+        var malformedConfirmed = good
+        malformedConfirmed["confirmedAt"] = .object(["unexpected": .string("value")])
+        check(!MobileApplicationPolicy.isVerified(malformedConfirmed)
+              && MobileApplicationPolicy.displayState(malformedConfirmed) == "uncertain"
+              && !MobileApplicationPolicy.receiptIsSettled(malformedConfirmed),
+              "A confirmed state with malformed timestamp evidence is not a verified provider receipt")
         check(MobileApplicationPolicy.receiptIsSettled(good) && MobileApplicationPolicy.receiptIsSettled(testReceipt),
               "Verified live and test receipts settle a batch")
         check(MobileApplicationPolicy.receiptIsSettled(["state": .string("rejected")])
@@ -229,6 +300,68 @@ struct MobileApplicationCheck {
         let job = "https://jobs.lever.co/example/00000000-0000-4000-8000-000000000001"
         check(MobileApplicationPolicy.jobIdentity(job) == MobileApplicationPolicy.jobIdentity(job + "/apply?utm_source=link#top"),
               "Application URL variants preserve duplicate identity")
+        let posting = "https://jobs.example.com/roles/designer"
+        let tracked = posting + "?utm_source=mail&gclid=abc&fbclid=def&lever-source=email#apply"
+        let reversed = posting + "?b=2&a=1"
+        let forward = posting + "?a=1&b=2"
+        check(MobileApplicationPolicy.savedPresentationIdentity(tracked) == MobileApplicationPolicy.savedPresentationIdentity(posting),
+              "Tracking parameters and a fragment do not create a second saved identity")
+        check(MobileApplicationPolicy.jobIdentity(tracked) != MobileApplicationPolicy.jobIdentity(posting),
+              "A lever attribution parameter stays distinct for an application choice")
+        check(MobileApplicationPolicy.savedPresentationIdentity(reversed) == MobileApplicationPolicy.savedPresentationIdentity(forward),
+              "The same query in another order is one saved identity")
+        check(MobileApplicationPolicy.jobIdentity(reversed) != MobileApplicationPolicy.jobIdentity(forward),
+              "Query order stays distinct for an application choice")
+        check(MobileApplicationPolicy.jobIdentity(posting) != MobileApplicationPolicy.jobIdentity("https://jobs.example.com/roles/researcher"),
+              "Two roles with different links stay distinct even when their titles match")
+        let local: [String: ApplicationValue] = ["id": .string("local-a"), "url": .string(reversed), "title": .string("Designer"),
+                                                  "company": .string("Synthetic employer"), "localOnly": .bool(true),
+                                                  "sourceName": .string("Board A"), "checkedAt": .string("2026-11-21T18:00:00Z")]
+        let linked: [String: ApplicationValue] = ["id": .string("remote-a"), "url": .string(forward), "title": .string("Designer"),
+                                                   "company": .string("Synthetic employer")]
+        let merged = ApplicationJobMerge(remote: [linked], local: [local], selected: ["local-a"],
+                                          answers: ["local-a": ["note": .string("Private follow-up note")]])
+        check(merged.jobs.count == 2 && Set(merged.jobs.compactMap { $0["id"]?.string }) == ["remote-a", "local-a"],
+              "A reordered query does not replace the saved application link")
+        check(merged.selected == ["local-a"] && merged.answers["local-a"]?["note"]?.string == "Private follow-up note"
+              && merged.answers["remote-a"] == nil && merged.jobs.first { $0["id"]?.string == "local-a" }?["sourceName"]?.string == "Board A",
+              "The private answer and source stay on the selected saved link")
+        let other: [String: ApplicationValue] = ["id": .string("local-b"), "url": .string("https://jobs.example.com/roles/researcher"),
+                                                  "title": .string("Designer"), "company": .string("Synthetic employer"), "localOnly": .bool(true)]
+        let separate = ApplicationJobMerge(remote: [linked], local: [other], selected: ["local-b"], answers: [:])
+        check(separate.jobs.count == 2 && Set(separate.jobs.compactMap { $0["id"]?.string }) == ["remote-a", "local-b"],
+              "A same-title role with a different link remains beside the linked copy")
+        var record = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(local))
+        record.stage = .applied; record.appliedElsewhere = true; record.note = "Private follow-up note"; record.followUpOn = "2026-12-20"
+        let relaunched = try JSONDecoder().decode(PhoneOpportunityRecord.self, from: JSONEncoder().encode(record))
+        check(relaunched.note == "Private follow-up note" && relaunched.stage == .applied && relaunched.followUpOn == "2026-12-20"
+              && relaunched.activeFollowUp == "2026-12-20" && relaunched.identity == MobileApplicationPolicy.jobIdentity(forward),
+              "Relaunch keeps the note, stage and reminder on the linked identity")
+        check(PhoneRecordJob(other).identity != relaunched.identity, "The other same-title role does not receive this reminder")
+        var unfinished = PhoneRecordDraft()
+        unfinished.note = "ملاحظة غير محفوظة"; unfinished.stage = .interview; unfinished.followUpOn = "2026-12-20"
+        let staleIdentity = posting + "?b=2&a=1"
+        let staleJob = PhoneRecordJob(["url": .string(staleIdentity), "title": .string("Designer"), "company": .string("Synthetic employer")])
+        let stale = PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: staleIdentity, job: staleJob, recordID: nil, revision: nil, draft: unfinished)
+        check(!stale.valid, "An older query order is not a current checkpoint until the saved file is read")
+        var saved = PhoneApplicationState(); saved.recordDrafts = [stale]
+        let opened = try JSONDecoder().decode(PhoneApplicationState.self, from: JSONEncoder().encode(saved))
+        let recovered = opened.recordDrafts[0]
+        check(recovered.valid && recovered.identity == staleJob.identity && recovered.draft.note == unfinished.note
+              && recovered.draft.stage == .interview && recovered.draft.followUpOn == "2026-12-20",
+              "Reading the phone draft keeps the unfinished Arabic note, stage and reminder on the current identity")
+        let wrong = PhoneRecordDraftCheckpoint(scope: PhoneRecordScope(), identity: "https://jobs.example.com/roles/researcher",
+                                                job: staleJob, recordID: nil, revision: nil, draft: unfinished)
+        var blocked = PhoneApplicationState(); blocked.recordDrafts = [wrong]
+        check((try? JSONDecoder().decode(PhoneApplicationState.self, from: JSONEncoder().encode(blocked))) == nil,
+              "A checkpoint for a different posting still blocks replacement of the saved draft")
+        check(PhoneSavedComparisonFacts.stage(activeRecords: 0, recorded: nil) == nil,
+              "A saved bookmark with no private record does not invent a Saved stage")
+        check(PhoneSavedComparisonFacts.stage(activeRecords: 1, recorded: .saved) == .saved,
+              "An explicit Saved stage remains distinct from a missing record")
+        check(PhoneSavedComparisonFacts.stage(activeRecords: 1, recorded: .interview) == .interview
+              && PhoneSavedComparisonFacts.stage(activeRecords: 2, recorded: .offer) == nil,
+              "One recorded stage is shown, and conflicting records stay unresolved")
         var profile = PhoneApplicationProfile()
         check([profile.firstName, profile.lastName, profile.email, profile.phone, profile.city, profile.country,
                profile.headline, profile.skills, profile.targetRoles, profile.targetCountries, profile.website, profile.linkedin, profile.resumeName].allSatisfy(\.isEmpty)
@@ -335,6 +468,60 @@ struct MobileApplicationCheck {
         let reloaded = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(stored))
         check(reloaded.resumeName == historicalName && reloaded.resumeData == pdf,
               "Reloading a saved phone draft keeps the Arabic filename and its PDF bytes")
+        let serviceSpaces = (UInt32(0)...UInt32(0xFFFF)).compactMap(Unicode.Scalar.init).filter {
+            MobileApplicationPolicy.serviceWhitespace.contains($0)
+        }
+        for scalar in serviceSpaces {
+            let hiddenName = String(scalar) + ".pdf"
+            var hiddenRejected = false
+            do { try profile.selectResume(pdf, filename: hiddenName) } catch { hiddenRejected = true }
+            check(hiddenRejected && profile == previousPDF
+                && MobileApplicationPolicy.resumeError(pdf, filename: hiddenName) == "Use a short PDF filename without path characters.",
+                "Whitespace that the service trims away cannot reveal a hidden PDF name")
+        }
+        let hiddenFile = directory.appendingPathComponent(" .pdf")
+        try pdf.write(to: hiddenFile)
+        var hiddenRead: Error?
+        do { _ = try MobileApplicationPolicy.readResume(at: hiddenFile) } catch { hiddenRead = error }
+        check((hiddenRead as? MobileApplicationError)?.message == "Use a short PDF filename without path characters."
+            && hiddenFile.lastPathComponent == " .pdf" && profile == previousPDF,
+            "A file named with one ordinary space and .pdf is refused before it replaces the saved CV")
+        let spacedArabic = " سيرة.pdf"
+        let spacedMark = " \u{200F}سيرة.pdf"
+        let keptNames = [
+            spacedArabic: "سيرة.pdf",
+            spacedMark: "\u{200F}سيرة.pdf",
+            "\u{200E}.pdf": "\u{200E}.pdf",
+            "\u{061C}سيرة.pdf": "\u{061C}سيرة.pdf"
+        ]
+        for (original, serviceName) in keptNames {
+            var selected = previousPDF
+            try selected.selectResume(pdf, filename: original)
+            let acknowledgedName = original.trimmingCharacters(in: MobileApplicationPolicy.serviceWhitespace)
+            var acknowledged = selected
+            acknowledged.resumeName = acknowledgedName
+            acknowledged.resumeData = nil
+            acknowledged.resumeChanged = false
+            check(MobileApplicationPolicy.resumeError(pdf, filename: original) == nil
+                && selected.resumeName == original
+                && selected.payload()["resume"]?.object["name"]?.string == original
+                && selected.resumeName.unicodeScalars.elementsEqual(original.unicodeScalars)
+                && selected.resumeData == pdf
+                && acknowledgedName == serviceName
+                && selected.confirmsResumeChange(in: acknowledged)
+                && profile == previousPDF,
+                "An accepted filename keeps its original characters, including a leading space or an Arabic direction mark")
+        }
+        var historicalDraft = PhoneApplicationProfile()
+        historicalDraft.resumeName = " .pdf"
+        historicalDraft.resumeData = pdf
+        let reloadedHidden = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(historicalDraft))
+        historicalDraft.resumeName = spacedMark
+        let reloadedSpaced = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONEncoder().encode(historicalDraft))
+        check(reloadedHidden.resumeName == " .pdf" && reloadedHidden.resumeData == pdf
+            && reloadedSpaced.resumeName.unicodeScalars.elementsEqual(spacedMark.unicodeScalars)
+            && reloadedSpaced.resumeData == pdf,
+            "Stored drafts keep a leading-space hidden name and an Arabic name with its direction mark")
         let replacementBytes = Data(String(decoding: pdf, as: UTF8.self)
             .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
         var replacedPDF = profile

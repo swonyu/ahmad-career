@@ -600,6 +600,164 @@ private final class DiscoverySuite {
                       "A duplicated canonical posting appears in only one review batch")
             scenarios += 1
         }
+        // The review screen and the next-batch gate share this fixture: two eligible jobs, one blocked,
+        // one valid receipt, and an extra or duplicate row.
+        do {
+            func saved(_ id: String, _ url: String) -> [String: ApplicationValue] {
+                ["id": .string(id), "url": .string(url), "title": .string("Synthetic role")]
+            }
+            let urlA = "https://jobs.example/batch-a"
+            let urlB = "https://jobs.example/batch-b"
+            let urlC = "https://jobs.example/batch-c"
+            let jobs = [saved("job-a", urlA), saved("job-b", urlB), saved("job-c", urlC)]
+            let batch = Set([urlA, urlB, urlC].map(MobileApplicationPolicy.jobIdentity))
+            func item(_ state: String, jobID: String, url: String?, reason: String? = nil) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state), "jobId": .string(jobID)]
+                if let url { row["job"] = .object(["url": .string(url)]) }
+                if let reason { row["reason"] = .string(reason) }
+                return row
+            }
+            let reason = "Complete this application on the employer's website."
+            let opened = [
+                item("ready", jobID: "job-a", url: urlA),
+                item("ready", jobID: "job-b", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(ApplicationPostingIdentity.matchesPreparedBatch(opened, batchIdentities: batch, jobs: jobs),
+                      "The review opens when one eligible job omits its link and the saved job is that posting")
+            let split = ApplicationPostingIdentity.reviewSplit(opened, jobs: jobs)
+            let accepted = split.ready
+            try check(accepted == Set([urlA, urlB].map(MobileApplicationPolicy.jobIdentity))
+                      && split.blocked == [MobileApplicationPolicy.jobIdentity(urlC): reason]
+                      && split.unidentifiedEligible == 0,
+                      "The review submit button accepts both eligible jobs and keeps the blocked job off that set")
+            let lost = ApplicationPostingIdentity.reviewSplit([
+                item("ready", jobID: "job-a", url: urlB),
+                item("ready", jobID: "missing-job", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ], jobs: jobs)
+            try check(lost.unidentifiedEligible == 2 && lost.ready.isEmpty,
+                      "Eligible jobs with a swapped or missing identity are not accepted and are not sent")
+            let swapped = [
+                item("ready", jobID: "job-a", url: urlB),
+                item("ready", jobID: "job-b", url: urlA),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(swapped, batchIdentities: batch, jobs: jobs),
+                      "A swapped URL that matches the other job in this batch does not open the review")
+            let missing = [
+                item("ready", jobID: "job-a", url: urlA),
+                item("ready", jobID: "missing-job", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(missing, batchIdentities: batch, jobs: jobs),
+                      "A missing link with no saved job does not open the review")
+            let contradicted = [
+                item("ready", jobID: "job-a", url: "https://jobs.example/outside"),
+                item("ready", jobID: "job-b", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(contradicted, batchIdentities: batch, jobs: jobs),
+                      "A link that contradicts the saved job is not replaced and does not open the review")
+            let plans: Set<String> = ["plan-1"]
+            func receipt(_ state: String, url: String? = nil, nested: String? = nil, jobID: String? = nil,
+                         plan: String = "plan-1", evidence: String? = nil, application: String? = nil) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state), "planId": .string(plan)]
+                if let url { row["url"] = .string(url) }
+                if let nested { row["job"] = .object(["url": .string(nested)]) }
+                if let jobID { row["jobId"] = .string(jobID) }
+                if let evidence {
+                    row["provider"] = .string("lever")
+                    row["evidenceMode"] = .string(evidence)
+                    row["applicationId"] = .string(application ?? "synthetic-\(plan)-\(evidence)")
+                }
+                return row
+            }
+            func gate(_ rows: [[String: ApplicationValue]], acceptedIDs: Set<String>, saved: [[String: ApplicationValue]]) -> Bool {
+                ApplicationPostingIdentity.everyAcceptedPostingSettled(accepted: acceptedIDs, receipts: rows, jobs: saved, planIDs: plans)
+            }
+            let idA = MobileApplicationPolicy.jobIdentity(urlA)
+            let onlyA: Set<String> = [idA]
+            let unverified = receipt("confirmed", url: urlA)
+            try check(!MobileApplicationPolicy.isVerified(unverified)
+                      && MobileApplicationPolicy.displayState(unverified) == "uncertain"
+                      && !gate([unverified], acceptedIDs: onlyA, saved: jobs),
+                      "A confirmed receipt without provider evidence stays uncertain and does not open the next batch")
+            let previous = receipt("confirmed", url: urlA, plan: "plan-previous", evidence: "live", application: "previous-live")
+            try check(!gate([previous], acceptedIDs: onlyA, saved: jobs),
+                      "An older plan's receipt for the same posting does not settle this batch")
+            let currentLive = receipt("confirmed", url: urlA, evidence: "live", application: "current-live")
+            let currentTest = receipt("confirmed", url: urlA, evidence: "test", application: "current-test")
+            try check(gate([previous, currentLive], acceptedIDs: onlyA, saved: jobs)
+                      && gate([currentTest], acceptedIDs: onlyA, saved: jobs),
+                      "Verified live and test receipts from this plan settle the posting")
+            try check(gate([currentLive, receipt("ready", url: urlA, plan: "plan-previous")], acceptedIDs: onlyA, saved: jobs)
+                      && !gate([currentLive, receipt("ready", url: urlA)], acceptedIDs: onlyA, saved: jobs),
+                      "Only an open receipt from this plan keeps the next batch closed")
+            try check(gate([receipt("rejected", url: urlA)], acceptedIDs: onlyA, saved: jobs)
+                      && gate([receipt("cancelled", jobID: "job-a")], acceptedIDs: onlyA, saved: jobs),
+                      "A rejection or cancellation from this plan settles that posting")
+            try check(gate([currentLive, currentTest], acceptedIDs: onlyA, saved: jobs),
+                      "Duplicate verified rows for this plan settle the posting once")
+            try check(!gate([currentLive, unverified], acceptedIDs: onlyA, saved: jobs),
+                      "An unverified duplicate on this plan keeps the next batch closed")
+            let crossed = receipt("confirmed", url: urlA, nested: urlB, evidence: "live", application: "crossed")
+            try check(!gate([crossed], acceptedIDs: onlyA, saved: jobs)
+                      && !gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "test", application: "crossed-saved")], acceptedIDs: onlyA, saved: jobs),
+                      "A direct link and a nested job link that name different postings do not settle either one")
+            let jobsWithoutA = jobs.filter { $0["id"]?.string != "job-a" }
+            try check(gate([receipt("confirmed", url: urlA, nested: urlA, jobID: "job-a", evidence: "live", application: "recovered")],
+                           acceptedIDs: onlyA, saved: jobsWithoutA),
+                      "A verified receipt still settles when its saved job is gone and its links agree")
+            try check(!gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "live", application: "still-crossed")],
+                            acceptedIDs: onlyA, saved: jobsWithoutA),
+                      "Disagreeing links stay unsettled after the saved job disappears")
+            var historic = currentLive
+            historic["_careerHistoricalApplicationId"] = .bool(true)
+            try check(MobileApplicationPolicy.displayState(historic) == "uncertain" && !gate([historic], acceptedIDs: onlyA, saved: jobs),
+                      "An uncertain historic receipt does not settle the posting")
+            let partial = [
+                currentLive,
+                currentTest,
+                receipt("confirmed", url: "https://jobs.example/extra", evidence: "live", application: "extra-live"),
+                receipt("confirmed", url: urlA, jobID: "job-b", evidence: "live", application: "contradicted-live")
+            ]
+            try check(!gate(partial, acceptedIDs: accepted, saved: jobs),
+                      "One valid receipt plus a duplicate, an extra row, or a contradictory row does not open the next batch")
+            var settled = partial
+            settled.append(receipt("rejected", jobID: "job-b"))
+            try check(gate(settled, acceptedIDs: accepted, saved: jobs),
+                      "The next batch opens only after every accepted posting has its own settled receipt")
+            settled.append(receipt("ready", url: urlA))
+            try check(!gate(settled, acceptedIDs: accepted, saved: jobs),
+                      "An open duplicate of a settled posting keeps the next batch closed")
+            scenarios += 1
+        }
+        do {
+            let retryNow = Date(timeIntervalSince1970: 1_700_000_000)
+            let retryClock = ISO8601DateFormatter()
+            retryClock.formatOptions = [.withInternetDateTime]
+            let futureRetry = retryClock.string(from: retryNow.addingTimeInterval(3600))
+            let pastRetry = retryClock.string(from: retryNow.addingTimeInterval(-3600))
+            func retryItem(_ state: String, at retry: String?) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state)]
+                if let retry { row["retryAt"] = .string(retry) }
+                return row
+            }
+            try check(ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A batch whose cooldown is still in the future stays available for review")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: pastRetry)], at: retryNow),
+                      "A cooldown that has ended is ready instead of being held for a later retry")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: nil)], at: retryNow),
+                      "A cooldown without a retry time does not stay open")
+            try check(ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A blocked neighbor does not discard a job that is still waiting for its cooldown")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry)], at: retryNow),
+                      "A blocked batch with nothing waiting is not held open")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("ready", at: nil), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A ready job is reviewed immediately")
+            scenarios += 1
+        }
     }
     private func runRiyadhSuggestionChecks() async throws {
         let defaults = ["greenhouse:synthetic-a", "greenhouse:synthetic-b", "lever:global:synthetic-c", "greenhouse:synthetic-d"]

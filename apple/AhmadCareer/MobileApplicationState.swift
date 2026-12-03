@@ -261,7 +261,7 @@ enum PhoneSavedJobMetadata {
         guard valid(preferred), valid(previous),
               let nextURL = preferred["url"]?.string, let oldURL = previous["url"]?.string,
               MobileApplicationPolicy.jobURL(nextURL) != nil, MobileApplicationPolicy.jobURL(oldURL) != nil,
-              MobileApplicationPolicy.jobIdentity(nextURL) == MobileApplicationPolicy.jobIdentity(oldURL) else { return preferred }
+              MobileApplicationPolicy.savedPresentationIdentity(nextURL) == MobileApplicationPolicy.savedPresentationIdentity(oldURL) else { return preferred }
         var result = preferred
         if (result["sourceName"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
            let name = previous["sourceName"]?.string { result["sourceName"] = .string(name) }
@@ -293,6 +293,13 @@ struct PhoneSavedComparisonItem {
     let conflictingRecords: Bool
 }
 
+enum PhoneSavedComparisonFacts {
+    /// A bookmark with no private record is not the explicit Saved stage. Several active records stay unresolved.
+    static func stage(activeRecords: Int, recorded: PhoneApplicationStage?) -> PhoneApplicationStage? {
+        activeRecords == 1 ? recorded : nil
+    }
+}
+
 struct PhoneRecordJob: Codable, Equatable {
     var url: String
     var title: String
@@ -311,7 +318,7 @@ struct PhoneRecordJob: Codable, Equatable {
         sourceName = job["sourceName"]?.string; checkedAt = job["checkedAt"]?.string
         historicalProjection = job["_careerHistoricalText"]?.bool == true ? true : nil
     }
-    var identity: String { MobileApplicationPolicy.jobIdentity(url) }
+    var identity: String { MobileApplicationPolicy.savedPresentationIdentity(url) }
     var valid: Bool {
         // A stored opportunity may predate the new-entry URL limit. Keep its exact safe URL.
         historicalProjection != true && MobileApplicationPolicy.jobURL(url) != nil
@@ -373,7 +380,7 @@ struct PhoneRecordDraft: Codable, Equatable {
 }
 
 /// A checkpoint is an unfinished edit, never an applied mark or provider receipt.
-struct PhoneRecordDraftCheckpoint: Codable, Equatable {
+struct PhoneRecordDraftCheckpoint: Equatable {
     var scope: PhoneRecordScope
     var identity: String
     var job: PhoneRecordJob
@@ -386,6 +393,34 @@ struct PhoneRecordDraftCheckpoint: Codable, Equatable {
             && PhoneRecordDay.valid(draft.appliedOn) && PhoneRecordDay.valid(draft.followUpOn)
             && (recordID == nil || UUID(uuidString: recordID!) != nil)
             && (revision == nil || revision! > 0)
+    }
+}
+
+extension PhoneRecordDraftCheckpoint: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case scope, identity, job, recordID, revision, draft
+    }
+    /// An older comparison key can spell the same posting with a different query order or attribution key.
+    /// Reading it adopts the current key so the unfinished note stays attached. A different posting stays unchanged.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scope = try c.decode(PhoneRecordScope.self, forKey: .scope)
+        var stored = try c.decode(String.self, forKey: .identity)
+        job = try c.decode(PhoneRecordJob.self, forKey: .job)
+        recordID = try c.decodeIfPresent(String.self, forKey: .recordID)
+        revision = try c.decodeIfPresent(Int.self, forKey: .revision)
+        draft = try c.decode(PhoneRecordDraft.self, forKey: .draft)
+        if stored != job.identity, MobileApplicationPolicy.savedPresentationIdentity(stored) == job.identity { stored = job.identity }
+        identity = stored
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(scope, forKey: .scope)
+        try c.encode(identity, forKey: .identity)
+        try c.encode(job, forKey: .job)
+        try c.encodeIfPresent(recordID, forKey: .recordID)
+        try c.encodeIfPresent(revision, forKey: .revision)
+        try c.encode(draft, forKey: .draft)
     }
 }
 
@@ -1311,8 +1346,135 @@ enum ApplicationReviewPolicy {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
     }
+    /// Nothing can be sent yet, and at least one cooldown time is still in the future.
+    static func waitsForRetry(_ items: [[String: ApplicationValue]], at now: Date = Date()) -> Bool {
+        guard !items.isEmpty, items.allSatisfy({ !eligible($0, at: now) }) else { return false }
+        return items.contains { item in
+            item["state"]?.string == "rate_limited" && date(item["retryAt"]?.string) != nil
+        }
+    }
     static func current(_ plan: [String: ApplicationValue], revision: Int?, at now: Date = Date()) -> Bool {
         !plan["stopped", default: .bool(false)].bool && revision != nil && plan["profileRevision"]?.integer == revision
             && (date(plan["expiresAt"]?.string).map { $0 > now } ?? false)
+    }
+}
+
+/// One posting identity for current-search prepare, review submission, receipts, and prior attempts.
+enum ApplicationPostingIdentity {
+    /// Canonical identity of the first present link. Callers compare a row link with the saved job before trusting it.
+    static func postingIdentity(itemURL: String?, savedJobURL: String?) -> String? {
+        let raw: String
+        if let itemURL, !itemURL.isEmpty { raw = itemURL }
+        else if let savedJobURL, !savedJobURL.isEmpty { raw = savedJobURL }
+        else { return nil }
+        let identity = MobileApplicationPolicy.jobIdentity(raw)
+        return identity.isEmpty ? nil : identity
+    }
+
+    static func savedJobURL(jobID: String?, jobs: [[String: ApplicationValue]]) -> String? {
+        guard let jobID, !jobID.isEmpty else { return nil }
+        let url = jobs.first { $0["id"]?.string == jobID }?["url"]?.string
+        guard let url, !url.isEmpty else { return nil }
+        return url
+    }
+
+    /// Direct link, nested job link, or the saved job named by `jobId`.
+    /// A link that names a different posting from that saved job is not used.
+    /// A `jobId` with no saved job is not treated as the direct link.
+    static func agreedIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
+        let direct = nonempty(row["url"]?.string) ?? nonempty(row["job"]?.object["url"]?.string)
+        let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)
+        let directID = postingIdentity(itemURL: direct, savedJobURL: nil)
+        let savedID = postingIdentity(itemURL: nil, savedJobURL: saved)
+        if let directID, let savedID, directID != savedID { return nil }
+        if nonempty(row["jobId"]?.string) != nil, savedID == nil { return nil }
+        return directID ?? savedID
+    }
+
+    /// A contradictory receipt blocks both postings, so neither is prepared again from that row.
+    static func priorAttemptIdentities(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> Set<String> {
+        let direct = nonempty(row["url"]?.string) ?? nonempty(row["job"]?.object["url"]?.string)
+        let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)
+        let directID = postingIdentity(itemURL: direct, savedJobURL: nil)
+        let savedID = postingIdentity(itemURL: nil, savedJobURL: saved)
+        if let directID, let savedID, directID != savedID { return [directID, savedID] }
+        if let identity = directID ?? savedID { return [identity] }
+        return []
+    }
+
+    /// The unapproved review opens only when every item is a distinct posting in this batch.
+    static func matchesPreparedBatch(_ items: [[String: ApplicationValue]], batchIdentities: Set<String>, jobs: [[String: ApplicationValue]]) -> Bool {
+        guard items.count == batchIdentities.count, !batchIdentities.isEmpty else { return false }
+        var matched = Set<String>()
+        for item in items {
+            guard let identity = agreedIdentity(item, jobs: jobs),
+                  batchIdentities.contains(identity),
+                  matched.insert(identity).inserted else { return false }
+        }
+        return matched == batchIdentities
+    }
+
+    struct ReviewSplit {
+        var ready: Set<String>
+        var blocked: [String: String]
+        /// Eligible rows whose link and saved job do not name one posting. The review must not send them.
+        var unidentifiedEligible: Int
+    }
+
+    /// The review submit button reports this split. Eligible jobs are the accepted set. The rest keep their employer reason.
+    static func reviewSplit(_ items: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> ReviewSplit {
+        var ready = Set<String>()
+        var blocked: [String: String] = [:]
+        var unidentifiedEligible = 0
+        for item in items {
+            guard let identity = agreedIdentity(item, jobs: jobs) else {
+                if ApplicationReviewPolicy.eligible(item) { unidentifiedEligible += 1 }
+                continue
+            }
+            if ApplicationReviewPolicy.eligible(item) {
+                ready.insert(identity)
+            } else if blocked[identity] == nil {
+                blocked[identity] = item["reason"]?.string ?? "Complete this application on the employer's website."
+            }
+        }
+        return ReviewSplit(ready: ready, blocked: blocked, unidentifiedEligible: unidentifiedEligible)
+    }
+
+    /// Every populated link on a receipt must name one posting.
+    /// A saved job that is no longer in the workspace is not a second identity, so agreeing links can still settle.
+    static func settlementIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
+        var identities = Set<String>()
+        for link in [nonempty(row["url"]?.string), nonempty(row["job"]?.object["url"]?.string)] {
+            guard let link else { continue }
+            guard let identity = postingIdentity(itemURL: link, savedJobURL: nil) else { return nil }
+            identities.insert(identity)
+        }
+        if let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs) {
+            guard let identity = postingIdentity(itemURL: nil, savedJobURL: saved) else { return nil }
+            identities.insert(identity)
+        }
+        guard identities.count == 1 else { return nil }
+        return identities.first
+    }
+
+    /// A later batch opens only when every accepted posting has a settled receipt from one of these submitted plans
+    /// and none of those plans still has an open receipt for it. Settlement uses `receiptIsSettled`: verified confirmation,
+    /// rejection, or cancellation. Another plan, an extra row, a missing link, or links that disagree do not settle a posting.
+    static func everyAcceptedPostingSettled(accepted: Set<String>, receipts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]], planIDs: Set<String>) -> Bool {
+        guard !accepted.isEmpty, !planIDs.isEmpty else { return false }
+        var settled = Set<String>()
+        var open = Set<String>()
+        for row in receipts {
+            guard let planID = nonempty(row["planId"]?.string), planIDs.contains(planID),
+                  let identity = settlementIdentity(row, jobs: jobs), accepted.contains(identity) else { continue }
+            if MobileApplicationPolicy.receiptIsSettled(row) { settled.insert(identity) }
+            else { open.insert(identity) }
+        }
+        return open.isEmpty && settled == accepted
+    }
+
+    private static func nonempty(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
     }
 }

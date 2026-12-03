@@ -23,6 +23,9 @@ enum LinkedInSignInStatus {
         return configured && signInSupported
     }
     static func fetch() async -> Bool? {
+        await fetchStatus().flatMap(available)
+    }
+    static func fetchStatus() async -> [String: ApplicationValue]? {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil; configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -42,8 +45,25 @@ enum LinkedInSignInStatus {
                 guard data.count < 16_384 else { return nil }
                 data.append(byte)
             }
-            return available(try JSONDecoder().decode([String: ApplicationValue].self, from: data))
+            return try JSONDecoder().decode([String: ApplicationValue].self, from: data)
         } catch { return nil }
+    }
+}
+
+enum PhoneLoginProvider: String, CaseIterable {
+    case google, linkedin
+
+    var title: String { self == .google ? "Log in with Google" : "Log in with LinkedIn" }
+
+    func isAvailable(in status: [String: ApplicationValue]?) -> Bool? {
+        guard let status, status["ok"] == .bool(true) else { return nil }
+        if self == .linkedin { return LinkedInSignInStatus.available(status) }
+        return status["providers"]?.object["google"]?.object["configured"]?.bool
+    }
+
+    var loginURL: URL {
+        let origin = MobileApplicationPolicy.hostedServiceOrigin
+        return URL(string: origin + "/auth/" + rawValue + "/start?return_to=%2Fconnect")!
     }
 }
 
@@ -208,9 +228,12 @@ enum MobileApplicationPolicy {
         if data.count < 8 || !data.starts(with: Data("%PDF-".utf8)) { return "This file is not a readable PDF. Choose your CV as a PDF." }
         // Hosted validation.resume passes the name through text(). That length is JavaScript
         // string length (UTF-16 code units), and the same check rejects C0 controls and DEL.
+        // text() then trims with serviceWhitespace. " .pdf" is not a leading dot here, but the
+        // trim leaves ".pdf", which the service rejects as a hidden filename.
         let hasControl = filename.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7f }
+        let revealsHiddenName = filename.trimmingCharacters(in: serviceWhitespace).hasPrefix(".")
         if filename.isEmpty || filename.contains("/") || filename.contains("\\") || filename.contains(":")
-            || filename.hasPrefix(".") || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
+            || filename.hasPrefix(".") || revealsHiddenName || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
             return "Use a short PDF filename without path characters."
         }
         #if canImport(PDFKit)
@@ -269,11 +292,13 @@ enum MobileApplicationPolicy {
             && value["provider"]?.string == "lever"
             && ["live", "test"].contains(value["evidenceMode"]?.string ?? "")
             && !(value["applicationId"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            && !hasMalformedReceiptEvidence(value)
     }
-    /// Presentation only: a receipt without verifiable provider evidence needs checking.
+    /// Presentation only: unsupported receipt evidence cannot establish a confirmation or a safe stop.
     static func displayState(_ value: [String: ApplicationValue]) -> String {
         let state = value["state"]?.string ?? ""
-        return state == "confirmed" && !isVerified(value) ? "uncertain" : state
+        if state == "confirmed" { return isVerified(value) ? state : "uncertain" }
+        return hasMalformedReceiptEvidence(value) ? "uncertain" : state
     }
     /// The next application batch waits until this row is a verified receipt, a rejection, or a stop.
     /// A confirmed row that still displays as needing verification is not settled.
@@ -308,6 +333,14 @@ enum MobileApplicationPolicy {
         }
     }
     static func jobIdentity(_ text: String) -> String {
+        canonicalJobIdentity(text, presentation: false)
+    }
+    /// Saved screens can treat reordered parameters and lever attribution as one posting.
+    /// Application choices keep the historical identity, so those two saved links stay separate.
+    static func savedPresentationIdentity(_ text: String) -> String {
+        canonicalJobIdentity(text, presentation: true)
+    }
+    private static func canonicalJobIdentity(_ text: String, presentation: Bool) -> String {
         guard var parts = URLComponents(string: text), let host = parts.host?.lowercased() else { return text }
         parts.scheme = parts.scheme?.lowercased(); parts.host = host; parts.fragment = nil
         if parts.port == 443 { parts.port = nil }
@@ -315,8 +348,18 @@ enum MobileApplicationPolicy {
             let segments = parts.path.split(separator: "/")
             if segments.count >= 2 { return host + "/" + segments[0].lowercased() + "/" + segments[1].lowercased() }
         }
-        parts.queryItems = parts.queryItems?.filter { !$0.name.lowercased().hasPrefix("utm_") && !["gclid", "fbclid"].contains($0.name.lowercased()) }
-        if parts.queryItems?.isEmpty == true { parts.query = nil }
+        if presentation {
+            let tracking = ["gclid", "fbclid", "lever-source", "lever-origin"]
+            var items = (parts.queryItems ?? []).filter { item in
+                let name = item.name.lowercased()
+                return !name.hasPrefix("utm_") && !tracking.contains(name)
+            }
+            items.sort { $0.name < $1.name }
+            parts.queryItems = items.isEmpty ? nil : items
+        } else {
+            parts.queryItems = parts.queryItems?.filter { !$0.name.lowercased().hasPrefix("utm_") && !["gclid", "fbclid"].contains($0.name.lowercased()) }
+            if parts.queryItems?.isEmpty == true { parts.query = nil }
+        }
         while parts.path.hasSuffix("/") { parts.path.removeLast() }
         return parts.string ?? text
     }
@@ -332,6 +375,53 @@ enum MobileApplicationPolicy {
         case "blocked": return "Action needed"
         default: return "Status unavailable"
         }
+    }
+    static let stoppedBeforeSendMessage = "Stopped before this application was sent."
+    /// The Arabic catalog sentence. A rendered reason that already shows either wording is not repeated.
+    static let stoppedBeforeSendMessageArabic = "توقف قبل إرسال طلب التقديم هذا."
+    /// A stop with an explicit zero dispatch count and no send, confirmation, or provider receipt. A missing count stays unlabeled so an omitted field cannot claim the application never left the phone.
+    static func stoppedBeforeSend(_ value: [String: ApplicationValue]) -> Bool {
+        guard displayState(value) == "cancelled", value["dispatchCount"]?.integer == 0 else { return false }
+        return !receiptContradictsNeverSent(value)
+    }
+    /// The extra sentence is absent when the rendered reason already says it. A different reason, including a provider cooldown, stays visible beside it.
+    static func showsStoppedBeforeSendSentence(_ value: [String: ApplicationValue], renderedReason: String) -> Bool {
+        guard stoppedBeforeSend(value) else { return false }
+        return !saysStoppedBeforeSend(renderedReason)
+    }
+    /// A stored reason can itself contain the no-dispatch sentence; do not repeat that claim for uncertain evidence.
+    static func showsRenderedReason(_ value: [String: ApplicationValue], renderedReason: String) -> Bool {
+        !renderedReason.isEmpty && !(displayState(value) == "uncertain" && saysStoppedBeforeSend(renderedReason))
+    }
+    static func saysStoppedBeforeSend(_ rendered: String) -> Bool {
+        let text = comparableReceiptText(rendered)
+        guard !text.isEmpty else { return false }
+        return text == stoppedBeforeSendMessage || text == stoppedBeforeSendMessageArabic
+            || text.contains(stoppedBeforeSendMessage) || text.contains(stoppedBeforeSendMessageArabic)
+    }
+    private static func receiptContradictsNeverSent(_ value: [String: ApplicationValue]) -> Bool {
+        if filledReceiptText(value["dispatchedAt"]) || filledReceiptText(value["confirmedAt"]) { return true }
+        if value["_careerHistoricalApplicationId"]?.bool == true { return false }
+        return filledReceiptText(value["applicationId"])
+    }
+    private static func hasMalformedReceiptEvidence(_ value: [String: ApplicationValue]) -> Bool {
+        for key in ["dispatchedAt", "confirmedAt"] {
+            guard let field = value[key], field != .null else { continue }
+            guard let text = field.string else { return true }
+            if !text.isEmpty && date(text) == nil { return true }
+        }
+        if let field = value["applicationId"], field != .null, field.string == nil { return true }
+        return false
+    }
+    private static func filledReceiptText(_ value: ApplicationValue?) -> Bool {
+        !(value?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+    private static func comparableReceiptText(_ value: String) -> String {
+        var text = value
+        for mark in ["\u{200E}", "\u{200F}", "\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}"] {
+            text = text.replacingOccurrences(of: mark, with: "")
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     /// A self-entered filename is a private note, never a path, attachment or submission receipt.
     static func manualResumeNameIsValid(_ name: String?) -> Bool {
