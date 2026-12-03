@@ -1213,6 +1213,14 @@
     "arguments": 1
   },
   {
+    "key": "View results · {0}",
+    "parts": [
+      "View results · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Applied date: {0}",
     "parts": [
       "Applied date: ",

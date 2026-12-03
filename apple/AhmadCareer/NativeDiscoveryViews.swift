@@ -168,6 +168,26 @@ struct NativeDiscoveryScreen: View {
                     Button(action: beginSearch) {
                         Label(l10n("Search jobs"), systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
                     }.accessibilityIdentifier("discovery.search")
+                    if let page = discovery.page, !discovery.restoredResults, !discovery.criteriaChanged, discovery.error == nil {
+                        let complete = page.status == "complete"
+                        let title = complete
+                            ? (discovery.jobs.isEmpty ? l10n("No matches · View search options")
+                               : l10n.format("View results · {0}", [String(discovery.jobs.count)]))
+                            : l10n("View employer board status")
+                        Button {
+                            focusedField = nil
+                            if complete {
+                                let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }
+                                scroll.scrollTo(firstJob ?? "discovery.resultsStart", anchor: .top)
+                            } else {
+                                coverageExpanded = true
+                                scroll.scrollTo("discovery.coverageStart", anchor: .top)
+                            }
+                        } label: {
+                            Label(title, systemImage: "arrow.down").frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("discovery.searchOutcome")
+                    }
                 }
                 Button { focusedField = nil; choosingBoards = true } label: {
                     Label(l10n(boardLabel), systemImage: "building.2")
@@ -330,6 +350,7 @@ struct NativeDiscoveryScreen: View {
                     } label: {
                         Text(l10n("Employer coverage and freshness"))
                     }
+                    .id("discovery.coverageStart")
                 } header: {
                     Text(discovery.showNewOnly ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
                          : l10n.format("Opportunities to review · {0}", [String(discovery.jobs.count)]))
@@ -337,7 +358,7 @@ struct NativeDiscoveryScreen: View {
             }
             Section {
                 if discovery.jobs.isEmpty {
-                    emptyState
+                    emptyState.id("discovery.resultsStart")
                     if let choice = discovery.suggestedSaudiEmployerChoice {
                         let arabic = l10n.locale.language.languageCode?.identifier == "ar"
                         let boardURLs = choice.sourceIDs.map { id in discovery.catalog?.sources.first { $0.id == id }?.boardUrl ?? "" }
@@ -397,6 +418,7 @@ struct NativeDiscoveryScreen: View {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
                             .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
+                            .id("discovery.resultsStart")
                     }
                     ForEach(Array(visibleJobs.enumerated()), id: \.element.id) { index, job in
                         if index == adIndex, let token = searchAdReservation, let presentedSearchAd {
@@ -425,6 +447,7 @@ struct NativeDiscoveryScreen: View {
                                 if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
                             }.padding(.vertical, 6)
                         }.accessibilityIdentifier("discovery.job.\(job.id)")
+                        .id("discovery.result." + job.id)
                     }
                     if discovery.canLoadMore {
                         Button(l10n("Load more results")) { Task { await discovery.search(more: true) } }
