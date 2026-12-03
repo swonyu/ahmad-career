@@ -144,6 +144,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         add(image)
     }
 
+    func testNewProfileOffersCVBeforeManualEntry() throws {
+        language = "en"
+        phase = "cv-entry"
+        fixtureID = UUID().uuidString
+        let app = try launchIsolatedGuest()
+        try openProfile(app)
+        let choose = item("application.resume.picker", app: app)
+        let name = item("application.firstName", app: app)
+        try require(choose.isHittable && name.exists && choose.frame.maxY <= name.frame.minY,
+                    "A fresh profile offers the PDF picker above the first manual field without scrolling", app: app)
+    }
+
     func testTextPDFAutoFillReplaceCancelAndSavedMetadata() throws {
         try configure("en")
         let app = try launch()

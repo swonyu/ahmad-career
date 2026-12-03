@@ -812,60 +812,63 @@ struct NativeApplicationProfileEditor: View {
                         Text(l10n("Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file."))
                     }
                 }
-                let hasLinkedInSuggestion = model.currentLinkedInSuggestion(for: context) != nil
-                if hasLinkedInSuggestion { linkedInAssistSection }
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(l10n("First or single name"))
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("application.firstName.label")
-                        TextField(l10n("First or single name"), text: $draft.firstName).textContentType(.givenName)
-                            .accessibilityLabel(l10n("First or single name"))
-                            .accessibilityIdentifier("application.firstName").focused($focusedField, equals: "firstName")
-                    }
-                    NativeLabeledInput(l10n("Last name (optional)"), fieldID: "application.lastName") {
-                        TextField(l10n("Last name (optional)"), text: $draft.lastName).textContentType(.familyName)
-                            .focused($focusedField, equals: "lastName").accessibilityIdentifier("application.lastName")
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(l10n("Email"))
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("application.email.label")
-                        TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .environment(\.layoutDirection, .leftToRight)
-                            .accessibilityLabel(l10n("Email"))
-                            .accessibilityIdentifier("application.email").focused($focusedField, equals: "email")
-                    }
-                    if ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
-                        Text(l10n("Enter an email address employers can reply to."))
-                            .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("application.email.issue")
-                    }
-                    NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
-                        TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
-                            .environment(\.layoutDirection, .leftToRight)
-                            .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
-                    }
-                    NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
-                        TextField(l10n("City (optional)"), text: $draft.city).textContentType(.addressCity)
-                            .focused($focusedField, equals: "city").accessibilityIdentifier("application.city")
-                    }
-                    Picker(l10n("Country or region"), selection: $draft.country) {
-                        Text(l10n("Choose (optional)")).tag("")
-                        ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
-                            Text(l10n(countryName(code))).tag(code)
+                let identitySections = Group {
+                    let hasLinkedInSuggestion = model.currentLinkedInSuggestion(for: context) != nil
+                    if hasLinkedInSuggestion { linkedInAssistSection }
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(l10n("First or single name"))
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("application.firstName.label")
+                            TextField(l10n("First or single name"), text: $draft.firstName).textContentType(.givenName)
+                                .accessibilityLabel(l10n("First or single name"))
+                                .accessibilityIdentifier("application.firstName").focused($focusedField, equals: "firstName")
                         }
-                    }.accessibilityIdentifier("application.country")
-                } header: {
-                    Text(l10n("About you"))
-                } footer: {
-                    Text(l10n("Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."))
+                        NativeLabeledInput(l10n("Last name (optional)"), fieldID: "application.lastName") {
+                            TextField(l10n("Last name (optional)"), text: $draft.lastName).textContentType(.familyName)
+                                .focused($focusedField, equals: "lastName").accessibilityIdentifier("application.lastName")
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(l10n("Email"))
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("application.email.label")
+                            TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .environment(\.layoutDirection, .leftToRight)
+                                .accessibilityLabel(l10n("Email"))
+                                .accessibilityIdentifier("application.email").focused($focusedField, equals: "email")
+                        }
+                        if ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
+                            Text(l10n("Enter an email address employers can reply to."))
+                                .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("application.email.issue")
+                        }
+                        NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
+                            TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                                .environment(\.layoutDirection, .leftToRight)
+                                .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
+                        }
+                        NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
+                            TextField(l10n("City (optional)"), text: $draft.city).textContentType(.addressCity)
+                                .focused($focusedField, equals: "city").accessibilityIdentifier("application.city")
+                        }
+                        Picker(l10n("Country or region"), selection: $draft.country) {
+                            Text(l10n("Choose (optional)")).tag("")
+                            ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
+                                Text(l10n(countryName(code))).tag(code)
+                            }
+                        }.accessibilityIdentifier("application.country")
+                    } header: {
+                        Text(l10n("About you"))
+                    } footer: {
+                        Text(l10n("Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."))
+                    }
+                    if !hasLinkedInSuggestion { linkedInAssistSection }
+                    if !contactReuseFields.isEmpty { contactReuseSection }
                 }
-                if !hasLinkedInSuggestion { linkedInAssistSection }
-                if !contactReuseFields.isEmpty { contactReuseSection }
+                if !original.resumeName.isEmpty { identitySections }
                 Section {
                     if !draft.resumeName.isEmpty {
                         // Isolate the filename so Arabic and English names keep their own order inside either layout.
@@ -1036,6 +1039,7 @@ struct NativeApplicationProfileEditor: View {
                 } header: { Text(l10n("Your CV")) } footer: {
                     Text(l10n("PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection."))
                 }
+                if original.resumeName.isEmpty { identitySections }
                 Section(l10n("Your experience")) {
                     NativeLabeledInput(l10n("Professional headline (optional)"), fieldID: "application.headline") {
                         TextField(l10n("Professional headline (optional)"), text: $draft.headline, axis: .vertical)
