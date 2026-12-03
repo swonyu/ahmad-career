@@ -2565,4 +2565,99 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(recognized.contains("Language") && recognized.contains("Profile"),
                       "Settings List pixels must be readable after switching from Arabic; OCR saw: \(recognized)")
     }
+
+    @MainActor
+    private func revealProfileXXXL(_ target: XCUIElement, in app: XCUIApplication) {
+        let top = app.navigationBars.firstMatch.frame.maxY + 8
+        var sawTarget = false
+        for _ in 0..<16 {
+            if target.exists {
+                sawTarget = true
+                let frame = target.frame
+                if target.isHittable && frame.minY >= top && frame.maxY <= 620 { return }
+            }
+            if !sawTarget {
+                app.swipeUp()
+            } else {
+                let down = !target.exists || target.frame.minY < top
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let from = origin.withOffset(CGVector(dx: app.frame.midX, dy: down ? 480 : 650))
+                let to = origin.withOffset(CGVector(dx: app.frame.midX, dy: down ? 650 : 480))
+                from.press(forDuration: 0.05, thenDragTo: to)
+            }
+        }
+        captureObservation("profile-xxxl-unreachable", app: app, details: "target=\(target.identifier)")
+        XCTFail("Profile field did not fit the accessible viewport: \(target.identifier)")
+    }
+
+    @MainActor
+    private func profileEditorXXXLFieldLayout(language: String) {
+        let arabic = language == "(ar)"
+        let id = UUID().uuidString
+        var app = launch(id: id, largeText: true, languages: language)
+        let open = app.buttons["home.applicationProfile"]
+        for _ in 0..<12 where !open.isHittable { app.swipeUp() }
+        XCTAssertTrue(open.isHittable, "The synthetic profile editor must be reachable")
+        open.tap()
+        XCTAssertTrue(app.navigationBars[arabic ? "ملف التقديم" : "Application profile"].waitForExistence(timeout: 5))
+        let skillsLabel = app.staticTexts["application.skills.label"]
+        revealProfileXXXL(skillsLabel, in: app)
+        let skills = app.textFields["application.skills"]
+        let viewport = profileViewport(in: app)
+        XCTAssertEqual(skillsLabel.label, arabic ? "المهارات، مفصولة بفواصل" : "Skills, separated by commas")
+        XCTAssertEqual(skills.label, skillsLabel.label)
+        XCTAssertEqual(skills.value as? String, arabic ? "أضف مهارات" : "Add skills")
+        XCTAssertTrue(skills.isHittable && viewport.contains(skillsLabel.frame) && viewport.contains(skills.frame))
+        capture("profile-xxxl-skills-\(arabic ? "ar" : "en")", app: app)
+        skills.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The concise Skills prompt remains editable")
+        finishTyping(in: app)
+
+        let portfolio = app.staticTexts["application.website.label"]
+        revealProfileXXXL(portfolio, in: app)
+        let website = app.textFields["application.website"]
+        let portfolioViewport = profileViewport(in: app)
+        XCTAssertEqual(portfolio.label, arabic ? "رابط أعمالك بصيغة HTTPS (اختياري)" : "Portfolio HTTPS link (optional)")
+        XCTAssertEqual(website.label, portfolio.label)
+        XCTAssertEqual(website.value as? String, "https://")
+        XCTAssertTrue(website.isHittable && portfolioViewport.contains(portfolio.frame) && portfolioViewport.contains(website.frame))
+        capture("profile-xxxl-portfolio-\(arabic ? "ar" : "en")", app: app)
+        website.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The concise Portfolio prompt remains editable")
+        finishTyping(in: app)
+
+        let stageLabel = app.staticTexts["application.experienceLevel.label"]
+        revealProfileXXXL(stageLabel, in: app)
+        let stage = app.buttons["application.experienceLevel"]
+        let any = arabic ? "أي مرحلة / غير محددة" : "Any / not specified"
+        XCTAssertEqual(stageLabel.label, arabic ? "المرحلة المهنية" : "Career stage")
+        XCTAssertEqual(stage.label, stageLabel.label)
+        XCTAssertEqual(stage.value as? String, any)
+        XCTAssertTrue(stage.isHittable && profileViewport(in: app).contains(stageLabel.frame)
+                      && profileViewport(in: app).contains(stage.frame), "The full selected value and its tap target fit together")
+        captureObservation("profile-xxxl-stage-\(arabic ? "ar" : "en")", app: app,
+                           details: "label=\(stageLabel.frame)\ncontrol=\(stage.frame)\nvalue=\(stage.value as? String ?? "")")
+        stage.tap()
+        let senior = app.buttons[arabic ? "خبرة متقدمة" : "Senior"]
+        XCTAssertTrue(senior.waitForExistence(timeout: 5), "The existing career stages remain selectable")
+        senior.tap()
+        XCTAssertEqual(stage.value as? String, arabic ? "خبرة متقدمة" : "Senior")
+        app.navigationBars.buttons[arabic ? "إلغاء" : "Cancel"].tap()
+        let keepDraft = app.buttons[arabic ? "حفظ المسودة على هذا الهاتف" : "Save draft on this phone"]
+        XCTAssertTrue(keepDraft.waitForExistence(timeout: 5))
+        keepDraft.tap()
+        app.terminate()
+        app = launch(id: id, largeText: true, languages: language)
+        let reopen = app.buttons["home.applicationProfile"]
+        for _ in 0..<12 where !reopen.isHittable { app.swipeUp() }
+        XCTAssertTrue(reopen.isHittable)
+        reopen.tap()
+        let restoredStage = app.buttons["application.experienceLevel"]
+        revealProfileXXXL(restoredStage, in: app)
+        XCTAssertEqual(restoredStage.value as? String, arabic ? "خبرة متقدمة" : "Senior",
+                       "The selected stage survives a local draft save and relaunch")
+    }
+
+    @MainActor func testEnglishProfileEditorXXXLFieldLayout() { profileEditorXXXLFieldLayout(language: "(en)") }
+    @MainActor func testArabicProfileEditorXXXLFieldLayout() { profileEditorXXXLFieldLayout(language: "(ar)") }
 }
