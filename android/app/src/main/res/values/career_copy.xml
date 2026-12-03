@@ -1734,6 +1734,7 @@
     <string name="c_6072dd2f56f4" formatted="false">"This HTTPS link could not be opened."</string>
     <string name="c_f3048972b8b9" formatted="false">"This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept."</string>
     <string name="c_201ed7dd64d5" formatted="false">"This PDF could not be opened as a readable document. Choose an unencrypted PDF with at least one page. Your previous résumé is kept."</string>
+    <string name="c_0b45f3fe3cf4" formatted="false">"This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept."</string>
     <string name="c_860b0ff01337" formatted="false">"This PDF has an unsupported page size. Export it using a standard paper size."</string>
     <string name="c_67f8e02f6bc9" formatted="false">"This action could not be completed. Original details:"</string>
     <string name="c_4fd3562dc691" formatted="false">"This application action is unavailable."</string>

@@ -647,7 +647,8 @@ final class CareerFinderUITests: XCTestCase {
                     let observed = field.value
                     lastClearValue = String(reflecting: observed)
                     guard let value = observed as? String else { return false }
-                    return value.isEmpty || value == placeholder
+                    // A multiline TextField can expose its placeholder only after Clear.
+                    return value.isEmpty || value == placeholder || value == field.placeholderValue
                 }, object: nil)
                 let clearResult = XCTWaiter.wait(for: [cleared], timeout: 5)
                 if clearResult != .completed {
