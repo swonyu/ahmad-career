@@ -1956,6 +1956,7 @@
     <string name="c_e94248aecc2f" formatted="false">"استخدام التفاصيل المنسوخة"</string>
     <string name="c_020529f036bf" formatted="false">"استخدام التاريخ"</string>
     <string name="c_332623790ade" formatted="false">"استخدام الصفحات المقترحة"</string>
+    <string name="c_3d62439b2bab" formatted="false">"استخدم المدينة المحفوظة: {0}"</string>
     <string name="c_f5c515497c7b" formatted="false">"استخدام الصفحات المختارة"</string>
     <string name="c_0c80e4ba52e7" formatted="false">"استخدام البلدان المختارة"</string>
     <string name="c_c44d7d53882a" formatted="false">"إضافة التفاصيل المحددة إلى مسودتي"</string>
@@ -2105,6 +2106,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"تم الاحتفاظ بطلبك لإزالة ملف PDF."</string>
     <string name="c_a82531eee3b8" formatted="false">"سيرتك الذاتية"</string>
     <string name="c_86bb11a14a61" formatted="false">"تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل."</string>
+    <string name="c_e7a4f0a83a5b" formatted="false">"لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر معايير البحث هنا، ثم اضغط «البحث عن وظائف»."</string>
     <string name="c_7e7fe020655d" formatted="false">"وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا."</string>
     <string name="c_291d6b97d167" formatted="false">"تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة."</string>
     <string name="c_535e7dc1d850" formatted="false">"المرحلة والتواريخ والملاحظات خاصة بك. تساعد علامة «تم التقديم» في تجنب الطلبات المكررة؛ ولا تنشئ إيصال إرسال من مزوّد الخدمة ولا تتواصل مع جهة العمل."</string>

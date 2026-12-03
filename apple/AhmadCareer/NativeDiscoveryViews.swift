@@ -115,6 +115,12 @@ struct NativeDiscoveryScreen: View {
                 .id("discovery.alert.original")
             }
             Section {
+                if discovery.page == nil && (!profileRoleShortcuts.isEmpty || profileCitySuggestion != nil) {
+                    Text(l10n("Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.profileSearchExplanation")
+                }
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
                     TextField(l10n("Job title or keyword"), text: $discovery.query.keywords)
@@ -141,6 +147,16 @@ struct NativeDiscoveryScreen: View {
                     TextField(l10n("Location text (optional)"), text: $discovery.query.location)
                         .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
                         .accessibilityIdentifier("discovery.location")
+                }
+                if discovery.query.location.isEmpty, let city = profileCitySuggestion {
+                    Button {
+                        focusedField = nil
+                        discovery.query.location = city
+                    } label: {
+                        Label(l10n.format("Use saved city: {0}", [city]), systemImage: "location.circle")
+                            .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("discovery.profileCity")
                 }
                 Toggle(l10n("Remote roles only"), isOn: $discovery.query.remoteOnly)
                     .accessibilityIdentifier("discovery.remote")
@@ -575,6 +591,10 @@ struct NativeDiscoveryScreen: View {
     }
     private var profileRoleShortcuts: [String] {
         applications.profile.targetRoleShortcuts
+    }
+    private var profileCitySuggestion: String? {
+        let city = applications.profile.city.trimmingCharacters(in: .whitespacesAndNewlines)
+        return city.isEmpty || city.count > 100 ? nil : city
     }
     private var waitingForRetry: Bool {
         (discovery.retryAfter ?? .distantPast) > searchClock
