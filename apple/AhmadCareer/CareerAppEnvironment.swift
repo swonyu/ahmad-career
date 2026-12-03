@@ -281,6 +281,13 @@ enum CareerAppEnvironment {
                         var state = PhoneApplicationState()
                         state.profile.city = city
                         state.profile.country = "SA"
+                        if ProcessInfo.processInfo.environment["CAREER_UI_SAVED_CV_SEARCH"] == "1" {
+                            state.profile.firstName = "Example"
+                            state.profile.email = "example@example.invalid"
+                            state.profile.headline = "Software Engineer | Quality Assurance"
+                            state.profile.targetRoles = city == "الرياض" ? "مهندس برمجيات" : ""
+                            try state.profile.selectResume(AcceptanceCVPDF.onePage, filename: "Example CV.pdf")
+                        }
                         do { try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting) }
                         catch let error as CocoaError where error.code == .fileWriteFileExists { }
                     }
