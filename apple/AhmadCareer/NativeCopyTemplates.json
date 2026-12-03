@@ -1182,6 +1182,14 @@
     "arguments": 1
   },
   {
+    "key": "Use saved city: {0}",
+    "parts": [
+      "Use saved city: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} private records",
     "parts": [
       "",
@@ -1209,6 +1217,14 @@
     "key": "Test receipt · {0}",
     "parts": [
       "Test receipt · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "View results · {0}",
+    "parts": [
+      "View results · ",
       ""
     ],
     "arguments": 1

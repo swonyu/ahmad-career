@@ -177,13 +177,16 @@ struct NativeApplicationsScreen: View {
     @State private var recoveryExportLease: PhoneRecoveryExportLease?
     @State private var exportSheet = false
     @State private var removing: PhoneLocalRemovalContext?
-    @State private var announcedMessage: String?
+    @State private var announcement = NativeApplyAnnouncementState()
 
     private func speakVisibleMessage(_ value: String?) {
-        guard let value else { announcedMessage = nil; return }
-        guard value != announcedMessage else { return }
-        announcedMessage = value
+        guard let value = announcement.observe(value, addEditorPresented: addSheet) else { return }
         UIAccessibility.post(notification: .announcement, argument: l10n(value))
+    }
+
+    private func speakAddedOpportunity() {
+        guard let value = announcement.dismissedAdd() else { return }
+        UIAccessibility.post(notification: .announcement, argument: l10n.message(value))
     }
 
     private var hasSavedOpportunities: Bool { !model.savedOpportunities.isEmpty || !career.savedJobs.isEmpty }
@@ -339,7 +342,9 @@ struct NativeApplicationsScreen: View {
         }
         .sheet(isPresented: $profileSheet) { NativeApplicationProfileEditor(model: model) }
         .sheet(isPresented: $connectionSheet) { NativeApplicationConnection(model: model) }
-        .sheet(isPresented: $addSheet) { NativeOpportunityEditor(model: model) }
+        .sheet(isPresented: $addSheet, onDismiss: speakAddedOpportunity) {
+            NativeOpportunityEditor(model: model, onAdded: { announcement.completedAdd($0) })
+        }
         .sheet(isPresented: $reviewSheet) { NativeApplicationReview(model: model, manualAppliedURLs: appliedURLs) }
         .sheet(item: $removing) { NativeSavedLinkRemoval(model: model, context: $0) }
         .sheet(isPresented: $exportSheet, onDismiss: {
@@ -1537,6 +1542,7 @@ private struct NativeOpportunityFocusObservation: ViewModifier {
 struct NativeOpportunityEditor: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
+    let onAdded: ((String?) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft: PhoneOpportunityDraft
@@ -1551,8 +1557,10 @@ struct NativeOpportunityEditor: View {
     /// Pins the length correction to the first field that is still too long.
     @State private var lengthAnchor: String?
     @FocusState private var focusedField: String?
-    init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
+    init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil,
+         onAdded: ((String?) -> Void)? = nil) {
         self.model = model
+        self.onAdded = onAdded
         let startingDraft = model.opportunityDraft.hasContent ? model.opportunityDraft : initialDraft ?? model.opportunityDraft
         _draft = State(initialValue: startingDraft)
         _original = State(initialValue: startingDraft)
@@ -1681,6 +1689,7 @@ struct NativeOpportunityEditor: View {
                             // intentional stops a background from writing the open form back on top.
                             closingIntentionally = true
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
+                                onAdded?(model.message)
                                 dismiss()
                             }
                             else {
@@ -2336,6 +2345,21 @@ struct NativeApplicationReview: View {
             set: { approved = $0 && canApprove ? scope : nil })
         return NavigationStack {
             NativeList {
+                #if DEBUG
+                if ProcessInfo.processInfo.environment["CAREER_UI_CURRENT_SEARCH_APPLY"] == "cv-rereview",
+                   model.plan?["profileRevision"]?.integer == 0 {
+                    Section {
+                        Button("Replace CV with synthetic CV-B") {
+                            Task {
+                                var replacement = model.profile
+                                guard (try? replacement.selectResume(AcceptanceCVPDF.onePage, filename: "CV-B.pdf")) != nil else { return }
+                                _ = await model.saveProfile(replacement, context: model.editContext)
+                            }
+                        }
+                        .accessibilityIdentifier("acceptance.replaceCV")
+                    }
+                }
+                #endif
                 if model.approvalResultUnconfirmed {
                     Section {
                         Label(l10n("Outcome uncertain"), systemImage: "exclamationmark.triangle.fill")

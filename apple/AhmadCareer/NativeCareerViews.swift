@@ -203,10 +203,20 @@ struct NativeCareerRoot: View {
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
             openStoredNotification(id)
         }
-        .onAppear { reminders.update(followUpSchedule) }
+        .onAppear {
+            CareerNotificationCategories.install(locale: l10n.locale)
+            reminders.update(followUpSchedule)
+        }
+        .onChange(of: language) { _ in CareerNotificationCategories.install(locale: l10n.locale) }
         .onChange(of: followUpSchedule) { reminders.update($0) }
         .onChange(of: reminders.permissionRevision) { _ in reminders.update(followUpSchedule) }
-        .onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }
+        .onChange(of: scenePhase) {
+            if $0 == .active {
+                CareerNotificationCategories.install(locale: l10n.locale)
+                followUpToday = PhoneRecordDay.string(Date())
+                reminders.update(followUpSchedule)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)
         }
@@ -447,9 +457,13 @@ private struct NativeSavedScreen: View {
             } else if let recovery = savedEmptyRecovery {
                 Section {
                     NativeEmpty(title: recovery.title, message: recovery.message, icon: recovery == .noSavedFollowUps ? "calendar" : "magnifyingglass")
-                    Button(l10n(recovery.buttonTitle)) {
+                    Button {
                         query = ""
                         if recovery.resetsFilterToAll { filter = .all }
+                    } label: {
+                        Text(l10n(recovery.buttonTitle))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
@@ -851,7 +865,10 @@ private struct NativeModernRecordSummary: View {
         VStack(alignment: .leading, spacing: 9) {
             Text(l10n.format("You marked: {0}", [l10n(record.stage.title)])).font(.headline).accessibilityIdentifier("record.stageSummary")
             if record.appliedElsewhere { Label(l10n("You reported an application"), systemImage: "person.crop.circle.badge.checkmark").font(.subheadline) }
-            if !record.appliedOn.isEmpty { Text(l10n.format("Application date · {0}", [l10n.civilDate(record.appliedOn)])).font(.subheadline) }
+            if !record.appliedOn.isEmpty {
+                Text(l10n.format("Application date · {0}", [l10n.civilDate(record.appliedOn)]))
+                    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
             if !record.followUpOn.isEmpty {
                 Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(record.followUpOn)]))
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -1156,6 +1173,9 @@ private struct NativeJobDetail: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @State private var copiedMessage: String?
+    @State private var copyFocusRequest = 0
+    @AccessibilityFocusState private var copiedFocused: Bool
     private let inputJob: CareerJob
     init(job: CareerJob) { inputJob = job }
     private var job: CareerJob { store.current(inputJob) }
@@ -1256,15 +1276,20 @@ private struct NativeJobDetail: View {
             Section {
                 if applications.containsOpportunity(url: job.url) {
                     Label(l10n("Saved in your application workspace"), systemImage: "checkmark.circle")
+                        .accessibilityLabel(copiedMessage.map { l10n.message($0) } ?? l10n("Saved in your application workspace"))
+                        .accessibilityFocused($copiedFocused)
+                        .accessibilityIdentifier("legacy.copiedToApplications")
                     Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
                 } else if MobileApplicationPolicy.jobURL(job.url) != nil {
                     Button(l10n("Copy to application workspace")) {
-                        Task { _ = await applications.addJob(url: job.url, title: job.title, company: job.company,
-                                                            location: job.location, country: job.isSaudi ? "SA" : "") }
+                        Task { await copyToApplicationWorkspace() }
                     }.disabled(applications.busy).accessibilityIdentifier("legacy.copyToApplications")
                     Text(l10n("Copies this public job link and role details. Your original notes and status stay here. Saving does not apply."))
                         .font(.footnote).foregroundStyle(.secondary)
-                    if let message = applications.message { Text(l10n(message)).font(.footnote) }
+                    if let message = copiedMessage ?? applications.message {
+                        Text(l10n.message(message)).font(.footnote)
+                            .foregroundStyle(copiedMessage == nil ? .secondary : NativeDesign.danger)
+                    }
                 }
                 if let url = job.applicationURL {
                     Link(destination: url) {
@@ -1288,6 +1313,26 @@ private struct NativeJobDetail: View {
         .onChange(of: experienceGap) { gap in
             guard gap, !job.isExpired else { return }
             speakExperienceWarning()
+        }
+        .onChange(of: copyFocusRequest) { request in
+            guard request > 0 else { return }
+            Task { @MainActor in
+                guard request == copyFocusRequest else { return }
+                copiedFocused = true
+            }
+        }
+    }
+
+    private func copyToApplicationWorkspace() async {
+        let succeeded = await applications.addJob(url: job.url, title: job.title, company: job.company,
+                                                   location: job.location, country: job.isSaudi ? "SA" : "")
+        let feedback = applications.message
+        guard succeeded || feedback != nil else { return }
+        copiedMessage = feedback
+        if succeeded {
+            copyFocusRequest += 1
+        } else if let feedback {
+            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
     }
 }
@@ -1612,12 +1657,19 @@ private struct NativeSettingsScreen: View {
                     }
                 })).disabled(requestingReminderPermission).accessibilityIdentifier("settings.followUpReminders")
                 if remind && reminders.denied {
-                    Button(l10n("Allow notifications in iPhone Settings")) {
+                    Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        Text(l10n("Allow notifications in iPhone Settings"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
+                    .accessibilityIdentifier("settings.followUpNotificationSettings")
                 }
                 if remind && reminders.schedulingFailed {
                     Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("settings.followUpSchedulingFailed")
                 }
             } header: { Text(l10n("Reminders")) } footer: {
                 Text(l10n("With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."))
@@ -2083,8 +2135,8 @@ private struct NativeEmpty: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: icon).font(.title).foregroundStyle(Color.careerAccent).accessibilityHidden(true)
-            Text(l10n(title)).font(.headline)
-            Text(l10n(message)).font(.subheadline).foregroundStyle(.secondary)
+            Text(l10n(title)).font(.headline).fixedSize(horizontal: false, vertical: true)
+            Text(l10n(message)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(.vertical, 20).accessibilityElement(children: .combine)
     }
 }

@@ -88,10 +88,8 @@ private final class SystemSearchAlertDelivery: SearchAlertNotificationDelivering
     func removePending(_ ids: [String]) { center.removePendingNotificationRequests(withIdentifiers: ids) }
     func removeDelivered(_ ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids) }
     func post(id: String, title: String, body: String) async throws {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
+        CareerNotificationCategories.installForCurrentLanguage()
+        let content = CareerNotificationPresentation.content(title: title, body: body)
         try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }

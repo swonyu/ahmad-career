@@ -800,6 +800,67 @@ private final class DiscoverySuite {
                       "A ready job is reviewed immediately")
             scenarios += 1
         }
+        do {
+            func offered(searchHeld: Bool = true, saved: Bool = true, batch: Bool = true, open: Bool = false, stopped: Bool = false, blocked: Bool = false) -> Bool {
+                CurrentSearchApplicationPolicy.offersPreparedBatchRereview(
+                    searchHeld: searchHeld, savedProfileDiffers: saved, batchPrepared: batch,
+                    planOpen: open, runStopped: stopped, submissionBlocked: blocked)
+            }
+            try check(offered(), "A saved CV change after preparation offers another review of this batch")
+            try check(!offered(searchHeld: false) && !offered(saved: false) && !offered(batch: false)
+                      && !offered(open: true) && !offered(stopped: true) && !offered(blocked: true),
+                      "Re-review stays hidden when the search changed, the draft is unsaved, the plan is open, the run was stopped, or sending is blocked")
+            try check(CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: true, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: false)
+                      && CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: false, profileUnsaved: true, batchPrepared: true, planOpen: false, runStopped: false)
+                      && !CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: false, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: false)
+                      && !CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: false, profileDiffers: true, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: false)
+                      && !CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: true, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: true),
+                      "Closing the review because a CV save cleared the plan keeps this run open, while Stop and a changed search end it")
+            try check(CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "ready", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "cancelled", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "ready", dispatchCount: 1, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "ready", dispatchCount: 0, hasDispatchTimestamp: true)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "confirmed", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "dispatching", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "uncertain", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "rate_limited", dispatchCount: 0, hasDispatchTimestamp: false),
+                      "Only an unsent ready or cancelled attempt can enter the replacement review")
+            scenarios += 1
+        }
+        do {
+            let urlA = "https://jobs.example/review-a", urlB = "https://jobs.example/review-b"
+            let identityA = MobileApplicationPolicy.jobIdentity(urlA)
+            let identities = Set([identityA, MobileApplicationPolicy.jobIdentity(urlB)])
+            let jobs: [[String: ApplicationValue]] = [
+                ["id": .string("job-a"), "url": .string(urlA)],
+                ["id": .string("job-b"), "url": .string(urlB)]
+            ]
+            let unsent: [String: ApplicationValue] = [
+                "id": .string("attempt-a"), "planId": .string("plan-a"), "jobId": .string("job-a"),
+                "url": .string(urlA), "state": .string("ready"), "dispatchCount": .number(0), "dispatchedAt": .null
+            ]
+            func eligible(_ attempts: [[String: ApplicationValue]]) -> Bool {
+                CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                    planID: "plan-a", batchIdentities: identities, readyIdentities: [identityA],
+                    attempts: attempts, jobs: jobs)
+            }
+            try check(eligible([unsent]), "An unsent ready job and a blocked neighbor can enter the new CV review")
+            var cancelled = unsent; cancelled["state"] = .string("cancelled")
+            try check(eligible([cancelled]), "The same original plan remains eligible after a guarded stop")
+            var dispatched = unsent; dispatched["dispatchCount"] = .number(1)
+            var wrongPlan = unsent; wrongPlan["planId"] = .string("another-plan")
+            var ambiguous = unsent; ambiguous["url"] = .string(urlB)
+            var missingCount = unsent; missingCount.removeValue(forKey: "dispatchCount")
+            try check(!eligible([dispatched]) && !eligible([wrongPlan]) && !eligible([ambiguous])
+                      && !eligible([missingCount]) && !eligible([unsent, cancelled]) && !eligible([]),
+                      "Dispatch, another plan, ambiguous posting, missing evidence, duplicate and missing attempts block re-review")
+            scenarios += 1
+        }
     }
     private func runRiyadhSuggestionChecks() async throws {
         let defaults = ["greenhouse:synthetic-a", "greenhouse:synthetic-b", "lever:global:synthetic-c", "greenhouse:synthetic-d"]
@@ -810,8 +871,16 @@ private final class DiscoverySuite {
                 boardUrl: id.hasPrefix("lever:") ? "https://jobs.lever.co/synthetic-c" :
                     "https://job-boards.greenhouse.io/\(id.split(separator: ":").last!)")
         }
-        let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse", region: "global",
-            board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+        let saudi = [
+            DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse", region: "global",
+                board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara", employerCountry: "SA"),
+            DiscoverySource(id: "greenhouse:brkz", name: "BRKZ", provider: "greenhouse", region: "global",
+                board: "brkz", boardUrl: "https://job-boards.greenhouse.io/brkz", employerCountry: "SA"),
+            DiscoverySource(id: "lever:global:soum", name: "Soum", provider: "lever", region: "global",
+                board: "soum", boardUrl: "https://jobs.lever.co/soum", employerCountry: "SA")
+        ]
+        let saudiIDs = saudi.map(\.id)
+        let tamara = saudi[0]
         let statuses = boards.map { board in
             DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider, boardUrl: board.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: 1, matchedCount: 0, limited: false, error: nil)
@@ -822,46 +891,81 @@ private final class DiscoverySuite {
             provider: "greenhouse", title: "Synthetic Riyadh role", company: tamara.name,
             url: tamara.boardUrl + "/jobs/1111111111", location: "Riyadh", country: "SA", remote: true,
             summary: "Synthetic data only", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
-        let tamaraPage = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [tamaraJob],
-            sources: [DiscoverySourceStatus(id: tamara.id, name: tamara.name, provider: tamara.provider,
-                boardUrl: tamara.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
-                matchedCount: 1, limited: false, error: nil)], nextCursor: nil, totalMatches: 1,
-            limited: false, notice: "Synthetic Tamara search")
+        let saudiStatuses = saudi.map { board in
+            DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider,
+                boardUrl: board.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
+                matchedCount: board.id == tamara.id ? 1 : 0, limited: false, error: nil)
+        }
+        let saudiPage = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [tamaraJob],
+            sources: saudiStatuses, nextCursor: nil, totalMatches: 1, limited: false, notice: "Synthetic Saudi board search")
+        let saudiZero = DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: [],
+            sources: saudiStatuses.map { status in
+                DiscoverySourceStatus(id: status.id, name: status.name, provider: status.provider,
+                    boardUrl: status.boardUrl, status: "fresh", checkedAt: checked, availableCount: 1,
+                    matchedCount: 0, limited: false, error: nil)
+            }, nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic narrower zero")
         for (city, keywords) in [("Riyadh", ""), ("الرياض", ""),
-                                 ("Riyadh", "IT Manager"), ("الرياض", "IT Manager")] {
+                                 ("Riyadh", "IT Manager"), ("الرياض", "IT Manager"),
+                                 ("Riyadh", "software"), ("الرياض", "software")] {
             let service = DiscoveryStub(empty)
-            service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + [tamara],
+            service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + saudi,
                 limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic catalog")
-            service.handle = { query, _ in query.sources == [tamara.id] ? tamaraPage : empty }
+            service.handle = { query, _ in
+                guard query.sources == saudiIDs else { return empty }
+                return query.keywords == "software" ? saudiZero : saudiPage
+            }
             let (model, file) = store(service)
             model.query = DiscoveryQuery(keywords: keywords, location: city, remoteOnly: true)
             await model.loadCatalog(); await model.search()
-            try check(model.canSuggestRiyadhBoard, "Only a completed zero-result default search offers the separate Riyadh board")
+            try check(model.suggestedSaudiEmployerChoice?.sourceIDs == saudiIDs && !model.canBroadenWithoutRoleWords,
+                "A completed default Riyadh zero offers exactly the catalog's Saudi employers first")
             let restored = CareerDiscoveryStore(file: file, service: service)
             await restored.loadCatalog()
-            try check(!restored.canSuggestRiyadhBoard, "A restored saved search never starts a board change")
+            try check(restored.suggestedSaudiEmployerChoice == nil && !restored.canBroadenWithoutRoleWords,
+                "A restored saved search offers no automatic board or filter change")
             let oldQuery = model.query
             model.query.sources = [defaults[0]]
-            try check(!model.canSuggestRiyadhBoard, "An explicit board choice suppresses the suggestion")
+            try check(model.suggestedSaudiEmployerChoice == nil, "An explicit board choice suppresses the suggestion")
             model.query = oldQuery
             model.query.keywords = keywords + " changed"
-            try check(!model.canSuggestRiyadhBoard, "A changed search draft suppresses the old zero-result suggestion")
+            try check(model.suggestedSaudiEmployerChoice == nil && !model.canBroadenWithoutRoleWords,
+                "A changed search draft suppresses actions based on the old zero result")
             model.query = oldQuery
-            await model.searchSuggestedRiyadhBoard()
-            try check(service.calls.last?.0.sources == [tamara.id] && service.calls.last?.0.location == city &&
+            await model.searchSuggestedSaudiEmployers()
+            try check(service.calls.last?.0.sources == saudiIDs && service.calls.last?.0.location == city &&
                 service.calls.last?.0.keywords == keywords && service.calls.last?.0.remoteOnly == true,
-                "Opt-in reuses Search with only the board changed and preserves keywords, city and remote filter")
-            try check(model.query.sources == [tamara.id] && model.query.keywords == keywords &&
-                model.jobs.map(\.id) == [tamaraJob.id] &&
-                !model.canSuggestRiyadhBoard, "The new board is explicit and the previous zero result is replaced only after the action")
+                "The board opt-in preserves role words, city and remote setting")
+            try check(model.query.sources == saudiIDs && model.query.keywords == keywords &&
+                model.jobs.map(\.id) == (keywords == "software" ? [] : [tamaraJob.id]) &&
+                model.suggestedSaudiEmployerChoice == nil,
+                "The explicit Saudi selection replaces the earlier result only after search")
+            if keywords == "software" {
+                try check(model.canBroadenWithoutRoleWords, "A genuine second zero offers a separate role-word action")
+                await model.searchWithoutRoleWords()
+                try check(service.calls.last?.0.sources == saudiIDs && service.calls.last?.0.location == city &&
+                    service.calls.last?.0.keywords == "" && service.calls.last?.0.remoteOnly == true &&
+                    model.query.sources == saudiIDs && model.query.location == city && model.query.remoteOnly &&
+                    model.query.keywords.isEmpty && model.jobs.map(\.id) == [tamaraJob.id],
+                    "Explicit widening clears only role words; board, city and remote setting remain")
+            } else {
+                try check(!model.canBroadenWithoutRoleWords, "A nonempty result offers no widening action")
+            }
             scenarios += 1
         }
         let service = DiscoveryStub(empty)
-        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards,
-            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "No Tamara")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards + [saudi[1]],
+            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "One Saudi board")
         let (model, _) = store(service)
         model.query.location = "Riyadh"; await model.loadCatalog(); await model.search()
-        try check(!model.canSuggestRiyadhBoard, "A catalog without a validated Tamara board offers no action")
+        try check(model.suggestedSaudiEmployerChoice?.sourceIDs == [saudi[1].id],
+            "The shortcut remains usable when the validated directory lists only one Saudi board")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults, sources: boards,
+            limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "No Saudi boards")
+        let (none, _) = store(service)
+        none.query = DiscoveryQuery(keywords: "software", location: "Riyadh")
+        await none.loadCatalog(); await none.search()
+        try check(none.suggestedSaudiEmployerChoice == nil && none.canBroadenWithoutRoleWords,
+            "Without a validated Saudi board, a complete zero can still widen explicit role words")
         scenarios += 1
     }
     private func runRetainedRowFreshnessChecks() async throws {

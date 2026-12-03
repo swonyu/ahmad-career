@@ -920,6 +920,7 @@
     "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location.": "يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط.",
     "Only this frozen search is included. New alerts and later searches are excluded.": "يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة.",
     "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.": "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.",
+    "Open": "فتح",
     "Open LinkedIn profile": "فتح الملف الشخصي على LinkedIn",
     "Open a role and update its status after you complete a step.": "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.",
     "Open an opportunity and add a follow-up date to Your record.": "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».",
@@ -1931,6 +1932,7 @@
     "Use copied details": "استخدام التفاصيل المنسوخة",
     "Use date": "استخدام التاريخ",
     "Use recommended boards": "استخدام الصفحات المقترحة",
+    "Use saved city: {0}": "استخدم المدينة المحفوظة: {0}",
     "Use selected boards": "استخدام الصفحات المختارة",
     "Use selected countries": "استخدام البلدان المختارة",
     "Use selected details in my draft": "إضافة التفاصيل المحددة إلى مسودتي",
@@ -2080,6 +2082,7 @@
     "Your request to remove the PDF is kept.": "تم الاحتفاظ بطلبك لإزالة ملف PDF.",
     "Your résumé": "سيرتك الذاتية",
     "Your saved application draft could not be read. It has been preserved and will not be overwritten.": "تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل.",
+    "Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs.": "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر معايير البحث هنا، ثم اضغط «البحث عن وظائف».",
     "Your saved roles are still here. Clear the search to see them again.": "وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا.",
     "Your search changed. Search again to use the current fields; previous results are kept.": "تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة.",
     "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer.": "المرحلة والتواريخ والملاحظات خاصة بك. تساعد علامة «تم التقديم» في تجنب الطلبات المكررة؛ ولا تنشئ إيصال إرسال من مزوّد الخدمة ولا تتواصل مع جهة العمل.",
@@ -2174,6 +2177,13 @@
     "Only part of this CV could be read on this device. Check details against the PDF yourself.": "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك.",
     "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.": "قُرئت {0} من أصل {1} صفحات PDF على هذا الجهاز. راجع الصفحات المتبقية بنفسك.",
     "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself.": "لا يستطيع هذا الجهاز قراءة لغة ملف PDF الممسوح ضوئيًا. اختر ملف PDF يحتوي على نص أو أدخل التفاصيل بنفسك.",
-    "The application workspace changed while reading this PDF. Choose it again in the current profile.": "تغيّرت مساحة عمل التقديم أثناء قراءة ملف PDF. اختره مجددًا في الملف الشخصي الحالي."
+    "The application workspace changed while reading this PDF. Choose it again in the current profile.": "تغيّرت مساحة عمل التقديم أثناء قراءة ملف PDF. اختره مجددًا في الملف الشخصي الحالي.",
+    "Search listed Saudi employer boards": "البحث في لوحات جهات العمل السعودية المذكورة",
+    "Clear only the job title or keywords; keep the same boards, location and remote setting.": "امسح المسمى الوظيفي أو الكلمات المفتاحية فقط، مع الإبقاء على لوحات جهات العمل والموقع وخيار العمل عن بُعد كما هي.",
+    "Search without job title or keywords": "البحث دون مسمى وظيفي أو كلمات مفتاحية",
+    "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.": "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.",
+    "No matches · View search options": "لا توجد نتائج مطابقة · عرض خيارات البحث",
+    "View results · {0}": "عرض النتائج · {0}",
+    "View employer board status": "عرض حالة صفحات التوظيف"
   }
 }

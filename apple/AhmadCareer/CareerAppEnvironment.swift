@@ -433,7 +433,12 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
     private let tamara = DiscoverySource(id: "greenhouse:tamara", name: "Tamara", provider: "greenhouse",
-        region: "global", board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara")
+        region: "global", board: "tamara", boardUrl: "https://job-boards.greenhouse.io/tamara", employerCountry: "SA")
+    private let brkz = DiscoverySource(id: "greenhouse:brkz", name: "BRKZ", provider: "greenhouse",
+        region: "global", board: "brkz", boardUrl: "https://job-boards.greenhouse.io/brkz", employerCountry: "SA")
+    private let soum = DiscoverySource(id: "lever:global:soum", name: "Soum", provider: "lever",
+        region: "global", board: "soum", boardUrl: "https://jobs.lever.co/soum", employerCountry: "SA")
+    private var saudiBoards: [DiscoverySource] { [tamara, brkz, soum] }
     private let retainedA = DiscoverySource(id: "lever:global:synthetic-a", name: "Shared synthetic name", provider: "lever",
         region: "global", board: "synthetic-a", boardUrl: "https://jobs.lever.co/synthetic-a")
     private let retainedB = DiscoverySource(id: "lever:global:synthetic-b", name: "Shared synthetic name", provider: "lever",
@@ -465,7 +470,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         if riyadhSuggestion {
             let defaults = defaultRiyadhSources
-            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults.map(\.id), sources: defaults + [tamara],
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaults.map(\.id), sources: defaults + saudiBoards,
                 limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
         }
         return DiscoveryCatalog(ok: true, version: 1, defaultSources: [source.id], sources: [source],
@@ -502,8 +507,9 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         if riyadhSuggestion {
             let checked = ISO8601DateFormatter().string(from: Date())
-            let selected = query.sources == [tamara.id] ? [tamara] : defaultRiyadhSources
-            let jobs = query.sources == [tamara.id] ? [DiscoveryJob(id: "fixture-tamara-riyadh", sourceId: tamara.id,
+            let onSaudiBoards = query.sources == saudiBoards.map(\.id)
+            let selected = onSaudiBoards ? saudiBoards : defaultRiyadhSources
+            let jobs = onSaudiBoards && query.keywords != "software" ? [DiscoveryJob(id: "fixture-tamara-riyadh", sourceId: tamara.id,
                 sourceName: tamara.name, provider: tamara.provider, title: "Synthetic Riyadh role", company: tamara.name,
                 url: tamara.boardUrl + "/jobs/1111111111", location: "Riyadh", country: "SA", remote: true,
                 summary: "Offline synthetic role only", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)] : []
@@ -567,6 +573,27 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
 
 /// An isolated two-page search and test-mode application service. The fixture
 /// never opens a URL or sends to an employer; every mutation stays in memory.
+enum AcceptanceCVPDF {
+    static let onePage: Data = {
+        var bytes = Data("%PDF-1.4\n".utf8), offsets = [0]
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>",
+            "<< /Length 0 >>\nstream\n\nendstream"
+        ]
+        for (index, object) in objects.enumerated() {
+            offsets.append(bytes.count)
+            bytes.append(Data("\(index + 1) 0 obj\n\(object)\nendobj\n".utf8))
+        }
+        let xref = bytes.count
+        bytes.append(Data("xref\n0 5\n0000000000 65535 f \n".utf8))
+        for offset in offsets.dropFirst() { bytes.append(Data(String(format: "%010d 00000 n \n", offset).utf8)) }
+        bytes.append(Data("trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n".utf8))
+        return bytes
+    }()
+}
+
 @MainActor
 private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, MobileApplicationServing {
     let origin = URL(string: "https://career-ui.example")!
@@ -578,6 +605,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private var plans: [[String: ApplicationValue]] = []
     private var planCount = 0
     private var profileRevision = 0
+    private var cvName = "CV-A.pdf"
     private var wrongWorkspace = false
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
@@ -609,7 +637,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     private var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
-        value["revision"] = .number(Double(profileRevision)); value["resume"] = .null
+        value["revision"] = .number(Double(profileRevision))
+        if mode == "cv-rereview" {
+            value["resume"] = .object(["name": .string(cvName), "mime": .string("application/pdf"),
+                "size": .number(Double(AcceptanceCVPDF.onePage.count)),
+                "sha256": .string(ApplicationReadWire.sha256(AcceptanceCVPDF.onePage))])
+        } else { value["resume"] = .null }
         return value
     }
     func makeApplicationsStore(folder: URL) throws -> NativeApplicationsStore {
@@ -637,7 +670,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         let checked = ISO8601DateFormatter().string(from: Date())
-        let resultCount = mode == "cooldown-review" ? 2 : (mode == "prefilled-choices" ? 1 : 25)
+        let resultCount = mode == "cooldown-review" ? 2 : (["prefilled-choices", "cv-rereview"].contains(mode) ? 1 : 25)
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
@@ -664,7 +697,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "ok": .bool(true), "workspaceId": .string(wrongWorkspace ? "wrong-workspace" : workspaceID),
                 "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
                 "attempts": .array(attempts.map(ApplicationValue.object)),
-                "recoverablePlans": .array(plans.map(ApplicationValue.object)),
+                "recoverablePlans": .array(plans.filter { mode != "cv-rereview" || $0["profileRevision"]?.integer == profileRevision }
+                    .map(ApplicationValue.object)),
                 "activePlanIds": .array([]), "mode": .string("test"),
                 "capabilities": .object(["liveEnabled": .bool(false)])
             ]
@@ -689,24 +723,46 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 if mode == "stale-workspace" { wrongWorkspace = true }
             }
             return ["ok": .bool(true), "job": .object(row)]
+        case ("profile", "PUT") where mode == "cv-rereview":
+            guard body?["expectedRevision"]?.integer == profileRevision,
+                  let resume = body?["profile"]?.object["resume"]?.object,
+                  resume["name"]?.string == "CV-B.pdf",
+                  let encoded = resume["dataBase64"]?.string,
+                  Data(base64Encoded: encoded) == AcceptanceCVPDF.onePage else {
+                throw MobileApplicationError(message: "Synthetic CV replacement requires CV-B and the original workspace revision.")
+            }
+            profileRevision += 1; cvName = "CV-B.pdf"
+            return ["ok": .bool(true), "profile": .object(profile)]
         case ("prepare", "POST"):
             guard let ids = body?["jobIds"]?.array.compactMap(\.string), !ids.isEmpty, ids.count <= 20,
                   Set(ids).count == ids.count, ids.allSatisfy({ id in savedJobs.contains { $0["id"]?.string == id } }) else {
                 throw MobileApplicationError(message: "Synthetic preparation needs distinct saved jobs.")
+            }
+            if mode == "cv-rereview" && planCount > 0 {
+                let answer = body?["answers"]?.object["synthetic-job-1"]?.object
+                guard ids == ["synthetic-job-1"], savedJobs.count == 1,
+                      answer?["comments"]?.string == "New CV-B answer",
+                      answer?["consentStore"]?.bool == true,
+                      answer?["consentMarketing"]?.bool == false else {
+                    throw MobileApplicationError(message: "Synthetic CV-B review requires the same saved job and freshly entered answers.")
+                }
             }
             planCount += 1
             let id = "synthetic-plan-\(planCount)"
             var items: [[String: ApplicationValue]] = ids.compactMap { jobID in
                 guard let job = savedJobs.first(where: { $0["id"]?.string == jobID }) else { return nil }
                 var summary: [String: ApplicationValue] = ["name": .string("Synthetic candidate")]
-                if ["prefilled-choices", "prefilled-review"].contains(mode) && jobID == "synthetic-job-1" {
+                if ["prefilled-choices", "prefilled-review", "cv-rereview"].contains(mode) && jobID == "synthetic-job-1" {
                     let shown: [String: ApplicationValue] = planCount == 1
-                        ? ["comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)]
+                        ? ["comments": .string(mode == "cv-rereview" ? "Old CV-A answer" : "Shown message"),
+                           "consentStore": .bool(true), "consentMarketing": .bool(mode == "cv-rereview")]
                         : body?["answers"]?.object[jobID]?.object ?? [:]
                     summary.merge(shown) { _, updated in updated }
                 }
-                return ["jobId": .string(jobID), "state": .string("ready"), "job": .object(job),
-                        "payloadSummary": .object(summary)]
+                var item: [String: ApplicationValue] = ["jobId": .string(jobID), "state": .string("ready"),
+                    "job": .object(job), "payloadSummary": .object(summary)]
+                if mode == "cv-rereview" { item["resume"] = profile["resume"] }
+                return item
             }
             if mode == "cooldown-review", items.count == 2 {
                 items[1]["state"] = .string("rate_limited")
@@ -719,8 +775,17 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             if mode == "cooldown-review" { plan["approvalGeneration"] = .number(0) }
             plans.append(plan)
             attempts += items.enumerated().map { index, item in
-                ["id": .string("synthetic-attempt-\(planCount)-\(index)"), "state": .string("ready"),
-                 "url": item["job"]?.object["url"] ?? .null, "planId": .string(id)]
+                var attempt: [String: ApplicationValue] = ["id": .string("synthetic-attempt-\(planCount)-\(index)"),
+                    "state": .string("ready"), "url": item["job"]?.object["url"] ?? .null,
+                    "planId": .string(id)]
+                if mode == "cv-rereview" {
+                    attempt["jobId"] = item["jobId"]
+                    attempt["dispatchCount"] = .number(0)
+                    attempt["dispatchedAt"] = .null
+                    attempt["resumeName"] = .string(cvName)
+                    attempt["profileRevision"] = .number(Double(profileRevision))
+                }
+                return attempt
             }
             return ["ok": .bool(true), "plan": .object(plan)]
         case ("submit", "POST"):
@@ -748,6 +813,16 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         case ("stop", "POST"):
             guard let id = body?["planId"]?.string, let plan = plans.first(where: { $0["id"]?.string == id }) else {
                 throw MobileApplicationError(message: "Synthetic review already stopped.")
+            }
+            if mode == "cv-rereview" {
+                guard body?["onlyIfUnapproved"]?.bool == true, plan["approvedAt"]?.string == nil else {
+                    throw MobileApplicationError(message: "Synthetic CV fixture requires guarded stop before approval.")
+                }
+                attempts = attempts.map { row in
+                    guard row["planId"]?.string == id else { return row }
+                    var cancelled = row; cancelled["state"] = .string("cancelled")
+                    return cancelled
+                }
             }
             plans.removeAll { $0["id"]?.string == id }
             return ["ok": .bool(true), "plan": .object(plan),

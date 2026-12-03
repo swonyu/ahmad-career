@@ -339,6 +339,7 @@
     <string name="c_ae30a41fd374" formatted="false">"Clarify the responsibilities, working hours, decision-making scope and expectations for this role."</string>
     <string name="c_50ad5f03e532" formatted="false">"Clear "</string>
     <string name="c_5776e776e527" formatted="false">"Clear date"</string>
+    <string name="c_f5edf2f048dd" formatted="false">"Clear only the job title or keywords; keep the same boards, location and remote setting."</string>
     <string name="c_4010ae770b53" formatted="false">"Clear phone data"</string>
     <string name="c_3b7ea51793e9" formatted="false">"Clear search"</string>
     <string name="c_53ea94e2a507" formatted="false">"Clear search filters"</string>
@@ -867,6 +868,7 @@
     <string name="c_bb7c5884a81f" formatted="false">"No follow-ups match."</string>
     <string name="c_0e29117dbc58" formatted="false">"No follow-ups to show."</string>
     <string name="c_b04e9a1f8968" formatted="false">"No matches in the results we could check."</string>
+    <string name="c_c6f48939003f" formatted="false">"No matches · View search options"</string>
     <string name="c_20686db7f8fa" formatted="false">"No matching jobs in these boards."</string>
     <string name="c_3634c7282fa4" formatted="false">"No more recovery files can be saved on this phone. Your existing recovery files are kept."</string>
     <string name="c_05f27908afdb" formatted="false">"No new matches in the latest complete check."</string>
@@ -932,6 +934,7 @@
     <string name="c_e008bacf674d" formatted="false">"Only this frozen search is included. New alerts and later searches are excluded."</string>
     <string name="c_a8ab26bbe9cf" formatted="false">"Only this saved CV\'s name and fingerprint are available on this phone. Choose the PDF again to review its details."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
+    <string name="c_ed077f3d8125" formatted="false">"Open"</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
     <string name="c_616b10d89509" formatted="false">"Open an opportunity and add a follow-up date to Your record."</string>
@@ -1387,6 +1390,7 @@
     <string name="c_320113ee29d0" formatted="false">"Search countries"</string>
     <string name="c_84f88ea6f84d" formatted="false">"Search is temporarily busy. Wait before trying again."</string>
     <string name="c_989ecb5d07fd" formatted="false">"Search jobs"</string>
+    <string name="c_da850dcc501a" formatted="false">"Search listed Saudi employer boards"</string>
     <string name="c_3e55dd3eacec" formatted="false">"Search privacy and data use"</string>
     <string name="c_7ea99524fc86" formatted="false">"Search receipts by role, employer or reference"</string>
     <string name="c_a4d7f523fc25" formatted="false">"Search saved opportunities"</string>
@@ -1401,6 +1405,7 @@
     <string name="c_1d0e4ca4a3bc" formatted="false">"Search target countries"</string>
     <string name="c_2a3434a07d45" formatted="false">"Search the public employer board for "</string>
     <string name="c_26b602499c74" formatted="false">"Search the public employer board for {0}"</string>
+    <string name="c_a8fa8ee37ff5" formatted="false">"Search without job title or keywords"</string>
     <string name="c_fdc7ef4c67fa" formatted="false">"Searches titles, employers and available summaries."</string>
     <string name="c_3005b9f6a1d3" formatted="false">"Searching employer boards…"</string>
     <string name="c_c1057c94555b" formatted="false">"Select Saudi employers only"</string>
@@ -1725,6 +1730,7 @@
     <string name="c_094deee4c2f5" formatted="false">"The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again."</string>
     <string name="c_fc0bc6aaf902" formatted="false">"The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying."</string>
     <string name="c_d2f236ac3a37" formatted="false">"The suggested boards found no matches. Search Tamara\'s public board with these filters."</string>
+    <string name="c_7c8dff065992" formatted="false">"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting."</string>
     <string name="c_7107257f5281" formatted="false">"The watched boards could not be checked completely. No alert was sent."</string>
     <string name="c_37716ef92b1a" formatted="false">"The workspace changed during its read."</string>
     <string name="c_3db20a5e7e11" formatted="false">"The workspace changed while choosing a PDF. Choose it again from the intended profile."</string>
@@ -1967,6 +1973,7 @@
     <string name="c_e94248aecc2f" formatted="false">"Use copied details"</string>
     <string name="c_020529f036bf" formatted="false">"Use date"</string>
     <string name="c_332623790ade" formatted="false">"Use recommended boards"</string>
+    <string name="c_3d62439b2bab" formatted="false">"Use saved city: {0}"</string>
     <string name="c_f5c515497c7b" formatted="false">"Use selected boards"</string>
     <string name="c_0c80e4ba52e7" formatted="false">"Use selected countries"</string>
     <string name="c_c44d7d53882a" formatted="false">"Use selected details in my draft"</string>
@@ -1996,7 +2003,9 @@
     <string name="c_17efe3c4dec7" formatted="false">"Version saved"</string>
     <string name="c_dcc839a4015c" formatted="false">"View"</string>
     <string name="c_0d108afe8965" formatted="false">"View employer / existing application"</string>
+    <string name="c_9510f0022fe4" formatted="false">"View employer board status"</string>
     <string name="c_9d172d0159c4" formatted="false">"View receipts"</string>
+    <string name="c_989c761f3c62" formatted="false">"View results · {0}"</string>
     <string name="c_b1e26038a4a2" formatted="false">"View saved versions ({0})"</string>
     <string name="c_d895c99ca14a" formatted="false">"View watched search"</string>
     <string name="c_f81b5d2fd6fa" formatted="false">"Wait for current application receipts before preparing another batch."</string>
@@ -2117,6 +2126,7 @@
     <string name="c_9ea5d9826e96" formatted="false">"Your request to remove the PDF is kept."</string>
     <string name="c_a82531eee3b8" formatted="false">"Your résumé"</string>
     <string name="c_86bb11a14a61" formatted="false">"Your saved application draft could not be read. It has been preserved and will not be overwritten."</string>
+    <string name="c_e7a4f0a83a5b" formatted="false">"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs."</string>
     <string name="c_7e7fe020655d" formatted="false">"Your saved roles are still here. Clear the search to see them again."</string>
     <string name="c_291d6b97d167" formatted="false">"Your search changed. Search again to use the current fields; previous results are kept."</string>
     <string name="c_535e7dc1d850" formatted="false">"Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer."</string>

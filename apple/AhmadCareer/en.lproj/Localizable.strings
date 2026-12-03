@@ -337,6 +337,7 @@
 "Clarify the responsibilities, working hours, decision-making scope and expectations for this role." = "Clarify the responsibilities, working hours, decision-making scope and expectations for this role.";
 "Clear " = "Clear ";
 "Clear date" = "Clear date";
+"Clear only the job title or keywords; keep the same boards, location and remote setting." = "Clear only the job title or keywords; keep the same boards, location and remote setting.";
 "Clear phone data" = "Clear phone data";
 "Clear search" = "Clear search";
 "Clear search filters" = "Clear search filters";
@@ -865,6 +866,7 @@
 "No follow-ups match." = "No follow-ups match.";
 "No follow-ups to show." = "No follow-ups to show.";
 "No matches in the results we could check." = "No matches in the results we could check.";
+"No matches · View search options" = "No matches · View search options";
 "No matching jobs in these boards." = "No matching jobs in these boards.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "No more recovery files can be saved on this phone. Your existing recovery files are kept.";
 "No new matches in the latest complete check." = "No new matches in the latest complete check.";
@@ -930,6 +932,7 @@
 "Only this frozen search is included. New alerts and later searches are excluded." = "Only this frozen search is included. New alerts and later searches are excluded.";
 "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details." = "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
+"Open" = "Open";
 "Open LinkedIn profile" = "Open LinkedIn profile";
 "Open a role and update its status after you complete a step." = "Open a role and update its status after you complete a step.";
 "Open an opportunity and add a follow-up date to Your record." = "Open an opportunity and add a follow-up date to Your record.";
@@ -1385,6 +1388,7 @@
 "Search countries" = "Search countries";
 "Search is temporarily busy. Wait before trying again." = "Search is temporarily busy. Wait before trying again.";
 "Search jobs" = "Search jobs";
+"Search listed Saudi employer boards" = "Search listed Saudi employer boards";
 "Search privacy and data use" = "Search privacy and data use";
 "Search receipts by role, employer or reference" = "Search receipts by role, employer or reference";
 "Search saved opportunities" = "Search saved opportunities";
@@ -1399,6 +1403,7 @@
 "Search target countries" = "Search target countries";
 "Search the public employer board for " = "Search the public employer board for ";
 "Search the public employer board for {0}" = "Search the public employer board for {0}";
+"Search without job title or keywords" = "Search without job title or keywords";
 "Searches titles, employers and available summaries." = "Searches titles, employers and available summaries.";
 "Searching employer boards…" = "Searching employer boards…";
 "Select Saudi employers only" = "Select Saudi employers only";
@@ -1723,6 +1728,7 @@
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "The suggested boards found no matches. Search Tamara's public board with these filters.";
+"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting." = "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting.";
 "The watched boards could not be checked completely. No alert was sent." = "The watched boards could not be checked completely. No alert was sent.";
 "The workspace changed during its read." = "The workspace changed during its read.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "The workspace changed while choosing a PDF. Choose it again from the intended profile.";
@@ -1965,6 +1971,7 @@
 "Use copied details" = "Use copied details";
 "Use date" = "Use date";
 "Use recommended boards" = "Use recommended boards";
+"Use saved city: {0}" = "Use saved city: {0}";
 "Use selected boards" = "Use selected boards";
 "Use selected countries" = "Use selected countries";
 "Use selected details in my draft" = "Use selected details in my draft";
@@ -1994,7 +2001,9 @@
 "Version saved" = "Version saved";
 "View" = "View";
 "View employer / existing application" = "View employer / existing application";
+"View employer board status" = "View employer board status";
 "View receipts" = "View receipts";
+"View results · {0}" = "View results · {0}";
 "View saved versions ({0})" = "View saved versions ({0})";
 "View watched search" = "View watched search";
 "Wait for current application receipts before preparing another batch." = "Wait for current application receipts before preparing another batch.";
@@ -2115,6 +2124,7 @@
 "Your request to remove the PDF is kept." = "Your request to remove the PDF is kept.";
 "Your résumé" = "Your résumé";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "Your saved application draft could not be read. It has been preserved and will not be overwritten.";
+"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." = "Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs.";
 "Your saved roles are still here. Clear the search to see them again." = "Your saved roles are still here. Clear the search to see them again.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "Your search changed. Search again to use the current fields; previous results are kept.";
 "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." = "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer.";

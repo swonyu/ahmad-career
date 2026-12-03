@@ -337,6 +337,7 @@
 "Clarify the responsibilities, working hours, decision-making scope and expectations for this role." = "استوضح المسؤوليات وساعات العمل ونطاق اتخاذ القرار والتوقعات لهذا الدور.";
 "Clear " = "مسح ";
 "Clear date" = "مسح التاريخ";
+"Clear only the job title or keywords; keep the same boards, location and remote setting." = "امسح المسمى الوظيفي أو الكلمات المفتاحية فقط، مع الإبقاء على لوحات جهات العمل والموقع وخيار العمل عن بُعد كما هي.";
 "Clear phone data" = "مسح بيانات الهاتف";
 "Clear search" = "مسح البحث";
 "Clear search filters" = "مسح مرشحات البحث";
@@ -865,6 +866,7 @@
 "No follow-ups match." = "لا توجد متابعات مطابقة.";
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
 "No matches in the results we could check." = "لا توجد مطابقات في النتائج التي أمكن التحقق منها.";
+"No matches · View search options" = "لا توجد نتائج مطابقة · عرض خيارات البحث";
 "No matching jobs in these boards." = "لا توجد وظائف مطابقة في لوحات التوظيف هذه.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة.";
 "No new matches in the latest complete check." = "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل.";
@@ -930,6 +932,7 @@
 "Only this frozen search is included. New alerts and later searches are excluded." = "يشمل هذا الإجراء نتائج البحث الحالي وقت المراجعة فقط. ولا يشمل التنبيهات الجديدة أو عمليات البحث اللاحقة.";
 "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details." = "لا يتوفر على هذا الهاتف من السيرة المحفوظة سوى اسمها وبصمتها. اختر ملف PDF مرة أخرى لمراجعة تفاصيله.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "تُرسل كلمات البحث ومرشحاته فقط. لا يُستخدم ملفك الشخصي أو ملف PDF لاستكشاف الوظائف.";
+"Open" = "فتح";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
 "Open a role and update its status after you complete a step." = "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.";
 "Open an opportunity and add a follow-up date to Your record." = "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».";
@@ -1385,6 +1388,7 @@
 "Search countries" = "البحث عن بلدان";
 "Search is temporarily busy. Wait before trying again." = "خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة.";
 "Search jobs" = "البحث عن وظائف";
+"Search listed Saudi employer boards" = "البحث في لوحات جهات العمل السعودية المذكورة";
 "Search privacy and data use" = "خصوصية البحث واستخدام البيانات";
 "Search receipts by role, employer or reference" = "البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي";
 "Search saved opportunities" = "البحث في الفرص المحفوظة";
@@ -1399,6 +1403,7 @@
 "Search target countries" = "البحث في البلدان المستهدفة";
 "Search the public employer board for " = "البحث في صفحة الوظائف العامة لدى ";
 "Search the public employer board for {0}" = "البحث في صفحة الوظائف العامة لدى {0}";
+"Search without job title or keywords" = "البحث دون مسمى وظيفي أو كلمات مفتاحية";
 "Searches titles, employers and available summaries." = "يشمل البحث المسميات وجهات العمل والملخصات المتاحة.";
 "Searching employer boards…" = "جارٍ البحث في صفحات وظائف جهات العمل…";
 "Select Saudi employers only" = "اختيار جهات العمل السعودية فقط";
@@ -1723,6 +1728,7 @@
 "The service returned incomplete or invalid data. Your phone draft was kept. Refresh before trying again." = "أرجعت الخدمة بيانات ناقصة أو غير صالحة. تم الاحتفاظ بمسودة هاتفك. حدّث قبل إعادة المحاولة.";
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات.";
+"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting." = "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.";
 "The watched boards could not be checked completely. No alert was sent." = "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه.";
 "The workspace changed during its read." = "تغيّرت مساحة العمل أثناء قراءتها.";
 "The workspace changed while choosing a PDF. Choose it again from the intended profile." = "تغيرت مساحة العمل أثناء اختيار ملف PDF. اختره مجددًا من الملف الشخصي المقصود.";
@@ -1965,6 +1971,7 @@
 "Use copied details" = "استخدام التفاصيل المنسوخة";
 "Use date" = "استخدام التاريخ";
 "Use recommended boards" = "استخدام الصفحات المقترحة";
+"Use saved city: {0}" = "استخدم المدينة المحفوظة: {0}";
 "Use selected boards" = "استخدام الصفحات المختارة";
 "Use selected countries" = "استخدام البلدان المختارة";
 "Use selected details in my draft" = "إضافة التفاصيل المحددة إلى مسودتي";
@@ -1994,7 +2001,9 @@
 "Version saved" = "تاريخ حفظ النسخة";
 "View" = "عرض";
 "View employer / existing application" = "عرض جهة العمل / الطلب الحالي";
+"View employer board status" = "عرض حالة صفحات التوظيف";
 "View receipts" = "عرض إيصالات الإرسال";
+"View results · {0}" = "عرض النتائج · {0}";
 "View saved versions ({0})" = "عرض النسخ المحفوظة ({0})";
 "View watched search" = "عرض البحث الذي تراقبه";
 "Wait for current application receipts before preparing another batch." = "انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى.";
@@ -2115,6 +2124,7 @@
 "Your request to remove the PDF is kept." = "تم الاحتفاظ بطلبك لإزالة ملف PDF.";
 "Your résumé" = "سيرتك الذاتية";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل.";
+"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." = "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر معايير البحث هنا، ثم اضغط «البحث عن وظائف».";
 "Your saved roles are still here. Clear the search to see them again." = "وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة.";
 "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." = "المرحلة والتواريخ والملاحظات خاصة بك. تساعد علامة «تم التقديم» في تجنب الطلبات المكررة؛ ولا تنشئ إيصال إرسال من مزوّد الخدمة ولا تتواصل مع جهة العمل.";
