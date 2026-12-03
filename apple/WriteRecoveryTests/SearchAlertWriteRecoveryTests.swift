@@ -1,3 +1,5 @@
+import UIKit
+import UserNotifications
 import XCTest
 @testable import AhmadCareer
 
@@ -474,6 +476,18 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
         await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: "career.followup.2026-12-03")
         XCTAssertEqual(fixture.discovery.visibleJobs.map(\.id), [role.id])
+    }
+
+    func testColdLaunchInstallsTheNotificationDelegateBeforeLaunchFinishes() {
+        let center = UNUserNotificationCenter.current()
+        let previous = center.delegate
+        let delegate = CareerNotificationAppDelegate()
+        XCTAssertTrue(center.delegate === delegate)
+        XCTAssertTrue(delegate.application(UIApplication.shared, willFinishLaunchingWithOptions: nil))
+        XCTAssertTrue(center.delegate === delegate)
+        XCTAssertTrue(delegate.application(UIApplication.shared, didFinishLaunchingWithOptions: nil))
+        XCTAssertTrue(center.delegate === delegate)
+        center.delegate = previous
     }
 
     func testNewSummaryReplacesOlderSearchAlertsAndKeepsFollowUps() async throws {
