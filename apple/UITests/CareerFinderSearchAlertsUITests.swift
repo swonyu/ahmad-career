@@ -113,6 +113,14 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
     func testWatchedSearchStaysReachableAtLargestTextInEnglishAndArabic() {
         for language in ["en", "ar"] {
             let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language, largeText: true)
+            let keywords = app.descendants(matching: .any).matching(identifier: "discovery.keywords.caption").firstMatch
+            reveal(keywords, in: app)
+            XCTAssertTrue(keywords.isHittable, keywords.label)
+            XCTAssertTrue(keywords.label.contains(language == "ar" ? "المسمى الوظيفي أو كلمة مفتاحية" : "Job title or keyword"), keywords.label)
+            let location = app.descendants(matching: .any).matching(identifier: "discovery.location.caption").firstMatch
+            reveal(location, in: app)
+            XCTAssertTrue(location.isHittable, location.label)
+            XCTAssertTrue(location.label.contains(language == "ar" ? "نص الموقع (اختياري)" : "Location text (optional)"), location.label)
             let remote = app.descendants(matching: .any).matching(identifier: "discovery.remote").firstMatch
             reveal(remote, in: app)
             XCTAssertTrue(remote.isHittable, remote.label)

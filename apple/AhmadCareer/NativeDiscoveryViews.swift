@@ -26,11 +26,18 @@ struct NativeDiscoveryScreen: View {
       ScrollViewReader { scroll in
         NativeList {
             Section {
-                HStack(spacing: 12) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
-                    TextField(l10n("Job title or keyword"), text: $discovery.query.keywords)
-                        .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
-                        .accessibilityIdentifier("discovery.keywords")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(l10n("Job title or keyword"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.keywords.caption")
+                    HStack(spacing: 12) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
+                        TextField(l10n("Job title or keyword"), text: $discovery.query.keywords)
+                            .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("discovery.keywords")
+                    }
                 }
                 if !profileRoleShortcuts.isEmpty {
                     Button { focusedField = nil; profileRolesExpanded.toggle() } label: {
@@ -47,11 +54,18 @@ struct NativeDiscoveryScreen: View {
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                HStack(spacing: 12) {
-                    Image(systemName: "location").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
-                    TextField(l10n("Location text (optional)"), text: $discovery.query.location)
-                        .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
-                        .accessibilityIdentifier("discovery.location")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(l10n("Location text (optional)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.location.caption")
+                    HStack(spacing: 12) {
+                        Image(systemName: "location").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
+                        TextField(l10n("Location text (optional)"), text: $discovery.query.location)
+                            .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("discovery.location")
+                    }
                 }
                 Toggle(isOn: $discovery.query.remoteOnly) {
                     Text(l10n("Remote roles only"))
