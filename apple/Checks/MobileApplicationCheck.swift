@@ -342,10 +342,14 @@ struct MobileApplicationCheck {
             let hiddenName = String(scalar) + ".pdf"
             var hiddenRejected = false
             do { try profile.selectResume(pdf, filename: hiddenName) } catch { hiddenRejected = true }
+            let recorded = ApplicationCVDetails(attempt: ["resumeName": .string(hiddenName), "profileRevision": .number(7)])
+            let keptOnTheRow = hiddenName == hiddenName.trimmingCharacters(in: .whitespacesAndNewlines)
             check(hiddenRejected && profile == previousPDF
                 && MobileApplicationPolicy.resumeError(pdf, filename: hiddenName) == "Use a short PDF filename without path characters."
-                && ApplicationCVDetails(attempt: ["resumeName": .string(hiddenName), "profileRevision": .number(7)]).resumeName == nil,
-                "Whitespace that the service trims away cannot reveal a hidden PDF name on a receipt")
+                && MobileApplicationPolicy.receiptResumeName(hiddenName) == nil
+                && recorded.resumeName == (keptOnTheRow ? hiddenName : nil)
+                && recorded.profileRevision == 7,
+                "A stored receipt keeps a service-hidden PDF name on the row, and the CV line withholds it")
         }
         let hiddenFile = directory.appendingPathComponent(" .pdf")
         try pdf.write(to: hiddenFile)
@@ -370,7 +374,7 @@ struct MobileApplicationCheck {
             acknowledged.resumeName = acknowledgedName
             acknowledged.resumeData = nil
             acknowledged.resumeChanged = false
-            let displayed = ApplicationCVDetails(attempt: ["resumeName": .string(original), "profileRevision": .number(7)]).resumeName
+            let displayed = MobileApplicationPolicy.receiptResumeName(original)
             check(MobileApplicationPolicy.resumeError(pdf, filename: original) == nil
                 && selected.resumeName == original
                 && selected.payload()["resume"]?.object["name"]?.string == original
@@ -380,7 +384,7 @@ struct MobileApplicationCheck {
                 && selected.confirmsResumeChange(in: acknowledged)
                 && displayed == (original == original.trimmingCharacters(in: .whitespacesAndNewlines) ? original : nil)
                 && profile == previousPDF,
-                "An accepted filename keeps its original characters, and a receipt withholds only a name with ordinary leading or trailing space")
+                "An accepted filename keeps its original characters, and the CV line withholds only ordinary leading or trailing space")
         }
         var historicalDraft = PhoneApplicationProfile()
         historicalDraft.resumeName = " .pdf"

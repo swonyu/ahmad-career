@@ -2188,7 +2188,10 @@ struct NativeApplicationDetails: View {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(l10n(manual ? "Filename you recorded" : "Reviewed CV")).foregroundStyle(.secondary)
-                    if let name = resumeName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let recordedName: String? = manual
+                        ? resumeName.flatMap { name in name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : name }
+                        : MobileApplicationPolicy.receiptResumeName(resumeName)
+                    if let name = recordedName {
                         Text(verbatim: "\u{2068}" + name + "\u{2069}")
                             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     } else { Text(l10n("CV not recorded")) }

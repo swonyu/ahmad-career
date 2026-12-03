@@ -237,6 +237,12 @@ private final class HistorySuite {
             && projected.value["resumeSHA256"] == nil && projected.value["confirmedAt"] == nil, "incoming exact legacy blanks are normalized only to unknown")
         var malformed = blank; malformed["resumeName"] = .string("../bad.pdf")
         try check(PhoneApplicationHistoryEntry(projecting: malformed) == nil, "a positive malformed name is not normalized")
+        var hidden = attempt(id: "hidden-cv"); hidden["resumeName"] = .string("\u{feff}.pdf")
+        guard let keptHidden = PhoneApplicationHistoryEntry(projecting: hidden) else { throw CocoaError(.coderInvalidValue) }
+        try check(keptHidden.value["resumeName"]?.string == "\u{feff}.pdf"
+            && MobileApplicationPolicy.receiptResumeName(keptHidden.value["resumeName"]?.string) == nil
+            && keptHidden.value["state"]?.string == "ready",
+            "a stored receipt row survives a service-hidden PDF name while the CV line withholds it")
         var storedBlank = projected.value; storedBlank["resumeName"] = .string("")
         let rawBlank = try JSONEncoder().encode(ApplicationValue.object(storedBlank))
         try check((try? JSONDecoder().decode(PhoneApplicationHistoryEntry.self, from: rawBlank)) == nil, "stored raw blanks remain rejected, not normalized")

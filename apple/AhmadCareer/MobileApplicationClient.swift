@@ -211,7 +211,7 @@ enum MobileApplicationPolicy {
         // text() then trims with serviceWhitespace. " .pdf" is not a leading dot here, but the
         // trim leaves ".pdf", which the service rejects as a hidden filename.
         let hasControl = filename.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7f }
-        let revealsHiddenName = filename.trimmingCharacters(in: serviceWhitespace).hasPrefix(".")
+        let revealsHiddenName = revealsHiddenPDFName(filename)
         if filename.isEmpty || filename.contains("/") || filename.contains("\\") || filename.contains(":")
             || filename.hasPrefix(".") || revealsHiddenName || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
             return "Use a short PDF filename without path characters."
@@ -336,6 +336,16 @@ enum MobileApplicationPolicy {
         default: return "Status unavailable"
         }
     }
+    /// The CV line withholds a stored name when service trimming, matching JavaScript
+    /// trim(), leaves a leading dot. The receipt row itself stays valid.
+    static func receiptResumeName(_ name: String?) -> String? {
+        guard let name, !name.isEmpty, name == name.trimmingCharacters(in: .whitespacesAndNewlines),
+              !revealsHiddenPDFName(name) else { return nil }
+        return name
+    }
+    static func revealsHiddenPDFName(_ name: String) -> Bool {
+        name.trimmingCharacters(in: serviceWhitespace).hasPrefix(".")
+    }
     /// A self-entered filename is a private note, never a path, attachment or submission receipt.
     static func manualResumeNameIsValid(_ name: String?) -> Bool {
         guard let name else { return true }
@@ -432,13 +442,8 @@ struct ApplicationCVDetails: Equatable {
     private init(name: ApplicationValue?, revision: ApplicationValue?, historical: [String: ApplicationValue]?) {
         let historicalNameIsValid = historical?["filenameValid"] == .bool(true)
             && historical?["originalUTF16Count"]?.integer.map { (1...180).contains($0) } == true
-        // The service trims with JavaScript trim(), which removes U+FEFF, then rejects a
-        // leading dot. Swift's ordinary whitespace set keeps that mark, so a cached receipt
-        // must apply the same service set before it presents the filename.
-        let revealsHiddenName = name?.string?.trimmingCharacters(in: MobileApplicationPolicy.serviceWhitespace).hasPrefix(".") == true
         if let name = name?.string, !name.isEmpty, name == name.trimmingCharacters(in: .whitespacesAndNewlines),
-           (historicalNameIsValid || MobileApplicationPolicy.manualResumeNameIsValid(name)), name.lowercased().hasSuffix(".pdf"),
-           !name.hasPrefix("."), !revealsHiddenName {
+           (historicalNameIsValid || MobileApplicationPolicy.manualResumeNameIsValid(name)), name.lowercased().hasSuffix(".pdf"), !name.hasPrefix(".") {
             resumeName = name
         } else { resumeName = nil }
         if let revision = revision?.integer, revision >= 0 { profileRevision = revision }
