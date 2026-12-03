@@ -854,9 +854,6 @@ private struct NativeCurrentSearchApply: View {
     private var candidates: [DiscoveryJob] {
         uniqueSupported.filter { !applications.hasPriorApplicationOrMarked(url: $0.url) }
     }
-    private var priorCount: Int {
-        uniqueSupported.filter { applications.hasPriorApplicationOrMarked(url: $0.url) }.count
-    }
     private var preflightTargets: [DiscoveryJob] { frozenTargets.isEmpty ? candidates : pending }
     private var preflightNewJobs: Int { preflightTargets.filter(needsHostedSave).count }
     private var newPhoneJobs: Int { preflightTargets.filter { savedJob($0) == nil }.count }
@@ -933,6 +930,8 @@ private struct NativeCurrentSearchApply: View {
                     }
                 }
                 if let snapshot {
+                    let prior = applications.applicationHistoryIdentities
+                    let priorCount = uniqueJobs.filter { prior.contains(identity($0)) }.count
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             Image(systemName: "doc.text.magnifyingglass")
@@ -1126,6 +1125,10 @@ private struct NativeCurrentSearchApply: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(job.title).font(.subheadline.weight(.semibold))
                                             Text(job.company).font(.caption).foregroundStyle(.secondary)
+                                            if prior.contains(identity(job)) {
+                                                Label(l10n("Previous application or attempt"), systemImage: "clock.arrow.circlepath")
+                                                    .font(.caption).foregroundStyle(.secondary)
+                                            }
                                             if let reason = blockedReasons[identity(job)] {
                                                 Text(OfficialReceiptCopy.display(reason, arabic: l10n.locale.language.languageCode?.identifier == "ar", translate: { l10n($0) }, format: { l10n.format($0, $1) }, fallback: { l10n.message($0) })).font(.caption).foregroundStyle(.secondary)
                                                     .fixedSize(horizontal: false, vertical: true)

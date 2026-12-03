@@ -2238,6 +2238,45 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testManualSearchReviewShowsPrivateAppliedMarkOnlyOnThatPosting() {
+        let app = launch()
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let designer = element("discovery.job.fixture-design", app: app)
+        reveal(designer, in: app)
+        designer.tap()
+        let save = app.buttons["discovery.saveOpportunity"]
+        reveal(save, in: app)
+        save.tap()
+        XCTAssertTrue(element("discovery.saved", app: app).waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        tab("Saved", in: app)
+        app.staticTexts["Interface designer"].tap()
+        let edit = app.buttons["record.edit"]
+        reveal(edit, in: app)
+        edit.tap()
+        element("record.stage", app: app).tap()
+        chooseMenu("Applied", in: app)
+        app.buttons["record.save"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+
+        tab("Search", in: app)
+        let entry = app.buttons["discovery.currentSearchApply"]
+        reveal(entry, in: app)
+        entry.tap()
+        let prior = app.staticTexts["discovery.currentSearchApply.prior"]
+        reveal(prior, in: app)
+        XCTAssertEqual(prior.label, "1 already applied or attempted")
+        for (identifier, hasHistory) in [("fixture-design", true), ("fixture-engineer", false)] {
+            let linkID = "discovery.currentSearchApply.employer." + identifier
+            revealEmployerPosting(linkID, in: app)
+            XCTAssertEqual(element(linkID, app: app).label.contains("Previous application or attempt"), hasHistory)
+        }
+        app.terminate()
+    }
+
+    @MainActor
     func testCurrentSearchAutoApplyShowsEntireOfflineManualSet() {
         for (language, largeText) in [("(en)", false), ("(ar)", false), ("(en)", true)] {
             let app = launch(largeText: largeText, availability: "disabled", languages: language, discoverySupport: true)
