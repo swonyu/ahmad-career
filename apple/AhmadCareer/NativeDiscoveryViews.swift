@@ -100,6 +100,7 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.canRetrySubmittedSearch {
                         Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
+                            .frame(minHeight: 44)
                             .disabled(waitingForRetry)
                             .accessibilityIdentifier("discovery.retry")
                     }
@@ -194,6 +195,7 @@ struct NativeDiscoveryScreen: View {
                         }
                         if discovery.error == nil && discovery.canRetrySubmittedSearch && (page.status == "partial" || page.status == "unavailable") {
                             Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
+                                .frame(minHeight: 44)
                                 .disabled(waitingForRetry)
                                 .accessibilityIdentifier("discovery.retry")
                         }
@@ -259,6 +261,8 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.canLoadMore {
                         Button(l10n("Load more results")) { Task { await discovery.search(more: true) } }
+                            .frame(minHeight: 44)
+                            .disabled(waitingForRetry)
                             .accessibilityIdentifier("discovery.loadMore")
                     }
                 }
