@@ -1244,7 +1244,9 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(codeField.isHittable, "Home code entry must be visible at accessibility text sizes")
             app.navigationBars.buttons[back].tap()
             let find = app.buttons["home.discover"]
-            reveal(find, in: app); find.tap()
+            reveal(find, in: app)
+            capture(languages == "(ar)" ? "home-search-largest-ar" : "home-search-largest-en", app: app)
+            find.tap()
             XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
             app.terminate()
         }
