@@ -317,11 +317,6 @@ private struct NativeCriteriaSection: View {
     }
 }
 
-private enum NativeSavedFilter: String, CaseIterable, Identifiable {
-    case all = "All", applied = "Applied", followUps = "Follow-ups"
-    var id: String { rawValue }
-}
-
 private struct NativeSavedScreen: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var store: NativeCareerStore
@@ -359,13 +354,7 @@ private struct NativeSavedScreen: View {
     }
     private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
         guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
-        let listFilter: NativeSavedListFilter
-        switch filter {
-        case .all: listFilter = .all
-        case .applied: listFilter = .applied
-        case .followUps: listFilter = .followUps
-        }
-        return NativeSavedEmptyRecovery.decide(filter: listFilter, query: query,
+        return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
             currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
     var body: some View {

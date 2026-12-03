@@ -37,8 +37,9 @@ enum NativeSavedSearch {
 }
 
 /// Saved list filters. The visible choice stays on screen; this value is not stored with a record.
-enum NativeSavedListFilter: Equatable {
-    case all, applied, followUps
+enum NativeSavedFilter: String, CaseIterable, Identifiable {
+    case all = "All", applied = "Applied", followUps = "Follow-ups"
+    var id: String { rawValue }
 }
 
 /// How an empty Saved list recovers. The decision reads the query and filter only.
@@ -80,7 +81,7 @@ enum NativeSavedEmptyRecovery: Equatable {
         }
     }
 
-    static func decide(filter: NativeSavedListFilter, query: String, currentFilterHasRowsWithoutQuery: Bool) -> NativeSavedEmptyRecovery {
+    static func decide(filter: NativeSavedFilter, query: String, currentFilterHasRowsWithoutQuery: Bool) -> NativeSavedEmptyRecovery {
         if filter == .followUps && !currentFilterHasRowsWithoutQuery { return .noSavedFollowUps }
         if !NativeSavedSearch.terms(query).isEmpty && currentFilterHasRowsWithoutQuery {
             return filter == .followUps ? .noFollowUpsMatch : .noMatchesClearQuery
