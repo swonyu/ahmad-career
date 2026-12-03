@@ -343,16 +343,26 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.alerts.status")
                     }
                     if searchAlerts.storageProblem {
-                        Button(l10n("Clear unreadable watch"), role: .destructive) {
+                        Button(role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
-                        }.accessibilityIdentifier("discovery.alerts.clear")
+                        } label: {
+                            Text(l10n("Clear unreadable watch"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alerts.clear")
                     }
                     if searchAlerts.permission == .denied {
                         Text(l10n("Notifications are off in iPhone Settings. This watch is paused."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button(l10n("Open iPhone Settings")) {
+                        Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                        }.accessibilityIdentifier("discovery.alerts.settings")
+                        } label: {
+                            Text(l10n("Open iPhone Settings"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("discovery.alerts.settings")
                     }
                 } header: {
                     Text(l10n("New job alerts"))

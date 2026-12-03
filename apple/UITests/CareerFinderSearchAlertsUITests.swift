@@ -207,6 +207,23 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["discovery.alerts.settings"].exists)
     }
 
+    func testDeniedOptInStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_200_000, denied: true, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar"
+                ? "الإشعارات متوقفة. فعّلها في إعدادات iPhone لمراقبة بحث."
+                : "Notifications are off", in: app)
+            XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
+            let settings = app.buttons["discovery.alerts.settings"]
+            reveal(settings, in: app)
+            XCTAssertTrue(settings.isHittable, settings.label)
+            XCTAssertTrue(settings.label.contains(language == "ar" ? "فتح إعدادات iPhone" : "Open iPhone Settings"), settings.label)
+            app.terminate()
+        }
+    }
+
     func testPartialBoardWithNewLookingRoleDoesNotAlert() {
         let fixture = UUID().uuidString
         let start: TimeInterval = 1_800_300_000
