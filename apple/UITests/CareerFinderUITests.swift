@@ -1298,8 +1298,9 @@ final class CareerFinderUITests: XCTestCase {
             let safari = app.otherElements["hostedService.browser"]
             XCTAssertTrue(safari.waitForExistence(timeout: 12))
             let done = safari.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "تم"])).firstMatch
-            XCTAssertTrue(done.waitForExistence(timeout: 20))
-            done.tap()
+            XCTAssertEqual(waitForObservation(timeout: 20) { done.exists && done.isHittable }, .completed)
+            // Safari's default activation point overlaps the address bar on iOS 27.
+            done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             XCTAssertEqual(waitForObservation(timeout: 10) { !safari.exists && login.isHittable }, .completed)
             app.terminate()
         }
