@@ -684,7 +684,12 @@ private struct CVImportPatch {
     }
 
     var hasChanges: Bool { !entries.isEmpty || !importedSections.isEmpty }
-    func contains(_ field: CVProfileSuggestions.Field) -> Bool { entries[field] != nil }
+    mutating func use(_ value: String, for field: CVProfileSuggestions.Field, in profile: inout PhoneApplicationProfile) {
+        let previous = field.current(in: profile)
+        guard previous != value else { return }
+        field.assign(value, to: &profile)
+        entries[field] = Entry(previous: previous, imported: field.current(in: profile))
+    }
 
     /// Once a person edits an imported value, later undo/replacement leaves that field alone.
     mutating func forgetEditedFields(in profile: PhoneApplicationProfile) -> Bool {
@@ -939,12 +944,31 @@ struct NativeApplicationProfileEditor: View {
                                                 Text(l10n(field.label)).font(.subheadline.weight(.semibold))
                                                 Text(cvDisplayValue(value, for: field))
                                                     .fixedSize(horizontal: false, vertical: true)
-                                                if cvImportPatch?.contains(field) != true {
-                                                    Text(l10n("Your current profile entry was kept."))
-                                                        .font(.caption).foregroundStyle(.secondary)
+                                                    .accessibilityIdentifier("profile.cvReview.\(field.rawValue)")
+                                                let current = field.current(in: draft)
+                                                if current != value {
+                                                    if !current.isEmpty {
+                                                        Text(l10n.format("Current draft: {0}", [cvDisplayValue(current, for: field)]))
+                                                            .font(.caption).foregroundStyle(.secondary)
+                                                            .fixedSize(horizontal: false, vertical: true)
+                                                    }
+                                                    Button {
+                                                        guard !occupied, !conflicts, fingerprint == draft.resumeSHA256 else { return }
+                                                        var patch = cvImportPatch ?? CVImportPatch(fingerprint: fingerprint,
+                                                            before: draft, after: draft, fields: [])
+                                                        patch.use(value, for: field, in: &draft)
+                                                        cvImportPatch = patch
+                                                    } label: {
+                                                        Text(l10n("Use value from CV"))
+                                                            .frame(minHeight: 44).contentShape(Rectangle())
+                                                    }
+                                                    .buttonStyle(.borderless)
+                                                    .disabled(occupied || conflicts)
+                                                    .accessibilityLabel(l10n.format("Use {0} from CV: {1}",
+                                                        [l10n(field.label), cvDisplayValue(value, for: field)]))
+                                                    .accessibilityIdentifier("profile.cvReview.use.\(field.rawValue)")
                                                 }
                                             }
-                                                .accessibilityIdentifier("profile.cvReview.\(field.rawValue)")
                                         }
                                     }
                                 }
@@ -1484,7 +1508,10 @@ struct NativeApplicationProfileEditor: View {
             let available = suggestion.availableFields(in: draft, allowDefaultPreferences: allowDefaultPreferences)
             let includeSections = draft.cvSections.isEmpty && !suggestion.sections.isEmpty
             if available.isEmpty && !includeSections {
-                cvReadMessage = "Details found in the CV are already filled in your profile. Your entries were kept."
+                let differs = suggestion.values.contains { field, value in field.current(in: draft) != value }
+                cvReadMessage = differs
+                    ? "Some CV details differ from your profile. Review them to choose which values to use."
+                    : "Details found in the CV are already filled in your profile. Your entries were kept."
             } else {
                 let before = draft
                 var after = suggestion.applying(available, to: before, allowDefaultPreferences: allowDefaultPreferences)

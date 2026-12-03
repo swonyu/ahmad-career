@@ -1465,6 +1465,7 @@
 "Skills (separate with commas)" = "Skills (separate with commas)";
 "Skills, separated by commas" = "Skills, separated by commas";
 "Skipped · {0}" = "Skipped · {0}";
+"Some CV details differ from your profile. Review them to choose which values to use." = "Some CV details differ from your profile. Review them to choose which values to use.";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "Some boards have more openings than this search can include. Narrow your search or open the original board.";
 "Some employer checks were incomplete: " = "Some employer checks were incomplete: ";
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
@@ -1991,10 +1992,12 @@
 "Use up to 120 characters for role words and 100 for location." = "Use up to 120 characters for role words and 100 for location.";
 "Use up to 200 characters for role keywords." = "Use up to 200 characters for role keywords.";
 "Use up to 500 characters. A date or a completed action needs a note. No reminder, message or application is sent." = "Use up to 500 characters. A date or a completed action needs a note. No reminder, message or application is sent.";
+"Use value from CV" = "Use value from CV";
 "Use verified achievements when negotiating. Compare commute, hours, probation and progression before committing." = "Use verified achievements when negotiating. Compare commute, hours, probation and progression before committing.";
 "Use your HTTPS LinkedIn personal profile link, beginning with /in/." = "Use your HTTPS LinkedIn personal profile link, beginning with /in/.";
 "Use your device language, or choose English or Arabic." = "Use your device language, or choose English or Arabic.";
 "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." = "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application.";
+"Use {0} from CV: {1}" = "Use {0} from CV: {1}";
 "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." = "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save.";
 "Verified" = "Verified";
 "Verified support" = "Verified support";

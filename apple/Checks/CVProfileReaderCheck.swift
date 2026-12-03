@@ -51,12 +51,29 @@ struct CVProfileReaderCheck {
         let a = textPDF("Full name: Ada Example\nEmail: ada@example.test\nPhone: +966 501234567\nCity: Riyadh\nProfessional headline: Software Engineer\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
         let b = textPDF("Full name: Bea Example\nEmail: bea@example.test\nPhone: +966 509876543")
         let realistic = textPDF("Career Finder Profile · 1\nAda Noor Example\nSoftware Engineer\nRiyadh, Saudi Arabia (UTC+3) · Available for synthetic roles\na.example@example.test | +966 501234567\nlinkedin.com/in/ada-noor-example\nProfessional Summary\nBuilt synthetic systems for testing.\nReferences\nBea Reviewer\nbea.reviewer@example.test | +966 509876543")
+        let laterContactNativeText = """
+            Education
+            Fictional Systems Institute
+            Contact me
+            Full name: Mira Example
+            Email: mira@example.test
+            Phone: +966 501234567
+            Jeddah, Saudi Arabia
+            LinkedIn: https://www.linkedin.com/in/mira-example
+            Portfolio: https://example.com/portfolio/mira
+            References
+            Bea Reviewer
+            Email: bea@example.test
+            LinkedIn: https://www.linkedin.com/in/bea-reviewer
+            Portfolio: https://example.com/portfolio/bea
+            """
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try a.write(to: folder.appendingPathComponent("CV-Reader-A.pdf"), options: .withoutOverwriting)
             try b.write(to: folder.appendingPathComponent("CV-Reader-B.pdf"), options: .withoutOverwriting)
             try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
+            try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")
@@ -164,6 +181,205 @@ struct CVProfileReaderCheck {
             && newProfile.remote && newProfile.hybrid && !newProfile.onsite, "explicit skills and preferences across every supported profile field")
         let existingDefaults = complete.applying(Set(CVProfileSuggestions.Field.allCases), to: PhoneApplicationProfile())
         check(existingDefaults.experienceLevel == "any" && existingDefaults.onsite, "existing broad preferences kept")
+        let laterContactEnglishText = """
+            Full name: Ava Example
+            Education
+            Fictional Systems Institute
+            Contact Information
+            Email: ava@example.test
+            Phone: +966 501234567
+            Location: Riyadh, Saudi Arabia
+            LinkedIn: https://www.linkedin.com/in/ava-example
+            Portfolio: https://example.com/portfolio/ava
+            References
+            Bea Reviewer
+            Email: bea@example.test
+            LinkedIn: https://www.linkedin.com/in/bea-reviewer
+            Portfolio: https://example.com/jobs
+            """
+        let laterContactEnglish = CVProfileSuggestions(text: laterContactEnglishText, fingerprint: "later-contact-en")
+        check(laterContactEnglish.values[.email] == "ava@example.test"
+            && laterContactEnglish.values[.phone] == "+966 501234567"
+            && laterContactEnglish.values[.city] == "Riyadh" && laterContactEnglish.values[.country] == "SA"
+            && laterContactEnglish.values[.linkedin] == "https://www.linkedin.com/in/ava-example"
+            && laterContactEnglish.values[.website] == "https://example.com/portfolio/ava",
+            "an explicit later candidate contact section fills only its labeled contact and personal links")
+        check(laterContactEnglish.values.values.allSatisfy { !$0.contains("bea-reviewer") && !$0.contains("bea@example") && !$0.contains("/jobs") },
+              "later referee and employer links are excluded")
+        let laterContactNative = CVProfileSuggestions(text: laterContactNativeText, fingerprint: "later-contact-native")
+        check(laterContactNative.values[.firstName] == "Mira" && laterContactNative.values[.lastName] == "Example"
+            && laterContactNative.values[.city] == "Jeddah" && laterContactNative.values[.country] == "SA"
+            && laterContactNative.values[.linkedin] == "https://www.linkedin.com/in/mira-example"
+            && laterContactNative.values[.website] == "https://example.com/portfolio/mira",
+            "a later explicit full name and standalone city/country are candidate-only suggestions")
+        let conflictingNames = CVProfileSuggestions(text: """
+            Full name: Ava Example
+            Education
+            Fictional Systems Institute
+            Contact Details
+            Full name: Mira Example
+            Email: mira@example.test
+            References
+            Full name: Bea Reviewer
+            """, fingerprint: "conflicting-names")
+        check(conflictingNames.values[.firstName] == nil && conflictingNames.values[.lastName] == nil,
+              "conflicting explicit candidate names remain unfilled; the referee name is excluded")
+        for heading in ["Contact", "Contact me"] {
+            let suggestion = CVProfileSuggestions(text: """
+                Education
+                Fictional Systems Institute
+                \(heading)
+                Full name: Mira Example
+                LinkedIn: https://www.linkedin.com/in/mira-example
+                Portfolio: https://example.com/portfolio/mira
+                References
+                LinkedIn: https://www.linkedin.com/in/bea-reviewer
+                Portfolio: https://example.com/portfolio/bea
+                """, fingerprint: "standalone-\(heading)")
+            check(suggestion.values[.firstName] == "Mira" && suggestion.values[.lastName] == "Example"
+                && suggestion.values[.linkedin] == "https://www.linkedin.com/in/mira-example"
+                && suggestion.values[.website] == "https://example.com/portfolio/mira",
+                "standalone English contact heading reads only the candidate block")
+        }
+        for heading in ["التواصل", "للتواصل"] {
+            let suggestion = CVProfileSuggestions(text: """
+                التعليم
+                معهد الأنظمة الافتراضية
+                \(heading)
+                الاسم الكامل: ليلى مثال
+                LinkedIn: linkedin.com/in/layla-example
+                معرض الأعمال: https://example.com/portfolio/layla
+                المراجع
+                LinkedIn: https://www.linkedin.com/in/referee-example
+                معرض الأعمال: https://example.com/portfolio/referee
+                """, fingerprint: "standalone-\(heading)")
+            check(suggestion.values[.firstName] == "ليلى" && suggestion.values[.lastName] == "مثال"
+                && suggestion.values[.linkedin] == "https://www.linkedin.com/in/layla-example"
+                && suggestion.values[.website] == "https://example.com/portfolio/layla",
+                "standalone Arabic contact heading reads only the candidate block")
+        }
+        let inlineContactPhone = CVProfileSuggestions(text: """
+            Full name: Ava Example
+            Contact: +966 501234567
+            Education
+            Fictional Systems Institute
+            """, fingerprint: "inline-contact-phone")
+        check(inlineContactPhone.values[.phone] == "+966 501234567"
+            && !inlineContactPhone.sections.contains(where: { $0.title == "Contact:" }),
+            "an inline Contact phone remains a field, not a standalone section")
+        let conflictingSplitNames = CVProfileSuggestions(text: """
+            Education
+            Fictional Systems Institute
+            Contact
+            Full name: Mira Example
+            Given name: Ava
+            Surname: Example
+            References
+            Full name: Bea Reviewer
+            """, fingerprint: "conflicting-split-names")
+        check(conflictingSplitNames.values[.firstName] == nil && conflictingSplitNames.values[.lastName] == nil,
+              "conflicting full and split names remain unfilled before References")
+        let ambiguousContactSections = CVProfileSuggestions(text: """
+            Education
+            Fictional Systems Institute
+            Contact
+            LinkedIn: https://www.linkedin.com/in/mira-example
+            Contact me
+            LinkedIn: https://www.linkedin.com/in/ava-example
+            References
+            LinkedIn: https://www.linkedin.com/in/bea-reviewer
+            """, fingerprint: "ambiguous-contact-sections")
+        check(ambiguousContactSections.values[.linkedin] == nil,
+              "two candidate contact sections do not select one identity")
+        let inlineReferences = CVProfileSuggestions(text: """
+            Education
+            Fictional Systems Institute
+            Contact
+            LinkedIn: https://www.linkedin.com/in/mira-example
+            References: Bea Reviewer
+            City: Dammam
+            LinkedIn: https://www.linkedin.com/in/bea-reviewer
+            """, fingerprint: "inline-references")
+        check(inlineReferences.values[.linkedin] == "https://www.linkedin.com/in/mira-example"
+            && inlineReferences.values[.city] == nil,
+            "an inline References heading also excludes referee details from candidate fields")
+        let laterContactPDF = textPDF(laterContactEnglishText)
+        if case .suggestions(let value, scanned: false) = CVProfileReader.read(laterContactPDF, fingerprint: "later-contact-pdf") {
+            check(value.values[.linkedin] == laterContactEnglish.values[.linkedin]
+                && value.values[.website] == laterContactEnglish.values[.website],
+                "PDFKit text from a later contact section follows the same candidate-only link rule")
+        } else { preconditionFailure("synthetic later-contact PDF must provide text suggestions") }
+        var prefilledContact = PhoneApplicationProfile()
+        prefilledContact.email = "entered@example.test"; prefilledContact.phone = "+971 501234567"
+        prefilledContact.city = "Dubai"; prefilledContact.country = "AE"
+        prefilledContact.linkedin = "https://www.linkedin.com/in/entered-person"
+        prefilledContact.website = "https://example.com/portfolio/entered"
+        let keptContact = laterContactEnglish.applying(Set(CVProfileSuggestions.Field.allCases), to: prefilledContact)
+        check(keptContact.email == prefilledContact.email && keptContact.phone == prefilledContact.phone
+            && keptContact.city == prefilledContact.city && keptContact.country == prefilledContact.country
+            && keptContact.linkedin == prefilledContact.linkedin && keptContact.website == prefilledContact.website,
+            "later contact suggestions never overwrite entered fields")
+        let laterContactArabic = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            التعليم
+            معهد الأنظمة الافتراضية
+            معلومات التواصل
+            البريد: layla@example.test
+            الجوال: ٠٥٠ ١٢٣ ٤٥٦٧
+            الموقع: الرياض، السعودية
+            LinkedIn: linkedin.com/in/layla-example
+            معرض الأعمال: https://example.com/portfolio/layla
+            المراجع
+            مرجعة افتراضية
+            LinkedIn: https://www.linkedin.com/in/referee-example
+            معرض الأعمال: https://example.com/jobs
+            """, fingerprint: "later-contact-ar")
+        check(laterContactArabic.values[.email] == "layla@example.test"
+            && laterContactArabic.values[.phone] == "050 123 4567"
+            && laterContactArabic.values[.city] == "الرياض" && laterContactArabic.values[.country] == "SA"
+            && laterContactArabic.values[.linkedin] == "https://www.linkedin.com/in/layla-example"
+            && laterContactArabic.values[.website] == "https://example.com/portfolio/layla",
+            "Arabic later candidate contact section reads only explicit candidate fields")
+        let noCandidateContact = CVProfileSuggestions(text: """
+            Full name: Ava Example
+            Education
+            Fictional Systems Institute
+            Experience
+            Employer: Example Organization
+            LinkedIn: https://www.linkedin.com/company/example-organization
+            Website: https://example.com/jobs
+            References
+            LinkedIn: https://www.linkedin.com/in/bea-reviewer
+            """, fingerprint: "no-candidate-contact")
+        check(noCandidateContact.values[.linkedin] == nil && noCandidateContact.values[.website] == nil,
+              "employer and referee links cannot become candidate suggestions without a contact section")
+        let employerInContact = CVProfileSuggestions(text: """
+            Full name: Ava Example
+            Education
+            Fictional Systems Institute
+            Contact Details
+            LinkedIn: https://www.linkedin.com/in/ava-example
+            https://example.com/jobs
+            Portfolio: https://example.com/careers
+            Website: https://example.com/company
+            References
+            Website: https://example.com/portfolio/referee
+            """, fingerprint: "employer-in-contact")
+        check(employerInContact.values[.linkedin] == "https://www.linkedin.com/in/ava-example"
+            && employerInContact.values[.website] == nil,
+            "bare and job-path employer URLs, and a generic company website, are not inferred as a portfolio")
+        let ambiguousContacts = CVProfileSuggestions(text: """
+            Full name: Ava Example
+            Education
+            Fictional Systems Institute
+            Contact Information
+            LinkedIn: https://www.linkedin.com/in/ava-one
+            LinkedIn: https://www.linkedin.com/in/ava-two
+            Portfolio: https://example.com/portfolio/one
+            Portfolio: https://example.com/portfolio/two
+            """, fingerprint: "ambiguous-contact")
+        check(ambiguousContacts.values[.linkedin] == nil && ambiguousContacts.values[.website] == nil,
+              "conflicting later contact links remain unfilled")
         let arabic = CVProfileSuggestions(text: """
             الاسم الكامل: ليلى مثال
             المسمى المهني: مهندسة برمجيات
