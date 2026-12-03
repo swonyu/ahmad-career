@@ -1713,6 +1713,12 @@ struct NativeApplicationReview: View {
     private func eligible(_ item: [String: ApplicationValue]) -> Bool {
         ApplicationReviewPolicy.eligible(item)
     }
+    private func postingIdentity(_ item: [String: ApplicationValue]) -> String? {
+        let saved = item["jobId"]?.string.flatMap { jobID in
+            model.jobs.first { $0["id"]?.string == jobID }?["url"]?.string
+        }
+        return CurrentSearchApplicationPolicy.postingIdentity(itemURL: item["job"]?.object["url"]?.string, savedJobURL: saved)
+    }
     private var ready: Int { items.filter(eligible).count }
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
                                "consentStore": "Application data permission", "consentMarketing": "Future opportunities"]
@@ -1862,14 +1868,11 @@ struct NativeApplicationReview: View {
                         Task {
                             let reviewedID = model.plan?["id"]?.string
                             let reviewedItems = model.plan?["items"]?.array.map(\.object) ?? []
-                            let reviewedReady = Set(reviewedItems
-                                .filter { ApplicationReviewPolicy.eligible($0) }
-                                .compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) })
+                            let reviewedReady = Set(reviewedItems.filter(eligible).compactMap(postingIdentity))
                             var reviewedBlocked: [String: String] = [:]
-                            for item in reviewedItems where !ApplicationReviewPolicy.eligible(item) {
-                                if let url = item["job"]?.object["url"]?.string {
-                                    reviewedBlocked[MobileApplicationPolicy.jobIdentity(url)] =
-                                        item["reason"]?.string ?? "Complete this application on the employer's website."
+                            for item in reviewedItems where !eligible(item) {
+                                if let identity = postingIdentity(item) {
+                                    reviewedBlocked[identity] = item["reason"]?.string ?? "Complete this application on the employer's website."
                                 }
                             }
                             if await model.submitReviewed() {

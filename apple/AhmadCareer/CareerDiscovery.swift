@@ -129,6 +129,15 @@ enum CurrentSearchApplicationPolicy {
             canPrepare(job) && seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted
         }.prefix(20).map { $0 }
     }
+    /// The review item's own link identifies the posting. A missing link uses the saved job instead.
+    static func postingIdentity(itemURL: String?, savedJobURL: String?) -> String? {
+        let raw = [itemURL, savedJobURL].compactMap { value -> String? in
+            guard let value, !value.isEmpty else { return nil }
+            return value
+        }.first
+        guard let raw else { return nil }
+        return MobileApplicationPolicy.jobIdentity(raw)
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {

@@ -598,6 +598,24 @@ private final class DiscoverySuite {
             let unique = CurrentSearchApplicationPolicy.nextBatch([supported, duplicate, all[3]], excluding: [])
             try check(unique.map(\.id) == [supported.id, all[3].id],
                       "A duplicated canonical posting appears in only one review batch")
+            let one = MobileApplicationPolicy.jobIdentity("https://jobs.example/one")
+            let two = MobileApplicationPolicy.jobIdentity("https://jobs.example/two")
+            try check(CurrentSearchApplicationPolicy.postingIdentity(itemURL: "https://jobs.example/one", savedJobURL: "https://jobs.example/two") == one,
+                      "A review item's own link identifies the posting")
+            try check(CurrentSearchApplicationPolicy.postingIdentity(itemURL: nil, savedJobURL: "https://jobs.example/two") == two
+                      && CurrentSearchApplicationPolicy.postingIdentity(itemURL: "", savedJobURL: "https://jobs.example/two") == two,
+                      "An eligible review item with no link still uses the saved job")
+            try check(CurrentSearchApplicationPolicy.postingIdentity(itemURL: nil, savedJobURL: nil) == nil
+                      && CurrentSearchApplicationPolicy.postingIdentity(itemURL: "", savedJobURL: "") == nil,
+                      "A review item with no link and no saved job is not counted as submitted")
+            let prepared: Set<String> = [one, two]
+            let accepted = [
+                CurrentSearchApplicationPolicy.postingIdentity(itemURL: "https://jobs.example/one", savedJobURL: nil),
+                CurrentSearchApplicationPolicy.postingIdentity(itemURL: nil, savedJobURL: "https://jobs.example/two"),
+                CurrentSearchApplicationPolicy.postingIdentity(itemURL: nil, savedJobURL: nil)
+            ].compactMap { $0 }.filter(prepared.contains)
+            try check(Set(accepted) == prepared && accepted.count == 2,
+                      "The next batch waits for every eligible job in this batch, including one whose review omitted its link")
             scenarios += 1
         }
     }

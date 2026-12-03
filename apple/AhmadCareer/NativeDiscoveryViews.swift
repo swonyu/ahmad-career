@@ -791,10 +791,18 @@ private struct NativeCurrentSearchApply: View {
             }
         }
         return applications.attempts.contains { row in
-            guard let url = row["url"]?.string,
-                  submittedIdentities.contains(MobileApplicationPolicy.jobIdentity(url)) else { return false }
+            guard let identity = attemptPostingIdentity(row), submittedIdentities.contains(identity) else { return false }
             return ["ready", "dispatching", "uncertain", "rate_limited"].contains(row["state"]?.string ?? "")
         }
+    }
+    private func attemptPostingIdentity(_ row: [String: ApplicationValue]) -> String? {
+        let direct = row["url"]?.string
+        let nested = row["job"]?.object["url"]?.string
+        let saved = row["jobId"]?.string.flatMap { jobID in
+            applications.jobs.first { $0["id"]?.string == jobID }?["url"]?.string
+        }
+        let itemURL = (direct?.isEmpty == false ? direct : nil) ?? (nested?.isEmpty == false ? nested : nil)
+        return CurrentSearchApplicationPolicy.postingIdentity(itemURL: itemURL, savedJobURL: saved)
     }
     private var canPrepare: Bool {
         consent && !stopped && !preparing && !applications.busy && frozenContextCurrent
