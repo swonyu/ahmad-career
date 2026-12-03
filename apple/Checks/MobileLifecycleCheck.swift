@@ -1539,6 +1539,12 @@ private final class LifecycleSuite {
             let incomplete = await store.submitReviewed(approval: missingGeneration)
             try check(!incomplete && service.calls.filter { $0.route == "submit" }.count == 2,
                       "An exact-scope service missing the approval generation cannot submit")
+            for invalid in [ApplicationValue.null, .string("1"), .number(-1), .number(0.5), .number(9_007_199_254_740_992)] {
+                var malformed = plan
+                malformed["approvalGeneration"] = invalid
+                try check(ApplicationReviewPolicy.approval(for: malformed, revision: 3, requireGeneration: true) == nil,
+                          "An invalid approval generation cannot authorize the review")
+            }
             retry["retryAt"] = .string(clock.string(from: now.addingTimeInterval(600)))
             plan["items"] = .array([.object(first), .object(retry)])
             view = workspace(3, plans: [plan])
