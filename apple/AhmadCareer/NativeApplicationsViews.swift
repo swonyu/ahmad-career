@@ -629,7 +629,6 @@ private struct ProfilePDFChoiceLabelStyle: LabelStyle {
 
 struct NativeApplicationProfileEditor: View {
     @NativeLocalization private var l10n
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var model: NativeApplicationsStore
     private let openPickerOnAppear: Bool
     @Environment(\.dismiss) private var dismiss
