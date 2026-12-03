@@ -509,9 +509,10 @@ struct NativeApplicationsScreen: View {
     }
     private var activityList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(alignment: .top) {
                 Text(l10n("Application receipts")).font(.headline)
-                Spacer()
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if model.canExportApplicationReceipts {
                     Button { Task {
                         let result = await model.exportReceipts()
