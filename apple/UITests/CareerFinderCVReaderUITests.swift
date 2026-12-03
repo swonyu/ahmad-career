@@ -18,7 +18,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func openProfile(_ app: XCUIApplication) throws {
-        try tap(item("applications.profile", app: app), app: app)
+        let profile = item("applications.profile", app: app)
+        let frame = profile.frame
+        if profile.exists && profile.isHittable && frame.minX.isFinite && frame.minY.isFinite
+            && frame.width.isFinite && frame.height.isFinite {
+            profile.tap()
+        } else {
+            try tap(profile, app: app)
+        }
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
         try wait("The normal profile editor opens", app: app) {
             navigationBars(modalNavigationTitle!, app: app).count == 1
