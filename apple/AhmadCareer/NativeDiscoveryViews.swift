@@ -707,17 +707,28 @@ struct NativeDiscoveryBoards: View {
                     }
                 }
                 Section {
+                    Text(l10n("Public employer board URL"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.boardURL.caption")
                     TextField(l10n("Public employer board URL"), text: $boardURL).keyboardType(.URL)
                         .focused($enteringBoard).submitLabel(.done).onSubmit(addBoard)
+                        .frame(minHeight: 44)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("discovery.boardURL")
-                    Button(l10n("Add this board"), action: addBoard)
-                        .disabled(boardURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button(action: addBoard) {
+                        Text(l10n("Add this board"))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .disabled(boardURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("discovery.addBoard")
                 } header: {
                     Text(l10n("Add an employer board"))
                         .fixedSize(horizontal: false, vertical: true)
                 } footer: {
                     Text(l10n("Paste a Greenhouse or Lever board or job link, then tap Search jobs."))
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.boardPaste")
                 }
                 if let issue = discovery.catalogError, discovery.catalog == nil {
                     Section {

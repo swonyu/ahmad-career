@@ -150,6 +150,14 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(choice.isHittable, choice.label)
             XCTAssertTrue(choice.label.contains("Synthetic Harbor Research Studio"), choice.label)
             XCTAssertTrue(choice.label.contains(language == "ar" ? "صفحة وظائف Lever" : "Lever board"), choice.label)
+            let boardURL = app.descendants(matching: .any).matching(identifier: "discovery.boardURL.caption").firstMatch
+            reveal(boardURL, in: app)
+            XCTAssertTrue(boardURL.isHittable, boardURL.label)
+            XCTAssertTrue(boardURL.label.contains(language == "ar" ? "رابط صفحة الوظائف العامة لجهة العمل" : "Public employer board URL"), boardURL.label)
+            let paste = app.descendants(matching: .any).matching(identifier: "discovery.boardPaste").firstMatch
+            reveal(paste, in: app)
+            XCTAssertTrue(paste.isHittable, paste.label)
+            XCTAssertTrue(paste.label.contains(language == "ar" ? "ألصق رابط صفحة التوظيف أو إعلان الوظيفة" : "Paste a Greenhouse or Lever board"), paste.label)
             let done = app.navigationBars.buttons[language == "ar" ? "تم" : "Done"]
             XCTAssertTrue(done.waitForExistence(timeout: 8), done.label)
             done.tap()
