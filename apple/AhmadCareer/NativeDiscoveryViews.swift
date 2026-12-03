@@ -20,6 +20,8 @@ struct NativeDiscoveryScreen: View {
     @State private var searchClock = Date()
     @State private var linkedInOpenable = true
     @State private var showingCurrentSearchApply = false
+    @State private var coverageExpanded = false
+    @State private var openedCoverageToken: String?
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
@@ -100,12 +102,13 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.canRetrySubmittedSearch {
                         Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
+                            .frame(minHeight: 44)
                             .disabled(waitingForRetry)
                             .accessibilityIdentifier("discovery.retry")
                     }
                     if discovery.page == nil {
                         ForEach(discovery.recoveryBoardFallbacks) { identity in
-                            boardFallback(identity, label: l10n("Open the employer board"))
+                            boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: nil, identity: identity) { l10n.format($0, $1) })
                         }
                     }
                 }
@@ -178,24 +181,29 @@ struct NativeDiscoveryScreen: View {
                         Text(l10n("Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    DisclosureGroup(l10n("Employer coverage and freshness")) {
+                    if discovery.error == nil && discovery.canRetrySubmittedSearch && DiscoveryPresentation.offersSubmittedRetry(status: page.status) {
+                        Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
+                            .frame(minHeight: 44)
+                            .disabled(waitingForRetry)
+                            .accessibilityIdentifier("discovery.retry")
+                    }
+                    DisclosureGroup(isExpanded: $coverageExpanded) {
                         ForEach(page.sources) { source in
                             VStack(alignment: .leading, spacing: 5) {
-                                Label(source.name, systemImage: source.status == "unavailable" ? "exclamationmark.circle" : source.status == "stale" ? "clock" : "building.2")
-                                    .font(.subheadline.weight(.semibold))
-                                Text(sourceLine(source)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                if let message = source.error?.message { Text(l10n(message)).font(.caption).fixedSize(horizontal: false, vertical: true) }
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Label(source.name, systemImage: source.status == "unavailable" ? "exclamationmark.circle" : source.status == "stale" ? "clock" : "building.2")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(sourceLine(source)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    if let message = source.error?.message { Text(l10n(message)).font(.caption).fixedSize(horizontal: false, vertical: true) }
+                                }.accessibilityElement(children: .combine)
                                 if let identity = DiscoveryPolicy.canonicalBoard(source.boardUrl) {
-                                    boardFallback(identity, label: l10n.format("Open employer board for {0}", [source.name]))
+                                    boardFallback(identity, label: DiscoveryPresentation.directBoardLinkLabel(employer: source.name, identity: identity) { l10n.format($0, $1) })
                                 }
-                            }.padding(.vertical, 4).accessibilityElement(children: .combine)
-                        }
-                        if discovery.error == nil && discovery.canRetrySubmittedSearch && (page.status == "partial" || page.status == "unavailable") {
-                            Button(l10n("Retry this search")) { Task { await discovery.retrySubmittedSearch() } }
-                                .disabled(waitingForRetry)
-                                .accessibilityIdentifier("discovery.retry")
+                            }.padding(.vertical, 4)
                         }
                         Text(l10n(page.notice)).font(.footnote).foregroundStyle(.secondary)
+                    } label: {
+                        Text(l10n("Employer coverage and freshness"))
                     }
                 } header: {
                     Text(discovery.showNewOnly ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
@@ -234,13 +242,17 @@ struct NativeDiscoveryScreen: View {
                     }
                     .disabled(discovery.isSearching)
                     .accessibilityIdentifier("discovery.currentSearchApply")
-                    if discovery.showNewOnly && discovery.visibleJobs.isEmpty {
+                    let visibleJobs = discovery.visibleJobs
+                    let arabicResults = l10n.locale.language.languageCode?.identifier == "ar"
+                    let boardCaptions = DiscoveryPresentation.ResultBoardCaptions(
+                        companies: visibleJobs.map(\.company), urls: visibleJobs.map(\.url))
+                    if discovery.showNewOnly && visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
                             .frame(minHeight: 44).accessibilityIdentifier("discovery.showAll")
                     }
-                    ForEach(discovery.visibleJobs) { job in
-                        NavigationLink { NativeDiscoveryJobDetail(job: job) } label: {
+                    ForEach(Array(visibleJobs.enumerated()), id: \.element.id) { index, job in
+                        NavigationLink { NativeDiscoveryJobDetail(job: job, restored: discovery.restoredResults) } label: {
                             VStack(alignment: .leading, spacing: 7) {
                                 if discovery.newJobIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
@@ -249,6 +261,9 @@ struct NativeDiscoveryScreen: View {
                                 }
                                 Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                                if let board = boardCaptions.caption(at: index, isolate: arabicResults) {
+                                    Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
                                 Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
                                 if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
@@ -257,6 +272,8 @@ struct NativeDiscoveryScreen: View {
                     }
                     if discovery.canLoadMore {
                         Button(l10n("Load more results")) { Task { await discovery.search(more: true) } }
+                            .frame(minHeight: 44)
+                            .disabled(waitingForRetry)
                             .accessibilityIdentifier("discovery.loadMore")
                     }
                 }
@@ -373,7 +390,9 @@ struct NativeDiscoveryScreen: View {
         .onChange(of: discovery.query.location) { _ in announceLinkedInLimit() }
         .onAppear {
             linkedInOpenable = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) != nil
+            openPartialCoverage()
         }
+        .onChange(of: coverageOpenToken) { _ in openPartialCoverage() }
         .task(id: discovery.retryAfter) {
             searchClock = Date()
             guard let retry = discovery.retryAfter else { return }
@@ -416,6 +435,18 @@ struct NativeDiscoveryScreen: View {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
     }
     private func beginSearch() { focusedField = nil; Task { await discovery.search() } }
+    private var coverageOpenToken: String {
+        DiscoveryPresentation.coverageOpenToken(status: discovery.page?.status, jobIDs: discovery.jobs.map(\.id),
+            sourceKeys: discovery.page?.sources.map { $0.id + ":" + $0.status } ?? []) ?? ""
+    }
+    /// A partial or unavailable result hides its board links until this group is open.
+    /// Open each distinct result once, then leave a later collapse alone.
+    private func openPartialCoverage() {
+        let token = coverageOpenToken
+        guard !token.isEmpty, openedCoverageToken != token else { return }
+        openedCoverageToken = token
+        coverageExpanded = true
+    }
     private var displayedEmptyStatus: String? {
         if let status = discovery.page?.status { return status }
         if discovery.page == nil, discovery.error != nil, discovery.canRetrySubmittedSearch { return "unavailable" }
@@ -483,8 +514,9 @@ struct NativeDiscoveryBoards: View {
                     if let choice = discovery.saudiEmployerChoice() {
                         let title = l10n(discovery.query.sources.isEmpty ? "Select Saudi employers only" : "Add Saudi employers")
                         let arabic = l10n.locale.language.languageCode?.identifier == "ar"
-                        let names = choice.names.map { "\u{2068}" + $0 + "\u{2069}" }
-                            .joined(separator: arabic ? "، " : ", ")
+                        let boardURLs = choice.sourceIDs.map { id in discovery.catalog?.sources.first { $0.id == id }?.boardUrl ?? "" }
+                        let names = DiscoveryPresentation.compactEmployerSummary(
+                            names: choice.names, boardURLs: boardURLs, separator: arabic ? "، " : ", ", isolate: arabic)
                         Button { discovery.selectSaudiEmployers() } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(title)
@@ -506,8 +538,12 @@ struct NativeDiscoveryBoards: View {
                             Button { discovery.toggleSource(source.id) } label: {
                                 HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(source.name).foregroundStyle(.primary)
+                                        Text(source.name).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                                         Text(l10n(source.provider == "greenhouse" ? "Greenhouse board" : "Lever board")).font(.caption).foregroundStyle(.secondary)
+                                        let caption = DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: source.boardUrl)
+                                        if !caption.isEmpty {
+                                            Text(caption).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                        }
                                     }
                                     Spacer(minLength: 8)
                                     Image(systemName: discovery.boardSelected(source.id) ? "checkmark.circle.fill" : "circle")
@@ -565,6 +601,9 @@ private struct NativeDiscoveryJobDetail: View {
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     let job: DiscoveryJob
+    /// The whole visible search was kept from an earlier check. Individual rows
+    /// stay unmarked unless their own board was weakened.
+    let restored: Bool
     @State private var saveMessage: String?
     private var saved: Bool { applications.containsOpportunity(url: job.url) }
     var body: some View {
@@ -574,7 +613,11 @@ private struct NativeDiscoveryJobDetail: View {
                 Text(job.company).font(.headline)
                 Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
-                if job.stale { Label(l10n("Earlier result · confirm the posting is still open"), systemImage: "clock") }
+                if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {
+                    Label(l10n(freshness), systemImage: "clock")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.detail.freshness")
+                }
             }
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             Section {
@@ -610,7 +653,7 @@ private struct NativeDiscoveryJobDetail: View {
                 Text(l10n("Saving copies this public link and role details into your application workspace. It does not send your profile or submit an application. Confirm qualifications, pay, work authorization and location with the employer."))
             }
             Section(l10n("Source and freshness")) {
-                LabeledContent(l10n("Employer board"), value: job.sourceName)
+                LabeledContent(l10n("Employer board"), value: DiscoveryPresentation.directoryBoardLine(name: job.sourceName, boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar"))
                 LabeledContent(l10n("Provider"), value: job.provider == "greenhouse" ? "Greenhouse" : "Lever")
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
                     LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
