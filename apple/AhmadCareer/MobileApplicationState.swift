@@ -1362,16 +1362,6 @@ enum ApplicationReviewPolicy {
 
 /// One posting identity for current-search prepare, review submission, receipts, and prior attempts.
 enum ApplicationPostingIdentity {
-    /// Canonical identity of the first present link. Callers compare a row link with the saved job before trusting it.
-    static func postingIdentity(itemURL: String?, savedJobURL: String?) -> String? {
-        let raw: String
-        if let itemURL, !itemURL.isEmpty { raw = itemURL }
-        else if let savedJobURL, !savedJobURL.isEmpty { raw = savedJobURL }
-        else { return nil }
-        let identity = MobileApplicationPolicy.jobIdentity(raw)
-        return identity.isEmpty ? nil : identity
-    }
-
     static func savedJobURL(jobID: String?, jobs: [[String: ApplicationValue]]) -> String? {
         guard let jobID, !jobID.isEmpty else { return nil }
         let url = jobs.first { $0["id"]?.string == jobID }?["url"]?.string
@@ -1379,28 +1369,18 @@ enum ApplicationPostingIdentity {
         return url
     }
 
-    /// Direct link, nested job link, or the saved job named by `jobId`.
-    /// A link that names a different posting from that saved job is not used.
-    /// A `jobId` with no saved job is not treated as the direct link.
+    /// A prepared row that names a saved job must still match that job.
     static func agreedIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
-        let direct = nonempty(row["url"]?.string) ?? nonempty(row["job"]?.object["url"]?.string)
-        let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)
-        let directID = postingIdentity(itemURL: direct, savedJobURL: nil)
-        let savedID = postingIdentity(itemURL: nil, savedJobURL: saved)
-        if let directID, let savedID, directID != savedID { return nil }
-        if nonempty(row["jobId"]?.string) != nil, savedID == nil { return nil }
-        return directID ?? savedID
+        if let jobID = nonempty(row["jobId"]?.string), savedJobURL(jobID: jobID, jobs: jobs) == nil { return nil }
+        let identities = postingIdentities(row, jobs: jobs)
+        return identities.count == 1 ? identities.first : nil
     }
 
-    /// A contradictory receipt blocks both postings, so neither is prepared again from that row.
-    static func priorAttemptIdentities(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> Set<String> {
-        let direct = nonempty(row["url"]?.string) ?? nonempty(row["job"]?.object["url"]?.string)
-        let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)
-        let directID = postingIdentity(itemURL: direct, savedJobURL: nil)
-        let savedID = postingIdentity(itemURL: nil, savedJobURL: saved)
-        if let directID, let savedID, directID != savedID { return [directID, savedID] }
-        if let identity = directID ?? savedID { return [identity] }
-        return []
+    /// Every distinct public posting named by the service row or its saved job.
+    static func postingIdentities(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> Set<String> {
+        let links = [row["url"]?.string, row["job"]?.object["url"]?.string,
+                     savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)]
+        return Set(links.compactMap(nonempty).map(MobileApplicationPolicy.jobIdentity).filter { !$0.isEmpty })
     }
 
     /// The unapproved review opens only when every item is a distinct posting in this batch.
@@ -1441,23 +1421,6 @@ enum ApplicationPostingIdentity {
         return ReviewSplit(ready: ready, blocked: blocked, unidentifiedEligible: unidentifiedEligible)
     }
 
-    /// Every populated link on a receipt must name one posting.
-    /// A saved job that is no longer in the workspace is not a second identity, so agreeing links can still settle.
-    static func settlementIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
-        var identities = Set<String>()
-        for link in [nonempty(row["url"]?.string), nonempty(row["job"]?.object["url"]?.string)] {
-            guard let link else { continue }
-            guard let identity = postingIdentity(itemURL: link, savedJobURL: nil) else { return nil }
-            identities.insert(identity)
-        }
-        if let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs) {
-            guard let identity = postingIdentity(itemURL: nil, savedJobURL: saved) else { return nil }
-            identities.insert(identity)
-        }
-        guard identities.count == 1 else { return nil }
-        return identities.first
-    }
-
     /// A later batch opens only when every accepted posting has a settled receipt from one of these submitted plans
     /// and none of those plans still has an open receipt for it. Settlement uses `receiptIsSettled`: verified confirmation,
     /// rejection, or cancellation. Another plan, an extra row, a missing link, or links that disagree do not settle a posting.
@@ -1466,10 +1429,15 @@ enum ApplicationPostingIdentity {
         var settled = Set<String>()
         var open = Set<String>()
         for row in receipts {
-            guard let planID = nonempty(row["planId"]?.string), planIDs.contains(planID),
-                  let identity = settlementIdentity(row, jobs: jobs), accepted.contains(identity) else { continue }
-            if MobileApplicationPolicy.receiptIsSettled(row) { settled.insert(identity) }
-            else { open.insert(identity) }
+            guard let planID = nonempty(row["planId"]?.string), planIDs.contains(planID) else { continue }
+            let identities = postingIdentities(row, jobs: jobs)
+            if MobileApplicationPolicy.receiptIsSettled(row) {
+                if identities.count == 1, let identity = identities.first, accepted.contains(identity) {
+                    settled.insert(identity)
+                }
+            } else {
+                open.formUnion(accepted.intersection(identities))
+            }
         }
         return open.isEmpty && settled == accepted
     }
