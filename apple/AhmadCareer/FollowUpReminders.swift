@@ -11,6 +11,16 @@ final class CareerNotificationRoutes: ObservableObject {
 }
 
 final class CareerNotificationAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    override init() {
+        super.init()
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         return true
@@ -68,7 +78,7 @@ struct FollowUpSchedule: Equatable {
 }
 
 enum CareerNotificationRoute: Equatable {
-    case watchedSearch, savedFollowUp, none
+    case watchedSearch, savedFollowUp, waitingForWatch, none
 
     static let searchPrefix = "career.search."
 
@@ -79,9 +89,14 @@ enum CareerNotificationRoute: Equatable {
         return !timestamp.isEmpty && timestamp.allSatisfy { (48...57).contains($0) }
     }
 
-    static func destination(for identifier: String, activeWatchID: UUID?) -> Self {
+    static func destination(for identifier: String, activeWatchID: UUID?, watchFileCanRestore: Bool = false) -> Self {
         if identifier.hasPrefix(FollowUpSchedule.prefix) { return .savedFollowUp }
         if let activeWatchID, matchesWatchedSearch(identifier, watchID: activeWatchID) { return .watchedSearch }
+        if activeWatchID == nil, watchFileCanRestore, identifier.hasPrefix(searchPrefix) {
+            let parts = identifier.dropFirst(searchPrefix.count).split(separator: ".", omittingEmptySubsequences: false)
+            if parts.count == 2, let watchID = UUID(uuidString: String(parts[0])),
+               matchesWatchedSearch(identifier, watchID: watchID) { return .waitingForWatch }
+        }
         return .none
     }
 }

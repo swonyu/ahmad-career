@@ -2176,12 +2176,23 @@ private final class LifecycleSuite {
                 && CareerNotificationRoute.destination(for: newSearchNotification, activeWatchID: replacementWatchID) == .watchedSearch,
                 "An old notification cannot open a replacement watched search")
             let restoredWatchID = UUID(uuidString: warmWatchID.uuidString)!
-            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil) == .none
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil,
+                    watchFileCanRestore: true) == .waitingForWatch
                 && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: restoredWatchID) == .watchedSearch,
-                "Cold launch waits for the matching restored watch before routing")
+                "A cold tap stays pending until its matching watch restores, then routes normally")
+            try check(CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil) == .none
+                && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: nil,
+                    watchFileCanRestore: false) == .none
+                && CareerNotificationRoute.destination(for: oldSearchNotification, activeWatchID: replacementWatchID,
+                    watchFileCanRestore: true) == .none,
+                "A deleted watch or a replacement ID cannot open the old notification")
             try check(CareerNotificationRoute.destination(for: oldSearchNotification + "extra", activeWatchID: restoredWatchID) == .none
-                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: restoredWatchID) == .none,
-                "Only the current watch's complete numeric notification identifier routes")
+                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: restoredWatchID) == .none
+                && CareerNotificationRoute.destination(for: "career.search." + warmWatchID.uuidString + ".", activeWatchID: nil,
+                    watchFileCanRestore: true) == .none
+                && CareerNotificationRoute.destination(for: "career.search.not-a-uuid.1733184000000", activeWatchID: nil,
+                    watchFileCanRestore: true) == .none,
+                "Only a complete numeric notification identifier can wait for or open its watch")
             try check(CareerNotificationRoute.destination(for: "career.followup.2026-11-20", activeWatchID: nil) == .savedFollowUp
                 && CareerNotificationRoute.destination(for: "career.followup.2026-11-20", activeWatchID: replacementWatchID) == .savedFollowUp,
                 "Follow-up routing is independent of the watched search on warm and cold launches")

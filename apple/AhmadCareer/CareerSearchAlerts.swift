@@ -316,9 +316,14 @@ final class CareerSearchAlerts: ObservableObject {
         }
     }
 
+    var canStillRestoreWatch: Bool {
+        watch == nil && !storageProblem && FileManager.default.fileExists(atPath: file.path)
+    }
+
     func attach(to scope: PhoneRecordScope) {
         guard scope.valid else { return }
         UserDefaults.standard.set(scopeTag(scope), forKey: scopePreferenceKey)
+        if canStillRestoreWatch { reload() }
         if let watch {
             if watch.scope != scope {
                 discardWatch(reason: "The earlier search alert watch was cleared after changing workspaces.")
