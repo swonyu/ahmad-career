@@ -1658,6 +1658,15 @@ final class NativeApplicationsStore: ObservableObject {
         state.recordDrafts.first { $0.scope == context.scope && $0.identity == context.identity
             && $0.recordID == context.recordID && $0.revision == context.revision }?.draft
     }
+    /// A refused save keeps its draft under the editor revision that wrote it. The current editor
+    /// does not restore that revision, so the follow-up stays available for an explicit choice.
+    func recoverableRecordDraft(for job: [String: ApplicationValue]) -> PhoneRecordDraftCheckpoint? {
+        guard let context = recordEditContext(for: job) else { return nil }
+        return state.recordDrafts.first {
+            $0.scope == context.scope && $0.identity == context.identity
+                && ($0.recordID != context.recordID || $0.revision != context.revision)
+        }
+    }
     private func draftVersionMatches(_ left: PhoneRecordDraftCheckpoint, _ right: PhoneRecordDraftCheckpoint) -> Bool {
         left.scope == right.scope && left.identity == right.identity && left.draft == right.draft && left.revision == right.revision
     }
@@ -1748,7 +1757,7 @@ final class NativeApplicationsStore: ObservableObject {
     @discardableResult
     func useRecoveredRecordDraft(_ checkpoint: PhoneRecordDraftCheckpoint) -> Bool {
         guard !busy, checkpoint.valid, checkpoint.scope == state.recordScope,
-              state.recordDraftAlternatives.contains(checkpoint) else { return false }
+              state.recordDraftAlternatives.contains(checkpoint) || state.recordDrafts.contains(checkpoint) else { return false }
         let active = state.applicationRecords.filter {
             $0.scope == checkpoint.scope && $0.identity == checkpoint.identity && !$0.archived
         }

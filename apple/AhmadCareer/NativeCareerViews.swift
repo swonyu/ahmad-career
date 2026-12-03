@@ -832,6 +832,17 @@ private struct NativeModernRecordEditor: View {
         _context = State(initialValue: context)
     }
     private var changed: Bool { draft != original }
+    private func useKeptDraft(_ checkpoint: PhoneRecordDraftCheckpoint) {
+        guard model.useRecoveredRecordDraft(checkpoint) else { issue = model.message; return }
+        let record = model.currentRecord(for: job)
+        let saved = PhoneRecordDraft(record)
+        let refreshed = model.recordEditContext(for: job)
+        context = refreshed
+        original = saved
+        draft = refreshed.flatMap { model.restoredRecordDraft(for: $0) } ?? saved
+        baseWasApplied = record?.appliedElsewhere == true
+        issue = nil
+    }
     var body: some View {
         NavigationStack {
             NativeForm {
@@ -846,6 +857,21 @@ private struct NativeModernRecordEditor: View {
                             .foregroundStyle(NativeDesign.danger)
                             .accessibilityIdentifier("record.compareVersions")
                     }
+                }
+                if let kept = model.recoverableRecordDraft(for: job) {
+                    Section {
+                        if !kept.draft.followUpOn.isEmpty {
+                            Text(l10n.format("Follow-up date · {0}", [l10n.civilDate(kept.draft.followUpOn)]))
+                                .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !kept.draft.note.isEmpty {
+                            Text(kept.draft.note).font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Button(l10n("Use this unfinished edit")) { useKeptDraft(kept) }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .accessibilityIdentifier("record.useKeptDraft")
+                    } header: { Text(l10n("Unfinished record edits")) }
                 }
                 if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true) } }
                 Section {
