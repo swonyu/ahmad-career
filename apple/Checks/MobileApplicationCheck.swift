@@ -481,8 +481,9 @@ struct MobileApplicationCheck {
             var hiddenRejected = false
             do { try profile.selectResume(pdf, filename: hiddenName) } catch { hiddenRejected = true }
             check(hiddenRejected && profile == previousPDF
-                && MobileApplicationPolicy.resumeError(pdf, filename: hiddenName) == "Use a short PDF filename without path characters.",
-                "Whitespace that the service trims away cannot reveal a hidden PDF name")
+                && MobileApplicationPolicy.resumeError(pdf, filename: hiddenName) == "Use a short PDF filename without path characters."
+                && ApplicationCVDetails(attempt: ["resumeName": .string(hiddenName), "profileRevision": .number(7)]).resumeName == nil,
+                "Whitespace that the service trims away cannot reveal a hidden PDF name on a receipt")
         }
         let hiddenFile = directory.appendingPathComponent(" .pdf")
         try pdf.write(to: hiddenFile)
@@ -507,6 +508,7 @@ struct MobileApplicationCheck {
             acknowledged.resumeName = acknowledgedName
             acknowledged.resumeData = nil
             acknowledged.resumeChanged = false
+            let displayed = ApplicationCVDetails(attempt: ["resumeName": .string(original), "profileRevision": .number(7)]).resumeName
             check(MobileApplicationPolicy.resumeError(pdf, filename: original) == nil
                 && selected.resumeName == original
                 && selected.payload()["resume"]?.object["name"]?.string == original
@@ -514,8 +516,9 @@ struct MobileApplicationCheck {
                 && selected.resumeData == pdf
                 && acknowledgedName == serviceName
                 && selected.confirmsResumeChange(in: acknowledged)
+                && displayed == (original == original.trimmingCharacters(in: .whitespacesAndNewlines) ? original : nil)
                 && profile == previousPDF,
-                "An accepted filename keeps its original characters, including a leading space or an Arabic direction mark")
+                "An accepted filename keeps its original characters, and a receipt withholds only a name with ordinary leading or trailing space")
         }
         var historicalDraft = PhoneApplicationProfile()
         historicalDraft.resumeName = " .pdf"
