@@ -2029,6 +2029,7 @@
     <string name="c_6dc583b0911f" formatted="false">"تم الاحتفاظ بملف PDF الذي اخترته حديثًا: {0}"</string>
     <string name="c_8d9409b0a6ca" formatted="false">"خطوتك التالية"</string>
     <string name="c_8fbe41d88b16" formatted="false">"فرصك"</string>
+    <string name="c_72936eaf2996" formatted="false">"فرصك ما تزال هنا. جرّب كلمة أخرى أو امسح البحث."</string>
     <string name="c_519be8b72bdb" formatted="false">"فرصك ما تزال هنا. جرّب كلمة أخرى أو اعرض جميع السجلات."</string>
     <string name="c_6e7c9352fbc9" formatted="false">"سجلات تقديمك الأخرى ما تزال متاحة."</string>
     <string name="c_6cfd4b339243" formatted="false">"مسودتك على الهاتف"</string>

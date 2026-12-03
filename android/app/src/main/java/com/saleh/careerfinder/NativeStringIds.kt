@@ -2089,6 +2089,7 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Your newly selected PDF is kept: {0}" to R.string.c_6dc583b0911f,
     "Your next action" to R.string.c_8d9409b0a6ca,
     "Your opportunities" to R.string.c_8fbe41d88b16,
+    "Your opportunities are still here. Try another term or clear the search." to R.string.c_72936eaf2996,
     "Your opportunities are still here. Try another term or show all records." to R.string.c_519be8b72bdb,
     "Your other application records are still available." to R.string.c_6e7c9352fbc9,
     "Your phone draft" to R.string.c_6cfd4b339243,
@@ -2160,10 +2161,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "{0} of {1} selected" to R.string.c_d06c59a5a557,
     "{0} of {1} shown" to R.string.c_126813912ddb,
     "{0} private records" to R.string.c_5afa9d80a0d9,
-    "{0} remain" to R.string.c_588647c006cd,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "{0} remain" to R.string.c_588647c006cd,
     "{0} role new to this search" to R.string.c_bb0eaaf4848f,
     "{0} roles new to this search" to R.string.c_35503b68cfb1,
     "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted." to R.string.c_b7db51a6bf1c,
