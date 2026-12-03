@@ -382,7 +382,6 @@ class ApplicationHistoryUITestCase: XCTestCase {
             ("test", "Synthetic test receipt", localized("Test receipt", "إيصال اختباري"), "CV-A.pdf", revisionText(7)),
             ("uncertain", "Uncertain history example", localized("Needs verification", "تحتاج إلى تحقق"), "CV-A.pdf", revisionText(7)),
             ("confirmed", "Synthetic confirmed example", localized("Confirmed", "تم تأكيد الإرسال"), "CV-A.pdf", revisionText(7)),
-            ("hidden", "Legacy receipt with hidden PDF name", localized("Test receipt", "إيصال اختباري"), nil, revisionText(7)),
             ("legacy", "Legacy history without CV", localized("Needs verification", "تحتاج إلى تحقق"), nil, nil)]
         for (id, title, status, name, revision) in cases {
             let state = item("application.state.attempt." + id, app: app)
@@ -453,5 +452,30 @@ final class CareerFinderApplicationHistoryBeforeCaptureTests: ApplicationHistory
 final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase {
     func testEnglishApplicationHistoryAcceptance() throws { try after(language: "en") }
     func testArabicApplicationHistoryAcceptance() throws { try after(language: "ar") }
+
+    private func hiddenReceipt(language: String) throws {
+        begin(language: language, phase: "after")
+        var app = try launch()
+        try activity(app)
+        let title = "Legacy receipt with hidden PDF name"
+        let row = text(title, app: app)
+        try reveal(row, app: app)
+        try require(row.exists, "The legacy receipt row remains available", app: app)
+        try openDetails("attempt.hidden", filename: nil, revision: revisionText(7), app: app)
+        try require(!detail("attempt.hidden", suffix: ".resume", app: app).label.contains(".pdf"),
+                    "The hidden filename does not appear on the reviewed-CV line", app: app)
+        record("hidden-receipt", app: app, anchor: row)
+        app.terminate()
+
+        app = try launch()
+        try activity(app)
+        try openDetails("attempt.hidden", filename: nil, revision: revisionText(7), app: app)
+        try require(text(title, app: app).exists, "The receipt survives relaunch without showing its hidden CV name", app: app)
+        record("hidden-receipt-relaunch", app: app, anchor: text(title, app: app))
+        app.terminate()
+    }
+
+    func testEnglishHiddenPDFNameStaysOffReceipt() throws { try hiddenReceipt(language: "en") }
+    func testArabicHiddenPDFNameStaysOffReceipt() throws { try hiddenReceipt(language: "ar") }
 }
 #endif
