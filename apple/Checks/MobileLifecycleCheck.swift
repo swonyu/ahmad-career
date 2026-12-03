@@ -2671,6 +2671,66 @@ private final class LifecycleSuite {
             try check(second && restored.opportunityDraft == other, "Saving a discovered opportunity cannot erase a different unfinished manual draft")
             scenarios += 1
         }
+        // Saved and Apply open one unsubmitted draft. A repeated Add keeps one canonical job and each workspace's notes.
+        do {
+            let savedURL = "https://careers.example.com/jobs/relaunch?utm_source=saved"
+            let draftURL = "https://careers.example.com/jobs/relaunch"
+            var state = PhoneApplicationState()
+            var savedNote = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob([
+                "url": .string(savedURL), "title": .string("Designer"), "company": .string("Old employer"),
+                "location": .string("Riyadh"), "country": .string("SA")
+            ]))
+            savedNote.note = "Saved workspace note"
+            var applyScope = PhoneRecordScope(); applyScope.origin = "https://apply.example"; applyScope.workspaceID = "workspace-apply"
+            var applyNote = PhoneOpportunityRecord(scope: applyScope, job: PhoneRecordJob([
+                "url": .string(draftURL), "title": .string("Designer"), "company": .string("Old employer"),
+                "location": .string("Riyadh"), "country": .string("SA")
+            ]))
+            applyNote.note = "Apply workspace note"
+            let parkedDraft = PhoneOpportunityDraft(url: "https://careers.example.com/jobs/parked", title: "Parked role", company: "Other employer", location: "", country: "")
+            let parked = PhoneWorkspaceDraft(scope: applyScope, profile: PhoneApplicationProfile(), profileNeedsSync: false,
+                profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil, jobs: [], opportunityDraft: parkedDraft)
+            state.applicationRecords = [savedNote, applyNote]
+            state.workspaceDrafts = [parked]
+            state.opportunityDraft = PhoneOpportunityDraft(url: draftURL, title: "Designer", company: "Old employer", location: "Riyadh", country: "SA")
+            let service = TestService(); let (store, folder, tokens) = try fixture(state, service: service)
+            let savedSeed = PhoneOpportunityDraft(url: savedURL, title: "Designer", company: "Old employer", location: "Riyadh", country: "SA")
+            let openedFromSaved = store.opportunityDraft.hasContent ? store.opportunityDraft : savedSeed
+            let openedFromApply = store.opportunityDraft.hasContent ? store.opportunityDraft : PhoneOpportunityDraft()
+            try check(openedFromSaved == openedFromApply && openedFromSaved.url == draftURL,
+                      "Saved and Apply both reopen the unsubmitted draft, not the tracking link on the saved record")
+            var edited = openedFromApply; edited.company = "New employer"
+            try check(store.keepOpportunityDraft(edited), "The employer edit is kept before Add")
+            async let firstAdd = store.addJob(url: edited.url, title: edited.title, company: edited.company, location: edited.location, country: edited.country)
+            async let secondAdd = store.addJob(url: edited.url, title: edited.title, company: edited.company, location: edited.location, country: edited.country)
+            let (first, second) = await (firstAdd, secondAdd)
+            let canonical = MobileApplicationPolicy.newJobURL(edited.url)?.absoluteString
+            try check(first != second && store.jobs.count == 1 && canonical != nil && store.jobs[0]["url"]?.string == canonical && canonical != savedURL,
+                      "One Add wins, and the stored link is the draft's canonical URL rather than the Saved tracking link")
+            try check(store.jobs[0]["company"]?.string == "New employer" && !store.opportunityDraft.hasContent,
+                      "The added job keeps the edited employer and the consumed draft stays clear")
+            try check(store.keepOpportunityDraft(edited) && !store.opportunityDraft.hasContent,
+                      "The repeated Add cannot write the consumed draft back")
+            let replay = await store.addJob(url: edited.url, title: edited.title, company: edited.company, location: edited.location, country: edited.country)
+            try check(!replay && store.jobs.count == 1 && store.message == MobileApplicationPolicy.duplicateOpportunityMessage,
+                      "A repeated Add is rejected as a duplicate and does not create a second record")
+            let other = PhoneOpportunityDraft(url: "https://careers.example.com/jobs/after", title: "After", company: "After Co", location: "", country: "")
+            try check(store.keepOpportunityDraft(other) && store.opportunityDraft == other,
+                      "A different unfinished draft can still be saved after the consumed one")
+            try check(store.keepOpportunityDraft(PhoneOpportunityDraft()) && !store.opportunityDraft.hasContent,
+                      "Discard still clears that later draft")
+            let reloaded = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(reloaded.jobs.count == 1 && !reloaded.opportunityDraft.hasContent && reloaded.jobs[0]["url"]?.string == canonical
+                      && reloaded.jobs[0]["company"]?.string == "New employer" && service.calls.isEmpty,
+                      "Cold relaunch keeps one local job from the draft URL and does not contact a service")
+            try check(stored.applicationRecords == [savedNote, applyNote] && stored.workspaceDrafts == [parked],
+                      "Saved and Apply notes, and the other workspace's parked draft, stay isolated")
+            let later = PhoneOpportunityDraft(url: "https://careers.example.com/jobs/after-relaunch", title: "Later role", company: "Later employer", location: "", country: "")
+            try check(reloaded.keepOpportunityDraft(later) && reloaded.opportunityDraft == later,
+                      "Cold relaunch can save a different unfinished draft")
+            scenarios += 1
+        }
         // Pending account deletion stops continuation immediately; later token revocation retains the phone draft.
         do {
             let service = TestService(); var deleting = false; var revoked = false

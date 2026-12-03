@@ -1213,6 +1213,8 @@ struct NativeOpportunityEditor: View {
     @State private var original: PhoneOpportunityDraft
     @State private var dismissalChoice = false
     @State private var closingIntentionally = false
+    /// Set before the add task starts, so a second tap cannot save the draft again.
+    @State private var adding = false
     @State private var issue: String?
     /// Pins the role-and-employer correction to the field that still needs it.
     @State private var detailsAnchor: String?
@@ -1326,8 +1328,11 @@ struct NativeOpportunityEditor: View {
                         }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(l10n("Add")) { Task {
-                            guard model.keepOpportunityDraft(draft) else { showKeptIssue(model.message); return }
+                        Button(l10n("Add")) {
+                            guard !adding else { return }
+                            adding = true
+                            Task {
+                            guard model.keepOpportunityDraft(draft) else { adding = false; showKeptIssue(model.message); return }
                             // A linked add clears this draft, then waits. Leaving the sheet marked
                             // intentional stops a background from writing the open form back on top.
                             closingIntentionally = true
@@ -1335,6 +1340,7 @@ struct NativeOpportunityEditor: View {
                                 dismiss()
                             }
                             else {
+                                adding = false
                                 closingIntentionally = false
                                 let reported = model.message
                                 issue = reported
@@ -1351,7 +1357,8 @@ struct NativeOpportunityEditor: View {
                                     detailsAnchor = nil
                                 }
                             }
-                        } }.disabled(model.busy || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }.disabled(model.busy || adding || draft.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("opportunity.save")
                     }
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) {
