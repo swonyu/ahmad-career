@@ -203,10 +203,20 @@ struct NativeCareerRoot: View {
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
             openStoredNotification(id)
         }
-        .onAppear { reminders.update(followUpSchedule) }
+        .onAppear {
+            CareerNotificationCategories.install(locale: l10n.locale)
+            reminders.update(followUpSchedule)
+        }
+        .onChange(of: language) { _ in CareerNotificationCategories.install(locale: l10n.locale) }
         .onChange(of: followUpSchedule) { reminders.update($0) }
         .onChange(of: reminders.permissionRevision) { _ in reminders.update(followUpSchedule) }
-        .onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }
+        .onChange(of: scenePhase) {
+            if $0 == .active {
+                CareerNotificationCategories.install(locale: l10n.locale)
+                followUpToday = PhoneRecordDay.string(Date())
+                reminders.update(followUpSchedule)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)
         }

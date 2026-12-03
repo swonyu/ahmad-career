@@ -927,6 +927,7 @@
     <string name="c_ff850ef0a95f" formatted="false">"Only the results in this search are included."</string>
     <string name="c_e008bacf674d" formatted="false">"Only this frozen search is included. New alerts and later searches are excluded."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
+    <string name="c_ed077f3d8125" formatted="false">"Open"</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
     <string name="c_616b10d89509" formatted="false">"Open an opportunity and add a follow-up date to Your record."</string>
