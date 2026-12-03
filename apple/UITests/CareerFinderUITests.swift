@@ -2290,7 +2290,9 @@ final class CareerFinderUITests: XCTestCase {
             if largeText { tapVisibleText(role, in: app) } else { reveal(role, in: app); role.tap() }
             let detail = arabic ? "فرصة" : "Opportunity"
             XCTAssertTrue(app.navigationBars[detail].waitForExistence(timeout: 5), "Discovery detail opens the synthetic posting")
-            XCTAssertTrue(app.staticTexts[summary].waitForExistence(timeout: 5), "The posting summary stays on the detail")
+            let postingSummary = app.staticTexts[summary]
+            for _ in 0..<10 where !postingSummary.exists { app.swipeUp() }
+            XCTAssertEqual(postingSummary.label, summary, "The posting summary stays on the detail")
             let link = element("discovery.externalPosting", app: app)
             reveal(link, in: app)
             XCTAssertTrue(link.exists && link.isHittable && link.frame.height >= 44, "The employer posting is a link at least 44 points high")
@@ -2299,7 +2301,6 @@ final class CareerFinderUITests: XCTestCase {
             share.tap()
             for (index, line) in lines.enumerated() {
                 let text = app.staticTexts["jobShare.line.\(index)"]
-                XCTAssertTrue(text.waitForExistence(timeout: 5))
                 reveal(text, in: app)
                 XCTAssertEqual(text.label, line)
                 XCTAssertFalse(text.label.contains(summary), "The public line does not include the posting summary")
