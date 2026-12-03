@@ -599,7 +599,7 @@ private final class LifecycleSuite {
             await store.refresh()
             let notice = expiry + " Disconnected for this session. The saved connection token could not be removed from this phone."
             try check(!store.connected && tokens.values == ["fixture-account": "synthetic-token"]
-                      && store.message == notice
+                      && store.message == notice && store.needsDisconnectCleanup
                       && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == notice
                       && store.profile.firstName == "Kept locally" && store.profileNeedsSync
                       && service.calls.allSatisfy { $0.route == "workspace" } && service.invalidations == 1,
@@ -661,21 +661,46 @@ private final class LifecycleSuite {
                       && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
                       "A locked keychain leaves the named token, disables the connection, and keeps the draft")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
-            try check(!reopened.connected && reopened.profile.firstName == profile.firstName,
-                      "Relaunch does not restore a session whose token could not be removed")
+            try check(!reopened.connected && reopened.needsDisconnectCleanup && reopened.profile.firstName == profile.firstName,
+                      "Relaunch keeps the retry action for the named token without restoring the session")
             tokens.failRemoveAccount = nil
             await store.disconnect()
             let removed = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
-            try check(!store.connected && tokens.values.isEmpty && removed.credentialAccount == nil
+            try check(!store.connected && !store.needsDisconnectCleanup && tokens.values.isEmpty && removed.credentialAccount == nil
                       && store.message?.hasPrefix("Disconnected on this phone") == true
                       && store.profile.firstName == profile.firstName,
                       "Disconnecting again removes the token that the locked attempt kept")
             let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("AhmadCareer/NativeApplicationsViews.swift")
             let source = try String(contentsOf: views, encoding: .utf8)
-            try check(source.contains("if !model.connected, model.message?.hasPrefix(\"Disconnected for this session\") != true { dismiss() }")
+            try check(source.contains("if !model.connected && !model.needsDisconnectCleanup { dismiss() }")
                       && source.contains("connection.retryDisconnect"),
                       "The connection sheet stays open and can retry when the token remains")
+            scenarios += 1
+        }
+        // If the token was removed but the file remained enabled, retry must save even unchanged in-memory state.
+        do {
+            var legacy = try prepared()
+            legacy.credentialAccount = nil
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Synthetic offline service") }
+            let (store, folder, tokens) = try fixture(legacy, service: service)
+            let file = folder.appendingPathComponent("phone-draft.json")
+            let backup = folder.appendingPathComponent("original.json")
+            try FileManager.default.moveItem(at: file, to: backup)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+            await store.disconnect()
+            for _ in 0..<100 where service.invalidations == 0 { await Task.yield() }
+            try check(service.invalidations > 0 && !store.connected && store.needsDisconnectCleanup
+                      && tokens.values.isEmpty && store.message?.contains("could not record") == true,
+                      "The failed local write remains actionable even after remote revocation also fails")
+            try FileManager.default.removeItem(at: file)
+            try FileManager.default.moveItem(at: backup, to: file)
+            await store.disconnect()
+            let disk = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+            try check(!disk.connectionEnabled && disk.credentialAccount == nil && !store.needsDisconnectCleanup
+                      && disk.profile == legacy.profile && disk.jobs == legacy.jobs,
+                      "Retry durably disables the old connection and preserves the workspace")
             scenarios += 1
         }
         // Switching workspaces parks the unfinished note with its original workspace.

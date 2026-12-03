@@ -1687,7 +1687,7 @@ struct NativeApplicationConnection: View {
                         }
                     }
                 } else {
-                    if model.message?.hasPrefix("Disconnected for this session") == true {
+                    if model.needsDisconnectCleanup {
                         Section {
                             Button(role: .destructive) {
                                 Task { await model.disconnect() }
@@ -1805,7 +1805,7 @@ struct NativeApplicationConnection: View {
                           captured.serviceAddress == model.editContext.serviceAddress else { issue = "The connection changed. It has been kept."; return }
                     Task {
                         await model.disconnect()
-                        if !model.connected, model.message?.hasPrefix("Disconnected for this session") != true { dismiss() }
+                        if !model.connected && !model.needsDisconnectCleanup { dismiss() }
                     }
                 }
                 Button(l10n("Keep connected"), role: .cancel) { disconnectContext = nil }
