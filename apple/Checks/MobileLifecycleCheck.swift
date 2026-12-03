@@ -832,6 +832,31 @@ private final class LifecycleSuite {
                       "Relaunch after a valid re-pair restores the custom connection and the private draft")
             scenarios += 1
         }
+        // A replacement pairing that cannot remove the previous token must keep that token and connection.
+        do {
+            let service = TestService()
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" {
+                    return ["ok": .bool(true), "sessionToken": .string("replacement-token"), "workspaceId": .string("workspace-a"),
+                            "profile": .object(self.server(3, name: "Replacement"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let tokens = TestTokens(); tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(try initial(), service: service, tokens: tokens)
+            let before = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            let replaced = await store.connect(address: "https://first.example", code: "SYNTHETIC")
+            let after = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(!replaced && store.connected && store.profile.firstName == "Example"
+                      && store.message == "Keychain temporarily locked"
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && after == before
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("SYNTHETIC") }
+                      && !service.calls.contains { ["profile", "submit", "advance", "workspace"].contains($0.route) },
+                      "A locked previous token keeps the current connection and stores no replacement token")
+            scenarios += 1
+        }
         // A save while pairing is in flight must checkpoint the note, not merely say that it did.
         do {
             let service = TestService()
