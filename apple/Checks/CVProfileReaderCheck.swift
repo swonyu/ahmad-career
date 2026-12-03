@@ -106,6 +106,30 @@ struct CVProfileReaderCheck {
                 && header.values[.workModes] == "on-site, hybrid, remote",
                 "read location and explicit availability as separate contact header details")
         }
+        let fullyRemotePDF = renderedTextPDF("Nora Example\nJeddah, Saudi Arabia · Fully remote · Full-time or part-time\nnora@example.test | +966 501234567")
+        if case .suggestions(let value, scanned: false) = CVProfileReader.inspect(fullyRemotePDF, fingerprint: "fictional-fully-remote").outcome {
+            check(value.values[.city] == "Jeddah" && value.values[.country] == "SA"
+                && value.values[.workModes] == "remote",
+                "a fully remote contact-header segment expresses remote preference without treating hours as a mode")
+        } else { preconditionFailure("fictional fully remote PDF must be reviewable") }
+        for explicitRemote in ["Remote only", "100% remote"] {
+            let value = CVProfileSuggestions(text: "Nora Example\nJeddah, Saudi Arabia · \(explicitRemote)\nnora@example.test",
+                                             fingerprint: "fictional-explicit-remote-equivalent")
+            check(value.values[.workModes] == "remote", "an equivalent explicit remote-only contact segment is recognized")
+        }
+        let pastRemote = CVProfileSuggestions(text: """
+            Nora Example
+            Jeddah, Saudi Arabia
+            nora@example.test
+            PROFESSIONAL EXPERIENCE
+            Jeddah, Saudi Arabia · Fully remote
+            Built fictional training tools in a past role.
+            """, fingerprint: "fictional-past-remote")
+        check(pastRemote.values[.workModes] == nil,
+              "a past employment location and fully remote work arrangement do not set current preferences")
+        let proseRemote = CVProfileSuggestions(text: "Nora Example\nJeddah, Saudi Arabia · Worked fully remote on fictional tooling\nnora@example.test",
+                                               fingerprint: "fictional-remote-prose")
+        check(proseRemote.values[.workModes] == nil, "remote employment prose in the header is not a preference")
         let qaRole = "Nora Example\nSoftware QA | Web, Mobile & API Testing\n"
         let noLocation = CVProfileSuggestions(text: qaRole + "nora@example.test", fingerprint: "role-only")
         let withLocation = CVProfileSuggestions(text: qaRole + "Jeddah, Saudi Arabia | Available immediately\nnora@example.test",

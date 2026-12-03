@@ -1105,15 +1105,22 @@ struct CVProfileSuggestions {
 
     private static func workModes(header: [String], lines: [String]) -> String? {
         let labeledModes = labeled(lines, labels: ["Work preference", "Work preferences", "Work modes", "Work arrangements", "نمط العمل", "أنماط العمل", "تفضيلات العمل"])
-        let openings = header.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "·•|—")) }.compactMap { part -> String? in
-            let text = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            for prefix in ["open to ", "available for "] where text.hasPrefix(prefix) { return String(text.dropFirst(prefix.count)) }
-            if text.range(of: #"^available (?:full|part)[- ]time\s*\("#, options: .regularExpression) != nil,
-               let start = text.firstIndex(of: "("), text.hasSuffix(")") {
-                return String(text[text.index(after: start)..<text.index(before: text.endIndex)])
+        let contactBoundary = header.prefix { !sectionHeadings.contains(heading($0)) }.count
+        let openings = header.enumerated().flatMap { index, line -> [String] in
+            line.components(separatedBy: CharacterSet(charactersIn: "·•|—")).compactMap { part -> String? in
+                let text = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                for prefix in ["open to ", "available for "] where text.hasPrefix(prefix) { return String(text.dropFirst(prefix.count)) }
+                if text.range(of: #"^available (?:full|part)[- ]time\s*\("#, options: .regularExpression) != nil,
+                   let start = text.firstIndex(of: "("), text.hasSuffix(")") {
+                    return String(text[text.index(after: start)..<text.index(before: text.endIndex)])
+                }
+                // An exact remote-only segment next to a current contact location
+                // is a preference; the same words in employment prose are not.
+                if ["fully remote", "remote only", "100% remote"].contains(text),
+                   index < contactBoundary, headerLocation([line]) != nil { return "remote" }
+                // Standalone enumerations in the contact header can also express availability.
+                return [",", "،", " or ", " أو "].contains(where: { text.contains($0) }) ? text : nil
             }
-            // Standalone enumerations in the contact header can also express availability.
-            return [",", "،", " or ", " أو "].contains(where: { text.contains($0) }) ? text : nil
         }
         let definitions = [("on-site", ["on-site", "on site", "onsite", "حضوري", "حضورياً"]),
             ("hybrid", ["hybrid", "هجين"]), ("remote", ["remote", "عن بعد", "عن بُعد"])]
