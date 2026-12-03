@@ -2371,7 +2371,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [spoken], timeout: 5), .completed,
                            "First save moves the result onto the static status that replaced the button")
             XCTAssertEqual(app.staticTexts.matching(identifier: "discovery.saved").count, 1)
-            XCTAssertFalse(app.buttons["discovery.saveFeedback"].exists, "The result is not a second action")
+            XCTAssertFalse(app.staticTexts.matching(identifier: "discovery.saveFeedback").firstMatch.exists,
+                           "The visible feedback must not become a second spoken element")
             app.navigationBars[detailTitle].buttons.firstMatch.tap()
             let returned = element("discovery.job.fixture-design", app: app)
             reveal(returned, in: app)
@@ -2380,7 +2381,7 @@ final class CareerFinderUITests: XCTestCase {
             let again = element("discovery.saved", app: app)
             let stable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 again.exists && again.label == status && !app.buttons["discovery.saveOpportunity"].exists
-                    && !app.staticTexts[feedback].exists
+                    && !app.staticTexts.matching(identifier: "discovery.saveFeedback").firstMatch.exists
             }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [stable], timeout: 5), .completed,
                            "Opening the saved role again keeps the status and does not repeat the save result")
