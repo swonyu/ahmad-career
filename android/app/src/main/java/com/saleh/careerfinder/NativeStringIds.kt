@@ -1447,6 +1447,7 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "Saved opportunities" to R.string.c_28a3aa2f4c23,
     "Saved opportunity" to R.string.c_a6af2ba683a3,
     "Saved phone profile" to R.string.c_34231c58fb70,
+    "Saved posting excerpt" to R.string.c_6285a78affdf,
     "Saved records could not be read. They have been preserved; no new changes will overwrite that file." to R.string.c_e740bea66ec8,
     "Saved result from an earlier check" to R.string.c_826c7e8e8911,
     "Saved to your workspace" to R.string.c_8c9ede585e9a,
@@ -1549,10 +1550,10 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "Show source details" to R.string.c_94d18ce0e3e1,
     "Showing {0} of {1} matches within these boards" to R.string.c_cb514829e9c1,
     "Showing {0} of {1} records" to R.string.c_84d32dbb8997,
-    "Sign in and get a code" to R.string.c_837d4890ab42,
 )
 
 private fun nativeCopyIds10(): Map<String, Int> = mapOf(
+    "Sign in and get a code" to R.string.c_837d4890ab42,
     "Sign in using your browser, then enter the one-time code here." to R.string.c_5a76cb5951ad,
     "Sign in with Google" to R.string.c_1dbcee682443,
     "Sign in with LinkedIn" to R.string.c_997fca9ed423,
@@ -1702,10 +1703,10 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "The export destination could not be opened. Your phone data is unchanged." to R.string.c_0cd5934d65b1,
     "The first PDF page could not be read." to R.string.c_425c9db64146,
     "The fit assessment and requirement summary reflect that research date." to R.string.c_f4cfa2033632,
-    "The full current result set could not be verified. Search again before reviewing applications." to R.string.c_6f73dd27ce63,
 )
 
 private fun nativeCopyIds11(): Map<String, Int> = mapOf(
+    "The full current result set could not be verified. Search again before reviewing applications." to R.string.c_6f73dd27ce63,
     "The historical recovery file could not be verified. Your existing data is kept. Reconnect and refresh before changing these details." to R.string.c_25a5f51b2757,
     "The historical recovery index is full. Existing evidence is kept." to R.string.c_ee0f50275f51,
     "The historical workspace checksum did not match." to R.string.c_47f3cc2923ba,
@@ -1855,10 +1856,10 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "The workspace changed. The protected recovery file is kept with its original workspace." to R.string.c_f1123cb47b94,
     "There are no applications ready to send. A rate-limited application must finish its cooldown first." to R.string.c_1ea1b0e77bc6,
     "There is no saved phone draft to copy." to R.string.c_3ffdac926510,
-    "There is no verified historical recovery file to export." to R.string.c_107c8cfb9077,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
+    "There is no verified historical recovery file to export." to R.string.c_107c8cfb9077,
     "There is not enough free space for the complete recovery file. Free some space and try again; your earlier data is kept." to R.string.c_deda64c9f882,
     "There is too much information to load at once. Your earlier saved information is still here." to R.string.c_fcaa1584943a,
     "These actions apply to the workspace currently open on this phone." to R.string.c_d4c2e48e3c01,
@@ -2008,10 +2009,10 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "This search returned too many results. Narrow it and search again." to R.string.c_37fccfa0cde0,
     "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location." to R.string.c_cd2498ce1cca,
     "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." to R.string.c_37e47dc2547e,
-    "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." to R.string.c_56e8fa8ab8dd,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
+    "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." to R.string.c_56e8fa8ab8dd,
     "This sign-in method is currently unavailable." to R.string.c_b76a7287d90d,
     "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only." to R.string.c_053a34ebb1a4,
     "This storage provider cannot open earlier recovery areas." to R.string.c_4d54a5a162e5,
@@ -2161,10 +2162,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "You marked a job in this review as already applied. Prepare a new review before continuing." to R.string.c_0de10b4fa43c,
     "You marked this as applied" to R.string.c_90752ecb63d6,
     "You marked: " to R.string.c_68a465de84a9,
-    "You marked: {0}" to R.string.c_5fb19eb9ee8c,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "You marked: {0}" to R.string.c_5fb19eb9ee8c,
     "You reported an application" to R.string.c_0dc5fe4e0ea3,
     "You stay in control" to R.string.c_faa171843999,
     "You will need a new code to reconnect. Your saved records stay available, and applications already sent to employers are unchanged." to R.string.c_2f2aa7452ed4,
@@ -2314,9 +2315,9 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "العربية" to R.string.c_d27415986305,
     "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)" to R.string.c_aae6b827c5ec,
     "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" to R.string.c_f311e67d37f9,
-    "حلل إعلان وظيفة باستخدام \\(.applicationName)" to R.string.c_d4867b2c895b,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
+    "حلل إعلان وظيفة باستخدام \\(.applicationName)" to R.string.c_d4867b2c895b,
     "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" to R.string.c_1164340e9445,
 )
