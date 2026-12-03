@@ -485,6 +485,25 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(card.visibleJobs.map(\.id), [senior])
     }
 
+    func testOpeningTheAlertLoadsALaterPageForTheRememberedRole() async throws {
+        let fixture = try await startedWatch()
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-watch/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-discovery.json"),
+            service: PagedDiscovery(root: fixture.root))
+        discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(discovery.jobs.count, 2)
+        XCTAssertEqual(discovery.visibleJobs.map(\.id), [second])
+    }
+
     func testOpeningTheAlertShowsOnlyTheRememberedRole() async throws {
         let fixture = try await startedWatch()
         let role = try XCTUnwrap(fixture.discovery.jobs.first)
@@ -732,6 +751,26 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class PagedDiscovery: CareerDiscoveryServing {
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let jobs = page.jobs
+            guard jobs.count == 2 else { throw DiscoveryFailure(message: "The paged fixture expected two roles.") }
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [jobs[0]], sources: page.sources, nextCursor: "second", totalMatches: jobs.count,
+                    limited: page.limited, notice: page.notice)
+            }
+            guard cursor == "second" else { throw DiscoveryFailure(message: "The paged fixture rejected an unexpected page.") }
+            return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                jobs: [jobs[1]], sources: page.sources, nextCursor: nil, totalMatches: jobs.count,
+                limited: page.limited, notice: page.notice)
+        }
+    }
 
     @MainActor private final class UnavailableAfterFirstSearch: CareerDiscoveryServing {
         private let root: URL

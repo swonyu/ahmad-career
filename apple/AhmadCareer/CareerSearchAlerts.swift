@@ -530,6 +530,17 @@ final class CareerSearchAlerts: ObservableObject {
             if discovery.query == saved.query { discovery.query = draft }
             return
         }
+        // A remembered role can sit past the first page. Keep the pages that
+        // belong to this search until those roles are loaded or the pages end.
+        var pages = 0
+        while !matches.isEmpty, discovery.canLoadMore, pages < 40,
+              !Set(matches).isSubset(of: Set(discovery.jobs.map(\.id))) {
+            pages += 1
+            await discovery.search(more: true)
+            guard discovery.error == nil, discovery.lastQuery == saved.query,
+                  ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { break }
+        }
+        guard discovery.error == nil, discovery.lastQuery == saved.query else { return }
         discovery.focusAlertMatches(matches, query: saved.query)
     }
 
