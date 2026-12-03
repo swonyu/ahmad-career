@@ -116,7 +116,7 @@ struct NativeDiscoveryScreen: View {
             }
             Section {
                 if discovery.page == nil && applications.profile.hasContent {
-                    Text(l10n("Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs."))
+                    Text(l10n("Your saved profile and CV do not start a search. Choose how to search below."))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.profileSearchExplanation")
@@ -149,11 +149,18 @@ struct NativeDiscoveryScreen: View {
                         .accessibilityIdentifier("discovery.location")
                 }
                 if discovery.query.location.isEmpty, let city = profileCitySuggestion {
+                    let saudiChoice = discovery.savedSaudiCitySearchChoice(city: city, country: applications.profile.country)
                     Button {
                         focusedField = nil
-                        discovery.query.location = city
+                        if saudiChoice != nil {
+                            Task { await discovery.searchSavedSaudiCity(city: city, country: applications.profile.country) }
+                        } else {
+                            discovery.query.location = city
+                        }
                     } label: {
-                        Label(l10n.format("Use saved city: {0}", [city]), systemImage: "location.circle")
+                        Label(l10n.format(saudiChoice == nil ? "Use saved city: {0}"
+                            : "Search listed Saudi employer boards in {0}", [city]),
+                            systemImage: saudiChoice == nil ? "location.circle" : "magnifyingglass")
                             .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("discovery.profileCity")

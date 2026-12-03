@@ -1018,8 +1018,13 @@ final class NativeApplicationsStore: ObservableObject {
             let server = try ApplicationServerProfile(profileObject)
             let account = "workspace/" + workspace + "/" + UUID().uuidString
             let previousScope = state.recordScope
+            let targetScope = PhoneRecordScope(origin: origin.absoluteString, workspaceID: workspace)
+            // A parked workspace may have private CV sections; never copy sections from the workspace being left.
+            let targetProfile = previousScope == targetScope ? state.profile
+                : state.workspaceDrafts.first(where: { $0.scope == targetScope })?.profile
             var next = state
             next.connect(address: origin.absoluteString, workspace: workspace, account: account, server: server)
+            if !next.profileNeedsSync, let targetProfile { next.profile.retainCVSections(from: targetProfile) }
             if let initialWorkspace { try retainRecovery(initialWorkspace, into: &next, origin: origin.absoluteString) }
             let oldClient = client; let oldAccount = state.tokenAccount
             let previous = state
@@ -1107,6 +1112,7 @@ final class NativeApplicationsStore: ObservableObject {
                 throw MobileApplicationError(message: "The service returned an older profile. Your current draft and review are preserved.")
             }
             var next = state; next.receive(server)
+            if !next.profileNeedsSync { next.profile.retainCVSections(from: state.profile) }
             // A complete fresh view retires its prior active projection; archived raw files remain in the catalog.
             // A dirty draft keeps its own prior evidence until the user repairs or replaces that draft.
             if !next.profileNeedsSync { let activeScope = next.recordScope; next.historicalRecovery.removeAll { $0.matches(activeScope) } }
@@ -1212,7 +1218,8 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state
             if wasDirty { next.retainDraft(original, basedOn: context.revision) }
-            else if !next.useLatestProfile() { next.profile = original; next.profileNeedsSync = false; next.profileRevision = context.revision }
+            else if next.useLatestProfile() { next.profile.retainCVSections(from: state.profile) }
+            else { next.profile = original; next.profileNeedsSync = false; next.profileRevision = context.revision }
             try persist(next)
             return true
         } catch { message = error.localizedDescription; return false }
@@ -1222,6 +1229,7 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state
             guard next.useLatestProfile() else { throw MobileApplicationError(message: "Refresh the service profile before replacing your draft.") }
+            next.profile.retainCVSections(from: state.profile)
             try persist(next); plan = nil; return true
         } catch { message = error.localizedDescription; return false }
     }
@@ -1282,6 +1290,7 @@ final class NativeApplicationsStore: ObservableObject {
                 throw MobileApplicationError(message: "The service did not confirm the CV change. Refresh the online profile and review your draft.")
             }
             var acknowledged = state; acknowledged.acknowledge(server)
+            acknowledged.profile.retainCVSections(from: draft)
             try retainRecovery(saved, into: &acknowledged, origin: client.origin.absoluteString)
             do { try persist(acknowledged) }
             catch {

@@ -451,6 +451,14 @@
     "arguments": 2
   },
   {
+    "key": "Search listed Saudi employer boards in {0}",
+    "parts": [
+      "Search listed Saudi employer boards in ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Your draft is kept. Before sharing it: {0}",
     "parts": [
       "Your draft is kept. Before sharing it: ",

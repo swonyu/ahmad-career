@@ -1191,7 +1191,159 @@ private final class LifecycleSuite {
         }
     }
 
+    func cvSectionsLifecycle() async throws {
+        let sections = [CVProfileSection(title: "Experience", text: "Built a synthetic service.\nReviewed <b>literal</b> & quoted \"text\"."),
+                        CVProfileSection(title: "التعليم", text: "بيانات تدريب تجريبية")]
+        var selected = PhoneApplicationProfile()
+        selected.firstName = "Example"; selected.email = "example@example.invalid"
+        try selected.selectResume(pdf, filename: "Synthetic-A.pdf")
+        selected.cvSections = sections
+
+        var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selected)) as! [String: Any]
+        legacy.removeValue(forKey: "cvSections")
+        let oldProfile = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONSerialization.data(withJSONObject: legacy))
+        try check(oldProfile.cvSections.isEmpty && oldProfile.resumeSHA256 == selected.resumeSHA256,
+                  "A pre-sections phone profile still decodes with an empty section list")
+        var samePDF = selected
+        try samePDF.selectResume(pdf, filename: "Renamed-A.pdf")
+        try check(samePDF.cvSections == sections, "Selecting identical PDF bytes keeps its edited sections")
+        var replacement = selected
+        try replacement.selectResume(pdf + Data("\n% synthetic replacement".utf8), filename: "Synthetic-B.pdf")
+        try check(replacement.cvSections.isEmpty, "A different PDF clears the prior PDF's sections")
+        var removed = selected; removed.removeResume()
+        try check(removed.cvSections.isEmpty, "Removing the PDF clears its sections")
+        var metadataOnly = selected; metadataOnly.adoptResumeMetadata(from: selected)
+        try check(metadataOnly.cvSections == sections && metadataOnly.resumeData == nil,
+                  "Acknowledging metadata for the same PDF keeps private sections")
+        metadataOnly.adoptResumeMetadata(from: replacement)
+        try check(metadataOnly.cvSections.isEmpty, "Adopting a different service PDF clears old sections")
+        try check(selected.payload()["cvSections"] == nil,
+                  "Private CV sections do not enter the strict hosted profile payload")
+        scenarios += 1
+
+        do {
+            let service = TestService()
+            let (local, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let localSaved = await local.saveProfile(selected, context: local.editContext)
+            try check(localSaved, "Local Save accepts synthetic CV sections")
+            let cold = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(cold.profile.cvSections == sections && cold.profile.resumeSHA256 == selected.resumeSHA256
+                      && cold.profile.resumeData == pdf && service.calls.isEmpty,
+                      "Local Save and cold load retain the exact sections and PDF without transport")
+            scenarios += 1
+        }
+
+        do {
+            var phone = try initial()
+            phone.retainDraft(selected, basedOn: 3)
+            let serviceA = TestService(), serviceB = TestService("https://second.example")
+            serviceA.handle = { call in
+                if call.route == "profile" {
+                    let submitted = call.body?["profile"]?.object ?? [:]
+                    let upload = submitted["resume"]?.object ?? [:]
+                    let publicResume = try self.acceptedPublicResume(upload)
+                    return ["ok": .bool(true), "profile": .object(self.server(4, resume: .object(publicResume)))]
+                }
+                if call.route == "session" {
+                    return ["sessionToken": .string("synthetic-a-token"), "workspaceId": .string("workspace-a"),
+                            "profile": .object(self.server(4, resume: self.metadata(selected)))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(4, resume: self.metadata(selected))
+            }
+            serviceB.handle = { call in
+                if call.route == "session" {
+                    return ["sessionToken": .string("synthetic-b-token"), "workspaceId": .string("workspace-b"),
+                            "profile": .object(self.server(1, name: "Person B"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(1, name: "Person B", workspace: "workspace-b")
+            }
+            let factory: NativeApplicationsStore.ClientFactory = { origin, token in
+                let service = origin.host == "second.example" ? serviceB : serviceA
+                service.token = token
+                return service
+            }
+            let (connected, folder, tokens) = try fixture(phone, service: serviceA, factory: factory)
+            let connectedSaved = await connected.saveProfile(selected, context: connected.editContext)
+            try check(connectedSaved,
+                      "Connected Save accepts the synthetic PDF and its local sections")
+            let submitted = serviceA.calls.first(where: { $0.route == "profile" })?.body?["profile"]?.object ?? [:]
+            try check(submitted["cvSections"] == nil && submitted["resume"]?.object != nil
+                      && connected.profile.cvSections == sections && connected.profile.resumeData == nil
+                      && !connected.profileNeedsSync,
+                      "Connected Save uploads only contract fields and retains sections after metadata acknowledgement")
+            let cold = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: factory)
+            try check(cold.profile.cvSections == sections && cold.profile.resumeSHA256 == selected.resumeSHA256,
+                      "Connected cold load retains sections even though the saved profile has metadata only")
+            let refreshed = await cold.refresh()
+            try check(refreshed && cold.profile.cvSections == sections,
+                      "A same-PDF service refresh retains the local section text")
+            let latestSelected = cold.useLatestProfile(context: cold.editContext)
+            try check(latestSelected && cold.profile.cvSections == sections
+                      && cold.latestServerProfile?.cvSections.isEmpty == true,
+                      "Choosing the latest same-PDF service profile keeps only the phone's private sections")
+            let switchedToB = await cold.connect(address: "https://second.example", code: "SYNTHETIC")
+            try check(switchedToB
+                      && cold.profile.cvSections.isEmpty && cold.profile.firstName == "Person B",
+                      "Switching to another workspace does not display the first workspace's sections")
+            let switchedBack = await cold.connect(address: "https://first.example", code: "SYNTHETIC")
+            try check(switchedBack
+                      && cold.profile.cvSections == sections && cold.profile.resumeSHA256 == selected.resumeSHA256,
+                      "Returning to the original workspace restores sections only for its matching PDF")
+            serviceA.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(5, resume: self.metadata(replacement))
+            }
+            let changedPDF = await cold.refresh()
+            try check(changedPDF && cold.profile.cvSections.isEmpty
+                      && cold.profile.resumeSHA256 == replacement.resumeSHA256,
+                      "A different server PDF retires the previous local section text")
+            scenarios += 1
+        }
+
+        do {
+            var state = PhoneApplicationState(); state.profile = selected
+            let backup = PhoneWorkspaceBackup(draft: state.activeDraft, records: [], recordDrafts: [], submissionHolds: [])
+            let encoded = try JSONEncoder().encode(backup)
+            let wire = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+            let data = wire["data"] as! [String: Any]
+            let exportedProfile = data["profile"] as! [String: Any]
+            let extensionFields = (wire["extensions"] as! [String: Any])["ios"] as! [String: Any]
+            try check(exportedProfile["cvSections"] == nil
+                      && extensionFields["cvSectionsSHA256"] as? String == selected.resumeSHA256
+                      && (extensionFields["cvSections"] as? [[String: String]])?.count == sections.count,
+                      "Portable export keeps sections in the iPhone extension without changing the common profile contract")
+            let imported = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: encoded).draft.profile
+            try check(imported.cvSections == sections && imported.resumeData == pdf,
+                      "A backup with verified PDF bytes restores exact bilingual and literal markup text")
+            let (importStore, _, _) = try fixture(PhoneApplicationState(), service: TestService())
+            let merged = importStore.mergeBackup(try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: encoded),
+                                                 context: importStore.workspaceActionContext)
+            try check(merged && importStore.profile.cvSections == sections && importStore.profile.resumeData == pdf,
+                      "The actual phone import retains sections only with its verified PDF")
+            var tampered = wire
+            var extensions = tampered["extensions"] as! [String: Any]
+            var ios = extensions["ios"] as! [String: Any]
+            ios["cvSectionsSHA256"] = String(repeating: "0", count: 64)
+            extensions["ios"] = ios; tampered["extensions"] = extensions
+            try check((try? JSONDecoder().decode(PhoneWorkspaceBackup.self,
+                from: JSONSerialization.data(withJSONObject: tampered))) == nil,
+                "A section extension with the wrong PDF hash is rejected")
+            state.profile = selected; state.profile.adoptResumeMetadata(from: selected)
+            let metadataBackup = PhoneWorkspaceBackup(draft: state.activeDraft, records: [], recordDrafts: [], submissionHolds: [])
+            let metadataWire = try JSONSerialization.jsonObject(with: JSONEncoder().encode(metadataBackup)) as! [String: Any]
+            let metadataIOS = (metadataWire["extensions"] as! [String: Any])["ios"] as! [String: Any]
+            let metadataImport = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: JSONEncoder().encode(metadataBackup))
+            try check(metadataIOS["cvSectionsSHA256"] as? String == selected.resumeSHA256
+                      && metadataImport.draft.profile.cvSections.isEmpty,
+                      "Metadata-only export keeps readable section text, but import does not attach it without verified PDF bytes")
+            scenarios += 1
+        }
+    }
+
     func run() async throws {
+        try await cvSectionsLifecycle()
         try await tokenCleanupTransactions()
         try await blankPairingCodeRejection()
         try await expiredConnectionKeepsDrafts()

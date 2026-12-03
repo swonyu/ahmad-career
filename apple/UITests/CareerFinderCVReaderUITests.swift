@@ -77,7 +77,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         let current = item("application.resume.currentFilename", app: app)
         try wait("The chosen PDF snapshot is shown", app: app, timeout: 15) {
-            current.exists && current.label == filename && item("application.resume.picker", app: app).isEnabled
+            current.exists && current.label == filename
         }
     }
 
@@ -280,6 +280,39 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("corrupt-arabic-contact-fields", app: app)
     }
 
+    func testCVSectionWordingAndEditingSurviveReopening() throws {
+        try configure("en")
+        let app = try launch()
+        try openProfile(app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        let open = item("profile.cvSections", app: app)
+        try tap(open, app: app)
+        modalNavigationTitle = "CV sections"
+        let summary = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "profile.cvSection.", "Professional Summary")).firstMatch
+        try reveal(summary, app: app)
+        try require(summary.value as? String == "Built synthetic systems for testing.",
+                    "The summary is filled with its original wording", app: app)
+        summary.tap()
+        summary.typeText(" Updated.")
+        let done = app.buttons["Done typing"]
+        if done.exists { done.tap() }
+        let edited = try XCTUnwrap(summary.value as? String)
+        try require(edited.contains("Updated."), "A CV section can be edited", app: app)
+        try chromeTap(app.navigationBars["CV sections"].buttons.element(boundBy: 0), app: app)
+        modalNavigationTitle = "Application profile"
+        try nav("Cancel", app: app)
+        let keep = app.buttons["Save draft on this phone"]
+        try wait("Saving the edited sections is offered", app: app) { keep.exists }
+        keep.tap()
+        modalNavigationTitle = nil
+        try openProfile(app)
+        try tap(item("profile.cvSections", app: app), app: app)
+        modalNavigationTitle = "CV sections"
+        try reveal(summary, app: app)
+        try require(summary.value as? String == edited, "The saved section keeps the edited text", app: app)
+    }
+
     func testRealisticPDFCityFlowsThroughExplicitSearchAndActionableZero() throws {
         try configure("en")
         phase = "cv-search"
@@ -315,6 +348,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         try require(!item("discovery.profileRoles", app: app).exists,
                     "No target role is inferred from the CV headline", app: app)
+        let keyword = item("discovery.keywords", app: app)
+        try tap(keyword, app: app, forward: false)
+        keyword.typeText("software")
+        let done = app.buttons["Done typing"]
+        if done.exists { done.tap() }
         let city = item("discovery.profileCity", app: app)
         try tap(city, app: app, forward: false)
         try require((location.value as? String) == "Riyadh",

@@ -1417,6 +1417,11 @@ final class MobileApplicationClient: MobileApplicationServing {
 
 }
 
+struct CVProfileSection: Codable, Equatable {
+    var title: String
+    var text: String
+}
+
 struct PhoneApplicationProfile: Codable, Equatable {
     var firstName = "", lastName = "", email = "", phone = "", city = "", country = ""
     var headline = "", skills = "", targetRoles = "", targetCountries = "", website = "", linkedin = ""
@@ -1428,10 +1433,12 @@ struct PhoneApplicationProfile: Codable, Equatable {
     var resumeRemoved = false
     var resumeSize: Int?
     var resumeSHA256: String?
+    /// Parsed CV content stays in this phone's draft. It is never included in the service profile payload.
+    var cvSections: [CVProfileSection] = []
     init() {}
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin
-        case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256
+        case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256, cvSections
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1447,6 +1454,7 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeName = try c.decode(String.self, forKey: .resumeName); resumeData = try c.decodeIfPresent(Data.self, forKey: .resumeData)
         resumeChanged = try c.decode(Bool.self, forKey: .resumeChanged); resumeRemoved = try c.decode(Bool.self, forKey: .resumeRemoved)
         resumeSize = try c.decodeIfPresent(Int.self, forKey: .resumeSize); resumeSHA256 = try c.decodeIfPresent(String.self, forKey: .resumeSHA256)
+        cvSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .cvSections) ?? []
     }
     var hasContent: Bool {
         [firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin]
@@ -1455,12 +1463,15 @@ struct PhoneApplicationProfile: Codable, Equatable {
     }
     mutating func selectResume(_ data: Data, filename: String) throws {
         if let error = MobileApplicationPolicy.resumeError(data, filename: filename) { throw MobileApplicationError(message: error) }
+        let previousSHA256 = resumeSHA256
         resumeData = data; resumeName = filename; resumeSize = data.count
         resumeSHA256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        if previousSHA256?.lowercased() != resumeSHA256 { cvSections = [] }
         resumeChanged = true; resumeRemoved = false
     }
     mutating func removeResume() {
         resumeData = nil; resumeName = ""; resumeSize = nil; resumeSHA256 = nil
+        cvSections = []
         resumeChanged = true; resumeRemoved = true
     }
     func confirmsResumeChange(in saved: PhoneApplicationProfile) -> Bool {
@@ -1473,8 +1484,20 @@ struct PhoneApplicationProfile: Codable, Equatable {
             && saved.resumeSHA256?.lowercased() == digest
     }
     mutating func adoptResumeMetadata(from other: PhoneApplicationProfile) {
+        let previousDigest = resumeSHA256?.lowercased()
+        if previousDigest?.isEmpty != false || previousDigest != other.resumeSHA256?.lowercased() { cvSections = [] }
         resumeName = other.resumeName; resumeSize = other.resumeSize; resumeSHA256 = other.resumeSHA256
         resumeData = nil; resumeChanged = false; resumeRemoved = false
+    }
+    /// A service response contains only CV metadata; keep local sections for the exact same PDF.
+    mutating func retainCVSections(from previous: PhoneApplicationProfile) {
+        guard !resumeRemoved, !previous.resumeRemoved,
+              let digest = resumeSHA256?.lowercased(), !digest.isEmpty,
+              digest == previous.resumeSHA256?.lowercased() else {
+            cvSections = []
+            return
+        }
+        cvSections = previous.cvSections
     }
     var targetRoleShortcuts: [String] {
         var seen = Set<String>()
@@ -1518,6 +1541,7 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeName = object["resume"]?.object["name"]?.string ?? ""
         resumeSize = object["resume"]?.object["size"]?.integer
         resumeSHA256 = object["resume"]?.object["sha256"]?.string
+        cvSections = []
         // Server metadata never reconstructs or substitutes résumé bytes.
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }

@@ -231,6 +231,7 @@
 "CV fingerprint" = "بصمة السيرة الذاتية";
 "CV in your profile" = "السيرة الذاتية في ملفك الشخصي";
 "CV not recorded" = "لم يُسجّل ملف السيرة الذاتية";
+"CV sections" = "أقسام السيرة الذاتية";
 "CV stored in this application workspace." = "السيرة الذاتية محفوظة في مساحة التقديم هذه.";
 "CV-filled details were removed. Your other edits were kept." = "أُزيلت التفاصيل المعبّأة من السيرة الذاتية. احتفظنا بتعديلاتك الأخرى.";
 "Cancel" = "إلغاء";
@@ -1389,6 +1390,7 @@
 "Search is temporarily busy. Wait before trying again." = "خدمة البحث مشغولة مؤقتًا. انتظر قبل إعادة المحاولة.";
 "Search jobs" = "البحث عن وظائف";
 "Search listed Saudi employer boards" = "البحث في لوحات جهات العمل السعودية المذكورة";
+"Search listed Saudi employer boards in {0}" = "ابحث في صفحات وظائف جهات العمل السعودية المذكورة في {0}";
 "Search privacy and data use" = "خصوصية البحث واستخدام البيانات";
 "Search receipts by role, employer or reference" = "البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي";
 "Search saved opportunities" = "البحث في الفرص المحفوظة";
@@ -2124,7 +2126,7 @@
 "Your request to remove the PDF is kept." = "تم الاحتفاظ بطلبك لإزالة ملف PDF.";
 "Your résumé" = "سيرتك الذاتية";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل.";
-"Your saved profile and CV do not start a search. Choose search fields here, then tap Search jobs." = "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر معايير البحث هنا، ثم اضغط «البحث عن وظائف».";
+"Your saved profile and CV do not start a search. Choose how to search below." = "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر طريقة البحث أدناه.";
 "Your saved roles are still here. Clear the search to see them again." = "وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا.";
 "Your search changed. Search again to use the current fields; previous results are kept." = "تغيرت معايير البحث. ابحث مجددًا باستخدام الحقول الحالية؛ احتُفظ بالنتائج السابقة.";
 "Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer." = "المرحلة والتواريخ والملاحظات خاصة بك. تساعد علامة «تم التقديم» في تجنب الطلبات المكررة؛ ولا تنشئ إيصال إرسال من مزوّد الخدمة ولا تتواصل مع جهة العمل.";

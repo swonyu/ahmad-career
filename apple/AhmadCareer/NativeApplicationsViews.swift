@@ -648,10 +648,12 @@ private struct CVImportPatch {
 
     let fingerprint: String
     private var entries: [CVProfileSuggestions.Field: Entry]
+    private var importedSections: [CVProfileSection]
 
     init(fingerprint: String, before: PhoneApplicationProfile, after: PhoneApplicationProfile,
          fields: Set<CVProfileSuggestions.Field>) {
         self.fingerprint = fingerprint
+        importedSections = before.cvSections.isEmpty ? after.cvSections : []
         entries = Dictionary(uniqueKeysWithValues: fields.compactMap { field in
             let previous = field.current(in: before)
             let imported = field.current(in: after)
@@ -659,18 +661,20 @@ private struct CVImportPatch {
         })
     }
 
-    var hasChanges: Bool { !entries.isEmpty }
+    var hasChanges: Bool { !entries.isEmpty || !importedSections.isEmpty }
     func contains(_ field: CVProfileSuggestions.Field) -> Bool { entries[field] != nil }
 
     /// Once a person edits an imported value, later undo/replacement leaves that field alone.
     mutating func forgetEditedFields(in profile: PhoneApplicationProfile) -> Bool {
-        let count = entries.count
+        let count = entries.count + importedSections.count
         entries = entries.filter { field, entry in field.current(in: profile) == entry.imported }
-        return entries.count != count
+        importedSections.removeAll { !profile.cvSections.contains($0) }
+        return entries.count + importedSections.count != count
     }
 
     func revertingUntouched(in profile: PhoneApplicationProfile) -> PhoneApplicationProfile {
         var result = profile
+        result.cvSections.removeAll { importedSections.contains($0) }
         for (field, entry) in entries where field.current(in: result) == entry.imported {
             field.assign(entry.previous, to: &result)
         }
@@ -957,6 +961,20 @@ struct NativeApplicationProfileEditor: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("profile.cvReview.partialPages")
                             }
+                        }
+                        if !draft.cvSections.isEmpty {
+                            NavigationLink {
+                                cvSectionsEditor
+                            } label: {
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(l10n("CV sections"))
+                                        Text(l10n("On this phone")).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "text.alignleading")
+                                }
+                            }.accessibilityIdentifier("profile.cvSections")
                         }
                         Button(l10n("Remove CV"), role: .destructive) {
                             _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
@@ -1404,6 +1422,30 @@ struct NativeApplicationProfileEditor: View {
         draft = model.profile; original = draft; originallyDirty = model.profileNeedsSync
         context = model.editContext; checkpointed = false; issue = nil
     }
+    private var cvSectionsEditor: some View {
+        NativeForm {
+            ForEach(draft.cvSections.indices, id: \.self) { index in
+                let section = draft.cvSections[index]
+                let title = section.title.isEmpty ? l10n("Additional information") : section.title
+                Section {
+                    TextField(title, text: Binding(
+                        get: { draft.cvSections.indices.contains(index) ? draft.cvSections[index].text : "" },
+                        set: { if draft.cvSections.indices.contains(index) { draft.cvSections[index].text = $0 } }
+                    ), axis: .vertical)
+                    .lineLimit(1...12)
+                    .focused($focusedField, equals: "cvSection.\(index)")
+                    .disabled(occupied || conflicts)
+                    .accessibilityLabel(title)
+                    .accessibilityIdentifier("profile.cvSection.\(index)")
+                } header: {
+                    Text(verbatim: title)
+                }
+            }
+        }
+        .navigationTitle(l10n("CV sections"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
     private func readCVDetails(_ bytes: Data, fingerprint: String) async {
         let ticket = cvReadGate.next()
         cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil
@@ -1418,11 +1460,13 @@ struct NativeApplicationProfileEditor: View {
             cvWasScanned = scanned
             let allowDefaultPreferences = !original.hasContent
             let available = suggestion.availableFields(in: draft, allowDefaultPreferences: allowDefaultPreferences)
-            if available.isEmpty {
+            let includeSections = draft.cvSections.isEmpty && !suggestion.sections.isEmpty
+            if available.isEmpty && !includeSections {
                 cvReadMessage = "Details found in the CV are already filled in your profile. Your entries were kept."
             } else {
                 let before = draft
-                let after = suggestion.applying(available, to: before, allowDefaultPreferences: allowDefaultPreferences)
+                var after = suggestion.applying(available, to: before, allowDefaultPreferences: allowDefaultPreferences)
+                if includeSections { after.cvSections = suggestion.sections }
                 let patch = CVImportPatch(fingerprint: fingerprint, before: before, after: after, fields: available)
                 draft = after
                 cvImportPatch = patch.hasChanges ? patch : nil
