@@ -148,6 +148,19 @@ struct CVProfileReaderCoverageCheck {
                   "page-one text and page-two scan both contribute in order")
         } else { preconditionFailure("mixed document omitted scanned details") }
 
+        let printPage = PDFDocument(data: textPDF("Technical planning and reporting"))!
+        let page = printPage.page(at: 0)!
+        let selected = printPage.findString("Technical planning and reporting", withOptions: [])[0]
+        let canvas = CGRect(origin: .zero, size: CGSize(width: 800, height: 1000))
+        let transform = page.pageRef!.getDrawingTransform(.mediaBox, rect: canvas, rotate: 0, preserveAspectRatio: true)
+        let box = selected.bounds(for: page).applying(transform)
+            .applying(CGAffineTransform(scaleX: 1 / canvas.width, y: 1 / canvas.height))
+        let typo = "technicalplanmngandreporting"
+        check(CVProfileReader.overlapsPrintedText(typo, box: box, on: page, imageSize: canvas.size),
+              "a near-identical OCR reading of the same printed words is redundant")
+        check(!CVProfileReader.overlapsPrintedText(typo, box: box.offsetBy(dx: 0, dy: -0.25),
+                                                   on: page, imageSize: canvas.size),
+              "similar wording in a separate raster region remains eligible for OCR")
         let mixedPage = mixedPagePDF()
         check(PDFDocument(data: mixedPage)?.page(at: 0)?.string?.contains("ada@example.test") == true,
               "same-page fixture contains selectable text")

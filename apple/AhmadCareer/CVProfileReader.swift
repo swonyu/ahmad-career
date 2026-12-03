@@ -108,7 +108,11 @@ enum CVProfileReader {
                         let recovered = corruptArabicLayer
                             ? trustedOCRTextOnCorruptArabicPage(candidate.string) : candidate.string
                         let key = comparisonKey(recovered)
-                        guard key.count >= 3, !textKey.contains(key), seen.insert(key).inserted else { return nil }
+                        guard key.count >= 3, !textKey.contains(key) else { return nil }
+                        if !corruptArabicLayer && !trustedText.isEmpty,
+                           overlapsPrintedText(key, box: observation.boundingBox, on: page,
+                                               imageSize: CGSize(width: image.width, height: image.height)) { return nil }
+                        guard seen.insert(key).inserted else { return nil }
                         return recovered
                     }
                     let ocr = limited(novel.joined(separator: "\n"), characters: maximumOCRCharactersPerPage,
@@ -154,6 +158,22 @@ enum CVProfileReader {
             if line < 12 { links[line, default: []].append(profile.absoluteString) }
         }
         return links
+    }
+
+    /// OCR can misread a selectable line on a page containing a photo. Compare only
+    /// with text under that observation so genuine text in a separate image survives.
+    static func overlapsPrintedText(_ key: String, box: CGRect, on page: PDFPage, imageSize: CGSize) -> Bool {
+        guard (5...500).contains(key.count), let ref = page.pageRef else { return false }
+        let canvas = CGRect(origin: .zero, size: imageSize)
+        let transform = ref.getDrawingTransform(.mediaBox, rect: canvas, rotate: 0, preserveAspectRatio: true)
+        let rect = box.applying(CGAffineTransform(scaleX: imageSize.width, y: imageSize.height))
+            .applying(transform.inverted()).insetBy(dx: -1, dy: -1)
+        guard let selected = page.selection(for: rect)?.string else { return false }
+        return selected.components(separatedBy: .newlines).contains { line in
+            let printed = comparisonKey(line), tolerance = max(2, key.count / 4)
+            guard !printed.isEmpty, abs(printed.count - key.count) <= tolerance else { return false }
+            return key.difference(from: printed).count <= tolerance
+        }
     }
 
     private static func trustedTextOnCorruptArabicPage(_ text: String) -> String {
@@ -436,7 +456,7 @@ struct CVProfileSuggestions {
             return 1
         }()
         let roleLine = namedRoleLine ?? pairedSpecialtyLine
-        let nameFromLayout = roleLine.map { header[$0 - 1] }
+        let nameFromLayout = roleLine.map { Self.headerIdentityLine(header[$0 - 1]) }
         let inferredHeaderName = headerName ?? nameFromLayout
         let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
         let firstNameConflict = Set(firstNameValues.map { $0.lowercased() }).count > 1
@@ -720,8 +740,14 @@ struct CVProfileSuggestions {
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
               !line.contains("@"), !line.contains(":"), !line.contains("·"), !line.hasSuffix(".") else { return false }
+        let readable = String(String.UnicodeScalarView(line.unicodeScalars.filter {
+            !CharacterSet.nonBaseCharacters.contains($0)
+        }))
         let pattern = #"(?i)(?:^|[\s|/])(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?)(?:$|[\s|/,&،-])"#
-        return line.range(of: pattern, options: .regularExpression) != nil
+        return readable.range(of: pattern, options: .regularExpression) != nil
+    }
+    private static func headerIdentityLine(_ line: String) -> String {
+        line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "|·•")))
     }
     private static let headerToolNames: Set<String> = [
         "python", "swift", "swiftui", "sql", "typescript", "javascript", "kotlin", "java", "rust", "go", "git",
@@ -787,10 +813,11 @@ struct CVProfileSuggestions {
         }
     }
     private static func isPossibleName(_ line: String) -> Bool {
-        let words = line.split(whereSeparator: { $0.isWhitespace })
-        guard (2...6).contains(words.count), line.count <= 100, !isProfessionalTitle(line),
-              !["curriculum vitae", "professional profile", "الاسم الكامل", "السيرة الذاتية", "سيرة ذاتية"].contains(heading(line)),
-              line.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil else { return false }
+        let name = headerIdentityLine(line)
+        let words = name.split(whereSeparator: { $0.isWhitespace })
+        guard (2...6).contains(words.count), name.count <= 100, !isProfessionalTitle(name),
+              !["curriculum vitae", "professional profile", "الاسم الكامل", "السيرة الذاتية", "سيرة ذاتية"].contains(heading(name)),
+              name.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil else { return false }
         return words.allSatisfy { $0.first?.isLowercase != true || ["al", "de", "del", "van", "von", "bin", "bint"].contains($0.lowercased()) }
     }
     private static func listParts(_ text: String) -> [String] {
@@ -1038,13 +1065,22 @@ struct CVProfileSuggestions {
             "أبحث", "وظائف", "أفضل", "العمل", "في", "مستعد"]
         for original in lines.prefix(8) {
             let firstSegment = original.replacingOccurrences(of: "´•", with: "·")
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "·•|—")))
                 .components(separatedBy: CharacterSet(charactersIn: "·•|—")).first ?? ""
             guard !firstSegment.contains("@"), !firstSegment.contains("://") else { continue }
             let line = firstSegment.replacingOccurrences(of: #"\s*\((?:UTC\s*[+-]\s*\d{1,2}(?::\d{2})?|[\p{L} -]{2,45} (?:national|citizen))\)\s*$"#,
                 with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
             for boundary in line.indices where line[boundary].isWhitespace || [",", "،", "-", "–"].contains(line[boundary]) {
                 let country = String(line[boundary...]).trimmingCharacters(in: separators)
-                guard let code = countryCodes[country.lowercased()], country.count > 2 || country == country.uppercased() else { continue }
+                let plainCountry = String(String.UnicodeScalarView(country.unicodeScalars.filter {
+                    !CharacterSet.nonBaseCharacters.contains($0)
+                }))
+                // Printed nationality and immediate availability can follow an explicit Saudi country name.
+                let qualifiedSaudi = plainCountry.range(of:
+                    #"^(?:المملكة العربية السعودية|السعودية)(?:\s+سعودي(?:ة)?)?(?:\s+متاح(?:ة)?\s+للبدء\s+فورا)?$"#,
+                    options: .regularExpression) != nil
+                guard let code = countryCodes[country.lowercased()] ?? (qualifiedSaudi ? "SA" : nil),
+                      country.count > 2 || country == country.uppercased() else { continue }
                 let city = String(line[..<boundary]).trimmingCharacters(in: separators)
                 let words = city.split(whereSeparator: { $0.isWhitespace })
                 // QA and IT are both country codes and common job-title abbreviations.
