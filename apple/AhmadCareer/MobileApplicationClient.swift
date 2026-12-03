@@ -257,6 +257,14 @@ enum MobileApplicationPolicy {
         return state == "confirmed" && !isVerified(value) ? "uncertain" : state
     }
     static func jobIdentity(_ text: String) -> String {
+        canonicalJobIdentity(text, presentation: false)
+    }
+    /// Saved screens can treat reordered parameters and lever attribution as one posting.
+    /// Application choices keep the historical identity, so those two saved links stay separate.
+    static func savedPresentationIdentity(_ text: String) -> String {
+        canonicalJobIdentity(text, presentation: true)
+    }
+    private static func canonicalJobIdentity(_ text: String, presentation: Bool) -> String {
         guard var parts = URLComponents(string: text), let host = parts.host?.lowercased() else { return text }
         parts.scheme = parts.scheme?.lowercased(); parts.host = host; parts.fragment = nil
         if parts.port == 443 { parts.port = nil }
@@ -264,13 +272,18 @@ enum MobileApplicationPolicy {
             let segments = parts.path.split(separator: "/")
             if segments.count >= 2 { return host + "/" + segments[0].lowercased() + "/" + segments[1].lowercased() }
         }
-        let tracking = ["gclid", "fbclid", "lever-source", "lever-origin"]
-        var items = (parts.queryItems ?? []).filter { item in
-            let name = item.name.lowercased()
-            return !name.hasPrefix("utm_") && !tracking.contains(name)
+        if presentation {
+            let tracking = ["gclid", "fbclid", "lever-source", "lever-origin"]
+            var items = (parts.queryItems ?? []).filter { item in
+                let name = item.name.lowercased()
+                return !name.hasPrefix("utm_") && !tracking.contains(name)
+            }
+            items.sort { $0.name < $1.name }
+            parts.queryItems = items.isEmpty ? nil : items
+        } else {
+            parts.queryItems = parts.queryItems?.filter { !$0.name.lowercased().hasPrefix("utm_") && !["gclid", "fbclid"].contains($0.name.lowercased()) }
+            if parts.queryItems?.isEmpty == true { parts.query = nil }
         }
-        items.sort { $0.name < $1.name }
-        parts.queryItems = items.isEmpty ? nil : items
         while parts.path.hasSuffix("/") { parts.path.removeLast() }
         return parts.string ?? text
     }

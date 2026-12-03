@@ -187,22 +187,28 @@ struct MobileApplicationCheck {
         let tracked = posting + "?utm_source=mail&gclid=abc&fbclid=def&lever-source=email#apply"
         let reversed = posting + "?b=2&a=1"
         let forward = posting + "?a=1&b=2"
-        check(MobileApplicationPolicy.jobIdentity(tracked) == MobileApplicationPolicy.jobIdentity(posting),
+        check(MobileApplicationPolicy.savedPresentationIdentity(tracked) == MobileApplicationPolicy.savedPresentationIdentity(posting),
               "Tracking parameters and a fragment do not create a second saved identity")
-        check(MobileApplicationPolicy.jobIdentity(reversed) == MobileApplicationPolicy.jobIdentity(forward),
+        check(MobileApplicationPolicy.jobIdentity(tracked) != MobileApplicationPolicy.jobIdentity(posting),
+              "A lever attribution parameter stays distinct for an application choice")
+        check(MobileApplicationPolicy.savedPresentationIdentity(reversed) == MobileApplicationPolicy.savedPresentationIdentity(forward),
               "The same query in another order is one saved identity")
+        check(MobileApplicationPolicy.jobIdentity(reversed) != MobileApplicationPolicy.jobIdentity(forward),
+              "Query order stays distinct for an application choice")
         check(MobileApplicationPolicy.jobIdentity(posting) != MobileApplicationPolicy.jobIdentity("https://jobs.example.com/roles/researcher"),
               "Two roles with different links stay distinct even when their titles match")
         let local: [String: ApplicationValue] = ["id": .string("local-a"), "url": .string(reversed), "title": .string("Designer"),
-                                                  "company": .string("Synthetic employer"), "localOnly": .bool(true)]
+                                                  "company": .string("Synthetic employer"), "localOnly": .bool(true),
+                                                  "sourceName": .string("Board A"), "checkedAt": .string("2026-11-21T18:00:00Z")]
         let linked: [String: ApplicationValue] = ["id": .string("remote-a"), "url": .string(forward), "title": .string("Designer"),
                                                    "company": .string("Synthetic employer")]
         let merged = ApplicationJobMerge(remote: [linked], local: [local], selected: ["local-a"],
                                           answers: ["local-a": ["note": .string("Private follow-up note")]])
-        check(merged.jobs.count == 1 && merged.jobs[0]["id"]?.string == "remote-a" && merged.jobs[0]["url"]?.string == forward,
-              "A linked copy replaces the local card without rewriting the linked URL")
-        check(merged.selected == ["remote-a"] && merged.answers["remote-a"]?["note"]?.string == "Private follow-up note",
-              "The private answer follows the linked identity")
+        check(merged.jobs.count == 2 && Set(merged.jobs.compactMap { $0["id"]?.string }) == ["remote-a", "local-a"],
+              "A reordered query does not replace the saved application link")
+        check(merged.selected == ["local-a"] && merged.answers["local-a"]?["note"]?.string == "Private follow-up note"
+              && merged.answers["remote-a"] == nil && merged.jobs.first { $0["id"]?.string == "local-a" }?["sourceName"]?.string == "Board A",
+              "The private answer and source stay on the selected saved link")
         let other: [String: ApplicationValue] = ["id": .string("local-b"), "url": .string("https://jobs.example.com/roles/researcher"),
                                                   "title": .string("Designer"), "company": .string("Synthetic employer"), "localOnly": .bool(true)]
         let separate = ApplicationJobMerge(remote: [linked], local: [other], selected: ["local-b"], answers: [:])

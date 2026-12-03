@@ -255,7 +255,7 @@ enum PhoneSavedJobMetadata {
         guard valid(preferred), valid(previous),
               let nextURL = preferred["url"]?.string, let oldURL = previous["url"]?.string,
               MobileApplicationPolicy.jobURL(nextURL) != nil, MobileApplicationPolicy.jobURL(oldURL) != nil,
-              MobileApplicationPolicy.jobIdentity(nextURL) == MobileApplicationPolicy.jobIdentity(oldURL) else { return preferred }
+              MobileApplicationPolicy.savedPresentationIdentity(nextURL) == MobileApplicationPolicy.savedPresentationIdentity(oldURL) else { return preferred }
         var result = preferred
         if (result["sourceName"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
            let name = previous["sourceName"]?.string { result["sourceName"] = .string(name) }
@@ -312,7 +312,7 @@ struct PhoneRecordJob: Codable, Equatable {
         sourceName = job["sourceName"]?.string; checkedAt = job["checkedAt"]?.string
         historicalProjection = job["_careerHistoricalText"]?.bool == true ? true : nil
     }
-    var identity: String { MobileApplicationPolicy.jobIdentity(url) }
+    var identity: String { MobileApplicationPolicy.savedPresentationIdentity(url) }
     var valid: Bool {
         // A stored opportunity may predate the new-entry URL limit. Keep its exact safe URL.
         historicalProjection != true && MobileApplicationPolicy.jobURL(url) != nil
@@ -404,7 +404,7 @@ extension PhoneRecordDraftCheckpoint: Codable {
         recordID = try c.decodeIfPresent(String.self, forKey: .recordID)
         revision = try c.decodeIfPresent(Int.self, forKey: .revision)
         draft = try c.decode(PhoneRecordDraft.self, forKey: .draft)
-        if stored != job.identity, MobileApplicationPolicy.jobIdentity(stored) == job.identity { stored = job.identity }
+        if stored != job.identity, MobileApplicationPolicy.savedPresentationIdentity(stored) == job.identity { stored = job.identity }
         identity = stored
     }
     func encode(to encoder: Encoder) throws {

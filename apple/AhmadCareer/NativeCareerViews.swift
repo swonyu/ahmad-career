@@ -149,8 +149,8 @@ struct NativeCareerRoot: View {
     @AppStorage(NativeAppearance.storageKey) private var appearance = NativeAppearance.system.rawValue
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     private var savedCount: Int {
-        Set(store.savedJobs.map { MobileApplicationPolicy.jobIdentity($0.url) }
-            + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity)).count
+        Set(store.savedJobs.map { MobileApplicationPolicy.savedPresentationIdentity($0.url) }
+            + applications.savedOpportunities.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.savedPresentationIdentity)).count
     }
 
     var body: some View {
@@ -672,7 +672,9 @@ struct NativeSavedApplicationDetail: View {
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     let id: String
+    @Environment(\.dismiss) private var dismiss
     @State private var rememberedIdentity: String?
+    @State private var rememberedOwner: PhoneSavedComparisonOwner?
     @State private var editingRecord = false
     @State private var reviewingVersions = false
     @State private var removing: PhoneLocalRemovalContext?
@@ -680,7 +682,7 @@ struct NativeSavedApplicationDetail: View {
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
     private var job: [String: ApplicationValue]? {
-        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity)
+        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner)
     }
     var body: some View {
         NativeList {
@@ -743,7 +745,18 @@ struct NativeSavedApplicationDetail: View {
                 if let message = applications.message { Section { Text(l10n(message)).font(.footnote).foregroundStyle(.secondary) } }
             } else { NativeEmpty(title: "This opportunity is no longer available here.", message: "Return to Saved to see your current opportunities.", icon: "bookmark") }
         }.nativeList().navigationTitle(l10n("Saved opportunity")).navigationBarTitleDisplayMode(.inline)
-            .onAppear { if let url = job?["url"]?.string { rememberedIdentity = MobileApplicationPolicy.jobIdentity(url) } }
+            .onAppear {
+                if rememberedOwner == nil { rememberedOwner = applications.savedComparisonOwner }
+                if rememberedIdentity == nil {
+                    let url = applications.savedOpportunity(id)?["url"]?.string ?? job?["url"]?.string
+                    if let url { rememberedIdentity = MobileApplicationPolicy.savedPresentationIdentity(url) }
+                }
+            }
+            .onChange(of: applications.savedComparisonOwner) { _ in
+                if applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner) == nil {
+                    dismiss()
+                }
+            }
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
             .sheet(item: $removing) { NativeSavedLinkRemoval(model: applications, context: $0) }
