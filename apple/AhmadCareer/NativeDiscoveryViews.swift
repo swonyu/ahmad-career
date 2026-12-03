@@ -526,10 +526,19 @@ struct NativeDiscoveryScreen: View {
                 }
             }
             ToolbarItemGroup(placement: .keyboard) {
-                Button(l10n("Search jobs"), action: beginSearch)
-                    .disabled(discovery.isSearching).accessibilityIdentifier("discovery.keyboardSearch")
+                Button(action: beginSearch) {
+                    Text(l10n("Search jobs"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                }
+                .disabled(discovery.isSearching).accessibilityIdentifier("discovery.keyboardSearch")
                 Spacer()
-                Button(l10n("Done typing")) { focusedField = nil }
+                Button { focusedField = nil } label: {
+                    Text(l10n("Done typing"))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("discovery.keyboardDone")
             }
         }
         .onChange(of: discovery.error) { issue in

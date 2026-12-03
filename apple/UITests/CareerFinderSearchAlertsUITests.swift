@@ -255,11 +255,17 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             }
             XCTAssertTrue(field.isHittable, field.label)
             field.tap()
-            field.typeText("synthetic-switch")
             let keyboardSearch = app.buttons["discovery.keyboardSearch"]
-            if keyboardSearch.waitForExistence(timeout: 2), keyboardSearch.isHittable {
+            let keyboardDone = app.buttons["discovery.keyboardDone"]
+            if keyboardSearch.waitForExistence(timeout: 4) {
+                XCTAssertTrue(keyboardSearch.isHittable, keyboardSearch.label)
+                XCTAssertTrue(keyboardSearch.label.contains(language == "ar" ? "البحث عن وظائف" : "Search jobs"), keyboardSearch.label)
+                XCTAssertTrue(keyboardDone.isHittable, keyboardDone.label)
+                XCTAssertTrue(keyboardDone.label.contains(language == "ar" ? "انتهيت من الكتابة" : "Done typing"), keyboardDone.label)
+                field.typeText("synthetic-switch")
                 keyboardSearch.tap()
             } else {
+                field.typeText("synthetic-switch")
                 tap("discovery.search", in: app)
             }
             let previous = language == "ar" ? "تتم مراقبة بحث سابق" : "Watching a previous search"
