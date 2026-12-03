@@ -540,7 +540,7 @@ final class CareerSearchAlerts: ObservableObject {
             guard discovery.error == nil, discovery.lastQuery == saved.query,
                   ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { break }
         }
-        guard discovery.error == nil, discovery.lastQuery == saved.query else { return }
+        guard discovery.lastQuery == saved.query else { return }
         discovery.focusAlertMatches(matches, query: saved.query)
     }
 

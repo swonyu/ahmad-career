@@ -933,8 +933,9 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     /// Keep only alert roles that are still in the current results for this query.
     /// A role that is no longer listed leaves the full result list visible.
+    /// A later page can fail after an earlier page already loaded a remembered role.
     func focusAlertMatches(_ ids: [String], query: DiscoveryQuery) {
-        guard error == nil, !submittedSearchFailed, lastQuery == query else { alertMatchIDs = []; return }
+        guard lastQuery == query else { alertMatchIDs = []; return }
         let present = Set(jobs.map(\.id))
         alertMatchIDs = ids.filter { present.contains($0) }
     }

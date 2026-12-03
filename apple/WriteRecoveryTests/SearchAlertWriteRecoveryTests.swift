@@ -504,6 +504,27 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(discovery.visibleJobs.map(\.id), [second])
     }
 
+    func testFailedLaterPageKeepsTheRememberedRoleAlreadyLoaded() async throws {
+        let fixture = try await startedWatch()
+        let first = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101"
+        let second = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000102"
+        var watch = try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile))
+        watch.latestMatchIDs = [first, second]
+        XCTAssertTrue(watch.valid)
+        let file = fixture.root.appendingPathComponent("paged-fail/search-watch-v1.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(watch).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("paged-fail-discovery.json"),
+            service: PagedDiscoveryFailingSecondPage(root: fixture.root))
+        discovery.attach(to: PhoneRecordScope())
+        await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(discovery.visibleJobs.map(\.id), [first])
+        XCTAssertNotNil(discovery.error)
+        XCTAssertGreaterThan(discovery.jobs.count, 1)
+    }
+
     func testOpeningTheAlertShowsOnlyTheRememberedRole() async throws {
         let fixture = try await startedWatch()
         let role = try XCTUnwrap(fixture.discovery.jobs.first)
@@ -751,6 +772,28 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class PagedDiscoveryFailingSecondPage: CareerDiscoveryServing {
+        private let base: AcceptanceDiscoveryHistory
+        init(root: URL) { base = AcceptanceDiscoveryHistory(root: root, sequence: .ab) }
+        func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            let page = try await base.search(query, cursor: nil)
+            let first = try XCTUnwrap(page.jobs.first)
+            let extra = DiscoveryJob(id: first.sourceId + ":10000000-0000-4000-8000-000000000199",
+                sourceId: first.sourceId, sourceName: first.sourceName, provider: first.provider,
+                title: "Other Designer", company: first.company,
+                url: first.url.replacingOccurrences(of: "000000000101", with: "000000000199"),
+                location: first.location, country: first.country, remote: first.remote, summary: first.summary,
+                publishedAt: first.publishedAt, updatedAt: first.updatedAt, checkedAt: first.checkedAt, stale: false)
+            if cursor == nil {
+                return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt, status: page.status,
+                    jobs: [extra, first], sources: page.sources, nextCursor: "second", totalMatches: 3,
+                    limited: page.limited, notice: page.notice)
+            }
+            throw DiscoveryFailure(message: "The next page of this watched search could not be loaded.")
+        }
+    }
 
     @MainActor private final class PagedDiscovery: CareerDiscoveryServing {
         private let base: AcceptanceDiscoveryHistory
