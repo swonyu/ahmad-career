@@ -1276,7 +1276,8 @@ private final class LifecycleSuite {
                       "Synthetic PDF B is a different valid file from pending PDF A")
             var draft = store.profile
             try draft.selectResume(pdfA, filename: "Pending-A.pdf")
-            try check(await store.saveProfile(draft, context: store.editContext)
+            let savedA = await store.saveProfile(draft, context: store.editContext)
+            try check(savedA
                       && store.profileNeedsSync
                       && store.profile.resumeName == "Pending-A.pdf"
                       && store.profile.resumeData == pdfA
@@ -1284,7 +1285,8 @@ private final class LifecycleSuite {
                       "An offline phone save keeps pending PDF A's exact name and bytes")
             try draft.selectResume(pdfB, filename: "Replacement-B.pdf")
             try check(draft.resumeSHA256 != store.profile.resumeSHA256, "PDF B has its own fingerprint")
-            try check(await store.saveProfile(draft, context: store.editContext)
+            let savedReplacement = await store.saveProfile(draft, context: store.editContext)
+            try check(savedReplacement
                       && store.profile.resumeName == "Replacement-B.pdf"
                       && store.profile.resumeData == pdfB
                       && store.profile.resumeData != pdfA,
@@ -1313,10 +1315,10 @@ private final class LifecycleSuite {
                 switch call.route {
                 case "workspace":
                     let current = savedB ? cvB : cvA
-                    return self.workspace(savedB ? 4 : 3, resume: self.metadata(current), attempts: [[
+                    return self.workspace(savedB ? 4 : 3, attempts: [[
                         "id": .string("reviewed-a"), "state": .string("ready"), "resumeName": .string("Reviewed-A.pdf"),
                         "resumeSHA256": .string(cvA.resumeSHA256!), "profileRevision": .number(3), "evidenceMode": .string("test")
-                    ]])
+                    ]], resume: self.metadata(current))
                 case "profile":
                     let resume = call.body?["profile"]?.object["resume"]?.object
                     guard call.method == "PUT", call.body?["expectedRevision"] == .number(3),
@@ -1331,13 +1333,16 @@ private final class LifecycleSuite {
                 }
             }
             let (store, folder, tokens) = try fixture(initial(), service: service)
-            try check(await store.refresh() && store.profile.resumeName == "Reviewed-A.pdf" && store.profile.resumeSHA256 == cvA.resumeSHA256,
+            let loaded = await store.refresh()
+            try check(loaded && store.profile.resumeName == "Reviewed-A.pdf" && store.profile.resumeSHA256 == cvA.resumeSHA256,
                       "The reviewed workspace loads PDF A's filename and fingerprint")
             var replacement = store.profile
             try replacement.selectResume(pdfB, filename: "Current-B.pdf")
-            try check(await store.saveProfile(replacement, context: store.editContext) && savedB,
+            let saved = await store.saveProfile(replacement, context: store.editContext)
+            try check(saved && savedB,
                       "Saving the different PDF uploads B's bytes and confirms B's filename")
-            try check(await store.refresh(), "The workspace can be read again after the CV replacement")
+            let reread = await store.refresh()
+            try check(reread, "The workspace can be read again after the CV replacement")
             let attempt = store.attempts.first { $0["id"]?.string == "reviewed-a" }
             try check(attempt.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
                       && attempt?["resumeSHA256"]?.string == cvA.resumeSHA256
@@ -1347,7 +1352,8 @@ private final class LifecycleSuite {
                       && store.profile.resumeData == nil,
                       "The reviewed attempt keeps A's name, fingerprint and revision while the current profile is B")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
-            try check(await reopened.refresh(), "Relaunch can read the same workspace")
+            let reloaded = await reopened.refresh()
+            try check(reloaded, "Relaunch can read the same workspace")
             let restored = reopened.attempts.first { $0["id"]?.string == "reviewed-a" }
             try check(restored.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
                       && restored?["resumeSHA256"]?.string == cvA.resumeSHA256
@@ -1368,7 +1374,8 @@ private final class LifecycleSuite {
             var draft = store.profile
             try draft.selectResume(pdfA, filename: filename)
             try check(draft.resumeName == filename && draft.resumeData == pdfA, "The selected Arabic filename is kept with PDF A's bytes")
-            try check(await store.saveProfile(draft, context: store.editContext) && service.calls.isEmpty,
+            let saved = await store.saveProfile(draft, context: store.editContext)
+            try check(saved && service.calls.isEmpty,
                       "The phone saves the Arabic filename without contacting a service")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             try check(reopened.profile.resumeName == filename
