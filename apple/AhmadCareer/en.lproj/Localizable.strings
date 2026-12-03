@@ -1219,6 +1219,7 @@
 "Resume record edit" = "Resume record edit";
 "Retention and removal" = "Retention and removal";
 "Retry Stop" = "Retry Stop";
+"Retry becomes available after {0}." = "Retry becomes available after {0}.";
 "Retry becomes available after {0}. Refresh this review when the waiting period ends." = "Retry becomes available after {0}. Refresh this review when the waiting period ends.";
 "Retry employer catalog" = "Retry employer catalog";
 "Retry employer directory" = "Retry employer directory";
@@ -1254,6 +1255,7 @@
 "Review saved phone draft" = "Review saved phone draft";
 "Review selected role requirements" = "Review selected role requirements";
 "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted." = "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted.";
+"Review the eligible jobs before approving." = "Review the eligible jobs before approving.";
 "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission." = "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission.";
 "Review the exact details below. Only eligible applications in this review will be sent." = "Review the exact details below. Only eligible applications in this review will be sent.";
 "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included." = "Review the job details and link below before sharing. Only share public posting links, not personal invitations. Your application record and CV are not included.";
@@ -1777,6 +1779,7 @@
 "This change could not be saved. Your previous records are intact. Check device storage and try again." = "This change could not be saved. Your previous records are intact. Check device storage and try again.";
 "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept." = "This changes only your record on this phone. Sent applications and confirmed receipts stay unchanged. The job may be included in a new Auto Apply review. Previous record versions are kept.";
 "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone." = "This changes your private record and allows a new application review. It does not withdraw or change anything with an employer. Your earlier versions stay on this phone.";
+"This connection can approve these jobs after the remaining retry wait ends." = "This connection can approve these jobs after the remaining retry wait ends.";
 "This connection cannot download a complete recovery file." = "This connection cannot download a complete recovery file.";
 "This connection has expired. Pair this phone again to reconnect to your workspace." = "This connection has expired. Pair this phone again to reconnect to your workspace.";
 "This count covers the boards we could compare. Other results may need a complete check first." = "This count covers the boards we could compare. Other results may need a complete check first.";
@@ -1844,6 +1847,7 @@
 "This replaces the phone draft and any PDF selected only on this phone." = "This replaces the phone draft and any PDF selected only on this phone.";
 "This replaces the profile draft shown here. It is sent to the service only when you save your profile there." = "This replaces the profile draft shown here. It is sent to the service only when you save your profile there.";
 "This restores the same reviewed details. Stop this review first if you need to change them." = "This restores the same reviewed details. Stop this review first if you need to change them.";
+"This review changed. Check the jobs and approve again." = "This review changed. Check the jobs and approve again.";
 "This review has already started or changed. Stop it explicitly before creating a different review." = "This review has already started or changed. Stop it explicitly before creating a different review.";
 "This review has expired or your profile changed. Prepare it again." = "This review has expired or your profile changed. Prepare it again.";
 "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first." = "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first.";
