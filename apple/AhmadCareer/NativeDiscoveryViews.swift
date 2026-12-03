@@ -910,6 +910,7 @@ private struct NativeCurrentSearchApply: View {
     @State private var reviewSheet = false
     @State private var restarting = false
     @State private var activePlanID: String?
+    @State private var stoppedPlanForRereview: String?
     @State private var activeJobIDs: [String] = []
     @State private var activeReadyIdentities = Set<String>()
 
@@ -1234,7 +1235,7 @@ private struct NativeCurrentSearchApply: View {
                                     HStack(spacing: 10) {
                                         if restarting || preparing { ProgressView().tint(NativeDesign.actionText) }
                                         else { Image(systemName: "doc.text.magnifyingglass") }
-                                        Text(l10n("Prepare next batch · up to 20"))
+                                        Text(l10n("Review this batch"))
                                             .font(.headline)
                                             .fixedSize(horizontal: false, vertical: true)
                                         Spacer(minLength: 0)
@@ -1334,7 +1335,8 @@ private struct NativeCurrentSearchApply: View {
                     skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
                     blockedReasons.merge(reviewedBlocked) { _, new in new }
                     activeBatch = []; readyInBatch = 0
-                    activePlanID = nil; activeJobIDs = []; activeReadyIdentities = []
+                    activePlanID = nil; stoppedPlanForRereview = nil
+                    activeJobIDs = []; activeReadyIdentities = []
                     applications.selected = []
                 })
             }
@@ -1347,6 +1349,7 @@ private struct NativeCurrentSearchApply: View {
                 guard savedIDs.count == activeBatch.count,
                       Set(savedIDs) == Set(items.compactMap { $0["jobId"]?.string }) else { return }
                 activePlanID = id
+                stoppedPlanForRereview = nil
                 activeJobIDs = savedIDs
                 activeReadyIdentities = Set(items.filter { $0["state"]?.string == "ready" }
                     .compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: applications.jobs) })
@@ -1473,6 +1476,7 @@ private struct NativeCurrentSearchApply: View {
         }
         activeBatch = batch
         activePlanID = planID
+        stoppedPlanForRereview = nil
         activeJobIDs = ids
         activeReadyIdentities = Set(items.filter { $0["state"]?.string == "ready" }
             .compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: applications.jobs) })
@@ -1484,7 +1488,8 @@ private struct NativeCurrentSearchApply: View {
             completedIdentities.formUnion(batch.map(identity))
             skippedIdentities.formUnion(batch.map(identity))
             activeBatch = []; applications.selected = []
-            activePlanID = nil; activeJobIDs = []; activeReadyIdentities = []
+            activePlanID = nil; stoppedPlanForRereview = nil
+            activeJobIDs = []; activeReadyIdentities = []
         } else {
             reviewSheet = true
         }
@@ -1508,7 +1513,14 @@ private struct NativeCurrentSearchApply: View {
             issue = "This batch could not be prepared. No application was sent."
             return
         }
-        guard await applications.stopReview(planID, onlyIfUnapproved: true),
+        let stopAccepted: Bool
+        if stoppedPlanForRereview == planID {
+            stopAccepted = await applications.refresh()
+        } else {
+            stopAccepted = await applications.stopReview(planID, onlyIfUnapproved: true)
+            if stopAccepted { stoppedPlanForRereview = planID }
+        }
+        guard stopAccepted,
               applications.plan == nil, searchStillHeld, savedProfileDiffers, !submissionBlocked,
               CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
                   planID: planID, batchIdentities: identities, readyIdentities: activeReadyIdentities,
