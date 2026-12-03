@@ -77,6 +77,28 @@ private final class LifecycleSuite {
         .object(["name": .string(profile.resumeName), "mime": .string("application/pdf"),
                  "size": .number(Double(profile.resumeSize ?? 0)), "sha256": .string(profile.resumeSHA256 ?? "")])
     }
+    /// The service résumé contract: the request carries name, mime, and dataBase64.
+    /// The stored public résumé is name, mime, size, and the SHA-256 of the decoded bytes.
+    func acceptedPublicResume(_ upload: [String: ApplicationValue]) throws -> [String: ApplicationValue] {
+        let allowed: Set<String> = ["name", "mime", "dataBase64"]
+        guard upload.keys.allSatisfy(allowed.contains),
+              let rawName = upload["name"]?.string, rawName.utf16.count <= 180,
+              upload["mime"]?.string == "application/pdf",
+              let encoded = upload["dataBase64"]?.string,
+              encoded.utf8.count <= ((MobileApplicationPolicy.maximumResumeBytes + 2) / 3) * 4,
+              let bytes = ApplicationReadWire.canonicalBase64(encoded),
+              (8...MobileApplicationPolicy.maximumResumeBytes).contains(bytes.count),
+              bytes.starts(with: Data("%PDF-".utf8)) else {
+            throw MobileApplicationError(message: "The uploaded résumé is not a valid PDF byte stream.")
+        }
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.lowercased().hasSuffix(".pdf"), !name.hasPrefix("."),
+              !name.contains("/"), !name.contains("\\"), !name.contains(":") else {
+            throw MobileApplicationError(message: "Choose a PDF résumé with a plain filename.")
+        }
+        return ["name": .string(name), "mime": .string("application/pdf"),
+                "size": .number(Double(bytes.count)), "sha256": .string(ApplicationReadWire.sha256(bytes))]
+    }
     func initial(_ revision: Int = 3) throws -> PhoneApplicationState {
         var state = PhoneApplicationState(); state.acknowledge(try ApplicationServerProfile(server(revision)))
         state.serviceAddress = "https://first.example"; state.workspaceID = "workspace-a"
@@ -437,19 +459,341 @@ private final class LifecycleSuite {
         try check(restoredRead && store.currentLinkedInSuggestion(for: context) == suggestion,
                   "The same workspace may later offer a fresh suggestion again")
         await store.disconnect()
-        try check(store.currentLinkedInSuggestion(for: context) == nil,
-                  "Disconnect discards suggestion authority even when the old editor remains open")
+        try check(store.currentLinkedInSuggestion(for: context) == nil && store.offersHostedLinkedInSignIn,
+                  "Disconnect discards suggestion authority and still offers LinkedIn sign-in for the hosted workspace")
 
         let custom = TestService("https://custom.example")
         custom.handle = { _ in response }
         let (customStore, _, _) = try fixture(try initial(), service: custom)
         let customRead = await customStore.refresh()
-        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil
+                  && !customStore.offersHostedLinkedInSignIn,
                   "A custom service cannot impersonate the hosted LinkedIn suggestion source")
+        await customStore.disconnect()
+        try check(!customStore.connected && customStore.serviceAddress == "https://first.example"
+                  && !customStore.offersHostedLinkedInSignIn && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+                  "Disconnecting a custom service keeps that address and does not offer hosted LinkedIn sign-in")
         scenarios += 1
     }
 
+    func blankPairingCodeRejection() async throws {
+        let service = TestService()
+        service.handle = { call in
+            throw MobileApplicationError(message: "Synthetic transport refused \(call.method) \(call.route)")
+        }
+        final class TransportCount { var value = 0 }
+        let transports = TransportCount()
+        var state = PhoneApplicationState()
+        state.profile.firstName = "Kept"
+        let (store, folder, _) = try fixture(state, service: service, factory: { _, _ in
+            transports.value += 1
+            return service
+        })
+        let draftURL = folder.appendingPathComponent("phone-draft.json")
+        let preserved = try Data(contentsOf: draftURL)
+        try check(transports.value == 0 && service.calls.isEmpty && !store.connected && !store.busy
+                  && store.profile.firstName == "Kept",
+                  "A disconnected phone with a saved draft does not open a transport")
+        let blanks = ["", " ", "\n", "\t", " \n\t ", "\u{00a0}", "\u{2003}\u{000c}"]
+        for code in blanks {
+            try check(NativeApplicationsStore.acceptedPairingCode(code) == nil,
+                      "The connection button treats a blank code as ineligible")
+            let accepted = await store.connect(address: "https://first.example", code: code)
+            try check(!accepted && transports.value == 0 && service.calls.isEmpty && !store.connected && !store.busy
+                      && store.profile.firstName == "Kept"
+                      && store.message == "Enter the one-time pairing code from your service.",
+                      "A blank or whitespace-only pairing code is refused before any transport")
+        }
+        let wrongAddress = await store.connect(address: "http://insecure.example", code: "  SYNTHETIC  ")
+        try check(!wrongAddress && transports.value == 0 && service.calls.isEmpty && !store.connected
+                  && store.profile.firstName == "Kept"
+                  && store.message == "Enter the HTTPS address from your application-service invitation.",
+                  "An invalid service address is refused before the pairing transport")
+        let kept = [("  SYNTHETIC  ", "SYNTHETIC"), ("SYNTHETIC\n", "SYNTHETIC"), (" AB CD ", "AB CD")]
+        for (entered, expected) in kept {
+            try check(NativeApplicationsStore.acceptedPairingCode(entered) == expected,
+                      "A usable pairing code keeps its trimmed text")
+            let before = transports.value
+            let accepted = await store.connect(address: "https://first.example", code: entered)
+            try check(!accepted && transports.value == before + 1 && service.calls.count == transports.value
+                      && service.calls.last?.route == "session" && service.calls.last?.method == "POST"
+                      && service.calls.last?.body?["pairingCode"] == .string(expected)
+                      && !store.connected && !store.busy && store.profile.firstName == "Kept",
+                      "A trimmed pairing code is the only value offered to the refusing transport")
+        }
+        let after = try Data(contentsOf: draftURL)
+        try check(after == preserved, "Rejected and refused pairing attempts leave the saved phone draft unchanged")
+        scenarios += 1
+    }
+
+    func expiredConnectionKeepsDrafts() async throws {
+        let expiry = "Your connection has expired or been revoked. Open connection setup and request a new code for the same workspace. Your phone draft is kept."
+        let job: [String: ApplicationValue] = ["id": .string("local-expiry"), "url": .string("https://jobs.example.com/expiry-note"),
+            "title": .string("Expiry role"), "company": .string("Synthetic"), "localOnly": .bool(true)]
+        func prepared() throws -> PhoneApplicationState {
+            var state = try initial()
+            state.jobs = [job]
+            var parked = PhoneApplicationProfile(); parked.firstName = "Workspace B"
+            state.workspaceDrafts = [PhoneWorkspaceDraft(scope: PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b"),
+                profile: parked, profileNeedsSync: false, profileRevision: nil, latestServerRevision: nil, latestServerProfile: nil,
+                jobs: [], opportunityDraft: PhoneOpportunityDraft())]
+            return state
+        }
+        // A cancelled read returns to the open editor without dropping the session or the local note.
+        do {
+            let service = TestService(); service.handle = { _ in throw CancellationError() }
+            let (store, _, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing cancellation context") }
+            await store.refresh()
+            var note = PhoneRecordDraft(); note.note = "Note kept after cancellation"
+            var profile = store.profile; profile.firstName = "Kept after cancellation"
+            try check(store.connected && !tokens.values.isEmpty && store.message == nil
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == nil,
+                      "Cancelling a workspace read leaves the phone connected and does not invent a reconnect notice")
+            try check(store.keepRecordDraft(note, context: context) && store.keepProfileDraft(profile, context: store.editContext)
+                      && store.restoredRecordDraft(for: context)?.note == note.note && store.profile.firstName == profile.firstName,
+                      "Return after cancellation keeps the unfinished note and profile edit")
+            try check(service.calls.allSatisfy { $0.route == "workspace" && $0.method == "GET" }, "Cancellation performs no profile save or application request")
+            scenarios += 1
+        }
+        // Expiry while editing disconnects, names the next action, and still accepts the open editor's note.
+        do {
+            let service = TestService(); service.handle = { _ in throw MobileApplicationError(message: expiry, statusCode: 401) }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing expiry context") }
+            var profile = store.profile; profile.firstName = "Kept locally"
+            try check(store.keepProfileDraft(profile, context: store.editContext), "The open profile edit is checkpointed before the session expires")
+            await store.refresh()
+            try check(!store.connected && tokens.values.isEmpty && store.message == expiry
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && store.profile.firstName == "Kept locally" && store.profileNeedsSync,
+                      "A 401 expires the session, keeps the phone profile, and shows one reconnect notice")
+            var temporary = PhoneRecordDraft(); temporary.note = "Discarded after expiry"
+            try check(store.keepRecordDraft(temporary, context: context) && store.discardRecordDraft(context: context)
+                      && store.restoredRecordDraft(for: context) == nil, "Discard after expiry still removes only the unfinished note")
+            var note = PhoneRecordDraft(); note.note = "ملاحظة أثناء انتهاء الاتصال"
+            try check(!store.saveRecord(note, context: context) && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."
+                      && !store.connected && store.profile.firstName == "Kept locally",
+                      "Saving after expiry keeps the unfinished note locally and does not commit it")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing restored expiry context") }
+            try check(!reopened.connected && reopened.profile.firstName == "Kept locally"
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note && service.calls.allSatisfy { $0.route == "workspace" },
+                      "Relaunch after expiry stays disconnected and restores the profile and note")
+            scenarios += 1
+        }
+        // Explicit disconnect keeps the same local edits and names the disconnected state.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return self.workspace(3)
+            }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing disconnect context") }
+            var profile = store.profile; profile.firstName = "Kept after disconnect"
+            try check(store.keepProfileDraft(profile, context: store.editContext), "Disconnect starts from a checkpointed profile edit")
+            await store.disconnect()
+            var note = PhoneRecordDraft(); note.note = "Note kept after disconnect"
+            try check(!store.connected && tokens.values.isEmpty
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == store.message
+                      && store.message?.hasPrefix("Disconnected on this phone") == true
+                      && store.keepRecordDraft(note, context: context) && store.profile.firstName == profile.firstName,
+                      "Explicit disconnect removes the token, keeps local edits, and shows the disconnected next action")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing restored disconnect context") }
+            try check(!reopened.connected && reopened.profile.firstName == profile.firstName
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note,
+                      "Relaunch after an explicit disconnect does not restore the session and keeps the note")
+            scenarios += 1
+        }
+        // Switching workspaces parks the unfinished note with its original workspace.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return ["ok": .bool(true)]
+            }
+            var state = try prepared(); state.profile.firstName = "Workspace A"
+            let (store, folder, tokens) = try fixture(state, service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing switch context") }
+            let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext) && store.profile.firstName == "Workspace B"
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message)?.hasPrefix("Opened the saved phone workspace.") == true,
+                      "Opening another workspace disconnects and names reconnecting as the next action")
+            var note = PhoneRecordDraft(); note.note = "Note kept while switching"
+            try check(store.keepRecordDraft(note, context: context) && store.profile.firstName == "Workspace B",
+                      "The open editor can still checkpoint its note after the workspace switch")
+            let original = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            try check(store.openPhoneWorkspace(original, context: store.workspaceActionContext) && store.profile.firstName == "Workspace A",
+                      "Returning to the original workspace restores its profile and not the other workspace's")
+            guard let restored = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing returned switch context") }
+            let parked = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
+            try check(store.restoredRecordDraft(for: restored)?.note == note.note
+                      && parked.workspaceDrafts.first { $0.scope.workspaceID == "workspace-b" }?.profile.firstName == "Workspace B",
+                      "The unfinished note returns with its workspace and the other profile stays parked")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.profile.firstName == "Workspace A", "Relaunch stays on the workspace that was open")
+            scenarios += 1
+        }
+        // Clearing the phone workspace still rejects the editor that was open before the clear,
+        // including after that workspace was left and opened again.
+        do {
+            let service = TestService(); service.handle = { call in
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                return ["ok": .bool(true)]
+            }
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing clear context") }
+            let other = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-b")
+            let original = PhoneRecordScope(origin: "https://first.example", workspaceID: "workspace-a")
+            try check(store.openPhoneWorkspace(other, context: store.workspaceActionContext)
+                      && store.openPhoneWorkspace(original, context: store.workspaceActionContext)
+                      && store.clearWorkspaceOnPhone(context: store.workspaceActionContext),
+                      "Clearing succeeds after the workspace is left and reopened")
+            var note = PhoneRecordDraft(); note.note = "Must not return after clear"
+            try check(!store.keepRecordDraft(note, context: context) && store.restoredRecordDraft(for: context) == nil
+                      && store.profile.firstName.isEmpty && service.calls.allSatisfy { $0.route == "session/revoke" },
+                      "A cleared workspace does not accept the editor that was open before the clear")
+            scenarios += 1
+        }
+        // Cancelled pairing keeps the expiry notice. A later valid code for the same custom workspace restores the session and the private draft.
+        do {
+            let service = TestService()
+            var phase = "expire"
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" {
+                    if phase == "cancel" { throw CancellationError() }
+                    return ["sessionToken": .string("renewed-synthetic-token"), "workspaceId": .string("workspace-a"),
+                            "profile": .object(self.server(3, name: "Server person"))]
+                }
+                if call.route == "session/revoke" { return ["ok": .bool(true)] }
+                if phase == "expire" { throw MobileApplicationError(message: expiry, statusCode: 401) }
+                return self.workspace(3, name: "Server person")
+            }
+            let (store, folder, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing re-pair context") }
+            var profile = store.profile; profile.firstName = "Private before expiry"
+            var note = PhoneRecordDraft(); note.note = "ملاحظة تبقى بعد إعادة الربط"
+            try check(store.keepProfileDraft(profile, context: store.editContext) && store.keepRecordDraft(note, context: context),
+                      "The private profile and Arabic note are checkpointed before expiry")
+            await store.refresh()
+            try check(!store.connected && tokens.values.isEmpty
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && store.profile.firstName == "Private before expiry" && store.profileNeedsSync
+                      && store.restoredRecordDraft(for: context)?.note == note.note,
+                      "Expired fake auth disconnects the custom workspace and keeps the private draft")
+            phase = "cancel"
+            let cancelled = await store.connect(address: "https://first.example", code: "CANCELLED")
+            try check(!cancelled && !store.connected && tokens.values.isEmpty
+                      && store.message == expiry
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == expiry
+                      && NativeApplicationsStore.connectionFailureIssue(connected: store.connected, message: store.message) == nil
+                      && NativeApplicationsStore.connectionFailureIssue(connected: false, message: "The pairing code was not accepted.") == "The pairing code was not accepted."
+                      && store.profile.firstName == "Private before expiry"
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("CANCELLED") }
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "Cancelling fake pairing does not connect, upload, or replace the reconnect notice")
+            phase = "valid"
+            let paired = await store.connect(address: "https://first.example", code: " VALID ")
+            try check(paired && store.connected && !tokens.values.isEmpty
+                      && store.serviceAddress == "https://first.example" && !store.offersHostedLinkedInSignIn
+                      && NativeApplicationsStore.endedConnectionNotice(connected: store.connected, message: store.message) == nil
+                      && store.profile.firstName == "Private before expiry" && store.profileNeedsSync
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && service.calls.contains { $0.route == "session" && $0.method == "POST" && $0.body?["pairingCode"] == .string("VALID") }
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A valid code reconnects the same custom workspace and keeps the private draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            guard let restored = reopened.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing relaunched re-pair context") }
+            let resumed = await reopened.refresh()
+            try check(resumed && reopened.connected && reopened.serviceAddress == "https://first.example"
+                      && !reopened.offersHostedLinkedInSignIn
+                      && reopened.profile.firstName == "Private before expiry"
+                      && reopened.restoredRecordDraft(for: restored)?.note == note.note,
+                      "Relaunch after a valid re-pair restores the custom connection and the private draft")
+            scenarios += 1
+        }
+        // A save while pairing is in flight must checkpoint the note, not merely say that it did.
+        do {
+            let service = TestService()
+            let gate = DelayedResponse()
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" { return try await gate.wait() }
+                return self.workspace(3)
+            }
+            let (store, _, tokens) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing busy-save context") }
+            let originalConnection = store.editContext, originalTokens = tokens.values
+            try check(store.connected && !originalTokens.isEmpty, "The pairing retry starts with an existing phone connection")
+            let connecting = Task { _ = await store.connect(address: "https://first.example", code: "BUSY") }
+            try await waitUntil { gate.started }
+            var note = PhoneRecordDraft(); note.note = "Note kept while pairing is busy"
+            try check(store.busy && !store.saveRecord(note, context: context)
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving."
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "Saving during a pairing request checkpoints the private note and does not upload it")
+            gate.fail(CancellationError())
+            _ = await connecting.value
+            try check(store.connected && store.editContext == originalConnection && tokens.values == originalTokens
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving.",
+                      "Cancelling the busy pairing keeps the original token, workspace, checkpointed note, and notice")
+            scenarios += 1
+        }
+        // Removing the saved link must still store the open note. The refusal already says that it does.
+        do {
+            let service = TestService()
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job),
+                  let removal = store.removalContext("local-expiry"), store.removeLocalJob(removal) else {
+                throw MobileApplicationError(message: "Missing removed-link context")
+            }
+            var note = PhoneRecordDraft(); note.note = "Note kept after the saved link was removed"
+            try check(!store.saveRecord(note, context: context)
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+                      && service.calls.isEmpty && store.currentRecord(for: job) == nil,
+                      "A removed saved link checkpoints the open private note and does not upload it")
+            scenarios += 1
+        }
+        // A second tap while pairing is in flight must not replace the reconnect notice or send another code.
+        do {
+            let service = TestService()
+            let gate = DelayedResponse()
+            var phase = "expire"
+            service.handle = { call in
+                if call.route == "session" && call.method == "POST" { return try await gate.wait() }
+                if phase == "expire" { throw MobileApplicationError(message: expiry, statusCode: 401) }
+                return self.workspace(3)
+            }
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job) else { throw MobileApplicationError(message: "Missing second-pairing context") }
+            var note = PhoneRecordDraft(); note.note = "Note kept when pairing is already running"
+            try check(store.keepRecordDraft(note, context: context), "The private note is stored before the second pairing attempt")
+            await store.refresh()
+            phase = "pair"
+            let connecting = Task { _ = await store.connect(address: "https://first.example", code: "FIRST") }
+            try await waitUntil { gate.started && store.busy }
+            let second = await store.connect(address: "https://first.example", code: "SECOND")
+            let sessionPosts = service.calls.filter { $0.route == "session" && $0.method == "POST" }
+            try check(!second && store.busy && store.message == expiry
+                      && sessionPosts.count == 1 && sessionPosts.first?.body?["pairingCode"] == .string("FIRST")
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && !service.calls.contains { ["profile", "submit", "advance"].contains($0.route) },
+                      "A second pairing attempt keeps the expiry notice, the private note, and sends no other code")
+            gate.fail(CancellationError())
+            _ = await connecting.value
+            try check(!store.connected && store.message == expiry && store.restoredRecordDraft(for: context)?.note == note.note,
+                      "Cancelling the in-flight pairing leaves the expiry notice and the private note")
+            scenarios += 1
+        }
+    }
+
     func run() async throws {
+        try await blankPairingCodeRejection()
+        try await expiredConnectionKeepsDrafts()
         try await linkedInSuggestionLifecycle()
         try await replacementReviewTransitions()
         try await savedComparisonLifecycle()
@@ -1232,6 +1576,258 @@ private final class LifecycleSuite {
             try check(store.profile.firstName == "Latest service" && store.revision == 4 && !store.profileNeedsSync, "Discard uses current service profile instead of reverting its newer revision")
             scenarios += 1
         }
+        // An interrupted invalid replacement checkpoints the pending PDF, then relaunch restores its exact file.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Interrupted PDF replacement must not contact the service") }
+            var state = try initial()
+            var pending = state.profile
+            let pdfA = pdf
+            try pending.selectResume(pdfA, filename: "Pending-A.pdf")
+            var rejectedB = pdfA
+            rejectedB.replaceSubrange(0..<8, with: Data("REJECTED".utf8))
+            try check(pdfA != rejectedB && pdfA.starts(with: Data("%PDF-".utf8)) && !rejectedB.starts(with: Data("%PDF-".utf8)),
+                      "Synthetic replacement B is a different file from pending PDF A")
+            state.retainDraft(pending, basedOn: state.profileRevision)
+            let (store, folder, tokens) = try fixture(state, service: service)
+            try check(store.profileNeedsSync && store.profile.resumeName == "Pending-A.pdf" && store.profile.resumeData == pdfA,
+                      "Pending PDF A is stored with its exact name and bytes before the interrupted replacement")
+            var interrupted = store.profile
+            var rejected = false
+            do { try interrupted.selectResume(rejectedB, filename: "Rejected-B.pdf") } catch { rejected = true }
+            try check(rejected && interrupted.resumeName == "Pending-A.pdf" && interrupted.resumeData == pdfA,
+                      "Rejected B leaves the pending editor on A's original name and bytes")
+            try check(store.keepProfileDraft(interrupted, context: store.editContext),
+                      "The interrupted replacement checkpoints the unchanged pending draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Pending-A.pdf"
+                      && reopened.profile.resumeData == pdfA
+                      && reopened.profile.resumeData != rejectedB
+                      && service.calls.isEmpty,
+                      "Relaunch restores pending PDF A's exact name and bytes without contacting a service")
+            scenarios += 1
+        }
+        // Two different valid PDFs: an offline pending draft replaces A with B and relaunch keeps B.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "Offline PDF replacement must not contact the service") }
+            let (store, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+            try check(pdfA != pdfB && pdfA.starts(with: Data("%PDF-".utf8)) && pdfB.starts(with: Data("%PDF-".utf8)),
+                      "Synthetic PDF B is a different valid file from pending PDF A")
+            var draft = store.profile
+            try draft.selectResume(pdfA, filename: "Pending-A.pdf")
+            let savedA = await store.saveProfile(draft, context: store.editContext)
+            try check(savedA
+                      && store.profileNeedsSync
+                      && store.profile.resumeName == "Pending-A.pdf"
+                      && store.profile.resumeData == pdfA
+                      && service.calls.isEmpty,
+                      "An offline phone save keeps pending PDF A's exact name and bytes")
+            try draft.selectResume(pdfB, filename: "Replacement-B.pdf")
+            try check(draft.resumeSHA256 != store.profile.resumeSHA256, "PDF B has its own fingerprint")
+            let savedReplacement = await store.saveProfile(draft, context: store.editContext)
+            try check(savedReplacement
+                      && store.profile.resumeName == "Replacement-B.pdf"
+                      && store.profile.resumeData == pdfB
+                      && store.profile.resumeData != pdfA,
+                      "In-place replacement stores PDF B's name and bytes in the same phone draft")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Replacement-B.pdf"
+                      && reopened.profile.resumeData == pdfB
+                      && reopened.profile.resumeData != pdfA
+                      && reopened.profile.resumeSHA256 == draft.resumeSHA256
+                      && service.calls.isEmpty,
+                      "Relaunch restores the replaced pending PDF's exact name, bytes and fingerprint")
+            scenarios += 1
+        }
+        // One rejected save of local PDF B, then close and one successful retry. Service PDF A stays until that retry.
+        do {
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 595 842]").utf8)
+            var fileA = PhoneApplicationProfile(); try fileA.selectResume(pdfA, filename: "Uploaded-A.pdf")
+            var fileB = PhoneApplicationProfile(); try fileB.selectResume(pdfB, filename: "Local-B.pdf")
+            try check(pdfA != pdfB && fileA.resumeSHA256 != fileB.resumeSHA256,
+                      "Uploaded PDF A and local PDF B are different valid files")
+            var state = try initial()
+            state.acknowledge(try ApplicationServerProfile(server(3, resume: metadata(fileA))))
+            let service = TestService()
+            var persistedRevision = 3
+            var persistedResume = metadata(fileA)
+            var rejectedSaves = 0
+            var acceptedUploads = 0
+            service.handle = { call in
+                switch call.route {
+                case "profile":
+                    guard call.method == "PUT", call.body?["expectedRevision"]?.integer == persistedRevision else {
+                        throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                    }
+                    if let upload = call.body?["profile"]?.object["resume"]?.object {
+                        let offered = try self.acceptedPublicResume(upload)
+                        guard offered["name"]?.string == "Local-B.pdf", offered["sha256"]?.string == fileB.resumeSHA256 else {
+                            throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                        }
+                        if rejectedSaves == 0 {
+                            rejectedSaves += 1
+                            throw MobileApplicationError(message: "The service could not save this profile. Your phone draft is kept.")
+                        }
+                        acceptedUploads += 1
+                        persistedRevision += 1
+                        persistedResume = .object(offered)
+                    } else if call.body?["profile"]?.object["resume"] == nil {
+                        persistedRevision += 1
+                    } else {
+                        throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                    }
+                    return ["ok": .bool(true), "profile": .object(self.server(persistedRevision, resume: persistedResume))]
+                case "workspace":
+                    return self.workspace(persistedRevision, resume: persistedResume)
+                default:
+                    throw MobileApplicationError(message: "An interrupted CV save must not submit")
+                }
+            }
+            func profileLabel(_ store: NativeApplicationsStore) -> String {
+                store.profileHasConflict ? "Phone draft · resolve profile changes"
+                    : store.profileNeedsSync ? "Phone draft · save before applying"
+                    : ApplicationProfileReadiness(profile: store.profile).nextAction
+            }
+            func cvLabel(_ profile: PhoneApplicationProfile) -> String {
+                profile.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."
+            }
+            let (store, folder, tokens) = try fixture(state, service: service)
+            try check(store.profile.resumeName == "Uploaded-A.pdf" && store.profile.resumeData == nil
+                      && store.profile.resumeSHA256 == fileA.resumeSHA256 && !store.profileNeedsSync
+                      && profileLabel(store) == "Review your application profile"
+                      && cvLabel(store.profile) == "CV stored in this application workspace.",
+                      "The service CV A is the current profile before a local replacement")
+            var draft = store.profile
+            try draft.selectResume(pdfB, filename: "Local-B.pdf")
+            let rejected = await store.saveProfile(draft, context: store.editContext)
+            try check(!rejected && rejectedSaves == 1 && acceptedUploads == 0 && persistedRevision == 3
+                      && persistedResume == metadata(fileA)
+                      && store.profileNeedsSync && store.revision == 3
+                      && store.profile.resumeName == "Local-B.pdf" && store.profile.resumeData == pdfB
+                      && store.profile.resumeSHA256 == fileB.resumeSHA256
+                      && store.message == "The service could not save this profile. Your phone draft is kept."
+                      && profileLabel(store) == "Phone draft · save before applying"
+                      && cvLabel(store.profile) == "Exact file bytes saved with your phone draft.",
+                      "A rejected save keeps local PDF B pending and leaves uploaded PDF A on the service")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let refreshed = await reopened.refresh()
+            try check(refreshed && reopened.profileNeedsSync && reopened.revision == 3
+                      && reopened.profile.resumeName == "Local-B.pdf" && reopened.profile.resumeData == pdfB
+                      && reopened.profile.resumeSHA256 == fileB.resumeSHA256
+                      && persistedResume == metadata(fileA)
+                      && profileLabel(reopened) == "Phone draft · save before applying"
+                      && cvLabel(reopened.profile) == "Exact file bytes saved with your phone draft.",
+                      "Reopening and refreshing restores local PDF B while the service still has PDF A")
+            let retried = await reopened.saveProfile(reopened.profile, context: reopened.editContext)
+            try check(retried && acceptedUploads == 1 && persistedRevision == 4
+                      && reopened.revision == 4 && !reopened.profileNeedsSync
+                      && reopened.profile.resumeName == "Local-B.pdf" && reopened.profile.resumeData == nil
+                      && reopened.profile.resumeSHA256 == fileB.resumeSHA256
+                      && reopened.message == "Application details saved. Review each application before sending."
+                      && profileLabel(reopened) == "Review your application profile"
+                      && cvLabel(reopened.profile) == "CV stored in this application workspace.",
+                      "The retry confirms PDF B once and the profile card shows the saved service CV")
+            let repeated = await reopened.saveProfile(reopened.profile, context: reopened.editContext)
+            let uploads = service.calls.filter { $0.route == "profile" && $0.body?["profile"]?.object["resume"] != nil }
+            try check(repeated && acceptedUploads == 1 && uploads.count == 2
+                      && service.calls.filter({ $0.route == "profile" }).count == 3
+                      && service.calls.last?.body?["profile"]?.object["resume"] == nil
+                      && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                      "A later save sends no CV bytes, so PDF B is uploaded only on the rejected attempt and the one retry")
+            scenarios += 1
+        }
+        // A reviewed CV keeps A's filename and fingerprint after the current profile is replaced with a different valid PDF B.
+        do {
+            let pdfA = pdf
+            let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+                .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+            var cvA = PhoneApplicationProfile(); try cvA.selectResume(pdfA, filename: "Reviewed-A.pdf")
+            var cvB = PhoneApplicationProfile(); try cvB.selectResume(pdfB, filename: "Current-B.pdf")
+            try check(cvA.resumeData == pdfA && cvB.resumeData == pdfB && cvA.resumeSHA256 != cvB.resumeSHA256,
+                      "Reviewed PDF A and replacement PDF B are different valid files")
+            let service = TestService(); var savedB = false
+            service.handle = { call in
+                switch call.route {
+                case "workspace":
+                    let current = savedB ? cvB : cvA
+                    return self.workspace(savedB ? 4 : 3, attempts: [[
+                        "id": .string("reviewed-a"), "state": .string("ready"), "resumeName": .string("Reviewed-A.pdf"),
+                        "resumeSHA256": .string(cvA.resumeSHA256!), "profileRevision": .number(3), "evidenceMode": .string("test")
+                    ]], resume: self.metadata(current))
+                case "profile":
+                    let resume = call.body?["profile"]?.object["resume"]?.object
+                    guard call.method == "PUT", call.body?["expectedRevision"] == .number(3),
+                          resume?["name"]?.string == "Current-B.pdf",
+                          resume?["dataBase64"]?.string == pdfB.base64EncodedString(),
+                          resume?["dataBase64"]?.string != pdfA.base64EncodedString() else {
+                        throw MobileApplicationError(message: "The replacement upload did not carry PDF B's own bytes")
+                    }
+                    savedB = true
+                    return ["ok": .bool(true), "profile": .object(self.server(4, resume: self.metadata(cvB)))]
+                default: throw MobileApplicationError(message: "Reviewed CV replacement must not use another route")
+                }
+            }
+            let (store, folder, tokens) = try fixture(initial(), service: service)
+            let loaded = await store.refresh()
+            try check(loaded && store.profile.resumeName == "Reviewed-A.pdf" && store.profile.resumeSHA256 == cvA.resumeSHA256,
+                      "The reviewed workspace loads PDF A's filename and fingerprint")
+            var replacement = store.profile
+            try replacement.selectResume(pdfB, filename: "Current-B.pdf")
+            let saved = await store.saveProfile(replacement, context: store.editContext)
+            try check(saved && savedB,
+                      "Saving the different PDF uploads B's bytes and confirms B's filename")
+            let reread = await store.refresh()
+            try check(reread, "The workspace can be read again after the CV replacement")
+            let attempt = store.attempts.first { $0["id"]?.string == "reviewed-a" }
+            try check(attempt.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
+                      && attempt?["resumeSHA256"]?.string == cvA.resumeSHA256
+                      && attempt?["profileRevision"]?.integer == 3
+                      && store.profile.resumeName == "Current-B.pdf"
+                      && store.profile.resumeSHA256 == cvB.resumeSHA256
+                      && store.profile.resumeData == nil,
+                      "The reviewed attempt keeps A's name, fingerprint and revision while the current profile is B")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            let reloaded = await reopened.refresh()
+            try check(reloaded, "Relaunch can read the same workspace")
+            let restored = reopened.attempts.first { $0["id"]?.string == "reviewed-a" }
+            try check(restored.map(ApplicationCVDetails.init(attempt:))?.resumeName == "Reviewed-A.pdf"
+                      && restored?["resumeSHA256"]?.string == cvA.resumeSHA256
+                      && restored?["resumeSHA256"]?.string != cvB.resumeSHA256
+                      && reopened.profile.resumeName == "Current-B.pdf"
+                      && reopened.profile.resumeSHA256 == cvB.resumeSHA256
+                      && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                      "Relaunch still shows reviewed PDF A and current PDF B, and sends no application")
+            scenarios += 1
+        }
+        // A meaningful Arabic filename is stored with its own PDF bytes and survives an offline relaunch.
+        do {
+            let service = TestService()
+            service.handle = { _ in throw MobileApplicationError(message: "An offline Arabic filename must not contact the service") }
+            let (store, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+            let filename = "سيرة-تجريبية.pdf"
+            let pdfA = pdf
+            var draft = store.profile
+            try draft.selectResume(pdfA, filename: filename)
+            try check(draft.resumeName == filename && draft.resumeData == pdfA, "The selected Arabic filename is kept with PDF A's bytes")
+            let saved = await store.saveProfile(draft, context: store.editContext)
+            try check(saved && service.calls.isEmpty,
+                      "The phone saves the Arabic filename without contacting a service")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(reopened.profile.resumeName == filename
+                      && reopened.profile.resumeData == pdfA
+                      && reopened.profile.resumeSHA256 == draft.resumeSHA256
+                      && service.calls.isEmpty,
+                      "Relaunch restores the Arabic filename and the exact PDF bytes")
+            scenarios += 1
+        }
         // Failed disk writes must never report a durable profile confirmation; corrupted drafts remain untouched.
         do {
             let service = TestService(); let (store, folder, _) = try fixture(initial(), service: service)
@@ -1333,6 +1929,104 @@ private final class LifecycleSuite {
                   && service.calls.allSatisfy { ["workspace", "profile", "prepare"].contains($0.route) }
                   && reopened.attempts.allSatisfy { !MobileApplicationPolicy.isVerified($0) },
                   "Filename display and reload add no submission, upload, approval or verified receipt")
+        // The filename case above uses one PDF twice. This prepare copies the saved CV's own fingerprint, then a different valid PDF generates the next snapshot.
+        let pdfA = pdf
+        let pdfB = Data(String(decoding: pdfA, as: UTF8.self)
+            .replacingOccurrences(of: "/MediaBox [0 0 612 792]", with: "/MediaBox [0 0 600 800]").utf8)
+        var fileA = PhoneApplicationProfile(); try fileA.selectResume(pdfA, filename: "Prepared-A.pdf")
+        var fileB = PhoneApplicationProfile(); try fileB.selectResume(pdfB, filename: "Prepared-B.pdf")
+        try check(pdfA != pdfB && pdfA.starts(with: Data("%PDF-".utf8)) && pdfB.starts(with: Data("%PDF-".utf8))
+                  && fileA.resumeSHA256 != fileB.resumeSHA256,
+                  "The replacement PDF is a different valid file from the CV that prepare will snapshot")
+        let bytesService = TestService()
+        var persistedRevision = 3
+        var persistedResume = try acceptedPublicResume([
+            "name": .string("Prepared-A.pdf"), "mime": .string("application/pdf"),
+            "dataBase64": .string(pdfA.base64EncodedString())
+        ])
+        var generatedPlans: [[String: ApplicationValue]] = []
+        var generatedAttempts: [[String: ApplicationValue]] = []
+        bytesService.handle = { call in
+            switch call.route {
+            case "profile":
+                guard call.method == "PUT", call.body?["expectedRevision"]?.integer == persistedRevision,
+                      let upload = call.body?["profile"]?.object["resume"]?.object else {
+                    throw MobileApplicationError(message: "The replacement upload did not match the saved profile version")
+                }
+                let accepted = try self.acceptedPublicResume(upload)
+                persistedRevision += 1
+                persistedResume = accepted
+                return ["ok": .bool(true), "profile": .object(self.server(persistedRevision, resume: .object(accepted)))]
+            case "prepare":
+                let ids = call.body?["jobIds"]?.array.compactMap(\.string) ?? []
+                guard call.method == "POST", ids.count == 1,
+                      let job = [jobA, jobB].first(where: { $0["id"]?.string == ids[0] }) else {
+                    throw MobileApplicationError(message: "Prepare did not start from the selected opportunity")
+                }
+                let label = ids[0] == "cv-job-b" ? "b" : "a"
+                let planID = "prepared-plan-" + label
+                var plan = self.review(planID, revision: persistedRevision)
+                var item = self.review(planID, revision: persistedRevision)["items"]!.array[0].object
+                item["jobId"] = job["id"]; item["job"] = .object(job); item["resume"] = .object(persistedResume)
+                plan["items"] = .array([.object(item)])
+                generatedPlans.append(plan)
+                generatedAttempts.append([
+                    "id": .string("prepared-attempt-" + label),
+                    "planId": .string(planID), "state": .string("ready"), "jobId": job["id"]!,
+                    "resumeName": persistedResume["name"]!, "resumeSHA256": persistedResume["sha256"]!,
+                    "profileRevision": .number(Double(persistedRevision)), "evidenceMode": .string("test")
+                ])
+                return ["ok": .bool(true), "plan": .object(plan)]
+            case "workspace":
+                return self.workspace(persistedRevision, jobs: [jobA, jobB], attempts: generatedAttempts,
+                                      plans: generatedPlans, resume: .object(persistedResume))
+            default:
+                throw MobileApplicationError(message: "A CV replacement review must not submit or advance")
+            }
+        }
+        let (byteStore, _, _) = try fixture(initial(), service: bytesService)
+        let opened = await byteStore.refresh()
+        try check(opened && byteStore.profile.resumeName == "Prepared-A.pdf"
+                  && byteStore.profile.resumeSHA256 == fileA.resumeSHA256
+                  && byteStore.profile.resumeData == nil,
+                  "The saved workspace loads PDF A's name and fingerprint before prepare")
+        byteStore.selected = ["cv-job-a"]; await byteStore.prepare()
+        let firstItem = byteStore.plan?["items"]?.array.first?.object["resume"]?.object
+        let firstAttempt = byteStore.attempts.first { $0["id"]?.string == "prepared-attempt-a" }
+        try check(byteStore.plan?["id"]?.string == "prepared-plan-a"
+                  && firstItem?["name"]?.string == "Prepared-A.pdf"
+                  && firstItem?["sha256"]?.string == fileA.resumeSHA256
+                  && firstAttempt?["resumeName"]?.string == "Prepared-A.pdf"
+                  && firstAttempt?["resumeSHA256"]?.string == fileA.resumeSHA256
+                  && firstAttempt?["profileRevision"]?.integer == 3,
+                  "Prepare copies PDF A's name and fingerprint into the generated review and attempt")
+        var replacement = byteStore.profile
+        try replacement.selectResume(pdfB, filename: "Prepared-B.pdf")
+        let savedReplacement = await byteStore.saveProfile(replacement, context: byteStore.editContext)
+        try check(savedReplacement && byteStore.profile.resumeName == "Prepared-B.pdf"
+                  && byteStore.profile.resumeSHA256 == fileB.resumeSHA256
+                  && byteStore.profile.resumeSHA256 != fileA.resumeSHA256,
+                  "The different PDF replaces the current profile")
+        let reread = await byteStore.refresh()
+        let kept = byteStore.attempts.first { $0["id"]?.string == "prepared-attempt-a" }
+        try check(reread && kept?["resumeName"]?.string == "Prepared-A.pdf"
+                  && kept?["resumeSHA256"]?.string == fileA.resumeSHA256
+                  && kept?["resumeSHA256"]?.string != fileB.resumeSHA256,
+                  "The generated snapshot of PDF A stays intact after the profile becomes PDF B")
+        byteStore.selected = ["cv-job-b"]; await byteStore.prepare()
+        let secondItem = byteStore.plan?["items"]?.array.first?.object["resume"]?.object
+        let oldAttempt = byteStore.attempts.first { $0["id"]?.string == "prepared-attempt-a" }
+        let newAttempt = byteStore.attempts.first { $0["id"]?.string == "prepared-attempt-b" }
+        try check(byteStore.plan?["id"]?.string == "prepared-plan-b"
+                  && secondItem?["name"]?.string == "Prepared-B.pdf"
+                  && secondItem?["sha256"]?.string == fileB.resumeSHA256
+                  && secondItem?["sha256"]?.string != fileA.resumeSHA256
+                  && oldAttempt?["resumeSHA256"]?.string == fileA.resumeSHA256
+                  && newAttempt?["resumeName"]?.string == "Prepared-B.pdf"
+                  && newAttempt?["resumeSHA256"]?.string == fileB.resumeSHA256
+                  && newAttempt?["profileRevision"]?.integer == 4
+                  && !bytesService.calls.contains { $0.route == "submit" || $0.route == "advance" },
+                  "The next prepare snapshots PDF B, leaves PDF A's snapshot unchanged, and sends no application")
         scenarios += 1
     }
 
@@ -1384,6 +2078,41 @@ private final class LifecycleSuite {
                 }
             }
             try check(MobileApplicationPolicy.jobIdentity("HTTPS://CAREERS.example.com:443/roles/designer/?utm_source=a#top") == MobileApplicationPolicy.jobIdentity(publicURL), "Existing URL identity unifies host/default-port/tracking variants for private records")
+            let riyadh = TimeZone(identifier: "Asia/Riyadh")!
+            var riyadhCalendar = Calendar(identifier: .gregorian)
+            riyadhCalendar.timeZone = riyadh
+            let beforeMidnight = riyadhCalendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 23, minute: 59, second: 59))!
+            let afterMidnight = riyadhCalendar.date(from: DateComponents(year: 2026, month: 6, day: 16, hour: 0, minute: 0, second: 0))!
+            let records = ["2026-06-14", "2026-06-15", "2026-06-17"]
+            let todayBefore = PhoneRecordDay.string(beforeMidnight, zone: riyadh)
+            let todayAfter = PhoneRecordDay.string(afterMidnight, zone: riyadh)
+            try check(todayBefore == "2026-06-15" && todayAfter == "2026-06-16"
+                && PhoneRecordDay.string(afterMidnight, zone: TimeZone(identifier: "America/New_York")!) == "2026-06-15",
+                "Riyadh midnight advances the civil day and the same instant stays on the previous day in New York")
+            try check(PhoneRecordDay.followUpCaption("2026-06-14", today: todayBefore) == "Overdue follow-up · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-15", today: todayBefore) == "Follow up today · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-17", today: todayBefore) == "Follow up · {0}",
+                "Before midnight in Riyadh the stored days read overdue, today, and future")
+            try check(PhoneRecordDay.followUpCaption("2026-06-15", today: todayAfter) == "Overdue follow-up · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-16", today: todayAfter) == "Follow up today · {0}"
+                && PhoneRecordDay.followUpCaption("2026-06-17", today: todayAfter) == "Follow up · {0}"
+                && records == ["2026-06-14", "2026-06-15", "2026-06-17"],
+                "After midnight the same stored days read overdue, today, and future without changing the records")
+            let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("AhmadCareer/NativeCareerViews.swift")
+            let source = try String(contentsOf: views, encoding: .utf8)
+            guard let rootStart = source.range(of: "struct NativeCareerRoot: View {"),
+                  let savedStart = source.range(of: "private struct NativeSavedScreen: View {") else {
+                throw MobileApplicationError(message: "Saved follow-up refresh markers moved")
+            }
+            let root = String(source[rootStart.lowerBound..<savedStart.lowerBound])
+            let saved = String(source[savedStart.lowerBound...])
+            try check(root.contains(".onChange(of: scenePhase) { if $0 == .active { followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule) } }")
+                && root.contains("UIApplication.significantTimeChangeNotification)) { _ in\n            followUpToday = PhoneRecordDay.string(Date()); reminders.update(followUpSchedule)"),
+                "The existing active-scene and significant-time handlers refresh the Saved follow-up day")
+            try check(saved.contains("PhoneRecordDay.followUpCaption(day, today: followUpToday)")
+                && !saved.contains("significantTimeChangeNotification"),
+                "Saved uses the refreshed day and does not add a second midnight subscription")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.
@@ -1454,6 +2183,15 @@ private final class LifecycleSuite {
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
                 "Past due times and exhausted notification capacity never schedule")
+            let openCenter = FollowUpSchedule.notificationCapacity(otherCount: 0, searchCount: 0)
+            let reservedSearch = FollowUpSchedule.notificationCapacity(otherCount: 0, searchCount: 20)
+            let fullCenter = FollowUpSchedule.notificationCapacity(otherCount: 60, searchCount: 0)
+            try check(openCenter == 50 && reservedSearch == 44 && fullCenter == -6
+                && FollowUpSchedule.reportsCapacityFailure(capacity: fullCenter, futureCount: later.count)
+                && FollowUpSchedule.reportsCapacityFailure(capacity: reservedSearch, futureCount: 50)
+                && !FollowUpSchedule.reportsCapacityFailure(capacity: fullCenter, futureCount: 0)
+                && !FollowUpSchedule.reportsCapacityFailure(capacity: openCenter, futureCount: 50),
+                "A notification center with less room than the future follow-ups reports that they could not be scheduled")
             try check(restored.currentRecord(for: localJob)?.manualResumeName == "Manual-CV-A.pdf", "An applied record retains its self-entered filename on reload")
             try check(restored.opportunityDraft.title == "Unrelated draft", "Saving an application record preserves an unrelated opportunity draft")
             var closed = draft; closed.stage = .closed
@@ -2380,14 +3118,16 @@ private final class LifecycleSuite {
         do {
             let service = TestService()
             let (fresh, folder, _) = try fixture(PhoneApplicationState(), service: service)
-            try check(fresh.connectionSetupAddress == MobileApplicationPolicy.hostedServiceOrigin && fresh.serviceAddress.isEmpty,
-                      "The new-service preset is presentation only")
+            try check(fresh.connectionSetupAddress == MobileApplicationPolicy.hostedServiceOrigin && fresh.serviceAddress.isEmpty
+                      && fresh.offersHostedLinkedInSignIn,
+                      "The new-service preset is presentation only and can start hosted LinkedIn sign-in")
             try check(!fresh.connected && service.calls.isEmpty, "Opening a new phone workspace makes no hosted request")
             let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
             try check(stored.serviceAddress.isEmpty && !stored.connectionEnabled, "The preset does not persist a connection without pairing")
             let (existing, _, _) = try fixture(initial(), service: service)
-            try check(existing.connectionSetupAddress == "https://first.example" && existing.serviceAddress == "https://first.example",
-                      "An existing companion origin is preserved exactly")
+            try check(existing.connectionSetupAddress == "https://first.example" && existing.serviceAddress == "https://first.example"
+                      && !existing.offersHostedLinkedInSignIn,
+                      "An existing companion origin is preserved exactly and does not offer hosted LinkedIn sign-in")
             scenarios += 1
         }
         // Node companions and unknown future capabilities keep their existing GET-only polling behavior.

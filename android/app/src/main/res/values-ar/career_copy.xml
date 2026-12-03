@@ -1731,6 +1731,7 @@
     <string name="c_6072dd2f56f4" formatted="false">"تعذّر فتح رابط HTTPS هذا."</string>
     <string name="c_f3048972b8b9" formatted="false">"لا يمكن قراءة ملف PDF هذا من دون كلمة مرور. صدّر سيرة ذاتية بصيغة PDF غير مشفّرة واخترها مجددًا. احتُفظ بالسيرة السابقة."</string>
     <string name="c_201ed7dd64d5" formatted="false">"تعذّر فتح ملف PDF هذا كمستند قابل للقراءة. اختر ملف PDF غير مشفر يحتوي على صفحة واحدة على الأقل. سيرتك الذاتية السابقة محفوظة."</string>
+    <string name="c_0b45f3fe3cf4" formatted="false">"تعذّر فتح ملف PDF هذا من «الملفات». إذا كان ما يزال في iCloud فقط، نزّله من هناك ثم اختره مجددًا. احتُفظ بالسيرة السابقة."</string>
     <string name="c_860b0ff01337" formatted="false">"حجم صفحة في ملف PDF غير مدعوم. صدّره باستخدام مقاس ورق قياسي."</string>
     <string name="c_67f8e02f6bc9" formatted="false">"تعذر إكمال هذا الإجراء. التفاصيل الأصلية:"</string>
     <string name="c_4fd3562dc691" formatted="false">"إجراء التقديم هذا غير متاح."</string>

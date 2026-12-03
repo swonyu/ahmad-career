@@ -70,6 +70,29 @@ final class CareerFinderUITests: XCTestCase {
         print(app.debugDescription)
         XCTFail("Expected a reachable control inside the visible content: \(element)")
     }
+    /// A lazy list drops the top row after the test scrolls down through long
+    /// employer rows. Swiping up looks further down. A short downward drag
+    /// brings the top action back without dismissing the sheet.
+    @MainActor
+    private func revealTowardTop(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4) {
+        for attempt in 0...swipes {
+            if element.exists {
+                let viewport = contentViewport(in: app)
+                let frame = element.frame
+                if element.isHittable && frame.minY >= viewport.minY && frame.maxY <= viewport.maxY { return }
+            }
+            if attempt == swipes { break }
+            let viewport = contentViewport(in: app)
+            let distance = min(180, max(viewport.height * 0.36, 1))
+            let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY - distance / 2))
+            let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + distance / 2))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        capture("top-control-not-reachable", app: app)
+        print(app.debugDescription)
+        XCTFail("Expected the top control after bounded downward swipes: \(element)")
+    }
     @MainActor
     private func tapVisibleText(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 25) {
         // A large Dynamic Type title can be taller than the visible text area.
@@ -647,7 +670,8 @@ final class CareerFinderUITests: XCTestCase {
                     let observed = field.value
                     lastClearValue = String(reflecting: observed)
                     guard let value = observed as? String else { return false }
-                    return value.isEmpty || value == placeholder
+                    // A multiline TextField can expose its placeholder only after Clear.
+                    return value.isEmpty || value == placeholder || value == field.placeholderValue
                 }, object: nil)
                 let clearResult = XCTWaiter.wait(for: [cleared], timeout: 5)
                 if clearResult != .completed {
@@ -693,7 +717,8 @@ final class CareerFinderUITests: XCTestCase {
     }
     @MainActor
     private func finishTyping(in app: XCUIApplication) {
-        let done = app.buttons["Done typing"]
+        let englishDone = app.buttons["Done typing"]
+        let done = englishDone.exists ? englishDone : app.buttons["انتهيت من الكتابة"]
         guard done.exists else {
             XCTAssertFalse(app.keyboards.keys.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) },
                            "An open editor keyboard must expose its Done action")
@@ -703,7 +728,7 @@ final class CareerFinderUITests: XCTestCase {
         done.tap()
         let keyboards = app.keyboards
         let keys = app.keyboards.keys
-        let actions = app.buttons.matching(identifier: "Done typing")
+        let actions = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Done typing", "انتهيت من الكتابة"))
         // Resolve current collections inside each bounded observation: an absent
         // retained firstMatch can retry while the keyboard is already gone.
         // Keep all three dismissal requirements as separate five-second gates.
@@ -1026,10 +1051,36 @@ final class CareerFinderUITests: XCTestCase {
             ("(en)", "Search", "Application profile", "Profile and résumé", "Set up my profile"),
             ("(ar)", "البحث", "ملف التقديم", "الملف الشخصي والسيرة الذاتية", "إعداد ملفي الشخصي")
         ] {
-            let app = launch(languages: language)
+            let id = UUID().uuidString
+            var app = launch(id: id, languages: language)
             let suffix = language == "(ar)" ? "ar" : "en"
             capture("home-dark-before-" + suffix, app: app)
             XCTAssertTrue(app.staticTexts[profileSection].exists, "The first-run section names both the profile and CV")
+            let missingCV = app.buttons["profile.essential.resume"]
+            XCTAssertEqual(missingCV.label, language == "(ar)" ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed")
+            XCTAssertTrue(missingCV.isHittable, "The missing-CV checklist row is a reachable Home action")
+            missingCV.tap()
+            let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            XCTAssertTrue(files.waitForExistence(timeout: 20), "One Home tap opens the existing system PDF picker")
+            let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+                NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+            XCTAssertTrue(recents.waitForExistence(timeout: 10))
+            recents.tap()
+            let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"]))
+            XCTAssertTrue(cancel.element.waitForExistence(timeout: 10))
+            XCTAssertEqual(cancel.count, 1)
+            XCTAssertTrue(cancel.element.isHittable)
+            capture("home-dark-cv-files-" + suffix, app: app)
+            cancel.element.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5),
+                          "Cancelling Files returns to the same profile editor")
+            app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "Cancelling selection leaves the Home CV need unchanged")
+            app.terminate()
+            app = launch(id: id, languages: language)
+            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+                          "The unsatisfied CV row remains actionable after relaunch")
             let profile = app.buttons["home.applicationProfile"]
             XCTAssertEqual(profile.label, setupTitle, "The first-run action describes the full editor rather than only one field")
             reveal(profile, in: app); profile.tap()
@@ -2336,6 +2387,63 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedFollowUpSearchDistinguishesNoMatchFromNoFollowUp() {
+        let title = "Synthetic follow-up role"
+        let note = "Private follow-up note"
+        let plain = { (text: String) in
+            text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+        }
+        let cases: [(language: String, saved: String, followUps: String, all: String, applied: String, done: String, marked: String, none: String, missed: String)] = [
+            ("(en)", "Saved", "Follow-ups", "All", "Applied", "Done typing", "You marked: Applied", "No follow-ups to show.", "No follow-ups match."),
+            ("(ar)", "المحفوظات", "المتابعات", "الكل", "تم التقديم", "انتهيت من الكتابة", "وضعت علامة: تم التقديم", "لا توجد متابعات لعرضها.", "لا توجد متابعات مطابقة.")
+        ]
+        for item in cases {
+            let app = launch(languages: item.language)
+            addLocalOpportunity(in: app, title: title)
+            tab(item.saved, in: app)
+            let row = app.staticTexts[title]; reveal(row, in: app); row.tap()
+            let edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
+            element("record.stage", app: app).tap(); chooseMenu(item.applied, in: app)
+            let noteField = app.textViews["record.note"]; reveal(noteField, in: app); replace(noteField, with: note, in: app)
+            app.buttons[item.done].tap(); app.buttons["record.save"].tap()
+            XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            element("saved.filter", app: app).tap(); chooseMenu(item.followUps, in: app)
+            XCTAssertTrue(app.staticTexts[item.none].waitForExistence(timeout: 5), "A saved role with no follow-up date is not a search miss")
+            XCTAssertFalse(app.staticTexts[item.missed].exists)
+            let showAll = element("saved.empty.showAll", app: app); reveal(showAll, in: app); showAll.tap()
+            let restoredFilter = element("saved.filter", app: app)
+            XCTAssertTrue((restoredFilter.label + " " + ((restoredFilter.value as? String) ?? "")).contains(item.all), "Showing every saved row leaves the private record in place")
+            let restored = app.staticTexts[title]; reveal(restored, in: app); restored.tap()
+            XCTAssertEqual(plain(element("record.stageSummary", app: app).label), item.marked)
+            XCTAssertTrue(app.staticTexts[note].exists, "Showing all saved rows keeps the private note")
+            let followUpEdit = app.buttons["record.edit"]; reveal(followUpEdit, in: app); followUpEdit.tap()
+            let followUp = app.switches["record.hasFollowUp"]; reveal(followUp, in: app)
+            followUp.switches.firstMatch.tap()
+            XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5))
+            app.buttons["record.save"].tap()
+            XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            element("saved.filter", app: app).tap(); chooseMenu(item.followUps, in: app)
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+            top(app)
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            replace(search, with: "nomatch-query", in: app)
+            search.typeText("\n")
+            XCTAssertTrue(app.staticTexts[item.missed].waitForExistence(timeout: 5), "A query that hides a dated follow-up is a search miss")
+            XCTAssertFalse(app.staticTexts[item.none].exists)
+            let clearQuery = element("saved.empty.clearQuery", app: app); reveal(clearQuery, in: app); clearQuery.tap()
+            let keptFilter = element("saved.filter", app: app)
+            XCTAssertTrue((keptFilter.label + " " + ((keptFilter.value as? String) ?? "")).contains(item.followUps), "Clearing only the query keeps Follow-ups selected")
+            let returned = app.staticTexts[title]; reveal(returned, in: app); returned.tap()
+            XCTAssertEqual(plain(element("record.stageSummary", app: app).label), item.marked)
+            XCTAssertTrue(app.staticTexts[note].exists, "Clearing the query keeps the private note and stage")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testRetainedRecordAssociationNeedsConfirmationWithoutRestoringBookmark() {
         let app = launch(availability: "disabled", orphanRecord: true)
         tab("Saved", in: app)
@@ -2418,7 +2526,7 @@ final class CareerFinderUITests: XCTestCase {
                 XCTAssertEqual(row.value as? String, selected, "The actual directory row must be selected: \(name)")
             }
             let suggestedButton = app.buttons[suggested]
-            reveal(suggestedButton, in: app); suggestedButton.tap()
+            revealTowardTop(suggestedButton, in: app); suggestedButton.tap()
             let custom = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic employer")).element
             reveal(custom, in: app); custom.tap()
             reveal(action, in: app)

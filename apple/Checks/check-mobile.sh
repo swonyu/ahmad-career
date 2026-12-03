@@ -54,6 +54,13 @@ bash "$task_root/Checks/check-native-recovery.sh"
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/Checks/DiscoveryCheck.swift" -o "$check_dir/discovery-check"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
+# Release-optimized caption index. The printed times are the host comparison
+# for eight result captions over 20, 200, and 2000 rows.
+"$compiler" -swift-version 5 -O -parse-as-library -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache" \
+  "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
+  "$task_root/Checks/DiscoveryCaptionTiming.swift" -o "$check_dir/discovery-caption-timing"
+"$check_dir/discovery-caption-timing"
 # Execute the view's actual retry clock and all three retry modifiers on the host.
 python3 "$task_root/Checks/check-discovery-cooldown.py"
 # Exercise the editor's actual PDF completion and background checkpoint hooks.
@@ -64,7 +71,8 @@ python3 "$task_root/Checks/check-profile-pdf-checkpoint.py"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/NativeLocalization.swift" \
   "$task_root/Checks/SavedSearchCheck.swift" -o "$check_dir/saved-search-check"
-"$check_dir/saved-search-check" "$task_root/../android/app/src/androidTest/assets/native-saved-search-v1.json"
+"$check_dir/saved-search-check" "$task_root/../android/app/src/androidTest/assets/native-saved-search-v1.json" \
+  "$task_root/../localization/native-copy.json"
 
 # Published-branch compatibility: restored data, sidecar tombstones and stale-file protection.
 for compatibility_check in NextActionCheck NativeBackupCheck NativeMergeCompatibilityCheck; do
