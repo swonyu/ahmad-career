@@ -341,6 +341,12 @@ class SavedComparisonUITestCase: XCTestCase {
         try choose(a, selected: false, count: 1, app: app)
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
+        if language == "ar" {
+            let heading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "فرص التقديم ·")).element
+            try capture("saved-applied-count", anchor: heading, app: app)
+            try require(normalized(heading.label) == "فرص التقديم · ٢",
+                "The two Applied Saved openings use Arabic-Indic digits in the visible and spoken heading", app: app)
+        }
         try capture("saved-riyadh", anchor: row("Riyadh", app: app), app: app)
         try capture("saved-jeddah", anchor: row("Jeddah", app: app), app: app)
         try compare(app, prefix: "comparison", order: [b, a])
