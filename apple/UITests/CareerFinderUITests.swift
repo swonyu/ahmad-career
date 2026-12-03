@@ -1441,12 +1441,11 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(["", arabic ? "المسمى الوظيفي أو كلمة مفتاحية" : "Job title or keyword"].contains(keyword.value as? String ?? ""))
         XCTAssertTrue(["", arabic ? "نص الموقع (اختياري)" : "Location text (optional)"].contains(location.value as? String ?? ""),
                       "Saving a profile must not silently copy its city into Search")
-        let initial = element("discovery.empty", app: app)
-        XCTAssertTrue(initial.exists)
+        let initial = element("discovery.empty", app: app); reveal(initial, in: app)
         XCTAssertTrue(initial.label.contains(arabic ? "ابدأ البحث عن وظائف" : "Start a job search"),
                       "Opening Search must not run a provider search")
 
-        let savedCity = app.buttons["discovery.profileCity"]; revealTowardTop(savedCity, in: app)
+        let savedCity = app.buttons["discovery.profileCity"]; revealTowardTop(savedCity, in: app, swipes: 8)
         XCTAssertTrue(savedCity.label.contains(city), "The explicit action identifies the saved city")
         savedCity.tap()
         XCTAssertEqual(location.value as? String, city)
