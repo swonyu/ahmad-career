@@ -208,9 +208,12 @@ enum MobileApplicationPolicy {
         if data.count < 8 || !data.starts(with: Data("%PDF-".utf8)) { return "This file is not a readable PDF. Choose your CV as a PDF." }
         // Hosted validation.resume passes the name through text(). That length is JavaScript
         // string length (UTF-16 code units), and the same check rejects C0 controls and DEL.
+        // text() then trims with serviceWhitespace. " .pdf" is not a leading dot here, but the
+        // trim leaves ".pdf", which the service rejects as a hidden filename.
         let hasControl = filename.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7f }
+        let revealsHiddenName = filename.trimmingCharacters(in: serviceWhitespace).hasPrefix(".")
         if filename.isEmpty || filename.contains("/") || filename.contains("\\") || filename.contains(":")
-            || filename.hasPrefix(".") || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
+            || filename.hasPrefix(".") || revealsHiddenName || !filename.lowercased().hasSuffix(".pdf") || hasControl || filename.utf16.count > 180 {
             return "Use a short PDF filename without path characters."
         }
         #if canImport(PDFKit)
