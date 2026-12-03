@@ -587,9 +587,13 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
 
     private func requireReturnedPreview(_ identity: String, others: [String], app: XCUIApplication) throws {
         let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
-        // NativeJobShare keeps one combined preview inside the share disclosure.
+        // iOS can assign the disclosure's identifier to its child Text, so find
+        // the combined preview by the three public fields that identify this job.
+        let combined = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            role, employer, identity
+        )).firstMatch
         // Split line and URL identifiers are absent unless a future layout adds them.
-        let combined = app.staticTexts["jobShare.preview"]
         let splitURL = app.staticTexts["jobShare.url"]
         func label(_ element: XCUIElement) -> String? {
             guard element.exists else { return nil }
