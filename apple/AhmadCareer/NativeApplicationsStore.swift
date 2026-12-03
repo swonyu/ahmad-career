@@ -387,12 +387,18 @@ final class NativeApplicationsStore: ObservableObject {
         }
         guard savedOpportunities.contains(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == context.identity
             && recordScope(for: $0) == context.scope }) else {
-            message = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."; return false
+            if keepRecordDraft(draft, context: context) {
+                message = "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+            }
+            return false
         }
         let active = state.applicationRecords.filter { $0.scope == context.scope && $0.identity == context.identity && !$0.archived }
         let base = active.first
         guard active.count <= 1, base?.id == context.recordID, base?.revision == context.revision else {
-            message = "This record changed. Your draft is kept; compare the saved version before replacing it."; return false
+            if keepRecordDraft(draft, context: context) {
+                message = "This record changed. Your draft is kept; compare the saved version before replacing it."
+            }
+            return false
         }
         guard PhoneRecordDay.valid(draft.appliedOn), PhoneRecordDay.valid(draft.followUpOn),
               draft.appliedOn.isEmpty || draft.appliedOn == base?.appliedOn || draft.appliedOn <= PhoneRecordDay.string(now) else {
@@ -404,7 +410,10 @@ final class NativeApplicationsStore: ObservableObject {
             message = "Confirm Mark as not applied before clearing your applied record."; return false
         }
         if applied != (base?.appliedElsewhere ?? false), activeApplicationBlocksRecordChange(context.identity) {
-            message = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."; return false
+            if keepRecordDraft(draft, context: context) {
+                message = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."
+            }
+            return false
         }
         var record = base ?? PhoneOpportunityRecord(scope: context.scope, job: context.job)
         let facts = PhoneSavedJobMetadata.preserving(context.job.applicationJob(id: "record"), from: record.job.applicationJob(id: "record"))

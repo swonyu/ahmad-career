@@ -715,6 +715,22 @@ private final class LifecycleSuite {
                       "Cancelling the busy pairing leaves the checkpointed note and its notice")
             scenarios += 1
         }
+        // Removing the saved link must still store the open note. The refusal already says that it does.
+        do {
+            let service = TestService()
+            let (store, _, _) = try fixture(try prepared(), service: service)
+            guard let context = store.recordEditContext(for: job),
+                  let removal = store.removalContext("local-expiry"), store.removeLocalJob(removal) else {
+                throw MobileApplicationError(message: "Missing removed-link context")
+            }
+            var note = PhoneRecordDraft(); note.note = "Note kept after the saved link was removed"
+            try check(!store.saveRecord(note, context: context)
+                      && store.restoredRecordDraft(for: context)?.note == note.note
+                      && store.message == "This opportunity changed or was removed. Your record draft is kept; reopen its current details before saving."
+                      && service.calls.isEmpty && store.currentRecord(for: job) == nil,
+                      "A removed saved link checkpoints the open private note and does not upload it")
+            scenarios += 1
+        }
     }
 
     func run() async throws {
