@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -15,6 +15,7 @@ final class CareerFinderUITests: XCTestCase {
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
+        if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         if saudiEmployerChoice { app.launchEnvironment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] = "1" }
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
@@ -2106,6 +2107,62 @@ final class CareerFinderUITests: XCTestCase {
     private func copyExists(_ fragment: String, in app: XCUIApplication) -> Bool {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch.exists
     }
+
+    @MainActor
+    private func verifySearchResultEmployerDates(arabic: Bool) {
+        let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)", discoveryDates: true)
+        tab(arabic ? "البحث" : "Search", in: app)
+        let search = app.buttons["discovery.search"]; reveal(search, in: app); search.tap()
+        let posted = element("discovery.job.fixture-design", app: app)
+        for _ in 0..<12 where !posted.exists { app.swipeUp() }
+        XCTAssertTrue(posted.exists)
+        XCTAssertTrue(posted.label.contains("Remote · eligible locations to confirm")
+            && posted.label.contains(arabic ? "تاريخ النشر" : "Posted")
+            && !posted.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated"),
+            "A provider publication date stays distinct from its later update, beside the full location")
+        capture(arabic ? "search-posted-large-ar" : "search-posted-large-en", app: app)
+        tapVisibleText(app.staticTexts["Interface designer"], in: app)
+        let detailTitle = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The result opens its detail")
+        let publishedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "تاريخ النشر" : "Published")).firstMatch
+        for _ in 0..<15 where !publishedDetail.exists { app.swipeUp() }
+        XCTAssertTrue(publishedDetail.exists,
+            "The posting detail retains its employer publication date")
+        detailTitle.buttons.firstMatch.tap()
+
+        let updated = element("discovery.job.fixture-engineer", app: app)
+        for _ in 0..<12 where !updated.exists { app.swipeUp() }
+        XCTAssertTrue(updated.exists)
+        XCTAssertTrue(updated.label.contains("Toronto, Canada")
+            && updated.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated")
+            && !updated.label.contains(arabic ? "تاريخ النشر" : "Posted"),
+            "An employer update stays an update and keeps the city")
+        capture(arabic ? "search-updated-large-ar" : "search-updated-large-en", app: app)
+        tapVisibleText(app.staticTexts["Software engineer"], in: app)
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The updated result opens its detail")
+        let updatedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "آخر تحديث من جهة العمل" : "Employer updated")).firstMatch
+        for _ in 0..<15 where !updatedDetail.exists { app.swipeUp() }
+        XCTAssertTrue(updatedDetail.exists,
+            "The posting detail uses the same update evidence")
+        detailTitle.buttons.firstMatch.tap()
+
+        for (id, city) in [("fixture-no-date", "Jeddah"), ("fixture-invalid-date", "Riyadh")] {
+            let row = element("discovery.job." + id, app: app)
+            for _ in 0..<12 where !row.exists { app.swipeUp() }
+            XCTAssertTrue(row.exists)
+            XCTAssertTrue(row.label.contains(city) && !row.label.contains(arabic ? "تاريخ النشر" : "Posted")
+                && !row.label.contains(arabic ? "آخر تحديث من جهة العمل" : "Employer updated"),
+                "Missing or invalid employer dates add no invented date beside the city")
+        }
+        capture(arabic ? "search-undated-large-ar" : "search-undated-large-en", app: app)
+        app.terminate()
+    }
+
+    @MainActor
+    func testSearchResultEmployerDatesLargeTextEnglish() { verifySearchResultEmployerDates(arabic: false) }
+
+    @MainActor
+    func testSearchResultEmployerDatesLargeTextArabic() { verifySearchResultEmployerDates(arabic: true) }
 
     @MainActor
     func testDiscoverySaveFlowsIntoSavedAndApply() {

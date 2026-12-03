@@ -1089,6 +1089,28 @@ private final class DiscoverySuite {
         scenarios += 1
     }
     func run() async throws {
+        let sample = fixture.jobs[0]
+        func dated(_ published: String?, _ updated: String?) -> DiscoveryJob {
+            DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
+                provider: sample.provider, title: sample.title, company: sample.company, url: sample.url,
+                location: sample.location, country: sample.country, remote: sample.remote, summary: sample.summary,
+                publishedAt: published, updatedAt: updated, checkedAt: sample.checkedAt, stale: sample.stale)
+        }
+        let now = CareerFeed.parsedDate(fixture.generatedAt)!
+        let posted = "2026-11-14T12:00:00.000Z", updated = "2026-11-15T12:00:00.000Z"
+        let both = DiscoveryPresentation.employerDate(dated(posted, updated), now: now)
+        try check(both?.published == true && both?.date == CareerFeed.parsedDate(posted),
+            "Employer publication wins over a later update; the update is never called a posting")
+        let updateOnly = DiscoveryPresentation.employerDate(dated(nil, updated), now: now)
+        try check(updateOnly?.published == false && updateOnly?.date == CareerFeed.parsedDate(updated),
+            "A provider update has its own label when publication is unknown")
+        try check(DiscoveryPresentation.employerDate(dated(nil, nil), now: now) == nil,
+            "A source check time cannot stand in for an unknown employer date")
+        try check(DiscoveryPresentation.employerDate(dated("2026-02-31T12:00:00.000Z", updated), now: now)?.published == false
+            && DiscoveryPresentation.employerDate(dated("2026-02-31T12:00:00.000Z", "bad"), now: now) == nil
+            && DiscoveryPresentation.employerDate(dated("2026-11-17T12:00:00.000Z", nil), now: now) == nil,
+            "Invalid and future employer dates stay off the card, with a valid update used only as an update")
+        scenarios += 1
         try await runRetainedRowFreshnessChecks()
         try await runRiyadhSuggestionChecks()
         try await runSaudiEmployerChoiceChecks()

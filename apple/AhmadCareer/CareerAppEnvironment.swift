@@ -354,6 +354,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
+    private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
     private let retainedStaleRows = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_RETAINED_STALE"] == "1"
@@ -463,13 +464,27 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
                 location: "Remote · eligible locations to confirm", country: nil, remote: true,
                 summary: "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.",
-                publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false),
+                publishedAt: resultDates ? "2026-11-15T12:00:00.000Z" : nil,
+                updatedAt: resultDates ? "2026-11-17T12:00:00.000Z" : nil, checkedAt: checked, stale: false),
             DiscoveryJob(id: "fixture-engineer", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Software engineer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/22222222-2222-4222-8222-222222222222",
                 location: "Toronto, Canada", country: "CA", remote: nil,
                 summary: "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
-                publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
+                publishedAt: nil, updatedAt: resultDates ? "2026-11-16T12:00:00.000Z" : nil,
+                checkedAt: checked, stale: false)
         ]
+        if resultDates {
+            all += [
+                DiscoveryJob(id: "fixture-no-date", sourceId: source.id, sourceName: source.name, provider: "lever",
+                    title: "No date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/33333333-3333-4333-8333-333333333333",
+                    location: "Jeddah", country: "SA", remote: nil, summary: "Synthetic missing date",
+                    publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false),
+                DiscoveryJob(id: "fixture-invalid-date", sourceId: source.id, sourceName: source.name, provider: "lever",
+                    title: "Invalid date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/44444444-4444-4444-8444-444444444444",
+                    location: "Riyadh", country: "SA", remote: nil, summary: "Synthetic invalid date",
+                    publishedAt: "2026-02-31T12:00:00.000Z", updatedAt: "not-a-date", checkedAt: checked, stale: false)
+            ]
+        }
         if ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] == "1" {
             all = all.map { job in var copy = job; copy.autoApplySupported = true; return copy }
         }
