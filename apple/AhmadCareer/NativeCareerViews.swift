@@ -350,6 +350,8 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @EnvironmentObject private var reminders: FollowUpReminders
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var query = ""
     @State private var adding = false
     let followUpToday: String
@@ -389,6 +391,18 @@ private struct NativeSavedScreen: View {
             return (left.value["title"]?.string ?? "").localizedStandardCompare(right.value["title"]?.string ?? "") == .orderedAscending
         }
     }
+    private var followUpFootnote: String {
+        if !remind {
+            return "Overdue first. Turn on reminders in Settings for upcoming 9 AM alerts."
+        }
+        if reminders.denied {
+            return "Overdue first. Allow notifications in iPhone Settings for upcoming 9 AM alerts."
+        }
+        if reminders.schedulingFailed {
+            return "Overdue first. Some reminders could not be scheduled. Reopen the app to retry."
+        }
+        return "Overdue first. With notifications on, reminders arrive at 9 AM local time. Past alert times are skipped."
+    }
     private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
         guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
         return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
@@ -400,9 +414,10 @@ private struct NativeSavedScreen: View {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
                 if filter == .followUps {
-                    Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a notification on the due date."))
+                    Text(l10n(followUpFootnote))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("saved.followUpReminderNote")
                 }
             }
             if !applications.savedOpportunities.isEmpty {
@@ -1597,7 +1612,9 @@ private struct NativeSettingsScreen: View {
                     Text(l10n("Some reminders could not be scheduled. Reopen the app to retry."))
                 }
             } header: { Text(l10n("Reminders")) } footer: {
-                Text(l10n("Get one reminder at 9 AM local time on each follow-up date. Opening the app schedules up to the next 50 dates."))
+                Text(l10n("With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.followUpScheduleNote")
             }
             Section(l10n("Your workspace")) {
                 Button { connectionSheet = true } label: {

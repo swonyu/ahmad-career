@@ -997,6 +997,33 @@ private final class LifecycleSuite {
                       "A second disconnect finishes the local clear without restoring private data")
             scenarios += 1
         }
+        // Clearing private data must keep the locator while Keychain still holds the token.
+        do {
+            var state = try initial(); state.profile.firstName = "Person to clear"
+            let service = TestService(), tokens = TestTokens()
+            tokens.failRemoveAccount = "fixture-account"
+            let (store, folder, _) = try fixture(state, service: service, tokens: tokens)
+            try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext)
+                      && !store.connected && store.profile.firstName.isEmpty && store.needsDisconnectCleanup
+                      && tokens.values == ["fixture-account": "synthetic-token"]
+                      && store.message == "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: The saved connection token could not be removed from this phone.",
+                      "A locked token removal clears private data but keeps the named token and retry action")
+            let saved = try storedDraft(folder)
+            try check(!saved.connectionEnabled && saved.credentialAccount == "fixture-account"
+                      && saved.profile.firstName.isEmpty,
+                      "The cleared phone file retains only the account locator needed for cleanup")
+            let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+            try check(!reopened.connected && reopened.needsDisconnectCleanup
+                      && reopened.profile.firstName.isEmpty
+                      && (try storedDraft(folder)).credentialAccount == "fixture-account",
+                      "Relaunch keeps the cleared data and offers token cleanup")
+            tokens.failRemoveAccount = nil; await reopened.disconnect()
+            try check(tokens.values.isEmpty && !reopened.needsDisconnectCleanup
+                      && (try storedDraft(folder)).credentialAccount == nil
+                      && (try storedDraft(folder)).profile.firstName.isEmpty,
+                      "A later disconnect removes the retained token without restoring cleared data")
+            scenarios += 1
+        }
         // A failed old-token deletion can restore the old connection before any new token is saved.
         do {
             let service = pairingService(), tokens = TestTokens()
@@ -2655,6 +2682,12 @@ private final class LifecycleSuite {
                 && time?.hour == 9 && time?.minute == 0 && time?.timeZone == nil
                 && time?.calendar?.timeZone.identifier == TimeZone.autoupdatingCurrent.identifier,
                 "The stored Saudi follow-up remains a Gregorian civil day at 9 AM in the current time zone")
+            let cutoff = ISO8601DateFormatter().date(from: "2026-06-15T06:00:00Z")! // 9 AM in Riyadh
+            let dueDate = ["2026-06-15"]
+            try check(FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(-1), zone: riyadh, limit: 50).count == 1
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff, zone: riyadh, limit: 50).isEmpty
+                && FollowUpSchedule.upcoming(dueDate, now: cutoff.addingTimeInterval(1), zone: riyadh, limit: 50).isEmpty,
+                "A Saudi follow-up is schedulable until its local 9 AM deadline")
             let later = FollowUpSchedule.upcoming(dates, now: beforeReminder.addingTimeInterval(3600), zone: zone, limit: 50)
             try check(later.map(\.id) == ["career.followup.2026-03-09", "career.followup.2026-03-10"]
                 && FollowUpSchedule.upcoming(dates, now: beforeReminder, zone: zone, limit: -1).isEmpty,
@@ -2727,6 +2760,8 @@ private final class LifecycleSuite {
             try check(store.hasPriorApplicationOrMarked(url: nestedURL), "A receipt URL nested on the job still blocks that posting")
             try check(store.hasPriorApplicationOrMarked(url: swappedURL) && store.hasPriorApplicationOrMarked(url: swappedSavedURL),
                       "A receipt whose link contradicts its saved job blocks both postings")
+            try check(store.applicationHistoryIdentities == Set([rejectedURL, sentURL, omittedCountURL, linkedURL, nestedURL].map(MobileApplicationPolicy.jobIdentity)),
+                      "Search review attributes only matching receipts to a result, including supported and employer-site jobs")
             try check(!store.hasPriorApplicationOrMarked(url: otherURL), "An unrelated posting is not blocked by another job's receipt")
             try check(!service.calls.contains { ["prepare", "submit", "advance", "stop"].contains($0.route) },
                       "Recognizing a prior attempt does not prepare or send an application")
