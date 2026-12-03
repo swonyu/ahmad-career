@@ -2161,10 +2161,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Your progress" to R.string.c_433a720b7e1d,
     "Your record stays on this phone. Saving it does not send an application or a message." to R.string.c_f2719592360e,
     "Your record versions" to R.string.c_bd85bc5af88c,
-    "Your record · on this phone" to R.string.c_e188d56799ae,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "Your record · on this phone" to R.string.c_e188d56799ae,
     "Your record · on this phone. Dates and notes stay private. This does not create a verified employer receipt." to R.string.c_b30bc53744c2,
     "Your record · on this phone. Separate from verified employer receipts." to R.string.c_5896fe3d318b,
     "Your request to remove the PDF is kept." to R.string.c_9ea5d9826e96,
