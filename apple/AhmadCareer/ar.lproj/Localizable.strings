@@ -241,7 +241,7 @@
 "Career Finder · {0}" = "Career Finder · {0}";
 "Career stage" = "المرحلة المهنية";
 "Changing currency or period clears the calculator; amounts are never silently relabeled. No exchange rates, taxes or deductions are applied." = "يؤدي تغيير العملة أو الفترة إلى مسح الحاسبة؛ ولا تُغيَّر تسميات المبالغ تلقائيًا. لا تُطبّق أي أسعار صرف أو ضرائب أو استقطاعات.";
-"Check LinkedIn availability again" = "إعادة التحقق من توفر تسجيل الدخول عبر لينكدإن";
+"Check LinkedIn availability again" = "إعادة التحقق من توفر تسجيل الدخول عبر LinkedIn";
 "Check all current search results again." = "تحقّق مجددًا من جميع نتائج البحث الحالي.";
 "Check application options" = "التحقق من خيارات التقديم";
 "Check employer status" = "التحقق من الحالة لدى جهة العمل";
@@ -263,7 +263,7 @@
 "Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application." = "تسجّل البنود المحددة تحضيراتك على هذا الجهاز. راجع المتطلبات والتواريخ والمواد مجددًا لكل طلب توظيف.";
 "Checked now" = "تم التحقق الآن";
 "Checked {0}" = "تم التحقق {0}";
-"Checking LinkedIn sign-in availability" = "جارٍ التحقق من توفر تسجيل الدخول عبر لينكدإن";
+"Checking LinkedIn sign-in availability" = "جارٍ التحقق من توفر تسجيل الدخول عبر LinkedIn";
 "Checking employer boards…" = "جارٍ التحقق من صفحات وظائف جهات العمل…";
 "Checking the result before any further submission. " = "يجري التحقق من النتيجة قبل أي إرسال آخر. ";
 "Checking the result before any further submission. {0}" = "يجري التحقق من النتيجة قبل أي إرسال آخر. {0}";
@@ -608,7 +608,7 @@
 "Failed" = "فشل";
 "Fetched for this search" = "تم جلبها لهذا البحث";
 "Filename you recorded" = "اسم الملف الذي سجّلته";
-"Fill from LinkedIn" = "تعبئة الملف من لينكدإن";
+"Fill from LinkedIn" = "تعبئة الملف من LinkedIn";
 "Filters changed · search to update results" = "تغيرت المرشحات · ابحث لتحديث النتائج";
 "Find an employer in the catalog" = "البحث عن جهة عمل في الدليل";
 "Find opportunities" = "البحث عن فرص";
@@ -775,16 +775,16 @@
 "Lever board" = "صفحة وظائف Lever";
 "Lever · eligibility checked at review" = "Lever · تُفحص أهلية التقديم عند المراجعة";
 "Light" = "فاتح";
-"Link LinkedIn in your browser" = "ربط حساب لينكدإن في المتصفح";
+"Link LinkedIn in your browser" = "ربط حساب LinkedIn في المتصفح";
 "LinkedIn" = "LinkedIn";
-"LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft." = "بعد ربط مساحة عملك في Career Finder، يمكنك مراجعة الاسم والبريد الإلكتروني المؤكّد من لينكدإن وإضافتهما إلى مسودتك.";
+"LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft." = "بعد ربط مساحة عملك في Career Finder، يمكنك مراجعة الاسم والبريد الإلكتروني المؤكّد من LinkedIn وإضافتهما إلى مسودتك.";
 "LinkedIn profile" = "الملف الشخصي على LinkedIn";
 "LinkedIn profile (optional)" = "ملف LinkedIn (اختياري)";
 "LinkedIn profile link" = "رابط الملف الشخصي على LinkedIn";
-"LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate." = "لعرض اقتراحات لينكدإن، اربط الهاتف بمساحة عمل في Career Finder. تبقى خدمتك المخصصة وملفها الشخصي منفصلين.";
-"LinkedIn sign-in availability could not be checked. Enter your details manually or try again." = "تعذر التحقق من توفر تسجيل الدخول عبر لينكدإن. أدخل بياناتك يدويًا أو حاول مجددًا.";
-"LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later." = "لم يُفعّل تسجيل الدخول عبر لينكدإن في Career Finder بعد. أدخل بياناتك يدويًا أو تحقق مجددًا لاحقًا.";
-"LinkedIn suggests: {0}" = "اقتراح لينكدإن: {0}";
+"LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate." = "لعرض اقتراحات LinkedIn، اربط الهاتف بمساحة عمل في Career Finder. تبقى خدمتك المخصصة وملفها الشخصي منفصلين.";
+"LinkedIn sign-in availability could not be checked. Enter your details manually or try again." = "تعذر التحقق من توفر تسجيل الدخول عبر LinkedIn. أدخل بياناتك يدويًا أو حاول مجددًا.";
+"LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later." = "لم يُفعّل تسجيل الدخول عبر LinkedIn في Career Finder بعد. أدخل بياناتك يدويًا أو تحقق مجددًا لاحقًا.";
+"LinkedIn suggests: {0}" = "اقتراح LinkedIn: {0}";
 "Listed deadline: " = "آخر موعد للتقديم المذكور: ";
 "Listed deadline: {0}" = "آخر موعد للتقديم المذكور: {0}";
 "Listing information to review" = "معلومات الإعلان للمراجعة";
@@ -805,7 +805,7 @@
 "Location or remote" = "الموقع أو العمل عن بُعد";
 "Location text (optional)" = "نص الموقع (اختياري)";
 "Log in with Google" = "تسجيل الدخول باستخدام Google";
-"Log in with LinkedIn" = "تسجيل الدخول باستخدام لينكدإن";
+"Log in with LinkedIn" = "تسجيل الدخول باستخدام LinkedIn";
 "Manage account" = "إدارة الحساب";
 "Manage account and delete hosted data" = "إدارة الحساب وحذف البيانات المستضافة";
 "Manage application connection" = "إدارة اتصال التقديم";
@@ -847,7 +847,7 @@
 "Next action due date, YYYY-MM-DD" = "تاريخ الخطوة التالية بصيغة سنة-شهر-يوم";
 "Next action saved on this phone." = "حُفظت الخطوة التالية على هذا الهاتف.";
 "No" = "لا";
-"No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "لا تتوفر اقتراحات من لينكدإن لمساحة العمل هذه بعد. اربط حساب لينكدإن في المتصفح ثم حدّث التفاصيل هنا.";
+"No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "لا تتوفر اقتراحات من LinkedIn لمساحة العمل هذه بعد. اربط حساب LinkedIn في المتصفح ثم حدّث التفاصيل هنا.";
 "No PDF" = "لا يوجد ملف PDF";
 "No PDF selected" = "لم يُحدَّد ملف PDF";
 "No applications marked yet." = "لم تُحدَّد أي طلبات توظيف بعد.";
@@ -1127,7 +1127,7 @@
 "Recovery download cancelled. Your saved information is unchanged." = "أُلغي تنزيل ملف الاسترداد. معلوماتك المحفوظة لم تتغير.";
 "Recovery needs review before saving or applying" = "يلزم مراجعة الاسترداد قبل الحفظ أو التقديم";
 "Refresh" = "تحديث";
-"Refresh LinkedIn details" = "تحديث تفاصيل لينكدإن";
+"Refresh LinkedIn details" = "تحديث تفاصيل LinkedIn";
 "Refresh application receipts before checking this search." = "حدّث إيصالات الطلبات قبل التحقق من هذا البحث.";
 "Refresh application status" = "تحديث حالة الطلبات";
 "Refresh applications" = "تحديث الطلبات";
@@ -1216,7 +1216,7 @@
 "Retry this search" = "إعادة هذا البحث";
 "Return to Saved to see your current opportunities." = "ارجع إلى «المحفوظات» لرؤية فرصك الحالية.";
 "Reuse your contact details" = "إعادة استخدام بيانات التواصل";
-"Review LinkedIn suggestions" = "مراجعة اقتراحات لينكدإن";
+"Review LinkedIn suggestions" = "مراجعة اقتراحات LinkedIn";
 "Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept." = "راجع نسخة Career Finder الاحتياطية من iPhone أو Android قبل دمجها هنا. أنت تختار ما إذا كنت ستستبدل حقول الملف الشخصي أو البحث الأخير. الملاحظات الحالية ونسخ سجل التغييرات المتعارضة محفوظة.";
 "Review all incoming details" = "مراجعة جميع التفاصيل الواردة";
 "Review and rewrite every draft before using it. Recheck salary, deadlines and qualifications directly with the employer." = "راجع كل مسودة وأعِد صياغتها قبل استخدامها. تحقّق مجددًا من الراتب والمواعيد النهائية والمؤهلات مباشرةً لدى جهة العمل.";
@@ -1432,7 +1432,7 @@
 "Sign in and get a code" = "سجّل الدخول واحصل على رمز";
 "Sign in using your browser, then enter the one-time code here." = "سجّل الدخول عبر المتصفح، ثم أدخل رمز ربط الهاتف هنا.";
 "Sign in with Google" = "تسجيل الدخول باستخدام Google";
-"Sign in with LinkedIn" = "تسجيل الدخول باستخدام لينكدإن";
+"Sign in with LinkedIn" = "تسجيل الدخول باستخدام LinkedIn";
 "Signing in or connecting this phone does not copy profile details, upload your CV or submit an application." = "تسجيل الدخول أو ربط هذا الهاتف لا ينسخ بيانات ملفك الشخصي ولا يرفع سيرتك الذاتية ولا يرسل طلب توظيف.";
 "Skills" = "المهارات";
 "Skills (separate with commas)" = "المهارات (افصل بينها بفواصل)";
@@ -1540,7 +1540,7 @@
 "The backup's CV does not match its recorded fingerprint. Existing phone data is unchanged." = "لا تطابق السيرة الذاتية في النسخة الاحتياطية بصمتها المسجلة. لم تتغير بيانات الهاتف الحالية.";
 "The backup's common and Android record histories disagree." = "يوجد تعارض بين سجل التغييرات المشترك وسجل Android في النسخة الاحتياطية.";
 "The bounded native streaming transport is unavailable on this platform." = "القراءة الآمنة للبيانات غير متاحة على هذا النظام.";
-"The connected workspace changed. Refresh its LinkedIn details before using them." = "تغيرت مساحة العمل المتصلة. حدّث تفاصيل لينكدإن قبل استخدامها.";
+"The connected workspace changed. Refresh its LinkedIn details before using them." = "تغيرت مساحة العمل المتصلة. حدّث تفاصيل LinkedIn قبل استخدامها.";
 "The connection changed or is busy. Your record draft is kept; reopen this opportunity before saving." = "تغير الاتصال أو أنه مشغول. احتُفظ بمسودة سجلك؛ أعد فتح هذه الفرصة قبل الحفظ.";
 "The connection changed while the records were loading. The original action was not repeated." = "تغيّر الاتصال أثناء تحميل السجلات. لم يُكرَّر الإجراء الأصلي.";
 "The connection changed. It has been kept." = "تغير الاتصال. احتُفظ به.";
@@ -2075,7 +2075,7 @@
 "Your private workspace" = "مساحة عملك الخاصة";
 "Your profile" = "ملفك الشخصي";
 "Your profile changed in another window" = "تغيّر ملفك الشخصي في نافذة أخرى";
-"Your profile draft changed. Review the LinkedIn fields again." = "تغيّرت مسودة ملفك الشخصي. راجع حقول لينكدإن مجددًا.";
+"Your profile draft changed. Review the LinkedIn fields again." = "تغيّرت مسودة ملفك الشخصي. راجع حقول LinkedIn مجددًا.";
 "Your profile or workspace changed while saving jobs. Refresh before preparing another batch." = "تغيّر ملفك الشخصي أو مساحة العمل أثناء حفظ الوظائف. حدّث البيانات قبل تجهيز دفعة أخرى.";
 "Your profile, CV, connection or search changed. Start this review again." = "تغيّر ملفك الشخصي أو سيرتك الذاتية أو اتصالك أو بحثك. ابدأ المراجعة من جديد.";
 "Your profile, application records and appearance preference remain separate. Connecting never submits an application." = "يبقى ملفك الشخصي وسجلات التقديم وتفضيل المظهر منفصلة. الاتصال لا يقدّم أي طلب.";
