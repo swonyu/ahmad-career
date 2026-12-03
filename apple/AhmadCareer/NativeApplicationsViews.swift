@@ -2159,10 +2159,13 @@ struct NativeApplicationReview: View {
                 } else {
                 Section {
                     Text(l10n("Review application details")).font(.largeTitle.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(l10n("Review the exact details below. Only eligible applications in this review will be sent."))
                         .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if model.mode == "test" {
                         Label(l10n("Test workspace — no real employer application"), systemImage: "testtube.2").foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if model.reviewNeedsHistoricalRepair || model.reconciliationRequired { Section { NativeHistoricalRecovery(model: model) } }
@@ -2241,6 +2244,7 @@ struct NativeApplicationReview: View {
                         if item["state"]?.string == "rate_limited", let retry = ApplicationReviewPolicy.date(item["retryAt"]?.string), retry > now {
                             Text(l10n.format("Retry becomes available after {0}.", [String(describing: l10n.date(retry, includeTime: true))]))
                                 .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -2260,9 +2264,11 @@ struct NativeApplicationReview: View {
                     if !model.submissionAvailable {
                         Text(l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))
                             .font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Toggle(l10n("I approve sending these details and my selected CV to the listed eligible employers."), isOn: consent)
                         .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
                         .disabled(!canApprove || postingSplit.unidentifiedEligible > 0)
                         .accessibilityIdentifier("application.review.approval")
                     if legacyWait {
@@ -2278,12 +2284,15 @@ struct NativeApplicationReview: View {
                     if model.profileNeedsSync {
                         Text(l10n("Save your current application details before approving this review."))
                             .font(.caption).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(l10n("An uncertain result will stay paused for verification. Opening an employer link does not count as a submission."))
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if previouslyApproved {
                         Text(l10n("This restores the same reviewed details. Stop this review first if you need to change them."))
                             .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Section {
