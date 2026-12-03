@@ -246,6 +246,37 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("arabic-saved-reread", app: app)
     }
 
+    func testWrappedExpertisePDFSkillsSurvivePrimarySave() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try openProfile(app)
+        try selectPDF("CV-Reader-Expertise.pdf", app: app)
+        let expected = "Ceramics production, Training schedules, Batch planning and quality review, Kiln maintenance, Inventory checks, Client handoffs, Safety inspections, Blender, Krita, Inkscape, GIMP, Rhino, AutoCAD"
+        try require(try profileValue("application.skills", app: app, forward: true) == expected,
+                    "The real Files PDF fills exactly seven expertise items and six named tools", app: app)
+        captureCV("expertise-before-save", app: app)
+        try nav("Save", app: app)
+        try wait("Primary Save closes the guest profile", app: app, timeout: 15) {
+            modalIsClosed("Application profile", app: app)
+        }
+
+        app.terminate()
+        modalNavigationTitle = nil
+        app.launch()
+        try wait("The saved guest draft reloads offline", app: app, timeout: 15) {
+            item("acceptance.offline", app: app).exists
+        }
+        try tab("Apply", "التقديم", app: app)
+        try openProfile(app)
+        try require(try profileValue("application.skills", app: app, forward: true) == expected,
+                    "Primary Save retains the exact source-backed skills after a cold reload", app: app)
+        let filename = item("application.resume.currentFilename", app: app)
+        try reveal(filename, app: app, forward: false)
+        try require(filename.label == "CV-Reader-Expertise.pdf",
+                    "The same selected PDF remains attached after primary Save", app: app)
+        captureCV("expertise-after-reload", app: app)
+    }
+
     func testLaterCandidateContactPDFPrimarySaveAndColdReload() throws {
         try configure("en")
         let app = try launchIsolatedGuest()
