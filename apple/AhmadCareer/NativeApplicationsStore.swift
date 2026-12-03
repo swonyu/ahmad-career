@@ -1346,7 +1346,7 @@ final class NativeApplicationsStore: ObservableObject {
     func hasPriorApplicationOrMarked(url: String) -> Bool {
         let identity = MobileApplicationPolicy.jobIdentity(url)
         guard !identity.isEmpty else { return false }
-        return attempts.contains { ApplicationPostingIdentity.priorAttemptIdentities($0, jobs: jobs).contains(identity) }
+        return attempts.contains { ApplicationPostingIdentity.postingIdentities($0, jobs: jobs).contains(identity) }
             || markedApplicationIdentities.contains(identity)
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
@@ -1603,6 +1603,12 @@ final class NativeApplicationsStore: ObservableObject {
         guard !profileNeedsSync, !profileEditing else { message = "Save your current application details before approving a submission."; return false }
         if let plan, planContainsMarkedApplication(plan) {
             message = "You marked a job in this review as already applied. Prepare a new review before continuing."; return false
+        }
+        if plan?["items"]?.array.contains(where: { row in
+            ApplicationReviewPolicy.eligible(row.object) && ApplicationPostingIdentity.postingIdentities(row.object, jobs: jobs).count > 1
+        }) == true {
+            message = "This review no longer matches the prepared jobs. No application was sent."
+            return false
         }
         guard let client, let plan, ApplicationReviewPolicy.current(plan, revision: revision),
               ApplicationReviewPolicy.linkedInMatchesProfile(plan, link: profile.linkedin),
