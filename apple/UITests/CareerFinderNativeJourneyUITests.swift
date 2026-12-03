@@ -547,14 +547,14 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
         try osChromeTap(browse.element, app: app)
         let folderHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
-        let phoneHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
-            localized("On My iPhone", "على الـ iPhone") + ","))
-        let phoneTitle = pickerNav.staticTexts.matching(NSPredicate(format: "label == %@",
-            localized("On My iPhone", "على الـ iPhone")))
+        let phoneRootNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
+        let phoneHeader = pickerNav.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+            phoneRootNames[0] + ",", phoneRootNames.last! + ","))
+        let phoneTitle = pickerNav.staticTexts.matching(NSPredicate(format: "label IN %@", phoneRootNames))
         let otherTestFolder = pickerNav.buttons.matching(NSPredicate(format:
             "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Career Finder QA ", filesFolder + ","))
-        let backToPhone = pickerNav.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
-            "BackButton", localized("On My iPhone", "على الـ iPhone")))
+        let backToPhone = pickerNav.buttons.matching(NSPredicate(format: "identifier == %@ AND label IN %@",
+            "BackButton", phoneRootNames))
         let localRoots = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
             "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "))
         func atPhoneRoot() -> Bool {
