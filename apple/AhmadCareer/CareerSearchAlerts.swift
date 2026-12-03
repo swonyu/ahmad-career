@@ -519,9 +519,17 @@ final class CareerSearchAlerts: ObservableObject {
         // The alert card still opens the roles it announced. View follows the
         // latest saved check, including after a cold launch clears the in-memory count.
         let matches = notificationID != nil || saved.latestCheckFoundMatches ? saved.latestMatchIDs : []
+        let draft = discovery.query
         discovery.query = saved.query
         await discovery.search()
-        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return }
+        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved),
+              discovery.currentScope == saved.scope else { return }
+        // A failed check keeps the previous rows. Put the draft back instead of
+        // leaving the watched words on results that were not replaced.
+        guard discovery.error == nil, discovery.lastQuery == saved.query else {
+            if discovery.query == saved.query { discovery.query = draft }
+            return
+        }
         discovery.focusAlertMatches(matches, query: saved.query)
     }
 

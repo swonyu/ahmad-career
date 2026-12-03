@@ -550,6 +550,23 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertNotEqual(paused.query, watch.query)
     }
 
+    func testFailedAlertOpenRestoresTheDraftAndKeepsThePreviousResults() async throws {
+        let fixture = try await startedWatch()
+        let watch = try XCTUnwrap(fixture.alerts.watch)
+        let service = UnavailableAfterFirstSearch(root: fixture.root)
+        let discovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("failed-open-discovery.json"), service: service)
+        discovery.attach(to: PhoneRecordScope())
+        await discovery.search()
+        XCTAssertEqual(discovery.jobs.count, 2)
+        discovery.query.keywords = "Draft"
+        await fixture.alerts.openWatchedSearch(in: discovery,
+            notificationID: "career.search." + watch.id.uuidString + ".1733184000000")
+        XCTAssertEqual(discovery.query.keywords, "Draft")
+        XCTAssertEqual(discovery.jobs.count, 2)
+        XCTAssertEqual(discovery.alertMatchIDs, [])
+        XCTAssertNotNil(discovery.error)
+    }
+
     func testColdSearchTapWaitsForTheRestoredWatchThenShowsTheRememberedRole() async throws {
         let fixture = try await startedWatch()
         let role = try XCTUnwrap(fixture.discovery.jobs.first)
@@ -709,6 +726,20 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SummaryDeliveryError: Error {}
+
+    @MainActor private final class UnavailableAfterFirstSearch: CareerDiscoveryServing {
+        private let root: URL
+        private var searches = 0
+        init(root: URL) { self.root = root }
+        func catalog() async throws -> DiscoveryCatalog {
+            try await AcceptanceDiscoveryHistory(root: root, sequence: .ab).catalog()
+        }
+        func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+            searches += 1
+            let sequence: AcceptanceDiscoveryHistory.Sequence = searches == 1 ? .ab : .unavailable
+            return try await AcceptanceDiscoveryHistory(root: root, sequence: sequence).search(query, cursor: cursor)
+        }
+    }
 
     @MainActor private final class CooldownDiscovery: CareerDiscoveryServing {
         var searches = 0
