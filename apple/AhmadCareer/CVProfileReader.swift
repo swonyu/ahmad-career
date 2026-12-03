@@ -56,6 +56,7 @@ enum CVProfileReader {
         let languages = [["en-US", "en-GB", "en"], ["ar-SA", "ar"]].compactMap { choices in
             choices.first { wanted in supported.contains(where: { $0.caseInsensitiveCompare(wanted) == .orderedSame }) }
         }
+        var headerLinks: [Int: [String]] = [:]
         var pages: [String] = []
         var pagesInspected = 0
         var ocrPages = 0
@@ -65,13 +66,17 @@ enum CVProfileReader {
             if Task<Never, Never>.isCancelled { limitations.insert(.cancelled); break }
             guard let page = pdf.page(at: index) else { limitations.insert(.unreadablePage); continue }
             pagesInspected += 1
-            let bounded = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
+            let original = page.string ?? ""
+            let bounded = limited(original, characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             let text = limited(repairPDFKitMonthDateSeams(bounded.value), characters: maximumTextCharactersPerPage,
                 lines: maximumTextLinesPerPage)
             if bounded.clipped || text.clipped { limitations.insert(.textLimit) }
             let corruptArabicLayer = hasCorruptArabicTextLayer(text.value)
             if corruptArabicLayer { limitations.insert(.corruptTextLayer) }
+            if index == 0 && !corruptArabicLayer {
+                headerLinks = linkedInAnnotations(on: page, text: original)
+            }
             // A damaged ToUnicode map can leave valid ASCII contact among unreadable
             // Arabic. Keep those exact tokens, but never let broken Arabic shadow OCR.
             let trustedText = corruptArabicLayer ? trustedTextOnCorruptArabicPage(text.value) : text.value
@@ -117,7 +122,7 @@ enum CVProfileReader {
             }
             pages.append(pageLines.joined(separator: "\n"))
         }
-        let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint)
+        let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint, headerLinks: headerLinks)
         let outcome: Outcome = suggestion.values.isEmpty && suggestion.sections.isEmpty
             ? (needsUnavailableOCR ? .scanLanguageUnavailable : .noRecognizableDetails(scanned: scanned))
             : .suggestions(suggestion, scanned: scanned)
@@ -127,6 +132,28 @@ enum CVProfileReader {
 
     private static func comparisonKey(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// A PDF can display only “LinkedIn” while its link annotation carries the personal profile URL.
+    private static func linkedInAnnotations(on page: PDFPage, text: String) -> [Int: [String]] {
+        let source = text as NSString
+        var links: [Int: [String]] = [:]
+        for annotation in page.annotations.prefix(128) where annotation.shouldDisplay && annotation.type == "Link" {
+            guard let url = annotation.url ?? (annotation.action as? PDFActionURL)?.url,
+                  let profile = MobileApplicationPolicy.linkedInProfileURL(url.absoluteString),
+                  let selection = page.selection(for: annotation.bounds),
+                  let anchor = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                  ["linkedin", "لينكدإن", "لينكد ان"].contains(anchor),
+                  selection.numberOfTextRanges(on: page) == 1 else { continue }
+            let range = selection.range(at: 0, on: page)
+            guard range.location < maximumTextCharactersPerPage, NSMaxRange(range) <= source.length,
+                  source.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == anchor else { continue }
+            let start = source.lineRange(for: range).location
+            let line = source.substring(to: start).components(separatedBy: .newlines)
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+            if line < 12 { links[line, default: []].append(profile.absoluteString) }
+        }
+        return links
     }
 
     private static func trustedTextOnCorruptArabicPage(_ text: String) -> String {
@@ -349,7 +376,7 @@ struct CVProfileSuggestions {
     let values: [Field: String]
     let sections: [CVProfileSection]
 
-    init(text: String, fingerprint: String) {
+    init(text: String, fingerprint: String, headerLinks: [Int: [String]] = [:]) {
         self.fingerprint = fingerprint
         let allLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -481,7 +508,14 @@ struct CVProfileSuggestions {
         let bareLinkedIn = Self.matches(in: headerText,
             pattern: #"(?i)(?<![A-Z0-9.-])(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+"#)
             .map { "https://" + $0 }
-        let linkedIn = Set((links + bareLinkedIn + Self.candidateContactLinkedIn(laterContact))
+        let linkedLabels = headerLinks.flatMap { line, urls -> [String] in
+            guard header.indices.contains(line), let email = found[.email],
+                  header[max(0, line - 1)...min(header.count - 1, line + 1)].contains(where: {
+                      $0.localizedCaseInsensitiveContains(email)
+                  }) else { return [] }
+            return urls
+        }
+        let linkedIn = Set((links + bareLinkedIn + linkedLabels + Self.candidateContactLinkedIn(laterContact))
             .compactMap { MobileApplicationPolicy.linkedInProfileURL($0)?.absoluteString })
         if linkedIn.count == 1 { found[.linkedin] = linkedIn.first }
         let siteLabels = ["Portfolio", "Website", "الموقع الإلكتروني", "معرض الأعمال"]
@@ -874,17 +908,23 @@ struct CVProfileSuggestions {
 
     private static func workModes(header: [String], lines: [String]) -> String? {
         let labeledModes = labeled(lines, labels: ["Work preference", "Work preferences", "Work modes", "Work arrangements", "نمط العمل", "أنماط العمل", "تفضيلات العمل"])
-        let openings = header.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "·•|")) }.compactMap { part -> String? in
+        let openings = header.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "·•|—")) }.compactMap { part -> String? in
             let text = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             for prefix in ["open to ", "available for "] where text.hasPrefix(prefix) { return String(text.dropFirst(prefix.count)) }
-            return nil
+            if text.range(of: #"^available (?:full|part)[- ]time\s*\("#, options: .regularExpression) != nil,
+               let start = text.firstIndex(of: "("), text.hasSuffix(")") {
+                return String(text[text.index(after: start)..<text.index(before: text.endIndex)])
+            }
+            // Standalone enumerations in the contact header can also express availability.
+            return [",", "،", " or ", " أو "].contains(where: { text.contains($0) }) ? text : nil
         }
         let definitions = [("on-site", ["on-site", "on site", "onsite", "حضوري", "حضورياً"]),
             ("hybrid", ["hybrid", "هجين"]), ("remote", ["remote", "عن بعد", "عن بُعد"])]
         var unique = Set<String>()
         for raw in labeledModes.map({ [$0] }) ?? openings {
             let text = raw.lowercased().replacingOccurrences(of: #"\s+(?:work|roles|positions|jobs)\.?$"#, with: "", options: .regularExpression)
-                .replacingOccurrences(of: " and ", with: ",").replacingOccurrences(of: " أو ", with: ",")
+                .replacingOccurrences(of: " and ", with: ",").replacingOccurrences(of: " or ", with: ",")
+                .replacingOccurrences(of: " أو ", with: ",")
                 .replacingOccurrences(of: " و", with: ",").replacingOccurrences(of: "/", with: ",")
             let items = listParts(text), modes = items.compactMap { item in definitions.first { $0.1.contains(item) }?.0 }
             if !items.isEmpty && items.count == modes.count {
@@ -917,9 +957,9 @@ struct CVProfileSuggestions {
             "أبحث", "وظائف", "أفضل", "العمل", "في", "مستعد"]
         for original in lines.prefix(8) {
             let firstSegment = original.replacingOccurrences(of: "´•", with: "·")
-                .components(separatedBy: CharacterSet(charactersIn: "·•|")).first ?? ""
+                .components(separatedBy: CharacterSet(charactersIn: "·•|—")).first ?? ""
             guard !firstSegment.contains("@"), !firstSegment.contains("://") else { continue }
-            let line = firstSegment.replacingOccurrences(of: #"\s*\(UTC\s*[+-]\s*\d{1,2}(?::\d{2})?\)\s*$"#,
+            let line = firstSegment.replacingOccurrences(of: #"\s*\((?:UTC\s*[+-]\s*\d{1,2}(?::\d{2})?|[\p{L} -]{2,45} (?:national|citizen))\)\s*$"#,
                 with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
             for boundary in line.indices where line[boundary].isWhitespace || [",", "،", "-", "–"].contains(line[boundary]) {
                 let country = String(line[boundary...]).trimmingCharacters(in: separators)
