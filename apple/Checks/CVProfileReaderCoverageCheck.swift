@@ -79,6 +79,25 @@ struct CVProfileReaderCoverageCheck {
         return bytes as Data
     }
 
+    static func twoColumnPDF() -> Data {
+        let bytes = NSMutableData()
+        let consumer = CGDataConsumer(data: bytes)!
+        var mediaBox = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)!
+        context.beginPDFPage(nil)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 16), .foregroundColor: NSColor.black]
+        ("Left column describes patient safety." as NSString).draw(at: NSPoint(x: 40, y: 720), withAttributes: style)
+        ("Right column describes care quality." as NSString).draw(at: NSPoint(x: 310, y: 720), withAttributes: style)
+        ("Left column records community service." as NSString).draw(at: NSPoint(x: 40, y: 680), withAttributes: style)
+        ("Right column records training activity." as NSString).draw(at: NSPoint(x: 310, y: 680), withAttributes: style)
+        NSGraphicsContext.restoreGraphicsState()
+        context.endPDFPage()
+        context.closePDF()
+        return bytes as Data
+    }
+
     static func combine(_ sources: [Data]) -> Data {
         let combined = PDFDocument()
         for source in sources {
@@ -100,6 +119,20 @@ struct CVProfileReaderCoverageCheck {
         if case .suggestions(let value, scanned: false) = regular.outcome {
             check(value.values[.email] == "ada@example.test", "ordinary document profile")
         } else { preconditionFailure("ordinary text PDF did not produce suggestions") }
+
+        let columns = twoColumnPDF()
+        let columnText = PDFDocument(data: columns)!.page(at: 0)!.string!
+            .components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        let columnRead = CVProfileReader.inspect(columns, fingerprint: "two-column")
+        if case .suggestions(let value, scanned: false) = columnRead.outcome {
+            check(value.values.isEmpty && value.sections == [CVProfileSection(title: "", text: columnText.joined(separator: "\n"))],
+                  "multi-column PDFKit text remains in its observed order without invented fields")
+            let flattened = columnText.joined(separator: "\n")
+            check(["Left column describes patient safety.", "Right column describes care quality.",
+                   "Left column records community service.", "Right column records training activity."].allSatisfy(flattened.contains),
+                  "both columns contribute all readable lines")
+        } else { preconditionFailure("unclassified two-column PDF must remain reviewable") }
 
         let mixed = combine([ordinary, scanPDF(["City: Jeddah"])])
         check((PDFDocument(data: mixed)?.page(at: 1)?.string ?? "")
@@ -141,15 +174,25 @@ struct CVProfileReaderCoverageCheck {
                   "labeled fields on page four survive")
         } else { preconditionFailure("later-page details were lost") }
 
-        let capped = CVProfileReader.inspect(combine(Array(repeating:
-            textPDF("Synthetic page with readable text and no profile claims"), count: 13)), fingerprint: "capped")
+        let capped = CVProfileReader.inspect(combine((1...13).map {
+            textPDF("Synthetic page \($0) with readable text and no profile claims")
+        }), fingerprint: "capped")
         check(capped.coverage.totalPages == 13 && capped.coverage.pagesInspected == 12
             && capped.coverage.limitations.contains(.pageLimit) && capped.coverage.isPartial,
             "page cap exposes incomplete coverage")
+        if case .suggestions(let value, scanned: false) = capped.outcome {
+            check(value.sections.map(\.text).joined(separator: "\n").contains("Synthetic page 12")
+                && !value.sections.map(\.text).joined(separator: "\n").contains("Synthetic page 13"),
+                "only the first twelve inspected pages contribute saved sections")
+        } else { preconditionFailure("bounded page content must remain reviewable") }
         let clipped = CVProfileReader.inspect(textPDF(String(repeating: "Synthetic line\n", count: 121),
                                                        height: 4_000), fingerprint: "clipped")
         check(clipped.coverage.limitations.contains(.textLimit) && clipped.coverage.isPartial,
               "per-page text cap exposes incomplete coverage")
+        if case .suggestions(let value, scanned: false) = clipped.outcome {
+            check(value.sections.flatMap { $0.text.components(separatedBy: "\n") }.count == CVProfileReader.maximumTextLinesPerPage,
+                  "per-page line cap also bounds retained sections")
+        } else { preconditionFailure("bounded text content must remain reviewable") }
         let unreadable = CVProfileReader.inspect(Data("not a PDF".utf8), fingerprint: "unreadable")
         check(unreadable.coverage.totalPages == nil && unreadable.coverage.pagesInspected == 0
             && unreadable.coverage.limitations.contains(.unreadableDocument), "unreadable bytes are disclosed")

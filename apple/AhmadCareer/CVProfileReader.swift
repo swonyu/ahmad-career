@@ -109,7 +109,7 @@ enum CVProfileReader {
             pages.append(pageLines.joined(separator: "\n"))
         }
         let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint)
-        let outcome: Outcome = suggestion.values.isEmpty
+        let outcome: Outcome = suggestion.values.isEmpty && suggestion.sections.isEmpty
             ? (needsUnavailableOCR ? .scanLanguageUnavailable : .noRecognizableDetails(scanned: scanned))
             : .suggestions(suggestion, scanned: scanned)
         return ReadResult(outcome: outcome, coverage: Coverage(totalPages: pdf.pageCount,
@@ -287,11 +287,13 @@ struct CVProfileSuggestions {
 
     let fingerprint: String
     let values: [Field: String]
+    let sections: [CVProfileSection]
 
     init(text: String, fingerprint: String) {
         self.fingerprint = fingerprint
         let allLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        sections = Self.sections(from: allLines)
         let lines = Array(allLines.prefix { !["references", "professional references", "referees", "المراجع"].contains(Self.heading($0)) })
         let sectionTitles: Set<String> = ["summary", "professional summary", "experience", "work experience",
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
@@ -404,6 +406,83 @@ struct CVProfileSuggestions {
             if let value = values[field] { field.assign(value, to: &result) }
         }
         return result
+    }
+
+    /// Keep every bounded source line in reading order, including contact lines and references
+    /// that are deliberately excluded from the structured profile-field inference above.
+    private static func sections(from lines: [String]) -> [CVProfileSection] {
+        var result: [CVProfileSection] = []
+        var title = ""
+        var body: [String] = []
+        func finish() {
+            if !body.isEmpty { result.append(CVProfileSection(title: title, text: body.joined(separator: "\n"))) }
+            else if !title.isEmpty { result.append(CVProfileSection(title: "", text: title)) }
+            title = ""
+            body = []
+        }
+        for (index, line) in lines.enumerated() {
+            if let heading = sectionTitle(in: line, index: index) {
+                finish()
+                title = heading.title
+                if let firstLine = heading.firstLine { body.append(firstLine) }
+            } else {
+                body.append(line)
+            }
+        }
+        finish()
+        return result
+    }
+
+    private static let sectionHeadings: Set<String> = [
+        "profile", "professional profile", "personal profile", "about me", "summary", "professional summary",
+        "career summary", "career objective", "objective", "overview", "executive summary",
+        "skills", "core skills", "key skills", "technical skills", "clinical skills", "core competencies",
+        "competencies", "technologies", "expertise", "areas of expertise",
+        "experience", "professional experience", "work experience", "employment", "employment history",
+        "work history", "career history", "clinical experience", "leadership experience",
+        "education", "academic background", "qualifications", "academic qualifications",
+        "training", "certifications", "certificates", "licenses", "licences", "professional licenses",
+        "languages", "language skills", "projects", "research", "publications", "awards", "achievements",
+        "volunteering", "volunteer experience", "community service", "additional information", "other information",
+        "interests", "references", "professional references", "referees",
+        "الملف الشخصي", "الملخص", "الملخص المهني", "نبذة شخصية", "نبذة مهنية", "الهدف المهني",
+        "المهارات", "المهارات الأساسية", "المهارات الرئيسية", "المهارات الفنية", "المهارات التقنية",
+        "الخبرة", "الخبرات", "الخبرات المهنية", "الخبرة العملية", "الخبرات العملية", "التاريخ الوظيفي",
+        "التعليم", "المؤهلات", "المؤهلات العلمية", "التحصيل العلمي", "التدريب", "الدورات",
+        "الشهادات", "التراخيص", "اللغات", "المشاريع", "الأبحاث", "المنشورات", "الإنجازات",
+        "التطوع", "المعلومات الإضافية", "معلومات إضافية", "الاهتمامات", "المراجع"
+    ]
+
+    private static let contactHeadings: Set<String> = [
+        "name", "full name", "first name", "last name", "email", "e-mail", "phone", "mobile", "telephone",
+        "city", "country", "location", "address", "website", "portfolio", "linkedin", "job title",
+        "الاسم", "الاسم الكامل", "الاسم الأول", "اسم العائلة", "البريد", "البريد الإلكتروني",
+        "الهاتف", "الجوال", "المدينة", "الدولة", "الموقع", "العنوان", "المسمى الوظيفي"
+    ]
+
+    private static func sectionTitle(in line: String, index: Int) -> (title: String, firstLine: String?)? {
+        let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" })
+        let prefix = colon.map { String(line[..<$0]) } ?? line
+        let normalized = heading(prefix)
+        let inline = colon.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespacesAndNewlines) }
+        if sectionHeadings.contains(normalized) {
+            let sourceTitle = colon.map { String(line[...$0]) } ?? line
+            return (sourceTitle, inline?.isEmpty == false ? inline : nil)
+        }
+        guard colon == nil || inline?.isEmpty == true else { return nil }
+        guard !contactHeadings.contains(normalized), !line.contains("@"), !line.contains("://"),
+              !line.contains("|"), !line.contains("·"), !line.contains("•"),
+              line.rangeOfCharacter(from: .decimalDigits) == nil,
+              (3...72).contains(prefix.count), prefix.split(whereSeparator: \.isWhitespace).count <= 7 else { return nil }
+        if colon != nil { return (line, nil) }
+        // An uppercase unknown label after the opening contact block is a section heading.
+        // Do not split uppercase names or role/sector lines in the CV header.
+        let latin = prefix.unicodeScalars.filter { (65...90).contains($0.value) || (97...122).contains($0.value) }
+        guard index >= 2, prefix.split(whereSeparator: \.isWhitespace).count >= 2,
+              !prefix.contains(","), !prefix.contains("،"),
+              latin.count >= 3, latin.allSatisfy({ (65...90).contains($0.value) }),
+              !isProfessionalTitle(prefix) else { return nil }
+        return (line, nil)
     }
 
     private static let skillsHeadings: Set<String> = ["skills", "technical skills", "core skills", "core competencies", "technologies",
