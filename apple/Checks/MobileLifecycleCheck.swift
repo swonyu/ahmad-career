@@ -437,15 +437,20 @@ private final class LifecycleSuite {
         try check(restoredRead && store.currentLinkedInSuggestion(for: context) == suggestion,
                   "The same workspace may later offer a fresh suggestion again")
         await store.disconnect()
-        try check(store.currentLinkedInSuggestion(for: context) == nil,
-                  "Disconnect discards suggestion authority even when the old editor remains open")
+        try check(store.currentLinkedInSuggestion(for: context) == nil && store.offersHostedLinkedInSignIn,
+                  "Disconnect discards suggestion authority and still offers LinkedIn sign-in for the hosted workspace")
 
         let custom = TestService("https://custom.example")
         custom.handle = { _ in response }
         let (customStore, _, _) = try fixture(try initial(), service: custom)
         let customRead = await customStore.refresh()
-        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+        try check(customRead && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil
+                  && !customStore.offersHostedLinkedInSignIn,
                   "A custom service cannot impersonate the hosted LinkedIn suggestion source")
+        await customStore.disconnect()
+        try check(!customStore.connected && customStore.serviceAddress == "https://first.example"
+                  && !customStore.offersHostedLinkedInSignIn && customStore.currentLinkedInSuggestion(for: customStore.editContext) == nil,
+                  "Disconnecting a custom service keeps that address and does not offer hosted LinkedIn sign-in")
         scenarios += 1
     }
 
@@ -2158,14 +2163,16 @@ private final class LifecycleSuite {
         do {
             let service = TestService()
             let (fresh, folder, _) = try fixture(PhoneApplicationState(), service: service)
-            try check(fresh.connectionSetupAddress == MobileApplicationPolicy.hostedServiceOrigin && fresh.serviceAddress.isEmpty,
-                      "The new-service preset is presentation only")
+            try check(fresh.connectionSetupAddress == MobileApplicationPolicy.hostedServiceOrigin && fresh.serviceAddress.isEmpty
+                      && fresh.offersHostedLinkedInSignIn,
+                      "The new-service preset is presentation only and can start hosted LinkedIn sign-in")
             try check(!fresh.connected && service.calls.isEmpty, "Opening a new phone workspace makes no hosted request")
             let stored = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
             try check(stored.serviceAddress.isEmpty && !stored.connectionEnabled, "The preset does not persist a connection without pairing")
             let (existing, _, _) = try fixture(initial(), service: service)
-            try check(existing.connectionSetupAddress == "https://first.example" && existing.serviceAddress == "https://first.example",
-                      "An existing companion origin is preserved exactly")
+            try check(existing.connectionSetupAddress == "https://first.example" && existing.serviceAddress == "https://first.example"
+                      && !existing.offersHostedLinkedInSignIn,
+                      "An existing companion origin is preserved exactly and does not offer hosted LinkedIn sign-in")
             scenarios += 1
         }
         // Node companions and unknown future capabilities keep their existing GET-only polling behavior.

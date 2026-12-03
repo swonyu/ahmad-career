@@ -941,9 +941,20 @@ struct NativeApplicationProfileEditor: View {
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("profile.linkedinSuggestion.previousWorkspace")
             }
-            if model.connected && !MobileApplicationPolicy.isHostedService(model.serviceAddress) {
+            if !model.offersHostedLinkedInSignIn {
                 Text(l10n("LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate."))
                     .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("profile.linkedinSuggestion.customService")
+                if !model.connected {
+                    Button {
+                        if checkpointBeforeLinkedIn() { linkedInConnection = true }
+                    } label: {
+                        Text(l10n("Connect this phone with your code"))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.disabled(occupied || conflicts)
+                        .accessibilityIdentifier("profile.linkedinSuggestion.reconnect")
+                }
             } else {
                 if let suggestion = model.currentLinkedInSuggestion(for: context) {
                     Button(l10n("Review LinkedIn suggestions")) {
