@@ -831,12 +831,28 @@ struct NativeSavedApplicationDetail: View {
                     Text(job["company"]?.string ?? "").font(.headline)
                     if let location = job["location"]?.string, !location.isEmpty { Label(spokenListingLocation(location, l10n), systemImage: "mappin") }
                 }
+                let posting = PhoneSavedPosting(job: job)
+                if let posting {
+                    Section(l10n("Saved posting excerpt")) {
+                        Text(verbatim: posting.excerpt).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.posting.excerpt")
+                        if !posting.sourceName.isEmpty {
+                            LabeledContent(l10n("Employer board"), value: posting.sourceName)
+                                .accessibilityIdentifier("saved.posting.source")
+                        }
+                        if let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                            LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
+                                .accessibilityIdentifier("saved.posting.checked")
+                        }
+                    }
+                }
                 Section {
-                    if let link = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
+                    if let link = posting?.url ?? job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
                         Link(destination: url) {
                             Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        }
+                        }.accessibilityIdentifier("saved.posting.open")
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
                                        sourceName: job["sourceName"]?.string, link: link)
                     }

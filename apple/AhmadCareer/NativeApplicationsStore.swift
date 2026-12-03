@@ -1380,7 +1380,7 @@ final class NativeApplicationsStore: ObservableObject {
         return !identity.isEmpty && (markedApplicationIdentities.contains(identity) || localAppliedIdentities.contains(identity))
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
-                sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {
+                sourceName: String? = nil, checkedAt: String? = nil, posting: PhoneSavedPosting? = nil) async -> Bool {
         guard let valid = MobileApplicationPolicy.newJobURL(url) else {
             message = MobileApplicationPolicy.invalidJobLinkMessage; return false
         }
@@ -1415,6 +1415,7 @@ final class NativeApplicationsStore: ObservableObject {
             var local = fields; local["id"] = .string(localID); local["localOnly"] = .bool(true)
             if let sourceName { local["sourceName"] = .string(sourceName) }
             if let checkedAt { local["checkedAt"] = .string(checkedAt) }
+            if let posting { local[PhoneSavedPosting.key] = posting.value }
             guard PhoneSavedJobMetadata.valid(local) else {
                 throw MobileApplicationError(message: "The saved application records could not be updated. Your existing phone data is preserved.")
             }
@@ -2156,9 +2157,16 @@ final class NativeApplicationsStore: ObservableObject {
             if imported.resumeData == nil { imported.removeResume() }
             else { imported.resumeChanged = true; imported.resumeRemoved = false }
             if replaceProfile { next.retainDraft(imported, basedOn: next.latestServerRevision ?? next.profileRevision) }
-            var existing = Set(next.jobs.compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity))
-            for job in backup.draft.jobs where existing.insert(MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")).inserted {
-                var local = job.filter { ["url", "title", "company", "location", "country", "sourceName", "checkedAt"].contains($0.key) }
+            for job in backup.draft.jobs {
+                let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+                if let existing = next.jobs.firstIndex(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }) {
+                    if next.jobs[existing][PhoneSavedPosting.key] == nil, let posting = PhoneSavedPosting(job: job) {
+                        next.jobs[existing][PhoneSavedPosting.key] = posting.value
+                    }
+                    continue
+                }
+                var local = job.filter { ["url", "title", "company", "location", "country", "sourceName", "checkedAt",
+                                          PhoneSavedPosting.key].contains($0.key) }
                 local["id"] = .string("local-" + UUID().uuidString); local["localOnly"] = .bool(true); next.jobs.append(local)
             }
             // An already-loaded shortlist can take a profile or a repeated link. A new link past 200 is refused.
