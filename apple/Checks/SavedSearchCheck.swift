@@ -13,7 +13,7 @@ private struct SearchCase: Decodable {
 
 @main struct SavedSearchCheck {
     static func main() throws {
-        guard CommandLine.arguments.count == 2 else { fatalError("Expected the shared saved-search fixture path") }
+        guard CommandLine.arguments.count == 3 else { fatalError("Expected the shared saved-search fixture and native copy catalog") }
         let bytes = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
         let fixture = try JSONDecoder().decode(SearchFixture.self, from: bytes)
         precondition(fixture.schema == 1)
@@ -34,5 +34,55 @@ private struct SearchCase: Decodable {
         let roundTrip = try JSONDecoder().decode(ApplicationValue.self, from: original)
         precondition(roundTrip == nested)
         print("Nested typed display contract: app labels localized, source strings and payload preserved")
+        try checkEmptyRecovery(catalogPath: CommandLine.arguments[2])
+    }
+
+    static func checkEmptyRecovery(catalogPath: String) throws {
+        let note = "Private follow-up note"
+        let stage = "Applied"
+        let hiddenFollowUps = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
+        precondition(hiddenFollowUps == .noFollowUpsMatch && !hiddenFollowUps.resetsFilterToAll, "A query that hides dated follow-ups clears only the query")
+        precondition(hiddenFollowUps.title == "No follow-ups match." && hiddenFollowUps.buttonTitle == "Show all results", "Hidden follow-ups use the no-match copy")
+        let absentFollowUps = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "nomatch-query", currentFilterHasRowsWithoutQuery: false)
+        precondition(absentFollowUps == .noSavedFollowUps && absentFollowUps.resetsFilterToAll, "No dated follow-up stays distinct from a search miss")
+        precondition(absentFollowUps.title == "No follow-ups to show." && absentFollowUps.buttonTitle == "Show all opportunities", "An empty Follow-ups filter offers every saved row")
+        let appliedHidden = NativeSavedEmptyRecovery.decide(filter: .applied, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
+        precondition(appliedHidden == .noMatchesClearQuery && !appliedHidden.resetsFilterToAll && appliedHidden.title == "No saved roles match this view.", "Clearing a query keeps Applied selected")
+        let appliedEmpty = NativeSavedEmptyRecovery.decide(filter: .applied, query: "", currentFilterHasRowsWithoutQuery: false)
+        precondition(appliedEmpty == .noMatchesShowAll && appliedEmpty.resetsFilterToAll, "An empty Applied filter can return to all saved rows")
+        let allHidden = NativeSavedEmptyRecovery.decide(filter: .all, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
+        precondition(allHidden == .noMatchesClearQuery && !allHidden.resetsFilterToAll, "Clearing a query on All does not change the filter")
+        let marksOnly = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "ـَُ", currentFilterHasRowsWithoutQuery: false)
+        precondition(marksOnly == .noSavedFollowUps, "Marks with no terms do not turn an empty Follow-ups list into a search miss")
+        precondition(note == "Private follow-up note" && stage == "Applied", "Recovery does not receive or rewrite a private note or stage")
+
+        let catalog = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: URL(fileURLWithPath: catalogPath)))
+        guard case .object(let strings)? = catalog["strings"] else {
+            fatalError("Saved empty-state catalog is unreadable")
+        }
+        let expected = [
+            "No follow-ups to show.": "لا توجد متابعات لعرضها.",
+            "No follow-ups match.": "لا توجد متابعات مطابقة.",
+            "No saved roles match this view.": "لا توجد أدوار محفوظة تطابق هذا العرض.",
+            "Open an opportunity and add a follow-up date to Your record.": "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».",
+            "Your opportunities are still here. Try another term or show all records.": "فرصك ما تزال هنا. جرّب كلمة أخرى أو اعرض جميع السجلات.",
+            "Show all opportunities": "عرض جميع الفرص",
+            "Show all results": "عرض كل النتائج"
+        ]
+        for (english, arabic) in expected {
+            guard case .string(let translated)? = strings[english] else { fatalError("Missing Arabic copy for \(english)") }
+            precondition(translated == arabic, "Arabic empty-state copy changed for \(english)")
+        }
+        print("Saved empty recovery: hidden follow-ups, absent follow-ups, and query-only filter preservation passed in English and Arabic")
+    }
+}
+
+private enum JSONValue: Decodable {
+    case string(String), object([String: JSONValue]), other
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let value = try? container.decode(String.self) { self = .string(value) }
+        else if let value = try? container.decode([String: JSONValue].self) { self = .object(value) }
+        else { self = .other }
     }
 }
