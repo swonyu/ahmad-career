@@ -3,6 +3,7 @@ import Foundation
 import UserNotifications
 #endif
 #if os(iOS)
+import AppIntents
 import SwiftUI
 import UIKit
 #endif
@@ -198,12 +199,13 @@ enum CareerNotificationRoute: Equatable {
 #if os(iOS)
 @MainActor
 final class FollowUpReminders: ObservableObject {
+    static let shared = FollowUpReminders()
     @Published private(set) var permissionRevision = 0
     @Published private(set) var denied = false
     @Published private(set) var schedulingFailed = false
     private let center = UNUserNotificationCenter.current()
     private var next: FollowUpSchedule?
-    private var running = false
+    private var worker: Task<Void, Never>?
 
     static var storageKey: String { NativeAppearance.storageKey + ".followUpReminders" }
 
@@ -215,17 +217,18 @@ final class FollowUpReminders: ObservableObject {
     }
 
     // Only one writer touches this prefix. Edits or opt-outs that arrive during an await run next.
-    func update(_ schedule: FollowUpSchedule) {
+    @discardableResult func update(_ schedule: FollowUpSchedule) -> Task<Void, Never> {
         next = schedule
-        guard !running else { return }
-        running = true
-        Task {
+        if let worker { return worker }
+        let task = Task {
             while let schedule = next {
                 next = nil
                 await reconcile(schedule)
             }
-            running = false
+            worker = nil
         }
+        worker = task
+        return task
     }
 
     private func reconcile(_ schedule: FollowUpSchedule) async {
@@ -266,6 +269,52 @@ final class FollowUpReminders: ObservableObject {
             } catch { failed = true }
         }
         schedulingFailed = failed || FollowUpSchedule.reportsCapacityFailure(capacity: capacity, futureCount: future.count)
+    }
+}
+private extension NativeCopy {
+    @MainActor static var followUpIntentCopy: NativeCopy {
+        let saved = UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? ""
+        return NativeCopy(locale: (NativeLanguage(rawValue: saved) ?? .system).locale)
+    }
+}
+
+struct CountDueFollowUpsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Count due job follow-ups"
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        let copy = NativeCopy.followUpIntentCopy
+        guard let count = CareerAppEnvironment.applications.dueFollowUpCount(on: PhoneRecordDay.string(Date())) else {
+            throw MobileApplicationError(message: copy("Your saved follow-ups could not be read. Open Career Finder and try again."))
+        }
+        let reply = copy.format("Saved jobs due for follow-up today or earlier: {0}.", [count.formatted(.number.locale(copy.locale))])
+        return .result(value: count, dialog: "\(reply)")
+    }
+}
+
+struct EnableFollowUpRemindersIntent: AppIntent {
+    static var title: LocalizedStringResource = "Turn on job follow-up reminders"
+    static var openAppWhenRun: Bool { true }
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
+        let copy = NativeCopy.followUpIntentCopy
+        let store = CareerAppEnvironment.applications
+        guard store.dueFollowUpCount(on: PhoneRecordDay.string(Date())) != nil else {
+            throw MobileApplicationError(message: copy("Your saved follow-ups could not be read. Open Career Finder and try again."))
+        }
+        let reminders = FollowUpReminders.shared
+        let defaults = UserDefaults.standard
+        let key = FollowUpReminders.storageKey
+        defaults.set(true, forKey: key)
+        guard await reminders.requestPermission() else {
+            throw MobileApplicationError(message: copy("Allow Career Finder notifications in iPhone Settings to receive follow-up reminders."))
+        }
+        guard defaults.bool(forKey: key) else { return .result(value: false, dialog: "\(copy("Follow-up reminders are off."))") }
+        await reminders.update(FollowUpSchedule(enabled: true, days: store.activeFollowUpDays, locale: copy.locale)).value
+        guard defaults.bool(forKey: key) else { return .result(value: false, dialog: "\(copy("Follow-up reminders are off."))") }
+        guard !reminders.schedulingFailed, !reminders.denied else {
+            throw MobileApplicationError(message: copy("Some follow-up reminders could not be scheduled. Check notification settings in Career Finder."))
+        }
+        return .result(value: true, dialog: "\(copy("Follow-up reminders are on for upcoming dates at 9 AM local time."))")
     }
 }
 #endif

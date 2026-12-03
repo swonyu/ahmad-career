@@ -136,11 +136,11 @@ struct NativeCareerRoot: View {
     private var l10n: NativeCopy { NativeCopy(locale: (NativeLanguage(rawValue: language) ?? .system).locale) }
     @EnvironmentObject private var store: NativeCareerStore
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var applications = CareerAppEnvironment.makeApplicationsStore()
+    @StateObject private var applications = CareerAppEnvironment.applications
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
     @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
     @StateObject private var navigation = NativeCareerNavigation()
-    @StateObject private var reminders = FollowUpReminders()
+    @StateObject private var reminders = FollowUpReminders.shared
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     #if DEBUG
@@ -214,6 +214,9 @@ struct NativeCareerRoot: View {
         .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
+        .onReceive(CareerApplicationReviewRoutes.shared.$request.compactMap { $0 }) { _ in
+            navigation.selectedTab = 2
+        }
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
             openStoredNotification(id)
         }

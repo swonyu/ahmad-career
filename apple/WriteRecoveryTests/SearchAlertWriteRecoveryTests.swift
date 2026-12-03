@@ -434,6 +434,43 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(delivery.delivered, ["career.search." + replacement.uuidString])
     }
 
+    func testManualSiriCheckReturnsNewCountOnceAndKeepsIncompleteBaseline() async throws {
+        let fixture = try await startedWatch()
+        let watchFile = fixture.alertsFile
+        fixture.alerts.configure(file: watchFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
+        guard case .complete(let firstCount, let titles, _) = await fixture.alerts.checkNow() else {
+            return XCTFail("A complete manual check should return its new matches")
+        }
+        XCTAssertEqual(firstCount, 1)
+        XCTAssertEqual(titles, ["Senior Service Designer"])
+        guard case .complete(let secondCount, let secondTitles, _) = await fixture.alerts.checkNow() else {
+            return XCTFail("The repeated complete check should return its actual delta")
+        }
+        XCTAssertEqual(secondCount, 0)
+        XCTAssertTrue(secondTitles.isEmpty)
+
+        let beforeFailure = try Data(contentsOf: watchFile)
+        fixture.alerts.configure(file: watchFile,
+            service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .unavailable), acceptanceRoot: fixture.root)
+        guard case .incomplete = await fixture.alerts.checkNow() else {
+            return XCTFail("An incomplete source result must not be reported as a complete check")
+        }
+        XCTAssertEqual(try Data(contentsOf: watchFile), beforeFailure,
+            "An incomplete search must not advance the saved comparison baseline")
+    }
+
+    func testManualSiriCheckRequiresAnExistingWatch() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let alerts = CareerSearchAlerts.shared
+        alerts.configure(file: root.appendingPathComponent("no-watch.json"),
+            service: AcceptanceDiscoveryHistory(root: root, sequence: .ab), acceptanceRoot: root)
+        guard case .noSavedSearch = await alerts.checkNow() else {
+            return XCTFail("Missing saved search must be an explicit no-watch result")
+        }
+    }
+
     @MainActor private final class Gate {
         let entered = XCTestExpectation(description: "Notification callback suspended")
         private var continuation: CheckedContinuation<Void, Never>?

@@ -59,6 +59,14 @@
     "arguments": 4
   },
   {
+    "key": "Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder.",
+    "parts": [
+      "Prepare ",
+      " selected applications using your connected application service? You can choose what to approve in Career Finder."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Choose up to {0} public employer boards. This is a starting catalog, not a complete list of employers or professions.",
     "parts": [
       "Choose up to ",
@@ -116,6 +124,14 @@
     "parts": [
       "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): ",
       "\n\n"
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Review prepared for {0} selected applications. Open Career Finder to confirm any submissions.",
+    "parts": [
+      "Review prepared for ",
+      " selected applications. Open Career Finder to confirm any submissions."
     ],
     "arguments": 1
   },
@@ -193,6 +209,23 @@
       " service attempts."
     ],
     "arguments": 4
+  },
+  {
+    "key": "{0} new jobs found. {1} earlier jobs are still awaiting their scheduled notification.",
+    "parts": [
+      "",
+      " new jobs found. ",
+      " earlier jobs are still awaiting their scheduled notification."
+    ],
+    "arguments": 2
+  },
+  {
+    "key": "Search incomplete. {0} jobs matched so far, but a complete total is unavailable.",
+    "parts": [
+      "Search incomplete. ",
+      " jobs matched so far, but a complete total is unavailable."
+    ],
+    "arguments": 1
   },
   {
     "key": "{0} additions; {1} existing values preserved; {2} profile or checklist fields skipped.",
@@ -335,6 +368,14 @@
     "arguments": 1
   },
   {
+    "key": "Open the existing review for {0} selected applications.",
+    "parts": [
+      "Open the existing review for ",
+      " selected applications."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} Qiddiya searches failed; results may be incomplete.",
     "parts": [
       "",
@@ -383,6 +424,14 @@
     "arguments": 1
   },
   {
+    "key": "Saved jobs due for follow-up today or earlier: {0}.",
+    "parts": [
+      "Saved jobs due for follow-up today or earlier: ",
+      "."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Selected: {0} / 30 · Leave empty for no preference.",
     "parts": [
       "Selected: ",
@@ -403,6 +452,14 @@
     "parts": [
       "",
       " of 30 selected · Leave empty for no preference."
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "On-device AI selected these posting excerpts: {0}",
+    "parts": [
+      "On-device AI selected these posting excerpts: ",
+      ""
     ],
     "arguments": 1
   },
@@ -662,6 +719,14 @@
     "arguments": 1
   },
   {
+    "key": "Search complete. {0} jobs matched.",
+    "parts": [
+      "Search complete. ",
+      " jobs matched."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} of {1} preparation steps complete",
     "parts": [
       "",
@@ -789,6 +854,14 @@
     "key": "Latest file fingerprint: {0}",
     "parts": [
       "Latest file fingerprint: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Useful posting excerpts: {0}",
+    "parts": [
+      "Useful posting excerpts: ",
       ""
     ],
     "arguments": 1
@@ -1113,6 +1186,15 @@
       "."
     ],
     "arguments": 1
+  },
+  {
+    "key": "{0} new jobs found: {1}",
+    "parts": [
+      "",
+      " new jobs found: ",
+      ""
+    ],
+    "arguments": 2
   },
   {
     "key": "{0} · bounded sample",

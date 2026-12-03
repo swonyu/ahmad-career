@@ -280,3 +280,87 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
     }
 }
+
+#if CAREER_SYSTEM_INTENT_TESTS && canImport(AppIntentsTesting)
+// Run on a runtime matching the Xcode SDK with CAREER_SYSTEM_INTENT_TESTS enabled.
+import AppIntentsTesting
+
+final class CareerFinderSystemIntentTests: XCTestCase {
+    @MainActor
+    private func launchOfflineIntentHost() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = "disabled"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
+        return app
+    }
+
+    @MainActor
+    func testCountDueFollowUpsThroughShortcuts() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = "disabled"
+        app.launchEnvironment["CAREER_UI_ORPHAN_RECORD"] = "1"
+        app.launchEnvironment["CAREER_UI_DUE_FOLLOWUP"] = "today"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
+        let definitions = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+        let intent = definitions.intents["CountDueFollowUpsIntent"].makeIntent()
+        let result = try await intent.run()
+        let count: Int = try result.value
+        XCTAssertEqual(count, 1)
+        let second: Int = try await intent.run().value
+        XCTAssertEqual(second, count)
+    }
+
+    @MainActor
+    func testSearchJobsThroughShortcuts() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        let definitions = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+
+        let search = definitions.intents["SearchJobsIntent"].makeIntent(role: "Interface designer", city: "Remote")
+        let first: Int = try await search.run().value
+        XCTAssertEqual(first, 1, "The shortcut should return the verified total from its offline acceptance source.")
+        let repeated: Int = try await search.run().value
+        XCTAssertEqual(repeated, first, "Repeated runs should return the same deterministic count.")
+    }
+
+    @MainActor
+    func testPostingAnalysisThroughShortcutsReturnsOnlySourceText() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        for posting in [
+            "Responsibilities include quality checks and clear handovers.\nA degree is optional.\nExperience with CAD is required.",
+            "تشمل المهام مراجعة تقارير الجودة.\nيُفضّل وجود خبرة في التحليل."
+        ] {
+            let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+                .intents["AnalyzeJobPostingIntent"].makeIntent(postingText: posting)
+            let excerpts: String = try await intent.run().value
+            let lines = excerpts.split(separator: "\n")
+            XCTAssertFalse(lines.isEmpty)
+            XCTAssertLessThanOrEqual(lines.count, 3)
+            XCTAssertTrue(lines.allSatisfy { posting.contains($0) }, "The intent must return verbatim posting excerpts.")
+        }
+    }
+
+    @MainActor
+    func testWatchedSearchWithoutSavedWatchThrowsInsteadOfReturningZero() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        let definitions = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+        let intent = definitions.intents["CheckWatchedSearchIntent"].makeIntent()
+        do {
+            let _: Int = try await intent.run().value
+            XCTFail("No saved watch must not become a successful zero-new-jobs result.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.localizedCaseInsensitiveContains("watched search"),
+                "Expected the localized missing-watch failure, got: \(error.localizedDescription)")
+        }
+    }
+}
+#endif

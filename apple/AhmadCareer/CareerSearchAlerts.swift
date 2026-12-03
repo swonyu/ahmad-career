@@ -291,6 +291,11 @@ private struct SearchAlertSnapshot {
     let sources: [String]
 }
 
+enum SearchAlertManualCheckOutcome {
+    case noSavedSearch, busy, unreadable, incomplete
+    case complete(count: Int, titles: [String], earlierPendingCount: Int)
+}
+
 private enum SearchAlertCheckFailure: Error { case incomplete }
 
 @MainActor
@@ -652,6 +657,56 @@ final class CareerSearchAlerts: ObservableObject {
             statusKey = "The watched boards could not be checked completely. No alert was sent."
             scheduleBackgroundRefresh()
             return false
+        }
+    }
+
+    /// Explicit Siri/Shortcuts check. It always scans the saved query, does not
+    /// request notification permission, and commits only a complete comparison.
+    func checkNow() async -> SearchAlertManualCheckOutcome {
+        guard !busy else { return .busy }
+        guard !storageProblem else { return .unreadable }
+        guard let saved = watch, activeScopeMatches(saved) else { return .noSavedSearch }
+        // Keep a retryable notification summary intact; it may already have
+        // been delivered, so replacing its timestamp could send it twice.
+        guard saved.pendingSummary == nil else { return .incomplete }
+        busy = true
+        let ticket = generation
+        defer { busy = false }
+        let stamp = now()
+        do {
+            let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
+            guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return .incomplete }
+            let comparison = DiscoveryHistoryPolicy.evaluate(history: saved.history, query: saved.query,
+                page: snapshot.page, jobs: snapshot.jobs, now: Int64(stamp.timeIntervalSince1970 * 1_000))
+            guard let result = comparison.result, comparison.sources == saved.sources,
+                  !result.coverageLimited, !result.baselineReset, result.pendingSourceIds.isEmpty,
+                  Set(result.comparedSourceIds) == Set(saved.sources) else { return .incomplete }
+            let jobsByID = Dictionary(uniqueKeysWithValues: snapshot.jobs.map { ($0.id, $0) })
+            let roles = result.newIds.compactMap { id in jobsByID[id].flatMap { SearchAlertAdvertisedRole(job: $0) } }
+            guard roles.count == result.newIds.count else { return .incomplete }
+            var updated = saved
+            updated.history = comparison.history
+            updated.lastCheckedAt = stamp
+            updated.nextEligibleAt = max(saved.nextEligibleAt, stamp.addingTimeInterval(SearchAlertSchedule.interval))
+            if !roles.isEmpty {
+                var records = updated.alertRecords ?? []
+                records.append(SearchAlertNotificationRecord(
+                    id: SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: stamp), checkedAt: stamp, roles: roles))
+                while records.count > SearchAlertSchedule.maximumSavedAlerts
+                    || records.reduce(0, { $0 + $1.roles.count }) > SearchAlertSchedule.maximumSavedRoles {
+                    records.removeFirst()
+                }
+                updated.alertRecords = records
+            }
+            guard updated.valid else { return .incomplete }
+            try save(updated)
+            guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return .incomplete }
+            watch = updated
+            newCount = result.newIds.count
+            statusKey = result.newIds.isEmpty ? "No new matches in the latest complete check." : nil
+            return .complete(count: result.newIds.count, titles: roles.map(\.title), earlierPendingCount: 0)
+        } catch {
+            return .incomplete
         }
     }
 
