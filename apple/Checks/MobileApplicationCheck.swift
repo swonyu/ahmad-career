@@ -183,6 +183,38 @@ struct MobileApplicationCheck {
         let job = "https://jobs.lever.co/example/00000000-0000-4000-8000-000000000001"
         check(MobileApplicationPolicy.jobIdentity(job) == MobileApplicationPolicy.jobIdentity(job + "/apply?utm_source=link#top"),
               "Application URL variants preserve duplicate identity")
+        let posting = "https://jobs.example.com/roles/designer"
+        let tracked = posting + "?utm_source=mail&gclid=abc&fbclid=def&lever-source=email#apply"
+        let reversed = posting + "?b=2&a=1"
+        let forward = posting + "?a=1&b=2"
+        check(MobileApplicationPolicy.jobIdentity(tracked) == MobileApplicationPolicy.jobIdentity(posting),
+              "Tracking parameters and a fragment do not create a second saved identity")
+        check(MobileApplicationPolicy.jobIdentity(reversed) == MobileApplicationPolicy.jobIdentity(forward),
+              "The same query in another order is one saved identity")
+        check(MobileApplicationPolicy.jobIdentity(posting) != MobileApplicationPolicy.jobIdentity("https://jobs.example.com/roles/researcher"),
+              "Two roles with different links stay distinct even when their titles match")
+        let local: [String: ApplicationValue] = ["id": .string("local-a"), "url": .string(reversed), "title": .string("Designer"),
+                                                  "company": .string("Synthetic employer"), "localOnly": .bool(true)]
+        let linked: [String: ApplicationValue] = ["id": .string("remote-a"), "url": .string(forward), "title": .string("Designer"),
+                                                   "company": .string("Synthetic employer")]
+        let merged = ApplicationJobMerge(remote: [linked], local: [local], selected: ["local-a"],
+                                          answers: ["local-a": ["note": .string("Private follow-up note")]])
+        check(merged.jobs.count == 1 && merged.jobs[0]["id"]?.string == "remote-a" && merged.jobs[0]["url"]?.string == forward,
+              "A linked copy replaces the local card without rewriting the linked URL")
+        check(merged.selected == ["remote-a"] && merged.answers["remote-a"]?["note"]?.string == "Private follow-up note",
+              "The private answer follows the linked identity")
+        let other: [String: ApplicationValue] = ["id": .string("local-b"), "url": .string("https://jobs.example.com/roles/researcher"),
+                                                  "title": .string("Designer"), "company": .string("Synthetic employer"), "localOnly": .bool(true)]
+        let separate = ApplicationJobMerge(remote: [linked], local: [other], selected: ["local-b"], answers: [:])
+        check(separate.jobs.count == 2 && Set(separate.jobs.compactMap { $0["id"]?.string }) == ["remote-a", "local-b"],
+              "A same-title role with a different link remains beside the linked copy")
+        var record = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(local))
+        record.stage = .applied; record.appliedElsewhere = true; record.note = "Private follow-up note"; record.followUpOn = "2026-12-20"
+        let relaunched = try JSONDecoder().decode(PhoneOpportunityRecord.self, from: JSONEncoder().encode(record))
+        check(relaunched.note == "Private follow-up note" && relaunched.stage == .applied && relaunched.followUpOn == "2026-12-20"
+              && relaunched.activeFollowUp == "2026-12-20" && relaunched.identity == MobileApplicationPolicy.jobIdentity(forward),
+              "Relaunch keeps the note, stage and reminder on the linked identity")
+        check(PhoneRecordJob(other).identity != relaunched.identity, "The other same-title role does not receive this reminder")
         var profile = PhoneApplicationProfile()
         check([profile.firstName, profile.lastName, profile.email, profile.phone, profile.city, profile.country,
                profile.headline, profile.skills, profile.targetRoles, profile.targetCountries, profile.website, profile.linkedin, profile.resumeName].allSatisfy(\.isEmpty)
