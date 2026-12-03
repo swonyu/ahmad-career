@@ -965,7 +965,7 @@
 "Outside current country coverage" = "خارج نطاق البلدان الحالي";
 "Overdue follow-up · " = "متابعة متأخرة · ";
 "Overdue follow-up · {0}" = "متابعة متأخرة · {0}";
-"Overdue follow-ups appear first. A reminder is sent at 9 AM on a future due date, not after that time has passed." = "تظهر المتابعات المتأخرة أولًا. يُرسل التذكير الساعة ٩ صباحًا في موعد لم يأتِ بعد، ولا يُرسل بعد مرور ذلك الوقت.";
+"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled." = "تظهر المتابعات المتأخرة أولًا. فعّل تذكيرات المتابعة في الإعدادات ليصلك إشعار الساعة ٩ صباحًا في موعد لم يأتِ بعد. لا يُجدول وقت مضى.";
 "PDF CV added" = "أُضيفت السيرة الذاتية بصيغة PDF";
 "PDF CV needed" = "السيرة الذاتية بصيغة PDF مطلوبة";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "تم الاحتفاظ بملف PDF في مسودتك الخاصة. احفظ الملف الشخصي المتصل عندما تكون مستعدًا لمشاركته.";

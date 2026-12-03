@@ -1006,7 +1006,7 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "Outside current country coverage" to R.string.c_5b6ef13156d7,
     "Overdue follow-up · " to R.string.c_712afa80a899,
     "Overdue follow-up · {0}" to R.string.c_55c59944bfe0,
-    "Overdue follow-ups appear first. A reminder is sent at 9 AM on a future due date, not after that time has passed." to R.string.c_ed43bdabaa46,
+    "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled." to R.string.c_dcb540671adb,
     "PDF CV added" to R.string.c_04a9b172860b,
     "PDF CV needed" to R.string.c_4625a5c1f016,
     "PDF kept in your private draft. Save the connected profile when you are ready to share it." to R.string.c_75fb3c94bb6d,

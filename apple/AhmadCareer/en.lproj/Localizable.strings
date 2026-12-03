@@ -965,7 +965,7 @@
 "Outside current country coverage" = "Outside current country coverage";
 "Overdue follow-up · " = "Overdue follow-up · ";
 "Overdue follow-up · {0}" = "Overdue follow-up · {0}";
-"Overdue follow-ups appear first. A reminder is sent at 9 AM on a future due date, not after that time has passed." = "Overdue follow-ups appear first. A reminder is sent at 9 AM on a future due date, not after that time has passed.";
+"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled." = "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled.";
 "PDF CV added" = "PDF CV added";
 "PDF CV needed" = "PDF CV needed";
 "PDF kept in your private draft. Save the connected profile when you are ready to share it." = "PDF kept in your private draft. Save the connected profile when you are ready to share it.";

@@ -366,7 +366,7 @@ private struct NativeSavedScreen: View {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
                 if filter == .followUps {
-                    Text(l10n("Overdue follow-ups appear first. A reminder is sent at 9 AM on a future due date, not after that time has passed."))
+                    Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled."))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1497,6 +1497,7 @@ private struct NativeSettingsScreen: View {
                 }
             } header: { Text(l10n("Reminders")) } footer: {
                 Text(l10n("Get one reminder at 9 AM local time on each follow-up date that is still ahead. A time that has already passed is not scheduled. Opening the app schedules up to the next 50 dates."))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section(l10n("Your workspace")) {
                 Button { connectionSheet = true } label: {
