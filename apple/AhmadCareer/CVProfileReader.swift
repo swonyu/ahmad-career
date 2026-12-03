@@ -305,18 +305,29 @@ struct CVProfileSuggestions {
         self.fingerprint = fingerprint
         let allLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        sections = Self.sections(from: allLines)
-        let lines = Array(allLines.prefix { !["references", "professional references", "referees", "المراجع"].contains(Self.heading($0)) })
+        let parsedSections = Self.sections(from: allLines)
+        sections = parsedSections
+        let lines = Array(allLines.prefix { line in
+            let prefix = line.prefix { $0 != ":" && $0 != "：" }
+            return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
+        })
         let sectionTitles: Set<String> = ["summary", "professional summary", "experience", "work experience",
                                           "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
         let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
         let headerText = header.joined(separator: "\n")
         let contactHeader = Self.contactSegments(header)
+        let laterContact = Self.explicitContactSegments(in: parsedSections)
+        let labeledContact = contactHeader + laterContact
         var found: [Field: String] = [:]
-        if let email = Self.unique(in: headerText, pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#), email.count <= 254 {
+        if let email = Self.unique(in: headerText + "\n" + laterContact.joined(separator: "\n"),
+                                   pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#), email.count <= 254 {
             found[.email] = email.lowercased()
         }
-        let labeledName = Self.labeled(header, labels: ["Full name", "Name", "الاسم الكامل", "الاسم"])
+        let fullNameLabels = ["Full name", "Name", "الاسم الكامل", "الاسم"]
+        let explicitNames = Self.labeledValues(labeledContact, labels: fullNameLabels)
+        let labeledName = Set(explicitNames).count == 1 ? explicitNames.first : nil
+        let firstNameValues = Self.labeledValues(labeledContact, labels: ["First name", "Given name", "الاسم الأول"])
+        let lastNameValues = Self.labeledValues(labeledContact, labels: ["Last name", "Family name", "Surname", "اسم العائلة"])
         let headerName: String? = {
             guard labeledName == nil, let email = found[.email],
                   let localPart = email.split(separator: "@").first else { return nil }
@@ -340,7 +351,20 @@ struct CVProfileSuggestions {
                 && Self.isPossibleName(header[index - 1])
         }
         let nameFromLayout = roleLine.map { header[$0 - 1] }
-        if let name = labeledName ?? headerName ?? nameFromLayout,
+        let inferredHeaderName = headerName ?? nameFromLayout
+        let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
+        let firstNameConflict = Set(firstNameValues.map { $0.lowercased() }).count > 1
+            || (fullNameParts.first.map { first in firstNameValues.contains { $0.lowercased() != first.lowercased() } } ?? false)
+        let lastNameConflict = Set(lastNameValues.map { $0.lowercased() }).count > 1
+            || (fullNameParts.count > 1 && lastNameValues.contains { value in
+                let normalized = value.lowercased()
+                return normalized != fullNameParts.last!.lowercased()
+                    && normalized != fullNameParts.dropFirst().joined(separator: " ").lowercased()
+            })
+        let nameConflict = Set(explicitNames).count > 1
+            || (labeledName != nil && inferredHeaderName != nil && labeledName?.lowercased() != inferredHeaderName?.lowercased())
+            || firstNameConflict || lastNameConflict
+        if !nameConflict, let name = labeledName ?? inferredHeaderName,
            name.count <= 100, name.rangeOfCharacter(from: .decimalDigits) == nil,
            !name.contains("@"), !name.contains("/"), !name.contains("\\") {
             let parts = name.split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -349,27 +373,28 @@ struct CVProfileSuggestions {
                 if parts.count > 1 { found[.lastName] = labeledName == nil ? parts.last! : parts.dropFirst().joined(separator: " ") }
             }
         }
-        for (field, labels): (Field, [String]) in [
-            (.firstName, ["First name", "Given name", "الاسم الأول"]),
-            (.lastName, ["Last name", "Family name", "Surname", "اسم العائلة"])
-        ] {
-            if let value = Self.labeled(header, labels: labels), value.count <= 100,
+        for (field, candidates): (Field, [String]) in [
+            (.firstName, firstNameValues),
+            (.lastName, lastNameValues)
+        ] where !nameConflict {
+            if let value = candidates.first, value.count <= 100,
                value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
         }
-        if let city = Self.labeled(contactHeader, labels: ["City", "المدينة"])
+        if let city = Self.labeled(labeledContact, labels: ["City", "المدينة"])
             ?? Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
            city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
-        let labeledLocation = Self.labeled(contactHeader, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
-        let standaloneLocation = Self.headerLocation(header) ?? Self.headerLocation(contactHeader)
+        let labeledLocation = Self.labeled(labeledContact, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
+        let locations = [Self.headerLocation(header), Self.headerLocation(contactHeader), Self.headerLocation(laterContact)].compactMap { $0 }
+        let standaloneLocation = Set(locations.map { $0.city + "|" + $0.country }).count == 1 ? locations.first : nil
         if let location = labeledLocation ?? standaloneLocation {
             if found[.city] == nil { found[.city] = location.city }
             found[.country] = location.country
         }
-        let labeledCountry = Self.labeled(contactHeader, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+        let labeledCountry = Self.labeled(labeledContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
             .flatMap { Self.countryCodes[$0.lowercased()] }
         if let labeledCountry { found[.country] = labeledCountry }
         let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
-        let labeledPhones = Set(contactHeader.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
+        let labeledPhones = Set(labeledContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
         if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
         else if labeledPhones.isEmpty {
             let countryEvidence = [labeledLocation?.country, standaloneLocation?.country, labeledCountry].compactMap { $0 }
@@ -397,13 +422,16 @@ struct CVProfileSuggestions {
         let bareLinkedIn = Self.matches(in: headerText,
             pattern: #"(?i)(?<![A-Z0-9.-])(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+"#)
             .map { "https://" + $0 }
-        let linkedIn = Set((links + bareLinkedIn).compactMap { MobileApplicationPolicy.linkedInProfileURL($0)?.absoluteString })
+        let linkedIn = Set((links + bareLinkedIn + Self.candidateContactLinkedIn(laterContact))
+            .compactMap { MobileApplicationPolicy.linkedInProfileURL($0)?.absoluteString })
         if linkedIn.count == 1 { found[.linkedin] = linkedIn.first }
-        let labeledSite = Self.labeled(header, labels: ["Portfolio", "Website", "الموقع الإلكتروني", "معرض الأعمال"])
+        let siteLabels = ["Portfolio", "Website", "الموقع الإلكتروني", "معرض الأعمال"]
+        let labeledSite = Self.labeled(contactHeader, labels: siteLabels)
             .flatMap { $0.contains("://") ? $0 : "https://" + $0 }
+        let laterSite = Self.labeled(laterContact, labels: ["Portfolio", "معرض الأعمال"]).flatMap(Self.candidateContactWebsite)
         let github = Self.matches(in: headerText, pattern: #"(?i)(?<![A-Z0-9./-])(?:www\.)?github\.com/[A-Z0-9-]+/?(?=\s|$|[·|])"#)
             .map { "https://" + $0 }
-        let websites = Set((links + github + [labeledSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
+        let websites = Set((links + github + [labeledSite, laterSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
             .compactMap { MobileApplicationPolicy.newProfileWebsiteURL($0)?.absoluteString })
         if websites.count == 1 { found[.website] = websites.first }
         values = found
@@ -472,12 +500,22 @@ struct CVProfileSuggestions {
         "الهاتف", "الجوال", "المدينة", "الدولة", "الموقع", "العنوان", "المسمى الوظيفي"
     ]
 
+    private static let candidateContactSectionHeadings: Set<String> = [
+        "contact information", "contact details", "personal contact information", "personal information", "personal details",
+        "contact", "contact me", "معلومات التواصل", "بيانات التواصل", "معلومات الاتصال", "بيانات الاتصال",
+        "المعلومات الشخصية", "البيانات الشخصية", "التواصل", "للتواصل"
+    ]
+    private static let standaloneContactSectionHeadings: Set<String> = ["contact", "contact me", "التواصل", "للتواصل"]
+    private static let referenceSectionHeadings: Set<String> = ["references", "professional references", "referees", "المراجع"]
+
     private static func sectionTitle(in line: String, index: Int) -> (title: String, firstLine: String?)? {
         let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" })
         let prefix = colon.map { String(line[..<$0]) } ?? line
         let normalized = heading(prefix)
         let inline = colon.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespacesAndNewlines) }
-        if sectionHeadings.contains(normalized) {
+        if sectionHeadings.contains(normalized)
+            || (candidateContactSectionHeadings.contains(normalized)
+                && (!standaloneContactSectionHeadings.contains(normalized) || inline?.isEmpty != false)) {
             let sourceTitle = colon.map { String(line[...$0]) } ?? line
             return (sourceTitle, inline?.isEmpty == false ? inline : nil)
         }
@@ -520,6 +558,29 @@ struct CVProfileSuggestions {
     private static func contactSegments(_ lines: [String]) -> [String] {
         lines.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "|·•")) }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+    private static func explicitContactSegments(in sections: [CVProfileSection]) -> [String] {
+        let contactSections = sections.prefix { !referenceSectionHeadings.contains(heading($0.title)) }
+            .filter { candidateContactSectionHeadings.contains(heading($0.title)) }
+        guard contactSections.count == 1 else { return [] }
+        return contactSegments(contactSections[0].text.components(separatedBy: .newlines))
+    }
+    private static func candidateContactLinkedIn(_ segments: [String]) -> [String] {
+        segments.compactMap { segment in
+            let labeled = labeled([segment], labels: ["LinkedIn", "لينكدإن", "لينكد ان"])
+            let bare = segment.range(of: #"(?i)^(?:https://)?(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+/?$"#,
+                                     options: .regularExpression) == nil ? nil : segment
+            guard let value = labeled ?? bare else { return nil }
+            return value.contains("://") ? value : "https://" + value
+        }
+    }
+    private static func candidateContactWebsite(_ value: String) -> String? {
+        let text = value.contains("://") ? value : "https://" + value
+        guard let url = MobileApplicationPolicy.newProfileWebsiteURL(text), let host = url.host?.lowercased(),
+              !host.hasPrefix("jobs."), !host.hasPrefix("careers.") else { return nil }
+        let employerPaths: Set<String> = ["job", "jobs", "career", "careers", "apply", "openings", "positions", "vacancies"]
+        guard !url.pathComponents.contains(where: { employerPaths.contains($0.lowercased()) }) else { return nil }
+        return url.absoluteString
     }
     private static func normalizedPhone(_ raw: String) -> String? {
         let normalized = String(raw.unicodeScalars.map { scalar -> Character in
@@ -632,8 +693,8 @@ struct CVProfileSuggestions {
         return unique.count == 1 ? unique.first : nil
     }
 
-    private static func labeled(_ lines: [String], labels: [String]) -> String? {
-        let candidates = lines.compactMap { line -> String? in
+    private static func labeledValues(_ lines: [String], labels: [String]) -> [String] {
+        lines.compactMap { line -> String? in
             for label in labels {
                 guard line.lowercased().hasPrefix(label.lowercased()) else { continue }
                 let suffix = line.dropFirst(label.count).trimmingCharacters(in: .whitespaces)
@@ -643,6 +704,9 @@ struct CVProfileSuggestions {
             }
             return nil
         }
+    }
+    private static func labeled(_ lines: [String], labels: [String]) -> String? {
+        let candidates = labeledValues(lines, labels: labels)
         return Set(candidates).count == 1 ? candidates.first : nil
     }
     private static func headerLocation(_ lines: [String]) -> (city: String, country: String)? {
