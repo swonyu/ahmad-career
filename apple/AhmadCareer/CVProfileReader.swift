@@ -826,7 +826,16 @@ struct CVProfileSuggestions {
             return text.split(whereSeparator: { $0.isWhitespace }).count == 1
                 && !text.contains(where: { ",،;؛|•·!?".contains($0) })
         }
-        return lines.flatMap { raw -> [String] in
+        var phrases: [String] = []
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let bullet = ["•", "-", "–"].contains { line.hasPrefix($0) }
+            if let last = phrases.indices.last, !bullet,
+               [" and", " و", ",", "،", ";", "؛", "|"].contains(where: { phrases[last].lowercased().hasSuffix($0) }) {
+                phrases[last] += " " + line
+            } else { phrases.append(line) }
+        }
+        return phrases.flatMap { raw -> [String] in
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let bullet = ["•", "-", "–"].contains { line.hasPrefix($0) }
             let sentences = line.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))

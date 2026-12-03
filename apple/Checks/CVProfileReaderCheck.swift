@@ -305,6 +305,29 @@ struct CVProfileReaderCheck {
             """, fingerprint: "fictional-short-tool-lists")
         check(shortToolLists.values[.skills] == "Node.js, C++, SQL, Excel, Blender",
               "clearly labeled one and two item tool lists keep internal periods and conjunctions")
+        let wrappedToolList = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Tools
+            Used Blender, Krita and
+            Inkscape for studio work.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-wrapped-tool-list")
+        check(wrappedToolList.values[.skills] == "Blender, Krita, Inkscape",
+              "a trailing conjunction keeps an explicitly wrapped tool enumeration together")
+        check(wrappedToolList.sections.contains { $0.title == "Tools"
+            && $0.text.contains("Krita and\nInkscape for studio work.") },
+              "the source section retains the original physical wrap and context wording")
+        let commaWrappedTools = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Tools
+            Blender, Krita,
+            Inkscape for studio work.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-comma-wrapped-tools")
+        check(commaWrappedTools.values[.skills] == "Blender, Krita, Inkscape",
+              "a trailing comma likewise continues the list before usage context")
         let physicalToolLines = CVProfileSuggestions(text: physicalToolLinesText,
             fingerprint: "fictional-physical-tool-lines")
         check(physicalToolLines.values[.skills] == "Swift, Git, SQL",
