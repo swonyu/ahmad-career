@@ -382,8 +382,11 @@ struct NativeDiscoveryScreen: View {
                         .accessibilityIdentifier("discovery.alerts.clear")
                     }
                     if searchAlerts.permission == .denied {
-                        Text(l10n("Notifications are off in iPhone Settings. This watch is paused."))
-                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if searchAlerts.watch != nil {
+                            Text(l10n("Notifications are off in iPhone Settings. This watch is paused."))
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("discovery.alerts.paused")
+                        }
                         Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         } label: {

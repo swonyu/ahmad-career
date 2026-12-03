@@ -294,6 +294,38 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
                 ? "الإشعارات متوقفة. فعّلها في إعدادات iPhone لمراقبة بحث."
                 : "Notifications are off", in: app)
             XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
+            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "discovery.alerts.paused").firstMatch.exists,
+                           "A refused opt-in has no watch to pause")
+            let settings = app.buttons["discovery.alerts.settings"]
+            reveal(settings, in: app)
+            XCTAssertTrue(settings.isHittable, settings.label)
+            XCTAssertTrue(settings.label.contains(language == "ar" ? "فتح إعدادات iPhone" : "Open iPhone Settings"), settings.label)
+            app.terminate()
+        }
+    }
+
+    func testPausedWatchStaysReachableAtLargestTextInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_200_000
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language, largeText: true)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            waitFor("discovery.alerts.status", containing: language == "ar" ? "لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً" : "Earlier matches will not trigger", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "ab", time: start + 60, denied: true, language: language, largeText: true)
+            let paused = app.descendants(matching: .any).matching(identifier: "discovery.alerts.paused").firstMatch
+            let deadline = Date().addingTimeInterval(18)
+            while Date() < deadline {
+                if paused.exists && paused.label.contains(language == "ar" ? "توقفت مراقبة هذا البحث مؤقتاً" : "This watch is paused.") { break }
+                if !paused.exists { app.swipeUp() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(paused, in: app)
+            XCTAssertTrue(paused.isHittable, paused.label)
+            XCTAssertTrue(paused.label.contains(language == "ar" ? "الإشعارات متوقفة في إعدادات iPhone. توقفت مراقبة هذا البحث مؤقتاً." : "Notifications are off in iPhone Settings. This watch is paused."), paused.label)
+            XCTAssertTrue(app.buttons["discovery.alerts.disable"].exists, "The paused watch remains installed")
             let settings = app.buttons["discovery.alerts.settings"]
             reveal(settings, in: app)
             XCTAssertTrue(settings.isHittable, settings.label)
