@@ -1862,18 +1862,9 @@ struct NativeApplicationReview: View {
                         Task {
                             let reviewedID = model.plan?["id"]?.string
                             let reviewedItems = model.plan?["items"]?.array.map(\.object) ?? []
-                            let reviewedReady = Set(reviewedItems
-                                .filter { ApplicationReviewPolicy.eligible($0) }
-                                .compactMap { $0["job"]?.object["url"]?.string.map(MobileApplicationPolicy.jobIdentity) })
-                            var reviewedBlocked: [String: String] = [:]
-                            for item in reviewedItems where !ApplicationReviewPolicy.eligible(item) {
-                                if let url = item["job"]?.object["url"]?.string {
-                                    reviewedBlocked[MobileApplicationPolicy.jobIdentity(url)] =
-                                        item["reason"]?.string ?? "Complete this application on the employer's website."
-                                }
-                            }
+                            let split = ApplicationPostingIdentity.reviewSplit(reviewedItems, jobs: model.jobs)
                             if await model.submitReviewed() {
-                                if let reviewedID { onSubmitted?(reviewedID, reviewedReady, reviewedBlocked) }
+                                if let reviewedID { onSubmitted?(reviewedID, split.ready, split.blocked) }
                                 dismiss()
                             }
                         }

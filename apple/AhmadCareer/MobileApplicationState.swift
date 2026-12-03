@@ -1318,8 +1318,111 @@ enum ApplicationReviewPolicy {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
     }
+    /// Nothing can be sent yet, and at least one cooldown time is still in the future.
+    static func waitsForRetry(_ items: [[String: ApplicationValue]], at now: Date = Date()) -> Bool {
+        guard !items.isEmpty, items.allSatisfy({ !eligible($0, at: now) }) else { return false }
+        return items.contains { item in
+            item["state"]?.string == "rate_limited" && date(item["retryAt"]?.string) != nil
+        }
+    }
     static func current(_ plan: [String: ApplicationValue], revision: Int?, at now: Date = Date()) -> Bool {
         !plan["stopped", default: .bool(false)].bool && revision != nil && plan["profileRevision"]?.integer == revision
             && (date(plan["expiresAt"]?.string).map { $0 > now } ?? false)
+    }
+}
+
+/// One posting identity for current-search prepare, review submission, receipts, and prior attempts.
+enum ApplicationPostingIdentity {
+    /// Canonical identity of the first present link. Callers compare a row link with the saved job before trusting it.
+    static func postingIdentity(itemURL: String?, savedJobURL: String?) -> String? {
+        let raw: String
+        if let itemURL, !itemURL.isEmpty { raw = itemURL }
+        else if let savedJobURL, !savedJobURL.isEmpty { raw = savedJobURL }
+        else { return nil }
+        let identity = MobileApplicationPolicy.jobIdentity(raw)
+        return identity.isEmpty ? nil : identity
+    }
+
+    static func savedJobURL(jobID: String?, jobs: [[String: ApplicationValue]]) -> String? {
+        guard let jobID, !jobID.isEmpty else { return nil }
+        let url = jobs.first { $0["id"]?.string == jobID }?["url"]?.string
+        guard let url, !url.isEmpty else { return nil }
+        return url
+    }
+
+    /// Direct link, nested job link, or the saved job named by `jobId`.
+    /// A link that names a different posting from that saved job is not used.
+    /// A `jobId` with no saved job is not treated as the direct link.
+    static func agreedIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
+        let direct = nonempty(row["url"]?.string) ?? nonempty(row["job"]?.object["url"]?.string)
+        let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)
+        let directID = postingIdentity(itemURL: direct, savedJobURL: nil)
+        let savedID = postingIdentity(itemURL: nil, savedJobURL: saved)
+        if let directID, let savedID, directID != savedID { return nil }
+        if nonempty(row["jobId"]?.string) != nil, savedID == nil { return nil }
+        return directID ?? savedID
+    }
+
+    /// A contradictory receipt blocks both postings, so neither is prepared again from that row.
+    static func priorAttemptIdentities(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> Set<String> {
+        let direct = nonempty(row["url"]?.string) ?? nonempty(row["job"]?.object["url"]?.string)
+        let saved = savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)
+        let directID = postingIdentity(itemURL: direct, savedJobURL: nil)
+        let savedID = postingIdentity(itemURL: nil, savedJobURL: saved)
+        if let directID, let savedID, directID != savedID { return [directID, savedID] }
+        if let identity = directID ?? savedID { return [identity] }
+        return []
+    }
+
+    /// The unapproved review opens only when every item is a distinct posting in this batch.
+    static func matchesPreparedBatch(_ items: [[String: ApplicationValue]], batchIdentities: Set<String>, jobs: [[String: ApplicationValue]]) -> Bool {
+        guard items.count == batchIdentities.count, !batchIdentities.isEmpty else { return false }
+        var matched = Set<String>()
+        for item in items {
+            guard let identity = agreedIdentity(item, jobs: jobs),
+                  batchIdentities.contains(identity),
+                  matched.insert(identity).inserted else { return false }
+        }
+        return matched == batchIdentities
+    }
+
+    struct ReviewSplit {
+        var ready: Set<String>
+        var blocked: [String: String]
+    }
+
+    /// The review submit button reports this split. Eligible jobs are the accepted set. The rest keep their employer reason.
+    static func reviewSplit(_ items: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> ReviewSplit {
+        var ready = Set<String>()
+        var blocked: [String: String] = [:]
+        for item in items {
+            guard let identity = agreedIdentity(item, jobs: jobs) else { continue }
+            if ApplicationReviewPolicy.eligible(item) {
+                ready.insert(identity)
+            } else if blocked[identity] == nil {
+                blocked[identity] = item["reason"]?.string ?? "Complete this application on the employer's website."
+            }
+        }
+        return ReviewSplit(ready: ready, blocked: blocked)
+    }
+
+    /// A later batch may open only when each accepted posting has its own settled receipt and no open receipt.
+    /// A duplicate, an extra row, a missing link, or a link that contradicts the saved job does not settle another posting.
+    static func everyAcceptedPostingSettled(accepted: Set<String>, receipts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> Bool {
+        guard !accepted.isEmpty else { return false }
+        let terminal: Set<String> = ["confirmed", "rejected", "cancelled"]
+        var settled = Set<String>()
+        var open = Set<String>()
+        for row in receipts {
+            guard let identity = agreedIdentity(row, jobs: jobs), accepted.contains(identity) else { continue }
+            if terminal.contains(row["state"]?.string ?? "") { settled.insert(identity) }
+            else { open.insert(identity) }
+        }
+        return open.isEmpty && settled == accepted
+    }
+
+    private static func nonempty(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
     }
 }
