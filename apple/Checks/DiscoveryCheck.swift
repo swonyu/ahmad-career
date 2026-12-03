@@ -800,6 +800,67 @@ private final class DiscoverySuite {
                       "A ready job is reviewed immediately")
             scenarios += 1
         }
+        do {
+            func offered(searchHeld: Bool = true, saved: Bool = true, batch: Bool = true, open: Bool = false, stopped: Bool = false, blocked: Bool = false) -> Bool {
+                CurrentSearchApplicationPolicy.offersPreparedBatchRereview(
+                    searchHeld: searchHeld, savedProfileDiffers: saved, batchPrepared: batch,
+                    planOpen: open, runStopped: stopped, submissionBlocked: blocked)
+            }
+            try check(offered(), "A saved CV change after preparation offers another review of this batch")
+            try check(!offered(searchHeld: false) && !offered(saved: false) && !offered(batch: false)
+                      && !offered(open: true) && !offered(stopped: true) && !offered(blocked: true),
+                      "Re-review stays hidden when the search changed, the draft is unsaved, the plan is open, the run was stopped, or sending is blocked")
+            try check(CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: true, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: false)
+                      && CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: false, profileUnsaved: true, batchPrepared: true, planOpen: false, runStopped: false)
+                      && !CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: false, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: false)
+                      && !CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: false, profileDiffers: true, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: false)
+                      && !CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
+                        searchHeld: true, profileDiffers: true, profileUnsaved: false, batchPrepared: true, planOpen: false, runStopped: true),
+                      "Closing the review because a CV save cleared the plan keeps this run open, while Stop and a changed search end it")
+            try check(CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "ready", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "cancelled", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "ready", dispatchCount: 1, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "ready", dispatchCount: 0, hasDispatchTimestamp: true)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "confirmed", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "dispatching", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "uncertain", dispatchCount: 0, hasDispatchTimestamp: false)
+                      && !CurrentSearchApplicationPolicy.unsentAttemptCanBeReviewedAgain(state: "rate_limited", dispatchCount: 0, hasDispatchTimestamp: false),
+                      "Only an unsent ready or cancelled attempt can enter the replacement review")
+            scenarios += 1
+        }
+        do {
+            let urlA = "https://jobs.example/review-a", urlB = "https://jobs.example/review-b"
+            let identityA = MobileApplicationPolicy.jobIdentity(urlA)
+            let identities = Set([identityA, MobileApplicationPolicy.jobIdentity(urlB)])
+            let jobs: [[String: ApplicationValue]] = [
+                ["id": .string("job-a"), "url": .string(urlA)],
+                ["id": .string("job-b"), "url": .string(urlB)]
+            ]
+            let unsent: [String: ApplicationValue] = [
+                "id": .string("attempt-a"), "planId": .string("plan-a"), "jobId": .string("job-a"),
+                "url": .string(urlA), "state": .string("ready"), "dispatchCount": .number(0), "dispatchedAt": .null
+            ]
+            func eligible(_ attempts: [[String: ApplicationValue]]) -> Bool {
+                CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                    planID: "plan-a", batchIdentities: identities, readyIdentities: [identityA],
+                    attempts: attempts, jobs: jobs)
+            }
+            try check(eligible([unsent]), "An unsent ready job and a blocked neighbor can enter the new CV review")
+            var cancelled = unsent; cancelled["state"] = .string("cancelled")
+            try check(eligible([cancelled]), "The same original plan remains eligible after a guarded stop")
+            var dispatched = unsent; dispatched["dispatchCount"] = .number(1)
+            var wrongPlan = unsent; wrongPlan["planId"] = .string("another-plan")
+            var ambiguous = unsent; ambiguous["url"] = .string(urlB)
+            var missingCount = unsent; missingCount.removeValue(forKey: "dispatchCount")
+            try check(!eligible([dispatched]) && !eligible([wrongPlan]) && !eligible([ambiguous])
+                      && !eligible([missingCount]) && !eligible([unsent, cancelled]) && !eligible([]),
+                      "Dispatch, another plan, ambiguous posting, missing evidence, duplicate and missing attempts block re-review")
+            scenarios += 1
+        }
     }
     private func runRiyadhSuggestionChecks() async throws {
         let defaults = ["greenhouse:synthetic-a", "greenhouse:synthetic-b", "lever:global:synthetic-c", "greenhouse:synthetic-d"]

@@ -133,6 +133,34 @@ enum CurrentSearchApplicationPolicy {
     static func countText(_ value: Int, locale: Locale) -> String {
         value.formatted(.number.locale(locale))
     }
+    /// A saved profile or CV change closes the prepared review. Keep that run open so the same batch can be prepared again.
+    static func keepsRunAfterReviewDismiss(searchHeld: Bool, profileDiffers: Bool, profileUnsaved: Bool, batchPrepared: Bool, planOpen: Bool, runStopped: Bool) -> Bool {
+        searchHeld && (profileDiffers || profileUnsaved) && batchPrepared && !planOpen && !runStopped
+    }
+    /// The next step is another explicit review. It stays hidden while the draft is unsaved, the search changed, or the user stopped the run.
+    static func offersPreparedBatchRereview(searchHeld: Bool, savedProfileDiffers: Bool, batchPrepared: Bool, planOpen: Bool, runStopped: Bool, submissionBlocked: Bool) -> Bool {
+        searchHeld && savedProfileDiffers && batchPrepared && !planOpen && !runStopped && !submissionBlocked
+    }
+    /// Ready and cancelled rows that never left this phone can be reviewed with the replacement CV. Anything dispatched stays closed.
+    static func unsentAttemptCanBeReviewedAgain(state: String, dispatchCount: Int, hasDispatchTimestamp: Bool) -> Bool {
+        (state == "ready" || state == "cancelled") && dispatchCount == 0 && !hasDispatchTimestamp
+    }
+    static func unsentBatchCanBeReviewedAgain(planID: String, batchIdentities: Set<String>, readyIdentities: Set<String>,
+                                               attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> Bool {
+        guard !planID.isEmpty, !batchIdentities.isEmpty, !readyIdentities.isEmpty,
+              readyIdentities.isSubset(of: batchIdentities) else { return false }
+        var observed = Set<String>()
+        for attempt in attempts {
+            let linked = ApplicationPostingIdentity.postingIdentities(attempt, jobs: jobs)
+            if linked.isDisjoint(with: batchIdentities) { continue }
+            guard linked.count == 1, let identity = linked.first, readyIdentities.contains(identity),
+                  attempt["planId"]?.string == planID, let dispatchCount = attempt["dispatchCount"]?.integer,
+                  unsentAttemptCanBeReviewedAgain(state: attempt["state"]?.string ?? "", dispatchCount: dispatchCount,
+                      hasDispatchTimestamp: attempt["dispatchedAt"] != nil && attempt["dispatchedAt"] != .null),
+                  observed.insert(identity).inserted else { return false }
+        }
+        return observed == readyIdentities
+    }
 }
 
 struct DiscoveryBoardIdentity: Identifiable, Equatable {

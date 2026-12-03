@@ -2728,6 +2728,75 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testCurrentSearchCVRereviewClearsChoicesAndKeepsTheSameJob() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("cv-rereview", arabic: arabic, expectedCount: 1)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            XCTAssertTrue(prepare.isEnabled)
+            prepare.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            let oldDetails = element("application.details.review.synthetic-plan-1.synthetic-job-1", app: app)
+            reveal(oldDetails, in: app)
+            oldDetails.tap()
+            let oldCV = element("application.details.review.synthetic-plan-1.synthetic-job-1.resume", app: app)
+            XCTAssertTrue(oldCV.label.contains("CV-A.pdf"), "The first review must show the original CV")
+            let oldAnswer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Old CV-A answer")).firstMatch
+            XCTAssertTrue(oldAnswer.exists, "The first review shows the original answer")
+            let replaceCV = app.buttons["acceptance.replaceCV"]
+            revealTowardTop(replaceCV, in: app)
+            replaceCV.tap()
+            let rereview = app.buttons["discovery.currentSearchApply.rereview"]
+            XCTAssertTrue(rereview.waitForExistence(timeout: 20), "Saving CV-B must keep the same current-search batch available")
+            reveal(rereview, in: app)
+            rereview.tap()
+            let continueReview = app.buttons["discovery.currentSearchApply.rereview.continue"]
+            XCTAssertTrue(continueReview.waitForExistence(timeout: 5))
+            XCTAssertFalse(continueReview.isEnabled, "The old preparation consent cannot carry across CV replacement")
+            let newMessage = element("discovery.currentSearchApply.rereview.message.synthetic-job-1", app: app)
+            reveal(newMessage, in: app)
+            XCTAssertEqual(newMessage.value as? String, "", "The old answer must be cleared")
+            let storePermission = app.buttons["discovery.currentSearchApply.rereview.consentStore.synthetic-job-1"]
+            reveal(storePermission, in: app)
+            XCTAssertTrue(storePermission.staticTexts[arabic ? "لم تُحدَّد إجابة" : "Not answered"].exists)
+            let futureContact = app.buttons["discovery.currentSearchApply.rereview.consentMarketing.synthetic-job-1"]
+            reveal(futureContact, in: app)
+            XCTAssertTrue(futureContact.staticTexts[arabic ? "لم تُحدَّد إجابة" : "Not answered"].exists)
+            replace(newMessage, with: "New CV-B answer", in: app)
+            finishTyping(in: app)
+            reveal(storePermission, in: app)
+            storePermission.tap(); chooseMenu(arabic ? "أوافق" : "I agree", in: app)
+            reveal(futureContact, in: app)
+            futureContact.tap(); chooseMenu(arabic ? "لا" : "No", in: app)
+            XCTAssertFalse(continueReview.isEnabled, "The batch still needs an explicit new preparation consent")
+            let newConsent = app.switches["discovery.currentSearchApply.rereview.consent"]
+            reveal(newConsent, in: app)
+            newConsent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertTrue(continueReview.isEnabled)
+            continueReview.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20),
+                          "The same saved job must receive a new explicit review")
+            let answer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "New CV-B answer")).firstMatch
+            revealTowardTop(answer, in: app, swipes: 8)
+            XCTAssertTrue(answer.exists, "The replacement review must show the fresh answer")
+            let newDetails = element("application.details.review.synthetic-plan-2.synthetic-job-1", app: app)
+            reveal(newDetails, in: app)
+            newDetails.tap()
+            let newCV = element("application.details.review.synthetic-plan-2.synthetic-job-1.resume", app: app)
+            XCTAssertTrue(newCV.label.contains("CV-B.pdf"), "The replacement review must show CV-B")
+            let submit = app.buttons["application.review.submit"]
+            reveal(submit, in: app)
+            XCTAssertTrue(submit.label.contains("1") && !submit.isEnabled,
+                          "Exactly one unchanged job is reviewed; a new approval is required before sending")
+            XCTAssertNotEqual(app.switches["application.review.approval"].value as? String, "1")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCurrentSearchConsentVisualSwitchEnablesPrepare() {
         for arabic in [false, true] {
             let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic)
