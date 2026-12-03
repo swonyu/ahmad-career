@@ -711,28 +711,53 @@ struct NativeSavedApplicationDetail: View {
             if let job {
                 Section {
                     Text(job["title"]?.string ?? l10n("Opportunity")).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                    Text(job["company"]?.string ?? "").font(.headline)
-                    if let location = job["location"]?.string, !location.isEmpty { Label(spokenListingLocation(location, l10n), systemImage: "mappin") }
+                    Text(job["company"]?.string ?? "").font(.headline).fixedSize(horizontal: false, vertical: true)
+                    if let location = job["location"]?.string, !location.isEmpty {
+                        Label {
+                            Text(spokenListingLocation(location, l10n)).fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "mappin")
+                        }
+                    }
                 }
                 Section {
                     if let link = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
-                        Link(destination: url) { Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square") }
+                        Link(destination: url) {
+                            Label {
+                                Text(l10n("Open employer posting"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "arrow.up.right.square")
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("saved.openPosting")
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
                                        sourceName: job["sourceName"]?.string, link: link)
                     }
                     if job["recordOnly"]?.bool == true {
                         Text(l10n("Application record · bookmark removed"))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         if let link = job["url"]?.string, !applications.containsOpportunity(url: link) {
-                            Button(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link")) {
-                                addingLink = true
-                            }.accessibilityIdentifier("record.addSavedLink")
+                            Button { addingLink = true } label: {
+                                Text(l10n(applications.opportunityDraft.hasContent ? "Continue your saved job draft" : "Add a job link"))
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityIdentifier("record.addSavedLink")
                         }
                     } else {
-                        Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
+                        Button { navigation.selectedTab = 2 } label: {
+                            Text(l10n("Open application workspace"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("saved.openWorkspace")
                     }
                 } footer: {
                     Text(l10n("Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("saved.submissionNotice")
                 }
                 Section {
                     if applications.recordVersions(for: job).filter({ !$0.archived }).count > 1 {
@@ -740,9 +765,18 @@ struct NativeSavedApplicationDetail: View {
                         Button(l10n("Compare records")) { reviewingVersions = true }
                     } else {
                         if let record = applications.currentRecord(for: job) { NativeModernRecordSummary(record: record) }
-                        else { Text(l10n("Keep track of applications you complete on an employer website or LinkedIn.")).font(.subheadline).foregroundStyle(.secondary) }
-                        Button(l10n(applications.currentRecord(for: job) == nil ? "Add your application record" : "Edit your application record")) { editingRecord = true }
-                            .disabled(applications.busy).accessibilityIdentifier("record.edit")
+                        else {
+                            Text(l10n("Keep track of applications you complete on an employer website or LinkedIn."))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("saved.manualNotice")
+                        }
+                        Button { editingRecord = true } label: {
+                            Text(l10n(applications.currentRecord(for: job) == nil ? "Add your application record" : "Edit your application record"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .disabled(applications.busy).accessibilityIdentifier("record.edit")
                     }
                     if applications.recordVersions(for: job).contains(where: \.archived) {
                         Button(l10n("Earlier record versions")) { reviewingVersions = true }
@@ -753,15 +787,23 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("This record is separate from your connected workspace. You can associate it without saving its job link again."))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                } header: { Text(l10n("Your record · on this phone")) } footer: {
+                } header: {
+                    Text(l10n("Your record · on this phone")).fixedSize(horizontal: false, vertical: true)
+                } footer: {
                     Text(l10n("Your stage, dates and notes are private. Marking Applied helps avoid duplicate applications; it does not create a provider receipt or contact an employer."))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let currentID = job["id"]?.string, job["localOnly"]?.bool == true {
                     Section {
-                        Button(l10n("Remove saved link"), role: .destructive) {
+                        Button(role: .destructive) {
                             if let context = applications.removalContext(currentID) { removing = context }
                             else { applications.message = "Finish or stop this opportunity's application review before removing the saved link." }
-                        }.disabled(applications.busy).accessibilityIdentifier("saved.removeLink")
+                        } label: {
+                            Text(l10n("Remove saved link"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .disabled(applications.busy).accessibilityIdentifier("saved.removeLink")
                     }
                 }
                 if let message = applications.message { Section { Text(l10n(message)).font(.footnote).foregroundStyle(.secondary) } }

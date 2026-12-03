@@ -606,6 +606,28 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             reveal(track, in: app)
             XCTAssertTrue(track.isHittable, track.label)
             XCTAssertTrue(track.label.contains(language == "ar" ? "متابعة هذه الفرصة" : "Track this opportunity"), track.label)
+            track.tap()
+            let posting = app.descendants(matching: .any).matching(identifier: "saved.openPosting").firstMatch
+            let postingDeadline = Date().addingTimeInterval(18)
+            while Date() < postingDeadline {
+                if posting.exists { break }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(posting, in: app)
+            XCTAssertTrue(posting.isHittable, posting.label)
+            XCTAssertTrue(posting.label.contains(language == "ar" ? "فتح إعلان جهة العمل" : "Open employer posting"), posting.label)
+            let notice = app.descendants(matching: .any).matching(identifier: "saved.submissionNotice").firstMatch
+            reveal(notice, in: app)
+            XCTAssertTrue(notice.isHittable, notice.label)
+            XCTAssertTrue(notice.label.contains(language == "ar" ? "لا يُحتسب إرسال طلب" : "never counts as a submission"), notice.label)
+            let record = app.buttons["record.edit"]
+            reveal(record, in: app)
+            XCTAssertTrue(record.isHittable, record.label)
+            XCTAssertTrue(record.label.contains(language == "ar" ? "إضافة سجل تقديمك" : "Add your application record"), record.label)
+            let remove = app.buttons["saved.removeLink"]
+            reveal(remove, in: app)
+            XCTAssertTrue(remove.isHittable, remove.label)
+            XCTAssertTrue(remove.label.contains(language == "ar" ? "إزالة الرابط المحفوظ" : "Remove saved link"), remove.label)
             app.terminate()
         }
     }
