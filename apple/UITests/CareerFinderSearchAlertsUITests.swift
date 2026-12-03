@@ -262,10 +262,23 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             reveal(posting, in: app)
             XCTAssertTrue(posting.isHittable, posting.label)
             XCTAssertTrue(posting.label.contains(language == "ar" ? "فتح إعلان جهة العمل" : "Open employer posting"), posting.label)
+            let share = app.descendants(matching: .any).matching(identifier: "jobShare.disclosure").firstMatch
+            reveal(share, in: app)
+            XCTAssertTrue(share.isHittable, share.label)
+            XCTAssertTrue(share.label.contains(language == "ar" ? "مشاركة الوظيفة مع صديق" : "Share job with a friend"), share.label)
             let notice = app.descendants(matching: .any).matching(identifier: "discovery.job.saveNotice").firstMatch
             reveal(notice, in: app)
             XCTAssertTrue(notice.isHittable, notice.label)
             XCTAssertTrue(notice.label.contains(language == "ar" ? "ينسخ الحفظ هذا الرابط العام" : "Saving copies this public link"), notice.label)
+            let sourceHeading = app.descendants(matching: .any).matching(identifier: "discovery.job.sourceHeading").firstMatch
+            reveal(sourceHeading, in: app)
+            XCTAssertTrue(sourceHeading.isHittable, sourceHeading.label)
+            XCTAssertTrue(sourceHeading.label.contains(language == "ar" ? "المصدر وحداثة المعلومات" : "Source and freshness"), sourceHeading.label)
+            let board = app.descendants(matching: .any).matching(identifier: "discovery.job.employerBoard").firstMatch
+            reveal(board, in: app)
+            XCTAssertTrue(board.isHittable, board.label)
+            XCTAssertTrue(board.label.contains(language == "ar" ? "صفحة وظائف جهة العمل" : "Employer board"), board.label)
+            XCTAssertTrue(board.label.contains("Synthetic Harbor Research Studio"), board.label)
             app.navigationBars[detailTitle].buttons.firstMatch.tap()
             for _ in 0..<16 {
                 if showAll.exists && showAll.isHittable { break }
