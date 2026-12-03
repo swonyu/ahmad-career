@@ -2504,7 +2504,7 @@ private final class LifecycleSuite {
                 .appendingPathComponent("AhmadCareer/NativeCareerViews.swift")
             let source = try String(contentsOf: views, encoding: .utf8)
             try check(source.contains("model.releaseUnchangedRecordDraft(context: context)")
-                      && source.contains(".onChange(of: draft) { _ in releaseIfUnchanged() }"),
+                      && source.contains(".onChange(of: changed)") && source.contains("else if needsRevertCleanup"),
                       "The record editor drops a follow-up checkpoint when the open draft matches the saved record")
             scenarios += 1
         }
