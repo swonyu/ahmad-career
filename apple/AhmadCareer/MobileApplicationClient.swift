@@ -264,8 +264,13 @@ enum MobileApplicationPolicy {
             let segments = parts.path.split(separator: "/")
             if segments.count >= 2 { return host + "/" + segments[0].lowercased() + "/" + segments[1].lowercased() }
         }
-        parts.queryItems = parts.queryItems?.filter { !$0.name.lowercased().hasPrefix("utm_") && !["gclid", "fbclid"].contains($0.name.lowercased()) }
-        if parts.queryItems?.isEmpty == true { parts.query = nil }
+        let tracking = ["gclid", "fbclid", "lever-source", "lever-origin"]
+        var items = (parts.queryItems ?? []).filter { item in
+            let name = item.name.lowercased()
+            return !name.hasPrefix("utm_") && !tracking.contains(name)
+        }
+        items.sort { $0.name < $1.name }
+        parts.queryItems = items.isEmpty ? nil : items
         while parts.path.hasSuffix("/") { parts.path.removeLast() }
         return parts.string ?? text
     }

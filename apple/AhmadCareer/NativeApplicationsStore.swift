@@ -239,7 +239,7 @@ final class NativeApplicationsStore: ObservableObject {
         let job = PhoneRecordJob(facts)
         guard job.valid else { return nil }
         return PhoneSavedComparisonItem(key: key, job: job, recordOnly: row["recordOnly"]?.bool == true,
-            stage: active.count > 1 ? nil : record?.stage ?? .saved,
+            stage: PhoneSavedComparisonFacts.stage(activeRecords: active.count, recorded: record?.stage),
             followUpOn: record?.followUpOn.isEmpty == false ? record?.followUpOn : nil,
             conflictingRecords: active.count > 1)
     }

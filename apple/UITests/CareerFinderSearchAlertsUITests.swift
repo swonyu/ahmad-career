@@ -9,9 +9,10 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
                         denied: Bool = false, partial: Bool = false, parallel: Bool = false,
-                        failOnce: Bool = false, acceptThenFailOnce: Bool = false) -> XCUIApplication {
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
+                               "-career.display.language.acceptance.\(fixture)", language]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
         app.launchEnvironment["CAREER_UI_DISCOVERY_SEQUENCE"] = sequence
         app.launchEnvironment["CAREER_UI_SEARCH_ALERT_NOW"] = String(Int(time))
@@ -23,7 +24,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         if acceptThenFailOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] = "1" }
         app.launch()
         XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
-        let search = app.tabBars.buttons["Search"]
+        let search = app.tabBars.buttons[language == "ar" ? "البحث" : "Search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
         return app
@@ -91,6 +92,20 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
         tap("discovery.alerts.disable", in: app)
         waitFor("discovery.alerts.status", containing: "Search alerts are off", in: app)
+    }
+
+    func testWatchedSearchIdentifiesItsEmployerInEnglishAndArabic() {
+        for language in ["en", "ar"] {
+            let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            let summary = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            XCTAssertTrue(summary.waitForExistence(timeout: 8))
+            XCTAssertTrue(summary.label.contains("Synthetic Harbor Research Studio"), summary.label)
+            XCTAssertTrue(summary.label.contains(language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"), summary.label)
+            XCTAssertTrue(app.buttons["discovery.alerts.view"].exists)
+            app.terminate()
+        }
     }
 
     func testChangingWorkspaceClearsOldWatch() {

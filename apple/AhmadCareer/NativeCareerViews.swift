@@ -336,16 +336,22 @@ private struct NativeSavedScreen: View {
     @State private var comparisonSheet: NativeSavedComparisonSelection?
     private var jobs: [CareerJob] { legacyJobs(matching: NativeSavedSearch.terms(query)) }
     private func legacyJobs(matching requested: [String]) -> [CareerJob] {
-        store.savedJobs.filter { nativeMatches($0, terms: requested, note: store.applicationRecords[$0.id]?.receiptNote ?? "") && filter != .followUps
-            && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(store.status(for: $0))) }
+        store.savedJobs.filter { job in
+            let status = store.status(for: job)
+            let spoken = status == "Not started" ? "" : l10n(status)
+            return nativeMatches(job, terms: requested, note: store.applicationRecords[job.id]?.receiptNote ?? "", status: spoken) && filter != .followUps
+                && (filter != .applied || ["Applied", "Interviewing", "Offer received"].contains(status))
+        }
     }
     private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
     private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
         applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
-            let notes = applications.recordVersions(for: row.value).filter { !$0.archived }.map(\.note)
+            let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+            let notes = active.map(\.note)
+            let stages = active.map { l10n($0.stage.title) }
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
-            return NativeSavedSearch.matches(metadata + notes, terms: requested)
+            return NativeSavedSearch.matches(metadata + notes + stages, terms: requested)
                 && (filter != .applied || applications.isMarkedApplied(row.value))
                 && (filter != .followUps || applications.followUpDay(for: row.value) != nil)
         }.sorted { left, right in
@@ -479,6 +485,9 @@ private struct NativeSavedScreen: View {
                 NativeSavedComparisonSheet(model: applications, keys: selection.keys) { comparisonSheet = nil }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
+            .onChange(of: applications.savedOpportunities.map { $0["id"]?.string ?? "" }) { _ in
+                comparisonSelection.removeAll { applications.savedComparisonItem(for: $0) == nil }
+            }
             .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
     }
 }
@@ -1984,8 +1993,8 @@ private extension Color {
     static let careerAccent = NativeDesign.accent
 }
 
-private func nativeMatches(_ job: CareerJob, terms: [String], note: String) -> Bool {
-    NativeSavedSearch.matches([job.title, job.company, job.location, job.summary, job.subtitle ?? "", note] + job.requirements, terms: terms)
+private func nativeMatches(_ job: CareerJob, terms: [String], note: String, status: String) -> Bool {
+    NativeSavedSearch.matches([job.title, job.company, job.location, job.summary, job.subtitle ?? "", note, status] + job.requirements, terms: terms)
 }
 
 private func nativeHTTPS(_ value: String) -> URL? {

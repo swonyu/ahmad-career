@@ -2105,6 +2105,41 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testApplicationCoverageFollowsServiceAvailability() {
+        let cases: [(availability: String?, language: String, title: String, status: String?, action: String)] = [
+            (nil, "(en)", "Job links and applications", nil, "Search jobs"),
+            ("unverified", "(en)", "Job links and applications", "Submission availability is unverified", "Select opportunities to check"),
+            ("disabled", "(en)", "Job links and applications", "Auto Apply is not activated", "Select opportunities to check"),
+            ("enabled", "(en)", "Job links and applications", nil, "Select opportunities to apply"),
+            (nil, "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "البحث عن وظائف"),
+            ("unverified", "(ar)", "روابط الوظائف وطلبات التوظيف", "لم يُتحقق من إتاحة الإرسال", "اختر فرصًا للتحقق منها"),
+            ("disabled", "(ar)", "روابط الوظائف وطلبات التوظيف", "التقديم التلقائي غير مفعّل", "اختر فرصًا للتحقق منها"),
+            ("enabled", "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "اختر فرصًا للتقديم عليها")
+        ]
+        for state in cases {
+            let app = launch(availability: state.availability, languages: state.language)
+            tab(state.language == "(ar)" ? "التقديم" : "Apply", in: app)
+            let content = app.scrollViews["applications.content"]
+            let status = content.staticTexts["applications.availability.heading"]
+            if let expected = state.status {
+                revealInApplicationContent(status, app: app)
+                XCTAssertEqual(status.label, expected)
+            } else {
+                XCTAssertFalse(status.exists, "No disabled or unverified card belongs in an enabled or disconnected workspace")
+            }
+            let action = app.buttons[state.availability == nil ? "applications.manual" : "applications.review"]
+            XCTAssertEqual(action.label, state.action)
+            let coverage = content.staticTexts[state.title]
+            revealInApplicationContent(coverage, app: app)
+            XCTAssertTrue(coverage.isHittable)
+            let staleCopy = state.language == "(ar)" ? "الإرسال التلقائي الفعلي معطّل حاليًا في المعاينة المستضافة" : "Live automatic submissions are currently disabled on the hosted preview"
+            XCTAssertFalse(content.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", staleCopy)).firstMatch.exists)
+            capture("application-coverage-\(state.availability ?? "offline")-\(state.language == "(ar)" ? "ar" : "en")", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSettingsAppearanceSurvivesRelaunchAndKeepsProfileReachable() {
         let id = UUID().uuidString
         var app = launch(id: id, largeText: true)
