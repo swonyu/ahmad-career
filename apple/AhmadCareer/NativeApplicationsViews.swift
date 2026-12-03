@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 import SafariServices
+import CryptoKit
 #if DEBUG
 import Combine
 #endif
@@ -722,6 +723,7 @@ struct NativeApplicationProfileEditor: View {
     @State private var context: ApplicationProfileEditContext
     @State private var pickingPDF = false
     @State private var initialPickerRequested = false
+    @State private var savedCVReadRequested = false
     @State private var readingPDF = false
     @State private var saving = false
     @State private var issue: String?
@@ -765,7 +767,7 @@ struct NativeApplicationProfileEditor: View {
         _draft = State(initialValue: model.profile); _original = State(initialValue: model.profile)
         _originallyDirty = State(initialValue: model.profileNeedsSync); _context = State(initialValue: model.editContext)
     }
-    private var changed: Bool { draft != original }
+    private var changed: Bool { draft.hasUserFacingChanges(comparedTo: original) }
     // The store acknowledges this editor's new revision before refreshing the workspace.
     private var conflicts: Bool { !saving && model.hasConflict(for: context) }
     private var occupied: Bool { saving || model.busy || readingPDF }
@@ -1221,6 +1223,7 @@ struct NativeApplicationProfileEditor: View {
             if conflicts {
                 UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
             }
+            startSavedCVReadIfNeeded()
         }
         .task {
             if openPickerOnAppear && !initialPickerRequested {
@@ -1235,6 +1238,9 @@ struct NativeApplicationProfileEditor: View {
             if value {
                 UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
             }
+        }
+        .onChange(of: model.busy) { busy in
+            if !busy { startSavedCVReadIfNeeded() }
         }
         .onDisappear {
             _ = cvReadGate.next()
@@ -1467,6 +1473,8 @@ struct NativeApplicationProfileEditor: View {
         cvReviewExpanded = false; cvImportPatch = nil
         draft = model.profile; original = draft; originallyDirty = model.profileNeedsSync
         context = model.editContext; checkpointed = false; issue = nil
+        savedCVReadRequested = false
+        startSavedCVReadIfNeeded()
     }
     private var cvSectionsEditor: some View {
         NativeForm {
@@ -1492,14 +1500,30 @@ struct NativeApplicationProfileEditor: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func startSavedCVReadIfNeeded() {
+        guard !openPickerOnAppear, !savedCVReadRequested, !occupied, !conflicts,
+              context == model.editContext, draft.needsCVAutofill,
+              let bytes = draft.resumeData, let fingerprint = draft.resumeSHA256 else { return }
+        savedCVReadRequested = true
+        readingPDF = true
+        Task {
+            defer { readingPDF = false; checkpointBackgroundDraftIfReady() }
+            await readCVDetails(bytes, fingerprint: fingerprint)
+        }
+    }
     private func readCVDetails(_ bytes: Data, fingerprint: String) async {
         let ticket = cvReadGate.next()
         cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil
-        let result = await Task.detached(priority: .userInitiated) {
-            CVProfileReader.inspect(bytes, fingerprint: fingerprint)
+        let result = await Task.detached(priority: .userInitiated) { () -> CVProfileReader.ReadResult? in
+            guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == fingerprint.lowercased() else { return nil }
+            return CVProfileReader.inspect(bytes, fingerprint: fingerprint)
         }.value
         guard cvReadGate.accepts(ticket, expectedFingerprint: fingerprint, profile: draft),
               context == model.editContext, !conflicts else { return }
+        guard let result else {
+            cvReadMessage = "This saved PDF snapshot could not be verified. Choose the PDF again to read its details."
+            return
+        }
         cvReadCoverage = result.coverage
         switch result.outcome {
         case .suggestions(let suggestion, let scanned):
@@ -1528,6 +1552,12 @@ struct NativeApplicationProfileEditor: View {
                 : "No reliable profile details were found in this PDF. Enter details yourself or choose another PDF."
         case .scanLanguageUnavailable:
             cvReadMessage = "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself."
+        }
+        if !result.coverage.limitations.contains(.cancelled) {
+            draft.completeCVAutofill(for: fingerprint)
+            if !changed && model.completeLocalCVAutofill(for: fingerprint, context: context) {
+                original.cvAutofillMarker = draft.cvAutofillMarker
+            }
         }
     }
     private func serverProfile(_ profile: PhoneApplicationProfile) -> some View {

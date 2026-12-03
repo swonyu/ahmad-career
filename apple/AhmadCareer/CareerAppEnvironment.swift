@@ -286,6 +286,17 @@ enum CareerAppEnvironment {
                     }
                 } catch { preconditionFailure("The isolated Saudi saved-city fixture could not be prepared.") }
             }
+            if ProcessInfo.processInfo.environment["CAREER_UI_CV_LEGACY_REOPEN"] == "1" {
+                let path = root.appendingPathComponent("applications/phone-draft.json")
+                do {
+                    var state = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: path))
+                    guard state.profile.resumeData != nil, state.profile.resumeSHA256 != nil else {
+                        preconditionFailure("The isolated legacy CV fixture needs an existing local PDF.")
+                    }
+                    state.profile.cvAutofillMarker = nil
+                    try JSONEncoder().encode(state).write(to: path, options: .atomic)
+                } catch { preconditionFailure("The isolated legacy CV fixture could not be prepared.") }
+            }
             return NativeApplicationsStore(folder: root.appendingPathComponent("applications", isDirectory: true),
                 credentials: AcceptanceCredentials(), clientFactory: { _, _ in
                     throw MobileApplicationError(message: "UI acceptance is offline. No application connection was made.")

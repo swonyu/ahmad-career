@@ -246,6 +246,68 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("arabic-saved-reread", app: app)
     }
 
+    func testLegacySavedPDFReadsOnOpenOnceAndRespectsUndoAndClear() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try openProfile(app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try wait("The normal new Files import fills a fictional name", app: app, timeout: 15) {
+            (item("application.firstName", app: app).value as? String) == "Ada"
+        }
+        try tap(item("profile.cvImport.undo", app: app), app: app)
+        try enter("application.city", value: "Tabuk", app: app)
+        try nav("Save", app: app)
+        try wait("The local PDF and manual city save", app: app) {
+            modalIsClosed("Application profile", app: app)
+        }
+
+        // This one isolated relaunch models a PDF saved by a reader without the new marker.
+        app.terminate()
+        app.launchEnvironment["CAREER_UI_CV_LEGACY_REOPEN"] = "1"
+        app.launch()
+        app.launchEnvironment.removeValue(forKey: "CAREER_UI_CV_LEGACY_REOPEN")
+        try tab("Apply", "التقديم", app: app)
+        try openProfile(app)
+        try wait("Opening the legacy saved PDF fills the empty name without a tap", app: app, timeout: 20) {
+            (item("application.firstName", app: app).value as? String) == "Ada"
+        }
+        try require(try profileValue("application.city", app: app, forward: true) == "Tabuk",
+                    "The rescue keeps the manual city instead of replacing it", app: app)
+        captureCV("legacy-open-prefilled", app: app)
+        try tap(item("profile.cvImport.undo", app: app), app: app)
+        try nav("Save", app: app)
+        try wait("Undo saves without removing the PDF", app: app) {
+            modalIsClosed("Application profile", app: app)
+        }
+
+        try openProfile(app)
+        let first = item("application.firstName", app: app)
+        let read = item("profile.cvReview.read", app: app)
+        try wait("A completed rescue does not run again on reopen", app: app) { read.exists && !item("profile.cvImport.undo", app: app).exists }
+        try require((first.value as? String).map { $0.isEmpty || $0 == first.placeholderValue } ?? false,
+                    "Undo remains cleared on repeat open", app: app)
+        try tap(read, app: app)
+        try wait("An explicit reread can refill the same saved PDF", app: app, timeout: 20) {
+            (first.value as? String) == "Ada"
+        }
+        try tap(first, app: app, forward: false)
+        first.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        try require((first.value as? String).map { $0.isEmpty || $0 == first.placeholderValue } ?? false,
+                    "The imported name can be cleared intentionally", app: app)
+        try nav("Save", app: app)
+        try wait("Manual clear saves", app: app) { modalIsClosed("Application profile", app: app) }
+        try openProfile(app)
+        try wait("The saved PDF remains available without automatic refill", app: app) {
+            item("profile.cvReview.read", app: app).exists
+        }
+        try require((item("application.firstName", app: app).value as? String).map {
+            $0.isEmpty || $0 == first.placeholderValue
+        } ?? false, "A manually cleared name stays clear on reopen", app: app)
+        try require(try profileValue("application.city", app: app, forward: true) == "Tabuk",
+                    "The manually entered city remains saved", app: app)
+        captureCV("legacy-clear-preserved", app: app)
+    }
+
     func testWrappedExpertisePDFSkillsSurvivePrimarySave() throws {
         try configure("en")
         let app = try launchIsolatedGuest()
