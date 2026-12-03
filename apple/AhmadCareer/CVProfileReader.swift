@@ -1,0 +1,539 @@
+import Foundation
+import PDFKit
+import Vision
+
+/// Reads only the selected bytes on this device. No PDF text or OCR result is sent to a service.
+enum CVProfileReader {
+    static let maximumPDFBytes = 5 * 1_024 * 1_024
+    static let maximumPages = 12
+    static let maximumTextCharactersPerPage = 8_000
+    static let maximumTextLinesPerPage = 120
+    static let maximumOCRCharactersPerPage = 4_000
+    static let maximumOCRLinesPerPage = 80
+
+    enum Limitation: Hashable {
+        case pageLimit, textLimit, ocrLimit, ocrUnavailable, ocrFailed
+        case unreadablePage, tooLarge, unreadableDocument, cancelled
+    }
+
+    struct Coverage {
+        let totalPages: Int?
+        let pagesInspected: Int
+        let ocrPages: Int
+        let limitations: Set<Limitation>
+        var isPartial: Bool { !limitations.isEmpty }
+    }
+
+    struct ReadResult {
+        let outcome: Outcome
+        let coverage: Coverage
+    }
+
+    enum Outcome {
+        case suggestions(CVProfileSuggestions, scanned: Bool)
+        case noRecognizableDetails(scanned: Bool)
+        case scanLanguageUnavailable
+    }
+
+    static func read(_ bytes: Data, fingerprint: String) -> Outcome {
+        inspect(bytes, fingerprint: fingerprint).outcome
+    }
+
+    static func inspect(_ bytes: Data, fingerprint: String) -> ReadResult {
+        guard bytes.count <= maximumPDFBytes else {
+            return ReadResult(outcome: .noRecognizableDetails(scanned: false),
+                coverage: Coverage(totalPages: nil, pagesInspected: 0, ocrPages: 0, limitations: [.tooLarge]))
+        }
+        guard let pdf = PDFDocument(data: bytes), !pdf.isLocked, !pdf.isEncrypted, pdf.pageCount > 0 else {
+            return ReadResult(outcome: .noRecognizableDetails(scanned: false),
+                coverage: Coverage(totalPages: nil, pagesInspected: 0, ocrPages: 0, limitations: [.unreadableDocument]))
+        }
+
+        var limitations: Set<Limitation> = pdf.pageCount > maximumPages ? [.pageLimit] : []
+        let probe = VNRecognizeTextRequest()
+        probe.recognitionLevel = .accurate
+        let supported = (try? probe.supportedRecognitionLanguages()) ?? []
+        let languages = [["en-US", "en-GB", "en"], ["ar-SA", "ar"]].compactMap { choices in
+            choices.first { wanted in supported.contains(where: { $0.caseInsensitiveCompare(wanted) == .orderedSame }) }
+        }
+        var pages: [String] = []
+        var pagesInspected = 0
+        var ocrPages = 0
+        var scanned = false
+        var needsUnavailableOCR = false
+        for index in 0..<min(pdf.pageCount, maximumPages) {
+            if Task<Never, Never>.isCancelled { limitations.insert(.cancelled); break }
+            guard let page = pdf.page(at: index) else { limitations.insert(.unreadablePage); continue }
+            pagesInspected += 1
+            let text = limited(page.string ?? "", characters: maximumTextCharactersPerPage,
+                lines: maximumTextLinesPerPage)
+            if text.clipped { limitations.insert(.textLimit) }
+            var pageLines = text.value.isEmpty ? [] : [text.value]
+            let textLetters = text.value.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+            let needsOCR = textLetters < 20 || hasSubstantialRaster(on: page)
+            if !needsOCR {
+                // A text-only page is already readable; rendering and Vision would add latency.
+            } else if languages.isEmpty {
+                if textLetters < 20 { needsUnavailableOCR = true }
+                limitations.insert(.ocrUnavailable)
+            } else if let image = render(page: page) {
+                ocrPages += 1
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = false
+                request.recognitionLanguages = languages
+                request.automaticallyDetectsLanguage = languages.count > 1
+                do {
+                    try VNImageRequestHandler(cgImage: image).perform([request])
+                    let textKey = comparisonKey(text.value)
+                    var seen: Set<String> = []
+                    let novel = (request.results ?? []).compactMap { observation -> String? in
+                        guard let candidate = observation.topCandidates(1).first else { return nil }
+                        // Arabic recognition may report 0.5 for a correct line.
+                        let arabic = candidate.string.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+                        guard candidate.confidence >= (arabic ? 0.5 : 0.8) else { return nil }
+                        let key = comparisonKey(candidate.string)
+                        guard key.count >= 3, !textKey.contains(key), seen.insert(key).inserted else { return nil }
+                        return candidate.string
+                    }
+                    let ocr = limited(novel.joined(separator: "\n"), characters: maximumOCRCharactersPerPage,
+                        lines: maximumOCRLinesPerPage)
+                    if ocr.clipped { limitations.insert(.ocrLimit) }
+                    if !ocr.value.isEmpty { pageLines.append(ocr.value); scanned = true }
+                    if textLetters < 20 { scanned = true }
+                } catch { limitations.insert(.ocrFailed) }
+            } else {
+                limitations.insert(.ocrFailed)
+            }
+            pages.append(pageLines.joined(separator: "\n"))
+        }
+        let suggestion = CVProfileSuggestions(text: pages.joined(separator: "\n"), fingerprint: fingerprint)
+        let outcome: Outcome = suggestion.values.isEmpty
+            ? (needsUnavailableOCR ? .scanLanguageUnavailable : .noRecognizableDetails(scanned: scanned))
+            : .suggestions(suggestion, scanned: scanned)
+        return ReadResult(outcome: outcome, coverage: Coverage(totalPages: pdf.pageCount,
+            pagesInspected: pagesInspected, ocrPages: ocrPages, limitations: limitations))
+    }
+
+    private static func comparisonKey(_ text: String) -> String {
+        String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    private static func limited(_ text: String, characters: Int, lines: Int) -> (value: String, clipped: Bool) {
+        var result: [String] = []
+        var used = 0
+        var clipped = false
+        for raw in text.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty { continue }
+            if result.count >= lines || used >= characters { clipped = true; break }
+            let remaining = characters - used
+            if line.count > remaining {
+                result.append(String(line.prefix(remaining)))
+                clipped = true
+                break
+            }
+            result.append(line)
+            used += line.count + 1
+        }
+        return (result.joined(separator: "\n"), clipped)
+    }
+
+    private static func hasSubstantialRaster(on page: PDFPage) -> Bool {
+        guard let pdfPage = page.pageRef else { return false }
+        var resources: CGPDFDictionaryRef?
+        var xObjects: CGPDFDictionaryRef?
+        guard let pageInfo = pdfPage.dictionary,
+              CGPDFDictionaryGetDictionary(pageInfo, "Resources", &resources), let resources,
+              CGPDFDictionaryGetDictionary(resources, "XObject", &xObjects), let xObjects else { return false }
+        var found = false
+        CGPDFDictionaryApplyBlock(xObjects, { _, object, _ in
+            var stream: CGPDFStreamRef?
+            guard CGPDFObjectGetValue(object, .stream, &stream), let stream else { return true }
+            guard let info = CGPDFStreamGetDictionary(stream) else { return true }
+            var subtype: UnsafePointer<CChar>?
+            var width: CGPDFInteger = 0
+            var height: CGPDFInteger = 0
+            if CGPDFDictionaryGetName(info, "Subtype", &subtype),
+               subtype.map({ String(cString: $0) }) == "Image",
+               CGPDFDictionaryGetInteger(info, "Width", &width),
+               CGPDFDictionaryGetInteger(info, "Height", &height),
+               width >= 400, height >= 400 {
+                found = true
+                return false
+            }
+            return true
+        }, nil)
+        return found
+    }
+
+    private static func render(page: PDFPage) -> CGImage? {
+        guard let pdfPage = page.pageRef else { return nil }
+        let bounds = pdfPage.getBoxRect(.mediaBox)
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let scale = min(2, 1600 / max(bounds.width, bounds.height))
+        let size = CGSize(width: max(1, (bounds.width * scale).rounded()), height: max(1, (bounds.height * scale).rounded()))
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                                      bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(origin: .zero, size: size))
+        context.concatenate(pdfPage.getDrawingTransform(.mediaBox, rect: CGRect(origin: .zero, size: size),
+                                                        rotate: 0, preserveAspectRatio: true))
+        context.drawPDFPage(pdfPage)
+        return context.makeImage()
+    }
+}
+
+struct CVProfileSuggestions {
+    enum Field: String, CaseIterable, Hashable {
+        case firstName, lastName, email, phone, city, country, headline, skills, website, linkedin
+        case targetRoles, targetCountries, experienceLevel, workModes
+        var label: String {
+            switch self {
+            case .firstName: return "First or single name"
+            case .lastName: return "Last name (optional)"
+            case .email: return "Email"
+            case .phone: return "Phone (optional)"
+            case .city: return "City (optional)"
+            case .country: return "Country or region"
+            case .headline: return "Professional headline (optional)"
+            case .skills: return "Skills, separated by commas"
+            case .website: return "Portfolio HTTPS link (optional)"
+            case .linkedin: return "LinkedIn profile (optional)"
+            case .targetRoles: return "Target roles, separated by commas"
+            case .targetCountries: return "Target country codes (optional)"
+            case .experienceLevel: return "Career stage"
+            case .workModes: return "Work preferences"
+            }
+        }
+        func current(in profile: PhoneApplicationProfile) -> String {
+            switch self {
+            case .firstName: return profile.firstName
+            case .lastName: return profile.lastName
+            case .email: return profile.email
+            case .phone: return profile.phone
+            case .city: return profile.city
+            case .country: return profile.country
+            case .headline: return profile.headline
+            case .skills: return profile.skills
+            case .website: return profile.website
+            case .linkedin: return profile.linkedin
+            case .targetRoles: return profile.targetRoles
+            case .targetCountries: return profile.targetCountries
+            case .experienceLevel: return profile.experienceLevel
+            case .workModes:
+                return [profile.onsite ? "on-site" : nil, profile.hybrid ? "hybrid" : nil,
+                        profile.remote ? "remote" : nil].compactMap { $0 }.joined(separator: ", ")
+            }
+        }
+        func canFill(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool) -> Bool {
+            switch self {
+            case .experienceLevel: return allowDefaultPreferences && profile.experienceLevel == "any"
+            case .workModes: return allowDefaultPreferences && profile.onsite && profile.hybrid && profile.remote
+            default: return current(in: profile).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+        }
+
+        func assign(_ value: String, to profile: inout PhoneApplicationProfile) {
+            switch self {
+            case .firstName: profile.firstName = value
+            case .lastName: profile.lastName = value
+            case .email: profile.email = value
+            case .phone: profile.phone = value
+            case .city: profile.city = value
+            case .country: profile.country = value
+            case .headline: profile.headline = value
+            case .skills: profile.skills = value
+            case .website: profile.website = value
+            case .linkedin: profile.linkedin = value
+            case .targetRoles: profile.targetRoles = value
+            case .targetCountries: profile.targetCountries = value
+            case .experienceLevel: profile.experienceLevel = value
+            case .workModes:
+                let modes = Set(MobileApplicationPolicy.profileListItems(value))
+                profile.onsite = modes.contains("on-site")
+                profile.hybrid = modes.contains("hybrid")
+                profile.remote = modes.contains("remote")
+            }
+        }
+    }
+
+    let fingerprint: String
+    let values: [Field: String]
+
+    init(text: String, fingerprint: String) {
+        self.fingerprint = fingerprint
+        let allLines = text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let lines = Array(allLines.prefix { !["references", "professional references", "referees", "المراجع"].contains(Self.heading($0)) })
+        let sectionTitles: Set<String> = ["summary", "professional summary", "experience", "work experience",
+                                          "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
+        let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
+        let headerText = header.joined(separator: "\n")
+        var found: [Field: String] = [:]
+        if let email = Self.unique(in: headerText, pattern: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#), email.count <= 254 {
+            found[.email] = email.lowercased()
+        }
+        let labeledName = Self.labeled(header, labels: ["Full name", "Name", "الاسم الكامل", "الاسم"])
+        let headerName: String? = {
+            guard labeledName == nil, let email = found[.email],
+                  let localPart = email.split(separator: "@").first else { return nil }
+            let emailLetters = localPart.lowercased().filter { $0.isLetter }
+            let candidates = header.prefix(6).filter { line in
+                guard line.rangeOfCharacter(from: .decimalDigits) == nil,
+                      !line.contains("@"), !line.contains("·"), !line.contains("|") else { return false }
+                let tokens = line.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+                guard (2...4).contains(tokens.count), tokens.allSatisfy({ $0.count >= 2 }) else { return false }
+                let firstLetters = tokens[0].lowercased().filter { $0.isLetter }
+                let lastLetters = tokens.last!.lowercased().filter { $0.isLetter }
+                let full = firstLetters + lastLetters
+                let initial = String(firstLetters.prefix(1)) + lastLetters
+                return firstLetters.count >= 2 && lastLetters.count >= 3
+                    && (emailLetters == full || emailLetters == initial)
+            }
+            return Set(candidates).count == 1 ? candidates.first : nil
+        }()
+        let roleLine = header.indices.first { index in
+            index > 0 && index <= 4 && Self.isProfessionalTitle(header[index])
+                && Self.isPossibleName(header[index - 1])
+        }
+        let nameFromLayout = roleLine.map { header[$0 - 1] }
+        if let name = labeledName ?? headerName ?? nameFromLayout,
+           name.count <= 100, name.rangeOfCharacter(from: .decimalDigits) == nil,
+           !name.contains("@"), !name.contains("/"), !name.contains("\\") {
+            let parts = name.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+            if (1...6).contains(parts.count), parts.allSatisfy({ $0.count >= 1 }) {
+                found[.firstName] = parts[0]
+                if parts.count > 1 { found[.lastName] = labeledName == nil ? parts.last! : parts.dropFirst().joined(separator: " ") }
+            }
+        }
+        for (field, labels): (Field, [String]) in [
+            (.firstName, ["First name", "Given name", "الاسم الأول"]),
+            (.lastName, ["Last name", "Family name", "Surname", "اسم العائلة"])
+        ] {
+            if let value = Self.labeled(header, labels: labels), value.count <= 100,
+               value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
+        }
+        let rawPhone = Self.labeled(header, labels: ["Phone", "Mobile", "Telephone", "الجوال", "الهاتف", "رقم الهاتف"])
+            ?? Self.unique(in: headerText, pattern: #"(?<![0-9])\+[0-9٠-٩۰-۹][0-9٠-٩۰-۹ ()-]{6,22}[0-9٠-٩۰-۹](?![0-9])"#)
+        if let rawPhone {
+            let normalized = String(rawPhone.unicodeScalars.map { scalar -> Character in
+                let value = scalar.value
+                if (0x0660...0x0669).contains(value) { return Character(String(value - 0x0660)) }
+                if (0x06F0...0x06F9).contains(value) { return Character(String(value - 0x06F0)) }
+                return Character(String(scalar))
+            })
+            let digits = normalized.filter(\.isNumber)
+            if (7...15).contains(digits.count), normalized.range(of: #"^\+?[0-9 ()-]+$"#, options: .regularExpression) != nil {
+                found[.phone] = normalized
+            }
+        }
+        if let city = Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
+           city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
+        if let location = Self.headerLocation(header) {
+            if found[.city] == nil { found[.city] = location.city }
+            found[.country] = location.country
+        }
+        if let country = Self.labeled(header, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"]),
+           let code = Self.countryCodes[country.lowercased()] { found[.country] = code }
+        let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
+            ?? roleLine.map { header[$0] }
+        if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
+        let skillLines = Self.sectionItems(lines, headings: Self.skillsHeadings)
+        if !skillLines.isEmpty { found[.skills] = skillLines.joined(separator: ", ") }
+        let roles = Self.sectionItems(lines, headings: ["target roles", "target jobs", "desired roles", "desired job titles", "desired position", "الوظائف المستهدفة", "المسميات المستهدفة", "المسمى الوظيفي المستهدف"])
+        if !roles.isEmpty { found[.targetRoles] = roles.joined(separator: ", ") }
+        if let countries = Self.labeled(lines, labels: ["Target countries", "Preferred countries", "الدول المستهدفة", "الدول المفضلة"]) {
+            let items = Self.listParts(countries)
+            let codes = items.compactMap { Self.countryCodes[$0.lowercased()] }
+            if !codes.isEmpty && codes.count == items.count { found[.targetCountries] = codes.joined(separator: ", ") }
+        }
+        if let stage = Self.labeled(lines, labels: ["Career stage", "Experience level", "Seniority", "المستوى المهني", "مستوى الخبرة"]) {
+            found[.experienceLevel] = Self.stages[stage.lowercased()]
+        }
+        if let modes = Self.workModes(header: header, lines: lines) { found[.workModes] = modes }
+        let links = Self.matches(in: headerText, pattern: #"(?i)https://[^\s<>\]\)]+"#)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;،")) }
+        let bareLinkedIn = Self.matches(in: headerText,
+            pattern: #"(?i)(?<![A-Z0-9.-])(?:www\.)?linkedin\.com/in/[A-Z0-9%+._~-]+"#)
+            .map { "https://" + $0 }
+        let linkedIn = Set((links + bareLinkedIn).compactMap { MobileApplicationPolicy.linkedInProfileURL($0)?.absoluteString })
+        if linkedIn.count == 1 { found[.linkedin] = linkedIn.first }
+        let labeledSite = Self.labeled(header, labels: ["Portfolio", "Website", "الموقع الإلكتروني", "معرض الأعمال"])
+            .flatMap { $0.contains("://") ? $0 : "https://" + $0 }
+        let github = Self.matches(in: headerText, pattern: #"(?i)(?<![A-Z0-9./-])(?:www\.)?github\.com/[A-Z0-9-]+/?(?=\s|$|[·|])"#)
+            .map { "https://" + $0 }
+        let websites = Set((links + github + [labeledSite].compactMap { $0 }).filter { !($0.lowercased().contains("linkedin.com")) }
+            .compactMap { MobileApplicationPolicy.newProfileWebsiteURL($0)?.absoluteString })
+        if websites.count == 1 { found[.website] = websites.first }
+        values = found
+    }
+
+    func availableFields(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool = false) -> Set<Field> {
+        Set(values.keys.filter { $0.canFill(in: profile, allowDefaultPreferences: allowDefaultPreferences) })
+    }
+    func applying(_ selected: Set<Field>, to profile: PhoneApplicationProfile, allowDefaultPreferences: Bool = false) -> PhoneApplicationProfile {
+        var result = profile
+        for field in selected.intersection(availableFields(in: profile, allowDefaultPreferences: allowDefaultPreferences)) {
+            if let value = values[field] { field.assign(value, to: &result) }
+        }
+        return result
+    }
+
+    private static let skillsHeadings: Set<String> = ["skills", "technical skills", "core skills", "core competencies", "technologies",
+        "المهارات", "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]
+    private static let stages = ["entry": "entry", "entry level": "entry", "entry-level": "entry", "junior": "entry", "مبتدئ": "entry",
+        "mid": "mid", "mid-level": "mid", "mid level": "mid", "متوسط": "mid",
+        "senior": "senior", "senior level": "senior", "أقدم": "senior", "خبير": "senior"]
+    private static let countryCodes: [String: String] = {
+        var lookup = ["ksa": "SA", "usa": "US", "uk": "GB", "uae": "AE", "السعودية": "SA", "الإمارات": "AE"]
+        for region in Locale.Region.isoRegions {
+            let code = region.identifier
+            lookup[code.lowercased()] = code
+            for locale in [Locale(identifier: "en_US"), Locale(identifier: "ar_SA")] {
+                if let name = locale.localizedString(forRegionCode: code) { lookup[name.lowercased()] = code }
+            }
+        }
+        return lookup
+    }()
+
+    private static func heading(_ line: String) -> String {
+        line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ":："))).lowercased()
+    }
+    private static func isProfessionalTitle(_ line: String) -> Bool {
+        guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
+              !line.contains("@"), !line.contains(":"), !line.contains("·"), !line.hasSuffix(".") else { return false }
+        let pattern = #"(?i)(?:^|[\s|/])(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?)(?:$|[\s|/,&،-])"#
+        return line.range(of: pattern, options: .regularExpression) != nil
+    }
+    private static func isPossibleName(_ line: String) -> Bool {
+        let words = line.split(whereSeparator: { $0.isWhitespace })
+        guard (2...6).contains(words.count), line.count <= 100, !isProfessionalTitle(line),
+              !["curriculum vitae", "professional profile", "الاسم الكامل", "السيرة الذاتية", "سيرة ذاتية"].contains(heading(line)),
+              line.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil else { return false }
+        return words.allSatisfy { $0.first?.isLowercase != true || ["al", "de", "del", "van", "von", "bin", "bint"].contains($0.lowercased()) }
+    }
+    private static func listParts(_ text: String) -> [String] {
+        text.components(separatedBy: CharacterSet(charactersIn: ",،;؛|•·"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// Prefer a labeled line. Under a heading, stop at the next section instead of harvesting claims from work history.
+    private static func sectionItems(_ lines: [String], headings: Set<String>) -> [String] {
+        let entries: [String]
+        if let inline = labeled(lines, labels: Array(headings)) { entries = [inline] }
+        else if let index = lines.firstIndex(where: { headings.contains(heading($0)) }) {
+            var body: [String] = []
+            for line in lines.dropFirst(index + 1).prefix(30) {
+                let title = heading(line)
+                let boundaries = ["experience", "employment", "education", "project", "references", "certificat", "language",
+                    "target role", "target countr", "work prefer", "professional summary", "المشاريع", "المشروعات",
+                    "الخبر", "التعليم", "الشهادات", "اللغات", "الدول المستهدفة", "الوظائف المستهدفة", "تفضيلات العمل"]
+                let skillCategory = headings == skillsHeadings && ["languages:", "languages and frameworks:", "لغات البرمجة:"]
+                    .contains(where: { title.hasPrefix($0) })
+                if !skillCategory && (boundaries.contains(where: { title.hasPrefix($0) }) || title.hasSuffix(" projects")
+                    || skillsHeadings.contains(title)) || line.contains("@") || line.contains("://") { break }
+                let trimmed = line.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
+                guard !trimmed.isEmpty, trimmed.count <= 1200 else { break }
+                if listParts(trimmed).count == 1 && trimmed.split(separator: " ").count > 6 { break }
+                body.append(trimmed)
+            }
+            entries = body
+        } else { return [] }
+        var seen = Set<String>(), result: [String] = []
+        for entry in entries {
+            var text = entry
+            if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) <= 35 {
+                text = String(text[text.index(after: colon)...])
+            }
+            for item in listParts(text) where item.count <= 100 && seen.insert(item.lowercased()).inserted {
+                result.append(item)
+                if result.count == 30 { return result }
+            }
+        }
+        return result
+    }
+
+    private static func workModes(header: [String], lines: [String]) -> String? {
+        let labeledModes = labeled(lines, labels: ["Work preference", "Work preferences", "Work modes", "Work arrangements", "نمط العمل", "أنماط العمل", "تفضيلات العمل"])
+        let openings = header.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "·•|")) }.compactMap { part -> String? in
+            let text = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            for prefix in ["open to ", "available for "] where text.hasPrefix(prefix) { return String(text.dropFirst(prefix.count)) }
+            return nil
+        }
+        let definitions = [("on-site", ["on-site", "on site", "onsite", "حضوري", "حضورياً"]),
+            ("hybrid", ["hybrid", "هجين"]), ("remote", ["remote", "عن بعد", "عن بُعد"])]
+        var unique = Set<String>()
+        for raw in labeledModes.map({ [$0] }) ?? openings {
+            let text = raw.lowercased().replacingOccurrences(of: #"\s+(?:work|roles|positions|jobs)\.?$"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: " and ", with: ",").replacingOccurrences(of: " أو ", with: ",")
+                .replacingOccurrences(of: " و", with: ",").replacingOccurrences(of: "/", with: ",")
+            let items = listParts(text), modes = items.compactMap { item in definitions.first { $0.1.contains(item) }?.0 }
+            if !items.isEmpty && items.count == modes.count {
+                unique.insert(definitions.map(\.0).filter { modes.contains($0) }.joined(separator: ", "))
+            }
+        }
+        return unique.count == 1 ? unique.first : nil
+    }
+
+    private static func labeled(_ lines: [String], labels: [String]) -> String? {
+        let candidates = lines.compactMap { line -> String? in
+            for label in labels {
+                guard line.lowercased().hasPrefix(label.lowercased()) else { continue }
+                let suffix = line.dropFirst(label.count).trimmingCharacters(in: .whitespaces)
+                guard let first = suffix.first, [":", "：", "-", "–", "—"].contains(first) else { continue }
+                let value = suffix.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
+                if !value.isEmpty { return String(value) }
+            }
+            return nil
+        }
+        return Set(candidates).count == 1 ? candidates.first : nil
+    }
+    private static func headerLocation(_ lines: [String]) -> (city: String, country: String)? {
+        var candidates: [(String, String)] = []
+        let separators = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",،-–"))
+        let forbidden: Set<String> = ["target", "targets", "seeking", "looking", "preferred", "remote", "open", "roles", "jobs", "based", "in",
+            "أبحث", "وظائف", "أفضل", "العمل", "في", "مستعد"]
+        for original in lines.prefix(8) {
+            let firstSegment = original.replacingOccurrences(of: "´•", with: "·")
+                .components(separatedBy: CharacterSet(charactersIn: "·•|")).first ?? ""
+            guard !firstSegment.contains("@"), !firstSegment.contains("://") else { continue }
+            let line = firstSegment.replacingOccurrences(of: #"\s*\(UTC\s*[+-]\s*\d{1,2}(?::\d{2})?\)\s*$"#,
+                with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
+            for boundary in line.indices where line[boundary].isWhitespace || [",", "،", "-", "–"].contains(line[boundary]) {
+                let country = String(line[boundary...]).trimmingCharacters(in: separators)
+                guard let code = countryCodes[country.lowercased()], country.count > 2 || country == country.uppercased() else { continue }
+                let city = String(line[..<boundary]).trimmingCharacters(in: separators)
+                let words = city.split(whereSeparator: { $0.isWhitespace })
+                guard (1...3).contains(words.count), (2...50).contains(city.count),
+                      city.unicodeScalars.allSatisfy({ CharacterSet.letters.union(.nonBaseCharacters).union(.whitespaces).contains($0) }),
+                      words.allSatisfy({ !forbidden.contains($0.lowercased()) }) else { continue }
+                candidates.append((city, code))
+                break
+            }
+        }
+        let distinct = Set(candidates.map { $0.0 + "|" + $0.1 })
+        return distinct.count == 1 ? candidates.first : nil
+    }
+    private static func unique(in text: String, pattern: String) -> String? {
+        let values = Set(matches(in: text, pattern: pattern))
+        return values.count == 1 ? values.first : nil
+    }
+    private static func matches(in text: String, pattern: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.matches(in: text, range: range).compactMap { match in
+            Range(match.range, in: text).map { String(text[$0]) }
+        }
+    }
+}
+
+struct CVReviewGate {
+    private(set) var generation = 0
+    mutating func next() -> Int { generation += 1; return generation }
+    func accepts(_ ticket: Int, expectedFingerprint: String, profile: PhoneApplicationProfile) -> Bool {
+        ticket == generation && !expectedFingerprint.isEmpty && profile.resumeSHA256 == expectedFingerprint
+    }
+}

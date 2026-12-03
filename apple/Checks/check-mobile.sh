@@ -16,6 +16,14 @@ common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/m
   "$task_root/Checks/MobileApplicationCheck.swift" -o "$check_dir/policy-check"
 "$check_dir/policy-check"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/CVProfileReader.swift" "$task_root/Checks/CVProfileReaderCheck.swift" \
+  -o "$check_dir/cv-profile-reader-check"
+"$check_dir/cv-profile-reader-check"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/CVProfileReader.swift" "$task_root/Checks/CVProfileReaderCoverageCheck.swift" \
+  -o "$check_dir/cv-profile-reader-coverage-check"
+"$check_dir/cv-profile-reader-coverage-check"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/Checks/SyntheticPDF.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
   "$task_root/AhmadCareer/FollowUpReminders.swift" "$task_root/Checks/MobileLifecycleCheck.swift" -o "$check_dir/lifecycle-check"

@@ -1,0 +1,226 @@
+import XCTest
+
+/// Opt-in Files-provider journey with synthetic PDFs staged by the host script.
+/// This uses the normal profile editor and system document picker; no live service is called.
+@MainActor
+final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
+    private var filesFolder = ""
+
+    private func configure(_ language: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["CAREER_CV_READER_FILES_FOLDER"],
+              folder.hasPrefix("Career Finder CV QA "), folder.count < 80 else {
+            throw XCTSkip("Stage the synthetic PDFs in the simulator Files provider first")
+        }
+        self.language = language
+        phase = "cv-reader"
+        fixtureID = UUID().uuidString
+        filesFolder = folder
+    }
+
+    private func openProfile(_ app: XCUIApplication) throws {
+        try tap(item("applications.profile", app: app), app: app)
+        modalNavigationTitle = localized("Application profile", "ملف التقديم")
+        try wait("The normal profile editor opens", app: app) {
+            navigationBars(modalNavigationTitle!, app: app).count == 1
+                && item("application.firstName", app: app).exists
+        }
+    }
+
+    private func selectPDF(_ filename: String, app: XCUIApplication) throws {
+        let choose = item("application.resume.picker", app: app)
+        try tap(choose, app: app, forward: !item("profile.cvReview.expand", app: app).exists)
+        let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
+        let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
+        let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
+        try wait("The real Files picker opens", app: app, timeout: 20) {
+            files.exists && browse.exists && browse.isHittable
+        }
+        browse.tap()
+        let root = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
+            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: ")).element
+        let folderHeader = files.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
+        let phoneNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
+        let location = app.cells.matching(NSPredicate(format: "label IN %@", phoneNames)).element
+        if location.exists { try chromeTap(location, app: app) }
+        try wait("The local Files provider is open", app: app, timeout: 20) {
+            root.exists && root.collectionViews.matching(identifier: "File View").count == 1
+        }
+        if !folderHeader.exists {
+            // Files remembers its last folder across tests; return to this device's root.
+            for _ in 0..<3 {
+                let folder = root.collectionViews.matching(identifier: "File View").cells
+                    .matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
+                if folder.exists { break }
+                let back = files.buttons.matching(identifier: "BackButton").element
+                guard back.exists else { break }
+                try chromeTap(back, app: app)
+            }
+            let folder = root.collectionViews.matching(identifier: "File View").cells
+                .matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
+            try wait("The uniquely staged synthetic PDF folder appears", app: app, timeout: 20) { folder.exists }
+            // Tap the icon above the caption to avoid Files inline Rename.
+            let icon = folder.images.element
+            try require(icon.exists && folder.frame.contains(icon.frame), "The folder icon is visible", app: app)
+            folder.coordinate(withNormalizedOffset: .zero).withOffset(
+                CGVector(dx: icon.frame.midX - folder.frame.minX, dy: icon.frame.midY - folder.frame.minY)).tap()
+        }
+        try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
+        let stem = String(filename.dropLast(4))
+        let file = root.collectionViews.matching(identifier: "File View").cells
+            .matching(identifier: stem + ", pdf").element
+        try wait("The exact synthetic PDF is selectable", app: app, timeout: 20) { file.exists && file.isHittable }
+        file.tap()
+        try wait("The Files picker returns to the profile", app: app, timeout: 20) {
+            !files.exists && navigationBars(modalNavigationTitle!, app: app).count == 1
+        }
+        let current = item("application.resume.currentFilename", app: app)
+        try wait("The chosen PDF snapshot is shown", app: app, timeout: 15) {
+            current.exists && current.label == filename && item("application.resume.picker", app: app).isEnabled
+        }
+    }
+
+    private func cancelPicker(_ app: XCUIApplication) throws {
+        let choose = item("application.resume.picker", app: app)
+        try tap(choose, app: app, forward: !item("profile.cvReview.expand", app: app).exists)
+        let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
+        let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
+        let recents = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Recents", "الحديثة"))).element
+        try wait("Files Recents is available", app: app, timeout: 20) { files.exists && recents.isHittable }
+        recents.tap()
+        let cancel = files.buttons.matching(NSPredicate(format: "label == %@", localized("Cancel", "إلغاء"))).element
+        try wait("Files Cancel is available", app: app, timeout: 20) { cancel.exists && cancel.isHittable }
+        cancel.tap()
+        try wait("Picker cancellation returns to the same profile", app: app, timeout: 10) { !files.exists }
+    }
+
+    private func enter(_ id: String, value: String, app: XCUIApplication) throws {
+        let field = item(id, app: app)
+        try tap(field, app: app, forward: false)
+        field.typeText(value)
+        let done = app.buttons.matching(NSPredicate(format: "label == %@", localized("Done typing", "انتهيت من الكتابة"))).element
+        if done.exists { done.tap() }
+        try require((field.value as? String) == value, "Typed profile value stays exact", app: app)
+    }
+
+    private func appendTo(_ id: String, value: String, app: XCUIApplication) throws -> String {
+        let field = item(id, app: app)
+        try tap(field, app: app, forward: false)
+        let previous = try XCTUnwrap(field.value as? String)
+        field.typeText(value)
+        let done = app.buttons.matching(NSPredicate(format: "label == %@", localized("Done typing", "انتهيت من الكتابة"))).element
+        if done.exists { done.tap() }
+        let edited = try XCTUnwrap(field.value as? String)
+        try require(edited != previous && edited.contains(value), "An imported field can be edited in the draft", app: app)
+        return edited
+    }
+
+    private func profileValue(_ id: String, app: XCUIApplication, forward: Bool) throws -> String {
+        let field = item(id, app: app)
+        try reveal(field, app: app, forward: forward)
+        if id == "application.country" { return field.label }
+        return try XCTUnwrap(field.value as? String, "The visible profile field has a value: \(id)")
+    }
+
+    private func captureCV(_ name: String, app: XCUIApplication) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "cv-reader-\(language)-\(name)"
+        image.lifetime = .keepAlways
+        add(image)
+    }
+
+    func testTextPDFAutoFillReplaceCancelAndSavedMetadata() throws {
+        try configure("en")
+        let app = try launch()
+        try openProfile(app)
+        let metadata = item("profile.cvReview.reselect", app: app)
+        try reveal(metadata, app: app)
+        try require(metadata.label.contains("Choose the PDF again"), "Cloud-only saved CV gives a truthful reselect path", app: app)
+        captureCV("saved-metadata", app: app)
+        try enter("application.city", value: "Jeddah", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try require(item("profile.cvImport.undo", app: app).exists,
+                    "The imported details can be undone before Save", app: app)
+        let phone = item("application.phone", app: app)
+        try reveal(phone, app: app, forward: false)
+        try wait("PDFKit fills the empty phone before Save", app: app, timeout: 15) {
+            phone.exists && (phone.value as? String) == "+966 501234567"
+        }
+        let keptFirst = try profileValue("application.firstName", app: app, forward: false)
+        let keptEmail = try profileValue("application.email", app: app, forward: true)
+        let keptCity = try profileValue("application.city", app: app, forward: true)
+        let countryA = try profileValue("application.country", app: app, forward: true)
+        try require(countryA.contains("Saudi"), "PDF A fills the empty country", app: app)
+        try require(keptFirst == "Synthetic" && keptEmail == "synthetic@example.invalid" && keptCity == "Jeddah",
+                    "Existing and manually entered fields are preserved", app: app)
+        let linkedInA = try profileValue("application.linkedin", app: app, forward: true)
+        try require(linkedInA.hasPrefix("https://www.linkedin.com/in/ada-noor"),
+                    "The LinkedIn field shows the imported link before Save", app: app)
+        captureCV("text-prefilled-a", app: app)
+        let editedPhone = try appendTo("application.phone", value: "0", app: app)
+        try cancelPicker(app)
+        try require(item("application.resume.currentFilename", app: app).label == "CV-Reader-Realistic.pdf",
+                    "Cancel retains the selected snapshot", app: app)
+        try require(try profileValue("application.phone", app: app, forward: false) == editedPhone,
+                    "Cancel keeps the manual edit to an imported field", app: app)
+        try selectPDF("CV-Reader-B.pdf", app: app)
+        try wait("The replacement CV is read", app: app, timeout: 15) {
+            item("profile.cvReview.expand", app: app).exists
+        }
+        let nameB = try profileValue("application.firstName", app: app, forward: false)
+        let emailB = try profileValue("application.email", app: app, forward: true)
+        let phoneB = try profileValue("application.phone", app: app, forward: true)
+        let cityB = try profileValue("application.city", app: app, forward: true)
+        let countryB = try profileValue("application.country", app: app, forward: true)
+        let linkedInB = try profileValue("application.linkedin", app: app, forward: true)
+        try require(nameB == "Synthetic" && cityB == "Jeddah" && emailB == "synthetic@example.invalid"
+                    && phoneB == editedPhone && countryB != countryA && linkedInB.isEmpty,
+                    "PDF B removes untouched PDF A values without replacing manual edits", app: app)
+        captureCV("text-replaced-b", app: app)
+        try nav("Cancel", app: app)
+        let keep = app.buttons["Save draft on this phone"]
+        try wait("The edited profile can be kept locally", app: app) { keep.exists }
+        keep.tap()
+        try openProfile(app)
+        let savedPhone = try profileValue("application.phone", app: app, forward: false)
+        let savedFilename = item("application.resume.currentFilename", app: app)
+        try reveal(savedFilename, app: app, forward: true)
+        try require(savedFilename.label == "CV-Reader-B.pdf" && savedPhone == editedPhone,
+                    "The edited profile and PDF snapshot survive reopening", app: app)
+    }
+
+    func testArabicScannedPDFAutoFillUndoAndSavedRead() throws {
+        try configure("ar")
+        let app = try launch()
+        try openProfile(app)
+        try selectPDF("CV-Reader-Scan.pdf", app: app)
+        let city = item("application.city", app: app)
+        try reveal(city, app: app, forward: false)
+        try wait("Vision fills the scanned CV city before Save", app: app, timeout: 30) {
+            city.exists && (city.value as? String) == "الرياض"
+        }
+        let name = try profileValue("application.firstName", app: app, forward: false)
+        let email = try profileValue("application.email", app: app, forward: true)
+        try require(name == "Synthetic" && email == "synthetic@example.invalid",
+                    "Arabic scan keeps existing profile entries", app: app)
+        captureCV("arabic-scan-prefilled", app: app)
+        try tap(item("profile.cvImport.undo", app: app), app: app)
+        let undoneCity = try profileValue("application.city", app: app, forward: false)
+        let filename = item("application.resume.currentFilename", app: app)
+        try reveal(filename, app: app, forward: true)
+        try require((undoneCity.isEmpty || undoneCity == city.placeholderValue)
+                    && filename.label == "CV-Reader-Scan.pdf",
+                    "Undo removes only the imported city and retains the selected PDF", app: app)
+        captureCV("arabic-scan-undone", app: app)
+        try nav("إلغاء", app: app)
+        let keep = app.buttons["حفظ المسودة على هذا الهاتف"]
+        try wait("The Arabic draft can be kept locally", app: app) { keep.exists }
+        keep.tap()
+        try openProfile(app)
+        try tap(item("profile.cvReview.read", app: app), app: app)
+        try reveal(city, app: app, forward: false)
+        try wait("A saved local PDF can be read again", app: app, timeout: 30) {
+            city.exists && (city.value as? String) == "الرياض"
+        }
+        captureCV("arabic-saved-reread", app: app)
+    }
+}

@@ -2158,6 +2158,22 @@
     "This review changed. Check the jobs and approve again.": "تغيّرت هذه المراجعة. راجع الوظائف ثم أكّد موافقتك مجددًا.",
     "Review the eligible jobs before approving.": "راجع الوظائف المتاحة للتقديم قبل الموافقة.",
     "This connection can approve these jobs after the remaining retry wait ends.": "يمكنك الموافقة على هذه الوظائف عبر هذا الاتصال بعد انتهاء مدة الانتظار المتبقية.",
-    "Retry becomes available after {0}.": "يمكنك إعادة المحاولة بعد {0}."
+    "Retry becomes available after {0}.": "يمكنك إعادة المحاولة بعد {0}.",
+    "Undo CV-filled details": "التراجع عن التفاصيل المعبّأة من السيرة الذاتية",
+    "Your current profile entry was kept.": "احتفظنا بالقيمة الحالية في ملفك الشخصي.",
+    "Details found in the CV are already filled in your profile. Your entries were kept.": "التفاصيل التي وُجدت في السيرة موجودة بالفعل في ملفك الشخصي. احتفظنا بما أدخلته.",
+    "No reliable details were found in this scanned PDF. Try a clearer or text-based PDF, or enter details yourself.": "لم نعثر على تفاصيل موثوقة في ملف PDF الممسوح ضوئيًا. جرّب ملفًا أوضح أو يحتوي على نص، أو أدخل التفاصيل بنفسك.",
+    "No reliable profile details were found in this PDF. Enter details yourself or choose another PDF.": "لم نعثر على تفاصيل موثوقة للملف الشخصي في ملف PDF هذا. أدخل التفاصيل بنفسك أو اختر ملفًا آخر.",
+    "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details.": "لا يتوفر على هذا الهاتف من السيرة المحفوظة سوى اسمها وبصمتها. اختر ملف PDF مرة أخرى لمراجعة تفاصيله.",
+    "Review details found in CV": "مراجعة التفاصيل الموجودة في السيرة الذاتية",
+    "Review details from this CV": "استخراج تفاصيل هذه السيرة ومراجعتها",
+    "Empty profile fields were filled from this CV on your phone. Check them before Save.": "عُبئت الحقول الفارغة في ملفك الشخصي من هذه السيرة على هاتفك. راجعها قبل الحفظ.",
+    "CV-filled details were removed. Your other edits were kept.": "أُزيلت التفاصيل المعبّأة من السيرة الذاتية. احتفظنا بتعديلاتك الأخرى.",
+    "Scanned PDF details were read on this device. Check the profile fields before saving.": "قُرئت تفاصيل ملف PDF الممسوح ضوئيًا على هذا الجهاز. راجع حقول الملف الشخصي قبل الحفظ.",
+    "PDF text was read on this device. Check the profile fields before saving.": "قُرئ نص ملف PDF على هذا الجهاز. راجع حقول الملف الشخصي قبل الحفظ.",
+    "Only part of this CV could be read on this device. Check details against the PDF yourself.": "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك.",
+    "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.": "قُرئت {0} من أصل {1} صفحات PDF على هذا الجهاز. راجع الصفحات المتبقية بنفسك.",
+    "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself.": "لا يستطيع هذا الجهاز قراءة لغة ملف PDF الممسوح ضوئيًا. اختر ملف PDF يحتوي على نص أو أدخل التفاصيل بنفسك.",
+    "The application workspace changed while reading this PDF. Choose it again in the current profile.": "تغيّرت مساحة عمل التقديم أثناء قراءة ملف PDF. اختره مجددًا في الملف الشخصي الحالي."
   }
 }

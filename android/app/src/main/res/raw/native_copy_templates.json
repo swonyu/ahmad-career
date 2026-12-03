@@ -241,6 +241,15 @@
     "arguments": 3
   },
   {
+    "key": "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.",
+    "parts": [
+      "Read ",
+      " of ",
+      " PDF pages on this device. Check the remaining pages yourself."
+    ],
+    "arguments": 2
+  },
+  {
     "key": "{0} Saved records remain available; this workspace cannot be overwritten.",
     "parts": [
       "",
