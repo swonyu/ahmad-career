@@ -3444,14 +3444,22 @@ final class CareerFinderUITests: XCTestCase {
         showAll.tap()
         let row = app.staticTexts[title]; reveal(row, in: app); row.tap()
         let edit = app.buttons["record.edit"]; reveal(edit, in: app); edit.tap()
-        let applied = element("record.hasAppliedDate", app: app); reveal(applied, in: app); applied.tap()
-        let followUp = element("record.hasFollowUp", app: app); reveal(followUp, in: app); followUp.tap()
+        let applied = app.switches["record.hasAppliedDate"]
+        reveal(applied, in: app); applied.switches.firstMatch.tap()
+        XCTAssertTrue(element("record.appliedDate", app: app).waitForExistence(timeout: 5),
+                      "Turning on the application date must reveal its date picker")
+        let followUp = app.switches["record.hasFollowUp"]
+        reveal(followUp, in: app); followUp.switches.firstMatch.tap()
+        XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5),
+                      "Turning on the follow-up must reveal its date picker")
         let save = app.buttons["record.save"]
         XCTAssertTrue(save.isHittable, "The editor Save action stays reachable in its navigation bar")
         save.tap()
         XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
         let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", applicationDate)).firstMatch
-        revealTowardTop(date, in: app, swipes: 16)
+        reveal(date, in: app, swipes: 16)
+        XCTAssertTrue(date.exists && date.isHittable,
+                      "The saved application date must remain visible at the largest text size")
         captureObservation("followup-large-\(language)-record", app: app,
                            details: "Application date: \(date.frame); label: \(date.label)")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -3462,7 +3470,7 @@ final class CareerFinderUITests: XCTestCase {
         captureObservation("followup-large-\(language)-reminder-before", app: app,
                            details: "Toggle frame: \(reminder.frame); value: \(before)")
         if before != "1" {
-            reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            reminder.coordinate(withNormalizedOffset: CGVector(dx: language == "(ar)" ? 0.1 : 0.9, dy: 0.5)).tap()
         }
         XCTAssertEqual(reminder.value as? String, "1", "The visible reminder switch must turn on")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -3503,7 +3511,7 @@ final class CareerFinderUITests: XCTestCase {
         captureObservation("followup-large-\(language)-reminder-before", app: app,
                            details: "Toggle frame: \(reminder.frame); value: \(before)")
         if before != "1" {
-            reminder.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            reminder.coordinate(withNormalizedOffset: CGVector(dx: language == "(ar)" ? 0.1 : 0.9, dy: 0.5)).tap()
         }
         XCTAssertEqual(reminder.value as? String, "1", "The visible reminder switch must turn on")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
