@@ -151,6 +151,9 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(choice.label.contains("Synthetic Harbor Research Studio"), choice.label)
             XCTAssertTrue(choice.label.contains(language == "ar" ? "صفحة وظائف Lever" : "Lever board"), choice.label)
             XCTAssertEqual(String(describing: choice.value ?? ""), language == "ar" ? "محدد" : "Selected", "The suggested board is the one a watch will use")
+            choice.tap()
+            XCTAssertEqual(String(describing: choice.value ?? ""), language == "ar" ? "محدد" : "Selected", "The only suggestion stays selected")
+            XCTAssertTrue(suggested.label.contains(language == "ar" ? "استخدام الصفحات المقترحة" : "Use suggested boards"), suggested.label)
             let boardURL = app.descendants(matching: .any).matching(identifier: "discovery.boardURL.caption").firstMatch
             reveal(boardURL, in: app)
             XCTAssertTrue(boardURL.isHittable, boardURL.label)

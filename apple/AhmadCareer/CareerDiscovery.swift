@@ -997,15 +997,13 @@ final class CareerDiscoveryStore: ObservableObject {
         if query.sources.isEmpty, let defaults = catalog?.defaultSources, !defaults.isEmpty {
             let suggested = defaults.map { DiscoveryPolicy.canonicalBoard($0)?.id ?? $0 }
             if suggested.contains(canonical) {
-                let remaining = suggested.filter { $0 != canonical }
+                let remaining = suggested.filter { $0 != canonical }.sorted()
                 // Removing the last suggestion would mean "suggested" again.
                 guard !remaining.isEmpty else { return }
                 query.sources = remaining
-            } else if suggested.count < 4 {
-                query.sources = suggested + [canonical]
             } else {
-                error = "Choose up to four employer boards per search."
-                return
+                // An explicit board replaces the suggestions, matching the sheet.
+                query.sources = [canonical]
             }
             persist()
             return
