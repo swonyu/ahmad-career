@@ -1573,7 +1573,6 @@
     <string name="c_d5d06613a2ed" formatted="false">"The earlier profile was saved. Your newer edits are still a draft."</string>
     <string name="c_53f2b0c42de9" formatted="false">"The earlier search alert watch was cleared after changing workspaces."</string>
     <string name="c_5a8f0838e3b8" formatted="false">"The earlier search file is unreadable and was preserved. It was not replaced by the backup."</string>
-    <string name="c_b607bffc72b4" formatted="false">"The eligible jobs changed. Review them and approve again."</string>
     <string name="c_8ffacb178f65" formatted="false">"The employer directory was incomplete. Your saved boards are unchanged."</string>
     <string name="c_291efa1bcc2f" formatted="false">"The employer no longer lists this posting. No application was sent."</string>
     <string name="c_90df3502130c" formatted="false">"The employer requirements expired before dispatch. Nothing was sent."</string>
@@ -1842,6 +1841,7 @@
     <string name="c_7cf0df987174" formatted="false">"This replaces the phone draft and any PDF selected only on this phone."</string>
     <string name="c_110f2ca68532" formatted="false">"This replaces the profile draft shown here. It is sent to the service only when you save your profile there."</string>
     <string name="c_cdc106b6fb34" formatted="false">"This restores the same reviewed details. Stop this review first if you need to change them."</string>
+    <string name="c_1382a4dd2f68" formatted="false">"This review changed. Check the jobs and approve again."</string>
     <string name="c_e459d7736ff4" formatted="false">"This review has already started or changed. Stop it explicitly before creating a different review."</string>
     <string name="c_3c2651f7760a" formatted="false">"This review has expired or your profile changed. Prepare it again."</string>
     <string name="c_9c7852acfc62" formatted="false">"This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first."</string>

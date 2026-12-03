@@ -2128,7 +2128,7 @@ struct NativeApplicationReview: View {
     }
 
     private func review(at now: Date) -> some View {
-        let scope = model.plan.flatMap { ApplicationReviewPolicy.approval(for: $0, revision: model.revision, at: now) }
+        let scope = model.plan.flatMap { ApplicationReviewPolicy.approval(for: $0, revision: model.revision, at: now, requireGeneration: model.supportsApprovedJobIDs) }
         let postingSplit = ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs, at: now)
         let ready = items.filter { ApplicationReviewPolicy.eligible($0, at: now) }.count
         let legacyWait = !model.supportsApprovedJobIDs && ApplicationReviewPolicy.retryDates(items).contains { $0 > now }
@@ -2278,7 +2278,7 @@ struct NativeApplicationReview: View {
                         Text(l10n("Refresh this review before approving it."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if let message = model.message, message == "The eligible jobs changed. Review them and approve again." {
+                    if let message = model.message, message == "This review changed. Check the jobs and approve again." {
                         Text(l10n(message)).font(.caption).foregroundStyle(.secondary)
                     }
                     if model.profileNeedsSync {

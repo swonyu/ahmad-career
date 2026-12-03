@@ -1571,7 +1571,6 @@
 "The earlier profile was saved. Your newer edits are still a draft." = "The earlier profile was saved. Your newer edits are still a draft.";
 "The earlier search alert watch was cleared after changing workspaces." = "The earlier search alert watch was cleared after changing workspaces.";
 "The earlier search file is unreadable and was preserved. It was not replaced by the backup." = "The earlier search file is unreadable and was preserved. It was not replaced by the backup.";
-"The eligible jobs changed. Review them and approve again." = "The eligible jobs changed. Review them and approve again.";
 "The employer directory was incomplete. Your saved boards are unchanged." = "The employer directory was incomplete. Your saved boards are unchanged.";
 "The employer no longer lists this posting. No application was sent." = "The employer no longer lists this posting. No application was sent.";
 "The employer requirements expired before dispatch. Nothing was sent." = "The employer requirements expired before dispatch. Nothing was sent.";
@@ -1840,6 +1839,7 @@
 "This replaces the phone draft and any PDF selected only on this phone." = "This replaces the phone draft and any PDF selected only on this phone.";
 "This replaces the profile draft shown here. It is sent to the service only when you save your profile there." = "This replaces the profile draft shown here. It is sent to the service only when you save your profile there.";
 "This restores the same reviewed details. Stop this review first if you need to change them." = "This restores the same reviewed details. Stop this review first if you need to change them.";
+"This review changed. Check the jobs and approve again." = "This review changed. Check the jobs and approve again.";
 "This review has already started or changed. Stop it explicitly before creating a different review." = "This review has already started or changed. Stop it explicitly before creating a different review.";
 "This review has expired or your profile changed. Prepare it again." = "This review has expired or your profile changed. Prepare it again.";
 "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first." = "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first.";

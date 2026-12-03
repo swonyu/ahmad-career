@@ -1624,7 +1624,6 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "The earlier profile was saved. Your newer edits are still a draft." to R.string.c_d5d06613a2ed,
     "The earlier search alert watch was cleared after changing workspaces." to R.string.c_53f2b0c42de9,
     "The earlier search file is unreadable and was preserved. It was not replaced by the backup." to R.string.c_5a8f0838e3b8,
-    "The eligible jobs changed. Review them and approve again." to R.string.c_b607bffc72b4,
     "The employer directory was incomplete. Your saved boards are unchanged." to R.string.c_8ffacb178f65,
     "The employer no longer lists this posting. No application was sent." to R.string.c_291efa1bcc2f,
     "The employer requirements expired before dispatch. Nothing was sent." to R.string.c_90df3502130c,
@@ -1702,10 +1701,10 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "The saved search in this backup is unreadable." to R.string.c_38c2f8261291,
     "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup." to R.string.c_9e9c4d11c863,
     "The saved workspace changed. Reopen its current details." to R.string.c_d47546741ad5,
+    "The saved workspace could not be read completely. Its encrypted file is preserved." to R.string.c_4fa2f15848e5,
 )
 
 private fun nativeCopyIds11(): Map<String, Int> = mapOf(
-    "The saved workspace could not be read completely. Its encrypted file is preserved." to R.string.c_4fa2f15848e5,
     "The search alert watch could not be cleared from this phone. Try again." to R.string.c_286816eae97e,
     "The search alert watch could not start. Check your connection and try again." to R.string.c_5c88595ff4b5,
     "The search could not be completed. Earlier results are kept; check your connection and try again." to R.string.c_6bd220b9f950,
@@ -1855,10 +1854,10 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." to R.string.c_761333f55604,
     "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." to R.string.c_e63a3b09f69a,
     "This is a test service. Any generated receipt is simulated and does not count as a real application." to R.string.c_9b8b4fb16697,
+    "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." to R.string.c_91f4014c7980,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
-    "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." to R.string.c_91f4014c7980,
     "This is not a supported private workspace backup, or it exceeds the limits. Nothing was changed." to R.string.c_21632c1c703b,
     "This is not a verified personal fit score. Compare the employer requirements with your own evidence." to R.string.c_25f9cd12ebd9,
     "This is your own record. Changing status does not submit an application or contact anyone." to R.string.c_e35a9270679f,
@@ -1899,6 +1898,7 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "This replaces the phone draft and any PDF selected only on this phone." to R.string.c_7cf0df987174,
     "This replaces the profile draft shown here. It is sent to the service only when you save your profile there." to R.string.c_110f2ca68532,
     "This restores the same reviewed details. Stop this review first if you need to change them." to R.string.c_cdc106b6fb34,
+    "This review changed. Check the jobs and approve again." to R.string.c_1382a4dd2f68,
     "This review has already started or changed. Stop it explicitly before creating a different review." to R.string.c_e459d7736ff4,
     "This review has expired or your profile changed. Prepare it again." to R.string.c_3c2651f7760a,
     "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first." to R.string.c_9c7852acfc62,

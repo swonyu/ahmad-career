@@ -1358,16 +1358,21 @@ enum ApplicationReviewPolicy {
         let planID: String
         let digest: String
         let jobIDs: Set<String>
+        let generation: Int?
     }
 
-    static func approval(for plan: [String: ApplicationValue], revision: Int?, at now: Date = Date()) -> Approval? {
+    static func approval(for plan: [String: ApplicationValue], revision: Int?, at now: Date = Date(), requireGeneration: Bool = false) -> Approval? {
         guard current(plan, revision: revision, at: now),
               let id = plan["id"]?.string, !id.isEmpty,
               let digest = plan["digest"]?.string, !digest.isEmpty else { return nil }
+        let generation = plan["approvalGeneration"]?.integer
+        if requireGeneration || plan["approvalGeneration"] != nil {
+            guard let generation, (0...9_007_199_254_740_991).contains(generation) else { return nil }
+        }
         let eligibleItems = plan["items"]?.array.map(\.object).filter { eligible($0, at: now) } ?? []
         let jobIDs = Set(eligibleItems.compactMap { $0["jobId"]?.string }.filter { !$0.isEmpty })
         guard !jobIDs.isEmpty, jobIDs.count == eligibleItems.count else { return nil }
-        return Approval(planID: id, digest: digest, jobIDs: jobIDs)
+        return Approval(planID: id, digest: digest, jobIDs: jobIDs, generation: generation)
     }
 
     static func retryDates(_ items: [[String: ApplicationValue]]) -> [Date] {

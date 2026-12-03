@@ -1613,8 +1613,8 @@ final class NativeApplicationsStore: ObservableObject {
         }
         let now = Date()
         if let approval {
-            guard let plan, approval == ApplicationReviewPolicy.approval(for: plan, revision: revision, at: now) else {
-                message = "The eligible jobs changed. Review them and approve again."
+            guard let plan, approval == ApplicationReviewPolicy.approval(for: plan, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs) else {
+                message = "This review changed. Check the jobs and approve again."
                 return false
             }
         } else if supportsApprovedJobIDs {
@@ -1636,8 +1636,9 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         do {
             var body: [String: ApplicationValue] = ["planId": .string(id), "digest": .string(digest), "approved": .bool(true)]
-            if supportsApprovedJobIDs, let approval {
+            if supportsApprovedJobIDs, let approval, let generation = approval.generation {
                 body["approvedJobIds"] = .array(approval.jobIDs.sorted().map(ApplicationValue.string))
+                body["expectedApprovalGeneration"] = .number(Double(generation))
             }
             if ApplicationReviewPolicy.includesLinkedIn(plan) { body["reviewSchema"] = .number(3) }
             let result = try await client.response("submit", method: "POST", body: body)
@@ -1653,7 +1654,7 @@ final class NativeApplicationsStore: ObservableObject {
                 finishOperation(operation)
                 await refresh()
                 if generation == sessionGeneration {
-                    message = "The eligible jobs changed. Review them and approve again."
+                    message = "This review changed. Check the jobs and approve again."
                 }
                 return false
             }

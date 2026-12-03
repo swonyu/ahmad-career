@@ -615,10 +615,11 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 items[1]["state"] = .string("rate_limited")
                 items[1]["retryAt"] = .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(60)))
             }
-            let plan: [String: ApplicationValue] = ["id": .string(id), "digest": .string("synthetic-digest-\(planCount)"),
+            var plan: [String: ApplicationValue] = ["id": .string(id), "digest": .string("synthetic-digest-\(planCount)"),
                 "profileRevision": .number(Double(profileRevision)),
                 "expiresAt": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))),
                 "items": .array(items.map(ApplicationValue.object))]
+            if mode == "cooldown-review" { plan["approvalGeneration"] = .number(0) }
             plans.append(plan)
             attempts += items.enumerated().map { index, item in
                 ["id": .string("synthetic-attempt-\(planCount)-\(index)"), "state": .string("ready"),

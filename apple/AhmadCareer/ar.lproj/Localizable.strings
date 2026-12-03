@@ -1571,7 +1571,6 @@
 "The earlier profile was saved. Your newer edits are still a draft." = "تم حفظ الملف الشخصي السابق. تعديلاتك الأحدث ما تزال مسودة.";
 "The earlier search alert watch was cleared after changing workspaces." = "مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل.";
 "The earlier search file is unreadable and was preserved. It was not replaced by the backup." = "تعذرت قراءة ملف البحث السابق، وقد احتُفظ به ولم تستبدله النسخة الاحتياطية.";
-"The eligible jobs changed. Review them and approve again." = "تغيّرت الوظائف المتاحة للتقديم. راجعها ثم أكّد موافقتك مجددًا.";
 "The employer directory was incomplete. Your saved boards are unchanged." = "دليل جهات العمل غير مكتمل. لم تتغير اللوحات المحفوظة.";
 "The employer no longer lists this posting. No application was sent." = "لم تعد جهة العمل تعرض هذه الوظيفة. لم يُرسل أي طلب تقديم.";
 "The employer requirements expired before dispatch. Nothing was sent." = "انتهت صلاحية متطلبات جهة العمل قبل الإرسال. لم يُرسل شيء.";
@@ -1840,6 +1839,7 @@
 "This replaces the phone draft and any PDF selected only on this phone." = "سيستبدل هذا مسودة الهاتف وأي ملف PDF اخترته على هذا الهاتف فقط.";
 "This replaces the profile draft shown here. It is sent to the service only when you save your profile there." = "ستحل هذه النسخة محل مسودة الملف الشخصي المعروضة هنا. ولن تُرسل إلى الخدمة إلا عند حفظ ملفك الشخصي فيها.";
 "This restores the same reviewed details. Stop this review first if you need to change them." = "يستعيد هذا التفاصيل نفسها التي راجعتها. أوقف هذه المراجعة أولًا إذا كنت بحاجة إلى تغييرها.";
+"This review changed. Check the jobs and approve again." = "تغيّرت هذه المراجعة. راجع الوظائف ثم أكّد موافقتك مجددًا.";
 "This review has already started or changed. Stop it explicitly before creating a different review." = "بدأت هذه المراجعة بالفعل أو تغيرت. أوقفها باختيار صريح قبل إنشاء مراجعة أخرى.";
 "This review has expired or your profile changed. Prepare it again." = "انتهت صلاحية هذه المراجعة أو تغير ملفك الشخصي. أعدّها مجددًا.";
 "This review includes a job marked as applied on this phone. Stop the earlier review and prepare a new one, or explicitly correct your private record first." = "تتضمن هذه المراجعة وظيفة عليها علامة «تم التقديم» على هذا الهاتف. أوقف المراجعة السابقة وأعدّ مراجعة جديدة، أو صحّح سجلك الخاص صراحةً أولًا.";

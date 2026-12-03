@@ -1481,6 +1481,7 @@ private final class LifecycleSuite {
             let now = Date(), clock = ISO8601DateFormatter()
             let service = TestService()
             var plan = review("approved-jobs")
+            plan["approvalGeneration"] = .number(0)
             let first = plan["items"]!.array[0].object
             var retry = first
             retry["jobId"] = .string("job-2")
@@ -1513,15 +1514,31 @@ private final class LifecycleSuite {
             let empty = await store.submitReviewed()
             try check(!stale && !empty && !service.calls.contains { $0.route == "submit" },
                       "An earlier or absent consent sends no request after the eligible set changes")
-            let declined = await store.submitReviewed(approval: latestConsent)
+            plan["approvalGeneration"] = .number(1)
+            view["recoverablePlans"] = .array([.object(plan)])
+            await store.refresh()
+            let replay = await store.submitReviewed(approval: latestConsent)
+            try check(!replay && !service.calls.contains { $0.route == "submit" },
+                      "Another device's approval invalidates earlier consent even for identical jobs and digest")
+            let renewedConsent = ApplicationReviewPolicy.approval(for: plan, revision: 3, requireGeneration: true)
+            let declined = await store.submitReviewed(approval: renewedConsent)
             try check(!declined && !store.approvalResultUnconfirmed && store.plan?["id"] == plan["id"]
-                      && store.message == "The eligible jobs changed. Review them and approve again.",
+                      && store.message == "This review changed. Check the jobs and approve again.",
                       "A documented server scope conflict keeps the review available without an automatic retry")
-            let accepted = await store.submitReviewed(approval: latestConsent)
+            let accepted = await store.submitReviewed(approval: renewedConsent)
             let posts = service.calls.filter { $0.route == "submit" }
             try check(accepted && posts.count == 2 && posts.allSatisfy {
-                $0.body?["approvedJobIds"] == .array([.string("job-1"), .string("job-2")])
-            }, "Each explicit approval sends exactly the two visible job IDs after the cooldown")
+                $0.body?["approvedJobIds"] == .array([.string("job-1"), .string("job-2")]) &&
+                $0.body?["expectedApprovalGeneration"] == .number(1)
+            }, "Each explicit approval sends the exact visible jobs and approval generation")
+            plan.removeValue(forKey: "approvalGeneration")
+            view["recoverablePlans"] = .array([.object(plan)])
+            await store.refresh()
+            _ = store.resumeReview(plan)
+            let missingGeneration = ApplicationReviewPolicy.approval(for: plan, revision: 3)
+            let incomplete = await store.submitReviewed(approval: missingGeneration)
+            try check(!incomplete && service.calls.filter { $0.route == "submit" }.count == 2,
+                      "An exact-scope service missing the approval generation cannot submit")
             retry["retryAt"] = .string(clock.string(from: now.addingTimeInterval(600)))
             plan["items"] = .array([.object(first), .object(retry)])
             view = workspace(3, plans: [plan])
