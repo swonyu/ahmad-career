@@ -1431,6 +1431,7 @@
 "Showing {0} of {1} records" = "عرض {0} من {1} سجل";
 "Sign in and get a code" = "سجّل الدخول واحصل على رمز";
 "Sign in using your browser, then enter the one-time code here." = "سجّل الدخول عبر المتصفح، ثم أدخل رمز ربط الهاتف هنا.";
+"Sign in with Google" = "تسجيل الدخول باستخدام Google";
 "Sign in with LinkedIn" = "تسجيل الدخول باستخدام لينكدإن";
 "Signing in or connecting this phone does not copy profile details, upload your CV or submit an application." = "تسجيل الدخول أو ربط هذا الهاتف لا ينسخ بيانات ملفك الشخصي ولا يرفع سيرتك الذاتية ولا يرسل طلب توظيف.";
 "Skills" = "المهارات";

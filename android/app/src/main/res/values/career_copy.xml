@@ -1433,6 +1433,7 @@
     <string name="c_84d32dbb8997" formatted="false">"Showing {0} of {1} records"</string>
     <string name="c_837d4890ab42" formatted="false">"Sign in and get a code"</string>
     <string name="c_5a76cb5951ad" formatted="false">"Sign in using your browser, then enter the one-time code here."</string>
+    <string name="c_1dbcee682443" formatted="false">"Sign in with Google"</string>
     <string name="c_997fca9ed423" formatted="false">"Sign in with LinkedIn"</string>
     <string name="c_cf8e02398081" formatted="false">"Signing in or connecting this phone does not copy profile details, upload your CV or submit an application."</string>
     <string name="c_66d0f523a379" formatted="false">"Skills"</string>

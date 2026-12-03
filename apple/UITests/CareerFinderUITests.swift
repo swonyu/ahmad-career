@@ -1261,7 +1261,7 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testOpeningScreenOffersBothLoginsAndKeepsGuestAccess() {
-        for (languages, google, linkedin, back) in [("(en)", "Log in with Google", "Log in with LinkedIn", "Done"),
+        for (languages, google, linkedin, back) in [("(en)", "Sign in with Google", "Sign in with LinkedIn", "Done"),
                                                     ("(ar)", "تسجيل الدخول باستخدام Google", "تسجيل الدخول باستخدام لينكدإن", "تم")] {
             let app = launch(largeText: true, languages: languages)
             let g = app.buttons["home.login.google"], li = app.buttons["home.login.linkedin"]
@@ -1269,6 +1269,9 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(g.label, google)
             XCTAssertEqual(li.label, linkedin)
             XCTAssertTrue(g.isHittable && li.isHittable)
+            XCTAssertGreaterThanOrEqual(g.frame.height, 44)
+            XCTAssertEqual(g.frame.width, li.frame.width, accuracy: 1)
+            capture(languages == "(ar)" ? "login-large-ar" : "login-large-en", app: app)
             let code = app.buttons["home.login.code"]
             reveal(code, in: app); code.tap()
             let codeField = app.secureTextFields["connection.code"]
@@ -1280,6 +1283,24 @@ final class CareerFinderUITests: XCTestCase {
             capture(languages == "(ar)" ? "home-search-largest-ar" : "home-search-largest-en", app: app)
             find.tap()
             XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testHomeProviderButtonsOpenSafariAndReturnToStart() {
+        for (language, provider) in [("(en)", "google"), ("(ar)", "linkedin")] {
+            let app = launch(languages: language)
+            let login = app.buttons["home.login." + provider]
+            XCTAssertTrue(login.waitForExistence(timeout: 5) && login.isHittable)
+            capture(provider == "google" ? "login-standard-en" : "login-standard-ar", app: app)
+            login.tap()
+            let safari = app.otherElements["hostedService.browser"]
+            XCTAssertTrue(safari.waitForExistence(timeout: 12))
+            let done = safari.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "تم"])).firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 20))
+            done.tap()
+            XCTAssertEqual(waitForObservation(timeout: 10) { !safari.exists && login.isHittable }, .completed)
             app.terminate()
         }
     }
