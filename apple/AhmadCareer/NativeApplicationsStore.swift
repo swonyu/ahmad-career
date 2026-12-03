@@ -1963,6 +1963,9 @@ final class NativeApplicationsStore: ObservableObject {
             retainedDraftConnection = sessionGeneration
             do { try credentials.remove(account: account) }
             catch { message = "Phone data cleared and reconnect disabled. Secure token removal needs another attempt: " + error.localizedDescription; retired?.invalidate(); return true }
+            var forgotten = state
+            forgotten.credentialAccount = nil
+            try persist(forgotten)
             if let retired { retireRemotely(retired, reportWhenDisconnected: false) }
             message = "This workspace's private phone data was cleared and its phone connection disabled. Other workspaces, exported files and employer/cloud records are unchanged. Stop holds were retained."
             return true

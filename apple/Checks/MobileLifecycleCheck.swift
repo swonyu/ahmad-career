@@ -944,8 +944,9 @@ private final class LifecycleSuite {
             await store.refresh()
             try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext), "A target-bound local clear succeeds")
             let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: folder.appendingPathComponent("phone-draft.json")))
-            try check(saved.holdsSubmission("held-after-clear") && !saved.connectionEnabled && saved.profile.firstName.isEmpty,
-                      "A clear removes personal draft content while keeping restrictive Stop intent")
+            try check(saved.holdsSubmission("held-after-clear") && !saved.connectionEnabled && saved.credentialAccount == nil
+                      && saved.profile.firstName.isEmpty && tokens.values.isEmpty,
+                      "A clear removes personal draft content and the account locator while keeping restrictive Stop intent")
             let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
             await reopened.pollApprovedApplications()
             try check(!reopened.connected && !service.calls.contains(where: { $0.route == "advance" }), "Relaunch after clearing cannot revive an approved queue")
