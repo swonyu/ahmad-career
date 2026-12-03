@@ -415,7 +415,7 @@ struct CVProfileSuggestions {
         let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
             ?? roleLine.map { header[$0] }
         if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
-        let skillLines = Self.sectionItems(lines, headings: Self.skillsHeadings)
+        let skillLines = Self.explicitSkillItems(lines)
         if !skillLines.isEmpty { found[.skills] = skillLines.joined(separator: ", ") }
         let roles = Self.sectionItems(lines, headings: ["target roles", "target jobs", "desired roles", "desired job titles", "desired position", "الوظائف المستهدفة", "المسميات المستهدفة", "المسمى الوظيفي المستهدف"])
         if !roles.isEmpty { found[.targetRoles] = roles.joined(separator: ", ") }
@@ -546,8 +546,11 @@ struct CVProfileSuggestions {
         return (line, nil)
     }
 
-    private static let skillsHeadings: Set<String> = ["skills", "technical skills", "core skills", "core competencies", "technologies",
-        "المهارات", "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]
+    private static let toolsHeadings: Set<String> = ["tools", "technical tools", "tools & additional capability",
+        "الأدوات", "الأدوات التقنية", "الأدوات والقدرات الإضافية"]
+    private static let skillsHeadings: Set<String> = Set(["skills", "technical skills", "core skills", "core competencies", "technologies",
+        "relevant expertise", "المهارات", "المهارات الأساسية", "المهارات الرئيسية",
+        "المهارات الفنية", "المهارات التقنية", "مهارات تقنية"]).union(toolsHeadings)
     private static let stages = ["entry": "entry", "entry level": "entry", "entry-level": "entry", "junior": "entry", "مبتدئ": "entry",
         "mid": "mid", "mid-level": "mid", "mid level": "mid", "متوسط": "mid",
         "senior": "senior", "senior level": "senior", "أقدم": "senior", "خبير": "senior"]
@@ -664,6 +667,17 @@ struct CVProfileSuggestions {
             .filter { !$0.isEmpty }
     }
 
+    private static func listSectionBoundary(_ title: String, skills: Bool) -> Bool {
+        let prefixes = ["experience", "employment", "education", "project", "references", "certificat", "language",
+            "target role", "target countr", "work prefer", "professional summary", "المشاريع", "المشروعات",
+            "الخبر", "التعليم", "الشهادات", "اللغات", "الدول المستهدفة", "الوظائف المستهدفة", "تفضيلات العمل"]
+        if prefixes.contains(where: { title.hasPrefix($0) }) || title.hasSuffix(" projects")
+            || skillsHeadings.contains(title) { return true }
+        return skills && (sectionHeadings.contains(title) || candidateContactSectionHeadings.contains(title)
+            || title.hasSuffix(" experience") || title.hasSuffix(" history")
+            || ["مستوى الخبرة", "نمط العمل"].contains(where: { title.hasPrefix($0) }))
+    }
+
     /// Prefer a labeled line. Under a heading, stop at the next section instead of harvesting claims from work history.
     private static func sectionItems(_ lines: [String], headings: Set<String>) -> [String] {
         let entries: [String]
@@ -672,13 +686,7 @@ struct CVProfileSuggestions {
             var body: [String] = []
             for line in lines.dropFirst(index + 1).prefix(30) {
                 let title = heading(line)
-                let boundaries = ["experience", "employment", "education", "project", "references", "certificat", "language",
-                    "target role", "target countr", "work prefer", "professional summary", "المشاريع", "المشروعات",
-                    "الخبر", "التعليم", "الشهادات", "اللغات", "الدول المستهدفة", "الوظائف المستهدفة", "تفضيلات العمل"]
-                let skillCategory = headings == skillsHeadings && ["languages:", "languages and frameworks:", "لغات البرمجة:"]
-                    .contains(where: { title.hasPrefix($0) })
-                if !skillCategory && (boundaries.contains(where: { title.hasPrefix($0) }) || title.hasSuffix(" projects")
-                    || skillsHeadings.contains(title)) || line.contains("@") || line.contains("://") { break }
+                if listSectionBoundary(title, skills: false) || line.contains("@") || line.contains("://") { break }
                 let trimmed = line.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
                 guard !trimmed.isEmpty, trimmed.count <= 1200 else { break }
                 if listParts(trimmed).count == 1 && trimmed.split(separator: " ").count > 6 { break }
@@ -698,6 +706,92 @@ struct CVProfileSuggestions {
             }
         }
         return result
+    }
+
+    private static func explicitSkillItems(_ lines: [String]) -> [String] {
+        var seen = Set<String>(), result: [String] = []
+        for index in lines.indices {
+            let title = heading(lines[index])
+            let inline = labeled([lines[index]], labels: Array(skillsHeadings))
+            guard skillsHeadings.contains(title) || inline != nil else { continue }
+            let tools = toolsHeadings.contains(title) || labeled([lines[index]], labels: Array(toolsHeadings)) != nil
+            var body = inline.map { [$0] } ?? []
+            if inline == nil {
+                for line in lines.dropFirst(index + 1).prefix(30) {
+                    let nextTitle = heading(line)
+                    let skillCategory = ["languages:", "languages and frameworks:", "لغات البرمجة:"].contains {
+                        nextTitle.hasPrefix($0)
+                    }
+                    if (!skillCategory && listSectionBoundary(nextTitle, skills: true)) || line.contains("@") || line.contains("://")
+                        || line.range(of: #"\b(?:19|20)[0-9]{2}\b"#, options: .regularExpression) != nil { break }
+                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty, trimmed.count <= 1200 else { break }
+                    if !tools && !trimmed.contains("|") && !["•", "-", "–"].contains(where: { trimmed.hasPrefix($0) })
+                        && listParts(trimmed).count == 1 && trimmed.split(whereSeparator: { $0.isWhitespace }).count > 6 { break }
+                    body.append(trimmed)
+                }
+            }
+            let items: [String]
+            if tools { items = namedTools(in: body) }
+            else if body.contains(where: { $0.contains("|") }) { items = pipeSkillItems(body) }
+            else {
+                items = body.flatMap { raw in
+                    var text = raw.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
+                    if let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) <= 35 {
+                        text = String(text[text.index(after: colon)...])
+                    }
+                    return listParts(text)
+                }
+            }
+            for item in items where item.count <= 100 && seen.insert(item.lowercased()).inserted {
+                result.append(item)
+                if result.count == 30 { return result }
+            }
+        }
+        return result
+    }
+
+    private static func pipeSkillItems(_ lines: [String]) -> [String] {
+        var joined = "", previous = ""
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let bullet = ["•", "-", "–"].contains { line.hasPrefix($0) }
+            let text = line.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
+            guard !text.isEmpty else { continue }
+            if joined.isEmpty { joined = text }
+            else if previous.hasSuffix("|") || text.hasPrefix("|") { joined += " " + text }
+            else if bullet { joined += " | " + text }
+            else if text.first(where: { $0.isLetter })?.isLowercase == true
+                || [" and", " of", " for", " و"].contains(where: { previous.lowercased().hasSuffix($0) }) {
+                joined += " " + text
+            } else { joined += " | " + text }
+            previous = text
+        }
+        return joined.components(separatedBy: "|")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func namedTools(in lines: [String]) -> [String] {
+        let sentences = lines.joined(separator: " ")
+            .replacingOccurrences(of: #"(?<=[.!?])\s+(?=\p{Lu})"#, with: "\n", options: .regularExpression)
+            .components(separatedBy: "\n")
+        return sentences.flatMap { sentence -> [String] in
+            var list = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+            list = list.replacingOccurrences(of: #"(?i)^(?:also\s+used|used)\s+"#, with: "", options: .regularExpression)
+            list = list.replacingOccurrences(of: #"(?i)\s+(?:in|for|on)\s+.+$"#, with: "", options: .regularExpression)
+            list = list.replacingOccurrences(of: #"(?i)\s+and\s+"#, with: ", ", options: .regularExpression)
+            let candidates = listParts(list)
+            guard !candidates.isEmpty else { return [] }
+            return candidates.allSatisfy({ candidate in
+                let words = candidate.split(whereSeparator: { $0.isWhitespace })
+                return (1...4).contains(words.count) && candidate.count <= 60
+                    && words.allSatisfy { word in
+                        let letters = word.filter { $0.isLetter }
+                        return letters.first?.isUppercase == true || letters.dropFirst().contains(where: { $0.isUppercase })
+                    }
+            }) ? candidates : []
+        }
     }
 
     private static func workModes(header: [String], lines: [String]) -> String? {

@@ -67,6 +67,21 @@ struct CVProfileReaderCheck {
             LinkedIn: https://www.linkedin.com/in/bea-reviewer
             Portfolio: https://example.com/portfolio/bea
             """
+        let wrappedExpertiseText = """
+            Full name: Talia Example
+            Email: talia@example.test
+            RELEVANT EXPERTISE
+            Ceramics production | Training schedules | Batch planning and
+            quality review | Kiln maintenance | Inventory
+            checks | Client handoffs | Safety inspections
+            TOOLS & ADDITIONAL CAPABILITY
+            Blender, Krita and Inkscape.
+            Also used GIMP, Rhino and AutoCAD in exhibition design
+            and gallery planning.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery | 2020-2023
+            - Managed studio workflows.
+            """
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -74,6 +89,7 @@ struct CVProfileReaderCheck {
             try b.write(to: folder.appendingPathComponent("CV-Reader-B.pdf"), options: .withoutOverwriting)
             try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
             try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
+            try textPDF(wrappedExpertiseText).write(to: folder.appendingPathComponent("CV-Reader-Expertise.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")
@@ -223,6 +239,90 @@ struct CVProfileReaderCheck {
         check(newProfile.skills == "Swift, SQL, Git, XCTest" && newProfile.targetRoles == "iOS Developer, QA Engineer"
             && newProfile.targetCountries == "SA, GB" && newProfile.experienceLevel == "mid"
             && newProfile.remote && newProfile.hybrid && !newProfile.onsite, "explicit skills and preferences across every supported profile field")
+        let wrappedExpertise = CVProfileSuggestions(text: wrappedExpertiseText, fingerprint: "fictional-expertise")
+        let expectedExpertise = "Ceramics production, Training schedules, Batch planning and quality review, Kiln maintenance, Inventory checks, Client handoffs, Safety inspections, Blender, Krita, Inkscape, GIMP, Rhino, AutoCAD"
+        check(wrappedExpertise.values[.skills] == expectedExpertise,
+              "physical list wraps and two source-named tool sentences yield only thirteen distinct skills")
+        check(wrappedExpertise.sections.contains { $0.title == "RELEVANT EXPERTISE"
+                && $0.text.contains("Batch planning and\nquality review") }
+            && wrappedExpertise.sections.contains { $0.title == "TOOLS & ADDITIONAL CAPABILITY"
+                && $0.text.contains("exhibition design\nand gallery planning.") }
+            && wrappedExpertise.sections.contains { $0.title == "PROFESSIONAL EXPERIENCE"
+                && $0.text.contains("Fictional Gallery") },
+            "the original CV sections keep their heading and line wording")
+        if case .suggestions(let pdfExpertise, scanned: false) = CVProfileReader.read(textPDF(wrappedExpertiseText), fingerprint: "fictional-expertise-pdf") {
+            check(pdfExpertise.values[.skills] == expectedExpertise,
+                  "the physical PDFKit line breaks produce the same source-backed skills")
+        } else { preconditionFailure("synthetic expertise PDF must provide text suggestions") }
+        let bulletExpertise = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Email: talia@example.test
+            RELEVANT EXPERTISE
+            • Ceramics production
+            • Training schedules
+            • ceramics production
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "separate-skill-bullets")
+        check(bulletExpertise.values[.skills] == "Ceramics production, Training schedules",
+              "separate bullets are not joined, duplicates and role prose are excluded")
+        let repeatedTools = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Email: talia@example.test
+            RELEVANT EXPERTISE
+            Blender | Ceramics production
+            TOOLS & ADDITIONAL CAPABILITY
+            Blender, Krita and InDesign.
+            Also used Rhino, AutoCAD and GIMP in gallery planning.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-repeated-tools")
+        check(repeatedTools.values[.skills] == "Blender, Ceramics production, Krita, InDesign, Rhino, AutoCAD, GIMP",
+              "a tool named twice appears once and in inside a brand name is not treated as usage context")
+        let shortToolLists = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Email: talia@example.test
+            TECHNICAL TOOLS
+            Node.js, C++
+            TOOLS
+            SQL and Excel
+            TOOLS & ADDITIONAL CAPABILITY
+            Blender.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-short-tool-lists")
+        check(shortToolLists.values[.skills] == "Node.js, C++, SQL, Excel, Blender",
+              "clearly labeled one and two item tool lists keep internal periods and conjunctions")
+        let arabicToolHeading = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            البريد: layla@example.test
+            الأدوات التقنية
+            Node.js، C++
+            الخبرات المهنية
+            مشرفة ورشة | مؤسسة افتراضية
+            """, fingerprint: "fictional-arabic-tool-heading")
+        check(arabicToolHeading.values[.skills] == "Node.js, C++",
+              "the Arabic tools heading permits an explicit short list without role prose")
+        let narrativeTools = CVProfileSuggestions(text: """
+            Full name: Talia Example
+            Email: talia@example.test
+            TOOLS & ADDITIONAL CAPABILITY
+            Planned exhibits and prepared training materials for the studio.
+            PROFESSIONAL EXPERIENCE
+            Workshop lead | Fictional Gallery
+            """, fingerprint: "fictional-narrative-tools")
+        check(narrativeTools.values[.skills] == nil,
+              "ordinary capability prose and the next role are not promoted to tool names")
+        let arabicExpertise = CVProfileSuggestions(text: """
+            الاسم الكامل: ليلى مثال
+            البريد: layla@example.test
+            المهارات الأساسية
+            صناعة الخزف | جداول التدريب | تخطيط الدفعات
+            الخبرات المهنية
+            مشرفة ورشة | مؤسسة افتراضية
+            """, fingerprint: "fictional-arabic-expertise")
+        check(arabicExpertise.values[.skills] == "صناعة الخزف, جداول التدريب, تخطيط الدفعات",
+              "a recognized Arabic skills heading retains only the explicit list")
         let existingDefaults = complete.applying(Set(CVProfileSuggestions.Field.allCases), to: PhoneApplicationProfile())
         check(existingDefaults.experienceLevel == "any" && existingDefaults.onsite, "existing broad preferences kept")
         let laterContactEnglishText = """
