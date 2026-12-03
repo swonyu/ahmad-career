@@ -538,6 +538,11 @@ struct ApplicationCVDetails: Equatable {
         if let revision = revision?.integer, revision >= 0 { profileRevision = revision }
         else { profileRevision = nil }
     }
+    /// File size shown beside an immutable CV. Digits follow the reader's numbering system.
+    static func sizeText(_ bytes: Int, locale: Locale) -> String? {
+        guard bytes >= 0 else { return nil }
+        return bytes.formatted(.byteCount(style: .file).locale(locale))
+    }
 }
 
 struct MobileApplicationError: LocalizedError {

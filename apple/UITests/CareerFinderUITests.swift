@@ -2324,8 +2324,9 @@ final class CareerFinderUITests: XCTestCase {
             entry.tap()
             XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 15))
             let total = app.staticTexts["discovery.currentSearchApply.results"]
-            XCTAssertTrue(total.exists && total.label.contains("25"),
+            XCTAssertTrue(total.exists && total.label.contains(language == "(ar)" ? "٢٥" : "25"),
                           "The frozen search must account for every page in either language")
+            if language == "(ar)" { XCTAssertFalse(total.label.contains("25"), "Arabic search counts use Arabic-Indic digits") }
             let supported = app.staticTexts["discovery.currentSearchApply.supported"]
             XCTAssertEqual(total.frame.height, supported.frame.height, accuracy: 2)
             XCTAssertEqual(total.frame.midY, supported.frame.midY, accuracy: 2)
@@ -2415,7 +2416,8 @@ final class CareerFinderUITests: XCTestCase {
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
         XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
         let results = app.staticTexts["discovery.currentSearchApply.results"]
-        XCTAssertTrue(results.exists && results.label.contains(String(expectedCount)),
+        let expected = expectedCount.formatted(.number.locale(Locale(identifier: arabic ? "ar@numbers=arab" : "en")))
+        XCTAssertTrue(results.exists && results.label.contains(expected),
                       "The frozen search must include the full result set")
         return app
     }

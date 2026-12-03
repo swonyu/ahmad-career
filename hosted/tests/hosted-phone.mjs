@@ -47,7 +47,7 @@ try{
   db=await mf.getD1Database('DB');bucket=await mf.getR2Bucket('BUCKET');
   for(const file of(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort())for(const sql of(await readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')).split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
   const blankBefore=await state(),blank=await call('/api/phone/workspace',{actor:'unopened'});
-  assert.equal(blank.workspaceId,null);assert.equal(blank.accountId,'phone-synthetic-unopened');assert.equal(blank.profile.revision,0);assert.deepEqual(blank.jobs,[]);assert.deepEqual(blank.recoverablePlans,[]);assert.equal(blank.capabilities.linkedinProfile,true);assert.deepEqual(await state(),blankBefore);
+  assert.equal(blank.workspaceId,null);assert.equal(blank.accountId,'phone-synthetic-unopened');assert.equal(blank.profile.revision,0);assert.deepEqual(blank.jobs,[]);assert.deepEqual(blank.recoverablePlans,[]);assert.equal(blank.capabilities.linkedinProfile,true);assert.equal(blank.capabilities.approvedJobIds,true);assert.deepEqual(await state(),blankBefore);
   check('A first browser GET returns a blank account view without creating a workspace, salt, throttle or session');
 
   for(const headers of [{},{'oai-authenticated-user-id':'phone-synthetic-a','oai-authenticated-user-email':'a@example.com'},{authorization:'Bearer '+'a'.repeat(64),'x-user-id':'phone-synthetic-a'}]){
@@ -140,7 +140,8 @@ try{
   assert.equal((await db.prepare('SELECT approval_generation FROM plans WHERE id=?').bind(readyPlan.id).first()).approval_generation,0);assert.equal((await fixture()).posts.length,0);
   check('Stale profile replay and unapproved, changed-digest or old-schema reviews cannot replace data or authorize a send');
 
-  const approved=await call('/api/phone/submit',{method:'POST',body:approval(a.workspaceId,readyPlan),expected:202});assert.ok(approved.activePlanIds.includes(readyPlan.id));assert.equal((await fixture()).posts.length,0);
+  assert.equal(readyPlan.approvalGeneration,0);
+  const approved=await call('/api/phone/submit',{method:'POST',body:{...approval(a.workspaceId,readyPlan),approvedJobIds:[readyJob.id],expectedApprovalGeneration:0},expected:202});assert.ok(approved.activePlanIds.includes(readyPlan.id));assert.equal((await fixture()).posts.length,0);
   const confirmed=await call('/api/phone/advance',{method:'POST',body:{expectedWorkspaceId:a.workspaceId,planId:readyPlan.id}});assert.equal(confirmed.attempts[0].state,'confirmed');assert.equal(confirmed.attempts[0].evidenceMode,'test');
   await call('/api/phone/advance',{method:'POST',body:{expectedWorkspaceId:a.workspaceId,planId:readyPlan.id}});
   await call('/api/phone/submit',{method:'POST',body:approval(a.workspaceId,readyPlan)});

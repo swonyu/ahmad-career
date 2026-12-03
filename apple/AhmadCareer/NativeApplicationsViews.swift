@@ -258,7 +258,7 @@ struct NativeApplicationsScreen: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")).font(.subheadline.weight(.semibold))
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text(l10n.format("Continue review · applications: {0}", [String(describing: review.items.count)]))
+                                Text(l10n.format("Continue review · applications: {0}", [CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 if let created = ApplicationReviewPolicy.date(review.value["createdAt"]?.string) {
                                     Text(l10n(l10n.date(created, includeTime: true))).font(.caption2).foregroundStyle(.secondary)
@@ -268,7 +268,7 @@ struct NativeApplicationsScreen: View {
                             Image(systemName: "chevron.forward").font(.caption)
                         }.padding(16).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain).disabled(model.busy)
-                        .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), String(describing: review.items.count)]))
+                        .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
                 }
                 if dynamicTypeSize.isAccessibilitySize {
                     Picker(l10n("Show"), selection: $activity) { Text(l10n("Opportunities")).tag(false); Text(l10n("Activity")).tag(true) }
@@ -817,8 +817,8 @@ struct NativeApplicationProfileEditor: View {
                         }
                     }
                     if !draft.resumeName.isEmpty {
-                        if let size = draft.resumeSize {
-                            Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)))
+                        if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                            Text(text)
                                 .font(.caption).foregroundStyle(.secondary)
                                 .multilineTextAlignment(.leading).lineLimit(nil)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -2204,8 +2204,8 @@ struct NativeApplicationReview: View {
                         NativeApplicationDetails(resumeName: cvDetails.resumeName, profileRevision: cvDetails.profileRevision,
                             contextID: "review." + (model.plan?["id"]?.string ?? "") + "." + jobID)
                         if cvDetails.resumeName != nil {
-                            if let size = item["resume"]?.object["size"]?.integer {
-                                Text(l10n(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))).font(.caption).foregroundStyle(.secondary)
+                            if let size = item["resume"]?.object["size"]?.integer, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                                Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                             if let hash = item["resume"]?.object["sha256"]?.string {
                                 DisclosureGroup(l10n("CV fingerprint")) {
@@ -2312,8 +2312,9 @@ struct NativeApplicationReview: View {
                             }
                         }
                     } label: {
-                        Label(l10n.format("Auto Apply · jobs: {0}", [String(describing: ready)]), systemImage: "paperplane.fill")
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
+                        Label(l10n.format("Auto Apply · jobs: {0}", [CurrentSearchApplicationPolicy.countText(ready, locale: l10n.locale)]), systemImage: "paperplane.fill")
+                            .font(.headline).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
                     }.buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
                         .disabled(!consent.wrappedValue || ready == 0 || postingSplit.unidentifiedEligible > 0 || model.busy || model.profileNeedsSync || !model.submissionAvailable
                             || model.reviewNeedsHistoricalRepair || model.profileNeedsHistoricalRepair || model.reconciliationRequired || model.recoveryIntegrityFailed)
