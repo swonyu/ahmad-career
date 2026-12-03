@@ -47,7 +47,59 @@ struct CVProfileReaderCheck {
         return document.dataRepresentation()!
     }
 
+    static func checkLinkedInAnnotation() throws {
+        let text = "Name: Nora Example\nEmail: nora@example.test\nLinkedIn\nReferences\nLinkedIn"
+        let document = PDFDocument(data: textPDF(text))!
+        let page = document.page(at: 0)!
+        let labels = document.findString("LinkedIn", withOptions: [])
+        check(labels.count == 2, "both fictional labels are visible")
+        func add(_ selection: PDFSelection, _ url: String) {
+            let link = PDFAnnotation(bounds: selection.bounds(for: page), forType: .link, withProperties: nil)
+            link.url = URL(string: url)
+            page.addAnnotation(link)
+        }
+        func checkProfile(_ expected: String?) throws {
+            guard let data = document.dataRepresentation() else { throw CocoaError(.fileWriteUnknown) }
+            guard case let .suggestions(result, _) = CVProfileReader.read(data, fingerprint: "linked-label") else {
+                preconditionFailure("the fictional contact header must be read")
+            }
+            check(result.values[.linkedin] == expected, "only one labeled candidate profile may fill LinkedIn")
+            check(!result.sections.contains { $0.text.contains("https://") }, "PDF link targets stay out of source text")
+        }
+        add(labels[1], "https://www.linkedin.com/in/other-example")
+        try checkProfile(nil)
+        add(labels[0], "https://www.linkedin.com/company/example")
+        try checkProfile(nil)
+        let candidate = "https://www.linkedin.com/in/nora-example"
+        add(labels[0], candidate)
+        try checkProfile(candidate)
+        add(labels[0], "https://www.linkedin.com/in/second-example")
+        try checkProfile(nil)
+    }
+
     static func main() throws {
+        try checkLinkedInAnnotation()
+        for availability in [" · On-site, hybrid or remote", " — Available Full-Time (On-Site, Hybrid, or Remote)"] {
+            let header = CVProfileSuggestions(text: "Nora Example\nJeddah, Saudi Arabia (Saudi National)" + availability + "\nnora@example.test",
+                                              fingerprint: "fictional-location-with-availability")
+            check(header.values[.city] == "Jeddah" && header.values[.country] == "SA"
+                && header.values[.workModes] == "on-site, hybrid, remote",
+                "read location and explicit availability as separate contact header details")
+        }
+        let qaRole = "Nora Example\nSoftware QA | Web, Mobile & API Testing\n"
+        let noLocation = CVProfileSuggestions(text: qaRole + "nora@example.test", fingerprint: "role-only")
+        let withLocation = CVProfileSuggestions(text: qaRole + "Jeddah, Saudi Arabia | Available immediately\nnora@example.test",
+                                                fingerprint: "role-and-location")
+        let inQatar = CVProfileSuggestions(text: "Nora Example\nDoha QA\nnora@example.test", fingerprint: "qatar")
+        check(noLocation.values[.city] == nil && noLocation.values[.country] == nil
+            && withLocation.values[.city] == "Jeddah" && withLocation.values[.country] == "SA"
+            && inQatar.values[.city] == "Doha" && inQatar.values[.country] == "QA",
+            "job abbreviations never override a real location, and city plus country code remains supported")
+        let nonPreference = CVProfileSuggestions(text: "Nora Example\nTarget countries: Saudi Arabia (Saudi National)\nWorked on on-site, hybrid or remote tooling\nnora@example.test",
+                                                 fingerprint: "fictional-narrative")
+        check(nonPreference.values[.city] == nil && nonPreference.values[.country] == nil
+            && nonPreference.values[.workModes] == nil, "targets and work descriptions do not set home location or preferences")
+
         let a = textPDF("Full name: Ada Example\nEmail: ada@example.test\nPhone: +966 501234567\nCity: Riyadh\nProfessional headline: Software Engineer\nSkills: Swift, PDFKit\nhttps://www.linkedin.com/in/ada-example\nhttps://example.com/portfolio")
         let b = textPDF("Full name: Bea Example\nEmail: bea@example.test\nPhone: +966 509876543")
         let realistic = textPDF("Career Finder Profile · 1\nAda Noor Example\nSoftware Engineer\nRiyadh, Saudi Arabia (UTC+3) · Available for synthetic roles\na.example@example.test | +966 501234567\nlinkedin.com/in/ada-noor-example\nProfessional Summary\nBuilt synthetic systems for testing.\nReferences\nBea Reviewer\nbea.reviewer@example.test | +966 509876543")
