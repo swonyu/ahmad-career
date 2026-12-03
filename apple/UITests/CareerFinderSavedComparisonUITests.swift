@@ -495,10 +495,22 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try tap(row("Riyadh", app: app), app: app)
         try wait("The selected Saved opening is on screen", app: app) { bars("Saved opportunity", app: app).count == 1 }
         try tap(app.buttons["Share job with a friend"], app: app)
-        let publicText = [role, employer, "Synthetic Harbor board",
-                          "https://example.com/synthetic/saved-comparison/riyadh"].joined(separator: "\n")
-        let preview = app.staticTexts[publicText]
-        try capture("public-preview", anchor: preview, app: app)
+        let lines = [role, employer, "Synthetic Harbor board"]
+        let address = "https://example.com/synthetic/saved-comparison/riyadh"
+        try wait("The share preview shows each public line and the URL", app: app) {
+            lines.enumerated().allSatisfy { index, line in
+                app.staticTexts["jobShare.line.\(index)"].label == line
+            } && app.staticTexts["jobShare.url"].label == address
+        }
+        try require(app.links.matching(NSPredicate(format: "label == %@", "Open employer posting")).count == 1,
+            "The employer posting is a link", app: app)
+        try require(app.buttons["jobShare.send"].exists
+            && app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count == 0,
+            "Share is a button and is not a link", app: app)
+        try require(app.links.matching(NSPredicate(format: "label == %@", address)).count == 0,
+            "The preview URL is text and is not a second destination", app: app)
+        try capture("public-preview", anchor: app.staticTexts["jobShare.url"], app: app,
+            companions: lines.indices.map { app.staticTexts["jobShare.line.\($0)"] })
         try tap(app.buttons["Share job link"], app: app)
 
         // Observe the system's Copy action without choosing it or any destination.
@@ -524,7 +536,10 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
             let hierarchy = app.debugDescription
             return !hierarchy.contains("identifier: 'ActivityListView'")
                 && navigationBarCount("Saved opportunity", in: hierarchy) == 1
-                && hierarchy.contains("identifier: 'jobShare.disclosure', label: '\(publicText)'")
+                && lines.enumerated().allSatisfy { index, line in
+                    hierarchy.contains("identifier: 'jobShare.line.\(index)', label: '\(line)'")
+                }
+                && hierarchy.contains("identifier: 'jobShare.url', label: '\(address)'")
         }
     }
 
@@ -549,7 +564,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         self.largeText = largeText
         let size = largeText ? "Largest text" : "Standard text"
         begin(language: language, phase: largeText ? "employer-return-accessibility" : "employer-return", note:
-            "\(size). The Riyadh row stays the exact title, employer and city control. When that card fits, the test requires its full bounds. When it is taller than the content area, the test taps the visible intersection, at least 44 by 44 points, and still requires full bounds for controls that fit, including the employer link. Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh, leaves the app, and returns to that posting. Share job with a friend is a disclosure; after that tap expands it, the preview is the one combined jobShare.preview text. A jobShare.url element is read only when it exists. The fixture stays offline. The test does not read a browser page, choose a destination, or contact an employer. Back keeps the same comparison selection.")
+            "\(size). The Riyadh row stays the exact title, employer and city control. When that card fits, the test requires its full bounds. When it is taller than the content area, the test taps the visible intersection, at least 44 by 44 points, and still requires full bounds for controls that fit, including the employer link. Saved detail opens only https://example.com/synthetic/saved-comparison/riyadh, leaves the app, and returns to that posting. Share job with a friend is a disclosure; after that tap expands it, the preview shows the role, employer, board and public URL. The fixture stays offline. The test does not read a browser page, choose a destination, or contact an employer. Back keeps the same comparison selection.")
         let app = try launch()
         try choose(a, selected: true, count: 1, app: app)
         try tapReadableRow(row("Riyadh", app: app), app: app)
@@ -609,40 +624,65 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
 
     private func requireReturnedPreview(_ identity: String, others: [String], app: XCUIApplication) throws {
         let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
-        // iOS can assign the disclosure's identifier to its child Text, so find
-        // the combined preview by the three public fields that identify this job.
-        let combined = app.staticTexts.matching(NSPredicate(
-            format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            role, employer, identity
-        )).firstMatch
-        // Split line and URL identifiers are absent unless a future layout adds them.
-        let splitURL = app.staticTexts["jobShare.url"]
-        func label(_ element: XCUIElement) -> String? {
-            guard element.exists else { return nil }
-            return element.label
-        }
+        let url = app.staticTexts["jobShare.url"]
+        let lines = (0..<3).map { app.staticTexts["jobShare.line.\($0)"] }
         try wait("The returned preview shows the selected synthetic posting", app: app) {
-            if let text = label(combined), text.contains(identity) { return true }
-            return label(splitURL) == identity
+            url.exists && url.label == identity && lines.allSatisfy { $0.exists }
         }
-        let shown: [String]
-        if label(splitURL) == identity {
-            let lines = (0..<3).map { app.staticTexts["jobShare.line.\($0)"] }
-            let lineLabels = lines.compactMap(label)
-            try require(lineLabels.count == lines.count,
-                "The split preview exposes each public line before its posting", app: app)
-            shown = lineLabels + [splitURL.label]
-            try require(shown.contains(role) && shown.contains(employer),
-                "The split preview still names the selected role and employer", app: app)
-        } else {
-            let text = label(combined) ?? ""
-            shown = [normalized(text)]
-            try require(shown[0].contains(role) && shown[0].contains(employer) && shown[0].contains(identity),
-                "The expanded share disclosure shows one combined preview for the selected role, employer and posting", app: app)
-        }
+        let shown = lines.map(\.label) + [url.label]
+        try require(shown.contains(role) && shown.contains(employer),
+            "The preview names the selected role and employer", app: app)
         try require(shown.allSatisfy { line in
             others.allSatisfy { !line.contains($0) } && privateMarks.allSatisfy { !line.contains($0) }
         }, "Return keeps only the selected public posting, with no follow-up or private note", app: app)
+    }
+
+    func testSharePreviewStaysPublicAtLargestTextEnglish() throws { try sharePreviewAtLargestText("en") }
+    func testSharePreviewStaysPublicAtLargestTextArabic() throws { try sharePreviewAtLargestText("ar") }
+
+    private func sharePreviewAtLargestText(_ language: String) throws {
+        largeText = true
+        begin(language: language, phase: "share-accessibility", note:
+            "Largest text, Saved detail only. The public preview is title, employer, board and the synthetic URL. The employer link is measured and not opened. No share destination is chosen.")
+        let app = try launch()
+        try tapReadableRow(row("Riyadh", app: app), app: app)
+        let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
+        try wait("The largest-text Saved detail is open", app: app) { bars(detailTitle, app: app).count == 1 }
+        let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
+        let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
+        let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))
+        try wait("The employer posting is one link", app: app) {
+            let sameControl = buttonQuery.count == 1 && linkQuery.element.frame.equalTo(buttonQuery.element.frame)
+            return linkQuery.count == 1 && (buttonQuery.count == 0 || sameControl)
+        }
+        let employerLink = linkQuery.element
+        try reveal(employerLink, app: app)
+        try require(whole(employerLink, app: app) && employerLink.frame.height >= 44,
+            "The employer link stays whole and at least 44 points at the largest text", app: app)
+        try tap(app.buttons[localized("Share job with a friend", "مشاركة الوظيفة مع صديق")], app: app)
+        let lines = [role, employer, "Synthetic Harbor board"]
+        let address = "https://example.com/synthetic/saved-comparison/riyadh"
+        try wait("The largest-text preview keeps each public line and the URL", app: app) {
+            lines.enumerated().allSatisfy { index, line in
+                app.staticTexts["jobShare.line.\(index)"].label == line
+            } && app.staticTexts["jobShare.url"].label == address
+        }
+        let url = app.staticTexts["jobShare.url"]
+        try reveal(url, app: app)
+        try require(whole(url, app: app) && url.frame.width <= viewport(app).width,
+            "The public URL wraps inside the row at the largest text", app: app)
+        let send = app.buttons["jobShare.send"]
+        try reveal(send, app: app)
+        try require(whole(send, app: app) && send.frame.height >= 44
+            && app.links.matching(NSPredicate(format: "identifier == %@", "jobShare.send")).count == 0,
+            "Share stays a whole 44-point button and is not a link", app: app)
+        try require(app.links.matching(NSPredicate(format: "label == %@", address)).count == 0,
+            "The preview URL is text and is not a second destination", app: app)
+        let privateMarks = ["2030", "٢٠٣٠", "Private", "ملاحظة"]
+        let shown = lines.indices.map { app.staticTexts["jobShare.line.\($0)"].label } + [url.label]
+        try require(shown.allSatisfy { line in privateMarks.allSatisfy { !line.contains($0) } },
+            "The public preview does not include the saved follow-up or a private note", app: app)
+        app.terminate()
     }
 }
 #endif

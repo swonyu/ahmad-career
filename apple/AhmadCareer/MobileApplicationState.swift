@@ -107,6 +107,7 @@ struct ApplicationWorkspaceSnapshot {
     let mode: String
     let liveSubmissionEnabled: Bool?
     let linkedInProfileSupported: Bool?
+    let supportsApprovedJobIDs: Bool
     let linkedInProfileSuggestion: LinkedInProfileSuggestion?
     let requiresClientContinuation: Bool
     init(_ value: [String: ApplicationValue], workspaceID: String) throws {
@@ -126,6 +127,7 @@ struct ApplicationWorkspaceSnapshot {
         var continuation: String?
         var liveEnabled: Bool?
         var linkedInSupported: Bool?
+        var scopedApproval = false
         if let capabilities = value["capabilities"] {
             guard case .object(let fields) = capabilities else { throw invalid() }
             if let declared = fields["liveEnabled"] {
@@ -135,6 +137,10 @@ struct ApplicationWorkspaceSnapshot {
             if let declared = fields["linkedinProfile"] {
                 guard case .bool(let supported) = declared else { throw invalid() }
                 linkedInSupported = supported
+            }
+            if let declared = fields["approvedJobIds"] {
+                guard case .bool(let supported) = declared else { throw invalid() }
+                scopedApproval = supported
             }
             if let declared = fields["dispatchContinuation"] {
                 guard let name = declared.string else { throw invalid() }
@@ -152,6 +158,7 @@ struct ApplicationWorkspaceSnapshot {
                   return items.allSatisfy { if case .object(let item) = $0 { return item["jobId"]?.string != nil && item["state"]?.string != nil }; return false }
               }) else { throw invalid() }
         self.profile = try ApplicationServerProfile(profile); self.jobs = jobs; self.attempts = attempts
+        supportsApprovedJobIDs = scopedApproval
         recoverablePlans = plans; activePlanIDs = active.compactMap(\.string); self.mode = mode
         liveSubmissionEnabled = liveEnabled
         linkedInProfileSupported = linkedInSupported
@@ -1347,6 +1354,30 @@ enum ApplicationReviewPolicy {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
     }
+    struct Approval: Equatable {
+        let planID: String
+        let digest: String
+        let jobIDs: Set<String>
+        let generation: Int?
+    }
+
+    static func approval(for plan: [String: ApplicationValue], revision: Int?, at now: Date = Date(), requireGeneration: Bool = false) -> Approval? {
+        guard current(plan, revision: revision, at: now),
+              let id = plan["id"]?.string, !id.isEmpty,
+              let digest = plan["digest"]?.string, !digest.isEmpty else { return nil }
+        let generation = plan["approvalGeneration"]?.integer
+        if requireGeneration || plan["approvalGeneration"] != nil {
+            guard let generation, (0...9_007_199_254_740_991).contains(generation) else { return nil }
+        }
+        let eligibleItems = plan["items"]?.array.map(\.object).filter { eligible($0, at: now) } ?? []
+        let jobIDs = Set(eligibleItems.compactMap { $0["jobId"]?.string }.filter { !$0.isEmpty })
+        guard !jobIDs.isEmpty, jobIDs.count == eligibleItems.count else { return nil }
+        return Approval(planID: id, digest: digest, jobIDs: jobIDs, generation: generation)
+    }
+
+    static func retryDates(_ items: [[String: ApplicationValue]]) -> [Date] {
+        items.compactMap { $0["state"]?.string == "rate_limited" ? date($0["retryAt"]?.string) : nil }
+    }
     /// Nothing can be sent yet, and at least one cooldown time is still in the future.
     static func waitsForRetry(_ items: [[String: ApplicationValue]], at now: Date = Date()) -> Bool {
         guard !items.isEmpty, items.allSatisfy({ !eligible($0, at: now) }) else { return false }
@@ -1403,16 +1434,16 @@ enum ApplicationPostingIdentity {
     }
 
     /// The review submit button reports this split. Eligible jobs are the accepted set. The rest keep their employer reason.
-    static func reviewSplit(_ items: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> ReviewSplit {
+    static func reviewSplit(_ items: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]], at now: Date = Date()) -> ReviewSplit {
         var ready = Set<String>()
         var blocked: [String: String] = [:]
         var unidentifiedEligible = 0
         for item in items {
             guard let identity = agreedIdentity(item, jobs: jobs) else {
-                if ApplicationReviewPolicy.eligible(item) { unidentifiedEligible += 1 }
+                if ApplicationReviewPolicy.eligible(item, at: now) { unidentifiedEligible += 1 }
                 continue
             }
-            if ApplicationReviewPolicy.eligible(item) {
+            if ApplicationReviewPolicy.eligible(item, at: now) {
                 ready.insert(identity)
             } else if blocked[identity] == nil {
                 blocked[identity] = item["reason"]?.string ?? "Complete this application on the employer's website."
