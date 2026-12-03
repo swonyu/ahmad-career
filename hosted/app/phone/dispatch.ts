@@ -20,8 +20,11 @@ function progress(workspace: Workspace, planId: string): string {
   return JSON.stringify({
     active: workspace.activePlanIds.includes(planId),
     plan: plan && { stopped: plan.stopped, items: plan.items.map(item => [item.jobId, item.state, item.retryAt, item.applicationId]) },
+    // An omitted count is not evidence of a new dispatch. Treating it as
+    // distinct from zero made an unchanged ready job look like progress and
+    // authorized another advance, up to the twenty-step cap.
     attempts: workspace.attempts.filter(attempt => attempt.planId === planId)
-      .map(attempt => [attempt.id, attempt.state, attempt.retryAt, attempt.applicationId, attempt.dispatchCount])
+      .map(attempt => [attempt.id, attempt.state, attempt.retryAt, attempt.applicationId, attempt.dispatchCount ?? 0])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
   });
 }
