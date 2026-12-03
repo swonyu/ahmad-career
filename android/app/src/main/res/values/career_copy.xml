@@ -65,6 +65,7 @@
     <string name="c_f9ab8a5542ae" formatted="false">"A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent."</string>
     <string name="c_2af956e60498" formatted="false">"A supported employer board or individual posting URL can be used. Other job links can still be added in Saved."</string>
     <string name="c_e3846d0f7c86" formatted="false">"A temporary device or storage problem may recover. Retrying does not resend an application."</string>
+    <string name="c_ef93a2cc0465" formatted="false">"A watched-search check is already running. Try again when it finishes."</string>
     <string name="c_5e4f8ed97214" formatted="false">"APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n"</string>
     <string name="c_fa3dec2685d7" formatted="false">"APPLICATIONS"</string>
     <string name="c_428f4d00b7ff" formatted="false">"About you"</string>
@@ -127,6 +128,9 @@
     <string name="c_c288e6478d16" formatted="false">"An opportunity could not be synchronized. No application was sent."</string>
     <string name="c_fe8367fc0e39" formatted="false">"An uncertain result will stay paused for verification. Opening an employer link does not count as a submission."</string>
     <string name="c_2c15470a0d78" formatted="false">"An unfinished edit was recovered"</string>
+    <string name="c_c6a582a00490" formatted="false">"Analyze a job posting with \\(.applicationName)"</string>
+    <string name="c_cacafaca7885" formatted="false">"Analyze job posting"</string>
+    <string name="c_234a15bb251c" formatted="false">"Analyze this job posting: \\(.$postingText)"</string>
     <string name="c_2c5e81714652" formatted="false">"Annual"</string>
     <string name="c_65095904d6da" formatted="false">"Annual fixed amounts"</string>
     <string name="c_471877b7f960" formatted="false">"Another app instance changed saved records. Export your unsaved drafts, then reopen this app before saving. Existing disk records were preserved."</string>
@@ -251,6 +255,8 @@
     <string name="c_f0750058f390" formatted="false">"Check application options"</string>
     <string name="c_8efb2035a282" formatted="false">"Check employer status"</string>
     <string name="c_5eae821ef729" formatted="false">"Check file fingerprint"</string>
+    <string name="c_409eea869cae" formatted="false">"Check for new jobs with \\(.applicationName)"</string>
+    <string name="c_00cbb728c0ba" formatted="false">"Check my watched search with \\(.applicationName)"</string>
     <string name="c_e17f8127b606" formatted="false">"Check original employer posting"</string>
     <string name="c_feee917a8150" formatted="false">"Check selected deadlines"</string>
     <string name="c_0344e68a3e84" formatted="false">"Check that the position is open and compare all mandatory requirements."</string>
@@ -259,8 +265,10 @@
     <string name="c_0997e16054a3" formatted="false">"Check the employer\'s current status before spending time on this application."</string>
     <string name="c_406445a498f6" formatted="false">"Check the entered information."</string>
     <string name="c_921d3f49a3d2" formatted="false">"Check the experience requirement"</string>
+    <string name="c_d9f814d73c89" formatted="false">"Check the saved watched search now and report newly found jobs."</string>
     <string name="c_a09d9d74febb" formatted="false">"Check the search fields and try again."</string>
     <string name="c_261aa6cc85eb" formatted="false">"Check this unfinished note before saving. The earlier saved file is kept."</string>
+    <string name="c_6be815dc01c0" formatted="false">"Check watched search now"</string>
     <string name="c_6d276b29a16d" formatted="false">"Check your board URLs and search fields. Only supported public employer boards can be searched."</string>
     <string name="c_7732287944e2" formatted="false">"Check your email"</string>
     <string name="c_0efd92a33590" formatted="false">"Checked"</string>
@@ -575,6 +583,7 @@
     <string name="c_70bdd5fe2f67" formatted="false">"Empty profile fields were filled from this CV on your phone. Check them before Save."</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>
     <string name="c_01ad75e05779" formatted="false">"Enter a connection code"</string>
+    <string name="c_96f95f19c429" formatted="false">"Enter a job title or skill to search."</string>
     <string name="c_326f70c7285f" formatted="false">"Enter a number from 0 to 60, or leave blank."</string>
     <string name="c_d00d10df7eee" formatted="false">"Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank."</string>
     <string name="c_3c5168de1403" formatted="false">"Enter an email address employers can reply to."</string>
@@ -620,6 +629,7 @@
     <string name="c_7691bc08dea7" formatted="false">"Fill from LinkedIn"</string>
     <string name="c_07545e91b899" formatted="false">"Filters changed · search to update results"</string>
     <string name="c_4f5af4200fcb" formatted="false">"Find an employer in the catalog"</string>
+    <string name="c_ac5a69decea2" formatted="false">"Find jobs with \\(.applicationName)"</string>
     <string name="c_4622feb5d8e0" formatted="false">"Find opportunities"</string>
     <string name="c_a39024eeb019" formatted="false">"Finish or stop this opportunity\'s application review before removing the saved link."</string>
     <string name="c_551d6bdb4270" formatted="false">"First or single name"</string>
@@ -715,10 +725,12 @@
     <string name="c_3d1c53ed238d" formatted="false">"Job follow-up"</string>
     <string name="c_cdcf2e42a160" formatted="false">"Job link"</string>
     <string name="c_0566beae4451" formatted="false">"Job links and applications"</string>
+    <string name="c_ef6ae418ee17" formatted="false">"Job posting text"</string>
     <string name="c_f3143bf58872" formatted="false">"Job preferences"</string>
     <string name="c_9e89263cb9bb" formatted="false">"Job results could not be verified. Earlier results are still available."</string>
     <string name="c_978c6332a5ad" formatted="false">"Job share preview"</string>
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
+    <string name="c_16bc4a0cfd99" formatted="false">"Job title or skill"</string>
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
     <string name="c_33186308849d" formatted="false">"Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below."</string>
     <string name="c_d59db53772a9" formatted="false">"Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish."</string>
@@ -886,6 +898,7 @@
     <string name="c_978d53a3aa4a" formatted="false">"No saved opportunities match."</string>
     <string name="c_887350081840" formatted="false">"No saved roles match this view."</string>
     <string name="c_2584ce818cae" formatted="false">"No verified Auto Apply connection is active. Use the employer links below."</string>
+    <string name="c_164265cea2c1" formatted="false">"No watched search is saved for the current workspace."</string>
     <string name="c_8ba391628be0" formatted="false">"Not accepted"</string>
     <string name="c_1d4ffa2b3478" formatted="false">"Not answered"</string>
     <string name="c_3de0546b8c29" formatted="false">"Not applied"</string>
@@ -917,6 +930,7 @@
     <string name="c_dc44601b3092" formatted="false">"Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new."</string>
     <string name="c_8caf315aae89" formatted="false">"On site"</string>
     <string name="c_f97da48734b6" formatted="false">"On this phone"</string>
+    <string name="c_280b7ebe4894" formatted="false">"On-device AI selected these posting excerpts: {0}"</string>
     <string name="c_d174badc7ea9" formatted="false">"One final look."</string>
     <string name="c_ccee928e5625" formatted="false">"One new match found in the latest complete check."</string>
     <string name="c_1fd8feed18f2" formatted="false">"One new role matches your watched search. Open Search to review."</string>
@@ -1013,6 +1027,7 @@
     <string name="c_715177eceecc" formatted="false">"Past listed deadline — verify employer status"</string>
     <string name="c_3bc258ca89a3" formatted="false">"Paste a Greenhouse or Lever board or job link, then tap Search jobs."</string>
     <string name="c_92f3c1be8415" formatted="false">"Paste a public Greenhouse or Lever employer board URL."</string>
+    <string name="c_9b087c5bcc63" formatted="false">"Paste some job-posting text to analyze."</string>
     <string name="c_331551b0de41" formatted="false">"Pending"</string>
     <string name="c_63dceb8800b2" formatted="false">"Phone"</string>
     <string name="c_35878f0bd6c1" formatted="false">"Phone (optional)"</string>
@@ -1387,13 +1402,18 @@
     <string name="c_9baf4fc6bf1c" formatted="false">"Search again for current, complete results before reviewing applications."</string>
     <string name="c_fbde64d2c7c0" formatted="false">"Search alerts are off."</string>
     <string name="c_a787e1d986d3" formatted="false">"Search and save jobs"</string>
+    <string name="c_be24e0a70a40" formatted="false">"Search complete. {0} jobs matched."</string>
     <string name="c_97136c30953e" formatted="false">"Search could not finish. Check your connection and try again; previous results are kept."</string>
     <string name="c_320113ee29d0" formatted="false">"Search countries"</string>
+    <string name="c_8bf8d6482797" formatted="false">"Search for jobs with \\(.applicationName)"</string>
+    <string name="c_a4f3097560a8" formatted="false">"Search incomplete. {0} jobs matched so far, but a complete total is unavailable."</string>
     <string name="c_84f88ea6f84d" formatted="false">"Search is temporarily busy. Wait before trying again."</string>
     <string name="c_989ecb5d07fd" formatted="false">"Search jobs"</string>
+    <string name="c_3e408c7f2eae" formatted="false">"Search jobs for \\(.$role) near \\(.$city)"</string>
     <string name="c_da850dcc501a" formatted="false">"Search listed Saudi employer boards"</string>
     <string name="c_0006c3853230" formatted="false">"Search listed Saudi employer boards in {0}"</string>
     <string name="c_3e55dd3eacec" formatted="false">"Search privacy and data use"</string>
+    <string name="c_193136b1f7bb" formatted="false">"Search public employer postings for a job title and optional city."</string>
     <string name="c_7ea99524fc86" formatted="false">"Search receipts by role, employer or reference"</string>
     <string name="c_a4d7f523fc25" formatted="false">"Search saved opportunities"</string>
     <string name="c_13c39b7376ca" formatted="false">"Search selected employer boards, save jobs and prepare applications."</string>
@@ -1672,6 +1692,7 @@
     <string name="c_aba8761ba0f7" formatted="false">"The saved search alert watch could not be read. It was preserved."</string>
     <string name="c_38c2f8261291" formatted="false">"The saved search in this backup is unreadable."</string>
     <string name="c_9e9c4d11c863" formatted="false">"The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup."</string>
+    <string name="c_e7408a7d8c92" formatted="false">"The saved watched search cannot be read. Its data was preserved."</string>
     <string name="c_d47546741ad5" formatted="false">"The saved workspace changed. Reopen its current details."</string>
     <string name="c_4fa2f15848e5" formatted="false">"The saved workspace could not be read completely. Its encrypted file is preserved."</string>
     <string name="c_286816eae97e" formatted="false">"The search alert watch could not be cleared from this phone. Try again."</string>
@@ -1735,6 +1756,7 @@
     <string name="c_d2f236ac3a37" formatted="false">"The suggested boards found no matches. Search Tamara\'s public board with these filters."</string>
     <string name="c_7c8dff065992" formatted="false">"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting."</string>
     <string name="c_7107257f5281" formatted="false">"The watched boards could not be checked completely. No alert was sent."</string>
+    <string name="c_fcfb08ac17f7" formatted="false">"The watched search could not be checked completely. Its baseline was not changed."</string>
     <string name="c_37716ef92b1a" formatted="false">"The workspace changed during its read."</string>
     <string name="c_3db20a5e7e11" formatted="false">"The workspace changed while choosing a PDF. Choose it again from the intended profile."</string>
     <string name="c_21d6a0d488e7" formatted="false">"The workspace changed while choosing a backup. Choose the file again from the destination workspace."</string>
@@ -1975,6 +1997,7 @@
     <string name="c_d31ff3ece3b1" formatted="false">"Use another service"</string>
     <string name="c_e94248aecc2f" formatted="false">"Use copied details"</string>
     <string name="c_020529f036bf" formatted="false">"Use date"</string>
+    <string name="c_164c0c5ef501" formatted="false">"Use on-device AI when available to select useful verbatim excerpts from pasted job-posting text."</string>
     <string name="c_332623790ade" formatted="false">"Use recommended boards"</string>
     <string name="c_3d62439b2bab" formatted="false">"Use saved city: {0}"</string>
     <string name="c_f5c515497c7b" formatted="false">"Use selected boards"</string>
@@ -2000,6 +2023,7 @@
     <string name="c_9013acb19714" formatted="false">"Use your device language, or choose English or Arabic."</string>
     <string name="c_e9a5035bb0b4" formatted="false">"Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."</string>
     <string name="c_4b4842a5c154" formatted="false">"Use {0} from CV: {1}"</string>
+    <string name="c_4994fe10e89e" formatted="false">"Useful posting excerpts: {0}"</string>
     <string name="c_00a993bc2e78" formatted="false">"Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save."</string>
     <string name="c_4f7838402f37" formatted="false">"Verified"</string>
     <string name="c_5a7cee746e28" formatted="false">"Verified support"</string>
@@ -2025,6 +2049,7 @@
     <string name="c_b19832280f3d" formatted="false">"Website or portfolio (optional)"</string>
     <string name="c_2975132481a7" formatted="false">"Weekly"</string>
     <string name="c_1afde71b02ce" formatted="false">"What comes next"</string>
+    <string name="c_0dde224bd43f" formatted="false">"Which city should I search?"</string>
     <string name="c_cb5a73d32bd4" formatted="false">"With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."</string>
     <string name="c_189b4e11cdad" formatted="false">"Work arrangement"</string>
     <string name="c_d0a9fd643f5c" formatted="false">"Work preferences"</string>
@@ -2159,6 +2184,8 @@
     <string name="c_bb2ea2de0493" formatted="false">"{0} listing checks failed; results may be incomplete."</string>
     <string name="c_cf8ed2be7c64" formatted="false">"{0} must be on one line with no more than 500 characters. Your unfinished draft is kept."</string>
     <string name="c_8b54c8664a49" formatted="false">"{0} need the employer website"</string>
+    <string name="c_d5eea6e5fdad" formatted="false">"{0} new jobs found. {1} earlier jobs are still awaiting their scheduled notification."</string>
+    <string name="c_c0da354b6a3a" formatted="false">"{0} new jobs found: {1}"</string>
     <string name="c_994fb74acb4c" formatted="false">"{0} new matches found in the latest complete check."</string>
     <string name="c_8b4801b25e95" formatted="false">"{0} new roles match your watched search. Open Search to review."</string>
     <string name="c_1d80d9072e3d" formatted="false">"{0} of 2 selected"</string>
