@@ -323,6 +323,8 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
+    @EnvironmentObject private var reminders: FollowUpReminders
+    @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var query = ""
     @State private var adding = false
     let followUpToday: String
@@ -355,6 +357,18 @@ private struct NativeSavedScreen: View {
             return (left.value["title"]?.string ?? "").localizedStandardCompare(right.value["title"]?.string ?? "") == .orderedAscending
         }
     }
+    private var followUpFootnote: String {
+        if !remind {
+            return "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled."
+        }
+        if reminders.denied {
+            return "Overdue follow-ups appear first. Allow notifications in iPhone Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled."
+        }
+        if reminders.schedulingFailed {
+            return "Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A time that has already passed is not scheduled."
+        }
+        return "Overdue follow-ups appear first. A future due date sends one notification at 9 AM. A time that has already passed is not scheduled."
+    }
     private var savedEmptyRecovery: NativeSavedEmptyRecovery? {
         guard applicationJobs.isEmpty, jobs.isEmpty else { return nil }
         return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
@@ -366,9 +380,10 @@ private struct NativeSavedScreen: View {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
                 if filter == .followUps {
-                    Text(l10n("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled."))
+                    Text(l10n(followUpFootnote))
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("saved.followUpReminderNote")
                 }
             }
             if !applications.savedOpportunities.isEmpty {

@@ -967,6 +967,9 @@
     <string name="c_5b6ef13156d7" formatted="false">"Outside current country coverage"</string>
     <string name="c_712afa80a899" formatted="false">"Overdue follow-up · "</string>
     <string name="c_55c59944bfe0" formatted="false">"Overdue follow-up · {0}"</string>
+    <string name="c_af92fd3df092" formatted="false">"Overdue follow-ups appear first. A future due date sends one notification at 9 AM. A time that has already passed is not scheduled."</string>
+    <string name="c_7bc407ed232a" formatted="false">"Overdue follow-ups appear first. Allow notifications in iPhone Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled."</string>
+    <string name="c_3bd68305682d" formatted="false">"Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A time that has already passed is not scheduled."</string>
     <string name="c_dcb540671adb" formatted="false">"Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled."</string>
     <string name="c_04a9b172860b" formatted="false">"PDF CV added"</string>
     <string name="c_4625a5c1f016" formatted="false">"PDF CV needed"</string>

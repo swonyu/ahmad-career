@@ -967,6 +967,9 @@
     <string name="c_5b6ef13156d7" formatted="false">"خارج نطاق البلدان الحالي"</string>
     <string name="c_712afa80a899" formatted="false">"متابعة متأخرة · "</string>
     <string name="c_55c59944bfe0" formatted="false">"متابعة متأخرة · {0}"</string>
+    <string name="c_af92fd3df092" formatted="false">"تظهر المتابعات المتأخرة أولًا. يصلك إشعار واحد الساعة ٩ صباحًا في موعد لم يأتِ بعد. لا يُجدول وقت مضى."</string>
+    <string name="c_7bc407ed232a" formatted="false">"تظهر المتابعات المتأخرة أولًا. اسمح بالإشعارات في إعدادات iPhone ليصلك إشعار الساعة ٩ صباحًا في موعد لم يأتِ بعد. لا يُجدول وقت مضى."</string>
+    <string name="c_3bd68305682d" formatted="false">"تظهر المتابعات المتأخرة أولًا. تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا. لا يُجدول وقت مضى."</string>
     <string name="c_dcb540671adb" formatted="false">"تظهر المتابعات المتأخرة أولًا. فعّل تذكيرات المتابعة في الإعدادات ليصلك إشعار الساعة ٩ صباحًا في موعد لم يأتِ بعد. لا يُجدول وقت مضى."</string>
     <string name="c_04a9b172860b" formatted="false">"أُضيفت السيرة الذاتية بصيغة PDF"</string>
     <string name="c_4625a5c1f016" formatted="false">"السيرة الذاتية بصيغة PDF مطلوبة"</string>

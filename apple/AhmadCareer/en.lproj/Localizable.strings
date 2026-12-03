@@ -965,6 +965,9 @@
 "Outside current country coverage" = "Outside current country coverage";
 "Overdue follow-up · " = "Overdue follow-up · ";
 "Overdue follow-up · {0}" = "Overdue follow-up · {0}";
+"Overdue follow-ups appear first. A future due date sends one notification at 9 AM. A time that has already passed is not scheduled." = "Overdue follow-ups appear first. A future due date sends one notification at 9 AM. A time that has already passed is not scheduled.";
+"Overdue follow-ups appear first. Allow notifications in iPhone Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled." = "Overdue follow-ups appear first. Allow notifications in iPhone Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled.";
+"Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A time that has already passed is not scheduled." = "Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A time that has already passed is not scheduled.";
 "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled." = "Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled.";
 "PDF CV added" = "PDF CV added";
 "PDF CV needed" = "PDF CV needed";

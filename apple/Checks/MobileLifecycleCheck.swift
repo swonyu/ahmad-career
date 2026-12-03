@@ -1743,6 +1743,14 @@ private final class LifecycleSuite {
             try check(saved.contains("PhoneRecordDay.followUpCaption(day, today: followUpToday)")
                 && !saved.contains("significantTimeChangeNotification"),
                 "Saved uses the refreshed day and does not add a second midnight subscription")
+            try check(saved.contains("if !remind {")
+                && saved.contains("Overdue follow-ups appear first. Turn on follow-up reminders in Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled.")
+                && saved.contains("if reminders.denied {")
+                && saved.contains("Overdue follow-ups appear first. Allow notifications in iPhone Settings for a 9 AM notification on a future due date. A time that has already passed is not scheduled.")
+                && saved.contains("if reminders.schedulingFailed {")
+                && saved.contains("Overdue follow-ups appear first. Some reminders could not be scheduled. Reopen the app to retry. A time that has already passed is not scheduled.")
+                && saved.contains("Overdue follow-ups appear first. A future due date sends one notification at 9 AM. A time that has already passed is not scheduled."),
+                "The Saved follow-up note matches reminders that are off, denied, partially failed, or scheduled")
             scenarios += 1
         }
         // Local stage/date/note data is durable, canceled edits do nothing, and clearing applied is deliberate.
