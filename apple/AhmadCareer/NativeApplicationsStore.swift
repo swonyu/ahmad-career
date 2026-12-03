@@ -1330,12 +1330,24 @@ final class NativeApplicationsStore: ObservableObject {
         let identity = MobileApplicationPolicy.jobIdentity(url)
         return jobs.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
     }
+    private var markedApplicationIdentities: Set<String> {
+        var identities = Set<String>()
+        for record in state.applicationRecords where (record.scope == state.recordScope || record.scope.isLocal)
+            && !record.archived && record.appliedElsewhere {
+            let identity = MobileApplicationPolicy.jobIdentity(record.job.url)
+            if !identity.isEmpty { identities.insert(identity) }
+        }
+        return identities
+    }
+    var applicationHistoryIdentities: Set<String> {
+        // Only attribute an attempt to a role when the receipt and saved job agree.
+        markedApplicationIdentities.union(attempts.compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: jobs) })
+    }
     func hasPriorApplicationOrMarked(url: String) -> Bool {
         let identity = MobileApplicationPolicy.jobIdentity(url)
         guard !identity.isEmpty else { return false }
         return attempts.contains { ApplicationPostingIdentity.priorAttemptIdentities($0, jobs: jobs).contains(identity) }
-            || state.applicationRecords.contains { ($0.scope == state.recordScope || $0.scope.isLocal)
-                && MobileApplicationPolicy.jobIdentity($0.job.url) == identity && !$0.archived && $0.appliedElsewhere }
+            || markedApplicationIdentities.contains(identity)
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
                 sourceName: String? = nil, checkedAt: String? = nil) async -> Bool {

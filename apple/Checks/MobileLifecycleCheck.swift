@@ -2733,6 +2733,8 @@ private final class LifecycleSuite {
             try check(store.hasPriorApplicationOrMarked(url: nestedURL), "A receipt URL nested on the job still blocks that posting")
             try check(store.hasPriorApplicationOrMarked(url: swappedURL) && store.hasPriorApplicationOrMarked(url: swappedSavedURL),
                       "A receipt whose link contradicts its saved job blocks both postings")
+            try check(store.applicationHistoryIdentities == Set([rejectedURL, sentURL, omittedCountURL, linkedURL, nestedURL].map(MobileApplicationPolicy.jobIdentity)),
+                      "Search review attributes only matching receipts to a result, including supported and employer-site jobs")
             try check(!store.hasPriorApplicationOrMarked(url: otherURL), "An unrelated posting is not blocked by another job's receipt")
             try check(!service.calls.contains { ["prepare", "submit", "advance", "stop"].contains($0.route) },
                       "Recognizing a prior attempt does not prepare or send an application")
