@@ -588,6 +588,21 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             reveal(save, in: app)
             XCTAssertTrue(save.isHittable, save.label)
             XCTAssertTrue(save.label.contains(language == "ar" ? "حفظ الفرصة" : "Save opportunity"), save.label)
+            save.tap()
+            let saved = app.descendants(matching: .any).matching(identifier: "discovery.saved").firstMatch
+            let savedDeadline = Date().addingTimeInterval(18)
+            let savedText = language == "ar" ? "محفوظة لمراجعة التقديم" : "Saved for application review"
+            while Date() < savedDeadline {
+                if saved.exists && saved.label.contains(savedText) { break }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            reveal(saved, in: app)
+            XCTAssertTrue(saved.isHittable, saved.label)
+            XCTAssertTrue(saved.label.contains(savedText), saved.label)
+            let track = app.descendants(matching: .any).matching(identifier: "discovery.trackOpportunity").firstMatch
+            reveal(track, in: app)
+            XCTAssertTrue(track.isHittable, track.label)
+            XCTAssertTrue(track.label.contains(language == "ar" ? "متابعة هذه الفرصة" : "Track this opportunity"), track.label)
             app.terminate()
         }
     }

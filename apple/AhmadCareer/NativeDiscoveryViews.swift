@@ -153,7 +153,11 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.retryAfter")
                     }
                     if discovery.catalog == nil && !discovery.loadingCatalog && discovery.catalogError == nil {
-                        Button(l10n("Retry employer directory")) { Task { await discovery.loadCatalog() } }
+                        Button { Task { await discovery.loadCatalog() } } label: {
+                            Text(l10n("Retry employer directory"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if discovery.canRetrySubmittedSearch {
                         Button { Task { await discovery.retrySubmittedSearch() } } label: {
@@ -176,10 +180,13 @@ struct NativeDiscoveryScreen: View {
                     Label(l10n(issue), systemImage: "exclamationmark.circle")
                         .font(.subheadline).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.catalogError")
-                    Button(l10n("Retry employer directory")) { Task { await discovery.loadCatalog() } }
-                        .frame(minHeight: 44)
-                        .disabled(discovery.loadingCatalog)
-                        .accessibilityIdentifier("discovery.retryCatalog")
+                    Button { Task { await discovery.loadCatalog() } } label: {
+                        Text(l10n("Retry employer directory"))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .disabled(discovery.loadingCatalog)
+                    .accessibilityIdentifier("discovery.retryCatalog")
                 }
             }
             if let notice = discovery.storageNotice {
@@ -187,10 +194,12 @@ struct NativeDiscoveryScreen: View {
                     Label(l10n(notice), systemImage: "exclamationmark.triangle")
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.storageNotice")
-                    Button(l10n(discovery.savedSearchRestoreBlocked ? "Retry previous search" : "Retry saving search"),
-                           action: discovery.retrySavedSearch)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("discovery.retrySavedSearch")
+                    Button(action: discovery.retrySavedSearch) {
+                        Text(l10n(discovery.savedSearchRestoreBlocked ? "Retry previous search" : "Retry saving search"))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityIdentifier("discovery.retrySavedSearch")
                 }
             }
             if let page = discovery.page {
@@ -734,10 +743,13 @@ struct NativeDiscoveryBoards: View {
                     Section {
                         Text(l10n(issue)).font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("discovery.catalogError")
-                        Button(l10n("Retry employer directory")) { Task { await discovery.loadCatalog() } }
-                            .frame(minHeight: 44)
-                            .disabled(discovery.loadingCatalog)
-                            .accessibilityIdentifier("discovery.retryCatalog")
+                        Button { Task { await discovery.loadCatalog() } } label: {
+                            Text(l10n("Retry employer directory"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .disabled(discovery.loadingCatalog)
+                        .accessibilityIdentifier("discovery.retryCatalog")
                     }
                 }
                 if let issue = discovery.error {
@@ -805,8 +817,12 @@ private struct NativeDiscoveryJobDetail: View {
                     .accessibilityIdentifier("discovery.saved")
                     if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
                        let id = saved["id"]?.string {
-                        NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
-                            .accessibilityIdentifier("discovery.trackOpportunity")
+                        NavigationLink { NativeSavedApplicationDetail(id: id) } label: {
+                            Text(l10n("Track this opportunity"))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("discovery.trackOpportunity")
                     }
                 } else {
                     Button {
