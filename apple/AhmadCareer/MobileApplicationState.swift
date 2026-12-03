@@ -1318,10 +1318,10 @@ enum ApplicationReviewPolicy {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
     }
-    /// Nothing can be sent yet, and every item has a cooldown time still in the future.
+    /// Nothing can be sent yet, and at least one cooldown time is still in the future.
     static func waitsForRetry(_ items: [[String: ApplicationValue]], at now: Date = Date()) -> Bool {
         guard !items.isEmpty, items.allSatisfy({ !eligible($0, at: now) }) else { return false }
-        return items.allSatisfy { item in
+        return items.contains { item in
             item["state"]?.string == "rate_limited" && date(item["retryAt"]?.string) != nil
         }
     }

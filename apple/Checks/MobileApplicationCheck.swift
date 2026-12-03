@@ -192,8 +192,10 @@ struct MobileApplicationCheck {
               "A cooldown that has ended is ready instead of being held for a later retry")
         check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: nil)], at: retryNow),
               "A cooldown without a retry time does not stay open")
-        check(!ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry), retryItem("rate_limited", at: futureRetry)], at: retryNow),
-              "A blocked job is not kept open because another job is waiting")
+        check(ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+              "A blocked neighbor does not discard a job that is still waiting for its cooldown")
+        check(!ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry)], at: retryNow),
+              "A blocked batch with nothing waiting is not held open")
         check(!ApplicationReviewPolicy.waitsForRetry([retryItem("ready", at: nil), retryItem("rate_limited", at: futureRetry)], at: retryNow),
               "A ready job is reviewed immediately")
         for state in ["ready", "dispatching", "uncertain", "rate_limited", "rejected", "blocked", "cancelled"] {
