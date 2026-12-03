@@ -5,7 +5,7 @@ import Foundation
 /// journeys. It never constructs an HTTP client or reads production storage.
 @MainActor
 final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
-    enum Sequence: String, Codable { case ab, bc, cb, unavailable }
+    enum Sequence: String, Codable { case ab, bc, cb, bd, unavailable }
     private struct Event: Codable {
         let kind: String
         let sequence: Sequence
@@ -65,7 +65,8 @@ final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
         let all = [
             job(101, title: "Service Designer", location: "Amman", country: "JO", remote: false),
             job(102, title: "Service Designer", location: "Toronto", country: "CA", remote: false),
-            job(103, title: "Senior Service Designer", location: "Remote", country: "GB", remote: true)
+            job(103, title: "Senior Service Designer", location: "Remote", country: "GB", remote: true),
+            job(104, title: "Product Researcher", location: "Remote", country: "GB", remote: true)
         ]
         let jobs: [DiscoveryJob]
         switch sequence {
@@ -74,6 +75,7 @@ final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
         // sequence deliberately changes order without introducing an identity.
         case .bc: jobs = [all[2], all[1]]
         case .cb: jobs = [all[1], all[2]]
+        case .bd: jobs = [all[1], all[3]]
         case .unavailable: jobs = []
         }
         try record("search", returnedIDs: jobs.map(\.id))

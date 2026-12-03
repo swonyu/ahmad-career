@@ -107,6 +107,7 @@ struct ApplicationWorkspaceSnapshot {
     let mode: String
     let liveSubmissionEnabled: Bool?
     let linkedInProfileSupported: Bool?
+    let supportsApprovedJobIDs: Bool
     let linkedInProfileSuggestion: LinkedInProfileSuggestion?
     let requiresClientContinuation: Bool
     init(_ value: [String: ApplicationValue], workspaceID: String) throws {
@@ -126,6 +127,7 @@ struct ApplicationWorkspaceSnapshot {
         var continuation: String?
         var liveEnabled: Bool?
         var linkedInSupported: Bool?
+        var scopedApproval = false
         if let capabilities = value["capabilities"] {
             guard case .object(let fields) = capabilities else { throw invalid() }
             if let declared = fields["liveEnabled"] {
@@ -135,6 +137,10 @@ struct ApplicationWorkspaceSnapshot {
             if let declared = fields["linkedinProfile"] {
                 guard case .bool(let supported) = declared else { throw invalid() }
                 linkedInSupported = supported
+            }
+            if let declared = fields["approvedJobIds"] {
+                guard case .bool(let supported) = declared else { throw invalid() }
+                scopedApproval = supported
             }
             if let declared = fields["dispatchContinuation"] {
                 guard let name = declared.string else { throw invalid() }
@@ -152,6 +158,7 @@ struct ApplicationWorkspaceSnapshot {
                   return items.allSatisfy { if case .object(let item) = $0 { return item["jobId"]?.string != nil && item["state"]?.string != nil }; return false }
               }) else { throw invalid() }
         self.profile = try ApplicationServerProfile(profile); self.jobs = jobs; self.attempts = attempts
+        supportsApprovedJobIDs = scopedApproval
         recoverablePlans = plans; activePlanIDs = active.compactMap(\.string); self.mode = mode
         liveSubmissionEnabled = liveEnabled
         linkedInProfileSupported = linkedInSupported
@@ -167,9 +174,10 @@ struct PhoneOpportunityDraft: Codable, Equatable {
     var location = ""
     var country = ""
     var hasContent: Bool { [url, title, company, location, country].contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
+    static let storageLimitMessage = "Keep the link under 4,096 characters and each opportunity detail under 500 characters."
     var storageError: String? {
         guard url.count <= 4_096, title.count <= 500, company.count <= 500, location.count <= 500, country.count <= 2 else {
-            return "Keep the link under 4,096 characters and each opportunity detail under 500 characters."
+            return Self.storageLimitMessage
         }
         return nil
     }
@@ -213,6 +221,12 @@ enum PhoneRecordDay {
         let parts = calendar(zone: zone).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
+    /// Saved row wording for one stored follow-up day. The day itself is not changed.
+    static func followUpCaption(_ day: String, today: String) -> String {
+        if day < today { return "Overdue follow-up · {0}" }
+        if day == today { return "Follow up today · {0}" }
+        return "Follow up · {0}"
+    }
 }
 
 struct PhoneRecordScope: Codable, Hashable {
@@ -255,7 +269,7 @@ enum PhoneSavedJobMetadata {
         guard valid(preferred), valid(previous),
               let nextURL = preferred["url"]?.string, let oldURL = previous["url"]?.string,
               MobileApplicationPolicy.jobURL(nextURL) != nil, MobileApplicationPolicy.jobURL(oldURL) != nil,
-              MobileApplicationPolicy.jobIdentity(nextURL) == MobileApplicationPolicy.jobIdentity(oldURL) else { return preferred }
+              MobileApplicationPolicy.savedPresentationIdentity(nextURL) == MobileApplicationPolicy.savedPresentationIdentity(oldURL) else { return preferred }
         var result = preferred
         if (result["sourceName"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true),
            let name = previous["sourceName"]?.string { result["sourceName"] = .string(name) }
@@ -287,6 +301,13 @@ struct PhoneSavedComparisonItem {
     let conflictingRecords: Bool
 }
 
+enum PhoneSavedComparisonFacts {
+    /// A bookmark with no private record is not the explicit Saved stage. Several active records stay unresolved.
+    static func stage(activeRecords: Int, recorded: PhoneApplicationStage?) -> PhoneApplicationStage? {
+        activeRecords == 1 ? recorded : nil
+    }
+}
+
 struct PhoneRecordJob: Codable, Equatable {
     var url: String
     var title: String
@@ -305,7 +326,7 @@ struct PhoneRecordJob: Codable, Equatable {
         sourceName = job["sourceName"]?.string; checkedAt = job["checkedAt"]?.string
         historicalProjection = job["_careerHistoricalText"]?.bool == true ? true : nil
     }
-    var identity: String { MobileApplicationPolicy.jobIdentity(url) }
+    var identity: String { MobileApplicationPolicy.savedPresentationIdentity(url) }
     var valid: Bool {
         // A stored opportunity may predate the new-entry URL limit. Keep its exact safe URL.
         historicalProjection != true && MobileApplicationPolicy.jobURL(url) != nil
@@ -367,7 +388,7 @@ struct PhoneRecordDraft: Codable, Equatable {
 }
 
 /// A checkpoint is an unfinished edit, never an applied mark or provider receipt.
-struct PhoneRecordDraftCheckpoint: Codable, Equatable {
+struct PhoneRecordDraftCheckpoint: Equatable {
     var scope: PhoneRecordScope
     var identity: String
     var job: PhoneRecordJob
@@ -380,6 +401,34 @@ struct PhoneRecordDraftCheckpoint: Codable, Equatable {
             && PhoneRecordDay.valid(draft.appliedOn) && PhoneRecordDay.valid(draft.followUpOn)
             && (recordID == nil || UUID(uuidString: recordID!) != nil)
             && (revision == nil || revision! > 0)
+    }
+}
+
+extension PhoneRecordDraftCheckpoint: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case scope, identity, job, recordID, revision, draft
+    }
+    /// An older comparison key can spell the same posting with a different query order or attribution key.
+    /// Reading it adopts the current key so the unfinished note stays attached. A different posting stays unchanged.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scope = try c.decode(PhoneRecordScope.self, forKey: .scope)
+        var stored = try c.decode(String.self, forKey: .identity)
+        job = try c.decode(PhoneRecordJob.self, forKey: .job)
+        recordID = try c.decodeIfPresent(String.self, forKey: .recordID)
+        revision = try c.decodeIfPresent(Int.self, forKey: .revision)
+        draft = try c.decode(PhoneRecordDraft.self, forKey: .draft)
+        if stored != job.identity, MobileApplicationPolicy.savedPresentationIdentity(stored) == job.identity { stored = job.identity }
+        identity = stored
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(scope, forKey: .scope)
+        try c.encode(identity, forKey: .identity)
+        try c.encode(job, forKey: .job)
+        try c.encodeIfPresent(recordID, forKey: .recordID)
+        try c.encodeIfPresent(revision, forKey: .revision)
+        try c.encode(draft, forKey: .draft)
     }
 }
 
@@ -1300,20 +1349,132 @@ enum ApplicationReviewPolicy {
             return (item["payloadSummary"]?.object["linkedin"]?.string ?? "") == link
         } == true
     }
-    static func date(_ value: String?) -> Date? {
-        guard let value else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: value) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: value)
-    }
+    static func date(_ value: String?) -> Date? { MobileApplicationPolicy.date(value) }
     static func eligible(_ item: [String: ApplicationValue], at now: Date = Date()) -> Bool {
         if item["state"]?.string == "ready" { return true }
         return item["state"]?.string == "rate_limited" && (date(item["retryAt"]?.string).map { $0 <= now } ?? false)
     }
+    struct Approval: Equatable {
+        let planID: String
+        let digest: String
+        let jobIDs: Set<String>
+        let generation: Int?
+    }
+
+    static func approval(for plan: [String: ApplicationValue], revision: Int?, at now: Date = Date(), requireGeneration: Bool = false) -> Approval? {
+        guard current(plan, revision: revision, at: now),
+              let id = plan["id"]?.string, !id.isEmpty,
+              let digest = plan["digest"]?.string, !digest.isEmpty else { return nil }
+        let generation = plan["approvalGeneration"]?.integer
+        if requireGeneration || plan["approvalGeneration"] != nil {
+            guard let generation, (0...9_007_199_254_740_991).contains(generation) else { return nil }
+        }
+        let eligibleItems = plan["items"]?.array.map(\.object).filter { eligible($0, at: now) } ?? []
+        let jobIDs = Set(eligibleItems.compactMap { $0["jobId"]?.string }.filter { !$0.isEmpty })
+        guard !jobIDs.isEmpty, jobIDs.count == eligibleItems.count else { return nil }
+        return Approval(planID: id, digest: digest, jobIDs: jobIDs, generation: generation)
+    }
+
+    static func retryDates(_ items: [[String: ApplicationValue]]) -> [Date] {
+        items.compactMap { $0["state"]?.string == "rate_limited" ? date($0["retryAt"]?.string) : nil }
+    }
+    /// Nothing can be sent yet, and at least one cooldown time is still in the future.
+    static func waitsForRetry(_ items: [[String: ApplicationValue]], at now: Date = Date()) -> Bool {
+        guard !items.isEmpty, items.allSatisfy({ !eligible($0, at: now) }) else { return false }
+        return items.contains { item in
+            item["state"]?.string == "rate_limited" && date(item["retryAt"]?.string) != nil
+        }
+    }
     static func current(_ plan: [String: ApplicationValue], revision: Int?, at now: Date = Date()) -> Bool {
         !plan["stopped", default: .bool(false)].bool && revision != nil && plan["profileRevision"]?.integer == revision
             && (date(plan["expiresAt"]?.string).map { $0 > now } ?? false)
+    }
+}
+
+/// One posting identity for current-search prepare, review submission, receipts, and prior attempts.
+enum ApplicationPostingIdentity {
+    static func savedJobURL(jobID: String?, jobs: [[String: ApplicationValue]]) -> String? {
+        guard let jobID, !jobID.isEmpty else { return nil }
+        let url = jobs.first { $0["id"]?.string == jobID }?["url"]?.string
+        guard let url, !url.isEmpty else { return nil }
+        return url
+    }
+
+    /// A prepared row that names a saved job must still match that job.
+    static func agreedIdentity(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> String? {
+        if let jobID = nonempty(row["jobId"]?.string), savedJobURL(jobID: jobID, jobs: jobs) == nil { return nil }
+        let identities = postingIdentities(row, jobs: jobs)
+        return identities.count == 1 ? identities.first : nil
+    }
+
+    /// Every distinct public posting named by the service row or its saved job.
+    static func postingIdentities(_ row: [String: ApplicationValue], jobs: [[String: ApplicationValue]]) -> Set<String> {
+        let links = [row["url"]?.string, row["job"]?.object["url"]?.string,
+                     savedJobURL(jobID: row["jobId"]?.string, jobs: jobs)]
+        return Set(links.compactMap(nonempty).map(MobileApplicationPolicy.jobIdentity).filter { !$0.isEmpty })
+    }
+
+    /// The unapproved review opens only when every item is a distinct posting in this batch.
+    static func matchesPreparedBatch(_ items: [[String: ApplicationValue]], batchIdentities: Set<String>, jobs: [[String: ApplicationValue]]) -> Bool {
+        guard items.count == batchIdentities.count, !batchIdentities.isEmpty else { return false }
+        var matched = Set<String>()
+        for item in items {
+            guard let identity = agreedIdentity(item, jobs: jobs),
+                  batchIdentities.contains(identity),
+                  matched.insert(identity).inserted else { return false }
+        }
+        return matched == batchIdentities
+    }
+
+    struct ReviewSplit {
+        var ready: Set<String>
+        var blocked: [String: String]
+        /// Eligible rows whose link and saved job do not name one posting. The review must not send them.
+        var unidentifiedEligible: Int
+    }
+
+    /// The review submit button reports this split. Eligible jobs are the accepted set. The rest keep their employer reason.
+    static func reviewSplit(_ items: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]], at now: Date = Date()) -> ReviewSplit {
+        var ready = Set<String>()
+        var blocked: [String: String] = [:]
+        var unidentifiedEligible = 0
+        for item in items {
+            guard let identity = agreedIdentity(item, jobs: jobs) else {
+                if ApplicationReviewPolicy.eligible(item, at: now) { unidentifiedEligible += 1 }
+                continue
+            }
+            if ApplicationReviewPolicy.eligible(item, at: now) {
+                ready.insert(identity)
+            } else if blocked[identity] == nil {
+                blocked[identity] = item["reason"]?.string ?? "Complete this application on the employer's website."
+            }
+        }
+        return ReviewSplit(ready: ready, blocked: blocked, unidentifiedEligible: unidentifiedEligible)
+    }
+
+    /// A later batch opens only when every accepted posting has a settled receipt from one of these submitted plans
+    /// and none of those plans still has an open receipt for it. Settlement uses `receiptIsSettled`: verified confirmation,
+    /// rejection, or cancellation. Another plan, an extra row, a missing link, or links that disagree do not settle a posting.
+    static func everyAcceptedPostingSettled(accepted: Set<String>, receipts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]], planIDs: Set<String>) -> Bool {
+        guard !accepted.isEmpty, !planIDs.isEmpty else { return false }
+        var settled = Set<String>()
+        var open = Set<String>()
+        for row in receipts {
+            guard let planID = nonempty(row["planId"]?.string), planIDs.contains(planID) else { continue }
+            let identities = postingIdentities(row, jobs: jobs)
+            if MobileApplicationPolicy.receiptIsSettled(row) {
+                if identities.count == 1, let identity = identities.first, accepted.contains(identity) {
+                    settled.insert(identity)
+                }
+            } else {
+                open.formUnion(accepted.intersection(identities))
+            }
+        }
+        return open.isEmpty && settled == accepted
+    }
+
+    private static func nonempty(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        return value
     }
 }

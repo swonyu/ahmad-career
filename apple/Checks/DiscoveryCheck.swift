@@ -319,6 +319,27 @@ private final class DiscoverySuite {
         do {
             let service = DiscoveryStub(historyPage([1, 2])); let (model, _) = store(service)
             model.query = query; await model.search()
+            try check(!model.showsCompactZeroNewComparison, "A first baseline does not claim a completed zero-new comparison")
+            service.handle = { _, _ in self.historyPage([2, 3]) }; await model.search()
+            try check(model.newJobCount == 1 && !model.showsCompactZeroNewComparison,
+                      "A genuinely new result keeps the full comparison controls")
+            service.handle = { _, _ in self.historyPage([3, 2]) }; await model.search()
+            try check(model.newJobCount == 0 && model.showsCompactZeroNewComparison && model.visibleJobs.count == 2,
+                      "Only the complete, unfiltered zero-new comparison condenses to its count")
+            model.showNewOnly = true
+            try check(model.newJobCount == 0 && model.showNewOnly && !model.showsCompactZeroNewComparison && model.visibleJobs.isEmpty,
+                      "A selected zero-new filter keeps its reset controls available")
+            model.showNewOnly = false
+            try check(model.showsCompactZeroNewComparison && model.visibleJobs.count == 2,
+                      "Clearing the selected filter restores all results and the compact count")
+            service.handle = { _, _ in self.historyPage([3, 2], matched: 3, cursor: "more") }; await model.search()
+            try check(model.searchNewResult?.coverageLimited == true && !model.showsCompactZeroNewComparison,
+                      "Incomplete comparison coverage keeps the explanation and filter visible")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(historyPage([1, 2])); let (model, _) = store(service)
+            model.query = query; await model.search()
             service.handle = { _, _ in self.historyPage([2, 3], matched: 3, cursor: "more") }; await model.search()
             model.showNewOnly = true; service.handle = { _, _ in self.historyPage([4], matched: 3) }; await model.search(more: true)
             try check(model.searchNewResult?.newIds == [historyJob(3).id, historyJob(4).id] && model.showNewOnly && model.visibleJobs.count == 2 && model.jobs.count == 3,
@@ -598,6 +619,185 @@ private final class DiscoverySuite {
             let unique = CurrentSearchApplicationPolicy.nextBatch([supported, duplicate, all[3]], excluding: [])
             try check(unique.map(\.id) == [supported.id, all[3].id],
                       "A duplicated canonical posting appears in only one review batch")
+            var arabic = Locale.Components(languageCode: "ar")
+            arabic.numberingSystem = Locale.NumberingSystem("arab")
+            let arabicCount = CurrentSearchApplicationPolicy.countText(20, locale: Locale(components: arabic))
+            try check(CurrentSearchApplicationPolicy.countText(20, locale: Locale(identifier: "en")) == "20",
+                      "English batch counts stay Western digits")
+            try check(arabicCount.unicodeScalars.contains { (0x0660...0x0669).contains($0.value) }
+                      && !arabicCount.unicodeScalars.contains { (0x0030...0x0039).contains($0.value) },
+                      "Arabic-Indic batch counts use Arabic-Indic digits for the same quantity")
+            scenarios += 1
+        }
+        // The review screen and the next-batch gate share this fixture: two eligible jobs, one blocked,
+        // one valid receipt, and an extra or duplicate row.
+        do {
+            func saved(_ id: String, _ url: String) -> [String: ApplicationValue] {
+                ["id": .string(id), "url": .string(url), "title": .string("Synthetic role")]
+            }
+            let urlA = "https://jobs.example/batch-a"
+            let urlB = "https://jobs.example/batch-b"
+            let urlC = "https://jobs.example/batch-c"
+            let jobs = [saved("job-a", urlA), saved("job-b", urlB), saved("job-c", urlC)]
+            let batch = Set([urlA, urlB, urlC].map(MobileApplicationPolicy.jobIdentity))
+            func item(_ state: String, jobID: String, url: String?, reason: String? = nil) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state), "jobId": .string(jobID)]
+                if let url { row["job"] = .object(["url": .string(url)]) }
+                if let reason { row["reason"] = .string(reason) }
+                return row
+            }
+            let reason = "Complete this application on the employer's website."
+            let opened = [
+                item("ready", jobID: "job-a", url: urlA),
+                item("ready", jobID: "job-b", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(ApplicationPostingIdentity.matchesPreparedBatch(opened, batchIdentities: batch, jobs: jobs),
+                      "The review opens when one eligible job omits its link and the saved job is that posting")
+            var crossedPrepared = opened
+            crossedPrepared[0]["url"] = .string(urlA)
+            crossedPrepared[0]["job"] = .object(["url": .string(urlB)])
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(crossedPrepared, batchIdentities: batch, jobs: jobs)
+                      && ApplicationPostingIdentity.reviewSplit(crossedPrepared, jobs: jobs).unidentifiedEligible == 1,
+                      "A prepared row naming two different public links cannot open or authorize that application")
+            var explicitEmpty = opened
+            explicitEmpty[1]["job"] = .object(["url": .string("")])
+            try check(ApplicationPostingIdentity.matchesPreparedBatch(explicitEmpty, batchIdentities: batch, jobs: jobs),
+                      "A blank service link may resolve to the exact saved posting")
+            let split = ApplicationPostingIdentity.reviewSplit(opened, jobs: jobs)
+            let accepted = split.ready
+            try check(accepted == Set([urlA, urlB].map(MobileApplicationPolicy.jobIdentity))
+                      && split.blocked == [MobileApplicationPolicy.jobIdentity(urlC): reason]
+                      && split.unidentifiedEligible == 0,
+                      "The review submit button accepts both eligible jobs and keeps the blocked job off that set")
+            let lost = ApplicationPostingIdentity.reviewSplit([
+                item("ready", jobID: "job-a", url: urlB),
+                item("ready", jobID: "missing-job", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ], jobs: jobs)
+            try check(lost.unidentifiedEligible == 2 && lost.ready.isEmpty,
+                      "Eligible jobs with a swapped or missing identity are not accepted and are not sent")
+            let swapped = [
+                item("ready", jobID: "job-a", url: urlB),
+                item("ready", jobID: "job-b", url: urlA),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(swapped, batchIdentities: batch, jobs: jobs),
+                      "A swapped URL that matches the other job in this batch does not open the review")
+            let missing = [
+                item("ready", jobID: "job-a", url: urlA),
+                item("ready", jobID: "missing-job", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(missing, batchIdentities: batch, jobs: jobs),
+                      "A missing link with no saved job does not open the review")
+            let contradicted = [
+                item("ready", jobID: "job-a", url: "https://jobs.example/outside"),
+                item("ready", jobID: "job-b", url: nil),
+                item("blocked", jobID: "job-c", url: urlC, reason: reason)
+            ]
+            try check(!ApplicationPostingIdentity.matchesPreparedBatch(contradicted, batchIdentities: batch, jobs: jobs),
+                      "A link that contradicts the saved job is not replaced and does not open the review")
+            let plans: Set<String> = ["plan-1"]
+            func receipt(_ state: String, url: String? = nil, nested: String? = nil, jobID: String? = nil,
+                         plan: String = "plan-1", evidence: String? = nil, application: String? = nil) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state), "planId": .string(plan)]
+                if let url { row["url"] = .string(url) }
+                if let nested { row["job"] = .object(["url": .string(nested)]) }
+                if let jobID { row["jobId"] = .string(jobID) }
+                if let evidence {
+                    row["provider"] = .string("lever")
+                    row["evidenceMode"] = .string(evidence)
+                    row["applicationId"] = .string(application ?? "synthetic-\(plan)-\(evidence)")
+                }
+                return row
+            }
+            func gate(_ rows: [[String: ApplicationValue]], acceptedIDs: Set<String>, saved: [[String: ApplicationValue]]) -> Bool {
+                ApplicationPostingIdentity.everyAcceptedPostingSettled(accepted: acceptedIDs, receipts: rows, jobs: saved, planIDs: plans)
+            }
+            let idA = MobileApplicationPolicy.jobIdentity(urlA)
+            let onlyA: Set<String> = [idA]
+            let unverified = receipt("confirmed", url: urlA)
+            try check(!MobileApplicationPolicy.isVerified(unverified)
+                      && MobileApplicationPolicy.displayState(unverified) == "uncertain"
+                      && !gate([unverified], acceptedIDs: onlyA, saved: jobs),
+                      "A confirmed receipt without provider evidence stays uncertain and does not open the next batch")
+            let previous = receipt("confirmed", url: urlA, plan: "plan-previous", evidence: "live", application: "previous-live")
+            try check(!gate([previous], acceptedIDs: onlyA, saved: jobs),
+                      "An older plan's receipt for the same posting does not settle this batch")
+            let currentLive = receipt("confirmed", url: urlA, evidence: "live", application: "current-live")
+            let currentTest = receipt("confirmed", url: urlA, evidence: "test", application: "current-test")
+            try check(gate([previous, currentLive], acceptedIDs: onlyA, saved: jobs)
+                      && gate([currentTest], acceptedIDs: onlyA, saved: jobs),
+                      "Verified live and test receipts from this plan settle the posting")
+            try check(gate([currentLive, receipt("ready", url: urlA, plan: "plan-previous")], acceptedIDs: onlyA, saved: jobs)
+                      && !gate([currentLive, receipt("ready", url: urlA)], acceptedIDs: onlyA, saved: jobs),
+                      "Only an open receipt from this plan keeps the next batch closed")
+            try check(gate([receipt("rejected", url: urlA)], acceptedIDs: onlyA, saved: jobs)
+                      && gate([receipt("cancelled", jobID: "job-a")], acceptedIDs: onlyA, saved: jobs),
+                      "A rejection or cancellation from this plan settles that posting")
+            try check(gate([currentLive, currentTest], acceptedIDs: onlyA, saved: jobs),
+                      "Duplicate verified rows for this plan settle the posting once")
+            try check(!gate([currentLive, unverified], acceptedIDs: onlyA, saved: jobs),
+                      "An unverified duplicate on this plan keeps the next batch closed")
+            let crossed = receipt("confirmed", url: urlA, nested: urlB, evidence: "live", application: "crossed")
+            try check(!gate([crossed], acceptedIDs: onlyA, saved: jobs)
+                      && !gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "test", application: "crossed-saved")], acceptedIDs: onlyA, saved: jobs),
+                      "A direct link and a nested job link that name different postings do not settle either one")
+            try check(!gate([currentLive, receipt("uncertain", url: urlB, nested: urlA)], acceptedIDs: onlyA, saved: jobs)
+                      && gate([currentLive, receipt("uncertain", url: urlB, nested: urlC)], acceptedIDs: onlyA, saved: jobs),
+                      "Only an unresolved row that actually names the accepted role postpones the next batch")
+            let jobsWithoutA = jobs.filter { $0["id"]?.string != "job-a" }
+            try check(gate([receipt("confirmed", url: urlA, nested: urlA, jobID: "job-a", evidence: "live", application: "recovered")],
+                           acceptedIDs: onlyA, saved: jobsWithoutA),
+                      "A verified receipt still settles when its saved job is gone and its links agree")
+            try check(!gate([receipt("confirmed", url: urlA, nested: urlB, jobID: "job-a", evidence: "live", application: "still-crossed")],
+                            acceptedIDs: onlyA, saved: jobsWithoutA),
+                      "Disagreeing links stay unsettled after the saved job disappears")
+            var historic = currentLive
+            historic["_careerHistoricalApplicationId"] = .bool(true)
+            try check(MobileApplicationPolicy.displayState(historic) == "uncertain" && !gate([historic], acceptedIDs: onlyA, saved: jobs),
+                      "An uncertain historic receipt does not settle the posting")
+            let partial = [
+                currentLive,
+                currentTest,
+                receipt("confirmed", url: "https://jobs.example/extra", evidence: "live", application: "extra-live"),
+                receipt("confirmed", url: urlA, jobID: "job-b", evidence: "live", application: "contradicted-live")
+            ]
+            try check(!gate(partial, acceptedIDs: accepted, saved: jobs),
+                      "One valid receipt plus a duplicate, an extra row, or a contradictory row does not open the next batch")
+            var settled = partial
+            settled.append(receipt("rejected", jobID: "job-b"))
+            try check(gate(settled, acceptedIDs: accepted, saved: jobs),
+                      "The next batch opens only after every accepted posting has its own settled receipt")
+            settled.append(receipt("ready", url: urlA))
+            try check(!gate(settled, acceptedIDs: accepted, saved: jobs),
+                      "An open duplicate of a settled posting keeps the next batch closed")
+            scenarios += 1
+        }
+        do {
+            let retryNow = Date(timeIntervalSince1970: 1_700_000_000)
+            let retryClock = ISO8601DateFormatter()
+            retryClock.formatOptions = [.withInternetDateTime]
+            let futureRetry = retryClock.string(from: retryNow.addingTimeInterval(3600))
+            let pastRetry = retryClock.string(from: retryNow.addingTimeInterval(-3600))
+            func retryItem(_ state: String, at retry: String?) -> [String: ApplicationValue] {
+                var row: [String: ApplicationValue] = ["state": .string(state)]
+                if let retry { row["retryAt"] = .string(retry) }
+                return row
+            }
+            try check(ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A batch whose cooldown is still in the future stays available for review")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: pastRetry)], at: retryNow),
+                      "A cooldown that has ended is ready instead of being held for a later retry")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("rate_limited", at: nil)], at: retryNow),
+                      "A cooldown without a retry time does not stay open")
+            try check(ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A blocked neighbor does not discard a job that is still waiting for its cooldown")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("blocked", at: futureRetry)], at: retryNow),
+                      "A blocked batch with nothing waiting is not held open")
+            try check(!ApplicationReviewPolicy.waitsForRetry([retryItem("ready", at: nil), retryItem("rate_limited", at: futureRetry)], at: retryNow),
+                      "A ready job is reviewed immediately")
             scenarios += 1
         }
     }
@@ -734,6 +934,9 @@ private final class DiscoverySuite {
             await model.search(more: true)
             try check(model.jobs == [originalA, originalB] && model.restoredResults && model.needsNewSearch
                 && model.error != nil, "An empty unavailable continuation keeps the prior rows and marks the whole visible result historical")
+            try check(model.jobs.allSatisfy { !$0.stale }
+                && model.jobs.allSatisfy { DiscoveryPresentation.detailFreshnessKey(stale: $0.stale, restored: model.restoredResults) == "Previous result · check employer" },
+                "Those retained rows are not individually stale, so the posting detail still has to warn that the search is an earlier check")
             scenarios += 1
         }
         do {
@@ -746,6 +949,97 @@ private final class DiscoverySuite {
             try check(model.jobs == [originalA, originalB] && model.lastQuery == displayedQuery
                 && model.error != nil && model.canRetrySubmittedSearch && !model.restoredResults,
                 "A failed unrelated search cannot apply stale markers or replace an earlier query's rows")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; await model.search()
+            let arrived = job(a, a + ":20000000-0000-4000-8000-000000000004", "New A result", laterChecked)
+            let next = DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "partial", jobs: [arrived],
+                sources: [source(a, "unavailable", 0), source(b, "fresh", 1)], nextCursor: nil,
+                totalMatches: 3, limited: false, notice: "Synthetic unavailable board still returned a row")
+            service.handle = { _, cursor in
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                return next
+            }
+            await model.search(more: true)
+            try check(model.jobs.count == 3 && model.jobs[0].stale && model.jobs[0].title == originalA.title
+                && model.jobs[1] == originalB && model.jobs[2].id == arrived.id && model.jobs[2].title == arrived.title
+                && model.jobs[2].url == arrived.url && model.jobs[2].stale && model.jobs[2].checkedAt == laterChecked,
+                "A new row from an unavailable board is kept as stale, and only that board's earlier row is weakened")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]
+            let held = DiscoveryPage(ok: true, version: 1, generatedAt: firstChecked, status: "partial",
+                jobs: [originalB], sources: [source(a, "unavailable", 0), source(b, "fresh", 1)],
+                nextCursor: "next", totalMatches: 2, limited: false, notice: "Synthetic retained posting while one board is down")
+            let recovered = job(a, a + ":20000000-0000-4000-8000-000000000009", "Recovered board result", laterChecked)
+            service.handle = { _, cursor in
+                if cursor == nil { return held }
+                guard cursor == "next" else { throw DiscoveryFailure(message: "Unexpected cursor") }
+                let selected = originalB
+                let rewritten = DiscoveryJob(id: selected.id, sourceId: a, sourceName: "Recovered other employer", provider: "lever",
+                    title: "Replaced title", company: "Recovered other employer",
+                    url: "https://jobs.lever.co/synthetic-a/" + String(selected.id.split(separator: ":").last!),
+                    location: "Jeddah", country: "SA", remote: false, summary: "Synthetic employer swap", publishedAt: nil,
+                    updatedAt: nil, checkedAt: laterChecked, stale: false)
+                return DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete",
+                    jobs: [rewritten, recovered], sources: [source(a, "fresh", 1), source(b, "fresh", 1)],
+                    nextCursor: nil, totalMatches: 2, limited: false, notice: "Synthetic recovered board")
+            }
+            await model.search()
+            let selected = model.jobs[0]
+            await model.search(more: true)
+            let returned = model.jobs.first { $0.id == selected.id }
+            try check(returned?.company == selected.company && returned?.url == selected.url
+                && returned?.sourceId == selected.sourceId && returned?.title == selected.title
+                && returned?.sourceName == selected.sourceName
+                && model.jobs.contains { $0.id == recovered.id && $0.sourceId == a },
+                "After another board recovers, the selected retained posting still refers to the same employer")
+            scenarios += 1
+        }
+        do {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; model.query.location = "Riyadh"; await model.search()
+            let submitted = model.lastQuery
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let request = Task { await model.search(more: true) }
+            try await waitUntil { gate.started }
+            model.query.location = "Jeddah"
+            gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete", jobs: [laterB],
+                sources: [source(a, "fresh", 1), source(b, "fresh", 2)], nextCursor: nil, totalMatches: 3,
+                limited: false, notice: "Synthetic page that arrived after the draft changed"))
+            await request.value
+            try check(service.calls.last?.0 == submitted && service.calls.last?.1 == "next"
+                && model.jobs == [originalA, originalB] && model.lastQuery == submitted
+                && model.query.location == "Jeddah" && model.error != nil && !model.isSearching,
+                "A later page that arrives after the location changes cannot replace the retained rows")
+            scenarios += 1
+        }
+        for (label, edit) in [
+            ("keywords", { (model: CareerDiscoveryStore) in model.query.keywords = "Analyst" }),
+            ("board selection", { (model: CareerDiscoveryStore) in model.query.sources = [a] }),
+            ("remote filter", { (model: CareerDiscoveryStore) in model.query.remoteOnly = true })
+        ] {
+            let service = DiscoveryStub(first); let (model, _) = store(service)
+            model.query.sources = [a, b]; model.query.keywords = "Designer"; await model.search()
+            let submitted = model.lastQuery
+            let gate = DiscoveryGate()
+            service.handle = { _, _ in try await gate.wait() }
+            let request = Task { await model.search(more: true) }
+            try await waitUntil { gate.started }
+            edit(model)
+            gate.finish(DiscoveryPage(ok: true, version: 1, generatedAt: laterChecked, status: "complete", jobs: [laterB],
+                sources: [source(a, "fresh", 1), source(b, "fresh", 2)], nextCursor: nil, totalMatches: 3,
+                limited: false, notice: "Synthetic page that arrived after the draft changed"))
+            await request.value
+            try check(service.calls.last?.0 == submitted && service.calls.last?.1 == "next"
+                && model.jobs == [originalA, originalB] && model.lastQuery == submitted
+                && model.query != submitted && model.error != nil && !model.isSearching,
+                "A later page that arrives after the \(label) changes cannot replace the retained rows")
             scenarios += 1
         }
     }
@@ -816,6 +1110,28 @@ private final class DiscoverySuite {
         scenarios += 1
     }
     func run() async throws {
+        let sample = fixture.jobs[0]
+        func dated(_ published: String?, _ updated: String?) -> DiscoveryJob {
+            DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
+                provider: sample.provider, title: sample.title, company: sample.company, url: sample.url,
+                location: sample.location, country: sample.country, remote: sample.remote, summary: sample.summary,
+                publishedAt: published, updatedAt: updated, checkedAt: sample.checkedAt, stale: sample.stale)
+        }
+        let now = CareerFeed.parsedDate(fixture.generatedAt)!
+        let posted = "2026-11-14T12:00:00.000Z", updated = "2026-11-15T12:00:00.000Z"
+        let both = DiscoveryPresentation.employerDate(dated(posted, updated), now: now)
+        try check(both?.published == true && both?.date == CareerFeed.parsedDate(posted),
+            "Employer publication wins over a later update; the update is never called a posting")
+        let updateOnly = DiscoveryPresentation.employerDate(dated(nil, updated), now: now)
+        try check(updateOnly?.published == false && updateOnly?.date == CareerFeed.parsedDate(updated),
+            "A provider update has its own label when publication is unknown")
+        try check(DiscoveryPresentation.employerDate(dated(nil, nil), now: now) == nil,
+            "A source check time cannot stand in for an unknown employer date")
+        try check(DiscoveryPresentation.employerDate(dated("2026-02-31T12:00:00.000Z", updated), now: now)?.published == false
+            && DiscoveryPresentation.employerDate(dated("2026-02-31T12:00:00.000Z", "bad"), now: now) == nil
+            && DiscoveryPresentation.employerDate(dated("2026-11-17T12:00:00.000Z", nil), now: now) == nil,
+            "Invalid and future employer dates stay off the card, with a valid update used only as an update")
+        scenarios += 1
         try await runRetainedRowFreshnessChecks()
         try await runRiyadhSuggestionChecks()
         try await runSaudiEmployerChoiceChecks()
@@ -1233,6 +1549,23 @@ private final class DiscoverySuite {
             }
             try check(DiscoveryPresentation.sourceAvailabilityKey(status: "fresh", restored: true) == "Saved result from an earlier check"
                 && DiscoveryPresentation.sourceAvailabilityKey(status: "fresh", restored: false) == "Fetched for this search", "A restored fresh source stays marked as an earlier check")
+            try check(DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: true) == "Saved result from an earlier check"
+                && DiscoveryPresentation.sourceAvailabilityKey(status: "cached", restored: false) == "Recent cached result",
+                "A restored cached source is an earlier check, not a recent cache")
+            try check(DiscoveryPresentation.detailFreshnessKey(stale: false, restored: true) == "Previous result · check employer"
+                && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: true) == "Earlier result · confirm the posting is still open"
+                && DiscoveryPresentation.detailFreshnessKey(stale: true, restored: false) == "Earlier result · confirm the posting is still open"
+                && DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false) == nil,
+                "A restored posting warns on its detail, and a stale posting keeps the stronger confirmation wording")
+            var supported = fixture.jobs[0]
+            supported.autoApplySupported = true
+            var stale = fixture.jobs[0]
+            stale.stale = true
+            try check(DiscoveryPresentation.detailExternalLinkKey(job: fixture.jobs[0], restored: false) == "Apply on the employer’s website"
+                && DiscoveryPresentation.detailExternalLinkKey(job: stale, restored: false) == "Open employer posting"
+                && DiscoveryPresentation.detailExternalLinkKey(job: fixture.jobs[0], restored: true) == "Open employer posting"
+                && DiscoveryPresentation.detailExternalLinkKey(job: supported, restored: false) == "Open employer posting",
+                "Only a fresh current manual-only result invites the employer website application route")
             try check(DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "complete") == "No matching jobs in these boards."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "partial") == "No matches in the results we could check."
                 && DiscoveryPresentation.emptyTitle(searching: false, pageStatus: "unavailable") == "Current openings could not be checked.", "Empty outcomes stay distinct")
@@ -1386,49 +1719,220 @@ private final class DiscoverySuite {
                       "Successful retry after cooldown preserves draft edits and attributes results to the submitted search")
             scenarios += 1
         }
-        do {
-            let service = DiscoveryStub(fixture); let (model, _) = store(service)
-            let submitted = [
-                "https://jobs.lever.co/shared-board",
-                "https://jobs.eu.lever.co/shared-board",
-                "https://job-boards.greenhouse.io/shared-board"
-            ]
-            model.query = DiscoveryQuery(sources: submitted, keywords: "Offline synthetic", location: "Riyadh")
-            service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
-            await model.search()
-            let links = model.recoveryBoardFallbacks
-            try check(model.page == nil && model.error != nil && service.calls.count == 1 && links.map(\.id) == [
-                "lever:global:shared-board", "lever:eu:shared-board", "greenhouse:shared-board"
-            ], "A no-page outage keeps one canonical fallback for each submitted board")
-            try check(links.map(\.boardUrl) == [
-                "https://jobs.lever.co/shared-board",
-                "https://jobs.eu.lever.co/shared-board",
-                "https://job-boards.greenhouse.io/shared-board"
-            ], "Each fallback destination stays that board's canonical public URL")
-            func label(_ identity: DiscoveryBoardIdentity, arabic: Bool) -> String {
-                DiscoveryPresentation.recoveryBoardLinkLabel(identity) { key, arguments in
-                    let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
-                    let value = arguments[0]
-                    let visible = arabic ? "\u{2068}" + value + "\u{2069}" : value
-                    return pattern.replacingOccurrences(of: "{0}", with: visible)
-                }
+        try await runSaudiPartialOutageJourney()
+        try await runCollidingBoardLinkLabels()
+    }
+    private func saudiJob(_ source: String, _ provider: String, _ number: Int, _ title: String) -> DiscoveryJob {
+        let host = provider == "greenhouse" ? "job-boards.greenhouse.io" : "jobs.eu.lever.co"
+        let slug = String(source.split(separator: ":").last!)
+        let token = provider == "greenhouse" ? String(number) : "00000000-0000-4000-8000-" + String(format: "%012d", number)
+        return DiscoveryJob(id: source + ":" + token, sourceId: source, sourceName: "Retained synthetic employer", provider: provider,
+            title: title, company: "Retained synthetic employer", url: "https://\(host)/\(slug)/" + (provider == "greenhouse" ? "jobs/\(token)" : token),
+            location: "Riyadh", country: "SA", remote: false, summary: "Synthetic retained posting", publishedAt: nil, updatedAt: nil,
+            checkedAt: fixture.generatedAt, stale: false)
+    }
+    private func saudiStatus(_ id: String, _ name: String, _ provider: String, _ url: String, _ status: String, _ matched: Int, error: DiscoveryProviderIssue? = nil) -> DiscoverySourceStatus {
+        DiscoverySourceStatus(id: id, name: name, provider: provider, boardUrl: url, status: status, checkedAt: fixture.generatedAt,
+            availableCount: matched, matchedCount: matched, limited: false, error: error)
+    }
+    private func runSaudiPartialOutageJourney() async throws {
+        let north = "greenhouse:synthetic-north", east = "lever:eu:synthetic-east", south = "greenhouse:synthetic-south"
+        let northURL = "https://job-boards.greenhouse.io/synthetic-north"
+        let eastURL = "https://jobs.eu.lever.co/synthetic-east"
+        let southURL = "https://job-boards.greenhouse.io/synthetic-south"
+        let firstHit = saudiJob(south, "greenhouse", 1001, "Synthetic retained analyst")
+        let secondHit = saudiJob(south, "greenhouse", 1002, "Synthetic retained planner")
+        let down = DiscoveryProviderIssue(code: "synthetic_unavailable", message: "Synthetic board unavailable")
+        let partial = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "partial", jobs: [firstHit],
+            sources: [
+                saudiStatus(north, "North Studio", "greenhouse", northURL, "unavailable", 0, error: down),
+                saudiStatus(east, "East Studio", "lever", eastURL, "fresh", 0),
+                saudiStatus(south, "South Studio", "greenhouse", southURL, "fresh", 1)
+            ], nextCursor: "saudi-page-two", totalMatches: 2, limited: false, notice: "Synthetic partial Saudi coverage")
+        let more = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "partial", jobs: [secondHit],
+            sources: partial.sources, nextCursor: nil, totalMatches: 2, limited: false, notice: "Synthetic second Saudi page")
+        let plain = saudiSource("https://jobs.lever.co/synthetic-plain", name: "Plain Studio")
+        let service = DiscoveryStub(fixture)
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [plain.id],
+            sources: [
+                plain,
+                saudiSource(northURL, name: "North Studio", country: "SA"),
+                saudiSource(eastURL, name: "East Studio", country: "SA"),
+                saudiSource(southURL, name: "South Studio", country: "SA")
+            ], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic")
+        let (model, _) = store(service)
+        await model.loadCatalog()
+        model.query.keywords = "Designer"; model.query.location = "Riyadh"; model.query.remoteOnly = true
+        try check(model.selectSaudiEmployers() && model.query.sources == [north, east, south] && service.calls.isEmpty,
+            "Saudi selection stores the three canonical boards and does not search")
+        let submitted = model.query
+        service.handle = { _, cursor in cursor == nil ? partial : more }
+        await model.search()
+        try check(service.calls.count == 1 && service.calls[0].0 == submitted && service.calls[0].1 == nil,
+            "The first Saudi search sends the selected boards, keyword, city and remote filter")
+        try check(model.jobs == [firstHit] && model.jobs.allSatisfy { !$0.stale && $0.sourceId == south },
+            "The healthy board's hit is retained while the down and empty boards add none")
+        try check(model.page?.status == "partial" && model.page?.sources.map(\.id) == [north, east, south]
+            && model.canRetrySubmittedSearch && model.canLoadMore && model.error == nil && !model.needsNewSearch,
+            "A mixed outage stays partial, retryable and explicitly pageable")
+        try check(model.searchNewResult?.pendingSourceIds == [north]
+            && model.searchNewResult?.baselinedSourceIds == [south, east]
+            && model.searchNewResult?.newIds.isEmpty == true,
+            "The empty board is a baseline, the down board stays pending, and the first hit is not marked new")
+        await model.search(more: true)
+        try check(service.calls.count == 2 && service.calls[1].0 == submitted && service.calls[1].1 == "saudi-page-two"
+            && model.jobs == [firstHit, secondHit] && model.jobs.allSatisfy { !$0.stale },
+            "The next page appends the same board's hit and keeps the original search")
+        model.query.location = "Jeddah"
+        let retryPage = DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: "partial",
+            jobs: [firstHit, secondHit], sources: partial.sources, nextCursor: nil, totalMatches: 2, limited: false, notice: partial.notice)
+        service.handle = { _, _ in retryPage }
+        await model.retrySubmittedSearch()
+        try check(service.calls.count == 3 && service.calls[2].0 == submitted && service.calls[2].1 == nil
+            && model.query.location == "Jeddah" && model.lastQuery == submitted && model.jobs == [firstHit, secondHit],
+            "Retry after a filter edit resends the submitted Saudi search from the first page and keeps the draft")
+        service.handle = { _, _ in
+            DiscoveryPage(ok: true, version: 1, generatedAt: self.fixture.generatedAt, status: "unavailable", jobs: [],
+                sources: [north, east, south].map { id in
+                    self.saudiStatus(id, id, id.hasPrefix("lever:") ? "lever" : "greenhouse",
+                        id == east ? eastURL : (id == north ? northURL : southURL), "unavailable", 0, error: down)
+                }, nextCursor: nil, totalMatches: 0, limited: false, notice: "Synthetic full Saudi outage")
+        }
+        await model.search()
+        try check(model.jobs == [firstHit, secondHit] && model.lastQuery == submitted && model.page?.status == "partial"
+            && model.needsNewSearch && model.restoredResults && model.error != nil && !model.canLoadMore,
+            "A later full outage keeps the retained hits and the partial page that produced them")
+        scenarios += 1
+    }
+    private func runCollidingBoardLinkLabels() async throws {
+        let globalURL = "https://jobs.lever.co/synthetic-east"
+        let europeURL = "https://jobs.eu.lever.co/synthetic-east"
+        let greenhouseURL = "https://job-boards.greenhouse.io/synthetic-east"
+        let global = DiscoveryPolicy.canonicalBoard(globalURL)!
+        let europe = DiscoveryPolicy.canonicalBoard(europeURL)!
+        let greenhouse = DiscoveryPolicy.canonicalBoard(greenhouseURL)!
+        func render(_ identity: DiscoveryBoardIdentity, _ employer: String?, arabic: Bool) -> String {
+            DiscoveryPresentation.directBoardLinkLabel(employer: employer, identity: identity) { key, arguments in
+                let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
+                let value = arguments[0]
+                let visible = arabic ? "\u{2068}" + value + "\u{2069}" : value
+                return pattern.replacingOccurrences(of: "{0}", with: visible)
             }
-            let english = links.map { label($0, arabic: false) }
-            let arabic = links.map { label($0, arabic: true) }
-            try check(english == links.map { "Open employer board for \($0.id)" }
-                && arabic == links.map { "فتح صفحة وظائف جهة العمل لـ \u{2068}\($0.id)\u{2069}" },
-                "English and Arabic fallback labels name the same canonical board")
-            try check(Set(english).count == 3 && Set(arabic).count == 3
+        }
+        for employer in [nil as String?, "East Studio"] {
+            let english = [render(global, employer, arabic: false), render(europe, employer, arabic: false)]
+            let arabic = [render(global, employer, arabic: true), render(europe, employer, arabic: true)]
+            try check(english[0] != english[1] && arabic[0] != arabic[1]
+                && english[0].contains(global.id) && english[1].contains(europe.id)
+                && arabic[0].contains(global.id) && arabic[1].contains(europe.id)
                 && english.allSatisfy { !$0.contains("Open the employer board") }
                 && arabic.allSatisfy { !$0.contains("فتح لوحة وظائف جهة العمل") },
-                "Boards that share a token do not repeat the generic no-page label")
-            model.query.sources = []
-            service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
-            await model.search()
-            try check(model.page == nil && model.recoveryBoardFallbacks.isEmpty,
-                "Suggested boards have no direct fallback when the offline search returns no page")
-            scenarios += 1
+                "English and Arabic direct links distinguish colliding EU and global tokens")
         }
+        try check(global.boardUrl == globalURL && europe.boardUrl == europeURL,
+            "The distinguished labels keep the canonical public destinations")
+        let service = DiscoveryStub(fixture); let (model, _) = store(service)
+        model.query.sources = [globalURL, europeURL, greenhouseURL]
+        service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
+        await model.search()
+        let fallbacks = model.recoveryBoardFallbacks
+        try check(model.page == nil && model.error != nil
+            && fallbacks.map(\.id) == [global.id, europe.id, greenhouse.id]
+            && fallbacks.map(\.boardUrl) == [globalURL, europeURL, greenhouseURL]
+            && fallbacks.allSatisfy { URL(string: $0.boardUrl)?.scheme == "https" },
+            "A no-page outage keeps three distinct canonical public HTTPS destinations")
+        try check(fallbacks.allSatisfy { model.recoveryBoardEmployerName($0) == nil }
+            && Set(fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: false) }).count == 3
+            && Set(fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: true) }).count == 3,
+            "A fully offline first search names each board by its distinct canonical id")
+        service.directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [global.id], sources: [
+            DiscoverySource(id: global.id, name: "East Studio", provider: "lever", region: "global",
+                            board: global.board, boardUrl: globalURL),
+            DiscoverySource(id: europe.id, name: "East Studio", provider: "lever", region: "eu",
+                            board: europe.board, boardUrl: europeURL),
+            DiscoverySource(id: greenhouse.id, name: "West Studio", provider: "greenhouse", region: "global",
+                            board: greenhouse.board, boardUrl: greenhouseURL)
+        ], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Synthetic directory")
+        await model.loadCatalog()
+        let names = fallbacks.map { model.recoveryBoardEmployerName($0) }
+        let namedEnglish = fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: false) }
+        let namedArabic = fallbacks.map { render($0, model.recoveryBoardEmployerName($0), arabic: true) }
+        try check(model.page == nil && names == ["East Studio", "East Studio", "West Studio"]
+            && Set(namedEnglish).count == 3 && Set(namedArabic).count == 3
+            && zip(namedEnglish, fallbacks).allSatisfy { $0.0.contains($0.1.id) }
+            && zip(namedArabic, fallbacks).allSatisfy { $0.0.contains($0.1.id) }
+            && namedEnglish[0].contains("East Studio") && namedEnglish[2].contains("West Studio")
+            && namedArabic[0].contains("East Studio") && namedArabic[2].contains("West Studio"),
+            "A loaded directory adds real employer names without losing distinct board ids")
+        model.query.sources = []
+        await model.search()
+        try check(model.page == nil && model.recoveryBoardFallbacks.isEmpty,
+            "Suggested boards have no direct fallback when the offline search returns no page")
+        let globalLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL)
+        let europeLine = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL)
+        try check(globalLine == "East Studio · https://jobs.lever.co/synthetic-east"
+            && europeLine == "East Studio · https://jobs.eu.lever.co/synthetic-east"
+            && globalLine != europeLine,
+            "Employer chooser lines distinguish a shared name on the EU and global hosts")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "South Studio", boardUrl: "https://job-boards.eu.greenhouse.io/synthetic-south")
+            == "South Studio · https://job-boards.greenhouse.io/synthetic-south",
+            "A Greenhouse EU host is shown as the one canonical board")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "  ", boardUrl: europeURL) == europe.boardUrl,
+            "A directory caption can show the canonical board without repeating a blank employer name")
+        let posting = "00000000-0000-4000-8000-000000000001"
+        try check(DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL + "/" + posting)
+            == "East Studio · " + global.boardUrl
+            && DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL + "/" + posting)
+            == "East Studio · " + europe.boardUrl,
+            "A posting URL keeps the EU and global boards distinct from the employer name")
+        let arabicGlobal = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL, isolate: true)
+        let arabicEurope = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL, isolate: true)
+        try check(arabicGlobal != arabicEurope
+            && arabicGlobal.hasPrefix("\u{2068}") && arabicGlobal.hasSuffix("\u{2069}")
+            && arabicEurope.hasPrefix("\u{2068}") && arabicEurope.hasSuffix("\u{2069}")
+            && arabicGlobal.contains(global.boardUrl) && arabicEurope.contains(europe.boardUrl),
+            "Arabic board lines isolate each host so the shared name cannot reorder the URL")
+        try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
+            "An unrecognized posting adds no blank Arabic isolate to the result row")
+        let saudiNames = ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"]
+        let saudiURLs = ["https://job-boards.greenhouse.io/synthetic-north", europeURL, "https://job-boards.eu.greenhouse.io/synthetic-south"]
+        let saudiSummary = DiscoveryPresentation.compactEmployerSummary(names: saudiNames, boardURLs: saudiURLs, separator: ", ")
+        try check(saudiSummary == saudiNames.joined(separator: ", ") && !saudiSummary.contains("https://") && !saudiSummary.contains(" · "),
+            "Distinct Saudi employers stay human-readable names on the multi-select action")
+        let collided = DiscoveryPresentation.compactEmployerSummary(
+            names: ["East Studio", "East Studio"], boardURLs: [globalURL, europeURL], separator: ", ")
+        try check(collided == "East Studio · Lever, East Studio · Lever EU" && !collided.contains("https://"),
+            "A repeated employer name on the action uses Lever and Lever EU, not the board URLs")
+        let sameHost = DiscoveryPresentation.compactEmployerSummary(
+            names: ["Shared synthetic name", "Shared synthetic name"],
+            boardURLs: ["https://jobs.lever.co/synthetic-a", "https://jobs.lever.co/synthetic-b"], separator: ", ")
+        try check(sameHost == "Shared synthetic name · synthetic-a, Shared synthetic name · synthetic-b"
+            && !sameHost.contains("https://"),
+            "Two global Lever boards that share a name use the short board token")
+        try check(DiscoveryPresentation.resultBoardDiscriminator(company: "North Studio", url: saudiURLs[0], companies: saudiNames, urls: saudiURLs) == nil
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: globalURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever"
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "East Studio", url: europeURL, companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL]) == "Lever EU"
+            && DiscoveryPresentation.resultBoardDiscriminator(company: "Shared synthetic name", url: "https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", companies: ["Shared synthetic name", "Shared synthetic name"], urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"]) == "synthetic-a",
+            "A result card adds a short discriminator only when the visible employer name is shared by another board")
+        let collidedCaptions = DiscoveryPresentation.ResultBoardCaptions(companies: ["East Studio", "East Studio"], urls: [globalURL, europeURL])
+        let sharedCaptions = DiscoveryPresentation.ResultBoardCaptions(
+            companies: ["Shared synthetic name", "Shared synthetic name"],
+            urls: ["https://jobs.lever.co/synthetic-a/00000000-0000-4000-8000-000000000001", "https://jobs.lever.co/synthetic-b/00000000-0000-4000-8000-000000000002"])
+        let oneVisibleBoard = DiscoveryPresentation.ResultBoardCaptions(companies: ["East Studio"], urls: [globalURL])
+        try check(collidedCaptions.caption(at: 0) == "Lever" && collidedCaptions.caption(at: 1) == "Lever EU"
+            && collidedCaptions.caption(company: "east studio", url: globalURL + "/" + posting) == "Lever"
+            && collidedCaptions.caption(at: 0, isolate: true) == "\u{2068}Lever\u{2069}"
+            && collidedCaptions.caption(at: 1, isolate: true) == "\u{2068}Lever EU\u{2069}"
+            && sharedCaptions.caption(at: 0) == "synthetic-a" && sharedCaptions.caption(at: 1) == "synthetic-b"
+            && oneVisibleBoard.caption(at: 0) == nil,
+            "One visible-row index keeps Lever, Lever EU, board tokens, Arabic isolation, and hides a name that is no longer shared")
+        let firstToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
+        let nextToken = DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001", "south:1002"], sourceKeys: ["north:unavailable", "south:fresh"])
+        try check(firstToken != nil && firstToken == DiscoveryPresentation.coverageOpenToken(status: "partial", jobIDs: ["south:1001"], sourceKeys: ["north:unavailable", "south:fresh"])
+            && firstToken != nextToken
+            && DiscoveryPresentation.coverageOpenToken(status: "complete", jobIDs: ["south:1001"], sourceKeys: ["south:fresh"]) == nil,
+            "A later partial page with the same clock still counts as a new coverage result, and a repeat does not")
+        scenarios += 1
     }
 }
 

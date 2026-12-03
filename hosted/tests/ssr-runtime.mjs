@@ -93,6 +93,38 @@ test("actual packaged Worker renders all six complete SSR documents in both lang
     assert.match(html, /<\/body><\/html>$/);
   }
 });
+test("packaged privacy notice scopes iPhone ads and Google data choices in both languages", async () => {
+  const links = [
+    "https://adssettings.google.com/",
+    "https://policies.google.com/technologies/partner-sites",
+    "https://policies.google.com/privacy",
+    "https://developers.google.com/admob/ios/privacy/data-disclosure",
+  ];
+  const expected = {
+    en: [
+      "Ads in some iPhone versions", "Google AdMob", "after six visible job results",
+      "only when a seventh result follows", "five actual impressions per installation",
+      "rolling 24-hour period", "non-personalized ads", "device or app identifiers",
+      "approximate location inferred from it", "Settings → Ad privacy choices",
+      "The hosted website and service do not add advertising or third-party analytics",
+      "The Android app and iPhone versions without the ad feature do not show ads",
+    ],
+    ar: [
+      "الإعلانات في بعض إصدارات iPhone", "Google AdMob", "بعد ست وظائف ظاهرة",
+      "إذا كانت هناك وظيفة سابعة", "خمس مرات ظهور فعلية لكل تثبيت",
+      "24 ساعة", "إعلانات غير مخصّصة", "معرّفات الجهاز أو التطبيق",
+      "الموقع التقريبي المستنتج منه", "خيارات خصوصية الإعلانات",
+      "لا يضيف الموقع والخدمة المستضافة إعلانات", "تطبيق Android وإصدارات iPhone",
+    ],
+  };
+  for (const language of ["en", "ar"]) {
+    const { html } = await fetchPage("/privacy", { "Accept-Language": language });
+    for (const phrase of expected[language]) assert(html.includes(phrase), language + " privacy copy lacks " + phrase);
+    for (const link of links) assert(html.includes('href="' + link + '"'), language + " privacy link lacks " + link);
+    assert(!html.includes("This deployment does not add advertising"), language + " retained the blanket no-ad claim");
+    assert(!html.includes("لا يضيف هذا النشر إعلانات"), language + " retained the blanket Arabic no-ad claim");
+  }
+});
 test("released iPhone app and Android preview are linked from both localized setup routes and the phone bundle", async () => {
   for (const language of ["en", "ar"]) for (const route of ["/connect", "/support"]) {
     const { html } = await fetchPage(route, { "Accept-Language": language });
@@ -166,8 +198,11 @@ test("bootstrap data roundtrips HTML boundary characters and rejects nonconformi
     { ...data, assets: { ...data.assets, client: data.assets.styles } },
   ]) assert.throws(() => parseBootstrap(JSON.stringify(invalid)));
 });
-test("all 21 public assets are served as exact built bytes with correct methods and MIME types", async () => {
-  assert.equal(Object.keys(manifest.assets).length, 21);
+test("public assets are served as exact built bytes with correct methods and MIME types", async () => {
+  assert.equal(Object.keys(manifest.assets).length, 22);
+  const sellers = await mf.dispatchFetch(origin + "/app-ads.txt");
+  assert.equal(sellers.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(await sellers.text(), "google.com, pub-9483395972163356, DIRECT, f08c47fec0942fa0\n");
   for (const [url, evidence] of Object.entries(manifest.assets)) {
     const response = await mf.dispatchFetch(origin + url);
     assert.equal(response.status, 200, url);

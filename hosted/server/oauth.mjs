@@ -290,7 +290,10 @@ export function createOAuthHandler({fetchImpl = fetch, clock = Date.now, diagnos
 
       if (loginStart && request.method === 'GET') {
         if (request.headers.has('sec-fetch-mode') && request.headers.get('sec-fetch-mode') !== 'navigate' || request.headers.has('sec-fetch-dest') && request.headers.get('sec-fetch-dest') !== 'document') fail('navigation_required','Open sign-in as a full browser page.',400);
-        if (await resolveBrowserIdentity(request,env,{now:clock()})) fail('already_signed_in','You are already signed in. Connect another sign-in method from Account.',409);
+        if (await resolveBrowserIdentity(request,env,{now:clock()})) {
+          if (url.searchParams.get('native_connect') === '1' && url.searchParams.get('return_to') === '/connect') return redirect('/connect');
+          fail('already_signed_in','You are already signed in. Connect another sign-in method from Account.',409);
+        }
         const result = await start(loginStart[1],'login',null,safeReturn(url.searchParams.get('return_to'),'/connect'));
         return redirect(result.authorizationUrl,[result.cookie]);
       }
