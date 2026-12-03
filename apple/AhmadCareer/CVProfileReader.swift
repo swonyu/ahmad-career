@@ -572,7 +572,7 @@ struct CVProfileSuggestions {
         let prefix = colon.map { String(line[..<$0]) } ?? line
         let normalized = heading(prefix)
         let inline = colon.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespacesAndNewlines) }
-        if sectionHeadings.contains(normalized)
+        if sectionHeadings.contains(normalized) || toolsHeadings.contains(normalized)
             || (candidateContactSectionHeadings.contains(normalized)
                 && (!standaloneContactSectionHeadings.contains(normalized) || inline?.isEmpty != false)) {
             let sourceTitle = colon.map { String(line[...$0]) } ?? line
@@ -821,24 +821,54 @@ struct CVProfileSuggestions {
     }
 
     private static func namedTools(in lines: [String]) -> [String] {
-        let sentences = lines.joined(separator: " ")
-            .replacingOccurrences(of: #"(?<=[.!?])\s+(?=\p{Lu})"#, with: "\n", options: .regularExpression)
-            .components(separatedBy: "\n")
-        return sentences.flatMap { sentence -> [String] in
-            var list = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
-            list = list.replacingOccurrences(of: #"(?i)^(?:also\s+used|used)\s+"#, with: "", options: .regularExpression)
-            list = list.replacingOccurrences(of: #"(?i)\s+(?:in|for|on)\s+.+$"#, with: "", options: .regularExpression)
-            list = list.replacingOccurrences(of: #"(?i)\s+and\s+"#, with: ", ", options: .regularExpression)
-            let candidates = listParts(list)
-            guard !candidates.isEmpty else { return [] }
-            return candidates.allSatisfy({ candidate in
-                let words = candidate.split(whereSeparator: { $0.isWhitespace })
-                return (1...4).contains(words.count) && candidate.count <= 60
-                    && words.allSatisfy { word in
-                        let letters = word.filter { $0.isLetter }
-                        return letters.first?.isUppercase == true || letters.dropFirst().contains(where: { $0.isUppercase })
+        let plainNames = lines.count > 1 && lines.allSatisfy { line in
+            let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.split(whereSeparator: { $0.isWhitespace }).count == 1
+                && !text.contains(where: { ",،;؛|•·!?".contains($0) })
+        }
+        var phrases: [String] = []
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let bullet = ["•", "-", "–"].contains { line.hasPrefix($0) }
+            if let last = phrases.indices.last, !bullet,
+               [" and", " و", ",", "،", ";", "؛", "|"].contains(where: { phrases[last].lowercased().hasSuffix($0) }) {
+                phrases[last] += " " + line
+            } else { phrases.append(line) }
+        }
+        return phrases.flatMap { raw -> [String] in
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let bullet = ["•", "-", "–"].contains { line.hasPrefix($0) }
+            let sentences = line.trimmingCharacters(in: CharacterSet(charactersIn: "-–• \t"))
+                .replacingOccurrences(of: #"(?<=[.!?])\s+(?=\p{Lu})"#, with: "\n", options: .regularExpression)
+                .components(separatedBy: "\n")
+            return sentences.flatMap { sentence -> [String] in
+                var list = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+                list = list.replacingOccurrences(of: #"(?i)^(?:also\s+used|used)\s+"#, with: "", options: .regularExpression)
+                list = list.replacingOccurrences(of: #"(?i)\s+(?:in|for|on)\s+.+$"#, with: "", options: .regularExpression)
+                list = list.replacingOccurrences(of: #"(?i)\s+and\s+|\s+و\s+|\s+و(?=[إأآ])"#,
+                    with: ", ", options: .regularExpression)
+                let candidates = listParts(list)
+                guard !candidates.isEmpty else { return [] }
+                let arabic = candidates.contains { candidate in
+                    candidate.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+                }
+                if arabic && !bullet && !plainNames
+                    && candidates.filter({ $0.split(whereSeparator: { $0.isWhitespace }).count == 1 }).count < 2 {
+                    return []
+                }
+                return candidates.allSatisfy({ candidate in
+                    let words = candidate.split(whereSeparator: { $0.isWhitespace })
+                    if candidate.unicodeScalars.contains(where: { (0x0600...0x06FF).contains($0.value) }) {
+                        return (1...2).contains(words.count) && candidate.count <= 40
+                            && candidate.unicodeScalars.allSatisfy { $0 == " " || (0x0600...0x06FF).contains($0.value) }
                     }
-            }) ? candidates : []
+                    return (1...4).contains(words.count) && candidate.count <= 60
+                        && words.allSatisfy { word in
+                            let letters = word.filter { $0.isLetter }
+                            return letters.first?.isUppercase == true || letters.dropFirst().contains(where: { $0.isUppercase })
+                        }
+                }) ? candidates : []
+            }
         }
     }
 
