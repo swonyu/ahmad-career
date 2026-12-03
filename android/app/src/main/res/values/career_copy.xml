@@ -263,6 +263,7 @@
     <string name="c_261aa6cc85eb" formatted="false">"Check this unfinished note before saving. The earlier saved file is kept."</string>
     <string name="c_6d276b29a16d" formatted="false">"Check your board URLs and search fields. Only supported public employer boards can be searched."</string>
     <string name="c_7732287944e2" formatted="false">"Check your email"</string>
+    <string name="c_22f810e2a273" formatted="false">"Check your selected opportunities in Apply before preparing a review."</string>
     <string name="c_0efd92a33590" formatted="false">"Checked"</string>
     <string name="c_fb55a4e97da2" formatted="false">"Checked "</string>
     <string name="c_2c07070059c7" formatted="false">"Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application."</string>
@@ -297,6 +298,7 @@
     <string name="c_fa1d64ad6011" formatted="false">"Choose a supported Career Finder phone workspace backup."</string>
     <string name="c_ca015563e4d5" formatted="false">"Choose an available sign-in method, or use Google through ChatGPT. Return to your existing account before connecting another provider; matching emails do not merge workspaces. Create a code, then return here."</string>
     <string name="c_0e725967a05a" formatted="false">"Choose an earlier workspace backup"</string>
+    <string name="c_6916a4964466" formatted="false">"Choose an existing review in Apply before preparing another one."</string>
     <string name="c_366b456a5b15" formatted="false">"Choose an experience level from the list."</string>
     <string name="c_9824113195f5" formatted="false">"Choose and review a backup first."</string>
     <string name="c_343b5a9c7fd6" formatted="false">"Choose date"</string>
@@ -936,6 +938,9 @@
     <string name="c_a8ab26bbe9cf" formatted="false">"Only this saved CV\'s name and fingerprint are available on this phone. Choose the PDF again to review its details."</string>
     <string name="c_104913f7fa5c" formatted="false">"Only your search terms and filters are sent. Your profile and PDF are not used for discovery."</string>
     <string name="c_ed077f3d8125" formatted="false">"Open"</string>
+    <string name="c_b0df9249c785" formatted="false">"Open Apply and refresh the connected workspace first."</string>
+    <string name="c_486032a38f22" formatted="false">"Open Apply to check the current application activity before preparing a review."</string>
+    <string name="c_3be8c0d20d74" formatted="false">"Open Apply to confirm and prepare your selected applications."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
     <string name="c_616b10d89509" formatted="false">"Open an opportunity and add a follow-up date to Your record."</string>
@@ -957,6 +962,7 @@
     <string name="c_52b5fa651218" formatted="false">"Open the current workspace to manage its files."</string>
     <string name="c_7d9d213d2e51" formatted="false">"Open the employer application, review your answers and attachments, then submit when ready."</string>
     <string name="c_9bc08929d4b5" formatted="false">"Open the employer board"</string>
+    <string name="c_13bc5001c95a" formatted="false">"Open the existing review for {0} selected applications."</string>
     <string name="c_ef3676a1dcb1" formatted="false">"Open unpaired phone workspace"</string>
     <string name="c_17f5f3d79656" formatted="false">"Open your application workspace"</string>
     <string name="c_76e12e861283" formatted="false">"Open your saved follow-ups for today."</string>
@@ -1048,10 +1054,13 @@
     <string name="c_2612d3d490bb" formatted="false">"Prepare a fresh review before applying."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"Prepare application review"</string>
     <string name="c_d55b124323c0" formatted="false">"Prepare next batch · up to 20"</string>
+    <string name="c_09154a6681fe" formatted="false">"Prepare selected applications"</string>
+    <string name="c_e3e8b70800f8" formatted="false">"Prepare the selected opportunities for review in Career Finder."</string>
     <string name="c_f495d3c6a874" formatted="false">"Prepare three achievement stories"</string>
     <string name="c_22faff3681e6" formatted="false">"Prepare your CV materials"</string>
     <string name="c_f83cdc9b9ace" formatted="false">"Prepare your details, choose a role and review your application options."</string>
     <string name="c_2600748f8e8c" formatted="false">"Prepare your profile"</string>
+    <string name="c_e9067f6f4011" formatted="false">"Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder."</string>
     <string name="c_37932e60421e" formatted="false">"Prepared"</string>
     <string name="c_2048589e31ad" formatted="false">"Prepared and waiting; not yet dispatched."</string>
     <string name="c_0c1795b7a112" formatted="false">"Prepared draft"</string>
@@ -1258,6 +1267,7 @@
     <string name="c_c110a4f55363" formatted="false">"Review phone backup"</string>
     <string name="c_f5da3d3781c5" formatted="false">"Review phone draft"</string>
     <string name="c_07315c691866" formatted="false">"Review preparation note"</string>
+    <string name="c_1a8bee78d5e2" formatted="false">"Review prepared for {0} selected applications. Open Career Finder to confirm any submissions."</string>
     <string name="c_65e7745fbf85" formatted="false">"Review prepared. Nothing has been submitted."</string>
     <string name="c_1c8ad257db83" formatted="false">"Review preserved copy"</string>
     <string name="c_db7470ba2df4" formatted="false">"Review profile and CV"</string>
@@ -1653,6 +1663,7 @@
     <string name="c_ecbfe9aad8f4" formatted="false">"The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again."</string>
     <string name="c_0774fbf223fe" formatted="false">"The research bundle is missing or unreadable."</string>
     <string name="c_d3b9a1187c15" formatted="false">"The response belongs to a different account."</string>
+    <string name="c_8894268aaf0e" formatted="false">"The review could not be prepared. Check your selection and connection in Apply."</string>
     <string name="c_42be37a04a99" formatted="false">"The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving."</string>
     <string name="c_898e9666ea7f" formatted="false">"The saved LinkedIn draft could not be read."</string>
     <string name="c_b60018d3405a" formatted="false">"The saved application record could not be read. It is preserved."</string>

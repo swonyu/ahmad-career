@@ -214,6 +214,9 @@ struct NativeCareerRoot: View {
         .environment(\.searchAdCandidate, searchAdCandidate)
         .environmentObject(navigation)
         .environmentObject(reminders)
+        .onReceive(CareerApplicationReviewRoutes.shared.$request.compactMap { $0 }) { _ in
+            navigation.selectedTab = 2
+        }
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
             openStoredNotification(id)
         }

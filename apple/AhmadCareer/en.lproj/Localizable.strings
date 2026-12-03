@@ -261,6 +261,7 @@
 "Check this unfinished note before saving. The earlier saved file is kept." = "Check this unfinished note before saving. The earlier saved file is kept.";
 "Check your board URLs and search fields. Only supported public employer boards can be searched." = "Check your board URLs and search fields. Only supported public employer boards can be searched.";
 "Check your email" = "Check your email";
+"Check your selected opportunities in Apply before preparing a review." = "Check your selected opportunities in Apply before preparing a review.";
 "Checked" = "Checked";
 "Checked " = "Checked ";
 "Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application." = "Checked items record your preparation on this device. Recheck the requirements, dates and materials for each application.";
@@ -295,6 +296,7 @@
 "Choose a supported Career Finder phone workspace backup." = "Choose a supported Career Finder phone workspace backup.";
 "Choose an available sign-in method, or use Google through ChatGPT. Return to your existing account before connecting another provider; matching emails do not merge workspaces. Create a code, then return here." = "Choose an available sign-in method, or use Google through ChatGPT. Return to your existing account before connecting another provider; matching emails do not merge workspaces. Create a code, then return here.";
 "Choose an earlier workspace backup" = "Choose an earlier workspace backup";
+"Choose an existing review in Apply before preparing another one." = "Choose an existing review in Apply before preparing another one.";
 "Choose an experience level from the list." = "Choose an experience level from the list.";
 "Choose and review a backup first." = "Choose and review a backup first.";
 "Choose date" = "Choose date";
@@ -934,6 +936,9 @@
 "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details." = "Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details.";
 "Only your search terms and filters are sent. Your profile and PDF are not used for discovery." = "Only your search terms and filters are sent. Your profile and PDF are not used for discovery.";
 "Open" = "Open";
+"Open Apply and refresh the connected workspace first." = "Open Apply and refresh the connected workspace first.";
+"Open Apply to check the current application activity before preparing a review." = "Open Apply to check the current application activity before preparing a review.";
+"Open Apply to confirm and prepare your selected applications." = "Open Apply to confirm and prepare your selected applications.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
 "Open a role and update its status after you complete a step." = "Open a role and update its status after you complete a step.";
 "Open an opportunity and add a follow-up date to Your record." = "Open an opportunity and add a follow-up date to Your record.";
@@ -955,6 +960,7 @@
 "Open the current workspace to manage its files." = "Open the current workspace to manage its files.";
 "Open the employer application, review your answers and attachments, then submit when ready." = "Open the employer application, review your answers and attachments, then submit when ready.";
 "Open the employer board" = "Open the employer board";
+"Open the existing review for {0} selected applications." = "Open the existing review for {0} selected applications.";
 "Open unpaired phone workspace" = "Open unpaired phone workspace";
 "Open your application workspace" = "Open your application workspace";
 "Open your saved follow-ups for today." = "Open your saved follow-ups for today.";
@@ -1046,10 +1052,13 @@
 "Prepare a fresh review before applying." = "Prepare a fresh review before applying.";
 "Prepare application review" = "Prepare application review";
 "Prepare next batch · up to 20" = "Prepare next batch · up to 20";
+"Prepare selected applications" = "Prepare selected applications";
+"Prepare the selected opportunities for review in Career Finder." = "Prepare the selected opportunities for review in Career Finder.";
 "Prepare three achievement stories" = "Prepare three achievement stories";
 "Prepare your CV materials" = "Prepare your CV materials";
 "Prepare your details, choose a role and review your application options." = "Prepare your details, choose a role and review your application options.";
 "Prepare your profile" = "Prepare your profile";
+"Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder." = "Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder.";
 "Prepared" = "Prepared";
 "Prepared and waiting; not yet dispatched." = "Prepared and waiting; not yet dispatched.";
 "Prepared draft" = "Prepared draft";
@@ -1256,6 +1265,7 @@
 "Review phone backup" = "Review phone backup";
 "Review phone draft" = "Review phone draft";
 "Review preparation note" = "Review preparation note";
+"Review prepared for {0} selected applications. Open Career Finder to confirm any submissions." = "Review prepared for {0} selected applications. Open Career Finder to confirm any submissions.";
 "Review prepared. Nothing has been submitted." = "Review prepared. Nothing has been submitted.";
 "Review preserved copy" = "Review preserved copy";
 "Review profile and CV" = "Review profile and CV";
@@ -1651,6 +1661,7 @@
 "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again." = "The request could not be completed. Your saved records remain available. For an application, refresh receipts before trying again.";
 "The research bundle is missing or unreadable." = "The research bundle is missing or unreadable.";
 "The response belongs to a different account." = "The response belongs to a different account.";
+"The review could not be prepared. Check your selection and connection in Apply." = "The review could not be prepared. Check your selection and connection in Apply.";
 "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving." = "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving.";
 "The saved LinkedIn draft could not be read." = "The saved LinkedIn draft could not be read.";
 "The saved application record could not be read. It is preserved." = "The saved application record could not be read. It is preserved.";

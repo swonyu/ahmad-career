@@ -178,6 +178,7 @@ struct NativeApplicationsScreen: View {
     @State private var exportSheet = false
     @State private var removing: PhoneLocalRemovalContext?
     @State private var announcement = NativeApplyAnnouncementState()
+    @ObservedObject private var shortcutReviews = CareerApplicationReviewRoutes.shared
 
     private func speakVisibleMessage(_ value: String?) {
         guard let value = announcement.observe(value, addEditorPresented: addSheet) else { return }
@@ -200,11 +201,21 @@ struct NativeApplicationsScreen: View {
     }
     private var confirmed: Int { model.displayConfirmedApplicationCount }
     private var uncertain: Int { model.displayUncertainApplicationCount }
-    private var appliedURLs: Set<String> {
-        // Existing self-entered statuses remain separate from provider receipts.
-        Set(career.workspace.snapshots.values.filter { job in
-            ["Applied", "Interviewing", "Offer received"].contains(career.workspace.statuses[job.id] ?? "")
-        }.map(\.url))
+    private var appliedURLs: Set<String> { career.manualAppliedApplicationURLs }
+
+    private func openShortcutReview() {
+        guard navigation.selectedTab == 2, let id = shortcutReviews.request?.id,
+              let request = shortcutReviews.take(id), let review = request.review else { return }
+        guard !model.profileEditing else {
+            model.message = "Save or close your profile draft before continuing a review."
+            return
+        }
+        if review.open(in: model) {
+            activity = false
+            reviewSheet = true
+        } else if model.message == nil {
+            model.message = "This review is no longer current. Refresh your applications."
+        }
     }
     var body: some View {
         ScrollView {
@@ -355,6 +366,8 @@ struct NativeApplicationsScreen: View {
             } else if let exported { NativeApplicationShare(items: [exported]) }
         }
         .refreshable { await model.refresh() }
+        .task(id: shortcutReviews.request?.id) { openShortcutReview() }
+        .onChange(of: navigation.selectedTab) { _ in openShortcutReview() }
         .onAppear { speakVisibleMessage(model.message) }
         .onChange(of: model.message) { value in speakVisibleMessage(value) }
     }
