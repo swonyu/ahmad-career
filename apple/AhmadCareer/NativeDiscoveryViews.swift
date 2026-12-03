@@ -314,7 +314,12 @@ struct NativeDiscoveryScreen: View {
                                 if let board = boardCaptions.caption(at: index, isolate: arabicResults) {
                                     Text(board).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 }
-                                Text(job.location.isEmpty ? l10n("Location not specified") : job.location).font(.caption).foregroundStyle(.secondary)
+                                let location = job.location.isEmpty ? l10n("Location not specified") : job.location
+                                let displayLocation = arabicResults ? "\u{2068}" + location + "\u{2069}" : location
+                                let date = DiscoveryPresentation.employerDate(job)
+                                Text(displayLocation + (date.map { " · " + l10n($0.published ? "Posted" : "Employer updated") + ": " + l10n.date($0.date) } ?? ""))
+                                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("discovery.job.metadata.\(job.id)")
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
                                 if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
                             }.padding(.vertical, 6)
@@ -715,8 +720,9 @@ private struct NativeDiscoveryJobDetail: View {
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
                     LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
                 }
-                if let published = job.publishedAt.flatMap(ApplicationReviewPolicy.date) {
-                    LabeledContent(l10n("Published"), value: l10n.date(published))
+                if let employerDate = DiscoveryPresentation.employerDate(job) {
+                    LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
+                                   value: l10n.date(employerDate.date))
                 }
                 Text(l10n("This is a public lead, not a verified personal fit score. A listing may change or close after it was checked."))
                     .font(.footnote).foregroundStyle(.secondary)
