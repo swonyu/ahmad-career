@@ -296,6 +296,127 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(delivery.delivered, ["career.search." + replacement.uuidString])
     }
 
+    func testSupersededStopRemovesObsoleteAlertAndKeepsReplacementAndFollowUp() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let stop = Task { await fixture.alerts.stopWatching() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        await fixture.alerts.startWatching(fixture.discovery)
+        let replacement = try XCTUnwrap(fixture.alerts.watch?.id)
+        XCTAssertNotEqual(replacement, oldID)
+        let obsolete = "career.search." + oldID.uuidString + ".1733184000000"
+        let current = "career.search." + replacement.uuidString + ".1733184000001"
+        delivery.delivered = [obsolete, current, "career.followup.2026-12-03"]
+        gate.release()
+        await stop.value
+        XCTAssertEqual(delivery.delivered, [current, "career.followup.2026-12-03"])
+    }
+
+    func testCheckWithoutAWatchClearsLeftoverDeliveredSearchAlert() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let relaunch = fixture.root.appendingPathComponent("relaunch/search-watch-v1.json")
+        fixture.alerts.configure(file: relaunch, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab), acceptanceRoot: fixture.root)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertFalse(fixture.alerts.storageProblem)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + oldID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertNil(fixture.alerts.activeNotificationWatchID)
+    }
+
+    func testWorkspaceSwitchClearsDeliveredAlertAndDoesNotOpenIt() async throws {
+        let fixture = try await startedWatch()
+        let oldID = try XCTUnwrap(fixture.alerts.watch?.id)
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + oldID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        let receipt = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.alerts.statusKey, "The earlier search alert watch was cleared after changing workspaces.")
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertEqual(CareerNotificationRoute.destination(for: obsolete, activeWatchID: fixture.alerts.activeNotificationWatchID), .none)
+        XCTAssertEqual(CareerNotificationRoute.destination(for: "career.followup.2026-12-03", activeWatchID: nil), .savedFollowUp)
+        let before = try Data(contentsOf: receipt)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: obsolete)
+        XCTAssertEqual(try Data(contentsOf: receipt), before)
+    }
+
+    func testStopDuringQueuedSummaryRemovesDeliveredAlert() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let watchID = due.originalID
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + watchID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let check = Task { await fixture.alerts.checkIfDue() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        await fixture.alerts.stopWatching()
+        gate.release()
+        _ = await check.value
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(fixture.alerts.statusKey, "Search alerts are off.")
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: due.file.path))
+    }
+
+    func testWorkspaceSwitchDuringQueuedSummaryDoesNotPostOrOpen() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let watchID = due.originalID
+        let delivery = DelayedDelivery()
+        fixture.alerts.useTestDelivery(delivery)
+        let obsolete = "career.search." + watchID.uuidString + ".1733184000000"
+        delivery.delivered = [obsolete, "career.followup.2026-12-03"]
+        let gate = Gate()
+        delivery.deliveredGate = gate
+        let check = Task { await fixture.alerts.checkIfDue() }
+        await fulfillment(of: [gate.entered], timeout: 5)
+        let other = PhoneRecordScope(origin: "https://career-ui.example", workspaceID: "other-workspace")
+        fixture.discovery.attach(to: other)
+        gate.release()
+        _ = await check.value
+        _ = await fixture.alerts.checkIfDue()
+        XCTAssertNil(fixture.alerts.watch)
+        XCTAssertEqual(delivery.delivered, ["career.followup.2026-12-03"])
+        XCTAssertEqual(CareerNotificationRoute.destination(for: obsolete, activeWatchID: fixture.alerts.activeNotificationWatchID), .none)
+        let receipt = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let before = try Data(contentsOf: receipt)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: obsolete)
+        XCTAssertEqual(try Data(contentsOf: receipt), before)
+    }
+
+    func testPostedAlertPreviewOmitsEmployerRoleAndLocation() async throws {
+        let fixture = try await startedWatch()
+        _ = try makeDue(fixture)
+        _ = await fixture.alerts.checkIfDue()
+        let post = try XCTUnwrap(sinkEvents(fixture.root).last { $0.kind == "post" })
+        let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
+        let copy = NativeCopy(locale: locale)
+        XCTAssertEqual(post.title, copy("New matching jobs"))
+        XCTAssertEqual(post.body, copy("One new role matches your watched search. Open Search to review."))
+        for secret in ["Synthetic Harbor Research Studio", "Service Designer", "Senior Service Designer",
+                       "Amman", "Toronto", "jobs.lever.co", "lever:global:synthetic-harbor-research"] {
+            XCTAssertFalse(post.title.contains(secret), secret)
+            XCTAssertFalse(post.body.contains(secret), secret)
+            XCTAssertFalse(post.id.contains(secret), secret)
+        }
+    }
+
     @MainActor private final class Gate {
         let entered = XCTestExpectation(description: "Notification callback suspended")
         private var continuation: CheckedContinuation<Void, Never>?
@@ -387,10 +508,14 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     }
 
     private struct SinkEvent: Codable { let kind: String; let id: String; let title: String; let body: String }
-    private func sinkPosts(_ root: URL) -> Int {
+    private func sinkEvents(_ root: URL) -> [SinkEvent] {
         let url = root.appendingPathComponent("search-alert-notifications.json")
         guard let bytes = try? Data(contentsOf: url),
-              let events = try? JSONDecoder().decode([SinkEvent].self, from: bytes) else { return 0 }
-        return events.filter { $0.kind == "post" }.count
+              let events = try? JSONDecoder().decode([SinkEvent].self, from: bytes) else { return [] }
+        return events
+    }
+
+    private func sinkPosts(_ root: URL) -> Int {
+        sinkEvents(root).filter { $0.kind == "post" }.count
     }
 }

@@ -469,7 +469,13 @@ final class CareerSearchAlerts: ObservableObject {
 
     @discardableResult
     func checkIfDue() async -> Bool {
-        guard !busy, var saved = watch, activeScopeMatches(saved) else { return true }
+        guard !busy else { return true }
+        // The watch file can already be gone while its delivered alert remains,
+        // because removal is asynchronous and does not survive suspension.
+        guard var saved = watch, activeScopeMatches(saved) else {
+            if !storageProblem { await clearOwnNotifications(ifCurrentGeneration: generation) }
+            return true
+        }
         busy = true
         let ticket = generation
         defer { busy = false }
@@ -677,12 +683,31 @@ final class CareerSearchAlerts: ObservableObject {
         return permission == .denied
     }
 
+    private func belongsToCurrentWatch(_ identifier: String) -> Bool {
+        guard let watch, activeScopeMatches(watch) else { return false }
+        return identifier.hasPrefix(SearchAlertSchedule.notificationPrefix + watch.id.uuidString)
+    }
+
     private func clearOwnNotifications(ifCurrentGeneration ticket: Int, whileDenied: Bool = false) async {
-        let pending = await delivery.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        let delivered = await delivery.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        guard ticket == generation, !whileDenied || permission == .denied else { return }
-        if !pending.isEmpty { delivery.removePending(pending) }
-        if !delivered.isEmpty { delivery.removeDelivered(delivered) }
+        let sink = delivery
+        let pending = await sink.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
+        let delivered = await sink.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
+        guard !whileDenied || permission == .denied else { return }
+        let stalePending: [String]
+        let staleDelivered: [String]
+        if ticket == generation {
+            stalePending = pending
+            staleDelivered = delivered
+        } else if whileDenied {
+            return
+        } else {
+            // A newer watch may have started while this cleanup was reading iOS.
+            // Drop only the alerts that are not that watch's; leave follow-ups untouched.
+            stalePending = pending.filter { !belongsToCurrentWatch($0) }
+            staleDelivered = delivered.filter { !belongsToCurrentWatch($0) }
+        }
+        if !stalePending.isEmpty { sink.removePending(stalePending) }
+        if !staleDelivered.isEmpty { sink.removeDelivered(staleDelivered) }
     }
 }
 #endif
