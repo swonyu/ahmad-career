@@ -118,15 +118,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try tap(item("chat.chooseCV", app: app), app: app)
         modalNavigationTitle = "Application profile"
         try selectPDF("CV-Reader-Realistic.pdf", app: app, pickerAlreadyOpen: true)
-        try wait("Chat’s Files import fills the name locally before saving", app: app, timeout: 20) {
-            (item("application.firstName", app: app).value as? String) == "Ada"
-        }
+        let undo = item("profile.cvImport.undo", app: app)
+        try reveal(undo, app: app)
+        try require(undo.isHittable, "The imported details can still be undone", app: app)
+        captureCV("chat-import-review-before-save", app: app)
+        try require(try profileValue("application.firstName", app: app, forward: true) == "Ada",
+                    "Chat’s Files import fills the name locally before saving", app: app)
         try require(try profileValue("application.lastName", app: app, forward: true) == "Example",
                     "The profile shows the imported family name before Save", app: app)
         try require(try profileValue("application.phone", app: app, forward: true) == "+966 501234567",
                     "The profile shows the imported phone before Save", app: app)
-        try require(item("profile.cvImport.undo", app: app).exists,
-                    "The imported details can still be undone", app: app)
         captureCV("chat-import-filled-before-save", app: app)
         try nav("Save", app: app)
         try wait("Saving the reviewed profile returns to Chat", app: app, timeout: 15) {
