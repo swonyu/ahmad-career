@@ -2255,3 +2255,27 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+
+// In-app voice assistant
+"Voice assistant" = "المساعد الصوتي";
+"Ask a question" = "اطرح سؤالًا";
+"Start listening" = "ابدأ الاستماع";
+"Stop listening" = "أوقف الاستماع";
+"Preparing voice input…" = "جارٍ تجهيز الإدخال الصوتي…";
+"Ask" = "اسأل";
+"Find jobs or check follow-ups" = "ابحث عن وظائف أو تحقّق من المتابعات";
+"Try: Find software engineer jobs in Riyadh." = "جرّب: ابحث عن وظائف مهندس برمجيات في الرياض.";
+"Working…" = "جارٍ تنفيذ طلبك…";
+"Read reply aloud" = "اقرأ الرد بصوت عالٍ";
+"View search results" = "عرض نتائج البحث";
+"On-device voice is unavailable for this language. You can type your question." = "الإدخال الصوتي على الجهاز غير متاح لهذه اللغة. يمكنك كتابة سؤالك.";
+"Allow Speech Recognition in Settings, or type your question." = "اسمح بالتعرّف على الكلام في الإعدادات، أو اكتب سؤالك.";
+"Allow microphone access in Settings, or type your question." = "اسمح بالوصول إلى الميكروفون في الإعدادات، أو اكتب سؤالك.";
+"The microphone could not start. You can type your question." = "تعذّر تشغيل الميكروفون. يمكنك كتابة سؤالك.";
+"No speech was heard. Try again or type your question." = "لم يُلتقط أي كلام. حاول مجددًا أو اكتب سؤالك.";
+"Keep your question under 300 characters." = "اجعل سؤالك أقل من ٣٠٠ حرف.";
+"A search is already running. Try again when it finishes." = "هناك بحث جارٍ بالفعل. حاول مجددًا بعد انتهائه.";
+"The search could not finish." = "تعذّر إكمال البحث.";
+"Search complete. 1 job matched." = "اكتمل البحث. عُثر على وظيفة واحدة.";
+"Run a search first, then ask me to analyze the first result." = "ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى.";
+"Ask me to find jobs, count your due follow-ups, or analyze the first search result." = "اطلب البحث عن وظائف، أو معرفة عدد المتابعات المستحقة، أو تحليل نتيجة البحث الأولى.";

@@ -2255,3 +2255,27 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+
+// In-app voice assistant
+"Voice assistant" = "Voice assistant";
+"Ask a question" = "Ask a question";
+"Start listening" = "Start listening";
+"Stop listening" = "Stop listening";
+"Preparing voice input…" = "Preparing voice input…";
+"Ask" = "Ask";
+"Find jobs or check follow-ups" = "Find jobs or check follow-ups";
+"Try: Find software engineer jobs in Riyadh." = "Try: Find software engineer jobs in Riyadh.";
+"Working…" = "Working…";
+"Read reply aloud" = "Read reply aloud";
+"View search results" = "View search results";
+"On-device voice is unavailable for this language. You can type your question." = "On-device voice is unavailable for this language. You can type your question.";
+"Allow Speech Recognition in Settings, or type your question." = "Allow Speech Recognition in Settings, or type your question.";
+"Allow microphone access in Settings, or type your question." = "Allow microphone access in Settings, or type your question.";
+"The microphone could not start. You can type your question." = "The microphone could not start. You can type your question.";
+"No speech was heard. Try again or type your question." = "No speech was heard. Try again or type your question.";
+"Keep your question under 300 characters." = "Keep your question under 300 characters.";
+"A search is already running. Try again when it finishes." = "A search is already running. Try again when it finishes.";
+"The search could not finish." = "The search could not finish.";
+"Search complete. 1 job matched." = "Search complete. 1 job matched.";
+"Run a search first, then ask me to analyze the first result." = "Run a search first, then ask me to analyze the first result.";
+"Ask me to find jobs, count your due follow-ups, or analyze the first search result." = "Ask me to find jobs, count your due follow-ups, or analyze the first search result.";

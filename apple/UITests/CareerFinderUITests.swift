@@ -3586,6 +3586,44 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testInAppVoiceAssistantUsesSearchAndFollowUps() {
+        let app = launch()
+        tab("Search", in: app)
+        let voice = app.buttons["discovery.voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5))
+        voice.tap()
+        XCTAssertTrue(app.navigationBars["Voice assistant"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["voice.listen"].exists)
+        let input = app.descendants(matching: .any)["voice.question"]
+        let ask = app.buttons["voice.ask"]
+        let reply = app.staticTexts["voice.reply"]
+        func askFor(_ text: String, expecting response: String) {
+            XCTAssertTrue(input.waitForExistence(timeout: 5))
+            input.tap()
+            input.typeText(text)
+            reveal(ask, in: app)
+            XCTAssertTrue(ask.isEnabled)
+            ask.tap()
+            let outcome = waitForObservation(timeout: 12) { reply.exists && reply.label.contains(response) }
+            if outcome != .completed {
+                captureObservation("voice-reply-mismatch", app: app, details: "Question: \(text)\nReply: \(reply.exists ? reply.label : "(not visible)")")
+            }
+            XCTAssertEqual(outcome, .completed, "The assistant must answer \(text) with \(response)")
+        }
+        askFor("Find software engineer jobs", expecting: "1 job matched")
+        askFor("How many follow-ups are due", expecting: "Saved jobs due for follow-up today or earlier:")
+        askFor("Analyze the first result", expecting: "Synthetic job for offline UI acceptance")
+        askFor("in Toronto", expecting: "1 job matched")
+        capture("in-app-voice-assistant-search", app: app)
+        let results = app.buttons["voice.results"]
+        reveal(results, in: app)
+        results.tap()
+        XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Voice assistant"].exists } == .completed)
+        let job = element("discovery.job.fixture-engineer", app: app)
+        XCTAssertTrue(job.waitForExistence(timeout: 5) && job.isHittable)
+    }
+
+    @MainActor
     func testPrimarySearchShowsServiceCooldownAndRecovers() {
         for (language, searchTab, retryMessage) in [("en", "Search", "Try again after"), ("ar", "البحث", "حاول مجددًا بعد")] {
             let app = launch(languages: "(\(language))", rateLimitDelay: "30")

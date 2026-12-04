@@ -73,6 +73,7 @@ struct NativeDiscoveryScreen: View {
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @Environment(\.searchAdCandidate) private var searchAdCandidate
     @State private var choosingBoards = false
+    @State private var showingVoiceAssistant = false
     @State private var profileRolesExpanded = false
     @State private var searchClock = Date()
     @State private var linkedInOpenable = true
@@ -210,8 +211,7 @@ struct NativeDiscoveryScreen: View {
                         Button {
                             focusedField = nil
                             if complete {
-                                let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }
-                                scroll.scrollTo(firstJob ?? "discovery.resultsStart", anchor: .top)
+                                openSearchResults(in: scroll)
                             } else {
                                 coverageExpanded = true
                                 scroll.scrollTo("discovery.coverageStart", anchor: .top)
@@ -570,10 +570,22 @@ struct NativeDiscoveryScreen: View {
         .navigationTitle(l10n("Search jobs")).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
         .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
+        .sheet(isPresented: $showingVoiceAssistant) {
+            NativeVoiceAssistant { openSearchResults(in: scroll) }
+        }
         .navigationDestination(isPresented: $showingCurrentSearchApply) {
             NativeCurrentSearchApply(discovery: discovery, applications: applications)
         }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    focusedField = nil
+                    showingVoiceAssistant = true
+                } label: {
+                    Label(l10n("Voice assistant"), systemImage: "mic")
+                }
+                .accessibilityIdentifier("discovery.voice")
+            }
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -674,6 +686,10 @@ struct NativeDiscoveryScreen: View {
         guard !waitingForRetry else { return }
         searchAlerts.clearOpenedAlert()
         Task { await discovery.search() }
+    }
+    private func openSearchResults(in scroll: ScrollViewProxy) {
+        let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }
+        scroll.scrollTo(firstJob ?? "discovery.resultsStart", anchor: .top)
     }
     private func updateSearchAd() {
         guard !discovery.isSearching,

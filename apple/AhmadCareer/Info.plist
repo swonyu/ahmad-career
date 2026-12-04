@@ -10,5 +10,9 @@
     <array>
         <string>fetch</string>
     </array>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Use the microphone to ask Career Finder a question.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Turn spoken questions into text on this iPhone.</string>
 </dict>
 </plist>
