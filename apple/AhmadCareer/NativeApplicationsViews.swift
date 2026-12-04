@@ -2761,9 +2761,19 @@ struct NativeApplicationReview: View {
                     }.accessibilityIdentifier("application.review.uncertain")
                 } else {
                 Section {
-                    Text(l10n("Review application details")).font(.largeTitle.weight(.bold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .id("application.review.start")
+                    Group {
+                        if needsAnswers.isEmpty {
+                            Text(l10n("Review application details")).font(.largeTitle.weight(.bold))
+                        } else {
+                            Label(l10n.format("Jobs needing answers · {0}", [CurrentSearchApplicationPolicy.countText(needsAnswers.count, locale: l10n.locale)]),
+                                  systemImage: "questionmark.bubble")
+                                .font(.title3.weight(.semibold))
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("application.review.requiredAnswers")
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id("application.review.start")
                     Text(l10n("Review the exact details below. Only eligible applications in this review will be sent."))
                         .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2788,15 +2798,6 @@ struct NativeApplicationReview: View {
                     }
                 }
                 if model.reviewNeedsHistoricalRepair || model.reconciliationRequired { Section { NativeHistoricalRecovery(model: model) } }
-                if !needsAnswers.isEmpty {
-                    Section {
-                        Label(l10n.format("Jobs needing answers · {0}", [CurrentSearchApplicationPolicy.countText(needsAnswers.count, locale: l10n.locale)]),
-                              systemImage: "questionmark.bubble")
-                            .font(.headline)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("application.review.requiredAnswers")
-                    }
-                }
                 ForEach(reviewRows) { row in
                     let item = row.value
                     let job = item["job"]?.object ?? [:]
