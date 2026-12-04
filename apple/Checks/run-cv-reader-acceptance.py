@@ -7,6 +7,22 @@ import plistlib
 import subprocess
 import uuid
 
+TEST_SUITE = "CareerFinderCVReaderUITests"
+CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
+            "testArabicScannedPDFAutoFillUndoAndSavedRead",
+            "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV")
+
+
+def observed_cases(report):
+    pending = list(report.get("testNodes", []))
+    cases = []
+    while pending:
+        node = pending.pop()
+        if node.get("nodeType") == "Test Case":
+            cases.append({"identifier": node.get("nodeIdentifier"), "result": node.get("result")})
+        pending.extend(node.get("children", []))
+    return sorted(cases, key=lambda case: case["identifier"] or "")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -71,29 +87,31 @@ def main():
     try:
         with generated.open("xb") as file:
             plistlib.dump(settings, file)
-        cases = ["testTextPDFAutoFillReplaceCancelAndSavedMetadata",
-                 "testArabicScannedPDFAutoFillUndoAndSavedRead",
-                 "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV"]
         command = ["xcodebuild", "test-without-building", "-xctestrun", str(generated),
                    "-destination", destination, "-parallel-testing-enabled", "NO",
                    "-resultBundlePath", str(output / "CVReader.xcresult")]
-        command += ["-only-testing:CareerFinderUITests/CareerFinderCVReaderUITests/" + case for case in cases]
+        command += [f"-only-testing:CareerFinderUITests/{TEST_SUITE}/{case}" for case in CV_CASES]
         with (output / "simulator.log").open("w") as log:
             process = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT)
         bundle = output / "CVReader.xcresult"
-        summary = json.loads(subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results", "summary",
-                                                      "--path", str(bundle), "--compact"])) if bundle.is_dir() else {}
+        summary, results = {}, []
+        if bundle.is_dir():
+            get_results = ["xcrun", "xcresulttool", "get", "test-results"]
+            bundle_args = ["--path", str(bundle), "--compact"]
+            summary = json.loads(subprocess.check_output([*get_results, "summary", *bundle_args]))
+            results = observed_cases(json.loads(subprocess.check_output([*get_results, "tests", *bundle_args])))
         stable = (head == subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
                   and source == subprocess.check_output([*git, "diff", "HEAD", "--", "apple"]))
         receipt = {"sourceCommit": head, "appleDiffSHA256": hashlib.sha256(source).hexdigest() if source else None,
                    "sourceStable": stable, "passed": summary.get("passedTests", 0), "failed": summary.get("failedTests", 0),
-                   "skipped": summary.get("skippedTests", 0), "appleIntelligenceExit": apple_exit}
+                   "skipped": summary.get("skippedTests", 0), "cases": results, "appleIntelligenceExit": apple_exit}
         with (output / "receipt.json").open("x") as file:
             json.dump(receipt, file, indent=2)
             file.write("\n")
         print(json.dumps(receipt))
-        accepted = (stable and receipt["passed"] == len(cases) and receipt["failed"] == receipt["skipped"] == 0
-                    and apple_exit in (None, 0))
+        expected = [{"identifier": f"{TEST_SUITE}/{case}()", "result": "Passed"} for case in sorted(CV_CASES)]
+        accepted = (stable and results == expected and receipt["passed"] == len(expected)
+                    and receipt["failed"] == receipt["skipped"] == 0 and apple_exit in (None, 0))
         return process.returncode or int(not accepted)
     finally:
         generated.unlink(missing_ok=True)
