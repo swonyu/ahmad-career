@@ -34,10 +34,14 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<16 {
-            if element.exists && element.isHittable { return }
-            app.swipeUp()
+            guard element.exists else { app.swipeUp(); continue }
+            let frame = element.frame
+            let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY : app.frame.minY
+            let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
+            if element.isHittable && frame.minY >= top + 4 && frame.maxY <= bottom - 4 { return }
+            frame.minY < top + 4 ? app.swipeDown() : app.swipeUp()
         }
-        XCTAssertTrue(element.exists && element.isHittable, "Expected control must be reachable")
+        XCTFail("Expected control fully inside visible content")
     }
 
     private func tap(_ identifier: String, in app: XCUIApplication) {
@@ -146,7 +150,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             let save = app.buttons["discovery.saveOpportunity"]
             reveal(save, in: app)
             XCTAssertTrue(save.isEnabled && save.isHittable, "Save must be ready in native details")
-            save.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+            save.tap()
             XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discovery.saved").firstMatch.waitForExistence(timeout: 8),
                 "A still-live advertised role can be saved locally from native details")
             app.terminate()
