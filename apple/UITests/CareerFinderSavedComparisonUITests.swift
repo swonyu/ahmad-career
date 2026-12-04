@@ -153,7 +153,7 @@ class SavedComparisonUITestCase: XCTestCase {
             let known = finite(frame)
             let overflow = frame.minY < bounds.minY ? frame.minY - bounds.minY
                 : frame.maxY > bounds.maxY ? frame.maxY - bounds.maxY : frame.midY - bounds.midY
-            let distance = known ? min(180, max(25, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
+            let distance = known ? min(180, max(80, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
                 : (forward ? 180 : -180)
             try scroll(distance, app: app)
         }
