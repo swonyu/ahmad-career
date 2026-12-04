@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -34,6 +34,7 @@ final class CareerFinderUITests: XCTestCase {
         if profileComparison { app.launchEnvironment["CAREER_UI_PROFILE_COMPARISON"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if let applicationHistory { app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = applicationHistory }
+        if let appleIntelligenceReason { app.launchEnvironment["CAREER_UI_APPLE_INTELLIGENCE_REASON"] = appleIntelligenceReason }
         if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -4316,6 +4317,7 @@ final class CareerFinderUITests: XCTestCase {
             let app = launch(largeText: arabic, languages: arabic ? "(ar)" : "(en)")
             let language = arabic ? "ar" : "en"
             tab(arabic ? "المحادثة" : "Chat", in: app)
+            XCTAssertFalse(app.staticTexts["chat.appleIntelligenceStatus"].exists, "An offline test session leaves the system status unreported")
             XCTAssertFalse(app.buttons["chat.prompt.saveFirst"].exists)
             XCTAssertFalse(app.buttons["chat.prompt.compareFirst"].exists)
             let followUps = app.buttons["chat.prompt.followUps"]
@@ -4348,6 +4350,28 @@ final class CareerFinderUITests: XCTestCase {
                 return !followUps.exists && !app.buttons["chat.prompt.findFromCV"].exists
                     && !app.buttons["chat.prompt.applicationStatus"].exists
             }, .completed, "An unsent draft stays in the composer with ready prompts out of the way")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatExplainsAppleIntelligenceLimitsAndKeepsQuickPrompts() {
+        let cases = [
+            ("en", "disabled", "Chat", "Turn on Apple Intelligence in iPhone Settings", "No follow-ups due."),
+            ("ar", "language", "المحادثة", "لغة المحادثة الحالية", "لا توجد متابعات مستحقة.")
+        ]
+        for (language, reason, chat, expectedNotice, expectedReply) in cases {
+            let app = launch(languages: "(" + language + ")", appleIntelligenceReason: reason)
+            tab(chat, in: app)
+            let status = app.staticTexts["chat.appleIntelligenceStatus"]
+            reveal(status, in: app)
+            XCTAssertTrue(status.label.contains(expectedNotice))
+            capture("chat-apple-intelligence-" + reason + "-" + language, app: app)
+            tapChatPrompt("followUps", in: app)
+            let reply = app.staticTexts["voice.reply"]
+            XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label == expectedReply }, .completed)
+            XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The built-in action keeps its actual engine status")
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
             app.terminate()
         }
     }

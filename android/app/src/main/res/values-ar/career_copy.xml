@@ -155,7 +155,9 @@
     <string name="c_1421f18c6968" formatted="false">"أي دور"</string>
     <string name="c_9999dc3f9009" formatted="false">"أي نمط عمل"</string>
     <string name="c_3907fa7f8072" formatted="false">"المظهر"</string>
-    <string name="c_dc61d8a3bbbc" formatted="false">"‏Apple Intelligence غير متاحة الآن. يمكنك البحث والتحقق من سيرتك الذاتية."</string>
+    <string name="c_275ca3a5c50c" formatted="false">"لا تدعم Apple Intelligence لغة المحادثة الحالية. يمكنك استخدام الطلبات الجاهزة."</string>
+    <string name="c_b009d0533777" formatted="false">"‏Apple Intelligence غير متاحة الآن. يمكنك استخدام الطلبات الجاهزة."</string>
+    <string name="c_b73780cb52a5" formatted="false">"‏Apple Intelligence ليست جاهزة بعد. تحقّق من قسم «Apple Intelligence وSiri» في إعدادات iPhone."</string>
     <string name="c_85c3f434819b" formatted="false">"سياسة خصوصية Apple"</string>
     <string name="c_e7ad522ea327" formatted="false">"طلب توظيف"</string>
     <string name="c_38c532631067" formatted="false">"قائمة الاستعداد للتقديم"</string>
@@ -1984,6 +1986,7 @@
     <string name="c_834d483abc19" formatted="false">"تحتاج مساحة العمل السابقة هذه إلى تصدير نسخة استرداد قبل فتحها على هذا الهاتف. بيانات هاتفك السابقة سليمة."</string>
     <string name="c_acc29f9a3ff2" formatted="false">"تحتاج مساحة العمل القديمة هذه إلى ملف الاسترداد الكامل. تم الاحتفاظ ببيانات الهاتف السابقة."</string>
     <string name="c_761333f55604" formatted="false">"يجري حذف مساحة العمل المستضافة. أُوقفت الطلبات الجديدة. افتح إدارة الحساب لمعرفة الحالة الحالية؛ احتُفظ بمسودة هاتفك."</string>
+    <string name="c_8e9b7821807d" formatted="false">"لا يدعم هذا الـ iPhone ميزة Apple Intelligence. يمكنك استخدام الطلبات الجاهزة."</string>
     <string name="c_e63a3b09f69a" formatted="false">"هذه فرصة منشورة للعامة، وليست تقييمًا متحققًا منه لمدى ملاءمتك. قد يتغير الإعلان أو يُغلق بعد التحقق منه."</string>
     <string name="c_9b8b4fb16697" formatted="false">"هذه خدمة اختبار. أي إيصال إرسال يُنشأ هو محاكاة ولا يُحتسب طلب تقديم فعليًا."</string>
     <string name="c_91f4014c7980" formatted="false">"هذا الملف ليس نسخة احتياطية مدعومة لمساحة عمل Career Finder على الهاتف. لم تتغير الملفات الحالية."</string>
@@ -2091,6 +2094,7 @@
     <string name="c_7d290e4b09f3" formatted="false">"اطلب البحث عن وظائف، أو فتح المحفوظات، أو التحقق من سيرتك الذاتية."</string>
     <string name="c_54a7cd462933" formatted="false">"جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي."</string>
     <string name="c_4b5a05139376" formatted="false">"إعادة محاولة الوصول إلى التخزين"</string>
+    <string name="c_255df12d1560" formatted="false">"فعّل Apple Intelligence من إعدادات iPhone لاستخدامها في المحادثة."</string>
     <string name="c_4081275d432c" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
     <string name="c_10edc6ecd388" formatted="false">"تفعيل تذكيرات متابعة الوظائف"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة."</string>
@@ -2125,6 +2129,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"حتى 5 MiB. يظهر الملف المحدد وبصمته في مراجعة التقديم."</string>
     <string name="c_1d20b9e458e4" formatted="false">"تحديث سجل التقديم"</string>
     <string name="c_2eff5414e244" formatted="false">"تحديث المراجعة باختياراتي"</string>
+    <string name="c_33628bc1dc65" formatted="false">"حدّث إلى iOS 26 أو أحدث لاستخدام Apple Intelligence في المحادثة."</string>
     <string name="c_ab21975e2b55" formatted="false">"استخدم مبلغًا من 0 إلى 1,000,000 بمنزلتين عشريتين كحد أقصى."</string>
     <string name="c_1c5655861af6" formatted="false">"استخدم مبلغًا من 0 إلى 10,000,000 بمنزلتين عشريتين كحد أقصى."</string>
     <string name="c_689ef2a43f25" formatted="false">"استخدم «إلغاء» لحفظ مسودة على الهاتف، أو متابعة التحرير، أو تجاهل التغييرات. الانتقال إلى تطبيق آخر يحتفظ بمسودة محلية من دون رفعها."</string>

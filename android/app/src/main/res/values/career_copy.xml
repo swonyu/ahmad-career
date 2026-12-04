@@ -155,7 +155,9 @@
     <string name="c_1421f18c6968" formatted="false">"Any role"</string>
     <string name="c_9999dc3f9009" formatted="false">"Any work arrangement"</string>
     <string name="c_3907fa7f8072" formatted="false">"Appearance"</string>
-    <string name="c_dc61d8a3bbbc" formatted="false">"Apple Intelligence is unavailable. You can still search and check your CV."</string>
+    <string name="c_275ca3a5c50c" formatted="false">"Apple Intelligence doesn’t support this Chat language. Quick prompts still work."</string>
+    <string name="c_b009d0533777" formatted="false">"Apple Intelligence is unavailable right now. Quick prompts still work."</string>
+    <string name="c_b73780cb52a5" formatted="false">"Apple Intelligence isn’t ready yet. Check Apple Intelligence &amp; Siri in iPhone Settings."</string>
     <string name="c_85c3f434819b" formatted="false">"Apple privacy policy"</string>
     <string name="c_e7ad522ea327" formatted="false">"Application"</string>
     <string name="c_38c532631067" formatted="false">"Application checklist"</string>
@@ -1984,6 +1986,7 @@
     <string name="c_834d483abc19" formatted="false">"This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact."</string>
     <string name="c_acc29f9a3ff2" formatted="false">"This historical workspace needs its complete recovery file. Your previous phone data is kept."</string>
     <string name="c_761333f55604" formatted="false">"This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept."</string>
+    <string name="c_8e9b7821807d" formatted="false">"This iPhone doesn’t support Apple Intelligence. Quick prompts still work."</string>
     <string name="c_e63a3b09f69a" formatted="false">"This is a public lead, not a verified personal fit score. A listing may change or close after it was checked."</string>
     <string name="c_9b8b4fb16697" formatted="false">"This is a test service. Any generated receipt is simulated and does not count as a real application."</string>
     <string name="c_91f4014c7980" formatted="false">"This is not a supported Career Finder phone workspace backup. Existing files are unchanged."</string>
@@ -2091,6 +2094,7 @@
     <string name="c_7d290e4b09f3" formatted="false">"Try asking me to find jobs, open Saved, or check your CV."</string>
     <string name="c_54a7cd462933" formatted="false">"Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged."</string>
     <string name="c_4b5a05139376" formatted="false">"Try storage again"</string>
+    <string name="c_255df12d1560" formatted="false">"Turn on Apple Intelligence in iPhone Settings to use it in Chat."</string>
     <string name="c_4081275d432c" formatted="false">"Turn on follow-up reminders with \\(.applicationName)"</string>
     <string name="c_10edc6ecd388" formatted="false">"Turn on job follow-up reminders"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted."</string>
@@ -2125,6 +2129,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"Up to 5 MiB. The exact file and fingerprint appear in the application review."</string>
     <string name="c_1d20b9e458e4" formatted="false">"Update application record"</string>
     <string name="c_2eff5414e244" formatted="false">"Update review with my choices"</string>
+    <string name="c_33628bc1dc65" formatted="false">"Update to iOS 26 or later to use Apple Intelligence in Chat."</string>
     <string name="c_ab21975e2b55" formatted="false">"Use 0 to 1,000,000 with at most two decimal places."</string>
     <string name="c_1c5655861af6" formatted="false">"Use 0 to 10,000,000 with at most two decimal places."</string>
     <string name="c_689ef2a43f25" formatted="false">"Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it."</string>

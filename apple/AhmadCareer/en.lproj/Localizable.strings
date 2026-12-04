@@ -153,7 +153,9 @@
 "Any role" = "Any role";
 "Any work arrangement" = "Any work arrangement";
 "Appearance" = "Appearance";
-"Apple Intelligence is unavailable. You can still search and check your CV." = "Apple Intelligence is unavailable. You can still search and check your CV.";
+"Apple Intelligence doesn’t support this Chat language. Quick prompts still work." = "Apple Intelligence doesn’t support this Chat language. Quick prompts still work.";
+"Apple Intelligence is unavailable right now. Quick prompts still work." = "Apple Intelligence is unavailable right now. Quick prompts still work.";
+"Apple Intelligence isn’t ready yet. Check Apple Intelligence & Siri in iPhone Settings." = "Apple Intelligence isn’t ready yet. Check Apple Intelligence & Siri in iPhone Settings.";
 "Apple privacy policy" = "Apple privacy policy";
 "Application" = "Application";
 "Application checklist" = "Application checklist";
@@ -1982,6 +1984,7 @@
 "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact." = "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact.";
 "This historical workspace needs its complete recovery file. Your previous phone data is kept." = "This historical workspace needs its complete recovery file. Your previous phone data is kept.";
 "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." = "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept.";
+"This iPhone doesn’t support Apple Intelligence. Quick prompts still work." = "This iPhone doesn’t support Apple Intelligence. Quick prompts still work.";
 "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." = "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked.";
 "This is a test service. Any generated receipt is simulated and does not count as a real application." = "This is a test service. Any generated receipt is simulated and does not count as a real application.";
 "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." = "This is not a supported Career Finder phone workspace backup. Existing files are unchanged.";
@@ -2089,6 +2092,7 @@
 "Try asking me to find jobs, open Saved, or check your CV." = "Try asking me to find jobs, open Saved, or check your CV.";
 "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." = "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged.";
 "Try storage again" = "Try storage again";
+"Turn on Apple Intelligence in iPhone Settings to use it in Chat." = "Turn on Apple Intelligence in iPhone Settings to use it in Chat.";
 "Turn on follow-up reminders with \\(.applicationName)" = "Turn on follow-up reminders with \\(.applicationName)";
 "Turn on job follow-up reminders" = "Turn on job follow-up reminders";
 "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." = "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted.";
@@ -2123,6 +2127,7 @@
 "Up to 5 MiB. The exact file and fingerprint appear in the application review." = "Up to 5 MiB. The exact file and fingerprint appear in the application review.";
 "Update application record" = "Update application record";
 "Update review with my choices" = "Update review with my choices";
+"Update to iOS 26 or later to use Apple Intelligence in Chat." = "Update to iOS 26 or later to use Apple Intelligence in Chat.";
 "Use 0 to 1,000,000 with at most two decimal places." = "Use 0 to 1,000,000 with at most two decimal places.";
 "Use 0 to 10,000,000 with at most two decimal places." = "Use 0 to 10,000,000 with at most two decimal places.";
 "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it." = "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it.";
