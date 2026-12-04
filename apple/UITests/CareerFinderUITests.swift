@@ -72,10 +72,10 @@ final class CareerFinderUITests: XCTestCase {
         button.tap()
     }
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 10) {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 10, navigationPadding: CGFloat = 8) {
         for attempt in 0...swipes {
             let exists = element.exists
-            let viewport = contentViewport(in: app)
+            let viewport = contentViewport(in: app, navigationPadding: navigationPadding)
             let frame = exists ? element.frame : .null
             if exists && element.isHittable {
                 // A clipped row can report hittable while its text or tap point
@@ -4070,7 +4070,8 @@ final class CareerFinderUITests: XCTestCase {
 
             tab(saved, in: app)
             let filter = element("saved.filter", app: app)
-            reveal(filter, in: app)
+            // The first Saved row sits flush below the expanded Arabic search bar.
+            reveal(filter, in: app, navigationPadding: 0)
             filter.tap()
             chooseMenu(followUps, in: app)
             let role = app.staticTexts["Software engineer"]
