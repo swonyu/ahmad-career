@@ -552,6 +552,7 @@ private struct NativeSavedScreen: View {
                 }
                 .pickerStyle(.menu)
                 .accessibilityLabel(l10n("Show"))
+                .accessibilityValue(l10n(filter.rawValue))
                 .accessibilityIdentifier("saved.filter")
             }
             if filter != .followUps { comparisonControls }
