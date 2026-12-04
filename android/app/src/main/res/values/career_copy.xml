@@ -462,6 +462,7 @@
     <string name="c_482e08ecc080" formatted="false">"Continue after blocked batch"</string>
     <string name="c_d103383a6037" formatted="false">"Continue an earlier review"</string>
     <string name="c_fb7ffde3e3d0" formatted="false">"Continue application review"</string>
+    <string name="c_3c0236349639" formatted="false">"Continue in Apply"</string>
     <string name="c_9c153a0f6dd5" formatted="false">"Continue job draft"</string>
     <string name="c_ea41cb87bf3c" formatted="false">"Continue review for {0}, {1} applications"</string>
     <string name="c_f2d3a5f94c3e" formatted="false">"Continue review · applications: {0}"</string>

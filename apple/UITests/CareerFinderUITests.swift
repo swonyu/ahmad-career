@@ -4952,29 +4952,35 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func interruptSyntheticReviewUpdate(_ mode: String, arabic: Bool) -> XCUIApplication {
+        let app = openSyntheticCurrentSearchApply(mode, arabic: arabic, expectedCount: 2)
+        let consent = app.switches["discovery.currentSearchApply.consent"]
+        reveal(consent, in: app)
+        consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        reveal(prepare, in: app)
+        assertPreparationCount(2, button: prepare, arabic: arabic)
+        prepare.tap()
+
+        let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+        XCTAssertTrue(review.waitForExistence(timeout: 15))
+        let choice = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+        reveal(choice, in: app)
+        choice.tap()
+        app.buttons[arabic ? "لا" : "No"].tap()
+        let update = app.buttons["application.review.updateChoices"]
+        XCTAssertTrue(update.isHittable)
+        update.tap()
+        XCTAssertEqual(waitForObservation(timeout: 15) { !review.exists }, .completed)
+        return app
+    }
+
+    @MainActor
     func testSearchBatchRecoversWhenAnswerUpdateLosesConnection() {
         for arabic in [false, true] {
-            let app = openSyntheticCurrentSearchApply("review-update-retry", arabic: arabic, expectedCount: 2)
-            let consent = app.switches["discovery.currentSearchApply.consent"]
-            reveal(consent, in: app)
-            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
-            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
-            reveal(prepare, in: app)
-            assertPreparationCount(2, button: prepare, arabic: arabic)
-            prepare.tap()
-
+            let app = interruptSyntheticReviewUpdate("review-update-retry", arabic: arabic)
             let language = arabic ? "ar" : "en"
             let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
-            XCTAssertTrue(review.waitForExistence(timeout: 15))
-            let choice = app.buttons["application.review.consentMarketing.synthetic-job-1"]
-            reveal(choice, in: app)
-            choice.tap()
-            app.buttons[arabic ? "لا" : "No"].tap()
-            let update = app.buttons["application.review.updateChoices"]
-            XCTAssertTrue(update.isHittable)
-            update.tap()
-            XCTAssertEqual(waitForObservation(timeout: 15) { !review.exists }, .completed)
-
             let retry = app.buttons["discovery.currentSearchApply.retryUpdate"]
             for _ in 0..<6 where !retry.exists { app.swipeUp(velocity: .slow) }
             guard retry.exists else {
@@ -4990,21 +4996,55 @@ final class CareerFinderUITests: XCTestCase {
             retry.tap()
 
             XCTAssertTrue(review.waitForExistence(timeout: 15))
-            XCTAssertTrue(app.staticTexts["Synthetic role 01"].exists)
-            let declined = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
-                arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
-            reveal(declined, in: app, swipes: 12)
-            XCTAssertTrue(declined.isHittable, "The retry must keep the entered answer")
-            let approval = app.switches["application.review.approval"]
-            reveal(approval, in: app, swipes: 14)
-            XCTAssertEqual(approval.value as? String, "0")
-            let submit = app.buttons["application.review.submit"]
-            reveal(submit, in: app)
-            XCTAssertEqual(submit.label.filter(\.isNumber), arabic ? "٢" : "2")
-            XCTAssertFalse(submit.isEnabled)
+            assertRetriedAnswerAndApproval(in: app, arabic: arabic)
             capture("review-update-retried-\(language)", app: app)
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testSearchBatchFindsExistingUpdatedReviewAfterLostResponse() {
+        for arabic in [false, true] {
+            let app = interruptSyntheticReviewUpdate("review-update-committed", arabic: arabic)
+            let language = arabic ? "ar" : "en"
+            let retry = app.buttons["discovery.currentSearchApply.retryUpdate"]
+            reveal(retry, in: app)
+            retry.tap()
+            let handoff = app.buttons["discovery.currentSearchApply.continueInApply"]
+            reveal(handoff, in: app)
+            XCTAssertFalse(retry.exists)
+            capture("review-update-existing-workspace-\(language)", app: app)
+            handoff.tap()
+            let apply = app.tabBars.buttons[arabic ? "التقديم" : "Apply"]
+            XCTAssertEqual(waitForObservation(timeout: 10) { apply.exists && apply.isSelected }, .completed)
+
+            let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01"))
+            let saved = rows.firstMatch
+            reveal(saved, in: app)
+            XCTAssertEqual(rows.count, 1, "A lost reply must not lead to duplicate pending reviews")
+            saved.tap()
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 15))
+            assertRetriedAnswerAndApproval(in: app, arabic: arabic)
+            capture("review-update-existing-review-\(language)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func assertRetriedAnswerAndApproval(in app: XCUIApplication, arabic: Bool) {
+        XCTAssertTrue(app.staticTexts["Synthetic role 01"].exists)
+        let declined = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+            arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
+        reveal(declined, in: app, swipes: 12)
+        XCTAssertTrue(declined.isHittable, "The review must keep the entered answer")
+        let approval = app.switches["application.review.approval"]
+        reveal(approval, in: app, swipes: 14)
+        XCTAssertEqual(approval.value as? String, "0")
+        let submit = app.buttons["application.review.submit"]
+        reveal(submit, in: app)
+        XCTAssertEqual(submit.label.filter(\.isNumber), arabic ? "٢" : "2")
+        XCTAssertFalse(submit.isEnabled)
     }
 
     @MainActor

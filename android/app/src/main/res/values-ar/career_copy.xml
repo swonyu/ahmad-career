@@ -462,6 +462,7 @@
     <string name="c_482e08ecc080" formatted="false">"المتابعة بعد الدفعة غير الجاهزة"</string>
     <string name="c_d103383a6037" formatted="false">"متابعة مراجعة سابقة"</string>
     <string name="c_fb7ffde3e3d0" formatted="false">"متابعة مراجعة التقديم"</string>
+    <string name="c_3c0236349639" formatted="false">"تابع في قسم التقديم"</string>
     <string name="c_9c153a0f6dd5" formatted="false">"متابعة مسودة الوظيفة"</string>
     <string name="c_ea41cb87bf3c" formatted="false">"متابعة مراجعة {0}، عدد الطلبات: {1}"</string>
     <string name="c_f2d3a5f94c3e" formatted="false">"متابعة المراجعة · الطلبات: {0}"</string>

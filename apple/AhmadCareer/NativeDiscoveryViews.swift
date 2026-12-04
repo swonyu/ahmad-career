@@ -1272,6 +1272,7 @@ private struct NativeCurrentSearchApply: View {
     @ObservedObject var applications: NativeApplicationsStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @EnvironmentObject private var navigation: NativeCareerNavigation
     @State private var snapshot: CurrentSearchApplicationSnapshot?
     @State private var collectionTask: Task<Void, Never>?
     @State private var reviewOwner = CurrentSearchReviewOwner()
@@ -1508,6 +1509,9 @@ private struct NativeCurrentSearchApply: View {
         interruptedUpdatePlanID != nil && interruptedUpdatePlanID == activePlanID
             && !activeBatch.isEmpty && applications.plan == nil && frozenContextCurrent && !profileUnsaved && !stopped
     }
+    private var mustCheckApplyBeforeRetry: Bool {
+        applications.availableReviews.contains { $0.id != interruptedUpdatePlanID } || unresolvedSubmission
+    }
     private var repairingRequiredProfile: Bool {
         guard let activePlanID else { return false }
         return activePlanID == profileRepairPlanID
@@ -1712,16 +1716,7 @@ private struct NativeCurrentSearchApply: View {
                                     .disabled(applications.busy)
                                     .accessibilityIdentifier("discovery.currentSearchApply.review")
                             } else if canRetryInterruptedUpdate, let interruptedUpdatePlanID {
-                                Text(l10n.message(issue ?? "The review update did not finish. You can retry with your answers."))
-                                    .font(.footnote).fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("discovery.currentSearchApply.updateIssue")
-                                Button(l10n("Retry review")) {
-                                    Task { await prepareNext(activeBatch, retryingStoppedReviewID: interruptedUpdatePlanID) }
-                                }
-                                .buttonStyle(.borderedProminent).tint(reviewAccent)
-                                .frame(minHeight: 44)
-                                .disabled(preparing || applications.busy)
-                                .accessibilityIdentifier("discovery.currentSearchApply.retryUpdate")
+                                interruptedReviewControls(planID: interruptedUpdatePlanID)
                             } else if canRereview {
                                 Button {
                                     beginRereviewChoices()
@@ -1917,6 +1912,29 @@ private struct NativeCurrentSearchApply: View {
             }
     }
 
+    @ViewBuilder private func interruptedReviewControls(planID: String) -> some View {
+        let openApply = mustCheckApplyBeforeRetry
+        let prompt = openApply
+            ? "Open Apply to check the current application activity before preparing a review."
+            : issue ?? "The review update did not finish. You can retry with your answers."
+        Text(l10n.message(prompt))
+            .font(.footnote).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("discovery.currentSearchApply.updateIssue")
+        Button {
+            if openApply { navigation.openTab(2) }
+            else { Task { await prepareNext(activeBatch, retryingStoppedReviewID: planID) } }
+        } label: {
+            Text(l10n(openApply ? "Continue in Apply" : "Retry review"))
+                .foregroundStyle(NativeDesign.actionText)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.borderedProminent).tint(reviewAccent)
+        .disabled(preparing || applications.busy)
+        .accessibilityIdentifier(openApply
+            ? "discovery.currentSearchApply.continueInApply" : "discovery.currentSearchApply.retryUpdate")
+    }
+
     @MainActor private func verifyCV(_ result: Result<URL, Error>) {
         guard let selected = selectedCV else { return }
         selectedCV = nil
@@ -2007,10 +2025,7 @@ private struct NativeCurrentSearchApply: View {
             capturedRevision = applications.revision
             capturedContext = applications.workspaceActionContext
         }
-        if retryingUpdate && (!applications.availableReviews.isEmpty || unresolvedSubmission) {
-            issue = "Complete or stop the existing review in Apply before starting another batch."
-            return
-        }
+        if retryingUpdate && mustCheckApplyBeforeRetry { return }
         guard stillOwned(), frozenContextCurrent,
               applications.selected.isEmpty || (retryingUpdate && applications.selected == Set(activeJobIDs)),
               applications.plan == nil,
