@@ -2270,6 +2270,7 @@
     <string name="c_913910f91570" formatted="false">"Your profile draft changed. Review the LinkedIn fields again."</string>
     <string name="c_eabb02e5815d" formatted="false">"Your profile or workspace changed while saving jobs. Refresh before preparing another batch."</string>
     <string name="c_ff3297acaa24" formatted="false">"Your profile was filled from the LinkedIn PDF. Review it before Save."</string>
+    <string name="c_1050fa8297f6" formatted="false">"Your profile, CV or eligible jobs changed. Review the updated details and confirm again."</string>
     <string name="c_df79d030220d" formatted="false">"Your profile, CV, connection or search changed. Start this review again."</string>
     <string name="c_c77b0f966aa1" formatted="false">"Your profile, application records and appearance preference remain separate. Connecting never submits an application."</string>
     <string name="c_433a720b7e1d" formatted="false">"Your progress"</string>

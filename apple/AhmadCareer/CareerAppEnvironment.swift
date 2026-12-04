@@ -703,13 +703,18 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             planCount = 1
         }
     }
+    private var includesReviewCV: Bool { mode == "cv-rereview" || mode == "cv-refresh-before-preparation" }
     private var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
         value["revision"] = .number(Double(profileRevision))
-        if mode == "cv-rereview" {
+        if includesReviewCV {
+            var fixture = AcceptanceCVPDF.onePage
+            if mode == "cv-refresh-before-preparation", profileRevision > 0 {
+                fixture.append(Data("% Synthetic replacement CV\n".utf8))
+            }
             value["resume"] = .object(["name": .string(cvName), "mime": .string("application/pdf"),
-                "size": .number(Double(AcceptanceCVPDF.onePage.count)),
-                "sha256": .string(ApplicationReadWire.sha256(AcceptanceCVPDF.onePage))])
+                "size": .number(Double(fixture.count)),
+                "sha256": .string(ApplicationReadWire.sha256(fixture))])
         } else { value["resume"] = .null }
         return value
     }
@@ -737,7 +742,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        if cursor == nil, mode == "failed-refresh" || mode == "chat-interrupted" {
+        if cursor == nil {
             firstPageRequests += 1
             if mode == "failed-refresh", firstPageRequests == 2 { throw URLError(.notConnectedToInternet) }
             if mode == "chat-interrupted", firstPageRequests == 1 {
@@ -746,7 +751,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         }
         let checked = ISO8601DateFormatter().string(from: Date())
         let resultCount = ["cooldown-review", "failed-refresh"].contains(mode)
-            ? 2 : (["prefilled-choices", "cv-rereview"].contains(mode) ? 1 : 25)
+            ? 2 : (["prefilled-choices", "cv-rereview", "cv-refresh-before-preparation"].contains(mode) ? 1 : 25)
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
@@ -769,6 +774,10 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     func request(_ route: String, method: String, body: [String: ApplicationValue]?) async throws -> [String: ApplicationValue] {
         switch (route, method) {
         case ("workspace", "GET"):
+            if mode == "cv-refresh-before-preparation", firstPageRequests > 0, profileRevision == 0 {
+                profileRevision = 1
+                cvName = "CV-B.pdf"
+            }
             var result: [String: ApplicationValue] = [
                 "ok": .bool(true), "workspaceId": .string(wrongWorkspace ? "wrong-workspace" : workspaceID),
                 "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
@@ -837,7 +846,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 }
                 var item: [String: ApplicationValue] = ["jobId": .string(jobID), "state": .string("ready"),
                     "job": .object(job), "payloadSummary": .object(summary)]
-                if mode == "cv-rereview" { item["resume"] = profile["resume"] }
+                if includesReviewCV { item["resume"] = profile["resume"] }
                 return item
             }
             if mode == "cooldown-review", items.count == 2 {

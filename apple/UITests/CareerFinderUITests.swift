@@ -3435,6 +3435,53 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testCurrentSearchRequiresFreshPreparationConsentWhenCVChangesDuringRefresh() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("cv-refresh-before-preparation", arabic: arabic, expectedCount: 1)
+            let cv = element("discovery.currentSearchApply.profileCV", app: app)
+            reveal(cv, in: app)
+            XCTAssertTrue(cv.label.contains("CV-A.pdf"))
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            reveal(prepare, in: app)
+            XCTAssertTrue(prepare.isEnabled)
+            prepare.tap()
+
+            let decision = waitForObservation(timeout: 15) {
+                review.exists || (consent.exists && consent.value as? String == "0" && !prepare.isEnabled)
+            }
+            XCTAssertEqual(decision, .completed)
+            XCTAssertFalse(review.exists, "The first preparation must stop when a replacement CV arrives")
+            let issue = app.staticTexts["discovery.currentSearchApply.issue"]
+            reveal(issue, in: app)
+            XCTAssertTrue(issue.label.contains(arabic ? "راجع التفاصيل المحدّثة ثم أكّد مجددًا"
+                : "Review the updated details and confirm again"))
+            capture(arabic ? "cv-reconfirm-ar" : "cv-reconfirm-en", app: app)
+            revealTowardTop(cv, in: app, swipes: 8)
+            XCTAssertTrue(cv.label.contains("CV-B.pdf"))
+
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            reveal(prepare, in: app)
+            prepare.tap()
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            let details = element("application.details.review.synthetic-plan-1.synthetic-job-1", app: app)
+            reveal(details, in: app)
+            details.tap()
+            let reviewedCV = element("application.details.review.synthetic-plan-1.synthetic-job-1.resume", app: app)
+            XCTAssertTrue(reviewedCV.label.contains("CV-B.pdf"))
+            let submit = app.buttons["application.review.submit"]
+            reveal(submit, in: app)
+            XCTAssertFalse(submit.isEnabled)
+            XCTAssertEqual(app.switches["application.review.approval"].value as? String, "0")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCurrentSearchAutoApplyReviewsAll25InTwoExplicitOfflineBatches() {
         let app = openSyntheticCurrentSearchApply("full")
         let consent = app.switches["discovery.currentSearchApply.consent"]

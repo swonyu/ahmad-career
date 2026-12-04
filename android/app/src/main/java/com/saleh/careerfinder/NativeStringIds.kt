@@ -2337,6 +2337,7 @@ private fun nativeCopyIds15(): Map<String, Int> = mapOf(
     "Your profile draft changed. Review the LinkedIn fields again." to R.string.c_913910f91570,
     "Your profile or workspace changed while saving jobs. Refresh before preparing another batch." to R.string.c_eabb02e5815d,
     "Your profile was filled from the LinkedIn PDF. Review it before Save." to R.string.c_ff3297acaa24,
+    "Your profile, CV or eligible jobs changed. Review the updated details and confirm again." to R.string.c_1050fa8297f6,
     "Your profile, CV, connection or search changed. Start this review again." to R.string.c_df79d030220d,
     "Your profile, application records and appearance preference remain separate. Connecting never submits an application." to R.string.c_c77b0f966aa1,
     "Your progress" to R.string.c_433a720b7e1d,

@@ -1214,6 +1214,13 @@ struct NativeJobShare: View {
 /// The user's consent binds to one captured result set. Every batch still gets the
 /// existing immutable payload review and its own explicit approval.
 private struct NativeCurrentSearchApply: View {
+    private struct PreparationSelection: Equatable {
+        let profile: PhoneApplicationProfile
+        let revision: Int?
+        let connection: UUID
+        let jobIdentities: [String]
+    }
+
     @NativeLocalization private var l10n
     @ObservedObject var discovery: CareerDiscoveryStore
     @ObservedObject var applications: NativeApplicationsStore
@@ -1225,7 +1232,7 @@ private struct NativeCurrentSearchApply: View {
     @State private var collecting = false
     @State private var preparing = false
     @State private var issue: String?
-    @State private var consent = false
+    @State private var consentedSelection: PreparationSelection?
     @State private var stopped = false
     @State private var frozenTargets: [DiscoveryJob] = []
     @State private var capturedProfile: PhoneApplicationProfile?
@@ -1315,6 +1322,21 @@ private struct NativeCurrentSearchApply: View {
     }
     private var candidates: [DiscoveryJob] {
         uniqueSupported.filter { !applications.hasPriorApplicationOrMarked(url: $0.url) }
+    }
+    private var preparationSelection: PreparationSelection? {
+        guard snapshot != nil, frozenTargets.isEmpty else { return nil }
+        return PreparationSelection(profile: applications.profile, revision: applications.revision,
+            connection: applications.workspaceActionContext.connection, jobIdentities: candidates.map(identity))
+    }
+    private var consent: Bool {
+        guard let consentedSelection else { return false }
+        return !frozenTargets.isEmpty || consentedSelection == preparationSelection
+    }
+    private var preparationConsent: Binding<Bool> {
+        Binding(get: { consent }, set: {
+            consentedSelection = $0 ? preparationSelection : nil
+            if $0 { issue = nil }
+        })
     }
     private var preflightTargets: [DiscoveryJob] { frozenTargets.isEmpty ? candidates : pending }
     private var preflightNewJobs: Int { preflightTargets.filter(needsHostedSave).count }
@@ -1512,7 +1534,7 @@ private struct NativeCurrentSearchApply: View {
                     } else {
                         Section {
                             if frozenTargets.isEmpty && !stopped {
-                                Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."), isOn: $consent)
+                                Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."), isOn: preparationConsent)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .tint(reviewAccent)
                                     .accessibilityIdentifier("discovery.currentSearchApply.consent")
@@ -1624,7 +1646,7 @@ private struct NativeCurrentSearchApply: View {
                                         || discovery.searchRevision != snapshot.searchRevision)))
                                 .accessibilityIdentifier("discovery.currentSearchApply.prepare")
                             }
-                            if let issue, frozenContextCurrent || savedProfileDiffers {
+                            if let issue, frozenTargets.isEmpty || frozenContextCurrent || savedProfileDiffers {
                                 Label(l10n.message(issue), systemImage: "exclamationmark.triangle")
                                     .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.issue")
@@ -1719,6 +1741,10 @@ private struct NativeCurrentSearchApply: View {
             .onChange(of: applications.approvalResultUnconfirmed) { uncertain in
                 if uncertain { stopped = true; reviewOwner.invalidate() }
             }
+            .onChange(of: preparationSelection) { selection in
+                guard frozenTargets.isEmpty, let consentedSelection, consentedSelection != selection else { return }
+                resetPreparationConsent()
+            }
             .onAppear { beginCollection() }
             .onDisappear {
                 collectionTask?.cancel()
@@ -1751,6 +1777,11 @@ private struct NativeCurrentSearchApply: View {
         rereviewChoices = true
     }
 
+    private func resetPreparationConsent() {
+        consentedSelection = nil
+        issue = "Your profile, CV or eligible jobs changed. Review the updated details and confirm again."
+    }
+
     @MainActor private func prepareNext(reusingPreparedBatch: Bool = false) async {
         let owner = reviewOwner, ownerToken = reviewOwner.token
         func stillOwned() -> Bool { owner.token == ownerToken && !Task.isCancelled }
@@ -1771,6 +1802,7 @@ private struct NativeCurrentSearchApply: View {
             issue = "No verified Auto Apply connection is active. Use the employer links below."; return
         }
         if frozenTargets.isEmpty {
+            guard consent else { resetPreparationConsent(); return }
             frozenTargets = candidates
             capturedProfile = applications.profile
             capturedRevision = applications.revision
