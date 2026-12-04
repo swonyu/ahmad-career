@@ -3613,7 +3613,7 @@ final class CareerFinderUITests: XCTestCase {
         askFor("Find software engineer jobs", expecting: "1 job matched")
         askFor("How many follow-ups are due", expecting: "Saved jobs due for follow-up today or earlier:")
         askFor("Analyze the first result", expecting: "Synthetic job for offline UI acceptance")
-        askFor("in Toronto", expecting: "1 job matched")
+        askFor("And in Toronto", expecting: "1 job matched")
         capture("in-app-voice-assistant-search", app: app)
         let results = app.buttons["voice.results"]
         reveal(results, in: app)
@@ -3621,6 +3621,30 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Voice assistant"].exists } == .completed)
         let job = element("discovery.job.fixture-engineer", app: app)
         XCTAssertTrue(job.waitForExistence(timeout: 5) && job.isHittable)
+    }
+
+    @MainActor
+    func testInAppVoiceAssistantParsesArabicAndRepliesInArabic() {
+        let app = launch(languages: "(ar)")
+        tab("البحث", in: app)
+        let voice = app.buttons["discovery.voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5))
+        voice.tap()
+        XCTAssertTrue(app.navigationBars["المساعد الصوتي"].waitForExistence(timeout: 5))
+        let input = app.descendants(matching: .any)["voice.question"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("ابحث عن وظائف Software engineer في Toronto")
+        let ask = app.buttons["voice.ask"]
+        reveal(ask, in: app)
+        ask.tap()
+        let reply = app.staticTexts["voice.reply"]
+        let outcome = waitForObservation(timeout: 12) { reply.exists && reply.label.contains("عُثر على وظيفة واحدة") }
+        if outcome != .completed {
+            captureObservation("voice-arabic-reply-mismatch", app: app, details: "Reply: \(reply.exists ? reply.label : "(not visible)")")
+        }
+        XCTAssertEqual(outcome, .completed)
+        capture("in-app-voice-assistant-arabic", app: app)
     }
 
     @MainActor

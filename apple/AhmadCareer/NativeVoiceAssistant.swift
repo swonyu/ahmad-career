@@ -22,7 +22,7 @@ private enum CareerVoiceAction {
             if var previous { previous.remoteOnly = true; return .search(previous) }
         default: break
         }
-        if let prefix = phrase.range(of: #"^(in |what about |في |وماذا عن )"#, options: [.regularExpression, .caseInsensitive]),
+        if let prefix = phrase.range(of: #"^(in |and in |في |وفي )"#, options: [.regularExpression, .caseInsensitive]),
            var previous {
             previous.location = String(phrase[prefix.upperBound...])
             if previous.validationError == nil { return .search(previous) }
@@ -240,7 +240,7 @@ struct NativeVoiceAssistant: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            NativeForm {
                 Section {
                     TextField(l10n("Ask a question"), text: $question, axis: .vertical)
                         .lineLimit(2...5)
