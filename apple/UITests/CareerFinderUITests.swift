@@ -3613,7 +3613,7 @@ final class CareerFinderUITests: XCTestCase {
         askFor("Find remote interface designer jobs", expecting: "1 job matched")
         askFor("Could you find software engineer jobs", expecting: "1 job matched")
         askFor("How many follow-ups are due", expecting: "Saved jobs due for follow-up today or earlier:")
-        askFor("Analyze the first result", expecting: "Synthetic job for offline UI acceptance")
+        askFor("Could you explain the first listing?", expecting: "Synthetic job for offline UI acceptance")
         askFor("And in Toronto", expecting: "1 job matched")
         XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The offline fallback cannot claim Apple Intelligence")
         capture("in-app-voice-assistant-search", app: app)
@@ -3635,7 +3635,7 @@ final class CareerFinderUITests: XCTestCase {
         let input = app.descendants(matching: .any)["voice.question"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
-        input.typeText("Is my CV ready?")
+        input.typeText("Could you check my CV?")
         let ask = app.buttons["voice.ask"]
         reveal(ask, in: app)
         ask.tap()
@@ -3659,7 +3659,7 @@ final class CareerFinderUITests: XCTestCase {
         let input = app.descendants(matching: .any)["voice.question"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
-        input.typeText("أبحث عن وظيفة Software engineer في Toronto")
+        input.typeText("أبغى وظيفة Software engineer في Toronto")
         let ask = app.buttons["voice.ask"]
         reveal(ask, in: app)
         ask.tap()

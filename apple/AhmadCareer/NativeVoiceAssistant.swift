@@ -41,26 +41,32 @@ private enum CareerVoiceAction: Equatable {
     }
 
     private static func parse(_ phrase: String, previous: DiscoveryQuery?, sources: [String]) -> Self? {
-        switch phrase.lowercased() {
+        let command = phrase.replacingOccurrences(of: #"^(?:could you |can you |please )+"#, with: "",
+                                                  options: [.regularExpression, .caseInsensitive])
+        switch command.lowercased() {
         case "how many follow-ups are due", "how many follow ups are due", "كم متابعة مستحقة", "كم متابعة مستحقة اليوم", "كم عدد المتابعات المستحقة", "كم عدد المتابعات المستحقة اليوم":
             return .followUps
-        case "analyze the first result", "analyze first result", "حلل أول نتيجة", "حلّل أول نتيجة":
+        case "analyze the first result", "analyze first result", "explain the first result", "explain the first listing",
+             "حلل أول نتيجة", "حلّل أول نتيجة":
             return .analyzeFirstResult
         case "is my cv ready", "is my resume ready", "is my résumé ready", "show my cv", "show my resume", "show my résumé",
+             "check my cv", "check my resume", "check my résumé",
              "هل سيرتي الذاتية جاهزة", "اعرض سيرتي الذاتية":
             return .cv
         case "remote only", "عن بعد فقط":
             if var previous { previous.remoteOnly = true; return .search(previous) }
         default: break
         }
-        if let prefix = phrase.range(of: #"^(in |and in |في |وفي )"#, options: [.regularExpression, .caseInsensitive]),
+        if let prefix = command.range(of: #"^(in |and in |في |وفي )"#, options: [.regularExpression, .caseInsensitive]),
            var previous {
-            previous.location = String(phrase[prefix.upperBound...])
+            previous.location = String(command[prefix.upperBound...])
             if previous.validationError == nil { return .search(previous) }
         }
-        if let prefix = phrase.range(of: #"^(?:(?:could|can) you )?(?:please )?(find(?: me)? |search for |show(?: me)? |ابحث عن |أبحث عن |اعرض |أرني )"#,
-                                     options: [.regularExpression, .caseInsensitive]) {
-            let body = phrase[prefix.upperBound...].replacingOccurrences(of: #"^(?:وظائف|وظيفة)\s+"#, with: "", options: .regularExpression)
+        let searchPrefix = #"^(?:find(?: me)? |search for |show(?: me)? |ابحث عن |أبحث عن |اعرض |أرني |"#
+            + #"(?:[اأ]بغ[اى]|[اأ]بي)\s+(?=(?:وظائف|وظيف[ةه]|شغل)(?:\s|$)))"#
+        if let prefix = command.range(of: searchPrefix, options: [.regularExpression, .caseInsensitive]) {
+            let body = command[prefix.upperBound...]
+                .replacingOccurrences(of: #"^(?:وظائف|وظيف[ةه]|شغل)(?:\s+|$)"#, with: "", options: .regularExpression)
             let separator = body.range(of: #"\s+(?:in|في)\s+"#, options: [.regularExpression, .caseInsensitive, .backwards])
             var role = String(body[..<(separator?.lowerBound ?? body.endIndex)])
                 .replacingOccurrences(of: #"\s+jobs?$"#, with: "", options: [.regularExpression, .caseInsensitive])
@@ -295,11 +301,7 @@ struct NativeVoiceAssistant: View {
                 } header: {
                     Text(l10n("Find jobs, check your CV or review follow-ups"))
                 } footer: {
-                    if reply == nil && CareerVoiceAction.appleAvailable(locale: speechLocale) {
-                        Text(l10n("Apple Intelligence runs on this device."))
-                    } else {
-                        Text(l10n("Ask for software engineer jobs in Riyadh."))
-                    }
+                    Text(l10n("Ask for software engineer jobs in Riyadh."))
                 }
                 if working != nil { ProgressView(l10n("Working…")) }
                 if let reply {
