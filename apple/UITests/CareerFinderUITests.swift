@@ -3706,7 +3706,7 @@ final class CareerFinderUITests: XCTestCase {
         }
         askFor("Find remote interface designer jobs", expecting: "1 job matched")
         askFor("Could you find software engineer jobs", expecting: "1 job matched")
-        askFor("How many follow-ups are due", expecting: "Saved jobs due for follow-up today or earlier:")
+        askFor("How many follow-ups are due", expecting: "No follow-ups due.")
         askFor("Could you explain the first listing?", expecting: "Synthetic job for offline UI acceptance")
         askFor("And in Toronto", expecting: "1 job matched")
         XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The offline fallback cannot claim Apple Intelligence")
@@ -3914,7 +3914,7 @@ final class CareerFinderUITests: XCTestCase {
             let ordinaryBookmark = app.staticTexts["Connected bookmark for retained record"]
             let dueRole = app.staticTexts["Record without a bookmark"]
             tab(savedTab, in: app)
-            XCTAssertTrue(ordinaryBookmark.waitForExistence(timeout: 10))
+            reveal(ordinaryBookmark, in: app)
             tab(chatTab, in: app)
             sendChatCommand(arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?", in: app)
             let reply = app.staticTexts["voice.reply"]
@@ -3931,6 +3931,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(filter.waitForExistence(timeout: 5))
             XCTAssertTrue((filter.label + " " + (filter.value as? String ?? "")).contains(filterLabel))
             XCTAssertTrue(dueRole.waitForExistence(timeout: 5))
+            XCTAssertTrue(contentViewport(in: app).contains(dueRole.frame), "The first follow-up title must be readable without a swipe")
             XCTAssertFalse(ordinaryBookmark.exists, "The same posting in a different scope has no follow-up")
             capture("chat-followup-saved-\(arabic ? "ar" : "en")", app: app)
             tab(chatTab, in: app)

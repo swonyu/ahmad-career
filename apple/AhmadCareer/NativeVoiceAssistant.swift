@@ -521,8 +521,9 @@ struct NativeVoiceAssistant: View {
                                 Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
                                     .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
                             } else if replyDestination == .followUps {
-                                Button(l10n("View follow-ups")) { open(.followUps, searchRevision: nil) }
-                                    .frame(minHeight: 44).accessibilityIdentifier("chat.followUps")
+                                Button { open(.followUps, searchRevision: nil) } label: {
+                                    Label(l10n("View follow-ups"), systemImage: "calendar").frame(minHeight: 44)
+                                }.accessibilityIdentifier("chat.followUps")
                             }
                             Button { audio.read(reply, locale: speechLocale) } label: {
                                 Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
@@ -712,7 +713,7 @@ struct NativeVoiceAssistant: View {
             }
             if count > 0 || !applications.activeFollowUpDays.isEmpty { replyDestination = .followUps }
             guard count > 0 else { return l10n("No follow-ups due.") }
-            return l10n.format("Saved jobs due for follow-up today or earlier: {0}.", [count.formatted(.number.locale(l10n.locale))])
+            return l10n.format("Due follow-ups · {0}", [count.formatted(.number.locale(l10n.locale))])
         case .cv:
             replyDestination = .profile
             let readiness = applications.profileReadiness

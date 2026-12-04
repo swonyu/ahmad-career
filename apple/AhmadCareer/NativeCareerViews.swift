@@ -527,30 +527,27 @@ private struct NativeSavedScreen: View {
         return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
             currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
+    @ViewBuilder private var comparisonControls: some View {
+        if !applications.savedOpportunities.isEmpty {
+            Section {
+                Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
+                    .accessibilityIdentifier("saved.comparison.count")
+                Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
+                    .disabled(comparisonSelection.count != 2).accessibilityIdentifier("saved.comparison.open")
+                if !comparisonSelection.isEmpty {
+                    Button(l10n("Clear selection")) { comparisonSelection = [] }
+                        .accessibilityIdentifier("saved.comparison.clear")
+                }
+            } header: { Text(l10n("Compare saved openings")) } footer: { Text(l10n("Choose two saved openings.")) }
+        }
+    }
     var body: some View {
         NativeList {
             Section {
                 Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
                     .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
-                if filter == .followUps {
-                    Text(l10n(followUpFootnote))
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("saved.followUpReminderNote")
-                }
             }
-            if !applications.savedOpportunities.isEmpty {
-                Section {
-                    Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
-                        .accessibilityIdentifier("saved.comparison.count")
-                    Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
-                        .disabled(comparisonSelection.count != 2).accessibilityIdentifier("saved.comparison.open")
-                    if !comparisonSelection.isEmpty {
-                        Button(l10n("Clear selection")) { comparisonSelection = [] }
-                            .accessibilityIdentifier("saved.comparison.clear")
-                    }
-                } header: { Text(l10n("Compare saved openings")) } footer: { Text(l10n("Choose two saved openings.")) }
-            }
+            if filter != .followUps { comparisonControls }
             if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
                 Section {
                     NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
@@ -637,6 +634,15 @@ private struct NativeSavedScreen: View {
                 } header: { Text(l10n.format("Earlier planning records · {0}", [jobs.count.formatted(.number.locale(l10n.locale))])) } footer: {
                     Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
                 }
+            }
+            if filter == .followUps {
+                Section {
+                    Text(l10n(followUpFootnote))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("saved.followUpReminderNote")
+                }
+                comparisonControls
             }
         }.nativeList().navigationTitle(l10n("Saved opportunities"))
             .navigationBarTitleDisplayMode(.inline)
