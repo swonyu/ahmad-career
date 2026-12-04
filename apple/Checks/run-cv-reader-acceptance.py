@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import plistlib
 import subprocess
+from tempfile import TemporaryDirectory
 import uuid
 
 TEST_SUITE = "CareerFinderCVReaderUITests"
@@ -83,22 +84,21 @@ def main():
     storage.mkdir(mode=0o700, exist_ok=True)
     if storage.resolve(strict=True) != storage:
         raise SystemExit("The local Files storage must have its original path.")
-    folder = storage / ("Career Finder CV QA " + uuid.uuid4().hex[:8])
-    folder.mkdir(mode=0o700)
-    subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
-    target.setdefault("EnvironmentVariables", {})["CAREER_CV_READER_FILES_FOLDER"] = folder.name
-
     # __TESTROOT__ in the generated spec resolves relative to this directory.
     generated = run_file.with_name("CareerFinder-CV-" + uuid.uuid4().hex + ".xctestrun")
     try:
-        with generated.open("xb") as file:
-            plistlib.dump(settings, file)
-        command = ["xcodebuild", "test-without-building", "-xctestrun", str(generated),
-                   "-destination", destination, "-parallel-testing-enabled", "NO",
-                   "-resultBundlePath", str(output / "CVReader.xcresult")]
-        command += [f"-only-testing:CareerFinderUITests/{TEST_SUITE}/{case}" for case in cases]
-        with (output / "simulator.log").open("w") as log:
-            process = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT)
+        with TemporaryDirectory(prefix="Career Finder CV QA ", dir=storage) as directory:
+            folder = Path(directory)
+            subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
+            target.setdefault("EnvironmentVariables", {})["CAREER_CV_READER_FILES_FOLDER"] = folder.name
+            with generated.open("xb") as file:
+                plistlib.dump(settings, file)
+            command = ["xcodebuild", "test-without-building", "-xctestrun", str(generated),
+                       "-destination", destination, "-parallel-testing-enabled", "NO",
+                       "-resultBundlePath", str(output / "CVReader.xcresult")]
+            command += [f"-only-testing:CareerFinderUITests/{TEST_SUITE}/{case}" for case in cases]
+            with (output / "simulator.log").open("w") as log:
+                process = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT)
         bundle = output / "CVReader.xcresult"
         summary, results = {}, []
         if bundle.is_dir():
