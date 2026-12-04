@@ -4025,9 +4025,11 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(save.exists, "A saved job offers Saved rather than a duplicate write")
             capture("chat-save-complete-\(language)", app: app)
             sendChatCommand(command, in: app)
-            XCTAssertTrue(openSaved.waitForExistence(timeout: 12))
-            XCTAssertFalse(save.exists, "Repeating the Chat request only opens the existing saved job")
+            XCTAssertEqual(waitForObservation(timeout: 10) {
+                preview.exists && preview.label.contains("Software engineer") && preview.label.contains("Synthetic employer")
+            }, .completed)
             reveal(openSaved, in: app)
+            XCTAssertTrue(openSaved.isHittable && !save.exists, "Repeating the Chat request only opens the existing saved job")
             openSaved.tap()
             XCTAssertTrue(app.tabBars.buttons[saved].isSelected)
             reveal(role, in: app)

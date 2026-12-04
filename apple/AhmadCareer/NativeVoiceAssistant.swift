@@ -539,13 +539,6 @@ struct NativeVoiceAssistant: View {
                             }
                             if let job = currentJobToSave {
                                 let saved = applications.containsOpportunity(url: job.url)
-                                if let saveFeedback, saveFeedback.saved == saved {
-                                    Text(l10n.message(saveFeedback.message))
-                                        .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
-                                        .accessibilityIdentifier("chat.saveFeedback")
-                                } else if saved {
-                                    Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
-                                }
                                 Button {
                                     if saved { open(.saved, searchRevision: nil) }
                                     else { saveReviewedJob(job) }
@@ -557,6 +550,13 @@ struct NativeVoiceAssistant: View {
                                 .accessibilityLabel(saved ? l10n("Open saved jobs")
                                                     : l10n("Save opportunity") + " · " + job.title + " · " + job.company)
                                 .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
+                                if let saveFeedback, saveFeedback.saved == saved {
+                                    Text(l10n.message(saveFeedback.message))
+                                        .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
+                                        .accessibilityIdentifier("chat.saveFeedback")
+                                } else if saved {
+                                    Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
                             if resultSearchSessionID == discovery.searchSessionID, !discovery.isSearching,
                                !discovery.criteriaChanged, !discovery.restoredResults, discovery.error == nil {
