@@ -3167,11 +3167,12 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(entry.label.contains(arabic ? "التقديم التلقائي على نتائج البحث الحالي" : "Auto Apply to current results"))
         entry.tap()
         let count = app.staticTexts["discovery.currentSearchApply.manual"]
-        XCTAssertTrue(count.waitForExistence(timeout: 15), "The second cursor page must be collected before review")
+        XCTAssertTrue(count.waitForExistence(timeout: 15), "The result metrics must load before review")
         let results = app.staticTexts["discovery.currentSearchApply.results"]
         let expected = expectedCount.formatted(.number.locale(Locale(identifier: arabic ? "ar@numbers=arab" : "en")))
-        XCTAssertTrue(results.exists && results.label.contains(expected),
-                      "The frozen search must include the expected synthetic postings")
+        XCTAssertTrue(results.exists)
+        let displayedCounts = results.label.split(whereSeparator: { !$0.isNumber }).map(String.init)
+        XCTAssertEqual(displayedCounts, [expected], "The \(mode) fixture must show exactly \(expected) results")
         return app
     }
 
@@ -3358,7 +3359,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testCurrentSearchConsentVisualSwitchEnablesPrepare() {
         for arabic in [false, true] {
-            let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic)
+            let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: arabic, expectedCount: 1)
             let consent = app.switches["discovery.currentSearchApply.consent"]
             let prepare = app.buttons["discovery.currentSearchApply.prepare"]
             reveal(consent, in: app)
