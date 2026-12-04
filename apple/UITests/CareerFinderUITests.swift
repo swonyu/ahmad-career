@@ -4309,9 +4309,12 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(reply.label.contains("SQL"), "A saved but unmentioned skill cannot count as overlap")
             XCTAssertFalse(reply.label.contains("example@example.invalid"), "Contact details are irrelevant to this comparison")
             XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The built-in comparison cannot claim Apple Intelligence")
-            XCTAssertTrue(reply.label.contains("Synthetic employer") && app.buttons["chat.saveOpportunity"].exists,
-                          "The comparison identifies the job and offers its save action")
+            XCTAssertTrue(reply.label.contains("Synthetic employer"), "The comparison identifies the employer for the job")
             capture(arabic ? "chat-profile-comparison-ar" : "chat-profile-comparison-en", app: app)
+            let save = app.buttons["chat.saveOpportunity"]
+            reveal(save, in: app)
+            XCTAssertTrue(hasVisibleHittableFrame(save, in: app), "The comparison offers a reachable save action")
+            capture(arabic ? "chat-profile-comparison-save-ar" : "chat-profile-comparison-save-en", app: app)
 
             let review = app.buttons["chat.reviewSearch"]
             reveal(review, in: app); review.tap()

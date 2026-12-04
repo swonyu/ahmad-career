@@ -537,6 +537,27 @@ struct NativeVoiceAssistant: View {
                                 Text(l10n("Used Apple Intelligence"))
                                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                             }
+                            if let job = currentJobToSave {
+                                let saved = applications.containsOpportunity(url: job.url)
+                                if let saveFeedback, saveFeedback.saved == saved {
+                                    Text(l10n.message(saveFeedback.message))
+                                        .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
+                                        .accessibilityIdentifier("chat.saveFeedback")
+                                } else if saved {
+                                    Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Button {
+                                    if saved { open(.saved, searchRevision: nil) }
+                                    else { saveReviewedJob(job) }
+                                } label: {
+                                    Label(l10n(saved ? "Open saved jobs" : "Save opportunity"),
+                                          systemImage: saved ? "heart" : "bookmark").frame(minHeight: 44)
+                                }
+                                .disabled(working != nil || (!saved && applications.busy))
+                                .accessibilityLabel(saved ? l10n("Open saved jobs")
+                                                    : l10n("Save opportunity") + " · " + job.title + " · " + job.company)
+                                .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
+                            }
                             if resultSearchSessionID == discovery.searchSessionID, !discovery.isSearching,
                                !discovery.criteriaChanged, !discovery.restoredResults, discovery.error == nil {
                                 let currentRevision = discovery.searchRevision
@@ -564,27 +585,6 @@ struct NativeVoiceAssistant: View {
                                 Button(l10n("View job details")) {
                                     navigation.openChatSearchResults(.firstJob(employerResult.jobID))
                                 }.frame(minHeight: 44).accessibilityIdentifier("chat.employerPosting")
-                            }
-                            if let job = currentJobToSave {
-                                let saved = applications.containsOpportunity(url: job.url)
-                                if let saveFeedback, saveFeedback.saved == saved {
-                                    Text(l10n.message(saveFeedback.message))
-                                        .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
-                                        .accessibilityIdentifier("chat.saveFeedback")
-                                } else if saved {
-                                    Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
-                                }
-                                Button {
-                                    if saved { open(.saved, searchRevision: nil) }
-                                    else { saveReviewedJob(job) }
-                                } label: {
-                                    Label(l10n(saved ? "Open saved jobs" : "Save opportunity"),
-                                          systemImage: saved ? "heart" : "bookmark").frame(minHeight: 44)
-                                }
-                                .disabled(working != nil || (!saved && applications.busy))
-                                .accessibilityLabel(saved ? l10n("Open saved jobs")
-                                                    : l10n("Save opportunity") + " · " + job.title + " · " + job.company)
-                                .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
                             }
                             if replyDestination == .profile {
                                 Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
