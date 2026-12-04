@@ -787,6 +787,7 @@
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"Job title or skill"</string>
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
+    <string name="c_fc0151e8f4ff" formatted="false">"Jobs needing answers · {0}"</string>
     <string name="c_33186308849d" formatted="false">"Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below."</string>
     <string name="c_d59db53772a9" formatted="false">"Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish."</string>
     <string name="c_eded25b81ef0" formatted="false">"Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service."</string>

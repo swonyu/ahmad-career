@@ -4889,6 +4889,68 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testFullBatchShowsRequiredAnswersFirstAndKeepsUpdateReachable() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("batch-required-answers", arabic: arabic)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            assertPreparationCount(20, button: prepare, arabic: arabic)
+            prepare.tap()
+
+            let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            let suffix = arabic ? "ar" : "en"
+            let needed = app.staticTexts["application.review.requiredAnswers"]
+            if !needed.waitForExistence(timeout: 6) {
+                captureObservation("batch-answers-missing-\(suffix)", app: app,
+                                   details: "2 unresolved postings in the 20-job review")
+                return XCTFail("Required answers must be discoverable before scrolling through ready jobs")
+            }
+            XCTAssertEqual(needed.label.filter(\.isNumber), arabic ? "٢" : "2")
+            reveal(needed, in: app, swipes: 2)
+            let first = app.staticTexts["Synthetic role 18"]
+            reveal(first, in: app, swipes: 3)
+            capture("batch-answers-first-\(suffix)", app: app)
+
+            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
+            func answer(_ job: String) {
+                let choice = app.buttons["application.review.consentMarketing.synthetic-job-" + job]
+                reveal(choice, in: app, swipes: 6)
+                choice.tap()
+                app.buttons[arabic ? "لا" : "No"].tap()
+                XCTAssertTrue(update.isHittable, "Editing an answer must show Update without scrolling to the end")
+                capture("batch-answers-update-\(job)-\(suffix)", app: app)
+                update.tap()
+            }
+            answer("18")
+            XCTAssertEqual(waitForObservation(timeout: 20) {
+                !update.exists && needed.exists && needed.label.filter(\.isNumber) == (arabic ? "١" : "1")
+            }, .completed, "The service replacement must leave exactly the other required answer")
+            XCTAssertTrue(needed.isHittable, "Saving should return to the unanswered jobs")
+            reveal(app.staticTexts["Synthetic role 20"], in: app, swipes: 3)
+            capture("batch-answers-next-\(suffix)", app: app)
+            answer("20")
+
+            XCTAssertEqual(waitForObservation(timeout: 20) {
+                !update.exists && !needed.exists && app.staticTexts["Synthetic role 01"].exists
+            }, .completed, "The ready jobs return to their original order")
+            let approval = app.switches["application.review.approval"]
+            for _ in 0..<45 where !approval.exists { app.swipeUp(velocity: .fast) }
+            reveal(approval, in: app, swipes: 6)
+            XCTAssertEqual(approval.value as? String, "0")
+            let submit = app.buttons["application.review.submit"]
+            reveal(submit, in: app, swipes: 6)
+            XCTAssertEqual(submit.label.filter(\.isNumber), arabic ? "٢٠" : "20")
+            XCTAssertFalse(submit.isEnabled, "Completing answers must leave actual approval off")
+            capture("batch-answers-approved-off-\(suffix)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCurrentSearchProfileRepairReturnsToSameBatch() {
         for arabic in [false, true] {
             let app = openSyntheticCurrentSearchApply("required-profile", arabic: arabic, expectedCount: 1)

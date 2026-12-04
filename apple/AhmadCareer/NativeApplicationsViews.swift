@@ -2699,15 +2699,26 @@ struct NativeApplicationReview: View {
     var body: some View {
         let expiry = ApplicationReviewPolicy.date(model.plan?["expiresAt"]?.string)
         let deadlines = (ApplicationReviewPolicy.retryDates(items) + [expiry].compactMap { $0 }).sorted()
-        return TimelineView(.explicit([.distantPast] + deadlines)) { _ in
-            review(at: Date())
+        return ScrollViewReader { scroll in
+            TimelineView(.explicit([.distantPast] + deadlines)) { _ in
+                review(at: Date(), scroll: scroll)
+            }
         }
     }
 
-    private func review(at now: Date) -> some View {
+    private func requiredChoices(for item: [String: ApplicationValue]) -> [String] {
+        guard item["state"]?.string == "blocked" else { return [] }
+        return OfficialReceiptCopy.requiredApplicationChoices(item["reason"]?.string)
+    }
+
+    private func review(at now: Date, scroll: ScrollViewProxy) -> some View {
         let scope = model.plan.flatMap { ApplicationReviewPolicy.approval(for: $0, revision: model.revision, at: now, requireGeneration: model.supportsApprovedJobIDs) }
         let postingSplit = ApplicationPostingIdentity.reviewSplit(items, jobs: model.jobs, at: now)
         let ready = items.filter { ApplicationReviewPolicy.eligible($0, at: now) }.count
+        let rows = items.compactMap { NativeApplicationRow($0, idKey: "jobId") }
+        let needsAnswers = previouslyApproved ? [] : rows.filter { !requiredChoices(for: $0.value).isEmpty }
+        let needsAnswersIDs = Set(needsAnswers.map(\.id))
+        let reviewRows = needsAnswers + rows.filter { !needsAnswersIDs.contains($0.id) }
         let legacyWait = !model.supportsApprovedJobIDs && ApplicationReviewPolicy.retryDates(items).contains { $0 > now }
         let canApprove = scope != nil && !legacyWait && model.submissionAvailable && !changed && !model.profileNeedsSync
         let consent = Binding<Bool>(
@@ -2752,6 +2763,7 @@ struct NativeApplicationReview: View {
                 Section {
                     Text(l10n("Review application details")).font(.largeTitle.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
+                        .id("application.review.start")
                     Text(l10n("Review the exact details below. Only eligible applications in this review will be sent."))
                         .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2776,7 +2788,16 @@ struct NativeApplicationReview: View {
                     }
                 }
                 if model.reviewNeedsHistoricalRepair || model.reconciliationRequired { Section { NativeHistoricalRecovery(model: model) } }
-                ForEach(items.compactMap { NativeApplicationRow($0, idKey: "jobId") }) { row in
+                if !needsAnswers.isEmpty {
+                    Section {
+                        Label(l10n.format("Jobs needing answers · {0}", [CurrentSearchApplicationPolicy.countText(needsAnswers.count, locale: l10n.locale)]),
+                              systemImage: "questionmark.bubble")
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("application.review.requiredAnswers")
+                    }
+                }
+                ForEach(reviewRows) { row in
                     let item = row.value
                     let job = item["job"]?.object ?? [:]
                     let jobID = item["jobId"]?.string ?? ""
@@ -2784,8 +2805,7 @@ struct NativeApplicationReview: View {
                     let jobCompany = job["company"]?.string ?? l10n("Not recorded")
                     let companyLine = job["company"]?.string ?? ""
                     let jobContext = l10n.format("{0} at {1}", [jobTitle, jobCompany])
-                    let requiredChoices = item["state"]?.string == "blocked"
-                        ? OfficialReceiptCopy.requiredApplicationChoices(item["reason"]?.string) : []
+                    let requiredChoices = self.requiredChoices(for: item)
                     let messageTitle = requiredChoices.contains("comments") ? "Additional information" : "Message to this employer (optional)"
                     Section {
                         Text(verbatim: isolated(jobTitle)).font(.headline).multilineTextAlignment(.leading)
@@ -2875,17 +2895,8 @@ struct NativeApplicationReview: View {
                         }
                     }
                 }
-                if changed {
-                    Section {
-                        Button(l10n("Update review with my choices")) {
-                            Task {
-                                let previous = model.plan?["digest"]?.string
-                                await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true)
-                                if let current = model.plan?["digest"]?.string, current != previous { changed = false; approved = nil }
-                            }
-                        }.disabled(model.busy)
-                        if let message = model.message { Text(l10n(message)).font(.caption).foregroundStyle(.secondary) }
-                    }
+                if changed, let message = model.message {
+                    Section { Text(l10n(message)).font(.caption).foregroundStyle(.secondary) }
                 }
                 Section {
                     if !model.submissionAvailable {
@@ -2959,6 +2970,34 @@ struct NativeApplicationReview: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if focusedMessage != nil {
                         NativeKeyboardDoneBar { focusedMessage = nil }
+                    } else if changed && !model.approvalResultUnconfirmed {
+                        Button {
+                            Task {
+                                let previous = model.plan?["digest"]?.string
+                                await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true)
+                                guard let current = model.plan?["digest"]?.string, current != previous else {
+                                    if let message = model.message {
+                                        UIAccessibility.post(notification: .announcement, argument: l10n.message(message))
+                                    }
+                                    return
+                                }
+                                changed = false
+                                approved = nil
+                                if !needsAnswers.isEmpty { scroll.scrollTo("application.review.start", anchor: .top) }
+                            }
+                        } label: {
+                            Text(l10n("Update review with my choices"))
+                                .font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(ApplyDesign.actionText)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
+                        .padding(.vertical, 6).padding(.horizontal, 16)
+                        .background(.bar)
+                        .disabled(model.busy || model.plan == nil)
+                        .accessibilityIdentifier("application.review.updateChoices")
                     }
                 }
                 .navigationTitle(l10n(model.approvalResultUnconfirmed ? "Outcome uncertain" : "Review applications"))

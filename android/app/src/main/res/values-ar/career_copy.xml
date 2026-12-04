@@ -787,6 +787,7 @@
     <string name="c_d9833dd3a833" formatted="false">"المسمى الوظيفي أو كلمة مفتاحية"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"المسمى الوظيفي أو المهارة"</string>
     <string name="c_2f17a0f8d518" formatted="false">"الوظائف"</string>
+    <string name="c_fc0151e8f4ff" formatted="false">"وظائف تحتاج إلى إجابات · {0}"</string>
     <string name="c_33186308849d" formatted="false">"الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه."</string>
     <string name="c_d59db53772a9" formatted="false">"أبقِ Career Finder مفتوحًا لمتابعة مجموعة الطلبات التي وافقت عليها. مغادرة التطبيق توقف الطلب التالي مؤقتًا؛ وقد يكتمل طلب سبق إرساله."</string>
     <string name="c_eded25b81ef0" formatted="false">"أبقِ Career Finder مفتوحًا لمتابعة قائمة الانتظار. إغلاقه يعلّق الإرسالات اللاحقة؛ وقد يكتمل طلب بدأ إرساله بالفعل. تبقى الإيصالات لدى الخدمة."</string>

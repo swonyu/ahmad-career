@@ -709,7 +709,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private var includesReviewCV: Bool {
         ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile"].contains(mode)
     }
-    private var testsBlockedReviews: Bool { mode == "required-choices" || mode == "required-profile" }
+    private var testsBlockedReviews: Bool {
+        ["required-choices", "required-profile", "batch-required-answers"].contains(mode)
+    }
     private var profile: [String: ApplicationValue] {
         if let savedCVProfile { return savedCVProfile }
         let hasSavedCV = mode != "cv-file-verification"
@@ -904,6 +906,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                     throw MobileApplicationError(message: "Synthetic CV-B review requires the same saved job and freshly entered answers.")
                 }
             }
+            if mode == "batch-required-answers" {
+                let expected = Set((1...20).map { "synthetic-job-\($0)" })
+                guard Set(ids) == expected, savedJobs.count == 20, plans.isEmpty else {
+                    throw MobileApplicationError(message: "The same 20 jobs need a fresh unapproved review.")
+                }
+            }
             planCount += 1
             let id = "synthetic-plan-\(planCount)"
             var items: [[String: ApplicationValue]] = ids.compactMap { jobID in
@@ -930,6 +938,14 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                     } else {
                         item["state"] = .string("blocked")
                         item["reason"] = .string("This employer has not connected an authorized application integration.")
+                    }
+                }
+                if mode == "batch-required-answers", jobID == "synthetic-job-18" || jobID == "synthetic-job-20" {
+                    let answer = body?["answers"]?.object[jobID]?.object ?? [:]
+                    item["payloadSummary"] = .object(summary.merging(answer) { _, value in value })
+                    if answer["consentMarketing"]?.bool == nil {
+                        item["state"] = .string("blocked")
+                        item["reason"] = .string("This employer requires: consentMarketing. Review those fields before submitting.")
                     }
                 }
                 if mode == "required-profile" {
