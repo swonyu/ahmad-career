@@ -41,9 +41,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         return app
     }
 
-    private func selectPDF(_ filename: String, app: XCUIApplication, existingCV: String? = nil) throws {
-        let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
-        try tap(choose, app: app)
+    private func selectPDF(_ filename: String, app: XCUIApplication, existingCV: String? = nil,
+                           pickerAlreadyOpen: Bool = false) throws {
+        if !pickerAlreadyOpen {
+            let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
+            try tap(choose, app: app)
+        }
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
@@ -106,6 +109,35 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try wait("Imported professional history is shown in the normal profile", app: app) {
             app.staticTexts["Quality Engineer at Example Systems"].exists && app.staticTexts["Example University"].exists
         }
+    }
+
+    func testChatImportsPDFAndFillsProfileBeforeSaving() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try tab("Chat", "المحادثة", app: app)
+        try tap(item("chat.chooseCV", app: app), app: app)
+        modalNavigationTitle = "Application profile"
+        try selectPDF("CV-Reader-Realistic.pdf", app: app, pickerAlreadyOpen: true)
+        try wait("Chat’s Files import fills the name locally before saving", app: app, timeout: 20) {
+            (item("application.firstName", app: app).value as? String) == "Ada"
+        }
+        try require(try profileValue("application.lastName", app: app, forward: true) == "Example",
+                    "The profile shows the imported family name before Save", app: app)
+        try require(try profileValue("application.phone", app: app, forward: true) == "+966 501234567",
+                    "The profile shows the imported phone before Save", app: app)
+        try require(item("profile.cvImport.undo", app: app).exists,
+                    "The imported details can still be undone", app: app)
+        captureCV("chat-import-filled-before-save", app: app)
+        try nav("Save", app: app)
+        try wait("Saving the reviewed profile returns to Chat", app: app, timeout: 15) {
+            modalIsClosed("Application profile", app: app) && item("voice.question", app: app).exists
+                && !item("chat.chooseCV", app: app).exists
+        }
+        try tab("Apply", "التقديم", app: app)
+        try openProfile(app)
+        let filename = item("application.resume.currentFilename", app: app)
+        try reveal(filename, app: app)
+        try require(filename.label == "CV-Reader-Realistic.pdf", "The chosen file is stored in the same profile", app: app)
     }
 
     private func cancelPicker(_ app: XCUIApplication) throws {

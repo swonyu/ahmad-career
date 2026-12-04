@@ -9,6 +9,7 @@ import FoundationModels
 private enum CareerChatDestination: String, Equatable {
     case start = "Start", search = "Search", apply = "Apply", saved = "Saved", settings = "Settings", profile = "Application profile"
     case firstResult = "First result", searchReview = "Review this search"
+    case cvPicker = "Choose a PDF CV"
 }
 
 private enum CareerChatHelpTopic: Equatable {
@@ -76,7 +77,7 @@ private enum CareerVoiceAction: Equatable {
             return (nil, false)
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
-        if direct == .open(.searchReview) { return (direct, false) }
+        if direct == .open(.searchReview) || direct == .open(.cvPicker) { return (direct, false) }
         if direct == nil, let topic = CareerChatHelpTopic.match(command, previous: previousHelp) {
             return (.help(topic), false)
         }
@@ -148,6 +149,11 @@ private enum CareerVoiceAction: Equatable {
         case "open saved", "open saved jobs", "show my saved jobs", "افتح المحفوظات", "اعرض الوظائف المحفوظة": return .open(.saved)
         case "open settings", "go to settings", "افتح الإعدادات": return .open(.settings)
         case "open my profile", "open my application profile", "افتح ملف التقديم": return .open(.profile)
+        case "import my cv", "upload my cv", "add my cv", "replace my cv", "scan my cv", "autofill from my cv",
+             "import my resume", "import my résumé", "upload my resume", "upload my résumé", "choose a pdf cv",
+             "استورد سيرتي الذاتية", "أضف سيرتي الذاتية", "اضف سيرتي الذاتية", "استبدل سيرتي الذاتية",
+             "ارفع سيرتي الذاتية", "اختر سيرتي الذاتية", "املأ ملفي من سيرتي الذاتية":
+            return .open(.cvPicker)
         case "open the first result", "open first result", "افتح أول نتيجة": return .open(.firstResult)
         case "review this search", "review applications for this search", "review applications for these jobs",
              "prepare applications for this search", "prepare applications for these jobs", "apply to all these jobs",
@@ -393,6 +399,11 @@ private final class CareerVoiceAudio: ObservableObject {
 
 @MainActor
 struct NativeVoiceAssistant: View {
+    private enum ProfileRoute: String, Identifiable {
+        case profile, chooseCV
+        var id: Self { self }
+    }
+
     let onOpenResults: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -410,7 +421,7 @@ struct NativeVoiceAssistant: View {
     @State private var appleReply = false
     @State private var showResults = false
     @State private var showProfileAction = false
-    @State private var editingProfile = false
+    @State private var profileRoute: ProfileRoute?
     @State private var fromMicrophone = false
     @State private var working: Task<Void, Never>?
     @State private var startingVoice: Task<Void, Never>?
@@ -430,6 +441,12 @@ struct NativeVoiceAssistant: View {
                                 .frame(minHeight: 44)
                                 .disabled(!canAsk)
                                 .accessibilityIdentifier("voice.ask")
+                        }
+                        if reply == nil, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
+                           !applications.profileReadiness.resumeReady {
+                            Button { profileRoute = .chooseCV } label: {
+                                Label(l10n("Choose a PDF CV"), systemImage: "doc.badge.plus").frame(minHeight: 44)
+                            }.accessibilityIdentifier("chat.chooseCV")
                         }
                         if audio.phase == .listening {
                             Button { audio.stopListening() } label: {
@@ -470,7 +487,7 @@ struct NativeVoiceAssistant: View {
                                     .frame(minHeight: 44).accessibilityIdentifier("voice.results")
                             }
                             if showProfileAction {
-                                Button(l10n("Open profile")) { editingProfile = true }
+                                Button(l10n("Open profile")) { profileRoute = .profile }
                                     .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
                             }
                             Button { audio.read(reply, locale: speechLocale) } label: {
@@ -529,7 +546,9 @@ struct NativeVoiceAssistant: View {
         .confirmationDialog(l10n("Clear this chat?"), isPresented: $confirmingClear, titleVisibility: .visible) {
             Button(l10n("Clear chat"), role: .destructive, action: clearChat)
         }
-        .sheet(isPresented: $editingProfile) { NativeApplicationProfileEditor(model: applications) }
+        .sheet(item: $profileRoute) { route in
+            NativeApplicationProfileEditor(model: applications, openPickerOnAppear: route == .chooseCV)
+        }
         .onChange(of: scenePhase) { if $0 == .background { cancel() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
@@ -605,7 +624,8 @@ struct NativeVoiceAssistant: View {
         case .apply: navigation.openTab(2)
         case .saved: navigation.openTab(3)
         case .settings: navigation.openSettings()
-        case .profile: editingProfile = true
+        case .profile: profileRoute = .profile
+        case .cvPicker: profileRoute = .chooseCV
         case .firstResult:
             if let job = firstResult(at: searchRevision) { navigation.openChatSearchResults(.firstJob(job.id)) }
         case .searchReview:
@@ -663,6 +683,9 @@ struct NativeVoiceAssistant: View {
             appleReply = appleReply || result.usedModel
             return ([job.title] + result.excerpts).joined(separator: "\n")
         case .open(let destination):
+            if destination == .cvPicker {
+                return l10n("Choose your PDF in Files, then check the filled details in your profile.")
+            }
             if destination == .firstResult && firstResult(at: searchRevision) == nil {
                 return l10n("Run a search first to open a job.")
             }
@@ -699,7 +722,7 @@ struct NativeVoiceAssistant: View {
                     l10n("Check the original employer posting to confirm the role is open."),
                     l10n("A previous result is kept so you can check it again.")]
         case .cv:
-            return [l10n("Open Profile and choose a PDF CV in Files."),
+            return [l10n("In Chat, ask “Import my CV” to choose a PDF in Files."),
                     l10n("Review the details found in your PDF before saving your profile.")]
         case .saved:
             return [l10n("Save an opportunity from its details to find it later in Saved."),

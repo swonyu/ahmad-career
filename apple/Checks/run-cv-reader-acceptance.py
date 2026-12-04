@@ -10,7 +10,8 @@ import uuid
 TEST_SUITE = "CareerFinderCVReaderUITests"
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
-            "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV")
+            "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV",
+            "testChatImportsPDFAndFillsProfileBeforeSaving")
 
 
 def observed_cases(report):
@@ -30,7 +31,9 @@ def main():
     parser.add_argument("--derived-data", type=Path, help="Reuse an existing local test build cache")
     parser.add_argument("--output", required=True, type=Path, help="A new evidence directory")
     parser.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
+    parser.add_argument("--case", choices=CV_CASES, action="append", help="Run a specific journey; repeat for additional cases")
     args = parser.parse_args()
+    cases = tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
     root = Path(__file__).resolve().parents[2]
     args.output.mkdir(mode=0o700)
     output = args.output.resolve()
@@ -90,7 +93,7 @@ def main():
         command = ["xcodebuild", "test-without-building", "-xctestrun", str(generated),
                    "-destination", destination, "-parallel-testing-enabled", "NO",
                    "-resultBundlePath", str(output / "CVReader.xcresult")]
-        command += [f"-only-testing:CareerFinderUITests/{TEST_SUITE}/{case}" for case in CV_CASES]
+        command += [f"-only-testing:CareerFinderUITests/{TEST_SUITE}/{case}" for case in cases]
         with (output / "simulator.log").open("w") as log:
             process = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT)
         bundle = output / "CVReader.xcresult"
@@ -109,7 +112,7 @@ def main():
             json.dump(receipt, file, indent=2)
             file.write("\n")
         print(json.dumps(receipt))
-        expected = [{"identifier": f"{TEST_SUITE}/{case}()", "result": "Passed"} for case in sorted(CV_CASES)]
+        expected = [{"identifier": f"{TEST_SUITE}/{case}()", "result": "Passed"} for case in sorted(cases)]
         accepted = (stable and results == expected and receipt["passed"] == len(expected)
                     and receipt["failed"] == receipt["skipped"] == 0 and apple_exit in (None, 0))
         return process.returncode or int(not accepted)

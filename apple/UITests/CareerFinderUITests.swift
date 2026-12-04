@@ -3784,6 +3784,41 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatCVImportCommandOpensFilesWithoutChangingSavedCV() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", savedSaudiCity: arabic ? "الرياض" : "Riyadh", savedCVSearch: true)
+            let chat = arabic ? "المحادثة" : "Chat"
+            let profileTitle = arabic ? "ملف التقديم" : "Application profile"
+            let cancelTitle = arabic ? "إلغاء" : "Cancel"
+            tab(chat, in: app)
+            XCTAssertFalse(app.buttons["chat.chooseCV"].exists, "A saved CV does not need the empty-profile shortcut")
+            let input = element("voice.question", app: app)
+            reveal(input, in: app)
+            input.tap()
+            input.typeText(arabic ? "استبدل سيرتي الذاتية" : "Import my CV")
+            let send = app.buttons["voice.ask"]
+            reveal(send, in: app)
+            send.tap()
+            let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            XCTAssertTrue(files.waitForExistence(timeout: 20), "The typed command opens the system PDF picker")
+            let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
+                NSPredicate(format: "label IN %@", ["Recents", "الحديثة"])).element
+            XCTAssertTrue(recents.waitForExistence(timeout: 10)); recents.tap()
+            let cancel = files.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "إلغاء"])).element
+            XCTAssertTrue(cancel.waitForExistence(timeout: 10)); cancel.tap()
+            let profile = app.navigationBars[profileTitle]
+            XCTAssertTrue(profile.waitForExistence(timeout: 5))
+            let filename = app.staticTexts["application.resume.currentFilename"]
+            reveal(filename, in: app)
+            XCTAssertEqual(filename.label, "Example CV.pdf")
+            profile.buttons[cancelTitle].tap()
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected)
+            XCTAssertFalse(app.buttons["chat.chooseCV"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatReviewsCurrentSearchBeforePreparingApplications() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
