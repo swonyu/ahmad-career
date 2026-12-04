@@ -5079,7 +5079,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(waitForObservation(timeout: 15) { !update.exists }, .completed)
             let declined = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                 arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
-            revealTowardTop(declined, in: app, swipes: 18)
+            reveal(declined, in: app, swipes: 18)
             XCTAssertTrue(declined.isHittable, "The new review keeps the explicit decision to decline future contact")
             let employerLink = element("application.review.employerLink.synthetic-job-2", app: app)
             reveal(employerLink, in: app, swipes: 14)
