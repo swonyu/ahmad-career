@@ -4708,8 +4708,10 @@ final class CareerFinderUITests: XCTestCase {
             if !arabic {
                 tab(searchTab, in: app)
                 reveal(remote, in: app)
-                remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-                XCTAssertEqual(remote.value as? String, "1")
+                let remoteControl = remote.switches.firstMatch
+                XCTAssertTrue(remoteControl.exists && remoteControl.isHittable)
+                remoteControl.tap()
+                XCTAssertEqual(waitForObservation(timeout: 5) { remote.value as? String == "1" }, .completed)
             }
             tab(arabic ? "المحادثة" : "Chat", in: app)
             if arabic {
