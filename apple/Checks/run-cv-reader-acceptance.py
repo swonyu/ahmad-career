@@ -11,7 +11,8 @@ TEST_SUITE = "CareerFinderCVReaderUITests"
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
             "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV",
-            "testChatImportsPDFAndFillsProfileBeforeSaving")
+            "testChatImportsPDFAndFillsProfileBeforeSaving",
+            "testCurrentSearchVerifiesTheExactSavedCVFromFiles")
 
 
 def observed_cases(report):

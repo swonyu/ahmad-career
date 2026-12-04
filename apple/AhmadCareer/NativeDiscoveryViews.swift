@@ -7,7 +7,9 @@ func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String
 }
 
 #if os(iOS)
+import PDFKit
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 
 private func nativeDiscoveryFilterSummary(_ query: DiscoveryQuery, appCopy: (String) -> String) -> String {
@@ -1221,6 +1223,20 @@ private struct NativeCurrentSearchApply: View {
         let jobIdentities: [String]
     }
 
+    private struct CVIdentity: Equatable {
+        let scope: PhoneRecordScope
+        let connection: UUID
+        let name: String
+        let size: Int
+        let fingerprint: String
+    }
+
+    private struct CVPreview: Identifiable {
+        let id = UUID()
+        let name: String
+        let document: PDFDocument
+    }
+
     @NativeLocalization private var l10n
     @ObservedObject var discovery: CareerDiscoveryStore
     @ObservedObject var applications: NativeApplicationsStore
@@ -1254,6 +1270,12 @@ private struct NativeCurrentSearchApply: View {
     @State private var stoppedPlanForRereview: String?
     @State private var activeJobIDs: [String] = []
     @State private var activeReadyIdentities = Set<String>()
+    @State private var showingCVProfile = false
+    @State private var pickingCV = false
+    @State private var selectedCV: CVIdentity?
+    @State private var cvCheckTask: Task<Void, Never>?
+    @State private var cvPreview: CVPreview?
+    @State private var cvIssue: String?
 
     private var reviewSurface: Color {
         colorScheme == .dark ? Color(red: 21 / 255, green: 29 / 255, blue: 50 / 255) : NativeDesign.surface
@@ -1265,6 +1287,68 @@ private struct NativeCurrentSearchApply: View {
         colorScheme == .dark ? Color(red: 169 / 255, green: 142 / 255, blue: 245 / 255) : NativeDesign.accent
     }
     private var reviewMuted: Color { colorScheme == .dark ? NativeDesign.muted : .secondary }
+    private var currentCV: CVIdentity? {
+        let profile = applications.profile
+        guard !applications.profileNeedsSync, !profile.resumeName.isEmpty,
+              let size = profile.resumeSize, let fingerprint = profile.resumeSHA256 else { return nil }
+        return CVIdentity(scope: applications.workspaceScope, connection: applications.workspaceActionContext.connection,
+            name: profile.resumeName, size: size, fingerprint: fingerprint.lowercased())
+    }
+
+    private var cvCard: some View {
+        let name = applications.profile.resumeName
+        let subtitle = cvCheckTask != nil ? "Reading your selected PDF" :
+            (currentCV != nil ? "Verify a copy from Files" : name.isEmpty ? "Choose your PDF CV" : "CV in your profile")
+        return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                if let cv = currentCV {
+                    selectedCV = cv; pickingCV = true
+                } else {
+                    showingCVProfile = true
+                }
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "doc.richtext")
+                        .font(.title2)
+                        .foregroundStyle(reviewAccent)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(name.isEmpty ? l10n("No PDF selected") : name)
+                            .font(.headline)
+                            .foregroundStyle(NativeDesign.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(l10n(subtitle))
+                            .font(.footnote)
+                            .foregroundStyle(reviewMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if cvCheckTask != nil {
+                        ProgressView().accessibilityHidden(true)
+                    } else {
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(reviewAccent)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .background(reviewSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(reviewLine, lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(preparing || cvCheckTask != nil)
+            .accessibilityIdentifier("discovery.currentSearchApply.profileCV")
+            if let cvIssue {
+                Text(l10n.message(cvIssue)).font(.footnote).foregroundStyle(NativeDesign.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.currentSearchApply.cvIssue")
+            }
+        }
+    }
+
     private var metricPair: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 12))
@@ -1482,30 +1566,7 @@ private struct NativeCurrentSearchApply: View {
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             if effectiveSupportedCount > 0 && !applications.profileNeedsSync {
-                                HStack(spacing: 14) {
-                                    Image(systemName: "doc.richtext")
-                                        .font(.title2)
-                                        .foregroundStyle(reviewAccent)
-                                        .accessibilityHidden(true)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(applications.profile.resumeName.isEmpty
-                                             ? l10n("No PDF selected") : applications.profile.resumeName)
-                                            .font(.headline)
-                                            .foregroundStyle(NativeDesign.text)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                        Text(l10n("CV in your profile"))
-                                            .font(.footnote)
-                                            .foregroundStyle(reviewMuted)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(14)
-                                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                                .background(reviewSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(reviewLine, lineWidth: 1))
-                                .accessibilityElement(children: .combine)
-                                .accessibilityIdentifier("discovery.currentSearchApply.profileCV")
+                                cvCard
                             }
                             Text(l10n("Only the results in this search are included."))
                                 .font(.footnote)
@@ -1685,6 +1746,31 @@ private struct NativeCurrentSearchApply: View {
             .listStyle(.insetGrouped)
             .navigationTitle(snapshot == nil ? l10n("Review this search") : "")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingCVProfile) {
+                NativeApplicationProfileEditor(model: applications, openPickerOnAppear: applications.profile.resumeName.isEmpty)
+            }
+            .fileImporter(isPresented: $pickingCV, allowedContentTypes: [.pdf], onCompletion: verifyCV)
+            .sheet(item: $cvPreview) { preview in
+                NavigationStack {
+                    VStack(spacing: 0) {
+                        Text(verbatim: preview.name)
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("discovery.currentSearchApply.cvPreview.name")
+                        NativeVerifiedCVDocument(document: preview.document)
+                    }
+                    .navigationTitle(l10n("CV preview"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(l10n("Done")) { cvPreview = nil }
+                                .accessibilityIdentifier("discovery.currentSearchApply.cvPreview.close")
+                        }
+                    }
+                }
+            }
             .sheet(isPresented: $reviewSheet, onDismiss: {
                 let profileDiffers = capturedProfile.map { applications.profile != $0 || applications.revision != capturedRevision } ?? false
                 let keepOpen = CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
@@ -1745,14 +1831,50 @@ private struct NativeCurrentSearchApply: View {
                 guard frozenTargets.isEmpty, let consentedSelection, consentedSelection != selection else { return }
                 resetPreparationConsent()
             }
+            .onChange(of: currentCV) { _ in
+                cvPreview = nil
+                cvIssue = nil
+            }
             .onAppear { beginCollection() }
             .onDisappear {
                 collectionTask?.cancel()
+                cvCheckTask?.cancel()
                 if !reviewSheet {
                     reviewOwner.invalidate()
                     Task { await applications.retireLostSearchReview() }
                 }
             }
+    }
+
+    @MainActor private func verifyCV(_ result: Result<URL, Error>) {
+        guard let selected = selectedCV else { return }
+        selectedCV = nil
+        guard selected == currentCV else { return }
+        cvCheckTask = Task {
+            defer { cvCheckTask = nil }
+            do {
+                let url = try result.get()
+                cvIssue = nil
+                let size = selected.size, fingerprint = selected.fingerprint
+                let bytes = try await Task.detached(priority: .userInitiated) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let data = try MobileApplicationPolicy.readResume(at: url)
+                    guard data.count == size, ApplicationReadWire.sha256(data) == fingerprint else {
+                        throw MobileApplicationError(message: "This PDF differs from the CV in your profile. Choose a matching copy to preview.")
+                    }
+                    return data
+                }.value
+                guard !Task.isCancelled, selected == currentCV else { return }
+                guard let document = PDFDocument(data: bytes) else {
+                    throw MobileApplicationError(message: "This file is not a readable PDF. Choose your CV as a PDF.")
+                }
+                cvPreview = CVPreview(name: selected.name, document: document)
+            } catch {
+                guard !Task.isCancelled, selected == currentCV, !MobileApplicationPolicy.isFileSelectionCancelled(error) else { return }
+                cvIssue = error.localizedDescription
+            }
+        }
     }
 
     @MainActor private func beginCollection() {
@@ -1959,6 +2081,28 @@ private struct NativeCurrentSearchApply: View {
             await applications.stopReview(id)
         }
     }
+}
+
+private struct NativeVerifiedCVDocument: UIViewRepresentable {
+    let document: PDFDocument
+
+    final class Coordinator: NSObject, PDFViewDelegate {
+        // Viewing a CV never opens a link embedded in the selected document.
+        func pdfViewWillClick(onLink sender: PDFView, with url: URL) {}
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.delegate = context.coordinator
+        view.document = document
+        view.autoScales = true
+        view.accessibilityIdentifier = "discovery.currentSearchApply.cvPreview.document"
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {}
 }
 
 private struct NativeCurrentSearchRereviewChoices: View {

@@ -2805,8 +2805,8 @@ final class CareerFinderUITests: XCTestCase {
                 if control.isHittable && finite && employerPostingVisible(frame, in: viewport) { return }
                 if finite {
                     let anchor = frame.height > viewport.height ? frame.minY : frame.midY
-                    let reference = frame.height > viewport.height ? viewport.minY : viewport.midY
-                    scrollReview(downward: anchor < reference, in: viewport, on: app)
+                    let reference = frame.height > viewport.height ? viewport.minY + 12 : viewport.midY
+                    scrollReview(by: anchor - reference, in: viewport, on: app)
                     continue
                 }
             } else if identified.count > 1 {
@@ -2829,12 +2829,13 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func scrollReview(downward: Bool, in viewport: CGRect, on app: XCUIApplication) {
-        let distance = min(180, max(44, viewport.height * 0.36))
+    private func scrollReview(by offset: CGFloat, in viewport: CGRect, on app: XCUIApplication) {
+        let distance = min(180, viewport.height * 0.36, max(24, abs(offset)))
+        let half = (offset < 0 ? -distance : distance) / 2
         let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? -distance / 2 : distance / 2)))
-        let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + (downward ? distance / 2 : -distance / 2)))
-        from.press(forDuration: 0.05, thenDragTo: to)
+        let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + half))
+        let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY - half))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     @MainActor
@@ -3103,9 +3104,12 @@ final class CareerFinderUITests: XCTestCase {
             entry.tap()
             XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 15))
             let total = app.staticTexts["discovery.currentSearchApply.results"]
-            XCTAssertTrue(total.exists && total.label.contains(language == "(ar)" ? "٢٥" : "25"),
-                          "The frozen search must account for every page in either language")
-            if language == "(ar)" { XCTAssertFalse(total.label.contains("25"), "Arabic search counts use Arabic-Indic digits") }
+            XCTAssertTrue(total.exists)
+            let totalLabel = total.label
+            let expected = language == "(ar)" ? "٢٥" : "25"
+            let numbers = totalLabel.split(whereSeparator: { !$0.isNumber }).map(String.init)
+            if numbers != [expected] { capture(screenshot + "-count", app: app) }
+            XCTAssertEqual(numbers, [expected], "The accessible count in “\(totalLabel)” must include every page exactly once in this locale")
             let supported = app.staticTexts["discovery.currentSearchApply.supported"]
             XCTAssertEqual(total.frame.height, supported.frame.height, accuracy: 2)
             XCTAssertEqual(total.frame.midY, supported.frame.midY, accuracy: 2)
@@ -3119,7 +3123,7 @@ final class CareerFinderUITests: XCTestCase {
             let profileCV = element("discovery.currentSearchApply.profileCV", app: app)
             reveal(profileCV, in: app)
             XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "لم يُحدَّد ملف PDF" : "No PDF selected"))
-            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "السيرة الذاتية في ملفك الشخصي" : "CV in your profile"))
+            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "اختيار سيرتك الذاتية بصيغة PDF" : "Choose your PDF CV"))
             app.swipeDown(velocity: .fast)
             capture(screenshot, app: app)
             let consent = app.switches["discovery.currentSearchApply.consent"]

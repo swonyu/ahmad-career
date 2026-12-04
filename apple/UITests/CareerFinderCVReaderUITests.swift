@@ -27,17 +27,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func launchIsolatedGuest() throws -> XCUIApplication {
+    private func launchIsolatedGuest(currentSearch: Bool = false) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
-        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        let locale = currentSearch && language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+        if currentSearch { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
         app.launch()
         try wait("The fresh guest uses isolated offline acceptance", app: app, timeout: 15) {
             item("acceptance.offline", app: app).exists
         }
-        try tab("Apply", "التقديم", app: app)
+        if currentSearch { try tab("Search", "البحث", app: app) }
+        else { try tab("Apply", "التقديم", app: app) }
         return app
     }
 
@@ -47,45 +50,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
             try tap(choose, app: app)
         }
+        try choosePDFInFiles(filename, app: app)
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
-        let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
-        let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
-        try wait("The real Files picker opens", app: app, timeout: 20) {
-            files.exists && browse.exists && browse.isHittable
-        }
-        if !browse.isSelected { browse.tap() }
-        let root = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
-            "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: ")).element
-        let contents = root.collectionViews.matching(identifier: "File View").element
-        let folderHeader = files.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
-        let phoneNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
-        let location = app.cells.matching(NSPredicate(format: "label IN %@", phoneNames)).element
-        if !folderHeader.exists {
-            // Back can return to Locations while Files remembers a previous picker folder.
-            let folder = contents.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
-            let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
-                ["BackButton", "DOC.navBarButton.backInHistory"])).element
-            for _ in 0..<4 {
-                try wait("Files shows the staged folder or the navigation to reach it", app: app, timeout: 20) {
-                    folder.exists || (location.exists && location.isHittable) || (back.exists && back.isHittable)
-                }
-                if folder.exists { break }
-                let next = location.exists && location.isHittable ? location : back
-                try chromeTap(next, app: app)
-            }
-            try wait("The uniquely staged synthetic PDF folder appears", app: app, timeout: 20) { folder.exists }
-            try revealFilesItem(folder, in: contents, below: files, app: app)
-            // Tap the icon above the caption to avoid Files inline Rename.
-            let icon = folder.images.element
-            try require(icon.exists && folder.frame.contains(icon.frame), "The folder icon is visible", app: app)
-            folder.coordinate(withNormalizedOffset: .zero).withOffset(
-                CGVector(dx: icon.frame.midX - folder.frame.minX, dy: icon.frame.midY - folder.frame.minY)).tap()
-        }
-        try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
-        let stem = String(filename.dropLast(4))
-        let file = contents.cells.matching(identifier: stem + ", pdf").element
-        try revealFilesItem(file, in: contents, below: files, app: app)
-        file.tap()
         try wait("The Files picker returns to the profile", app: app, timeout: 20) {
             !files.exists && navigationBars(modalNavigationTitle!, app: app).count == 1
         }
@@ -95,19 +61,74 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func revealFilesItem(_ item: XCUIElement, in contents: XCUIElement, below bar: XCUIElement,
-                                 app: XCUIApplication) throws {
-        for _ in 0..<4 {
-            if item.exists {
-                if item.isHittable { return }
-                if item.frame.midY < bar.frame.maxY {
-                    contents.swipeDown()
-                    continue
-                }
-            }
-            contents.swipeUp()
+    private func choosePDFInFiles(_ filename: String, app: XCUIApplication) throws {
+        let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
+        let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
+        let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
+        try wait("The real Files picker opens", app: app, timeout: 20) {
+            files.exists && browse.exists && browse.isHittable
         }
-        try wait("The staged Files entry is selectable", app: app, timeout: 20) { item.exists && item.isHittable }
+        if !browse.isSelected { browse.tap() }
+        let localRootPrefix = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: "
+        let root = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@", localRootPrefix)).element
+        let contents = root.collectionViews.matching(identifier: "File View").element
+        let folderHeader = files.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
+        let phoneNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
+        let phoneTitle = files.staticTexts.matching(NSPredicate(format: "label IN %@", phoneNames)).element
+        let phoneMenu = files.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+            phoneNames[0] + ",", phoneNames[phoneNames.count - 1] + ",")).element
+        // The provider root identifier can still say On My iPhone inside an old folder.
+        func atPhoneRoot() -> Bool { phoneTitle.exists || phoneMenu.exists }
+        let location = app.cells.matching(NSPredicate(format: "label IN %@", phoneNames)).element
+        if !folderHeader.exists {
+            // Back can return to Locations while Files remembers a previous picker folder.
+            let folder = contents.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
+            let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
+                ["BackButton", "DOC.navBarButton.backInHistory"])).element
+            for _ in 0..<4 {
+                try wait("Files shows the staged folder or the navigation to reach it", app: app, timeout: 20) {
+                    atPhoneRoot() || (location.exists && location.isHittable)
+                        || (back.exists && back.isHittable)
+                }
+                if atPhoneRoot() { break }
+                let next = location.exists && location.isHittable ? location : back
+                try chromeTap(next, app: app)
+            }
+            try require(atPhoneRoot(), "Files must reach the local folder list", app: app)
+            // Tap the icon above the caption to avoid Files inline Rename.
+            let icon = folder.images.element
+            try revealFilesItem(folder, target: icon, below: files, above: tabs, app: app)
+            try require(icon.exists && folder.frame.contains(icon.frame), "The folder icon is visible", app: app)
+            folder.coordinate(withNormalizedOffset: .zero).withOffset(
+                CGVector(dx: icon.frame.midX - folder.frame.minX, dy: icon.frame.midY - folder.frame.minY)).tap()
+        }
+        try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
+        let stem = String(filename.dropLast(4))
+        let file = contents.cells.matching(identifier: stem + ", pdf").element
+        try revealFilesItem(file, below: files, above: tabs, app: app)
+        file.tap()
+    }
+
+    private func revealFilesItem(_ item: XCUIElement, target: XCUIElement? = nil,
+                                 below bar: XCUIElement, above tabs: XCUIElement, app: XCUIApplication) throws {
+        let target = target ?? item
+        for _ in 0..<12 {
+            let window = app.frame
+            let top = max(window.minY, bar.frame.maxY) + 8
+            let bottom = min(window.maxY, tabs.frame.minY) - 8
+            try require(bottom - top > 100, "Files has an unobstructed content area", app: app)
+            let viewport = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
+            let frame = target.exists ? target.frame : .null
+            if !frame.isNull, viewport.contains(frame), item.isHittable { return }
+            let offset = frame.isNull ? viewport.height : frame.midY - viewport.midY
+            let distance = min(viewport.height * 0.45, max(28, abs(offset)))
+            let half = (offset < 0 ? -distance : distance) / 2
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + half))
+            let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY - half))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        try require(false, "The staged Files entry must be fully visible above the Files tab bar", app: app)
     }
 
     func testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV() throws {
@@ -120,6 +141,54 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try tap(sections, app: app)
         try wait("Imported professional history is shown in the normal profile", app: app) {
             app.staticTexts["Quality Engineer at Example Systems"].exists && app.staticTexts["Example University"].exists
+        }
+    }
+
+    func testCurrentSearchVerifiesTheExactSavedCVFromFiles() throws {
+        for selectedLanguage in ["en", "ar"] {
+            try configure(selectedLanguage)
+            let app = try launchIsolatedGuest(currentSearch: true)
+            try tap(app.buttons["discovery.search"], app: app)
+            try tap(app.buttons["discovery.currentSearchApply"], app: app)
+            let card = app.buttons["discovery.currentSearchApply.profileCV"]
+            try tap(card, app: app)
+            let profileTitle = localized("Application profile", "ملف التقديم")
+            modalNavigationTitle = profileTitle
+            let storedName = "CV-Reader-Review.pdf"
+            try selectPDF(storedName, app: app, pickerAlreadyOpen: true)
+            try nav(localized("Save", "حفظ"), app: app)
+            try wait("Saving the PDF returns to the same Search review", app: app, timeout: 20) {
+                modalIsClosed(profileTitle, app: app) && card.exists && card.label.contains(storedName)
+            }
+            modalNavigationTitle = nil
+
+            try tap(card, app: app)
+            try choosePDFInFiles("CV-Reader-Review-alternate.pdf", app: app)
+            let issue = app.staticTexts["discovery.currentSearchApply.cvIssue"]
+            let previewTitle = localized("CV preview", "معاينة السيرة الذاتية")
+            try wait("Different PDF bytes of the same size are rejected within the same Search review", app: app, timeout: 20) {
+                issue.exists && issue.label.contains(localized("This PDF differs", "يختلف عن السيرة الذاتية"))
+            }
+            try require(modalIsClosed(previewTitle, app: app), "A different file never opens a preview", app: app)
+            captureCV("review-rejected-different-pdf", app: app)
+
+            try tap(card, app: app)
+            try choosePDFInFiles("CV-Reader-Review-copy.pdf", app: app)
+            modalNavigationTitle = previewTitle
+            let verifiedName = app.staticTexts["discovery.currentSearchApply.cvPreview.name"]
+            let document = item("discovery.currentSearchApply.cvPreview.document", app: app)
+            try wait("The matching bytes open the saved CV preview under its original name", app: app, timeout: 20) {
+                navigationBars(previewTitle, app: app).count == 1 && verifiedName.exists
+                    && verifiedName.label == storedName && document.exists && document.frame.height > 100
+            }
+            captureCV("review-verified-saved-pdf", app: app)
+            try nav(localized("Done", "تم"), app: app)
+            modalNavigationTitle = nil
+            try wait("Closing the preview keeps the saved CV", app: app) { card.exists && card.label.contains(storedName) }
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            try reveal(prepare, app: app)
+            try require(!prepare.isEnabled, "Preview does not approve application preparation", app: app)
+            app.terminate()
         }
     }
 

@@ -253,6 +253,7 @@
     <string name="c_c55adff0356e" formatted="false">"بصمة السيرة الذاتية"</string>
     <string name="c_c6bfdb73164d" formatted="false">"السيرة الذاتية في ملفك الشخصي"</string>
     <string name="c_02ec5f9a81c0" formatted="false">"لم يُسجّل ملف السيرة الذاتية"</string>
+    <string name="c_6df55059ecb6" formatted="false">"معاينة السيرة الذاتية"</string>
     <string name="c_717168f07236" formatted="false">"أقسام السيرة الذاتية"</string>
     <string name="c_923d88251c36" formatted="false">"السيرة الذاتية محفوظة في مساحة التقديم هذه."</string>
     <string name="c_7f5defad1d30" formatted="false">"أُزيلت التفاصيل المعبّأة من السيرة الذاتية. احتفظنا بتعديلاتك الأخرى."</string>
@@ -1912,6 +1913,7 @@
     <string name="c_f3048972b8b9" formatted="false">"لا يمكن قراءة ملف PDF هذا من دون كلمة مرور. صدّر سيرة ذاتية بصيغة PDF غير مشفّرة واخترها مجددًا. احتُفظ بالسيرة السابقة."</string>
     <string name="c_201ed7dd64d5" formatted="false">"تعذّر فتح ملف PDF هذا كمستند قابل للقراءة. اختر ملف PDF غير مشفر يحتوي على صفحة واحدة على الأقل. سيرتك الذاتية السابقة محفوظة."</string>
     <string name="c_0b45f3fe3cf4" formatted="false">"تعذّر فتح ملف PDF هذا من «الملفات». إذا كان ما يزال في iCloud فقط، نزّله من هناك ثم اختره مجددًا. احتُفظ بالسيرة السابقة."</string>
+    <string name="c_1acf2c64d43b" formatted="false">"ملف PDF هذا يختلف عن السيرة الذاتية في ملفك الشخصي. اختر نسخة مطابقة لمعاينتها."</string>
     <string name="c_860b0ff01337" formatted="false">"حجم صفحة في ملف PDF غير مدعوم. صدّره باستخدام مقاس ورق قياسي."</string>
     <string name="c_67f8e02f6bc9" formatted="false">"تعذر إكمال هذا الإجراء. التفاصيل الأصلية:"</string>
     <string name="c_4fd3562dc691" formatted="false">"إجراء التقديم هذا غير متاح."</string>
@@ -2143,6 +2145,7 @@
     <string name="c_00a993bc2e78" formatted="false">"يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ."</string>
     <string name="c_4f7838402f37" formatted="false">"متحقق منه"</string>
     <string name="c_5a7cee746e28" formatted="false">"دعم تقديم متحقق منه"</string>
+    <string name="c_c7b324614611" formatted="false">"تحقّق من نسخة من تطبيق «الملفات»"</string>
     <string name="c_ed9f3cc11436" formatted="false">"تحقّق من كل حقل ومرفق ومعلومة تذكرها. التحضير وحده لا يرسل طلبًا؛ فالتقديم التلقائي يتطلب موافقتك الصريحة."</string>
     <string name="c_dd167905de0d" formatted="false">"الإصدار"</string>
     <string name="c_17efe3c4dec7" formatted="false">"تاريخ حفظ النسخة"</string>

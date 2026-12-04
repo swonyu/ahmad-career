@@ -674,6 +674,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private var planCount = 0
     private var profileRevision = 0
     private var cvName = "CV-A.pdf"
+    private var savedCVProfile: [String: ApplicationValue]?
     private var wrongWorkspace = false
     private let source = DiscoverySource(id: "lever:global:career-fixture", name: "Synthetic employer", provider: "lever",
         region: "global", board: "career-fixture", boardUrl: "https://jobs.lever.co/career-fixture")
@@ -705,6 +706,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     }
     private var includesReviewCV: Bool { mode == "cv-rereview" || mode == "cv-refresh-before-preparation" }
     private var profile: [String: ApplicationValue] {
+        if let savedCVProfile { return savedCVProfile }
         var value = PhoneApplicationProfile().payload()
         value["revision"] = .number(Double(profileRevision))
         if includesReviewCV {
@@ -751,7 +753,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         }
         let checked = ISO8601DateFormatter().string(from: Date())
         let resultCount = ["cooldown-review", "failed-refresh"].contains(mode)
-            ? 2 : (["prefilled-choices", "cv-rereview", "cv-refresh-before-preparation"].contains(mode) ? 1 : 25)
+            ? 2 : (["prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification"].contains(mode) ? 1 : 25)
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
@@ -808,6 +810,19 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 if mode == "stale-workspace" { wrongWorkspace = true }
             }
             return ["ok": .bool(true), "job": .object(row)]
+        case ("profile", "PUT") where mode == "cv-file-verification":
+            guard body?["expectedRevision"]?.integer == profileRevision,
+                  var fields = body?["profile"]?.object, let resume = fields["resume"]?.object,
+                  let filename = resume["name"]?.string, let encoded = resume["dataBase64"]?.string,
+                  let bytes = Data(base64Encoded: encoded), MobileApplicationPolicy.resumeError(bytes, filename: filename) == nil else {
+                throw MobileApplicationError(message: "Synthetic verification requires a valid PDF and the current profile revision.")
+            }
+            profileRevision += 1
+            fields["revision"] = .number(Double(profileRevision))
+            fields["resume"] = .object(["name": .string(filename), "mime": .string("application/pdf"),
+                "size": .number(Double(bytes.count)), "sha256": .string(ApplicationReadWire.sha256(bytes))])
+            savedCVProfile = fields
+            return ["ok": .bool(true), "profile": .object(fields)]
         case ("profile", "PUT") where mode == "cv-rereview":
             guard body?["expectedRevision"]?.integer == profileRevision,
                   let resume = body?["profile"]?.object["resume"]?.object,

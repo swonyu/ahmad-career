@@ -253,6 +253,7 @@
     <string name="c_c55adff0356e" formatted="false">"CV fingerprint"</string>
     <string name="c_c6bfdb73164d" formatted="false">"CV in your profile"</string>
     <string name="c_02ec5f9a81c0" formatted="false">"CV not recorded"</string>
+    <string name="c_6df55059ecb6" formatted="false">"CV preview"</string>
     <string name="c_717168f07236" formatted="false">"CV sections"</string>
     <string name="c_923d88251c36" formatted="false">"CV stored in this application workspace."</string>
     <string name="c_7f5defad1d30" formatted="false">"CV-filled details were removed. Your other edits were kept."</string>
@@ -1912,6 +1913,7 @@
     <string name="c_f3048972b8b9" formatted="false">"This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept."</string>
     <string name="c_201ed7dd64d5" formatted="false">"This PDF could not be opened as a readable document. Choose an unencrypted PDF with at least one page. Your previous résumé is kept."</string>
     <string name="c_0b45f3fe3cf4" formatted="false">"This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept."</string>
+    <string name="c_1acf2c64d43b" formatted="false">"This PDF differs from the CV in your profile. Choose a matching copy to preview."</string>
     <string name="c_860b0ff01337" formatted="false">"This PDF has an unsupported page size. Export it using a standard paper size."</string>
     <string name="c_67f8e02f6bc9" formatted="false">"This action could not be completed. Original details:"</string>
     <string name="c_4fd3562dc691" formatted="false">"This application action is unavailable."</string>
@@ -2143,6 +2145,7 @@
     <string name="c_00a993bc2e78" formatted="false">"Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save."</string>
     <string name="c_4f7838402f37" formatted="false">"Verified"</string>
     <string name="c_5a7cee746e28" formatted="false">"Verified support"</string>
+    <string name="c_c7b324614611" formatted="false">"Verify a copy from Files"</string>
     <string name="c_ed9f3cc11436" formatted="false">"Verify every field, attachment and claim. Preparation alone does not send an application; Auto Apply requires your explicit approval."</string>
     <string name="c_dd167905de0d" formatted="false">"Version"</string>
     <string name="c_17efe3c4dec7" formatted="false">"Version saved"</string>
