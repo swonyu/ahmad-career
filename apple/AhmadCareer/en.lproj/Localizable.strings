@@ -1883,7 +1883,7 @@
 "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact." = "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact.";
 "This historical workspace needs its complete recovery file. Your previous phone data is kept." = "This historical workspace needs its complete recovery file. Your previous phone data is kept.";
 "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." = "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept.";
-"This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." = "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked.";
+"A listing may change or close after it was checked." = "A listing may change or close after it was checked.";
 "This is a test service. Any generated receipt is simulated and does not count as a real application." = "This is a test service. Any generated receipt is simulated and does not count as a real application.";
 "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." = "This is not a supported Career Finder phone workspace backup. Existing files are unchanged.";
 "This is not a supported private workspace backup, or it exceeds the limits. Nothing was changed." = "This is not a supported private workspace backup, or it exceeds the limits. Nothing was changed.";

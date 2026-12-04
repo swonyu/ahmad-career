@@ -744,15 +744,16 @@ struct NativeVoiceAssistant: View {
         }
         appleReply = appleReply || result.usedModel
         if !comparingProfile { return ([job.title] + result.excerpts).joined(separator: "\n") }
-        var lines = [job.title]
-        if result.skillEvidence.isEmpty {
-            lines.append(l10n("No exact skill names overlap in the available posting text."))
-        } else {
-            lines.append(l10n("Skills in your profile and this posting"))
-            lines += result.skillEvidence.map { "\u{2068}\($0.skill)\u{2069}\n\($0.excerpt)" }
+        let skillsSection = result.skillEvidence.isEmpty
+            ? l10n("No exact skill names overlap in the available posting text.")
+            : ([l10n("Skills in your profile and this posting")] + result.skillEvidence.map {
+                "\u{2068}\($0.skill)\u{2069}\n\($0.excerpt)"
+            }).joined(separator: "\n")
+        var sections = [job.title, skillsSection]
+        if !result.excerpts.isEmpty {
+            sections.append(([l10n("Other details to review")] + result.excerpts).joined(separator: "\n"))
         }
-        if !result.excerpts.isEmpty { lines += [l10n("Other details to review")] + result.excerpts }
-        return lines.joined(separator: "\n\n")
+        return sections.joined(separator: "\n\n")
     }
 
     private func helpFacts(_ topic: CareerChatHelpTopic) -> [String] {

@@ -1883,7 +1883,7 @@
 "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact." = "تحتاج مساحة العمل السابقة هذه إلى تصدير نسخة استرداد قبل فتحها على هذا الهاتف. بيانات هاتفك السابقة سليمة.";
 "This historical workspace needs its complete recovery file. Your previous phone data is kept." = "تحتاج مساحة العمل القديمة هذه إلى ملف الاسترداد الكامل. تم الاحتفاظ ببيانات الهاتف السابقة.";
 "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." = "يجري حذف مساحة العمل المستضافة. أُوقفت الطلبات الجديدة. افتح إدارة الحساب لمعرفة الحالة الحالية؛ احتُفظ بمسودة هاتفك.";
-"This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." = "هذه فرصة منشورة للعامة، وليست تقييمًا متحققًا منه لمدى ملاءمتك. قد يتغير الإعلان أو يُغلق بعد التحقق منه.";
+"A listing may change or close after it was checked." = "قد يتغير الإعلان أو يُغلق بعد آخر تحقق منه.";
 "This is a test service. Any generated receipt is simulated and does not count as a real application." = "هذه خدمة اختبار. أي إيصال إرسال يُنشأ هو محاكاة ولا يُحتسب طلب تقديم فعليًا.";
 "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." = "هذا الملف ليس نسخة احتياطية مدعومة لمساحة عمل Career Finder على الهاتف. لم تتغير الملفات الحالية.";
 "This is not a supported private workspace backup, or it exceeds the limits. Nothing was changed." = "هذه النسخة الاحتياطية الخاصة غير مدعومة أو تتجاوز الحدود المسموح بها. لم يتغير شيء.";

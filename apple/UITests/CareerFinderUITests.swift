@@ -2657,7 +2657,7 @@ final class CareerFinderUITests: XCTestCase {
             let row = element("discovery.job.fixture-design", app: app)
             tapVisibleText(row, in: app)
             let analyze = app.buttons["discovery.analyzePosting"]
-            tapVisibleText(analyze, in: app)
+            reveal(analyze, in: app); analyze.tap()
             let headings = arabic ? ["مقتطفات من الإعلان", "أبرز التفاصيل المختارة على هذا الجهاز"] :
                 ["Excerpts from the posting", "Highlights selected on this iPhone"]
             let header = app.staticTexts.matching(NSPredicate(format: "label IN %@", headings)).firstMatch

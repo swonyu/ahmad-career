@@ -937,12 +937,12 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityIdentifier("discovery.detail.freshness")
                 }
             }
-            if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
                 NativeJobPostingAnalysis(source: source, currentPosting: !job.stale && !restored)
                     .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
+            if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             Section {
                 if saved {
                     Label(savedStatus, systemImage: "checkmark.circle")
@@ -992,7 +992,7 @@ private struct NativeDiscoveryJobDetail: View {
                     LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
                                    value: l10n.date(employerDate.date))
                 }
-                Text(l10n("This is a public lead, not a verified personal fit score. A listing may change or close after it was checked."))
+                Text(l10n("A listing may change or close after it was checked."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }.listStyle(.insetGrouped).navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
