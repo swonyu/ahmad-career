@@ -400,7 +400,8 @@ class SavedComparisonUITestCase: XCTestCase {
         try capture("saved-jeddah", anchor: row("Jeddah", app: app), app: app)
         try compare(app, prefix: "comparison", order: [b, a])
         let filter = button("saved.filter", app: app)
-        try require(normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم")),
+        try reveal(filter, app: app, forward: false)
+        try require(selectedSavedFilter(app).contains(localized("Applied", "تم التقديم")),
             "Closing comparison preserves the chosen Saved filter", app: app)
         let open = button("saved.comparison.open", app: app)
         try require(comparisonControlIsReachable(open, app: app), "Returning leaves Compare two above the tab bar", app: app)
