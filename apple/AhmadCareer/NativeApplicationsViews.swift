@@ -2808,7 +2808,10 @@ struct NativeApplicationReview: View {
                         .accessibilityIdentifier("application.review.editRequiredProfile")
                     }
                 }
-                if model.reviewNeedsHistoricalRepair || model.reconciliationRequired { Section { NativeHistoricalRecovery(model: model) } }
+                if model.reviewNeedsHistoricalRepair
+                    || (model.reconciliationRequired && (!changed || !reviewIsHeld || model.hasHistoricalRecovery)) {
+                    Section { NativeHistoricalRecovery(model: model) }
+                }
                 ForEach(reviewRows) { row in
                     let item = row.value
                     let job = item["job"]?.object ?? [:]

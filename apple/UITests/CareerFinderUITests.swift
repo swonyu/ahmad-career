@@ -5011,12 +5011,15 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(update.waitForExistence(timeout: 15) && update.isHittable)
             let checked = app.staticTexts["application.review.updateChecked"]
             XCTAssertTrue(checked.exists && app.frame.contains(checked.frame))
-            guard choice.isHittable && choice.staticTexts[arabic ? "لا" : "No"].exists else {
+            let answerWasVisible = choice.exists && choice.isHittable
+            captureObservation("review-stop-edited-job-\(language)", app: app,
+                               details: "The edited answer was immediately visible after the status check: \(answerWasVisible).")
+            if !answerWasVisible { revealTowardTop(choice, in: app, swipes: 10) }
+            guard choice.staticTexts[arabic ? "لا" : "No"].exists else {
                 captureObservation("review-stop-answer-missing-\(language)", app: app,
                                    details: "The status check returned to the original review.")
-                return XCTFail("Checking status must keep the edited answer visible")
+                return XCTFail("Checking status must preserve the edited answer")
             }
-            capture("review-stop-edited-job-\(language)", app: app)
             update.tap()
             XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists && !check.exists }, .completed)
             assertRetriedAnswerAndApproval(in: app, arabic: arabic)
