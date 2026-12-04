@@ -3785,18 +3785,39 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func chatComposerSnapshot(in app: XCUIApplication) -> (text: String?, canAsk: Bool)? {
+        guard let root = try? app.snapshot() else { return nil }
+        var pending: [any XCUIElementSnapshot] = [root]
+        var fields: [any XCUIElementSnapshot] = []
+        var buttons: [any XCUIElementSnapshot] = []
+        while let element = pending.popLast() {
+            if element.elementType == .textField && element.identifier == "voice.question" { fields.append(element) }
+            if element.elementType == .button && element.identifier == "voice.ask" { buttons.append(element) }
+            pending.append(contentsOf: element.children)
+        }
+        guard fields.count <= 1, buttons.count <= 1 else { return nil }
+        return (fields.first?.value as? String, buttons.first?.isEnabled == true)
+    }
+
+    @MainActor
     private func sendChatCommand(_ command: String, in app: XCUIApplication) {
         let input = element("voice.question", app: app)
         let send = app.buttons["voice.ask"]
         revealTowardTop(input, in: app, swipes: 8)
         input.tap()
         input.typeText(command)
-        let ready = waitForObservation(timeout: 20) { (input.value as? String) == command && send.isEnabled }
+        let ready = waitForObservation(timeout: 20) {
+            guard let composer = chatComposerSnapshot(in: app) else { return false }
+            return composer.text == command && composer.canAsk
+        }
         if ready != .completed { captureObservation("chat-command-not-ready", app: app, details: command) }
         XCTAssertEqual(ready, .completed, "Ask enables once the complete command appears")
         reveal(send, in: app)
         send.tap()
-        let accepted = waitForObservation(timeout: 20) { !input.exists || (input.value as? String) != command }
+        let accepted = waitForObservation(timeout: 20) {
+            guard let composer = chatComposerSnapshot(in: app) else { return false }
+            return composer.text != command
+        }
         if accepted != .completed { captureObservation("chat-command-not-accepted", app: app, details: command) }
         XCTAssertEqual(accepted, .completed, "Sending a command clears the composer")
     }
