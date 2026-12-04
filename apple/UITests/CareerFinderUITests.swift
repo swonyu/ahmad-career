@@ -3628,17 +3628,21 @@ final class CareerFinderUITests: XCTestCase {
         tab("Chat", in: app)
         let input = element("voice.question", app: app)
         let reply = app.staticTexts["voice.reply"]
+        let send = app.buttons["voice.ask"]
         func ask(_ words: String) {
             revealTowardTop(input, in: app, swipes: 8)
             input.tap()
             input.typeText(words)
-            let send = app.buttons["voice.keyboardAsk"]
-            XCTAssertTrue(send.waitForExistence(timeout: 5) && send.isHittable && send.isEnabled)
+            reveal(send, in: app)
+            XCTAssertTrue(send.isEnabled)
             send.tap()
         }
 
         ask("Find software engineer jobs in Toronto")
         XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains("1 job matched") }, .completed)
+        ask("Show me a movie like Dune")
+        XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains("Try asking me to find jobs") }, .completed)
+        XCTAssertFalse(app.buttons["voice.results"].exists, "An unrelated request must leave the current job search alone")
         ask("Open the first result")
         XCTAssertTrue(app.navigationBars["Opportunity"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["Software engineer"].exists)
@@ -3769,6 +3773,14 @@ final class CareerFinderUITests: XCTestCase {
         }
         XCTAssertEqual(outcome, .completed)
         capture("in-app-voice-assistant-arabic", app: app)
+        revealTowardTop(input, in: app, swipes: 8)
+        input.tap()
+        input.typeText("ابحث عن مطعم في الرياض")
+        reveal(ask, in: app)
+        ask.tap()
+        let help = "اطلب البحث عن وظائف"
+        XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label.contains(help) }, .completed)
+        XCTAssertFalse(app.buttons["voice.results"].exists, "An unrelated Arabic request must not run a job search")
     }
 
     @MainActor
