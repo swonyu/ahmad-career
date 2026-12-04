@@ -117,6 +117,10 @@ final class NativeCareerNavigation: ObservableObject {
         selectedTab = tab
     }
     func openChat() { openTab(Self.chatTab) }
+    func openFollowUps() {
+        savedNavigationID = UUID()
+        openTab(3)
+    }
     func openChatSearchResults(_ destination: ChatSearchReveal.Destination = .results) {
         let request = ChatSearchReveal(destination: destination)
         searchNavigationID = request.id
@@ -207,8 +211,7 @@ struct NativeCareerRoot: View {
             watchFileCanRestore: searchAlerts.canStillRestoreWatch) {
         case .savedFollowUp:
             notificationRoutes.identifier = nil
-            navigation.savedNavigationID = UUID()
-            navigation.openTab(3)
+            navigation.openFollowUps()
         case .watchedSearch:
             notificationRoutes.identifier = nil
             navigation.searchNavigationID = UUID()

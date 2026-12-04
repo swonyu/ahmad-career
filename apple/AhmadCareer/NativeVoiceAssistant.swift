@@ -10,6 +10,7 @@ private enum CareerChatDestination: String, Equatable {
     case start = "Start", search = "Search", apply = "Apply", saved = "Saved", settings = "Settings", profile = "Application profile"
     case firstResult = "First result", searchReview = "Review this search"
     case cvPicker = "Choose a PDF CV"
+    case followUps = "Follow-ups", continueReview = "Continue application review"
 }
 
 private enum CareerChatHelpTopic: Equatable {
@@ -78,7 +79,11 @@ private enum CareerVoiceAction: Equatable {
             return (nil, false)
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
-        if direct == .open(.searchReview) || direct == .open(.cvPicker) || direct == .compareFirstResult { return (direct, false) }
+        switch direct {
+        case .followUps, .open(.followUps), .open(.continueReview), .open(.searchReview), .open(.cvPicker), .compareFirstResult:
+            return (direct, false)
+        default: break
+        }
         if direct == nil, let topic = CareerChatHelpTopic.match(command, previous: previousHelp) {
             return (.help(topic), false)
         }
@@ -148,6 +153,10 @@ private enum CareerVoiceAction: Equatable {
         case "open search", "go to search", "افتح البحث": return .open(.search)
         case "open apply", "open applications", "افتح التقديم": return .open(.apply)
         case "open saved", "open saved jobs", "show my saved jobs", "افتح المحفوظات", "اعرض الوظائف المحفوظة": return .open(.saved)
+        case "open my follow-ups", "open my follow ups", "show my follow-ups", "show my follow ups",
+             "view follow-ups", "افتح متابعاتي", "اعرض متابعاتي", "اعرض المتابعات": return .open(.followUps)
+        case "continue application review", "continue my application review", "resume my application review",
+             "تابع مراجعة طلباتي", "أكمل مراجعة طلباتي", "اكمل مراجعة طلباتي": return .open(.continueReview)
         case "open settings", "go to settings", "افتح الإعدادات": return .open(.settings)
         case "open my profile", "open my application profile", "افتح ملف التقديم": return .open(.profile)
         case "import my cv", "upload my cv", "add my cv", "replace my cv", "scan my cv", "autofill from my cv",
@@ -164,7 +173,9 @@ private enum CareerVoiceAction: Equatable {
              "جهز طلبات التقديم لهذه النتائج", "جهّز طلبات التقديم لهذه النتائج", "قدّم على كل نتائج البحث الحالي",
              "قدم على كل نتائج البحث الحالي", "التقديم التلقائي على نتائج البحث الحالي":
             return .open(.searchReview)
-        case "how many follow-ups are due", "how many follow ups are due", "كم متابعة مستحقة", "كم متابعة مستحقة اليوم", "كم عدد المتابعات المستحقة", "كم عدد المتابعات المستحقة اليوم":
+        case "how many follow-ups are due", "how many follow ups are due", "which follow-ups are due", "what follow-ups are due",
+             "كم متابعة مستحقة", "كم متابعة مستحقة اليوم", "كم عدد المتابعات المستحقة", "كم عدد المتابعات المستحقة اليوم",
+             "ما المتابعات المستحقة اليوم":
             return .followUps
         case "analyze the first result", "analyze first result", "explain the first result", "explain the first listing",
              "حلل أول نتيجة", "حلّل أول نتيجة":
@@ -414,6 +425,7 @@ struct NativeVoiceAssistant: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @EnvironmentObject private var career: NativeCareerStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
     @StateObject private var audio = CareerVoiceAudio()
@@ -425,7 +437,7 @@ struct NativeVoiceAssistant: View {
     @State private var confirmingClear = false
     @State private var appleReply = false
     @State private var resultRevision: UUID?
-    @State private var showProfileAction = false
+    @State private var replyDestination: CareerChatDestination?
     @State private var profileRoute: ProfileRoute?
     @State private var fromMicrophone = false
     @State private var working: Task<Void, Never>?
@@ -505,9 +517,12 @@ struct NativeVoiceAssistant: View {
                                     }.accessibilityIdentifier("chat.reviewSearch")
                                 }
                             }
-                            if showProfileAction {
-                                Button(l10n("Open profile")) { profileRoute = .profile }
+                            if replyDestination == .profile {
+                                Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
                                     .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
+                            } else if replyDestination == .followUps {
+                                Button(l10n("View follow-ups")) { open(.followUps, searchRevision: nil) }
+                                    .frame(minHeight: 44).accessibilityIdentifier("chat.followUps")
                             }
                             Button { audio.read(reply, locale: speechLocale) } label: {
                                 Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
@@ -595,6 +610,7 @@ struct NativeVoiceAssistant: View {
         question = ""
         reply = nil
         resultRevision = nil
+        replyDestination = nil
         fromMicrophone = false
         turns.removeAll()
         ignoredSearchRevision = discovery.searchRevision
@@ -605,7 +621,7 @@ struct NativeVoiceAssistant: View {
         let text = trimmedQuestion
         composing = false
         resultRevision = nil
-        showProfileAction = false
+        replyDestination = nil
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
         let speak = fromMicrophone
@@ -643,6 +659,15 @@ struct NativeVoiceAssistant: View {
         case .search: navigation.openTab(1)
         case .apply: navigation.openTab(2)
         case .saved: navigation.openTab(3)
+        case .followUps: navigation.openFollowUps()
+        case .continueReview:
+            guard !applications.availableReviews.isEmpty else { return }
+            if case .existing(let review) = CareerShortcutApplicationReview.preflight(in: applications,
+                    manualAppliedURLs: career.manualAppliedApplicationURLs) {
+                CareerApplicationReviewRoutes.shared.open(review)
+            } else {
+                navigation.openTab(2)
+            }
         case .settings: navigation.openSettings()
         case .profile: profileRoute = .profile
         case .cvPicker: profileRoute = .chooseCV
@@ -685,9 +710,11 @@ struct NativeVoiceAssistant: View {
             guard let count = applications.dueFollowUpCount(on: PhoneRecordDay.string(Date())) else {
                 return l10n("Your saved follow-ups could not be read. Open Career Finder and try again.")
             }
+            if count > 0 || !applications.activeFollowUpDays.isEmpty { replyDestination = .followUps }
+            guard count > 0 else { return l10n("No follow-ups due.") }
             return l10n.format("Saved jobs due for follow-up today or earlier: {0}.", [count.formatted(.number.locale(l10n.locale))])
         case .cv:
-            showProfileAction = true
+            replyDestination = .profile
             let readiness = applications.profileReadiness
             guard readiness.resumeReady else { return l10n("PDF CV needed") }
             if readiness.ready { return l10n(readiness.summary) }
@@ -697,6 +724,10 @@ struct NativeVoiceAssistant: View {
         case .open(let destination):
             if destination == .cvPicker {
                 return l10n("Choose your PDF in Files, then check the filled details in your profile.")
+            }
+            if destination == .continueReview {
+                return l10n(applications.availableReviews.isEmpty ? "No application reviews are ready to resume."
+                                                                 : "Check your prepared applications in Apply.")
             }
             if destination == .firstResult && firstResult(at: searchRevision) == nil {
                 return l10n("Run a search first to open a job.")
@@ -712,7 +743,7 @@ struct NativeVoiceAssistant: View {
             let answer = await CareerVoiceAction.helpAnswer(question, facts: helpFacts(topic), locale: speechLocale)
             guard !Task.isCancelled else { return "" }
             appleReply = answer.usedApple
-            showProfileAction = topic == .cv
+            replyDestination = topic == .cv ? .profile : nil
             let lines = topic == .freshness ? [searchHelpStatus] + answer.lines : answer.lines
             return lines.joined(separator: "\n")
         case nil:
@@ -729,7 +760,7 @@ struct NativeVoiceAssistant: View {
         let profileSkills = applications.profile.skills
         let skills = comparingProfile ? MobileApplicationPolicy.profileListItems(profileSkills) : []
         if comparingProfile && skills.isEmpty {
-            showProfileAction = true
+            replyDestination = .profile
             return l10n("Add skills to your profile or import a CV to compare.")
         }
         let result = await JobPostingAnalysis.analyze(.init(title: job.title, employer: job.company, description: job.summary),
@@ -777,9 +808,11 @@ struct NativeVoiceAssistant: View {
         case .saved:
             return [l10n("Save an opportunity from its details to find it later in Saved."),
                     l10n("Open a saved job to add a follow-up date."),
+                    l10n("In Chat, ask “Open my follow-ups” to see the jobs you’re following up on."),
                     l10n("You can turn on follow-up reminders in Settings.")]
         case .apply:
             return [l10n("In Chat, ask “Review applications for this search” after a search finishes."),
+                    l10n("In Chat, ask “Continue my application review” to pick up a prepared review."),
                     l10n("Open Apply to review drafts and application status."),
                     l10n("When a job opens the employer site, review your details and submit there.")]
         case .settings:

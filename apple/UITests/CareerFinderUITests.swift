@@ -5,13 +5,17 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
         if let availability { app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = availability }
         if orphanRecord { app.launchEnvironment["CAREER_UI_ORPHAN_RECORD"] = "1" }
         if connectedBookmark { app.launchEnvironment["CAREER_UI_CONNECTED_BOOKMARK"] = "1" }
+        if dueFollowUp {
+            app.launchEnvironment["CAREER_UI_DUE_FOLLOWUP"] = "today"
+            app.launchArguments += ["-career.display.appearance.acceptance." + id, "dark"]
+        }
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
@@ -3897,6 +3901,84 @@ final class CareerFinderUITests: XCTestCase {
         sendChatCommand(command, in: app)
         XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label.contains("Run a current search") }, .completed)
         XCTAssertFalse(profile.exists, "An edited search cannot reuse the previous posting or profile prompt")
+    }
+
+    @MainActor
+    func testChatOpensTheSavedFollowUpsInBothLanguages() {
+        for arabic in [false, true] {
+            let app = launch(availability: "disabled", orphanRecord: true, connectedBookmark: true,
+                             languages: arabic ? "(ar)" : "(en)", dueFollowUp: true)
+            let savedTab = arabic ? "المحفوظات" : "Saved"
+            let chatTab = arabic ? "المحادثة" : "Chat"
+            let filterLabel = arabic ? "المتابعات" : "Follow-ups"
+            let ordinaryBookmark = app.staticTexts["Connected bookmark for retained record"]
+            let dueRole = app.staticTexts["Record without a bookmark"]
+            tab(savedTab, in: app)
+            XCTAssertTrue(ordinaryBookmark.waitForExistence(timeout: 10))
+            tab(chatTab, in: app)
+            sendChatCommand(arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?", in: app)
+            let reply = app.staticTexts["voice.reply"]
+            XCTAssertTrue(reply.waitForExistence(timeout: 10))
+            let count = arabic ? "١" : "1"
+            XCTAssertTrue(reply.label.contains(count), "Only the local record with a saved follow-up is due: \(reply.label)")
+            capture("chat-followup-count-\(arabic ? "ar" : "en")", app: app)
+            let open = app.buttons["chat.followUps"]
+            XCTAssertTrue(open.waitForExistence(timeout: 5), "A due count needs a direct route to the matching saved records")
+            reveal(open, in: app)
+            open.tap()
+            XCTAssertTrue(app.tabBars.buttons[savedTab].isSelected)
+            let filter = element("saved.filter", app: app)
+            XCTAssertTrue(filter.waitForExistence(timeout: 5))
+            XCTAssertTrue((filter.label + " " + (filter.value as? String ?? "")).contains(filterLabel))
+            XCTAssertTrue(dueRole.waitForExistence(timeout: 5))
+            XCTAssertFalse(ordinaryBookmark.exists, "The same posting in a different scope has no follow-up")
+            capture("chat-followup-saved-\(arabic ? "ar" : "en")", app: app)
+            tab(chatTab, in: app)
+            sendChatCommand(arabic ? "افتح متابعاتي" : "Open my follow-ups", in: app)
+            XCTAssertTrue(app.navigationBars[arabic ? "الفرص المحفوظة" : "Saved opportunities"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.tabBars.buttons[savedTab].isSelected)
+            XCTAssertTrue(dueRole.waitForExistence(timeout: 5))
+            XCTAssertFalse(ordinaryBookmark.exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatResumesAnExistingReviewWithoutApprovingIt() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "prefilled-review")
+            tab(arabic ? "التقديم" : "Apply", in: app)
+            let prepared = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
+            XCTAssertTrue(prepared.waitForExistence(timeout: 10), "A current review must be available before asking Chat to open it")
+            tab(arabic ? "المحادثة" : "Chat", in: app)
+            sendChatCommand(arabic ? "أكمل مراجعة طلباتي" : "Continue my application review", in: app)
+            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.staticTexts["Synthetic role 01"].waitForExistence(timeout: 5))
+            let message = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
+            XCTAssertTrue(message.waitForExistence(timeout: 5), "Chat should resume the prepared review and keep its choices")
+            capture("chat-resumes-review-\(arabic ? "ar" : "en")", app: app)
+            let approval = app.switches["application.review.approval"]
+            reveal(approval, in: app, swipes: 16)
+            XCTAssertEqual(approval.value as? String, "0")
+            let submit = app.buttons["application.review.submit"]
+            reveal(submit, in: app)
+            XCTAssertFalse(submit.isEnabled, "Opening a review cannot grant approval or enable submission")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatExplainsWhenNothingIsReadyForFollowUpOrReview() {
+        let app = launch()
+        tab("Chat", in: app)
+        let reply = app.staticTexts["voice.reply"]
+        sendChatCommand("Which follow-ups are due?", in: app)
+        XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == "No follow-ups due." }, .completed)
+        XCTAssertFalse(app.buttons["chat.followUps"].exists)
+        sendChatCommand("Continue my application review", in: app)
+        XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == "No application reviews are ready to resume." }, .completed)
+        XCTAssertTrue(app.tabBars.buttons["Chat"].isSelected)
     }
 
     @MainActor
