@@ -2162,7 +2162,7 @@ private final class LifecycleSuite {
             var readyAttempts: [[String: ApplicationValue]] = []
             service.handle = { call in
                 if call.route == "prepare" {
-                    let returned = review(nextReviewID)
+                    let returned = self.review(nextReviewID)
                     plans = [returned]
                     readyAttempts = [["id": .string("ready-attempt"), "planId": .string(nextReviewID),
                                       "state": .string("ready"), "dispatchCount": .number(0)]]
