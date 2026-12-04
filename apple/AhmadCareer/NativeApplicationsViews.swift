@@ -911,7 +911,6 @@ struct NativeApplicationProfileEditor: View {
                         .labelStyle(ProfilePDFChoiceLabelStyle(stacksIcon: dynamicTypeSize.isAccessibilitySize))
                         .padding(.vertical, 8)
                     }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
-                    linkedInPDFImport
                     if readingPDF {
                         ProgressView {
                             Text(l10n("Reading your selected PDF"))
@@ -922,21 +921,28 @@ struct NativeApplicationProfileEditor: View {
                         }
                     }
                     if !draft.resumeName.isEmpty {
-                        if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
-                            Text(text)
-                                .font(.caption).foregroundStyle(.secondary)
-                                .multilineTextAlignment(.leading).lineLimit(nil)
+                        if let cvReadMessage {
+                            Text(l10n(cvReadMessage)).font(.footnote).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("profile.cvReview.message")
+                            if cvUsedApple {
+                                Text(l10n("Used Apple Intelligence")).font(.caption).foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("profile.cvReview.engine")
+                            }
                         }
-                        Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
-                            .font(.caption).foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading).lineLimit(nil)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if let hash = draft.resumeSHA256 {
-                            DisclosureGroup(l10n("CV fingerprint")) {
-                                Text(hash).environment(\.layoutDirection, .leftToRight).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        if let coverage = cvReadCoverage, coverage.isPartial {
+                            Text(l10n("Only part of this CV could be read on this device. Check details against the PDF yourself."))
+                                .font(.footnote).foregroundStyle(NativeDesign.danger)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("profile.cvReview.partial")
+                            if coverage.limitations.contains(.pageLimit), let total = coverage.totalPages {
+                                Text(l10n.format("Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.", [
+                                    coverage.pagesInspected.formatted(.number.locale(l10n.locale)),
+                                    total.formatted(.number.locale(l10n.locale))
+                                ]))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("profile.cvReview.partialPages")
                             }
                         }
                         if let bytes = draft.resumeData, let fingerprint = draft.resumeSHA256 {
@@ -1013,30 +1019,6 @@ struct NativeApplicationProfileEditor: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("profile.cvReview.reselect")
                         }
-                        if let cvReadMessage {
-                            Text(l10n(cvReadMessage)).font(.footnote).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("profile.cvReview.message")
-                            if cvUsedApple {
-                                Text(l10n("Used Apple Intelligence")).font(.caption).foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("profile.cvReview.engine")
-                            }
-                        }
-                        if let coverage = cvReadCoverage, coverage.isPartial {
-                            Text(l10n("Only part of this CV could be read on this device. Check details against the PDF yourself."))
-                                .font(.footnote).foregroundStyle(NativeDesign.danger)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("profile.cvReview.partial")
-                            if coverage.limitations.contains(.pageLimit), let total = coverage.totalPages {
-                                Text(l10n.format("Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.", [
-                                    coverage.pagesInspected.formatted(.number.locale(l10n.locale)),
-                                    total.formatted(.number.locale(l10n.locale))
-                                ]))
-                                    .font(.footnote).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("profile.cvReview.partialPages")
-                            }
-                        }
                         if !draft.cvSections.isEmpty {
                             NavigationLink {
                                 cvSectionsEditor
@@ -1051,6 +1033,26 @@ struct NativeApplicationProfileEditor: View {
                                 }
                             }.accessibilityIdentifier("profile.cvSections")
                         }
+                        DisclosureGroup(l10n("PDF details")) {
+                            if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                                Text(text).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let hash = draft.resumeSHA256 {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(l10n("CV fingerprint")).font(.caption)
+                                    Text(hash).environment(\.layoutDirection, .leftToRight)
+                                        .font(.caption.monospaced()).textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("profile.cvFingerprint")
+                                }
+                            }
+                        }.accessibilityIdentifier("profile.cvFileDetails")
+                    }
+                    linkedInPDFImport
+                    if !draft.resumeName.isEmpty {
                         Button(l10n("Remove CV"), role: .destructive) {
                             _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
                             if let patch = cvImportPatch, patch.fingerprint == draft.resumeSHA256 {

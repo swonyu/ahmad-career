@@ -122,6 +122,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try reveal(undo, app: app)
         try require(undo.isHittable, "The imported details can still be undone", app: app)
         captureCV("chat-import-review-before-save", app: app)
+        let fileDetails = item("profile.cvFileDetails", app: app)
+        try reveal(fileDetails, app: app)
+        let fingerprint = item("profile.cvFingerprint", app: app)
+        try require(!fingerprint.exists, "Technical PDF details start out of the way", app: app)
+        try tap(fileDetails, app: app)
+        try reveal(fingerprint, app: app)
+        try require(fingerprint.label.count == 64, "The exact file fingerprint is available on request", app: app)
+        try tap(fileDetails, app: app, forward: false)
         try require(try profileValue("application.firstName", app: app, forward: true) == "Ada",
                     "Chat’s Files import fills the name locally before saving", app: app)
         try require(try profileValue("application.lastName", app: app, forward: true) == "Example",
