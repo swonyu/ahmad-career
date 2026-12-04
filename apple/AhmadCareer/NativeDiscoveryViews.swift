@@ -499,7 +499,7 @@ struct NativeDiscoveryScreen: View {
                             Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
                                 .font(.subheadline.weight(.semibold))
                             Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
-                            Text(watchedEmployerNames(watch))
+                            Text(searchAlertEmployerNames(watch.sources))
                         }
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
@@ -513,23 +513,26 @@ struct NativeDiscoveryScreen: View {
                         }
                         .disabled(searchAlerts.busy)
                         .accessibilityIdentifier("discovery.alerts.disable")
-                        if discovery.watchableQuery != nil && !watchingCurrentSearch {
-                            Button(l10n("Watch these results instead")) {
-                                Task { await searchAlerts.startWatching(discovery) }
-                            }
-                            .disabled(searchAlerts.busy)
-                            .accessibilityIdentifier("discovery.alerts.replace")
+                    }
+                    if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
+                       !watchingCurrentSearch, !searchAlerts.storageProblem {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(nativeDiscoverySummary(query, appCopy: { l10n($0) }))
+                            Text(searchAlertEmployerNames(sources))
                         }
-                    } else if discovery.watchableQuery != nil && !searchAlerts.storageProblem {
+                        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("discovery.alerts.searchPreview")
+                        let replacing = searchAlerts.watch != nil
                         Button {
                             Task { await searchAlerts.startWatching(discovery) }
                         } label: {
-                            Label(l10n("Notify me about new matches"), systemImage: "bell.badge")
+                            Label(l10n(replacing ? "Watch these results instead" : "Notify me about new matches"), systemImage: "bell.badge")
                                 .frame(minHeight: 44)
                         }
                         .disabled(searchAlerts.busy)
-                        .accessibilityIdentifier("discovery.alerts.enable")
-                    } else if !searchAlerts.storageProblem {
+                        .accessibilityIdentifier(replacing ? "discovery.alerts.replace" : "discovery.alerts.enable")
+                    } else if searchAlerts.watch == nil && !searchAlerts.storageProblem {
                         Text(l10n("Complete a successful search before turning on job alerts."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -666,8 +669,8 @@ struct NativeDiscoveryScreen: View {
         }
       }
     }
-    private func watchedEmployerNames(_ watch: SearchAlertWatch) -> String {
-        let names = watch.sources.map { id in
+    private func searchAlertEmployerNames(_ sources: [String]) -> String {
+        let names = sources.map { id in
             let name = discovery.catalog?.sources.first { $0.id == id }?.name
                 ?? discovery.page?.sources.first { $0.id == id }?.name
             return "\u{2068}" + (name ?? discovery.boardDisplay(id)) + "\u{2069}"

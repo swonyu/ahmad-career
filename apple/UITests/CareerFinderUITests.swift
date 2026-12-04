@@ -4115,7 +4115,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testChatOpensJobAlertSetupForACompletedZeroMatchSearch() {
         for arabic in [false, true] {
-            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let app = launch(largeText: arabic, languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
             let chatTab = arabic ? "المحادثة" : "Chat"
             let searchTab = arabic ? "البحث" : "Search"
             let watchCommand = arabic ? "راقب هذا البحث" : "Watch this search"
@@ -4147,6 +4147,12 @@ final class CareerFinderUITests: XCTestCase {
             }
             if showedSetup != .completed { captureObservation("chat-job-alerts-setup-missing", app: app, details: watchCommand) }
             XCTAssertEqual(showedSetup, .completed, "Chat must open the alerts section without requiring a manual scroll")
+            let preview = element("discovery.alerts.searchPreview", app: app)
+            XCTAssertTrue(preview.exists && preview.label.contains("nonexistent") && preview.label.contains("Synthetic employer"),
+                          "The exact query and employer board must be visible before enabling alerts")
+            let viewport = contentViewport(in: app)
+            XCTAssertTrue(viewport.contains(preview.frame) && viewport.contains(enable.frame),
+                          "The watch preview and confirmation must fit above the glass tabs")
             XCTAssertFalse(element("discovery.alerts.watchedSummary", app: app).exists)
             capture(arabic ? "chat-job-alerts-ar" : "chat-job-alerts-en", app: app)
             enable.tap()
@@ -4156,6 +4162,23 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(waitForObservation(timeout: 12) {
                 watch.exists && watch.label.contains(watching) && watch.label.contains("nonexistent")
             }, .completed, "A deliberate tap must watch the exact zero-match query")
+
+            if !arabic {
+                tab(chatTab, in: app)
+                sendChatCommand("Find unprecedented jobs", in: app)
+                let jobAlerts = app.buttons["chat.jobAlerts"]
+                reveal(jobAlerts, in: app)
+                jobAlerts.tap()
+                let replaceWatch = app.buttons["discovery.alerts.replace"]
+                reveal(replaceWatch, in: app)
+                XCTAssertTrue(preview.exists && preview.label.contains("unprecedented"))
+                XCTAssertTrue(watch.exists && watch.label.contains("nonexistent"),
+                              "Opening another alert setup preserves the current watch")
+                replaceWatch.tap()
+                XCTAssertEqual(waitForObservation(timeout: 12) {
+                    watch.exists && watch.label.contains("unprecedented")
+                }, .completed, "Replacing a watch requires its own deliberate tap")
+            }
             app.terminate()
         }
     }
