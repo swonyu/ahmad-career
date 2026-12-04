@@ -741,7 +741,7 @@ struct NativeVoiceAssistant: View {
     private var canAsk: Bool { readyToSend && !trimmedQuestion.isEmpty }
 
     private var quickPrompts: some View {
-        Section {
+        Section(l10n("Quick prompts")) {
             if ignoredSearchSessionID != discovery.searchSessionID, let job = firstResult(at: discovery.searchRevision) {
                 if currentJobToSave != job, !applications.containsOpportunity(url: job.url) {
                     quickPrompt("Save the first job", id: "saveFirst", icon: "bookmark")
@@ -751,11 +751,11 @@ struct NativeVoiceAssistant: View {
             quickPrompt("Find jobs from my CV", id: "findFromCV", icon: "magnifyingglass")
             quickPrompt("How many follow-ups are due?", id: "followUps", icon: "calendar")
             quickPrompt("What is my application status?", id: "applicationStatus", icon: "list.bullet.rectangle")
-        } header: {
-            Text(l10n("Quick prompts"))
-        } footer: {
             if reply == nil, let notice = CareerVoiceAction.appleAvailability(locale: speechLocale).notice {
-                Text(l10n(notice)).accessibilityIdentifier("chat.appleIntelligenceStatus")
+                Text(l10n(notice))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("chat.appleIntelligenceStatus")
             }
         }
     }
