@@ -176,7 +176,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         tap("discovery.alerts.enable", in: app)
         waitFor("discovery.alerts.status", containing: "Notifications are off", in: app)
         XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
-        XCTAssertTrue(app.buttons["discovery.alerts.settings"].exists)
+        reveal(app.buttons["discovery.alerts.settings"], in: app)
     }
 
     func testPartialBoardWithNewLookingRoleDoesNotAlert() {

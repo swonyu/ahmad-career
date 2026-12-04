@@ -101,6 +101,7 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var selectedTab = 0
     @Published var settingsNavigationID = UUID()
     @Published var searchNavigationID = UUID()
+    @Published var siriResultsScrollRequest: UUID?
     @Published var savedNavigationID: UUID?
     func openSettings() {
         settingsNavigationID = UUID()
@@ -185,6 +186,7 @@ struct NativeCareerRoot: View {
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     #if DEBUG
     @State private var acceptanceOpenedSearchAlertID: String?
+    @State private var acceptanceOpenedSiriSearch = false
     #endif
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var followUpToday = PhoneRecordDay.string(Date())
@@ -222,9 +224,34 @@ struct NativeCareerRoot: View {
     private func openSiriSearch(_ query: DiscoveryQuery) {
         discovery.attach(to: applications.workspaceScope)
         discovery.query = query
-        navigation.searchNavigationID = UUID()
+        let navigationID = UUID()
+        navigation.searchNavigationID = navigationID
         navigation.selectedTab = 1
-        Task { await discovery.search() }
+        Task {
+            let previousRevision = discovery.searchRevision
+            await discovery.search()
+            guard navigation.searchNavigationID == navigationID,
+                  navigation.selectedTab == 1,
+                  discovery.searchRevision != previousRevision,
+                  discovery.lastQuery == query,
+                  discovery.page != nil,
+                  discovery.error == nil,
+                  !discovery.restoredResults,
+                  !discovery.criteriaChanged else { return }
+            navigation.siriResultsScrollRequest = UUID()
+        }
+    }
+
+    private func openSiriSearchForAcceptance() {
+        #if DEBUG
+        guard CareerAppEnvironment.isUIAcceptance, !acceptanceOpenedSiriSearch,
+              let words = ProcessInfo.processInfo.environment["CAREER_UI_OPEN_SIRI_SEARCH"],
+              !words.isEmpty else { return }
+        acceptanceOpenedSiriSearch = true
+        var query = DiscoveryQuery()
+        query.keywords = words
+        openSiriSearch(query)
+        #endif
     }
 
     private func openSavedSearchAlertForAcceptance() {
@@ -295,6 +322,7 @@ struct NativeCareerRoot: View {
         .onAppear {
             discovery.attach(to: applications.workspaceScope)
             openSavedSearchAlertForAcceptance()
+            openSiriSearchForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
         // Reload and discard publish even when the watch stays nil; retry after that file decision.

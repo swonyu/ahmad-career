@@ -144,7 +144,7 @@ class SavedComparisonUITestCase: XCTestCase {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let from = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY + amount / 2))
         let to = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY - amount / 2))
-        from.press(forDuration: 0.05, thenDragTo: to)
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
     }
     func reveal(_ element: XCUIElement, app: XCUIApplication, forward: Bool = true, disabledObservation: Bool = false) throws {
         for _ in 0..<24 {
