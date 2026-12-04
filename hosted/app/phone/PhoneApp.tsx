@@ -23,6 +23,7 @@ import { parseDiscoverySourceIdentity } from "../../shared/discovery-source-iden
 import { discoverySourceKey, distinctDiscoverySources } from "./discovery-sources";
 import { emptySearchHistory, evaluateSearchHistory, restoreRetainedSearchNewResult, type SearchNewResult } from "./search-history";
 import { ApplicationGuide } from "./ApplicationGuide";
+import { SearchAssistant } from "./SearchAssistant";
 import { SavedComparison } from "./SavedComparison";
 import { jobFromRecord } from "./saved-comparison";
 import { readCheckedPDF } from "./pdf";
@@ -1324,6 +1325,13 @@ export default function PhoneApp({ account }: { account: Account }) {
           </details>
           <button className="button primary full" type="submit" disabled={Boolean(busy)}><Search size={18} aria-hidden="true" />{t("Search jobs")}</button>
         </form>
+        {snapshot && !loading && !locked && !checkingIdentity && <SearchAssistant key={snapshot.scope} due={due}
+          cvAdded={profileEssentials(profile).resume} onProfile={() => navigate("profile")}
+          disabled={Boolean(busy)}
+          onSearch={proposal => {
+            setFilters({ ...filterDraftRef.current, ...proposal });
+            void searchJobs("new", true);
+          }} />}
         {catalogError && <p className="phone-inline-note">{t(catalogError)} {t(" You can still add an employer board link under Search options.")}</p>}
         </div><aside className={`phone-search-aside${searchPage ? " has-results" : ""}`} aria-label={t("Your search workspace")}><section className="search-companion"><span className="search-companion-icon"><Bookmark size={23} aria-hidden="true" /></span><h2>{t("Saved jobs and profile")}</h2><p>{t("Save jobs, add notes and follow-up dates, and prepare your profile.")}</p><div className="workspace-shortcuts"><button onClick={() => navigate("saved")}><span><strong>{formatNumber(jobs.length, language)}</strong>{t(jobs.length === 1 ? "Saved job" : "Saved jobs")}</span><ArrowRight size={18} aria-hidden="true" /></button><button onClick={() => navigate("profile")}><span>{t("Your profile")}<strong>{ready ? t("Essentials ready") : t("Add your essentials")}</strong></span><ArrowRight size={18} aria-hidden="true" /></button></div></section>
         <a className="phone-link-card" href={linkedInSearch(filters)} target="_blank" rel="noopener noreferrer"><div><strong>{t("Search on LinkedIn")}</strong><span>{t("Open the same title and location on LinkedIn")}</span></div><ArrowUpRight size={21} aria-hidden="true" /></a>

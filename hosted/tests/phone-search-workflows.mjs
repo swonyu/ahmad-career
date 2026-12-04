@@ -25,6 +25,7 @@ const { APIError } = execute(read('app/components/api.ts'));
 const historicalHelpers = execute(read('app/phone/historical-text.ts'));
 const readTransport = execute(read('app/phone/read-transport.ts'), {}, name => name === '../components/api' ? { APIError } : name === './historical-text' ? historicalHelpers : require(name));
 const model = execute(read('app/phone/model.ts'), {}, name => name === './historical-text' ? historicalHelpers : name === './read-transport' ? readTransport : require(name));
+const { understandAppleSearch, understandSearchQuestion } = execute(read('app/phone/search-assistant.ts'));
 const { distinctDiscoverySources } = execute(read('app/phone/discovery-sources.ts'), {}, name => name === '../../shared/discovery-source-identity.mjs' ? sourceIdentity : require(name));
 const searchHistory = execute(read('app/phone/search-history.ts'), {}, name => name === '../../shared/discovery-source-identity.mjs' ? sourceIdentity : require(name));
 const records = execute(read('app/phone/record-tools.ts'), {}, name => name === './model' ? model : require(name));
@@ -60,6 +61,31 @@ const stamp = '2026-11-17T15:00:00.000Z';
 const submitted = () => ({ query: 'Engineer العربية', location: 'Riyadh', remoteOnly: false, sources: ['lever:synthetic-a'] });
 const draft = () => ({ query: 'Designer draft', location: 'Jeddah', remoteOnly: true, sources: ['lever:synthetic-b'] });
 const laterDraft = () => ({ query: 'Healthcare typed while waiting', location: 'الدمام', remoteOnly: false, sources: ['lever:synthetic-c'] });
+
+test('search assistant interprets bilingual queries without adopting unsupported actions', () => {
+  const initial = understandSearchQuestion('Find software engineer jobs in Riyadh');
+  assert.deepEqual(plain(initial), { kind: 'search', filters: { query: 'software engineer', location: 'Riyadh', remoteOnly: false } });
+  const followUp = understandSearchQuestion('وفي جدة؟', initial.filters);
+  assert.deepEqual(plain(followUp), { kind: 'search', filters: { query: 'software engineer', location: 'جدة', remoteOnly: false } });
+  assert.equal(understandSearchQuestion('remote only', followUp.filters).filters.remoteOnly, true);
+  assert.deepEqual(plain(understandSearchQuestion('ابحث عن وظيفة Software engineer في Toronto')),
+    { kind: 'search', filters: { query: 'Software engineer', location: 'Toronto', remoteOnly: false } });
+  assert.equal(understandSearchQuestion('كم عدد المتابعات المستحقة؟').kind, 'followups');
+  assert.equal(understandSearchQuestion('هل سيرتي الذاتية جاهزة؟').kind, 'cv');
+  assert.equal(understandSearchQuestion('Show me my résumé').kind, 'cv');
+  assert.equal(understandSearchQuestion('Apply to every job', followUp.filters).kind, 'help');
+  assert.equal(understandSearchQuestion('Find ' + 'a'.repeat(121)).kind, 'help');
+  assert.equal(understandSearchQuestion('In Riyadh').kind, 'help');
+});
+test('Apple Intelligence can propose filters and CV status within the same Search actions', () => {
+  const plan = { action: 'search', subject: 'Software engineer ', location: ' Riyadh ', remoteOnly: true };
+  assert.deepEqual(plain(understandAppleSearch(plan)),
+    { kind: 'search', filters: { query: 'Software engineer', location: 'Riyadh', remoteOnly: true } });
+  assert.equal(understandAppleSearch({ ...plan, action: 'cv' }).kind, 'cv');
+  assert.equal(understandAppleSearch({ ...plan, action: 'apply' }).kind, 'help');
+  assert.equal(understandAppleSearch({ ...plan, subject: '' }).kind, 'help');
+  assert.equal(understandAppleSearch({ ...plan, location: 'Ri\nadh' }).kind, 'help');
+});
 function job(index) {
   return { id: `synthetic-${index}`, title: `Synthetic opportunity ${index}`, company: 'Synthetic board',
     url: `https://example.org/career-finder-search/${index}`, location: 'Riyadh', country: 'SA',

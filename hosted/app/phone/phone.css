@@ -111,6 +111,8 @@
 .phone-search-options-heading>svg{flex-shrink:0}
 .phone-search-options-heading>.phone-search-board-count{margin-inline-start:auto;flex-shrink:0;color:var(--muted);font-size:.7rem;font-weight:400}
 .phone-search-options>summary>.phone-search-coverage{display:block;margin:5px 0 0;padding-inline-start:26px;font-size:.75rem;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.phone-search-assistant form{display:flex;align-items:flex-end;gap:10px}
+.phone-search-assistant form>label{flex:1;min-width:0;margin:0}
 .phone-profile-cv .phone-cv{margin-top:16px}
 .phone-profile-cv>.phone-actions{margin:12px 0}
 .phone-profile-quick-save{display:grid;gap:8px;margin-top:12px;padding-top:12px}
