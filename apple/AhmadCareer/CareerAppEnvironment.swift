@@ -708,9 +708,16 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private var includesReviewCV: Bool { mode == "cv-rereview" || mode == "cv-refresh-before-preparation" }
     private var profile: [String: ApplicationValue] {
         if let savedCVProfile { return savedCVProfile }
-        var value = PhoneApplicationProfile().payload()
+        let hasSavedCV = mode != "cv-file-verification"
+        var draft = PhoneApplicationProfile()
+        if hasSavedCV {
+            draft.firstName = "Synthetic"
+            draft.lastName = "Candidate"
+            draft.email = "candidate@example.test"
+        }
+        var value = draft.payload()
         value["revision"] = .number(Double(profileRevision))
-        if includesReviewCV {
+        if hasSavedCV {
             var fixture = AcceptanceCVPDF.onePage
             if mode == "cv-refresh-before-preparation", profileRevision > 0 {
                 fixture.append(Data("% Synthetic replacement CV\n".utf8))

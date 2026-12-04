@@ -3122,8 +3122,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(prepare.isEnabled, "No search review may prepare before explicit consent")
             let profileCV = element("discovery.currentSearchApply.profileCV", app: app)
             reveal(profileCV, in: app)
-            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "لم يُحدَّد ملف PDF" : "No PDF selected"))
-            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "اختيار سيرتك الذاتية بصيغة PDF" : "Choose your PDF CV"))
+            XCTAssertTrue(profileCV.label.contains("CV-A.pdf"))
+            XCTAssertTrue(profileCV.label.contains(language == "(ar)" ? "تحقّق من نسخة من تطبيق «الملفات»" : "Verify a copy from Files"))
             app.swipeDown(velocity: .fast)
             capture(screenshot, app: app)
             let consent = app.switches["discovery.currentSearchApply.consent"]

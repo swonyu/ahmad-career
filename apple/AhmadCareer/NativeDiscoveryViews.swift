@@ -1407,8 +1407,14 @@ private struct NativeCurrentSearchApply: View {
     private var candidates: [DiscoveryJob] {
         uniqueSupported.filter { !applications.hasPriorApplicationOrMarked(url: $0.url) }
     }
+    private var profileSetupAction: String? {
+        if profileUnsaved { return "Review your application profile" }
+        let readiness = applications.profileReadiness
+        if !readiness.resumeReady { return "Choose a PDF CV" }
+        return readiness.nameReady && readiness.emailReady ? nil : readiness.nextAction
+    }
     private var preparationSelection: PreparationSelection? {
-        guard snapshot != nil, frozenTargets.isEmpty else { return nil }
+        guard snapshot != nil, frozenTargets.isEmpty, profileSetupAction == nil else { return nil }
         return PreparationSelection(profile: applications.profile, revision: applications.revision,
             connection: applications.workspaceActionContext.connection, jobIdentities: candidates.map(identity))
     }
@@ -1447,7 +1453,7 @@ private struct NativeCurrentSearchApply: View {
     private var frozenContextCurrent: Bool {
         guard let capturedProfile else { return false }
         return searchStillHeld && applications.profile == capturedProfile && applications.revision == capturedRevision
-            && !profileUnsaved
+            && profileSetupAction == nil
     }
     private var searchStillHeld: Bool {
         guard let snapshot, let capturedContext else { return false }
@@ -1468,7 +1474,7 @@ private struct NativeCurrentSearchApply: View {
             || unresolvedSubmission || !applications.availableReviews.isEmpty
     }
     private var canRereview: Bool {
-        CurrentSearchApplicationPolicy.offersPreparedBatchRereview(
+        profileSetupAction == nil && CurrentSearchApplicationPolicy.offersPreparedBatchRereview(
             searchHeld: searchStillHeld, savedProfileDiffers: savedProfileDiffers,
             batchPrepared: !activeBatch.isEmpty, planOpen: applications.plan != nil,
             runStopped: stopped, submissionBlocked: submissionBlocked)
@@ -1531,6 +1537,7 @@ private struct NativeCurrentSearchApply: View {
                     let priorCount = uniqueJobs.filter { prior.contains(identity($0)) }.count
                     let fullSummary = nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) })
                     let batch = nextBatch
+                    let setupAction = profileSetupAction
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             if !dynamicTypeSize.isAccessibilitySize {
@@ -1597,11 +1604,21 @@ private struct NativeCurrentSearchApply: View {
                         }
                     } else {
                         Section {
-                            if frozenTargets.isEmpty && !stopped {
-                                Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."), isOn: preparationConsent)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .tint(reviewAccent)
-                                    .accessibilityIdentifier("discovery.currentSearchApply.consent")
+                            if !stopped && !batch.isEmpty {
+                                if let setupAction, applications.plan == nil {
+                                    Button { showingCVProfile = true } label: {
+                                        Label(l10n(setupAction), systemImage: "person.crop.rectangle")
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(minHeight: 44)
+                                    }
+                                    .disabled(preparing || restarting || applications.busy)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.profileSetup")
+                                } else if frozenTargets.isEmpty && setupAction == nil {
+                                    Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."), isOn: preparationConsent)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .tint(reviewAccent)
+                                        .accessibilityIdentifier("discovery.currentSearchApply.consent")
+                                }
                             }
                             if !frozenTargets.isEmpty {
                                 Text(l10n.format("{0} remain", [countText(pending.count)]))
@@ -1681,7 +1698,7 @@ private struct NativeCurrentSearchApply: View {
                                 .buttonStyle(.plain)
                                 .disabled(restarting || preparing || applications.busy)
                                 .accessibilityIdentifier("discovery.currentSearchApply.rereview")
-                            } else if !stopped && !batch.isEmpty {
+                            } else if !stopped && !batch.isEmpty && setupAction == nil {
                                 Button {
                                     Task { await prepareNext(batch) }
                                 } label: {

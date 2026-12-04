@@ -151,7 +151,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try tap(app.buttons["discovery.search"], app: app)
             try tap(app.buttons["discovery.currentSearchApply"], app: app)
             let card = app.buttons["discovery.currentSearchApply.profileCV"]
-            try tap(card, app: app)
+            let setup = app.buttons["discovery.currentSearchApply.profileSetup"]
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            let nextControl = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@",
+                ["discovery.currentSearchApply.profileSetup", "discovery.currentSearchApply.consent"])).firstMatch
+            try reveal(nextControl, app: app)
+            try require(setup.exists && setup.isHittable && !consent.exists && !prepare.exists,
+                        "An incomplete profile must open CV setup before offering preparation", app: app)
+            try tap(setup, app: app)
             let profileTitle = localized("Application profile", "ملف التقديم")
             modalNavigationTitle = profileTitle
             let storedName = "CV-Reader-Review.pdf"
@@ -185,7 +193,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try nav(localized("Done", "تم"), app: app)
             modalNavigationTitle = nil
             try wait("Closing the preview keeps the saved CV", app: app) { card.exists && card.label.contains(storedName) }
-            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
             try reveal(prepare, app: app)
             try require(!prepare.isEnabled, "Preview does not approve application preparation", app: app)
             app.terminate()
