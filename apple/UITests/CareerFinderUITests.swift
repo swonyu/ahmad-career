@@ -3793,14 +3793,16 @@ final class CareerFinderUITests: XCTestCase {
         guard let root = try? app.snapshot() else { return nil }
         var pending: [any XCUIElementSnapshot] = [root]
         var fields: [any XCUIElementSnapshot] = []
-        var buttons: [any XCUIElementSnapshot] = []
+        var askButtons: [String: Bool] = [:]
         while let element = pending.popLast() {
             if element.elementType == .textField && element.identifier == "voice.question" { fields.append(element) }
-            if element.elementType == .button && element.identifier == "voice.ask" { buttons.append(element) }
+            if element.elementType == .button && ["voice.ask", "voice.keyboardAsk"].contains(element.identifier) {
+                guard askButtons.updateValue(element.isEnabled, forKey: element.identifier) == nil else { return nil }
+            }
             pending.append(contentsOf: element.children)
         }
-        guard fields.count <= 1, buttons.count <= 1 else { return nil }
-        return (fields.first?.value as? String, buttons.first?.isEnabled == true)
+        guard fields.count <= 1 else { return nil }
+        return (fields.first?.value as? String, askButtons.values.contains(true))
     }
 
     @MainActor
@@ -3816,8 +3818,13 @@ final class CareerFinderUITests: XCTestCase {
         }
         if ready != .completed { captureObservation("chat-command-not-ready", app: app, details: command) }
         XCTAssertEqual(ready, .completed, "Ask enables once the complete command appears")
-        reveal(send, in: app)
-        send.tap()
+        let keyboardAsk = app.buttons["voice.keyboardAsk"]
+        if hasVisibleHittableFrame(keyboardAsk, in: app) && keyboardAsk.isEnabled {
+            keyboardAsk.tap()
+        } else {
+            reveal(send, in: app)
+            send.tap()
+        }
         let accepted = waitForObservation(timeout: 20) {
             guard let composer = chatComposerSnapshot(in: app) else { return false }
             return composer.text != command
