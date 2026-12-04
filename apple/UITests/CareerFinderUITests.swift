@@ -3810,14 +3810,17 @@ final class CareerFinderUITests: XCTestCase {
             tab(searchTab, in: app)
             let search = app.buttons["discovery.search"]
             let entry = app.buttons["discovery.currentSearchApply"]
+            let remote = app.switches["discovery.remote"]
+            func setRemoteOnly(_ enabled: Bool) {
+                revealTowardTop(remote, in: app, swipes: 8)
+                remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+                XCTAssertEqual(remote.value as? String, enabled ? "1" : "0")
+            }
             reveal(search, in: app)
             search.tap()
             reveal(entry, in: app)
             XCTAssertTrue(entry.isHittable, "The original search must finish before changing a filter")
-            let remote = app.switches["discovery.remote"]
-            revealTowardTop(remote, in: app, swipes: 8)
-            remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
-            XCTAssertEqual(remote.value as? String, "1")
+            setRemoteOnly(true)
             tab(chat, in: app)
             askForReview()
             XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
@@ -3830,8 +3833,23 @@ final class CareerFinderUITests: XCTestCase {
             reveal(current, in: app)
             tab(chat, in: app)
             askForReview()
+            let noMatches = arabic ? "لا توجد وظائف مطابقة" : "No matching jobs in these boards."
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(noMatches) }, .completed)
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected, "A complete empty search has nothing to review")
+
+            tab(searchTab, in: app)
+            setRemoteOnly(false)
+            reveal(search, in: app)
+            search.tap()
+            reveal(entry, in: app)
+            XCTAssertTrue(entry.isHittable, "The fresh search must contain matches")
+            tab(chat, in: app)
+            askForReview()
             let total = app.staticTexts["discovery.currentSearchApply.results"]
-            XCTAssertTrue(total.waitForExistence(timeout: 15), "Chat must open the actual full-search review")
+            let opened = total.waitForExistence(timeout: 15)
+            if !opened { captureObservation("chat-current-search-review-missing", app: app, details: app.debugDescription) }
+            XCTAssertTrue(opened, "Chat must open the actual full-search review")
+            XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected)
             XCTAssertTrue(total.label.contains(arabic ? "٢٥" : "25"), "Both pages belong to the staged review")
             let consent = app.switches["discovery.currentSearchApply.consent"]
             reveal(consent, in: app)
