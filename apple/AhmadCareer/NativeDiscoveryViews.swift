@@ -498,7 +498,7 @@ struct NativeDiscoveryScreen: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
                                 .font(.subheadline.weight(.semibold))
-                            Text(nativeDiscoverySummary(watch.query, appCopy: { l10n($0) }))
+                            Text(searchAlertFilterSummary(watch.query))
                             Text(searchAlertEmployerNames(watch.sources))
                         }
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
@@ -516,10 +516,8 @@ struct NativeDiscoveryScreen: View {
                     }
                     if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
                        !watchingCurrentSearch, !searchAlerts.storageProblem {
-                        let filters = [query.keywords, query.location, query.remoteOnly ? l10n("Remote evidence") : ""]
-                            .filter { !$0.isEmpty }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(filters.isEmpty ? l10n("All roles") : filters.joined(separator: " · "))
+                            Text(searchAlertFilterSummary(query))
                             Text(searchAlertEmployerNames(sources))
                         }
                         .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -676,6 +674,11 @@ struct NativeDiscoveryScreen: View {
             }
         }
       }
+    }
+    private func searchAlertFilterSummary(_ query: DiscoveryQuery) -> String {
+        let filters = [query.keywords, query.location, query.remoteOnly ? l10n("Remote evidence") : ""]
+            .filter { !$0.isEmpty }
+        return filters.isEmpty ? l10n("All roles") : filters.joined(separator: " · ")
     }
     private func searchAlertEmployerNames(_ sources: [String]) -> String {
         let names = sources.map { id in
