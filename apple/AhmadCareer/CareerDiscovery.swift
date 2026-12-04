@@ -115,6 +115,19 @@ struct DiscoveryQuery: Codable, Equatable {
         [keywords.isEmpty ? "All roles" : keywords, location.isEmpty ? "Any location" : location,
          remoteOnly ? "Remote evidence" : "Any work arrangement"].joined(separator: " · ")
     }
+
+    func fillingFromProfile(_ profile: PhoneApplicationProfile) -> Self? {
+        var draft = self
+        if draft.keywords.isEmpty {
+            let role = profile.targetRoleShortcuts.first { $0.count <= 120 }
+                ?? profile.headline.components(separatedBy: CharacterSet(charactersIn: "|•\n")).first?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let role, !role.isEmpty, role.count <= 120 else { return nil }
+            draft.keywords = role
+        }
+        if draft.location.isEmpty { draft.location = profile.searchCity ?? "" }
+        return draft
+    }
 }
 struct DiscoveryFailure: LocalizedError {
     let message: String

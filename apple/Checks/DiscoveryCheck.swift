@@ -1390,6 +1390,20 @@ private final class DiscoverySuite {
     }
     func run() async throws {
         try runEmployerTypeChecks()
+        var profile = PhoneApplicationProfile()
+        try check(DiscoveryQuery().fillingFromProfile(profile) == nil,
+                  "A saved-profile search needs a role instead of silently searching every job")
+        profile.headline = " Software Engineer | Quality Assurance "
+        profile.city = " Riyadh "
+        profile.email = "fictional@example.invalid"
+        try check(DiscoveryQuery().fillingFromProfile(profile) == DiscoveryQuery(keywords: "Software Engineer", location: "Riyadh"),
+                  "The editable search uses only the saved headline and city when no target role is set")
+        profile.targetRoles = "مهندس برمجيات، اختبار البرمجيات"
+        let requested = DiscoveryQuery(sources: ["lever:global:synthetic-history"], location: "جدة", remoteOnly: true)
+        try check(requested.fillingFromProfile(profile) == DiscoveryQuery(sources: requested.sources, keywords: "مهندس برمجيات",
+                                                                         location: "جدة", remoteOnly: true),
+                  "An Arabic target role takes precedence while the requested city, boards and remote filter stay selected")
+        scenarios += 1
         let sample = fixture.jobs[0]
         func dated(_ published: String?, _ updated: String?) -> DiscoveryJob {
             DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,

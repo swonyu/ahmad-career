@@ -84,6 +84,7 @@
 "Add Saudi employers" = "إضافة جهات عمل سعودية";
 "Add a follow-up date in an application record to see it here." = "أضف تاريخ متابعة في سجل تقديم ليظهر هنا.";
 "Add a job link" = "إضافة رابط وظيفة";
+"Add a target role or headline to your profile first." = "أضف أولًا وظيفة مستهدفة أو عنوانًا مهنيًا إلى ملفك.";
 "Add an application date" = "إضافة تاريخ تقديم";
 "Add an employer board" = "إضافة صفحة وظائف لجهة عمل";
 "Add an opportunity" = "إضافة فرصة";
@@ -220,6 +221,7 @@
 "Ask for the budgeted pay range, its currency and payment frequency." = "اسأل عن نطاق الأجر المعتمد، وعملته، ودورية دفعه.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
 "Ask your custom service operator for a one-time connection code." = "اطلب رمز اتصال يُستخدم مرة واحدة من مشغّل خدمتك المخصصة.";
+"Ask “Find jobs from my CV” to set up a search." = "اكتب «ابحث عن وظائف بسيرتي الذاتية» لتجهيز البحث.";
 "Ask “Open job alerts” to view or stop your saved alert." = "قل «افتح تنبيهات الوظائف» لعرض تنبيهك المحفوظ أو إيقافه.";
 "Attempt ID" = "معرّف المحاولة";
 "Attempt details" = "تفاصيل محاولة التقديم";
@@ -287,6 +289,7 @@
 "Check the original employer posting to confirm the role is open." = "تحقق من إعلان جهة التوظيف الأصلي للتأكد من أن الوظيفة ما زالت متاحة.";
 "Check the saved watched search now and report newly found jobs." = "تحقق الآن من البحث المحفوظ وأبلغني بالوظائف الجديدة.";
 "Check the search fields and try again." = "تحقق من حقول البحث ثم أعد المحاولة.";
+"Check the suggested filters, then tap Search jobs." = "راجع معايير البحث المقترحة، ثم اضغط على «البحث عن وظائف».";
 "Check this unfinished note before saving. The earlier saved file is kept." = "تحقق من هذه الملاحظة غير المكتملة قبل الحفظ. الملف المحفوظ السابق محفوظ دون تغيير.";
 "Check watched search now" = "تحقق من البحث المحفوظ الآن";
 "Check your board URLs and search fields. Only supported public employer boards can be searched." = "تحقق من روابط اللوحات وحقول البحث. يمكن البحث في لوحات الوظائف العامة المدعومة فقط.";
@@ -1023,6 +1026,7 @@
 "Open Apply to review drafts and application status." = "افتح التقديم لمراجعة المسودات وحالة طلبات التقديم.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
 "Open Search and enter a role or city." = "افتح البحث وأدخل المسمى الوظيفي أو المدينة.";
+"Open Search to recover your saved search." = "افتح البحث لاستعادة بحثك المحفوظ.";
 "Open a role and update its status after you complete a step." = "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.";
 "Open a saved job to add a follow-up date." = "افتح وظيفة محفوظة لإضافة تاريخ للمتابعة.";
 "Open an opportunity and add a follow-up date to Your record." = "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».";

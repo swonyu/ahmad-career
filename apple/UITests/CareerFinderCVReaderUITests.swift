@@ -289,6 +289,42 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(filename.label == "CV-Reader-Realistic.pdf", "The chosen file is stored in the same profile", app: app)
     }
 
+    func testChatResumesCVSearchAfterSavingImportedPDF() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try tab("Chat", "المحادثة", app: app)
+        let question = item("voice.question", app: app)
+        try tap(question, app: app)
+        let command = "Find jobs using my CV in Jeddah"
+        question.typeText(command)
+        let ask = app.buttons["voice.ask"]
+        try wait("The complete CV search request enables Ask", app: app, timeout: 15) {
+            question.value as? String == command && ask.isEnabled
+        }
+        try tap(ask, app: app)
+        try wait("Chat requests a PDF for this search", app: app, timeout: 12) {
+            item("voice.reply", app: app).label == "PDF CV needed" && item("chat.chooseCV", app: app).exists
+        }
+        try tap(item("chat.chooseCV", app: app), app: app)
+        modalNavigationTitle = "Application profile"
+        try selectPDF("CV-Reader-Realistic.pdf", app: app, pickerAlreadyOpen: true)
+        try require(try profileValue("application.firstName", app: app, forward: true) == "Ada",
+                    "The CV fills the profile before the user saves it", app: app)
+        captureCV("chat-resume-cv-profile", app: app)
+
+        try nav("Save", app: app)
+        modalNavigationTitle = nil
+        let role = item("discovery.keywords", app: app)
+        let city = item("discovery.location", app: app)
+        try wait("Saving the CV opens the pending Search without typing the request again", app: app, timeout: 15) {
+            modalIsClosed("Application profile", app: app) && app.tabBars.buttons["Search"].isSelected && role.exists
+        }
+        try require(role.value as? String == "Software Engineer" && city.value as? String == "Jeddah",
+                    "The imported role and the originally requested city fill the Search form", app: app)
+        try require(!app.buttons["discovery.searchOutcome"].exists, "Search waits for a deliberate tap", app: app)
+        captureCV("chat-resume-cv-search", app: app)
+    }
+
     private func cancelPicker(_ app: XCUIApplication) throws {
         let choose = item("application.resume.picker", app: app)
         try tap(choose, app: app)

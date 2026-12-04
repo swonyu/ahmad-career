@@ -86,6 +86,7 @@
     <string name="c_054696cfe0d8" formatted="false">"Add Saudi employers"</string>
     <string name="c_f5661c85b5bc" formatted="false">"Add a follow-up date in an application record to see it here."</string>
     <string name="c_2e75f140234b" formatted="false">"Add a job link"</string>
+    <string name="c_ac84451914a8" formatted="false">"Add a target role or headline to your profile first."</string>
     <string name="c_685af5fe025d" formatted="false">"Add an application date"</string>
     <string name="c_07b352283740" formatted="false">"Add an employer board"</string>
     <string name="c_1dbc929db211" formatted="false">"Add an opportunity"</string>
@@ -222,6 +223,7 @@
     <string name="c_75a0187c1f67" formatted="false">"Ask for the budgeted pay range, its currency and payment frequency."</string>
     <string name="c_d5f01adfadc9" formatted="false">"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result."</string>
     <string name="c_888ae6d498e7" formatted="false">"Ask your custom service operator for a one-time connection code."</string>
+    <string name="c_f17b9c403400" formatted="false">"Ask “Find jobs from my CV” to set up a search."</string>
     <string name="c_e635c09cf2b8" formatted="false">"Ask “Open job alerts” to view or stop your saved alert."</string>
     <string name="c_d8754cb0c1f2" formatted="false">"Attempt ID"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"Attempt details"</string>
@@ -289,6 +291,7 @@
     <string name="c_5960f95ff16a" formatted="false">"Check the original employer posting to confirm the role is open."</string>
     <string name="c_d9f814d73c89" formatted="false">"Check the saved watched search now and report newly found jobs."</string>
     <string name="c_a09d9d74febb" formatted="false">"Check the search fields and try again."</string>
+    <string name="c_c3324f278fd0" formatted="false">"Check the suggested filters, then tap Search jobs."</string>
     <string name="c_261aa6cc85eb" formatted="false">"Check this unfinished note before saving. The earlier saved file is kept."</string>
     <string name="c_6be815dc01c0" formatted="false">"Check watched search now"</string>
     <string name="c_6d276b29a16d" formatted="false">"Check your board URLs and search fields. Only supported public employer boards can be searched."</string>
@@ -1025,6 +1028,7 @@
     <string name="c_d3c2659c1d9f" formatted="false">"Open Apply to review drafts and application status."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_7a4db1295369" formatted="false">"Open Search and enter a role or city."</string>
+    <string name="c_6870441ad36f" formatted="false">"Open Search to recover your saved search."</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
     <string name="c_785ac4cf8ed6" formatted="false">"Open a saved job to add a follow-up date."</string>
     <string name="c_616b10d89509" formatted="false">"Open an opportunity and add a follow-up date to Your record."</string>

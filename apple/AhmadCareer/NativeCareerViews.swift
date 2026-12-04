@@ -117,6 +117,10 @@ final class NativeCareerNavigation: ObservableObject {
         showingSettings = false
         selectedTab = tab
     }
+    func openSearchForm() {
+        searchNavigationID = UUID()
+        openTab(1)
+    }
     func openFollowUps() {
         savedNavigationID = UUID()
         openTab(3)
@@ -358,12 +362,7 @@ private struct NativeShortlistScreen: View {
         guard hasCV, discovery.currentScope == applications.workspaceScope,
               discovery.query == DiscoveryQuery(), discovery.lastQuery == nil,
               !discovery.isSearching, discovery.error == nil, !discovery.savedSearchRestoreBlocked else { return nil }
-        let profile = applications.profile
-        let role = profile.targetRoleShortcuts.first { $0.count <= 120 }
-            ?? profile.headline.components(separatedBy: CharacterSet(charactersIn: "|•\n")).first?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let role, !role.isEmpty, role.count <= 120 else { return nil }
-        return DiscoveryQuery(keywords: role, location: profile.searchCity ?? "")
+        return DiscoveryQuery().fillingFromProfile(applications.profile)
     }
 
     @ViewBuilder private var signIn: some View {
@@ -383,9 +382,10 @@ private struct NativeShortlistScreen: View {
                 Button {
                     if let draft = cvSearchDraft(hasCV: applications.profileReadiness.resumeReady) {
                         discovery.query = draft
-                        navigation.searchNavigationID = UUID()
+                        navigation.openSearchForm()
+                    } else {
+                        navigation.openTab(1)
                     }
-                    navigation.selectedTab = 1
                 } label: {
                     HStack(spacing: 14) {
                         if !dynamicTypeSize.isAccessibilitySize {

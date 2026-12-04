@@ -2283,6 +2283,7 @@
     "A listing may change or close after it was checked.": "قد يتغير الإعلان أو يُغلق بعد آخر تحقق منه.",
     "A previous result is kept so you can check it again.": "تبقى النتيجة السابقة معروضة لتتمكن من التحقق منها مجددًا.",
     "A search is already running. Try again when it finishes.": "هناك بحث جارٍ بالفعل. حاول مجددًا بعد انتهائه.",
+    "Add a target role or headline to your profile first.": "أضف أولًا وظيفة مستهدفة أو عنوانًا مهنيًا إلى ملفك.",
     "Add skills to your profile or import a CV to compare.": "أضف مهارات إلى ملفك أو استورد سيرة ذاتية لبدء المقارنة.",
     "After a search, ask “Compare the first result with my CV”.": "بعد البحث، اكتب «قارن أول نتيجة بسيرتي الذاتية».",
     "Allow Speech Recognition in Settings, or type your question.": "اسمح بالتعرّف على الكلام في الإعدادات، أو اكتب سؤالك.",
@@ -2290,9 +2291,11 @@
     "Apple Intelligence is unavailable. You can still search and check your CV.": "‏Apple Intelligence غير متاحة الآن. يمكنك البحث والتحقق من سيرتك الذاتية.",
     "Ask": "اسأل",
     "Ask a question": "اطرح سؤالًا",
+    "Ask “Find jobs from my CV” to set up a search.": "اكتب «ابحث عن وظائف بسيرتي الذاتية» لتجهيز البحث.",
     "Ask for software engineer jobs in Riyadh.": "اطلب البحث عن وظائف مهندس برمجيات في الرياض.",
     "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.": "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.",
     "Chat": "المحادثة",
+    "Check the suggested filters, then tap Search jobs.": "راجع معايير البحث المقترحة، ثم اضغط على «البحث عن وظائف».",
     "Check the original employer posting to confirm the role is open.": "تحقق من إعلان جهة التوظيف الأصلي للتأكد من أن الوظيفة ما زالت متاحة.",
     "Check your prepared applications in Apply.": "راجع طلبات التقديم المجهّزة في تبويب «التقديم».",
     "Choose employer boards to decide where to search.": "اختر جهات التوظيف التي تريد البحث في إعلاناتها.",
@@ -2375,6 +2378,7 @@
     "Your filters changed after these results were loaded.": "غيّرت عوامل التصفية بعد تحميل هذه النتائج.",
     "Your profile was filled from the LinkedIn PDF. Review it before Save.": "مُلئت بيانات ملفك الشخصي من ملف LinkedIn. راجعها قبل الحفظ.",
     "Your saved skills changed. Compare again.": "تغيّرت المهارات المحفوظة. أعد المقارنة.",
-    "Due follow-ups · {0}": "المتابعات المستحقة · {0}"
+    "Due follow-ups · {0}": "المتابعات المستحقة · {0}",
+    "Open Search to recover your saved search.": "افتح البحث لاستعادة بحثك المحفوظ."
   }
 }

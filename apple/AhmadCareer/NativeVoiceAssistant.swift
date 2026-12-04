@@ -50,11 +50,14 @@ private enum CareerChatHelpTopic: Equatable {
 @MainActor
 private enum CareerVoiceAction: Equatable {
     case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, firstEmployerType, cv, applicationStatus
+    case searchFromCV(DiscoveryQuery)
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let englishJob = #"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))"#
     private static let arabicJob = #"(?:(?:ال)?(?:وظائف|وظيف[ةه])|فرص عمل|شغل)"#
     private static let explicitJob = #"(?<![\p{L}\p{N}])(?:"# + englishJob + "|" + arabicJob + #")(?![\p{L}\p{N}])"#
+    private static let cvSearchSource = #"\s+(?:(?:from|using|based on|that match|matching)\s+my\s+(?:cv|résumé|resume)|"#
+        + #"(?:(?:حسب|من|باستخدام|بناءً?\s+على|تناسب)\s+|ب|مناسبة\s+ل)سيرتي(?:\s+الذاتي[ةه])?)(?=\s+(?:in|في)\s+|\s*$)"#
     private static let deferredRequest = #"^(?:(?:don['’]t|do not|never)\b|stop\s+searching\b|"#
         + #"if\s+i\s+(?:wanted|were to|asked|ask)\b|لا\s+(?:تفتح|تبحث|تعرض)(?:\s|$))|"#
         + #"\b(?:just an example|don['’]t do it)\b"#
@@ -85,7 +88,7 @@ private enum CareerVoiceAction: Equatable {
         switch direct {
         case .search(let query) where query.keywords.isEmpty:
             return (direct, false)
-        case .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
+        case .searchFromCV, .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
              .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult, .firstEmployerType:
             return (direct, false)
         default: break
@@ -221,7 +224,9 @@ private enum CareerVoiceAction: Equatable {
             + #"(?:[اأ]بغ[اى]|[اأ]بي)\s+(?=(?:كل\s+)?"# + arabicJob + #"(?:\s|$)))"#
         if let prefix = command.range(of: searchPrefix, options: [.regularExpression, .caseInsensitive]),
            command.range(of: explicitJob, options: [.regularExpression, .caseInsensitive]) != nil {
-            let body = command[prefix.upperBound...]
+            var body = String(command[prefix.upperBound...])
+            let cvSource = body.range(of: cvSearchSource, options: [.regularExpression, .caseInsensitive])
+            if let cvSource { body.removeSubrange(cvSource) }
             let separator = body.range(of: #"\s+(?:in|في)\s+"#, options: [.regularExpression, .caseInsensitive, .backwards])
             var role = String(body[..<(separator?.lowerBound ?? body.endIndex)])
                 .replacingOccurrences(of: #"^(?:كل\s+)?"# + arabicJob + #"(?:\s+|$)"#, with: "", options: .regularExpression)
@@ -231,6 +236,10 @@ private enum CareerVoiceAction: Equatable {
                                     options: [.regularExpression, .caseInsensitive])
             if let remote { role.removeSubrange(remote) }
             let city = separator.map { String(body[$0.upperBound...]) } ?? ""
+            if cvSource != nil {
+                return .searchFromCV(DiscoveryQuery(sources: sources, keywords: role.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                    location: city.trimmingCharacters(in: .whitespacesAndNewlines), remoteOnly: remote != nil))
+            }
             if let query = query(role: role, city: city, remote: remote != nil, sources: sources, requireRole: false) {
                 return .search(query)
             }
@@ -480,6 +489,7 @@ struct NativeVoiceAssistant: View {
     @State private var employerResult: (jobID: String, searchID: UUID)?
     @State private var replyDestination: CareerChatDestination?
     @State private var profileRoute: ProfileRoute?
+    @State private var deferredCVSearch: (request: DiscoveryQuery, scope: PhoneRecordScope)?
     @State private var fromMicrophone = false
     @State private var working: Task<Void, Never>?
     @State private var pendingDraft: (text: String, scope: PhoneRecordScope)?
@@ -499,16 +509,16 @@ struct NativeVoiceAssistant: View {
                         if !composing { composerActions }
                         if reply == nil, !composing, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
                            !applications.profileReadiness.resumeReady {
-                            Button { profileRoute = .chooseCV } label: {
-                                Label(l10n("Choose a PDF CV"), systemImage: "doc.badge.plus").frame(minHeight: 44)
-                            }.accessibilityIdentifier("chat.chooseCV")
+                            chooseCVButton
                         }
                         if let issue = audio.issue {
                             Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
                         }
                     } footer: {
                         if reply == nil && !composing && working == nil {
-                            Text(l10n("Ask for software engineer jobs in Riyadh."))
+                            Text(l10n(applications.profileReadiness.resumeReady
+                                ? "Ask “Find jobs from my CV” to set up a search."
+                                : "Ask for software engineer jobs in Riyadh."))
                             if !CareerVoiceAction.appleAvailable(locale: speechLocale) {
                                 Text(l10n("Apple Intelligence is unavailable. You can still search and check your CV."))
                             }
@@ -553,6 +563,8 @@ struct NativeVoiceAssistant: View {
                             if replyDestination == .profile {
                                 Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
                                     .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
+                            } else if replyDestination == .cvPicker, !applications.profileReadiness.resumeReady {
+                                chooseCVButton
                             } else if replyDestination == .followUps {
                                 Button { open(.followUps, searchRevision: nil) } label: {
                                     Label(l10n("View follow-ups"), systemImage: "calendar").frame(minHeight: 44)
@@ -617,7 +629,7 @@ struct NativeVoiceAssistant: View {
         .confirmationDialog(l10n("Clear this chat?"), isPresented: $confirmingClear, titleVisibility: .visible) {
             Button(l10n("Clear chat"), role: .destructive, action: clearChat)
         }
-        .sheet(item: $profileRoute) { route in
+        .sheet(item: $profileRoute, onDismiss: resumeCVSearch) { route in
             NativeApplicationProfileEditor(model: applications, openPickerOnAppear: route == .chooseCV)
         }
         .onChange(of: scenePhase) { if $0 == .background { cancel() } }
@@ -671,6 +683,12 @@ struct NativeVoiceAssistant: View {
     private var trimmedQuestion: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canAsk: Bool { audio.phase == .idle && working == nil && !trimmedQuestion.isEmpty }
 
+    private var chooseCVButton: some View {
+        Button { profileRoute = .chooseCV } label: {
+            Label(l10n("Choose a PDF CV"), systemImage: "doc.badge.plus").frame(minHeight: 44)
+        }.accessibilityIdentifier("chat.chooseCV")
+    }
+
     private func cancel() {
         startingVoice?.cancel()
         working?.cancel()
@@ -691,6 +709,7 @@ struct NativeVoiceAssistant: View {
         resultSearchSessionID = nil
         employerResult = nil
         replyDestination = nil
+        deferredCVSearch = nil
         fromMicrophone = false
         turns.removeAll()
         ignoredSearchSessionID = discovery.searchSessionID
@@ -704,6 +723,7 @@ struct NativeVoiceAssistant: View {
         resultSearchSessionID = nil
         employerResult = nil
         replyDestination = nil
+        deferredCVSearch = nil
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
         let speak = fromMicrophone
@@ -733,6 +753,10 @@ struct NativeVoiceAssistant: View {
             turns.append(CareerChatTurn(question: text, answer: answer, helpTopic: interpreted.action?.helpTopic))
             if case .open(let destination) = interpreted.action {
                 open(destination, searchRevision: searchRevision)
+                return
+            }
+            if case .searchFromCV = interpreted.action, replyDestination == .search {
+                navigation.openSearchForm()
                 return
             }
             if speak { audio.read(answer, locale: speechLocale) }
@@ -784,6 +808,39 @@ struct NativeVoiceAssistant: View {
         return job
     }
 
+    private func resumeCVSearch() {
+        guard let deferredCVSearch, deferredCVSearch.scope == applications.workspaceScope,
+              deferredCVSearch.scope == discovery.currentScope, applications.profileReadiness.resumeReady,
+              navigation.selectedTab == NativeCareerNavigation.chatTab else { return }
+        reply = stageCVSearch(deferredCVSearch.request)
+        if replyDestination == .search { navigation.openSearchForm() }
+    }
+
+    private func stageCVSearch(_ request: DiscoveryQuery) -> String {
+        deferredCVSearch = nil
+        replyDestination = nil
+        let readiness = applications.profileReadiness
+        guard readiness.resumeReady else {
+            deferredCVSearch = (request, applications.workspaceScope)
+            replyDestination = .cvPicker
+            return l10n("PDF CV needed")
+        }
+        if discovery.isSearching { return l10n("A search is already running. Try again when it finishes.") }
+        if discovery.savedSearchRestoreBlocked { return l10n("Open Search to recover your saved search.") }
+        var draft = request
+        draft.remoteOnly = draft.remoteOnly || discovery.query.remoteOnly
+        guard let filled = draft.fillingFromProfile(readiness.profile) else {
+            deferredCVSearch = (request, applications.workspaceScope)
+            replyDestination = .profile
+            return l10n("Add a target role or headline to your profile first.")
+        }
+        if let issue = filled.validationError { return l10n.message(issue) }
+        CareerSearchAlerts.shared.clearOpenedAlert()
+        discovery.query = filled
+        replyDestination = .search
+        return l10n("Check the suggested filters, then tap Search jobs.")
+    }
+
     private func respond(to action: CareerVoiceAction?, question: String, searchRevision: UUID?) async -> String {
         switch action {
         case .search(let query):
@@ -805,6 +862,8 @@ struct NativeVoiceAssistant: View {
                 return l10n.format("Search complete. {0} jobs matched.", [page.totalMatches.formatted(.number.locale(l10n.locale))])
             }
             return CareerAutomationFailure.incompleteSearch(discovery.jobs.count).localizedMessage(locale: l10n.locale)
+        case .searchFromCV(let request):
+            return stageCVSearch(request)
         case .followUps:
             guard let count = applications.dueFollowUpCount(on: PhoneRecordDay.string(Date())) else {
                 return l10n("Your saved follow-ups could not be read. Open Career Finder and try again.")

@@ -86,6 +86,7 @@
     <string name="c_054696cfe0d8" formatted="false">"إضافة جهات عمل سعودية"</string>
     <string name="c_f5661c85b5bc" formatted="false">"أضف تاريخ متابعة في سجل تقديم ليظهر هنا."</string>
     <string name="c_2e75f140234b" formatted="false">"إضافة رابط وظيفة"</string>
+    <string name="c_ac84451914a8" formatted="false">"أضف أولًا وظيفة مستهدفة أو عنوانًا مهنيًا إلى ملفك."</string>
     <string name="c_685af5fe025d" formatted="false">"إضافة تاريخ تقديم"</string>
     <string name="c_07b352283740" formatted="false">"إضافة صفحة وظائف لجهة عمل"</string>
     <string name="c_1dbc929db211" formatted="false">"إضافة فرصة"</string>
@@ -222,6 +223,7 @@
     <string name="c_75a0187c1f67" formatted="false">"اسأل عن نطاق الأجر المعتمد، وعملته، ودورية دفعه."</string>
     <string name="c_d5f01adfadc9" formatted="false">"اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى."</string>
     <string name="c_888ae6d498e7" formatted="false">"اطلب رمز اتصال يُستخدم مرة واحدة من مشغّل خدمتك المخصصة."</string>
+    <string name="c_f17b9c403400" formatted="false">"اكتب «ابحث عن وظائف بسيرتي الذاتية» لتجهيز البحث."</string>
     <string name="c_e635c09cf2b8" formatted="false">"قل «افتح تنبيهات الوظائف» لعرض تنبيهك المحفوظ أو إيقافه."</string>
     <string name="c_d8754cb0c1f2" formatted="false">"معرّف المحاولة"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"تفاصيل محاولة التقديم"</string>
@@ -289,6 +291,7 @@
     <string name="c_5960f95ff16a" formatted="false">"تحقق من إعلان جهة التوظيف الأصلي للتأكد من أن الوظيفة ما زالت متاحة."</string>
     <string name="c_d9f814d73c89" formatted="false">"تحقق الآن من البحث المحفوظ وأبلغني بالوظائف الجديدة."</string>
     <string name="c_a09d9d74febb" formatted="false">"تحقق من حقول البحث ثم أعد المحاولة."</string>
+    <string name="c_c3324f278fd0" formatted="false">"راجع معايير البحث المقترحة، ثم اضغط على «البحث عن وظائف»."</string>
     <string name="c_261aa6cc85eb" formatted="false">"تحقق من هذه الملاحظة غير المكتملة قبل الحفظ. الملف المحفوظ السابق محفوظ دون تغيير."</string>
     <string name="c_6be815dc01c0" formatted="false">"تحقق من البحث المحفوظ الآن"</string>
     <string name="c_6d276b29a16d" formatted="false">"تحقق من روابط اللوحات وحقول البحث. يمكن البحث في لوحات الوظائف العامة المدعومة فقط."</string>
@@ -1025,6 +1028,7 @@
     <string name="c_d3c2659c1d9f" formatted="false">"افتح التقديم لمراجعة المسودات وحالة طلبات التقديم."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
     <string name="c_7a4db1295369" formatted="false">"افتح البحث وأدخل المسمى الوظيفي أو المدينة."</string>
+    <string name="c_6870441ad36f" formatted="false">"افتح البحث لاستعادة بحثك المحفوظ."</string>
     <string name="c_0ce26f6691e3" formatted="false">"افتح وظيفة وحدّث حالتها بعد إكمال خطوة."</string>
     <string name="c_785ac4cf8ed6" formatted="false">"افتح وظيفة محفوظة لإضافة تاريخ للمتابعة."</string>
     <string name="c_616b10d89509" formatted="false">"افتح فرصة وأضف تاريخ متابعة إلى «سجلك»."</string>

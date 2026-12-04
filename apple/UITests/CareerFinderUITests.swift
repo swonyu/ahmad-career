@@ -4470,6 +4470,84 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatPrefillsEditableSearchFromSavedCV() {
+        for arabic in [false, true] {
+            let searchTab = arabic ? "البحث" : "Search"
+            let app = launch(languages: arabic ? "(ar)" : "(en)",
+                             savedSaudiCity: arabic ? "الرياض" : "Riyadh", savedCVSearch: true)
+            let remote = app.switches["discovery.remote"]
+            if !arabic {
+                tab(searchTab, in: app)
+                reveal(remote, in: app)
+                remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+                XCTAssertEqual(remote.value as? String, "1")
+            }
+            tab(arabic ? "المحادثة" : "Chat", in: app)
+            let command = arabic ? "ابحث عن وظائف في جدة بسيرتي الذاتية" : "Find jobs from my CV"
+            sendChatCommand(command, in: app)
+
+            let role = element("discovery.keywords", app: app)
+            let city = app.textFields["discovery.location"]
+            let language = arabic ? "ar" : "en"
+            let opened = waitForObservation(timeout: 10) {
+                app.tabBars.buttons[searchTab].isSelected && role.exists
+            }
+            if opened != .completed {
+                let reply = app.staticTexts["voice.reply"]
+                captureObservation("chat-cv-search-before-\(language)", app: app,
+                                   details: reply.exists ? reply.label : "No Chat reply")
+                tab(searchTab, in: app)
+                revealTowardTop(role, in: app, swipes: 8)
+                captureObservation("chat-cv-search-literal-\(language)", app: app,
+                                   details: "Actual role: \(role.value ?? "(empty)"); location: \(city.value ?? "(empty)")")
+                return XCTFail("A CV search request should open the editable Search fields")
+            }
+            XCTAssertEqual(role.value as? String, arabic ? "مهندس برمجيات" : "Software Engineer")
+            XCTAssertEqual(city.value as? String, arabic ? "جدة" : "Riyadh")
+            XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists, "The user checks the prefilled filters before searching")
+            capture("chat-cv-search-ready-\(language)", app: app)
+            if !arabic {
+                reveal(remote, in: app)
+                XCTAssertEqual(remote.value as? String, "1", "Keep the existing work arrangement filter")
+            }
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app)
+            XCTAssertTrue(search.isEnabled)
+            search.tap()
+            XCTAssertTrue(app.buttons["discovery.searchOutcome"].waitForExistence(timeout: 12))
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatCVSearchOffersPDFWhenMissing() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)")
+            let chat = arabic ? "المحادثة" : "Chat"
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs using my CV", in: app)
+
+            let reply = app.staticTexts["voice.reply"]
+            let explanation = arabic ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed"
+            let responded = waitForObservation(timeout: 10) { reply.exists && reply.label.contains(explanation) }
+            if responded != .completed {
+                captureObservation("chat-cv-search-missing-before-\(arabic ? "ar" : "en")", app: app,
+                                   details: reply.exists ? reply.label : "No Chat reply")
+                return XCTFail("A CV search needs to offer a way to choose the missing PDF")
+            }
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected)
+            XCTAssertFalse(app.buttons["voice.results"].exists)
+            let choose = app.buttons["chat.chooseCV"]
+            reveal(choose, in: app)
+            XCTAssertTrue(choose.exists && choose.isHittable)
+            capture("chat-cv-search-missing-\(arabic ? "ar" : "en")", app: app)
+            choose.tap()
+            XCTAssertTrue(app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].waitForExistence(timeout: 20))
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatDoesNotReviewUnsubmittedOrEmptySearch() {
         let app = launch(currentSearchApply: "full")
         let reply = app.staticTexts["voice.reply"]

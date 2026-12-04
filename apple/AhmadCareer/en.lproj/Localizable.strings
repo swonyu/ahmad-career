@@ -84,6 +84,7 @@
 "Add Saudi employers" = "Add Saudi employers";
 "Add a follow-up date in an application record to see it here." = "Add a follow-up date in an application record to see it here.";
 "Add a job link" = "Add a job link";
+"Add a target role or headline to your profile first." = "Add a target role or headline to your profile first.";
 "Add an application date" = "Add an application date";
 "Add an employer board" = "Add an employer board";
 "Add an opportunity" = "Add an opportunity";
@@ -220,6 +221,7 @@
 "Ask for the budgeted pay range, its currency and payment frequency." = "Ask for the budgeted pay range, its currency and payment frequency.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";
 "Ask your custom service operator for a one-time connection code." = "Ask your custom service operator for a one-time connection code.";
+"Ask “Find jobs from my CV” to set up a search." = "Ask “Find jobs from my CV” to set up a search.";
 "Ask “Open job alerts” to view or stop your saved alert." = "Ask “Open job alerts” to view or stop your saved alert.";
 "Attempt ID" = "Attempt ID";
 "Attempt details" = "Attempt details";
@@ -287,6 +289,7 @@
 "Check the original employer posting to confirm the role is open." = "Check the original employer posting to confirm the role is open.";
 "Check the saved watched search now and report newly found jobs." = "Check the saved watched search now and report newly found jobs.";
 "Check the search fields and try again." = "Check the search fields and try again.";
+"Check the suggested filters, then tap Search jobs." = "Check the suggested filters, then tap Search jobs.";
 "Check this unfinished note before saving. The earlier saved file is kept." = "Check this unfinished note before saving. The earlier saved file is kept.";
 "Check watched search now" = "Check watched search now";
 "Check your board URLs and search fields. Only supported public employer boards can be searched." = "Check your board URLs and search fields. Only supported public employer boards can be searched.";
@@ -1023,6 +1026,7 @@
 "Open Apply to review drafts and application status." = "Open Apply to review drafts and application status.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
 "Open Search and enter a role or city." = "Open Search and enter a role or city.";
+"Open Search to recover your saved search." = "Open Search to recover your saved search.";
 "Open a role and update its status after you complete a step." = "Open a role and update its status after you complete a step.";
 "Open a saved job to add a follow-up date." = "Open a saved job to add a follow-up date.";
 "Open an opportunity and add a follow-up date to Your record." = "Open an opportunity and add a follow-up date to Your record.";
