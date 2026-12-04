@@ -112,6 +112,7 @@
     <string name="c_fa9891726fe6" formatted="false">"متقدم · استخدام خدمة أخرى"</string>
     <string name="c_8cfdbe12d3b8" formatted="false">"إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه."</string>
     <string name="c_94e8638ef468" formatted="false">"بعد البحث، اكتب «قارن أول نتيجة بسيرتي الذاتية»."</string>
+    <string name="c_36da29e0c14f" formatted="false">"بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة."</string>
     <string name="c_db5ee5931bfc" formatted="false">"بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم."</string>
     <string name="c_efa2fa18c655" formatted="false">"بعد تسجيل الدخول، أدخل رمز الربط لمرة واحدة لربط هذا الآيفون. يمكنك أيضًا استخدام التطبيق دون حساب."</string>
     <string name="c_a52ace420f21" formatted="false">"الكل"</string>
@@ -360,6 +361,7 @@
     <string name="c_56df07eaa9ed" formatted="false">"اختر فرصك."</string>
     <string name="c_415a83928dd9" formatted="false">"اختر ملف PDF الخاص بك. لا تُملأ أي معلومات شخصية مسبقًا."</string>
     <string name="c_3b653968d5a6" formatted="false">"اختر {0}"</string>
+    <string name="c_e994e302131e" formatted="false">"لتفعيل تنبيهات الوظائف، اختر «نبّهني بالوظائف المطابقة الجديدة»."</string>
     <string name="c_ff5bf615fed2" formatted="false">"يحتفظ اختيار نسخة بعلامة التقديم الحالية. إذا وضعت على هذا الدور علامة «لم يتم التقديم»، فإن النسخة الأقدم تسترجع ملاحظاتها وتواريخها دون إعادة علامة «تم التقديم». يمكنك تغيير المرحلة في سجلك الحالي."</string>
     <string name="c_fc33f73246f4" formatted="false">"المدينة"</string>
     <string name="c_23d02bb86767" formatted="false">"المدينة (اختياري)"</string>
@@ -1342,6 +1344,7 @@
     <string name="c_e438de8e71fa" formatted="false">"راجع كل طلب توظيف بنفسك"</string>
     <string name="c_1d306aea7692" formatted="false">"مراجعة السجلات السابقة والنسخ الاحتياطية"</string>
     <string name="c_e38f21d67be8" formatted="false">"مراجعة نسخة الاسترجاع السابقة"</string>
+    <string name="c_ffee293f6617" formatted="false">"راجع خيارات التنبيهات لهذا البحث."</string>
     <string name="c_ecd9ca9c3138" formatted="false">"مراجعة ملاحظات التقديم الخاصة بي"</string>
     <string name="c_2d75d34e5262" formatted="false">"مراجعة الملاحظات"</string>
     <string name="c_c110a4f55363" formatted="false">"مراجعة نسخة الهاتف الاحتياطية"</string>

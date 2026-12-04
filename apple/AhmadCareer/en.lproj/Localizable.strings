@@ -110,6 +110,7 @@
 "Advanced · use another service" = "Advanced · use another service";
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ.";
 "After a search, ask “Compare the first result with my CV”." = "After a search, ask “Compare the first result with my CV”.";
+"After a successful search, ask “Watch this search” in Chat." = "After a successful search, ask “Watch this search” in Chat.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application.";
 "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account.";
 "All" = "All";
@@ -358,6 +359,7 @@
 "Choose your opportunities." = "Choose your opportunities.";
 "Choose your own PDF. No personal information is prefilled." = "Choose your own PDF. No personal information is prefilled.";
 "Choose {0}" = "Choose {0}";
+"Choose “Notify me about new matches” to turn on job alerts." = "Choose “Notify me about new matches” to turn on job alerts.";
 "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record." = "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record.";
 "City" = "City";
 "City (optional)" = "City (optional)";
@@ -1340,6 +1342,7 @@
 "Review each application yourself" = "Review each application yourself";
 "Review earlier records and backups" = "Review earlier records and backups";
 "Review earlier recovery copy" = "Review earlier recovery copy";
+"Review job alert options for this search." = "Review job alert options for this search.";
 "Review my application notes" = "Review my application notes";
 "Review notes" = "Review notes";
 "Review phone backup" = "Review phone backup";

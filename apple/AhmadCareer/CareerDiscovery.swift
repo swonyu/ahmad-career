@@ -1178,6 +1178,9 @@ final class CareerDiscoveryStore: ObservableObject {
         guard completeCurrentSearchPage != nil, let sources = lastSearchSourceIds, !sources.isEmpty else { return nil }
         return currentSearchQuery
     }
+    func canOpenSearchAlerts(at revision: UUID?) -> Bool {
+        revision == searchRevision && watchableQuery != nil
+    }
     #endif
     var newJobIDs: Set<String> { searchNewResult?.baselineReset == true ? [] : Set(searchNewResult?.newIds ?? []) }
     var newJobCount: Int { let ids = newJobIDs; return jobs.filter { ids.contains($0.id) }.count }

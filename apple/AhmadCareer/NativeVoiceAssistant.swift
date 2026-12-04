@@ -8,13 +8,13 @@ import FoundationModels
 
 private enum CareerChatDestination: String, Equatable {
     case start = "Start", search = "Search", apply = "Apply", saved = "Saved", settings = "Settings", profile = "Application profile"
-    case firstResult = "First result", searchReview = "Review this search"
+    case firstResult = "First result", searchReview = "Review this search", jobAlerts = "New job alerts"
     case cvPicker = "Choose a PDF CV"
     case followUps = "Follow-ups", continueReview = "Continue application review"
 }
 
 private enum CareerChatHelpTopic: Equatable {
-    case overview, search, freshness, cv, saved, apply, settings
+    case overview, search, freshness, jobAlerts, cv, saved, apply, settings
 
     static func match(_ question: String, previous: Self?) -> Self? {
         let text = question.lowercased()
@@ -33,6 +33,7 @@ private enum CareerChatHelpTopic: Equatable {
         let terms: [(Self, [String])] = [
             (.freshness, ["result stale", "result is stale", "stale result", "recent posting", "previous result", "old result",
                           "النتيجة قديمة", "النتائج قديمة", "نتيجة قديمة", "نتيجة سابقة", "النتيجة السابقة", "حداثة النتائج"]),
+            (.jobAlerts, ["job alert", "search alert", "new matches", "تنبيهات الوظائف", "تنبيهات البحث", "الوظائف المطابقة الجديدة"]),
             (.settings, ["settings", "language", "dark mode", "appearance", "الإعدادات", "الاعدادات", "اللغة", "المظهر"]),
             (.saved, ["save a", "save this", "saved job", "follow-up", "follow up", "reminder", "أحفظ", "احفظ", "المحفوظات", "متابعة", "تذكير"]),
             (.apply, ["apply", "application status", "application draft", "أقدم", "اقدم", "التقديم", "طلباتي"]),
@@ -80,7 +81,7 @@ private enum CareerVoiceAction: Equatable {
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
         switch direct {
-        case .followUps, .open(.followUps), .open(.continueReview), .open(.searchReview), .open(.cvPicker), .compareFirstResult:
+        case .followUps, .open(.followUps), .open(.continueReview), .open(.searchReview), .open(.jobAlerts), .open(.cvPicker), .compareFirstResult:
             return (direct, false)
         default: break
         }
@@ -165,6 +166,9 @@ private enum CareerVoiceAction: Equatable {
              "ارفع سيرتي الذاتية", "اختر سيرتي الذاتية", "املأ ملفي من سيرتي الذاتية":
             return .open(.cvPicker)
         case "open the first result", "open first result", "افتح أول نتيجة": return .open(.firstResult)
+        case "watch this search", "watch my search", "set up job alerts", "open job alerts",
+             "notify me about new matches", "راقب هذا البحث", "راقب بحثي", "افتح تنبيهات الوظائف", "نبّهني بالوظائف المطابقة الجديدة":
+            return .open(.jobAlerts)
         case "review this search", "review applications for this search", "review applications for these jobs",
              "prepare applications for this search", "prepare applications for these jobs", "apply to all these jobs",
              "apply to all results in this search", "apply to all current results", "auto apply to all",
@@ -516,6 +520,13 @@ struct NativeVoiceAssistant: View {
                                             .frame(minHeight: 44)
                                     }.accessibilityIdentifier("chat.reviewSearch")
                                 }
+                                if discovery.canOpenSearchAlerts(at: resultRevision) {
+                                    Button {
+                                        open(.jobAlerts, searchRevision: resultRevision)
+                                    } label: {
+                                        Label(l10n("New job alerts"), systemImage: "bell.badge").frame(minHeight: 44)
+                                    }.accessibilityIdentifier("chat.jobAlerts")
+                                }
                             }
                             if replyDestination == .profile {
                                 Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
@@ -678,6 +689,10 @@ struct NativeVoiceAssistant: View {
             if let searchRevision, (discovery.reviewMatchCount(at: searchRevision) ?? 0) > 0 {
                 navigation.openChatSearchResults(.applicationReview(searchRevision))
             }
+        case .jobAlerts:
+            if let searchRevision, discovery.canOpenSearchAlerts(at: searchRevision) {
+                navigation.openChatSearchResults(.jobAlerts(searchRevision))
+            }
         }
     }
 
@@ -738,6 +753,10 @@ struct NativeVoiceAssistant: View {
                     return l10n("Run a complete current search before reviewing all results.")
                 }
                 return l10n(count == 0 ? "No matching jobs in these boards." : "Review the jobs and your details before preparing applications.")
+            }
+            if destination == .jobAlerts {
+                return l10n(discovery.canOpenSearchAlerts(at: searchRevision) ? "Review job alert options for this search."
+                            : "Complete a successful search before turning on job alerts.")
             }
             return l10n.format("Opened {0}.", [l10n(destination.rawValue)])
         case .help(let topic):
@@ -803,6 +822,9 @@ struct NativeVoiceAssistant: View {
             return [l10n("Run Search again with your current filters."),
                     l10n("Check the original employer posting to confirm the role is open."),
                     l10n("A previous result is kept so you can check it again.")]
+        case .jobAlerts:
+            return [l10n("After a successful search, ask “Watch this search” in Chat."),
+                    l10n("Choose “Notify me about new matches” to turn on job alerts.")]
         case .cv:
             return [l10n("In Chat, ask “Import my CV” to choose a PDF in Files."),
                     l10n("Review the details found in your PDF before saving your profile.")]

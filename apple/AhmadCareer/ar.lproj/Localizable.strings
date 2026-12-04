@@ -110,6 +110,7 @@
 "Advanced · use another service" = "متقدم · استخدام خدمة أخرى";
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه.";
 "After a search, ask “Compare the first result with my CV”." = "بعد البحث، اكتب «قارن أول نتيجة بسيرتي الذاتية».";
+"After a successful search, ask “Watch this search” in Chat." = "بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم.";
 "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "بعد تسجيل الدخول، أدخل رمز الربط لمرة واحدة لربط هذا الآيفون. يمكنك أيضًا استخدام التطبيق دون حساب.";
 "All" = "الكل";
@@ -358,6 +359,7 @@
 "Choose your opportunities." = "اختر فرصك.";
 "Choose your own PDF. No personal information is prefilled." = "اختر ملف PDF الخاص بك. لا تُملأ أي معلومات شخصية مسبقًا.";
 "Choose {0}" = "اختر {0}";
+"Choose “Notify me about new matches” to turn on job alerts." = "لتفعيل تنبيهات الوظائف، اختر «نبّهني بالوظائف المطابقة الجديدة».";
 "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record." = "يحتفظ اختيار نسخة بعلامة التقديم الحالية. إذا وضعت على هذا الدور علامة «لم يتم التقديم»، فإن النسخة الأقدم تسترجع ملاحظاتها وتواريخها دون إعادة علامة «تم التقديم». يمكنك تغيير المرحلة في سجلك الحالي.";
 "City" = "المدينة";
 "City (optional)" = "المدينة (اختياري)";
@@ -1340,6 +1342,7 @@
 "Review each application yourself" = "راجع كل طلب توظيف بنفسك";
 "Review earlier records and backups" = "مراجعة السجلات السابقة والنسخ الاحتياطية";
 "Review earlier recovery copy" = "مراجعة نسخة الاسترجاع السابقة";
+"Review job alert options for this search." = "راجع خيارات التنبيهات لهذا البحث.";
 "Review my application notes" = "مراجعة ملاحظات التقديم الخاصة بي";
 "Review notes" = "مراجعة الملاحظات";
 "Review phone backup" = "مراجعة نسخة الهاتف الاحتياطية";

@@ -134,6 +134,7 @@ private fun nativeCopyIds0(): Map<String, Int> = mapOf(
     "Advanced · use another service" to R.string.c_fa9891726fe6,
     "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." to R.string.c_8cfdbe12d3b8,
     "After a search, ask “Compare the first result with my CV”." to R.string.c_94e8638ef468,
+    "After a successful search, ask “Watch this search” in Chat." to R.string.c_36da29e0c14f,
     "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." to R.string.c_db5ee5931bfc,
     "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." to R.string.c_efa2fa18c655,
     "All" to R.string.c_a52ace420f21,
@@ -172,10 +173,10 @@ private fun nativeCopyIds0(): Map<String, Int> = mapOf(
     "Any covered country" to R.string.c_fe990f80d1d1,
     "Any location" to R.string.c_caadb2786b37,
     "Any role" to R.string.c_1421f18c6968,
-    "Any work arrangement" to R.string.c_9999dc3f9009,
 )
 
 private fun nativeCopyIds1(): Map<String, Int> = mapOf(
+    "Any work arrangement" to R.string.c_9999dc3f9009,
     "Appearance" to R.string.c_3907fa7f8072,
     "Apple Intelligence is unavailable. You can still search and check your CV." to R.string.c_dc61d8a3bbbc,
     "Apple privacy policy" to R.string.c_85c3f434819b,
@@ -325,10 +326,10 @@ private fun nativeCopyIds1(): Map<String, Int> = mapOf(
     "Checking the result before any further submission. {0}" to R.string.c_354a4d1c7bef,
     "Checking watched search for new matches…" to R.string.c_8714bf788bbc,
     "Checking your employer boards…" to R.string.c_acf7ba8b214e,
-    "Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent." to R.string.c_1486d8b69e38,
 )
 
 private fun nativeCopyIds2(): Map<String, Int> = mapOf(
+    "Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent." to R.string.c_1486d8b69e38,
     "Choose (optional)" to R.string.c_ca69a8c603d2,
     "Choose PDF résumé" to R.string.c_31eb93d4c858,
     "Choose a PDF CV" to R.string.c_4e3a2809dd6b,
@@ -388,6 +389,7 @@ private fun nativeCopyIds2(): Map<String, Int> = mapOf(
     "Choose your opportunities." to R.string.c_56df07eaa9ed,
     "Choose your own PDF. No personal information is prefilled." to R.string.c_415a83928dd9,
     "Choose {0}" to R.string.c_3b653968d5a6,
+    "Choose “Notify me about new matches” to turn on job alerts." to R.string.c_e994e302131e,
     "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record." to R.string.c_ff5bf615fed2,
     "City" to R.string.c_fc33f73246f4,
     "City (optional)" to R.string.c_23d02bb86767,
@@ -477,11 +479,11 @@ private fun nativeCopyIds2(): Map<String, Int> = mapOf(
     "Connection expires {0}" to R.string.c_7104fdc3583e,
     "Connection removed from this phone. The remote session and any approved work were not revoked or stopped. Your saved workspace draft is preserved." to R.string.c_8a8dbe0b12b8,
     "Connection tokens, account passwords and application approval authority are excluded. Only PDF bytes already held by this phone can be included." to R.string.c_de692afb9db6,
-    "Contact me about future roles" to R.string.c_3470f8edb26a,
-    "Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed." to R.string.c_4e3a73d09dcf,
 )
 
 private fun nativeCopyIds3(): Map<String, Int> = mapOf(
+    "Contact me about future roles" to R.string.c_3470f8edb26a,
+    "Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed." to R.string.c_4e3a73d09dcf,
     "Continue after blocked batch" to R.string.c_482e08ecc080,
     "Continue an earlier review" to R.string.c_d103383a6037,
     "Continue application review" to R.string.c_fb7ffde3e3d0,
@@ -630,11 +632,11 @@ private fun nativeCopyIds3(): Map<String, Int> = mapOf(
     "Employer coverage and freshness" to R.string.c_8b4d13805845,
     "Employer data-processing consent" to R.string.c_a5f47a07f036,
     "Employer job link" to R.string.c_13b7f11559c2,
-    "Employer links" to R.string.c_504d15ae1d0b,
-    "Employer request failed (HTTP {0})." to R.string.c_0ae10b56bf3a,
 )
 
 private fun nativeCopyIds4(): Map<String, Int> = mapOf(
+    "Employer links" to R.string.c_504d15ae1d0b,
+    "Employer request failed (HTTP {0})." to R.string.c_0ae10b56bf3a,
     "Employer requirements version" to R.string.c_9467a070c309,
     "Employer search is unavailable. Previous results are preserved.\n" to R.string.c_d924d626acd9,
     "Employer search reached its time limit; results may be incomplete." to R.string.c_3264c5f18ed9,
@@ -783,11 +785,11 @@ private fun nativeCopyIds4(): Map<String, Int> = mapOf(
     "Import into this phone workspace?" to R.string.c_7c1d1d1a6060,
     "Import replaces this phone's profile draft and merges saved links and private record history. Existing record versions are retained for comparison. It does not upload data or approve applications." to R.string.c_54f8195dd37e,
     "Imported receipt copies" to R.string.c_45f386280381,
-    "In Chat, ask “Continue my application review” to pick up a prepared review." to R.string.c_ab2289c8f358,
-    "In Chat, ask “Import my CV” to choose a PDF in Files." to R.string.c_d1613d240ec7,
 )
 
 private fun nativeCopyIds5(): Map<String, Int> = mapOf(
+    "In Chat, ask “Continue my application review” to pick up a prepared review." to R.string.c_ab2289c8f358,
+    "In Chat, ask “Import my CV” to choose a PDF in Files." to R.string.c_d1613d240ec7,
     "In Chat, ask “Open my follow-ups” to see the jobs you’re following up on." to R.string.c_9a588c43a85a,
     "In Chat, ask “Review applications for this search” after a search finishes." to R.string.c_18e3f266408f,
     "Include PDF résumé bytes" to R.string.c_22c74836100a,
@@ -936,11 +938,11 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
     "Name" to R.string.c_dcd1d5223f73,
     "Name added" to R.string.c_289033f22eac,
     "Name needed" to R.string.c_2e0b02b73c36,
-    "Name, email and PDF CV added" to R.string.c_cdbe89718fa7,
-    "Needs attention" to R.string.c_c1ebc7817870,
 )
 
 private fun nativeCopyIds6(): Map<String, Int> = mapOf(
+    "Name, email and PDF CV added" to R.string.c_cdbe89718fa7,
+    "Needs attention" to R.string.c_c1ebc7817870,
     "Needs review" to R.string.c_07297fa94a99,
     "Needs verification" to R.string.c_3dddf7d417a7,
     "New employer listing. Review full requirements before applying." to R.string.c_3dd7e482ff01,
@@ -1089,11 +1091,11 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "Opportunities to review · {0}" to R.string.c_d7c7de5b56bb,
     "Opportunity" to R.string.c_e969f85c47ca,
     "Opportunity details" to R.string.c_cf3d01f4c53e,
-    "Opportunity saved on this phone." to R.string.c_db677aa5908f,
-    "Opportunity saved to your workspace. No application was sent." to R.string.c_0aa51e6fef02,
 )
 
 private fun nativeCopyIds7(): Map<String, Int> = mapOf(
+    "Opportunity saved on this phone." to R.string.c_db677aa5908f,
+    "Opportunity saved to your workspace. No application was sent." to R.string.c_0aa51e6fef02,
     "Opportunity saved." to R.string.c_1a49eee22ad2,
     "Optional LinkedIn sign-in is separate from this search." to R.string.c_d299c134e2f5,
     "Optional dates" to R.string.c_08763d2ac5da,
@@ -1242,11 +1244,11 @@ private fun nativeCopyIds7(): Map<String, Int> = mapOf(
     "Read the official description" to R.string.c_ad8c3b069dc1,
     "Read this employer's privacy policy" to R.string.c_c8450979e2a6,
     "Read this employer’s privacy policy" to R.string.c_6d8980bd5d22,
-    "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself." to R.string.c_b5c3b949edad,
-    "Read-only recovery area" to R.string.c_ec9351bb95fe,
 )
 
 private fun nativeCopyIds8(): Map<String, Int> = mapOf(
+    "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself." to R.string.c_b5c3b949edad,
+    "Read-only recovery area" to R.string.c_ec9351bb95fe,
     "Reading backup…" to R.string.c_e72fbb36b74a,
     "Reading your selected PDF" to R.string.c_98547e5d81b8,
     "Ready" to R.string.c_5fa7aac5375c,
@@ -1388,18 +1390,19 @@ private fun nativeCopyIds8(): Map<String, Int> = mapOf(
     "Review each application yourself" to R.string.c_e438de8e71fa,
     "Review earlier records and backups" to R.string.c_1d306aea7692,
     "Review earlier recovery copy" to R.string.c_e38f21d67be8,
+    "Review job alert options for this search." to R.string.c_ffee293f6617,
     "Review my application notes" to R.string.c_ecd9ca9c3138,
     "Review notes" to R.string.c_2d75d34e5262,
     "Review phone backup" to R.string.c_c110a4f55363,
     "Review phone draft" to R.string.c_f5da3d3781c5,
     "Review preparation note" to R.string.c_07315c691866,
     "Review prepared for {0} selected applications. Open Career Finder to confirm any submissions." to R.string.c_1a8bee78d5e2,
-    "Review prepared. Nothing has been submitted." to R.string.c_65e7745fbf85,
-    "Review preserved copy" to R.string.c_1c8ad257db83,
-    "Review profile and CV" to R.string.c_db7470ba2df4,
 )
 
 private fun nativeCopyIds9(): Map<String, Int> = mapOf(
+    "Review prepared. Nothing has been submitted." to R.string.c_65e7745fbf85,
+    "Review preserved copy" to R.string.c_1c8ad257db83,
+    "Review profile and CV" to R.string.c_db7470ba2df4,
     "Review profile and résumé" to R.string.c_e4f41045e7be,
     "Review remaining applications" to R.string.c_17c769cbd62d,
     "Review saved phone draft" to R.string.c_6ef0d02f497f,
@@ -1547,12 +1550,12 @@ private fun nativeCopyIds9(): Map<String, Int> = mapOf(
     "Search listed Saudi employer boards in {0}" to R.string.c_0006c3853230,
     "Search privacy and data use" to R.string.c_3e55dd3eacec,
     "Search public employer postings for a job title and optional city." to R.string.c_193136b1f7bb,
-    "Search receipts by role, employer or reference" to R.string.c_7ea99524fc86,
-    "Search saved opportunities" to R.string.c_a4d7f523fc25,
-    "Search selected employer boards, save jobs and prepare applications." to R.string.c_13c39b7376ca,
 )
 
 private fun nativeCopyIds10(): Map<String, Int> = mapOf(
+    "Search receipts by role, employer or reference" to R.string.c_7ea99524fc86,
+    "Search saved opportunities" to R.string.c_a4d7f523fc25,
+    "Search selected employer boards, save jobs and prepare applications." to R.string.c_13c39b7376ca,
     "Search selected public employer boards across locations and professions. You choose which boards and search words to use." to R.string.c_583857a31675,
     "Search selected public employer boards. No account or résumé upload is needed." to R.string.c_afb91d20810e,
     "Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV." to R.string.c_02ec224d57d9,
@@ -1700,12 +1703,12 @@ private fun nativeCopyIds10(): Map<String, Int> = mapOf(
     "Target annual bonus, not guaranteed, " to R.string.c_5a73e2e49dc6,
     "Target annual bonus, not guaranteed, {0}" to R.string.c_5d7505b3f2bb,
     "Target countries" to R.string.c_41047032bb22,
-    "Target countries (optional)" to R.string.c_0d5bd0192294,
-    "Target country codes (optional)" to R.string.c_bddcbc4dddf7,
-    "Target roles" to R.string.c_127ae561cafa,
 )
 
 private fun nativeCopyIds11(): Map<String, Int> = mapOf(
+    "Target countries (optional)" to R.string.c_0d5bd0192294,
+    "Target country codes (optional)" to R.string.c_bddcbc4dddf7,
+    "Target roles" to R.string.c_127ae561cafa,
     "Target roles, separated by commas" to R.string.c_d7b46b810a8d,
     "Test" to R.string.c_532eaabd9574,
     "Test evidence only. No real employer application is claimed." to R.string.c_53fc8f9e6853,
@@ -1853,12 +1856,12 @@ private fun nativeCopyIds11(): Map<String, Int> = mapOf(
     "The search could not be completed. Earlier results are kept; check your connection and try again." to R.string.c_6bd220b9f950,
     "The search could not be completed. Try again later." to R.string.c_29424c9885f3,
     "The search could not finish." to R.string.c_0dcf07c8d0a4,
-    "The search response could not be read. Previous results are preserved." to R.string.c_f26f66f0dced,
-    "The search response was incomplete. Previous results are still available." to R.string.c_b976bff85190,
-    "The search service asked for a short wait. Try again after " to R.string.c_1eaee9cf393f,
 )
 
 private fun nativeCopyIds12(): Map<String, Int> = mapOf(
+    "The search response could not be read. Previous results are preserved." to R.string.c_f26f66f0dced,
+    "The search response was incomplete. Previous results are still available." to R.string.c_b976bff85190,
+    "The search service asked for a short wait. Try again after " to R.string.c_1eaee9cf393f,
     "The search service asked for a short wait. Try again after {0}" to R.string.c_5da5493b96d4,
     "The search service redirected its response. Try again later." to R.string.c_2b89fe4299bf,
     "The search service returned no results. Try again later." to R.string.c_f58f6437668e,
@@ -2006,12 +2009,12 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "This historical workspace needs its complete recovery file. Your previous phone data is kept." to R.string.c_acc29f9a3ff2,
     "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." to R.string.c_761333f55604,
     "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." to R.string.c_e63a3b09f69a,
-    "This is a test service. Any generated receipt is simulated and does not count as a real application." to R.string.c_9b8b4fb16697,
-    "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." to R.string.c_91f4014c7980,
-    "This is not a supported private workspace backup, or it exceeds the limits. Nothing was changed." to R.string.c_21632c1c703b,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
+    "This is a test service. Any generated receipt is simulated and does not count as a real application." to R.string.c_9b8b4fb16697,
+    "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." to R.string.c_91f4014c7980,
+    "This is not a supported private workspace backup, or it exceeds the limits. Nothing was changed." to R.string.c_21632c1c703b,
     "This is not a verified personal fit score. Compare the employer requirements with your own evidence." to R.string.c_25f9cd12ebd9,
     "This is your own record. Changing status does not submit an application or contact anyone." to R.string.c_e35a9270679f,
     "This keeps a private draft. It does not overwrite the service until you save again." to R.string.c_92b1a37899e1,
@@ -2159,12 +2162,12 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Use a real YYYY-MM-DD due date or leave it blank, and a note up to 500 Unicode characters. A due date or completed action needs a nonblank note." to R.string.c_70ee1392fb24,
     "Use a real application date no later than today in Riyadh, or leave it blank. Notes allow 2,000 characters." to R.string.c_ec7c32263ed8,
     "Use a role or skill, add a location if you want, and choose up to four Greenhouse or Lever employer boards. Tap Search jobs when you are ready." to R.string.c_2d62927540b3,
-    "Use a short PDF filename without path characters." to R.string.c_a593bbaee8c0,
-    "Use a shorter public HTTPS portfolio link. Your edits are kept in this editor." to R.string.c_83e346e58188,
-    "Use a supported employer board or its public board URL." to R.string.c_804f86bb43a3,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "Use a short PDF filename without path characters." to R.string.c_a593bbaee8c0,
+    "Use a shorter public HTTPS portfolio link. Your edits are kept in this editor." to R.string.c_83e346e58188,
+    "Use a supported employer board or its public board URL." to R.string.c_804f86bb43a3,
     "Use an HTTPS LinkedIn personal profile link, such as https://www.linkedin.com/in/your-name. Your edits are kept in this editor." to R.string.c_b84aa5573341,
     "Use another service" to R.string.c_d31ff3ece3b1,
     "Use copied details" to R.string.c_e94248aecc2f,
@@ -2312,12 +2315,12 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "Your phone profile and records were imported, but the previous search was preserved: " to R.string.c_ef900ccc59ba,
     "Your phone profile and records were imported, but the previous search was preserved: {0}" to R.string.c_f8acf84b40b7,
     "Your phone workspace remains available while it is disconnected." to R.string.c_b7342fd0da0a,
-    "Your preparation checklist" to R.string.c_079a625ffa4a,
-    "Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery." to R.string.c_4dd70e76124f,
-    "Your previous record says you applied. Clearing that mark allows a new application review; it does not withdraw an employer application." to R.string.c_ab3adbd43684,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
+    "Your preparation checklist" to R.string.c_079a625ffa4a,
+    "Your previous profile and PDF remain in their separate phone workspace. To copy them into this account, close this editor and review Settings, Phone data and recovery." to R.string.c_4dd70e76124f,
+    "Your previous record says you applied. Clearing that mark allows a new application review; it does not withdraw an employer application." to R.string.c_ab3adbd43684,
     "Your previous search could not be opened. Its saved file is preserved. You can search now; new results stay in this session until saved-search recovery succeeds." to R.string.c_c37c21b5a298,
     "Your previously saved record will stay unchanged." to R.string.c_49946a90853b,
     "Your privacy" to R.string.c_d2a7115d0455,

@@ -586,6 +586,8 @@ struct NativeDiscoveryScreen: View {
                 }
             case .applicationReview(let revision):
                 if (discovery.reviewMatchCount(at: revision) ?? 0) > 0 { openCurrentSearchReview() }
+            case .jobAlerts(let revision):
+                if discovery.canOpenSearchAlerts(at: revision) { openJobAlerts(in: scroll) }
             }
             navigation.chatSearchRevealRequest = nil
         }
@@ -609,8 +611,7 @@ struct NativeDiscoveryScreen: View {
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        focusedField = nil
-                        withAnimation { scroll.scrollTo("discovery.alerts.section", anchor: .top) }
+                        openJobAlerts(in: scroll)
                     } label: {
                         Label(l10n("New job alerts"), systemImage: "bell.badge")
                     }.accessibilityIdentifier("discovery.alerts.shortcut")
@@ -715,6 +716,10 @@ struct NativeDiscoveryScreen: View {
     private func openSearchResults(in scroll: ScrollViewProxy) {
         let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }
         scroll.scrollTo(firstJob ?? "discovery.resultsStart", anchor: .top)
+    }
+    private func openJobAlerts(in scroll: ScrollViewProxy) {
+        focusedField = nil
+        withAnimation { scroll.scrollTo("discovery.alerts.section", anchor: .top) }
     }
     private func updateSearchAd() {
         guard !discovery.isSearching,

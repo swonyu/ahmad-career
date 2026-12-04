@@ -4113,6 +4113,54 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatOpensJobAlertSetupForACompletedZeroMatchSearch() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let chatTab = arabic ? "المحادثة" : "Chat"
+            let searchTab = arabic ? "البحث" : "Search"
+            let watchCommand = arabic ? "راقب هذا البحث" : "Watch this search"
+            let reply = app.staticTexts["voice.reply"]
+            tab(chatTab, in: app)
+
+            sendChatCommand(watchCommand, in: app)
+            let guidance = arabic ? "أكمل بحثاً ناجحاً قبل تفعيل تنبيهات الوظائف."
+                : "Complete a successful search before turning on job alerts."
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == guidance }, .completed)
+            XCTAssertTrue(app.tabBars.buttons[chatTab].isSelected)
+            XCTAssertFalse(app.buttons["chat.jobAlerts"].exists)
+
+            sendChatCommand(arabic ? "ابحث عن وظائف nonexistent" : "Find nonexistent jobs", in: app)
+            let empty = arabic ? "لا توجد وظائف مطابقة في لوحات التوظيف هذه." : "No matching jobs in these boards."
+            XCTAssertEqual(waitForObservation(timeout: 15) { reply.exists && reply.label == empty }, .completed)
+            if arabic {
+                let jobAlerts = app.buttons["chat.jobAlerts"]
+                reveal(jobAlerts, in: app)
+                XCTAssertEqual(jobAlerts.label, "تنبيهات الوظائف الجديدة")
+                jobAlerts.tap()
+            } else {
+                sendChatCommand(watchCommand, in: app)
+            }
+
+            let enable = app.buttons["discovery.alerts.enable"]
+            let showedSetup = waitForObservation(timeout: 10) {
+                app.tabBars.buttons[searchTab].isSelected && enable.exists && enable.isHittable
+            }
+            if showedSetup != .completed { captureObservation("chat-job-alerts-setup-missing", app: app, details: watchCommand) }
+            XCTAssertEqual(showedSetup, .completed, "Chat must open the alerts section without requiring a manual scroll")
+            XCTAssertFalse(element("discovery.alerts.watchedSummary", app: app).exists)
+            capture(arabic ? "chat-job-alerts-ar" : "chat-job-alerts-en", app: app)
+            enable.tap()
+
+            let watch = element("discovery.alerts.watchedSummary", app: app)
+            let watching = arabic ? "تتم مراقبة هذا البحث" : "Watching this search"
+            XCTAssertEqual(waitForObservation(timeout: 12) {
+                watch.exists && watch.label.contains(watching) && watch.label.contains("nonexistent")
+            }, .completed, "A deliberate tap must watch the exact zero-match query")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatSearchActionsBelongToTheSearchThatProducedTheReply() {
         let app = launch(currentSearchApply: "full")
         tab("Chat", in: app)
@@ -4131,6 +4179,7 @@ final class CareerFinderUITests: XCTestCase {
         tab("Chat", in: app)
         XCTAssertTrue(reply.exists && reply.label.contains("25"), "The previous reply remains in the conversation")
         XCTAssertFalse(app.buttons["chat.reviewSearch"].exists)
+        XCTAssertFalse(app.buttons["chat.jobAlerts"].exists)
         if results.exists { captureObservation("chat-results-after-filter-edit", app: app, details: "Remote-only filter is unsent") }
         XCTAssertFalse(results.exists, "The previous reply cannot open results for a changed query")
 
