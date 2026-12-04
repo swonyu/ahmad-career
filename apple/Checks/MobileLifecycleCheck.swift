@@ -3727,6 +3727,9 @@ private final class LifecycleSuite {
             try check(store.savedDetailOpportunity(id: key.rowID, rememberedIdentity: unrelated.identity, rememberedOwner: key.owner,
                                                    rememberedRecordScope: key.recordScope) == nil,
                 "A reused row identifier never opens another posting")
+            try check(store.savedDetailOpportunity(id: key.rowID, rememberedIdentity: unrelated.identity,
+                                                   rememberedOwner: key.owner)?["id"]?.string == key.rowID,
+                "A list-opened detail still follows its selected row when a refresh changes that row's link")
             var edited = PhoneRecordDraft(store.currentRecord(for: serviceRow)); edited.note = "Saved only on the workspace row"
             try check(store.saveRecord(edited, context: store.recordEditContext(for: serviceRow)!, now: now)
                 && store.currentRecord(for: serviceRow)?.note == edited.note

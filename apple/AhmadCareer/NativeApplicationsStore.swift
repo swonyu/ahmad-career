@@ -256,9 +256,13 @@ final class NativeApplicationsStore: ObservableObject {
     func savedDetailOpportunity(id: String, rememberedIdentity: String?, rememberedOwner: PhoneSavedComparisonOwner? = nil,
                                 rememberedRecordScope: PhoneRecordScope? = nil) -> [String: ApplicationValue]? {
         if let rememberedOwner, rememberedOwner != savedComparisonOwner { return nil }
-        let matches = savedOpportunities.filter { job in
+        let opportunities = savedOpportunities
+        if rememberedRecordScope == nil, let current = opportunities.first(where: { $0["id"]?.string == id }) {
+            return current
+        }
+        guard let rememberedIdentity else { return nil }
+        let matches = opportunities.filter { job in
             if let rememberedRecordScope, recordScope(for: job) != rememberedRecordScope { return false }
-            guard let rememberedIdentity else { return job["id"]?.string == id }
             return MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? "") == rememberedIdentity
         }
         if let current = matches.first(where: { $0["id"]?.string == id }) { return current }
