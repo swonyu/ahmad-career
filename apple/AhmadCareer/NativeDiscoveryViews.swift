@@ -953,8 +953,11 @@ private struct NativeDiscoveryJobDetail: View {
                 Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
                 if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {
-                    Label(l10n(freshness), systemImage: "clock")
+                    let warning = l10n(freshness)
+                    Label(warning, systemImage: "clock")
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(warning)
                         .accessibilityIdentifier("discovery.detail.freshness")
                 }
             }

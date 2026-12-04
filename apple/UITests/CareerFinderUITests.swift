@@ -139,10 +139,12 @@ final class CareerFinderUITests: XCTestCase {
         XCTFail("Expected a readable part of the long title inside the visible content: \(element)")
     }
     @MainActor
-    private func contentViewport(in app: XCUIApplication, includingNavigation: Bool = false) -> CGRect {
+    private func contentViewport(in app: XCUIApplication, includingNavigation: Bool = false, navigationPadding: CGFloat = 8) -> CGRect {
         var top = app.frame.minY + 12, bottom = app.frame.maxY - 12
         let navigation = app.navigationBars.firstMatch, tabs = app.tabBars.firstMatch
-        if !includingNavigation && navigation.exists && navigation.isHittable { top = max(top, navigation.frame.maxY + 8) }
+        if !includingNavigation && navigation.exists && navigation.isHittable {
+            top = max(top, navigation.frame.maxY + navigationPadding)
+        }
         if tabs.exists && tabs.isHittable { bottom = min(bottom, tabs.frame.minY - 12) }
         return CGRect(x: app.frame.minX + 12, y: top, width: app.frame.width - 24, height: bottom - top)
     }
@@ -4145,7 +4147,7 @@ final class CareerFinderUITests: XCTestCase {
             let preview = element("discovery.alerts.searchPreview", app: app)
             let showedSetup = waitForObservation(timeout: 10) {
                 guard app.tabBars.buttons[searchTab].isSelected, enable.exists, enable.isHittable, preview.exists else { return false }
-                let viewport = contentViewport(in: app)
+                let viewport = contentViewport(in: app, navigationPadding: 0)
                 return viewport.contains(preview.frame) && viewport.contains(enable.frame)
             }
             if showedSetup != .completed {
