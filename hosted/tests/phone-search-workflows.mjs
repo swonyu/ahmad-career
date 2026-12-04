@@ -195,6 +195,41 @@ test('pagination uses the displayed search and cursor, merges identities, and le
   assert.deepEqual(h.writes[0].lastSearch.filters, submitted());
 });
 
+test('pagination marks retained rows stale only for boards that became stale, including the saved snapshot', async () => {
+  const a = 'lever:synthetic-a', b = 'lever:synthetic-b';
+  const firstA = { ...job(0), id: a + ':0' }, firstB = { ...job(1), id: b + ':1' };
+  const sourceA = page().sources[0], sourceB = { ...sourceA, id: b, name: 'Second synthetic board', boardUrl: 'https://jobs.lever.co/synthetic-b' };
+  const initialPage = { ...page({ jobs: [firstA, firstB], nextCursor: 'synthetic-next-page' }), sources: [sourceA, sourceB] };
+  const h = harness({ initialPage, searchedFilters: { ...submitted(), sources: [a, b] } }), pending = h.search('more');
+  const request = await h.admitted();
+  const later = { ...page({ status: 'partial', jobs: [{ ...job(2), id: a + ':2', stale: true }, { ...job(3), id: b + ':3' }] }),
+    sources: [{ ...sourceA, status: 'stale', error: { code: 'source_unavailable', message: 'Synthetic source unavailable.' } }, sourceB] };
+  request.resolve(later); await pending;
+  const states = h.context.searchPage.jobs.map(value => [value.id, value.stale]);
+  assert.deepEqual(plain(states), [[a+':0',true],[b+':1',false],[a+':2',true],[b+':3',false]]);
+  assert.deepEqual(h.readSaved().lastSearch.page.jobs.map(value => [value.id, value.stale]), plain(states));
+});
+
+test('example search buttons insert the same English or Arabic job words they display', () => {
+  const matches=[];
+  function visit(node){
+    if(ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)&&node.expression.name.text==='map'&&
+      ts.isArrayLiteralExpression(node.expression.expression)&&node.expression.expression.elements.some(value=>ts.isStringLiteral(value)&&value.text==='Customer service'))matches.push(node);
+    ts.forEachChild(node,visit);
+  }
+  visit(tree);assert.equal(matches.length,1);
+  const code=ts.transpileModule('globalThis.buttons='+matches[0].getText(tree)+';',{
+    fileName:'examples.tsx',compilerOptions:{jsx:ts.JsxEmit.React,target:ts.ScriptTarget.ES2022}
+  }).outputText;
+  for(const language of ['en','ar']){
+    const edits=[],t=value=>language==='ar'?catalog[value]??value:value;
+    const context={React,t,editFilter:(field,value)=>edits.push([field,value])};
+    vm.runInNewContext(code,context);
+    for(const button of context.buttons)button.props.onClick();
+    assert.deepEqual(edits,plain(context.buttons.map(button=>['query',button.props.children])));
+  }
+});
+
 test('HTTP 409 on More preserves prior results and drafts, then restarts the submitted search without the rejected cursor', async t => {
   for (const code of ['discovery_changed', 'invalid_response', 'unfamiliar_conflict']) await t.test(code, async () => {
     const original = page({ jobs: [job(0)], nextCursor: 'synthetic-rejected-cursor' });
