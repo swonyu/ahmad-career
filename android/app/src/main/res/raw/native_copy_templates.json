@@ -899,6 +899,14 @@
     "arguments": 1
   },
   {
+    "key": "Prepare applications ({0})",
+    "parts": [
+      "Prepare applications (",
+      ")"
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Future opportunities: {0}",
     "parts": [
       "Future opportunities: ",

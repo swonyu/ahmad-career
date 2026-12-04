@@ -1133,6 +1133,7 @@
 "Preferred city text, optional" = "Preferred city text, optional";
 "Prepare a fresh review before applying." = "Prepare a fresh review before applying.";
 "Prepare application review" = "Prepare application review";
+"Prepare applications ({0})" = "Prepare applications ({0})";
 "Prepare my selected applications with \\(.applicationName)" = "Prepare my selected applications with \\(.applicationName)";
 "Prepare next batch · up to 20" = "Prepare next batch · up to 20";
 "Prepare selected applications" = "Prepare selected applications";
@@ -1747,6 +1748,7 @@
 "The microphone could not start. You can type your question." = "The microphone could not start. You can type your question.";
 "The new workspace starts empty. Service records remain on the service. You will need a new pairing code to reconnect." = "The new workspace starts empty. Service records remain on the service. You will need a new pairing code to reconnect.";
 "The next action could not be read or saved. Original data and your session draft are preserved." = "The next action could not be read or saved. Original data and your session draft are preserved.";
+"The next batch changed. Review the remaining jobs before continuing." = "The next batch changed. Review the remaining jobs before continuing.";
 "The opportunity could not be saved. Your next-action draft is preserved." = "The opportunity could not be saved. Your next-action draft is preserved.";
 "The opportunity could not be saved. Your record draft is preserved." = "The opportunity could not be saved. Your record draft is preserved.";
 "The original historical text record is unavailable. Your earlier file is kept." = "The original historical text record is unavailable. Your earlier file is kept.";

@@ -1441,7 +1441,9 @@ private struct NativeCurrentSearchApply: View {
     private var pending: [DiscoveryJob] {
         frozenTargets.filter { !completedIdentities.contains(identity($0)) }
     }
-    private var nextBatch: [DiscoveryJob] { Array(pending.prefix(20)) }
+    private var nextBatch: [DiscoveryJob] {
+        CurrentSearchApplicationPolicy.nextBatch(preflightTargets, excluding: [])
+    }
     private var frozenContextCurrent: Bool {
         guard let capturedProfile else { return false }
         return searchStillHeld && applications.profile == capturedProfile && applications.revision == capturedRevision
@@ -1528,6 +1530,7 @@ private struct NativeCurrentSearchApply: View {
                     let prior = applications.applicationHistoryIdentities
                     let priorCount = uniqueJobs.filter { prior.contains(identity($0)) }.count
                     let fullSummary = nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) })
+                    let batch = nextBatch
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             if !dynamicTypeSize.isAccessibilitySize {
@@ -1678,18 +1681,18 @@ private struct NativeCurrentSearchApply: View {
                                 .buttonStyle(.plain)
                                 .disabled(restarting || preparing || applications.busy)
                                 .accessibilityIdentifier("discovery.currentSearchApply.rereview")
-                            } else if !stopped && (frozenTargets.isEmpty ? !candidates.isEmpty : !pending.isEmpty) {
+                            } else if !stopped && !batch.isEmpty {
                                 Button {
-                                    Task { await prepareNext() }
+                                    Task { await prepareNext(batch) }
                                 } label: {
                                     HStack(spacing: 10) {
                                         if preparing { ProgressView().tint(NativeDesign.actionText) }
-                                        else { Image(systemName: "doc.text.magnifyingglass") }
-                                        Text(l10n("Prepare next batch · up to 20"))
+                                        else { Image(systemName: "doc.text.magnifyingglass").accessibilityHidden(true) }
+                                        Text(l10n.format("Prepare applications ({0})", [countText(batch.count)]))
                                             .font(.headline)
                                             .fixedSize(horizontal: false, vertical: true)
                                         Spacer(minLength: 0)
-                                        Image(systemName: "arrow.forward")
+                                        Image(systemName: "arrow.forward").accessibilityHidden(true)
                                     }
                                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                                     .foregroundStyle(NativeDesign.actionText)
@@ -1904,7 +1907,7 @@ private struct NativeCurrentSearchApply: View {
         issue = "Your profile, CV or eligible jobs changed. Review the updated details and confirm again."
     }
 
-    @MainActor private func prepareNext(reusingPreparedBatch: Bool = false) async {
+    @MainActor private func prepareNext(_ offeredBatch: [DiscoveryJob], reusingPreparedBatch: Bool = false) async {
         let owner = reviewOwner, ownerToken = reviewOwner.token
         func stillOwned() -> Bool { owner.token == ownerToken && !Task.isCancelled }
         guard let snapshot, consent, !stopped, !preparing, !applications.busy,
@@ -1941,15 +1944,17 @@ private struct NativeCurrentSearchApply: View {
             completedIdentities.insert(identity(job))
             skippedIdentities.insert(identity(job))
         }
-        guard !pending.isEmpty else { return }
+        let batch = nextBatch
+        guard reusingPreparedBatch || batch.map(identity) == offeredBatch.map(identity) else {
+            issue = "The next batch changed. Review the remaining jobs before continuing."; return
+        }
+        guard !batch.isEmpty else { return }
         guard capacityReady else {
             issue = applications.currentSearchWorkspaceUsage == nil
                 ? "Workspace capacity is unavailable. Refresh before preparing this complete search."
                 : "This batch could not be prepared. No application was sent."
             return
         }
-        let batch = nextBatch
-        guard !batch.isEmpty else { return }
         if reusingPreparedBatch {
             let saved = batch.compactMap(savedJob)
             let savedIDs = saved.compactMap { $0["id"]?.string }
@@ -2060,7 +2065,7 @@ private struct NativeCurrentSearchApply: View {
         capturedProfile = applications.profile
         capturedRevision = applications.revision
         capturedContext = applications.workspaceActionContext
-        await prepareNext(reusingPreparedBatch: true)
+        await prepareNext(activeBatch, reusingPreparedBatch: true)
         if applications.plan == nil && !activeBatch.isEmpty {
             capturedProfile = previousProfile
             capturedRevision = previousRevision

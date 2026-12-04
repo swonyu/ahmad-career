@@ -3226,6 +3226,15 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertEqual(control.value as? String, "1")
     }
 
+    private func assertPreparationCount(_ expected: Int, button: XCUIElement, arabic: Bool = false,
+                                        file: StaticString = #filePath, line: UInt = #line) {
+        let label = button.label
+        let expectedCount = expected.formatted(.number.locale(Locale(identifier: arabic ? "ar@numbers=arab" : "en")))
+        let numbers = label.split(whereSeparator: { !$0.isNumber }).map(String.init)
+        XCTAssertEqual(numbers, [expectedCount], "Prepare must show the next batch size in “\(label)”",
+                       file: file, line: line)
+    }
+
     @MainActor
     func testReviewChoicesIdentifyTheJobBeforeExpansion() {
         for arabic in [false, true] {
@@ -3434,6 +3443,8 @@ final class CareerFinderUITests: XCTestCase {
             }
             XCTAssertTrue(visualOn && prepareAfterVisual,
                 "The visual switch tap must enable Prepare; accessibilityTapOn=\(directOn), accessibilityTapPrepare=\(prepareAfterDirect)")
+            reveal(prepare, in: app)
+            assertPreparationCount(1, button: prepare, arabic: arabic)
             app.terminate()
         }
     }
@@ -3486,32 +3497,36 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func prepareAndApproveSearchBatch(_ expected: Int, in app: XCUIApplication) {
+        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        reveal(prepare, in: app)
+        XCTAssertTrue(prepare.isEnabled && prepare.isHittable)
+        assertPreparationCount(expected, button: prepare)
+        prepare.tap()
+        XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 20),
+                      "Each batch must create its own review")
+        let submit = app.buttons["application.review.submit"]
+        // The approval section only appears in the accessibility tree after the list reveals it.
+        for _ in 0..<60 where !submit.exists { app.swipeUp(velocity: .fast) }
+        reveal(submit, in: app, swipes: 20)
+        let count = submit.label.split(whereSeparator: { !$0.isNumber }).map(String.init)
+        XCTAssertEqual(count, [String(expected)], "The review must have the displayed batch size")
+        XCTAssertFalse(submit.isEnabled, "A new exact-digest review requires explicit approval")
+        enableSyntheticApproval(app.switches["application.review.approval"], in: app, swipes: 30)
+        reveal(submit, in: app, swipes: 20)
+        XCTAssertTrue(submit.isEnabled && submit.isHittable)
+        submit.tap()
+        XCTAssertTrue(app.staticTexts["discovery.currentSearchApply.remaining"].waitForExistence(timeout: 20),
+                      "The review sheet must return to the frozen run")
+    }
+
+    @MainActor
     func testCurrentSearchAutoApplyReviewsAll25InTwoExplicitOfflineBatches() {
         let app = openSyntheticCurrentSearchApply("full")
-        let consent = app.switches["discovery.currentSearchApply.consent"]
-        enableSyntheticApproval(consent, in: app)
-        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        enableSyntheticApproval(app.switches["discovery.currentSearchApply.consent"], in: app)
+        let remaining = app.staticTexts["discovery.currentSearchApply.remaining"]
         for expected in [20, 5] {
-            reveal(prepare, in: app)
-            XCTAssertTrue(prepare.isEnabled && prepare.isHittable)
-            prepare.tap()
-            XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 20),
-                          "Each batch must create its own review")
-            let submit = app.buttons["application.review.submit"]
-            // The review uses a lazy List: its approval section has no AX node
-            // until the actual 20-item first batch has been scrolled into view.
-            for _ in 0..<60 where !submit.exists { app.swipeUp(velocity: .fast) }
-            reveal(submit, in: app, swipes: 20)
-            XCTAssertTrue(submit.exists, "The full review must have a reachable approval action")
-            XCTAssertTrue(submit.label.contains(String(expected)), "Only the current batch may be in this review")
-            XCTAssertFalse(submit.isEnabled, "A new exact-digest review requires explicit approval")
-            let approval = app.switches["application.review.approval"]
-            enableSyntheticApproval(approval, in: app, swipes: 30)
-            reveal(submit, in: app, swipes: 20)
-            XCTAssertTrue(submit.isEnabled && submit.isHittable)
-            submit.tap()
-            let remaining = app.staticTexts["discovery.currentSearchApply.remaining"]
-            XCTAssertTrue(remaining.waitForExistence(timeout: 20), "The review sheet must return to the frozen run")
+            prepareAndApproveSearchBatch(expected, in: app)
             XCTAssertTrue(remaining.label.contains(expected == 20 ? "5" : "0"))
         }
         let approved = app.staticTexts["discovery.currentSearchApply.approved"]
@@ -3521,6 +3536,36 @@ final class CareerFinderUITests: XCTestCase {
                        "A completed frozen set cannot be submitted again")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.employer.fixture-bulk-25").count, 0,
                        "Completed test attempts must not reappear as manual work")
+    }
+
+    @MainActor
+    func testCurrentSearchShowsTheNewBatchWhenAnEarlierAttemptArrives() {
+        let app = openSyntheticCurrentSearchApply("batch-eligibility-refresh")
+        enableSyntheticApproval(app.switches["discovery.currentSearchApply.consent"], in: app)
+        prepareAndApproveSearchBatch(20, in: app)
+        let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+        reveal(prepare, in: app)
+        assertPreparationCount(5, button: prepare)
+        prepare.tap()
+
+        let review = app.navigationBars["Review applications"]
+        let issue = app.staticTexts["discovery.currentSearchApply.issue"]
+        XCTAssertEqual(waitForObservation(timeout: 15) { issue.exists || review.exists }, .completed)
+        XCTAssertFalse(review.exists, "An earlier attempt should update the displayed batch before preparing it")
+        reveal(issue, in: app)
+        XCTAssertTrue(issue.label.contains("The next batch changed"))
+        reveal(prepare, in: app)
+        assertPreparationCount(4, button: prepare)
+        XCTAssertTrue(prepare.isEnabled)
+        capture("batch-reconciled-to-four", app: app)
+        prepare.tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 15))
+        let submit = app.buttons["application.review.submit"]
+        reveal(submit, in: app, swipes: 20)
+        let numbers = submit.label.split(whereSeparator: { !$0.isNumber }).map(String.init)
+        XCTAssertEqual(numbers, ["4"])
+        XCTAssertFalse(submit.isEnabled, "A refreshed batch still requires explicit approval before it can send")
+        XCTAssertFalse(element("application.details.review.synthetic-plan-2.synthetic-job-21", app: app).exists)
     }
 
     @MainActor
@@ -4554,6 +4599,7 @@ final class CareerFinderUITests: XCTestCase {
             let prepare = app.buttons["discovery.currentSearchApply.prepare"]
             reveal(prepare, in: app)
             XCTAssertFalse(prepare.isEnabled, "Opening review from Chat must not approve preparation")
+            assertPreparationCount(20, button: prepare, arabic: arabic)
             XCTAssertFalse(app.buttons["application.review.submit"].exists)
             if !arabic {
                 enableSyntheticApproval(consent, in: app)

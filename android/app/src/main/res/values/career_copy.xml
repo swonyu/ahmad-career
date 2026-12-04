@@ -1135,6 +1135,7 @@
     <string name="c_a212566e6237" formatted="false">"Preferred city text, optional"</string>
     <string name="c_2612d3d490bb" formatted="false">"Prepare a fresh review before applying."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"Prepare application review"</string>
+    <string name="c_bd4504736ffe" formatted="false">"Prepare applications ({0})"</string>
     <string name="c_a11bf3650f84" formatted="false">"Prepare my selected applications with \\(.applicationName)"</string>
     <string name="c_d55b124323c0" formatted="false">"Prepare next batch · up to 20"</string>
     <string name="c_09154a6681fe" formatted="false">"Prepare selected applications"</string>
@@ -1749,6 +1750,7 @@
     <string name="c_63f4053c0c3b" formatted="false">"The microphone could not start. You can type your question."</string>
     <string name="c_ac98abf44440" formatted="false">"The new workspace starts empty. Service records remain on the service. You will need a new pairing code to reconnect."</string>
     <string name="c_d08d73bed450" formatted="false">"The next action could not be read or saved. Original data and your session draft are preserved."</string>
+    <string name="c_81aac2ca03e6" formatted="false">"The next batch changed. Review the remaining jobs before continuing."</string>
     <string name="c_45585a865e6d" formatted="false">"The opportunity could not be saved. Your next-action draft is preserved."</string>
     <string name="c_1249013f7c38" formatted="false">"The opportunity could not be saved. Your record draft is preserved."</string>
     <string name="c_a8509f599942" formatted="false">"The original historical text record is unavailable. Your earlier file is kept."</string>

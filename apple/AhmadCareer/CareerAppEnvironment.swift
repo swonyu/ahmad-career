@@ -672,6 +672,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private var attempts: [[String: ApplicationValue]] = []
     private var plans: [[String: ApplicationValue]] = []
     private var planCount = 0
+    private var refreshesAfterApproval = 0
     private var profileRevision = 0
     private var cvName = "CV-A.pdf"
     private var savedCVProfile: [String: ApplicationValue]?
@@ -779,6 +780,21 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             if mode == "cv-refresh-before-preparation", firstPageRequests > 0, profileRevision == 0 {
                 profileRevision = 1
                 cvName = "CV-B.pdf"
+            }
+            if mode == "batch-eligibility-refresh", planCount == 1, plans.isEmpty,
+               attempts.contains(where: { $0["state"]?.string == "confirmed" }) {
+                refreshesAfterApproval += 1
+                // The first read completes the earlier submission. The next read
+                // discovers that another client already applied to the 21st job.
+                if refreshesAfterApproval == 2 {
+                    let url = ApplicationValue.string("https://jobs.lever.co/career-fixture/00000021-0000-4000-8000-000000000000")
+                    savedJobs.append(["id": .string("synthetic-job-21"), "url": url,
+                        "title": .string("Synthetic role 21"), "company": .string("Synthetic employer")])
+                    attempts.append(["id": .string("synthetic-external-attempt"), "jobId": .string("synthetic-job-21"),
+                        "url": url, "state": .string("confirmed"), "provider": .string("lever"),
+                        "evidenceMode": .string("test"), "mode": .string("test"),
+                        "applicationId": .string("synthetic-external-receipt")])
+                }
             }
             var result: [String: ApplicationValue] = [
                 "ok": .bool(true), "workspaceId": .string(wrongWorkspace ? "wrong-workspace" : workspaceID),

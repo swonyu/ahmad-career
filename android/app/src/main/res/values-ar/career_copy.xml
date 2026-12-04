@@ -1135,6 +1135,7 @@
     <string name="c_a212566e6237" formatted="false">"اسم المدينة المفضلة، اختياري"</string>
     <string name="c_2612d3d490bb" formatted="false">"أعدّ مراجعة جديدة قبل التقديم."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"إعداد مراجعة التقديم"</string>
+    <string name="c_bd4504736ffe" formatted="false">"تجهيز الطلبات ({0})"</string>
     <string name="c_a11bf3650f84" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d55b124323c0" formatted="false">"تجهيز الدفعة التالية · حتى 20 طلبًا"</string>
     <string name="c_09154a6681fe" formatted="false">"تحضير طلبات التقديم المحددة"</string>
@@ -1749,6 +1750,7 @@
     <string name="c_63f4053c0c3b" formatted="false">"تعذّر تشغيل الميكروفون. يمكنك كتابة سؤالك."</string>
     <string name="c_ac98abf44440" formatted="false">"تبدأ مساحة العمل الجديدة فارغة. تبقى سجلات الخدمة على الخدمة. ستحتاج إلى رمز ربط جديد لإعادة الاتصال."</string>
     <string name="c_d08d73bed450" formatted="false">"تعذرت قراءة الخطوة التالية أو حفظها. بقيت البيانات الأصلية ومسودة الجلسة كما هي."</string>
+    <string name="c_81aac2ca03e6" formatted="false">"تغيّرت الدفعة التالية. راجع الوظائف المتبقية قبل المتابعة."</string>
     <string name="c_45585a865e6d" formatted="false">"تعذر حفظ الفرصة. بقيت مسودة الخطوة التالية محفوظة."</string>
     <string name="c_1249013f7c38" formatted="false">"تعذّر حفظ الفرصة. مسودة سجلك محفوظة."</string>
     <string name="c_a8509f599942" formatted="false">"سجل النص السابق الأصلي غير متاح. ملفك السابق محفوظ."</string>
