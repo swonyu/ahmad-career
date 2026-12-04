@@ -3814,12 +3814,11 @@ final class CareerFinderUITests: XCTestCase {
             search.tap()
             reveal(entry, in: app)
             XCTAssertTrue(entry.isHittable, "The original search must finish before changing a filter")
-            let city = app.textFields["discovery.location"]
-            revealTowardTop(city, in: app, swipes: 8)
-            replace(city, with: "Toronto", in: app)
-            let openChat = app.buttons["discovery.voice"]
-            XCTAssertTrue(openChat.isHittable)
-            openChat.tap()
+            let remote = app.switches["discovery.remote"]
+            revealTowardTop(remote, in: app, swipes: 8)
+            remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(remote.value as? String, "1")
+            tab(chat, in: app)
             askForReview()
             XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
             XCTAssertTrue(app.tabBars.buttons[chat].isSelected, "Unsubmitted filter edits cannot reuse the previous search")
