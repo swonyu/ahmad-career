@@ -3633,19 +3633,33 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
         voice.tap()
         let input = app.descendants(matching: .any)["voice.question"]
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        input.typeText("Could you check my CV?")
         let ask = app.buttons["voice.ask"]
-        reveal(ask, in: app)
-        ask.tap()
         let reply = app.staticTexts["voice.reply"]
-        let outcome = waitForObservation(timeout: 10) { reply.exists && reply.label == "PDF CV added" }
-        XCTAssertEqual(outcome, .completed, "CV assistant reply: \(reply.exists ? reply.label : "(not visible)")")
+        func askAboutCV(expecting fragments: [String]) {
+            reveal(input, in: app)
+            input.tap()
+            input.typeText("Could you check my CV?")
+            reveal(ask, in: app)
+            ask.tap()
+            let outcome = waitForObservation(timeout: 10) {
+                reply.exists && fragments.allSatisfy { reply.label.contains($0) }
+            }
+            XCTAssertEqual(outcome, .completed, "CV assistant reply: \(reply.exists ? reply.label : "(not visible)")")
+        }
+        askAboutCV(expecting: ["Name, email and PDF CV added"])
         let profile = app.buttons["voice.profile"]
         reveal(profile, in: app)
         profile.tap()
-        XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 5))
+        let editor = app.navigationBars["Application profile"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        replace(app.textFields["application.email"], with: "", in: app)
+        finishTyping(in: app)
+        editor.buttons["Cancel"].tap()
+        let save = app.buttons["Save draft on this phone"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(waitForObservation(timeout: 5) { !editor.exists } == .completed)
+        askAboutCV(expecting: ["PDF CV added", "Add your email"])
     }
 
     @MainActor
@@ -3722,10 +3736,11 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testInAppVoiceAssistantKeepsAskReachableWithLargestTextAndKeyboard() {
         for (language, searchTab, question, askLabel, expected, profileTitle) in [
-            ("(en)", "Search", "Is my CV ready?", "Ask", "PDF CV needed", "Application profile"),
+            ("(en)", "Search", "Is my CV ready?", "Ask", "Name, email and PDF CV added", "Application profile"),
             ("(ar)", "البحث", "هل سيرتي الذاتية جاهزة؟", "اسأل", "السيرة الذاتية بصيغة PDF مطلوبة", "ملف التقديم")
         ] {
-            let app = launch(largeText: true, languages: language)
+            let hasCV = language == "(en)"
+            let app = launch(largeText: true, languages: language, savedSaudiCity: hasCV ? "Riyadh" : nil, savedCVSearch: hasCV)
             tab(searchTab, in: app)
             let voice = app.buttons["discovery.voice"]
             XCTAssertTrue(voice.waitForExistence(timeout: 5) && voice.isHittable)

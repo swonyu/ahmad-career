@@ -422,7 +422,10 @@ struct NativeVoiceAssistant: View {
             return l10n.format("Saved jobs due for follow-up today or earlier: {0}.", [count.formatted(.number.locale(l10n.locale))])
         case .cv:
             showProfileAction = true
-            return l10n(applications.profileReadiness.resumeReady ? "PDF CV added" : "PDF CV needed")
+            let readiness = applications.profileReadiness
+            guard readiness.resumeReady else { return l10n("PDF CV needed") }
+            if readiness.ready { return l10n(readiness.summary) }
+            return l10n("PDF CV added") + "\n" + l10n(readiness.nextAction)
         case .analyzeFirstResult:
             let needsSearch = l10n("Run a search first, then ask me to analyze the first result.")
             guard let searchRevision, discovery.searchRevision == searchRevision, discovery.currentSearchQuery != nil,
