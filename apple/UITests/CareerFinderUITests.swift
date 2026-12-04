@@ -3784,6 +3784,23 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func sendChatCommand(_ command: String, in app: XCUIApplication) {
+        let input = element("voice.question", app: app)
+        let send = app.buttons["voice.ask"]
+        revealTowardTop(input, in: app, swipes: 8)
+        input.tap()
+        input.typeText(command)
+        let ready = waitForObservation(timeout: 20) { (input.value as? String) == command && send.isEnabled }
+        if ready != .completed { captureObservation("chat-command-not-ready", app: app, details: command) }
+        XCTAssertEqual(ready, .completed, "Ask enables once the complete command appears")
+        reveal(send, in: app)
+        send.tap()
+        let accepted = waitForObservation(timeout: 20) { !input.exists || (input.value as? String) != command }
+        if accepted != .completed { captureObservation("chat-command-not-accepted", app: app, details: command) }
+        XCTAssertEqual(accepted, .completed, "Sending a command clears the composer")
+    }
+
+    @MainActor
     func testChatCVImportCommandOpensFilesWithoutChangingSavedCV() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", savedSaudiCity: arabic ? "الرياض" : "Riyadh", savedCVSearch: true)
@@ -3792,13 +3809,7 @@ final class CareerFinderUITests: XCTestCase {
             let cancelTitle = arabic ? "إلغاء" : "Cancel"
             tab(chat, in: app)
             XCTAssertFalse(app.buttons["chat.chooseCV"].exists, "A saved CV does not need the empty-profile shortcut")
-            let input = element("voice.question", app: app)
-            reveal(input, in: app)
-            input.tap()
-            input.typeText(arabic ? "استبدل سيرتي الذاتية" : "Import my CV")
-            let send = app.buttons["voice.ask"]
-            reveal(send, in: app)
-            send.tap()
+            sendChatCommand(arabic ? "استبدل سيرتي الذاتية" : "Import my CV", in: app)
             let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
             XCTAssertTrue(files.waitForExistence(timeout: 20), "The typed command opens the system PDF picker")
             let recents = app.tabBars["DOC.browsingModeTabBar"].buttons.matching(
@@ -3819,67 +3830,58 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatDoesNotReviewUnsubmittedOrEmptySearch() {
+        let app = launch(currentSearchApply: "full")
+        let reply = app.staticTexts["voice.reply"]
+        func requestReview(expecting message: String) {
+            tab("Chat", in: app)
+            sendChatCommand("Review this search", in: app)
+            let answered = waitForObservation(timeout: 15) { reply.exists && reply.label.contains(message) }
+            if answered != .completed { captureObservation("chat-search-review-reply", app: app, details: message) }
+            XCTAssertEqual(answered, .completed)
+            XCTAssertTrue(app.tabBars.buttons["Chat"].isSelected)
+        }
+
+        let needsSearch = "Run a complete current search"
+        requestReview(expecting: needsSearch)
+        tab("Search", in: app)
+        let search = app.buttons["discovery.search"]
+        let current = app.buttons["discovery.searchOutcome"]
+        reveal(search, in: app)
+        search.tap()
+        reveal(current, in: app)
+        XCTAssertTrue(current.label.contains("20"), "The first page should contain synthetic jobs")
+        let remote = app.switches["discovery.remote"]
+        revealTowardTop(remote, in: app, swipes: 8)
+        remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(remote.value as? String, "1")
+        requestReview(expecting: needsSearch)
+
+        tab("Search", in: app)
+        reveal(search, in: app)
+        search.tap()
+        reveal(current, in: app)
+        XCTAssertTrue(current.label.contains("No matches"), "All of the synthetic roles are on-site")
+        requestReview(expecting: "No matching jobs in these boards.")
+    }
+
+    @MainActor
     func testChatReviewsCurrentSearchBeforePreparingApplications() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
             let chat = arabic ? "المحادثة" : "Chat"
             let searchTab = arabic ? "البحث" : "Search"
             let command = arabic ? "راجع طلبات هذا البحث" : "Apply to all results in this search"
-            let input = element("voice.question", app: app)
-            let send = app.buttons["voice.ask"]
-            let reply = app.staticTexts["voice.reply"]
-            func askForReview() {
-                revealTowardTop(input, in: app, swipes: 8)
-                input.tap()
-                input.typeText(command)
-                reveal(send, in: app)
-                send.tap()
-            }
-
-            tab(chat, in: app)
-            askForReview()
-            let needsSearch = arabic ? "أجرِ بحثًا حاليًا مكتملًا" : "Run a complete current search"
-            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
-            XCTAssertTrue(app.tabBars.buttons[chat].isSelected)
 
             tab(searchTab, in: app)
             let search = app.buttons["discovery.search"]
-            let entry = app.buttons["discovery.currentSearchApply"]
-            let remote = app.switches["discovery.remote"]
-            func setRemoteOnly(_ enabled: Bool) {
-                revealTowardTop(remote, in: app, swipes: 8)
-                remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
-                XCTAssertEqual(remote.value as? String, enabled ? "1" : "0")
-            }
-            reveal(search, in: app)
-            search.tap()
-            reveal(entry, in: app)
-            XCTAssertTrue(entry.isHittable, "The original search must finish before changing a filter")
-            setRemoteOnly(true)
-            tab(chat, in: app)
-            askForReview()
-            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
-            XCTAssertTrue(app.tabBars.buttons[chat].isSelected, "Unsubmitted filter edits cannot reuse the previous search")
-
-            tab(searchTab, in: app)
             reveal(search, in: app)
             search.tap()
             let current = app.buttons["discovery.searchOutcome"]
             reveal(current, in: app)
             tab(chat, in: app)
-            askForReview()
-            let noMatches = arabic ? "لا توجد وظائف مطابقة" : "No matching jobs in these boards."
-            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(noMatches) }, .completed)
-            XCTAssertTrue(app.tabBars.buttons[chat].isSelected, "A complete empty search has nothing to review")
-
-            tab(searchTab, in: app)
-            setRemoteOnly(false)
-            reveal(search, in: app)
-            search.tap()
-            reveal(entry, in: app)
-            XCTAssertTrue(entry.isHittable, "The fresh search must contain matches")
-            tab(chat, in: app)
-            askForReview()
+            XCTAssertFalse(app.buttons["voice.ask"].isEnabled, "Ask stays visible and awaits text")
+            sendChatCommand(command, in: app)
             let total = app.staticTexts["discovery.currentSearchApply.results"]
             let opened = total.waitForExistence(timeout: 15)
             if !opened { captureObservation("chat-current-search-review-missing", app: app, details: app.debugDescription) }

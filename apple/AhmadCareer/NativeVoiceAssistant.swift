@@ -436,32 +436,38 @@ struct NativeVoiceAssistant: View {
                             .focused($composing)
                             .disabled(audio.phase != .idle || working != nil)
                             .accessibilityIdentifier("voice.question")
-                        if reply == nil || !trimmedQuestion.isEmpty {
-                            Button(l10n("Ask"), action: ask)
-                                .frame(minHeight: 44)
+                        HStack(spacing: 12) {
+                            Button(action: ask) {
+                                Text(l10n("Ask")).frame(minWidth: 44, minHeight: 44)
+                            }
+                                .buttonStyle(.borderedProminent)
                                 .disabled(!canAsk)
                                 .accessibilityIdentifier("voice.ask")
+                            Spacer()
+                            if audio.phase == .listening {
+                                Button { audio.stopListening() } label: {
+                                    Label(l10n("Stop listening"), systemImage: "stop.circle.fill")
+                                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                                }.buttonStyle(.borderless).accessibilityIdentifier("voice.stop")
+                            } else if audio.phase != .idle {
+                                ProgressView().frame(minWidth: 44, minHeight: 44)
+                                    .accessibilityLabel(l10n("Preparing voice input…"))
+                            } else {
+                                Button {
+                                    composing = false
+                                    startingVoice = Task { await audio.listen(locale: speechLocale) }
+                                } label: {
+                                    Label(l10n("Start listening"), systemImage: "mic")
+                                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                                }.buttonStyle(.borderless).disabled(working != nil)
+                                    .accessibilityIdentifier("voice.listen")
+                            }
                         }
-                        if reply == nil, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
+                        if reply == nil, !composing, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
                            !applications.profileReadiness.resumeReady {
                             Button { profileRoute = .chooseCV } label: {
                                 Label(l10n("Choose a PDF CV"), systemImage: "doc.badge.plus").frame(minHeight: 44)
                             }.accessibilityIdentifier("chat.chooseCV")
-                        }
-                        if audio.phase == .listening {
-                            Button { audio.stopListening() } label: {
-                                Label(l10n("Stop listening"), systemImage: "stop.circle.fill").frame(minHeight: 44)
-                            }.accessibilityIdentifier("voice.stop")
-                        } else if audio.phase != .idle {
-                            ProgressView(l10n("Preparing voice input…"))
-                        } else {
-                            Button {
-                                composing = false
-                                startingVoice = Task { await audio.listen(locale: speechLocale) }
-                            } label: {
-                                Label(l10n("Start listening"), systemImage: "mic").frame(minHeight: 44)
-                            }.disabled(working != nil)
-                                .accessibilityIdentifier("voice.listen")
                         }
                         if let issue = audio.issue {
                             Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
