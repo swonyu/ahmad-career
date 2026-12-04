@@ -1726,6 +1726,7 @@
     <string name="c_53f2b0c42de9" formatted="false">"مُسحت مراقبة تنبيهات البحث السابقة بعد تغيير مساحة العمل."</string>
     <string name="c_5a8f0838e3b8" formatted="false">"تعذرت قراءة ملف البحث السابق، وقد احتُفظ به ولم تستبدله النسخة الاحتياطية."</string>
     <string name="c_8ffacb178f65" formatted="false">"دليل جهات العمل غير مكتمل. لم تتغير اللوحات المحفوظة."</string>
+    <string name="c_4d00e9322a45" formatted="false">"لم توفّر جهة العمل متطلبات تقديم مُراجَعة لهذا الإعلان."</string>
     <string name="c_291efa1bcc2f" formatted="false">"لم تعد جهة العمل تعرض هذه الوظيفة. لم يُرسل أي طلب تقديم."</string>
     <string name="c_90df3502130c" formatted="false">"انتهت صلاحية متطلبات جهة العمل قبل الإرسال. لم يُرسل شيء."</string>
     <string name="c_3df87cde8712" formatted="false">"لم تتضمن استجابة جهة العمل إعلانات سعودية صالحة. النتائج السابقة محفوظة."</string>
@@ -1950,6 +1951,7 @@
     <string name="c_c455126216ae" formatted="false">"لا تحتوي هذه النسخة السابقة على سجل استرداد أصلي. اختر مراجعة نسخة الاسترداد السابقة لاستعادة بياناتها المحفوظة."</string>
     <string name="c_a1adeacd20ed" formatted="false">"تغيرت هذه المراجعة السابقة. أعدّ الخيارات المحدّثة بدلًا منها."</string>
     <string name="c_ddfbada7d63f" formatted="false">"لم تعد مساحة العمل السابقة هذه متاحة."</string>
+    <string name="c_86c602334526" formatted="false">"لم تربط جهة العمل خدمة تقديم معتمدة."</string>
     <string name="c_9f0a881eb9ab" formatted="false">"تطلب جهة العمل: {0}. راجع هذه الحقول قبل الإرسال."</string>
     <string name="c_eebe65eac6d5" formatted="false">"تتجاوز كل النتائج المؤهلة سعة مساحة العمل. ضيّق البحث ثم تحقّق منها مجددًا."</string>
     <string name="c_2e06707686bd" formatted="false">"هذا التصدير كبير جدًا. صدّر دون بيانات ملفات PDF، ثم احفظ ملف PDF منفصلًا."</string>

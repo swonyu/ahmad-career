@@ -2820,7 +2820,7 @@ struct NativeApplicationReview: View {
                             TextField(l10n(messageTitle), text: Binding(
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
                                 set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = nil }
-                            ), axis: .vertical)
+                            ), prompt: Text(l10n(messageTitle)).foregroundColor(NativeDesign.muted), axis: .vertical)
                                 .focused($focusedMessage, equals: jobID)
                                 .multilineTextAlignment(.leading)
                                 .accessibilityLabel(l10n(messageTitle) + " · " + jobContext)
@@ -2950,10 +2950,10 @@ struct NativeApplicationReview: View {
                         }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(l10n("Refresh")) {
-                            Task {
-                                await model.refresh()
-                            }
+                        Button {
+                            Task { await model.refresh() }
+                        } label: {
+                            Label(l10n("Refresh"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
                         }.disabled(model.busy)
                     }
                 }

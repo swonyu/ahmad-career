@@ -4949,6 +4949,12 @@ final class CareerFinderUITests: XCTestCase {
             let employerLink = element("application.review.employerLink.synthetic-job-2", app: app)
             reveal(employerLink, in: app, swipes: 14)
             XCTAssertTrue(employerLink.isHittable)
+            let fallbackReason = arabic ? "لم تربط جهة العمل خدمة تقديم معتمدة."
+                : "This employer has not connected an authorized application integration."
+            let reason = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", fallbackReason)).firstMatch
+            revealTowardTop(reason, in: app, swipes: 3)
+            XCTAssertTrue(reason.isHittable)
+            capture("required-choices-fallback-\(suffix)", app: app)
             let approval = app.switches["application.review.approval"]
             reveal(approval, in: app)
             XCTAssertEqual(approval.value as? String, "0")

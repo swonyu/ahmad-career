@@ -1726,6 +1726,7 @@
     <string name="c_53f2b0c42de9" formatted="false">"The earlier search alert watch was cleared after changing workspaces."</string>
     <string name="c_5a8f0838e3b8" formatted="false">"The earlier search file is unreadable and was preserved. It was not replaced by the backup."</string>
     <string name="c_8ffacb178f65" formatted="false">"The employer directory was incomplete. Your saved boards are unchanged."</string>
+    <string name="c_4d00e9322a45" formatted="false">"The employer has not supplied reviewed requirements for this posting."</string>
     <string name="c_291efa1bcc2f" formatted="false">"The employer no longer lists this posting. No application was sent."</string>
     <string name="c_90df3502130c" formatted="false">"The employer requirements expired before dispatch. Nothing was sent."</string>
     <string name="c_3df87cde8712" formatted="false">"The employer response contained no valid Saudi listings. Previous results are preserved."</string>
@@ -1950,6 +1951,7 @@
     <string name="c_c455126216ae" formatted="false">"This earlier copy has no original historical recovery record. Choose Review earlier recovery copy to recover its saved data."</string>
     <string name="c_a1adeacd20ed" formatted="false">"This earlier review was changed. Prepare the updated choices instead."</string>
     <string name="c_ddfbada7d63f" formatted="false">"This earlier workspace is no longer available."</string>
+    <string name="c_86c602334526" formatted="false">"This employer has not connected an authorized application integration."</string>
     <string name="c_9f0a881eb9ab" formatted="false">"This employer requires: {0}. Review those fields before submitting."</string>
     <string name="c_eebe65eac6d5" formatted="false">"This entire eligible set exceeds workspace capacity. Narrow the search and check again."</string>
     <string name="c_2e06707686bd" formatted="false">"This export is too large. Export without PDF bytes, then save the PDF separately."</string>
