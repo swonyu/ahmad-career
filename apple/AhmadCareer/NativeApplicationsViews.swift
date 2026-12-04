@@ -1043,13 +1043,16 @@ struct NativeApplicationProfileEditor: View {
                             if let hash = draft.resumeSHA256 {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(l10n("CV fingerprint")).font(.caption)
-                                    Text(hash).environment(\.layoutDirection, .leftToRight)
+                                    Text(verbatim: hash).environment(\.layoutDirection, .leftToRight)
                                         .font(.caption.monospaced()).textSelection(.enabled)
                                         .fixedSize(horizontal: false, vertical: true)
-                                        .accessibilityIdentifier("profile.cvFingerprint")
                                 }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(l10n("CV fingerprint"))
+                                .accessibilityValue(Text(verbatim: hash))
+                                .accessibilityIdentifier("profile.cvFingerprint")
                             }
-                        }.accessibilityIdentifier("profile.cvFileDetails")
+                        }
                     }
                     linkedInPDFImport
                     if !draft.resumeName.isEmpty {
