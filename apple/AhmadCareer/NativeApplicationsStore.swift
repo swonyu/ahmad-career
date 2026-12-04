@@ -171,6 +171,13 @@ final class NativeApplicationsStore: ObservableObject {
         state.recoveredOpportunityDrafts.filter { $0.scope == state.recordScope }.map(\.draft)
     }
     var profileReadiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
+    var preparationProfileSetup: (title: String, choosePDF: Bool)? {
+        if profileNeedsSync || profileEditing { return ("Review your application profile", false) }
+        let readiness = profileReadiness
+        if !readiness.resumeReady { return ("Choose a PDF CV", true) }
+        if !readiness.nameReady || !readiness.emailReady { return (readiness.nextAction, false) }
+        return nil
+    }
     /// Hosted LinkedIn sign-in follows the saved service, including after that service disconnects.
     var offersHostedLinkedInSignIn: Bool { MobileApplicationPolicy.isHostedService(state.serviceAddress) }
     func currentLinkedInSuggestion(for context: ApplicationProfileEditContext) -> LinkedInProfileSuggestion? {

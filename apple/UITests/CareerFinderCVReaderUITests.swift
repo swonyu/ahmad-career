@@ -199,6 +199,57 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testApplyFillsProfileBeforeReviewingTheSameSavedJob() throws {
+        for selectedLanguage in ["en", "ar"] {
+            try configure(selectedLanguage)
+            let app = try launchIsolatedGuest(currentSearch: true)
+            try tap(app.buttons["discovery.search"], app: app)
+            try tap(app.buttons["discovery.job.fixture-bulk-1"], app: app)
+            try tap(app.buttons["discovery.saveOpportunity"], app: app)
+            try wait("The discovered job is saved", app: app) { item("discovery.saved", app: app).exists }
+            try tab("Apply", "التقديم", app: app)
+            let opportunity = app.buttons["applications.select.synthetic-job-1"]
+            try tap(opportunity, app: app)
+            let action = app.buttons["applications.review"]
+            let choosePDF = localized("Choose a PDF CV", "اختر سيرة ذاتية بصيغة PDF")
+            try require(action.isEnabled && action.label == choosePDF,
+                        "The selected job must offer CV setup before review. Actual action: \(action.label)", app: app)
+            captureCV("apply-cv-required", app: app)
+            try tap(action, app: app)
+
+            let profileTitle = localized("Application profile", "ملف التقديم")
+            modalNavigationTitle = profileTitle
+            let filename = "CV-Reader-Review.pdf"
+            try selectPDF(filename, app: app, pickerAlreadyOpen: true)
+            try nav(localized("Save", "حفظ"), app: app)
+            try wait("Saving the CV returns to the same selected opportunity", app: app, timeout: 20) {
+                modalIsClosed(profileTitle, app: app) && action.isEnabled &&
+                    action.label.hasPrefix(localized("Review applications", "مراجعة الطلبات")) &&
+                    opportunity.value as? String == localized("Selected", "محدد")
+            }
+            modalNavigationTitle = nil
+            let numbers = action.label.split(whereSeparator: { !$0.isNumber }).map(String.init)
+            try require(numbers == [localized("1", "١")], "Exactly one selected job is offered for review", app: app)
+            try tap(action, app: app)
+
+            let reviewTitle = localized("Review applications", "مراجعة الطلبات")
+            modalNavigationTitle = reviewTitle
+            try wait("Apply opens a review for the selected job", app: app) {
+                navigationBars(reviewTitle, app: app).count == 1
+            }
+            let posting = "review.synthetic-plan-1.synthetic-job-1"
+            try tap(detail(posting, app: app), app: app)
+            let resume = detail(posting, suffix: ".resume", app: app)
+            try reveal(resume, app: app)
+            try require(resume.label.contains(filename), "The review uses the saved PDF for this job", app: app)
+            captureCV("apply-review-with-saved-cv", app: app)
+            let submit = app.buttons["application.review.submit"]
+            try reveal(submit, app: app)
+            try require(!submit.isEnabled, "Saving a CV and opening review leaves submission unapproved", app: app)
+            app.terminate()
+        }
+    }
+
     func testChatImportsPDFAndFillsProfileBeforeSaving() throws {
         try configure("en")
         let app = try launchIsolatedGuest()

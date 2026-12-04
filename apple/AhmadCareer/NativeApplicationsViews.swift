@@ -164,12 +164,17 @@ private struct NativeHistoricalRecovery: View {
 }
 
 struct NativeApplicationsScreen: View {
+    private enum ProfileDestination: String, Identifiable {
+        case editor, pdf
+        var id: Self { self }
+    }
+
     @NativeLocalization private var l10n
     @EnvironmentObject private var model: NativeApplicationsStore
     @EnvironmentObject private var career: NativeCareerStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var profileSheet = false
+    @State private var profileSheet: ProfileDestination?
     @State private var connectionSheet = false
     @State private var addSheet = false
     @State private var reviewSheet = false
@@ -192,6 +197,10 @@ struct NativeApplicationsScreen: View {
     }
 
     private var hasSavedOpportunities: Bool { !model.savedOpportunities.isEmpty || !career.savedJobs.isEmpty }
+    private var reviewProfileSetup: (title: String, choosePDF: Bool)? {
+        guard model.submissionAvailable, !model.selected.isEmpty else { return nil }
+        return model.preparationProfileSetup
+    }
     private var reviewActionTitle: String {
         guard model.connected else { return l10n(hasSavedOpportunities ? "Open saved jobs" : "Search jobs") }
         if model.mode != "test" && model.liveSubmissionEnabled != true {
@@ -219,6 +228,8 @@ struct NativeApplicationsScreen: View {
         }
     }
     var body: some View {
+        let setup = reviewProfileSetup
+        let actionTitle = setup.map { l10n($0.title) } ?? reviewActionTitle
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
@@ -314,13 +325,14 @@ struct NativeApplicationsScreen: View {
                 VStack(spacing: 8) {
                     Button {
                         if !model.connected { navigation.selectedTab = hasSavedOpportunities ? 3 : 1 }
+                        else if let currentSetup = reviewProfileSetup { profileSheet = currentSetup.choosePDF ? .pdf : .editor }
                         else { Task { await model.prepare(manualAppliedURLs: appliedURLs); reviewSheet = model.plan != nil } }
                     } label: {
                         Group {
                             if dynamicTypeSize.isAccessibilitySize {
                                 VStack(alignment: .leading, spacing: 8) {
                                     if model.busy { ProgressView().tint(ApplyDesign.actionText) }
-                                    Text(reviewActionTitle)
+                                    Text(actionTitle)
                                         .font(.subheadline.weight(.semibold))
                                         .multilineTextAlignment(.leading).lineLimit(nil)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -329,8 +341,9 @@ struct NativeApplicationsScreen: View {
                             } else {
                                 HStack {
                                     if model.busy { ProgressView().tint(ApplyDesign.actionText) }
-                                    Image(systemName: "paperplane.fill")
-                                    Text(reviewActionTitle).font(.subheadline.weight(.semibold))
+                                    Image(systemName: setup == nil ? "paperplane.fill" : "person.crop.rectangle")
+                                        .accessibilityHidden(true)
+                                    Text(actionTitle).font(.subheadline.weight(.semibold))
                                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 4)
                                     Image(systemName: "arrow.forward")
@@ -341,7 +354,7 @@ struct NativeApplicationsScreen: View {
                     .buttonStyle(.plain).foregroundStyle(ApplyDesign.actionText)
                     .background(ApplyDesign.actionFill, in: RoundedRectangle(cornerRadius: 16))
                     .accessibilityIdentifier(model.connected ? "applications.review" : "applications.manual")
-                    .accessibilityLabel(reviewActionTitle)
+                    .accessibilityLabel(actionTitle)
                     .disabled(model.busy || model.connected && model.selected.isEmpty)
                     .opacity(model.busy || model.connected && model.selected.isEmpty ? 0.65 : 1)
                     if model.connected && !dynamicTypeSize.isAccessibilitySize {
@@ -352,7 +365,9 @@ struct NativeApplicationsScreen: View {
                 }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).background(ApplyDesign.canvas)
             }
         }
-        .sheet(isPresented: $profileSheet) { NativeApplicationProfileEditor(model: model) }
+        .sheet(item: $profileSheet) { destination in
+            NativeApplicationProfileEditor(model: model, openPickerOnAppear: destination == .pdf)
+        }
         .sheet(isPresented: $connectionSheet) { NativeApplicationConnection(model: model) }
         .sheet(isPresented: $addSheet, onDismiss: speakAddedOpportunity) {
             NativeOpportunityEditor(model: model, onAdded: { announcement.completedAdd($0) })
@@ -405,7 +420,7 @@ struct NativeApplicationsScreen: View {
     }
     private var profileCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-          Button { profileSheet = true } label: {
+          Button { profileSheet = .editor } label: {
             HStack(alignment: .center, spacing: 14) {
                 Image(systemName: "person.crop.rectangle")
                     .font(.title2).foregroundStyle(ApplyDesign.accent)

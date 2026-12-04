@@ -705,7 +705,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             planCount = 1
         }
     }
-    private var includesReviewCV: Bool { mode == "cv-rereview" || mode == "cv-refresh-before-preparation" }
+    private var includesReviewCV: Bool {
+        ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification"].contains(mode)
+    }
     private var profile: [String: ApplicationValue] {
         if let savedCVProfile { return savedCVProfile }
         let hasSavedCV = mode != "cv-file-verification"
@@ -857,6 +859,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             profileRevision += 1; cvName = "CV-B.pdf"
             return ["ok": .bool(true), "profile": .object(profile)]
         case ("prepare", "POST"):
+            if mode == "cv-file-verification", savedCVProfile == nil {
+                throw MobileApplicationError(message: "The synthetic review requires a saved PDF.")
+            }
             guard let ids = body?["jobIds"]?.array.compactMap(\.string), !ids.isEmpty, ids.count <= 20,
                   Set(ids).count == ids.count, ids.allSatisfy({ id in savedJobs.contains { $0["id"]?.string == id } }) else {
                 throw MobileApplicationError(message: "Synthetic preparation needs distinct saved jobs.")

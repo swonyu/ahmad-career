@@ -1407,14 +1407,8 @@ private struct NativeCurrentSearchApply: View {
     private var candidates: [DiscoveryJob] {
         uniqueSupported.filter { !applications.hasPriorApplicationOrMarked(url: $0.url) }
     }
-    private var profileSetupAction: String? {
-        if profileUnsaved { return "Review your application profile" }
-        let readiness = applications.profileReadiness
-        if !readiness.resumeReady { return "Choose a PDF CV" }
-        return readiness.nameReady && readiness.emailReady ? nil : readiness.nextAction
-    }
     private var preparationSelection: PreparationSelection? {
-        guard snapshot != nil, frozenTargets.isEmpty, profileSetupAction == nil else { return nil }
+        guard snapshot != nil, frozenTargets.isEmpty, applications.preparationProfileSetup == nil else { return nil }
         return PreparationSelection(profile: applications.profile, revision: applications.revision,
             connection: applications.workspaceActionContext.connection, jobIdentities: candidates.map(identity))
     }
@@ -1453,7 +1447,7 @@ private struct NativeCurrentSearchApply: View {
     private var frozenContextCurrent: Bool {
         guard let capturedProfile else { return false }
         return searchStillHeld && applications.profile == capturedProfile && applications.revision == capturedRevision
-            && profileSetupAction == nil
+            && applications.preparationProfileSetup == nil
     }
     private var searchStillHeld: Bool {
         guard let snapshot, let capturedContext else { return false }
@@ -1474,7 +1468,7 @@ private struct NativeCurrentSearchApply: View {
             || unresolvedSubmission || !applications.availableReviews.isEmpty
     }
     private var canRereview: Bool {
-        profileSetupAction == nil && CurrentSearchApplicationPolicy.offersPreparedBatchRereview(
+        applications.preparationProfileSetup == nil && CurrentSearchApplicationPolicy.offersPreparedBatchRereview(
             searchHeld: searchStillHeld, savedProfileDiffers: savedProfileDiffers,
             batchPrepared: !activeBatch.isEmpty, planOpen: applications.plan != nil,
             runStopped: stopped, submissionBlocked: submissionBlocked)
@@ -1537,7 +1531,7 @@ private struct NativeCurrentSearchApply: View {
                     let priorCount = uniqueJobs.filter { prior.contains(identity($0)) }.count
                     let fullSummary = nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) })
                     let batch = nextBatch
-                    let setupAction = profileSetupAction
+                    let setupAction = applications.preparationProfileSetup
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             if !dynamicTypeSize.isAccessibilitySize {
@@ -1607,7 +1601,7 @@ private struct NativeCurrentSearchApply: View {
                             if !stopped && !batch.isEmpty {
                                 if let setupAction, applications.plan == nil {
                                     Button { showingCVProfile = true } label: {
-                                        Label(l10n(setupAction), systemImage: "person.crop.rectangle")
+                                        Label(l10n(setupAction.title), systemImage: "person.crop.rectangle")
                                             .fixedSize(horizontal: false, vertical: true)
                                             .frame(minHeight: 44)
                                     }

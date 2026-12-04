@@ -32,7 +32,8 @@ def main():
     parser.add_argument("--derived-data", type=Path, help="Reuse an existing local test build cache")
     parser.add_argument("--output", required=True, type=Path, help="A new evidence directory")
     parser.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
-    parser.add_argument("--case", choices=CV_CASES + ("testCVSectionWordingAndEditingSurviveReopening",),
+    parser.add_argument("--case", choices=CV_CASES + ("testCVSectionWordingAndEditingSurviveReopening",
+                                                     "testApplyFillsProfileBeforeReviewingTheSameSavedJob"),
                         action="append", help="Run a specific journey; repeat for additional cases")
     args = parser.parse_args()
     cases = tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
