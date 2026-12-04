@@ -2299,3 +2299,26 @@
 "Search complete. 1 job matched." = "اكتمل البحث. عُثر على وظيفة واحدة.";
 "Run a search first, then ask me to analyze the first result." = "ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
+
+"I can find jobs and explain the first result." = "أستطيع البحث عن وظائف وشرح أول نتيجة.";
+"I can check your CV and count due follow-ups." = "أستطيع التحقق من سيرتك الذاتية وإخبارك بعدد المتابعات المستحقة.";
+"I can open Search, Saved, Apply, Profile, or Settings." = "أستطيع فتح البحث أو المحفوظات أو التقديم أو ملف التقديم أو الإعدادات.";
+"Open Search and enter a role or city." = "افتح البحث وأدخل المسمى الوظيفي أو المدينة.";
+"Choose employer boards to decide where to search." = "اختر جهات التوظيف التي تريد البحث في إعلاناتها.";
+"Run Search again with your current filters." = "أعد البحث باستخدام عوامل التصفية الحالية.";
+"Check the original employer posting to confirm the role is open." = "تحقق من إعلان جهة التوظيف الأصلي للتأكد من أن الوظيفة ما زالت متاحة.";
+"A previous result is kept so you can check it again." = "تبقى النتيجة السابقة معروضة لتتمكن من التحقق منها مجددًا.";
+"Open Profile and choose a PDF CV in Files." = "افتح ملف التقديم واختر سيرتك الذاتية بصيغة PDF من تطبيق الملفات.";
+"Review the details found in your PDF before saving your profile." = "راجع البيانات المستخرجة من ملف PDF قبل حفظ ملف التقديم.";
+"Save an opportunity from its details to find it later in Saved." = "احفظ الفرصة من صفحة تفاصيلها لتجدها لاحقًا في المحفوظات.";
+"Open a saved job to add a follow-up date." = "افتح وظيفة محفوظة لإضافة تاريخ للمتابعة.";
+"You can turn on follow-up reminders in Settings." = "يمكنك تفعيل تذكيرات المتابعة من الإعدادات.";
+"Open Apply to review drafts and application status." = "افتح التقديم لمراجعة المسودات وحالة طلبات التقديم.";
+"When a job opens the employer site, review your details and submit there." = "عند فتح موقع جهة التوظيف، راجع بياناتك وقدّم طلبك هناك.";
+"Tap the gear to open Settings." = "اضغط على رمز الترس لفتح الإعدادات.";
+"Use Language or Appearance to change how Career Finder looks on this iPhone." = "استخدم اللغة أو المظهر لتغيير طريقة عرض Career Finder على هذا الـ iPhone.";
+"Your filters changed after these results were loaded." = "غيّرت عوامل التصفية بعد تحميل هذه النتائج.";
+"There’s no visible job to check yet." = "لا توجد وظيفة معروضة للتحقق منها بعد.";
+"The latest employer check could not confirm the first visible job." = "تعذّر التحقق من الوظيفة الأولى المعروضة خلال آخر فحص لإعلانات جهات التوظيف.";
+"The first visible job is from your current search." = "الوظيفة الأولى المعروضة من بحثك الحالي.";
+"The latest search did not confirm the visible jobs." = "لم يؤكد البحث الأخير الوظائف المعروضة.";

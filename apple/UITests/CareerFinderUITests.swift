@@ -3784,6 +3784,63 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatExplainsItsFeaturesAndTheActualSearchStatusInBothLanguages() {
+        for language in ["en", "ar"] {
+            let arabic = language == "ar"
+            let app = launch(languages: "(\(language))", retainedStaleRows: true)
+            let chat = arabic ? "المحادثة" : "Chat"
+            let searchTab = arabic ? "البحث" : "Search"
+            let input = element("voice.question", app: app)
+            let send = app.buttons["voice.ask"]
+            let reply = app.staticTexts["voice.reply"]
+            func ask(_ words: String, expecting answer: String) {
+                revealTowardTop(input, in: app, swipes: 8)
+                input.tap()
+                input.typeText(words)
+                reveal(send, in: app)
+                send.tap()
+                let received = waitForObservation(timeout: 12) { reply.exists && reply.label.contains(answer) }
+                if received != .completed {
+                    captureObservation("chat-help-\(language)", app: app,
+                                       details: "Question: \(words)\nObserved: \(reply.exists ? reply.label : "(no reply)")")
+                }
+                XCTAssertEqual(received, .completed)
+            }
+
+            let freshness = arabic ? "ليش النتيجة قديمة؟" : "Why is this result stale?"
+            tab(chat, in: app)
+            ask(arabic ? "ماذا يمكنك أن تفعل؟" : "What can you do?",
+                expecting: arabic ? "أستطيع البحث عن وظائف وشرح أول نتيجة" : "I can find jobs and explain the first result")
+            ask(freshness, expecting: arabic ? "لا توجد وظيفة معروضة للتحقق منها بعد" : "There’s no visible job to check yet")
+
+            tab(searchTab, in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app)
+            search.tap()
+            let outcome = app.buttons["discovery.searchOutcome"]
+            reveal(outcome, in: app)
+            outcome.tap()
+            let loadMore = app.buttons["discovery.loadMore"]
+            reveal(loadMore, in: app)
+            loadMore.tap()
+            let first = element("discovery.job.lever:global:synthetic-a:20000000-0000-4000-8000-000000000001", app: app)
+            reveal(first, in: app)
+            let label = arabic ? "نتيجة سابقة" : "Previous result"
+            XCTAssertEqual(waitForObservation(timeout: 8) { first.exists && first.label.contains(label) }, .completed)
+            tab(chat, in: app)
+            ask(freshness, expecting: arabic ? "تعذّر التحقق من الوظيفة الأولى المعروضة" : "The latest employer check could not confirm the first visible job")
+            ask(arabic ? "كيف أصلح ذلك؟" : "How do I fix that?",
+                expecting: arabic ? "أعد البحث باستخدام عوامل التصفية الحالية" : "Run Search again with your current filters")
+            ask(arabic ? "كيف أطبخ الأرز؟" : "What happens in the movie Dune?",
+                expecting: arabic ? "اطلب البحث عن وظائف" : "Try asking me to find jobs")
+            XCTAssertFalse(app.buttons["voice.results"].exists)
+            XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The offline help path must reflect its actual engine")
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testInAppVoiceAssistantContinuesTheVisibleSearch() {
         let app = launch()
         tab("Search", in: app)
