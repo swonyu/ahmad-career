@@ -5009,8 +5009,12 @@ final class CareerFinderUITests: XCTestCase {
 
             let update = app.buttons["application.review.updateChoices"]
             XCTAssertTrue(update.waitForExistence(timeout: 15) && update.isHittable)
-            XCTAssertTrue(choice.staticTexts[arabic ? "لا" : "No"].exists,
-                          "Checking the old review must keep the explicit choice")
+            reveal(choice, in: app, swipes: 8)
+            guard choice.staticTexts[arabic ? "لا" : "No"].exists else {
+                captureObservation("review-stop-answer-missing-\(language)", app: app,
+                                   details: "The status check returned to the original review.")
+                return XCTFail("Checking the old review must keep the explicit choice")
+            }
             update.tap()
             XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists && !check.exists }, .completed)
             assertRetriedAnswerAndApproval(in: app, arabic: arabic)
