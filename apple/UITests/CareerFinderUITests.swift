@@ -4067,6 +4067,82 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatUsesPostingEvidenceForTheFirstEmployerType() {
+        let jobs = [
+            ("Interface designer", "Startup · employer posting", "شركة ناشئة · وفق إعلان جهة العمل"),
+            ("Software engineer", "Government employer · employer posting", "جهة عمل حكومية · وفق إعلان جهة العمل"),
+            ("No date role", "Employer type unconfirmed in this posting.", "نوع جهة العمل غير مؤكد في هذا الإعلان.")
+        ]
+        for arabic in [false, true] {
+            let app = launch(largeText: arabic, languages: arabic ? "(ar)" : "(en)", discoveryDates: true, employerLabels: true)
+            let chat = arabic ? "المحادثة" : "Chat"
+            let search = arabic ? "البحث" : "Search"
+            let detail = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+            let question = arabic ? "هل جهة العمل لأول نتيجة شركة ناشئة أو جهة حكومية؟"
+                : "Is the first employer a startup or government agency?"
+            let reply = app.staticTexts["voice.reply"]
+            let posting = app.buttons["chat.employerPosting"]
+            let detailTypes = app.descendants(matching: .any).matching(identifier: "discovery.detail.employerType")
+            tab(chat, in: app)
+
+            for (index, job) in jobs.enumerated() {
+                let (title, english, translated) = job
+                sendChatCommand(arabic ? "ابحث عن وظائف \(title)" : "Find \(title) jobs", in: app)
+                XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 15))
+                sendChatCommand(question, in: app)
+                let expected = arabic ? translated : english
+                let observed = waitForObservation(timeout: 10) {
+                    reply.exists && reply.label.contains(title) && reply.label.contains(expected)
+                }
+                if observed != .completed {
+                    let actual = reply.exists ? reply.label : "(no reply)"
+                    captureObservation("chat-employer-type-missing", app: app, details: actual)
+                    return XCTFail("Expected the posting evidence for \(title). Actual reply: \(actual)")
+                }
+                XCTAssertFalse(app.staticTexts["voice.engine"].exists, "A posting-based label does not need a model")
+                XCTAssertFalse(app.buttons["chat.reviewSearch"].exists, "An employer lookup must stay focused on its posting")
+                reveal(posting, in: app)
+                capture("chat-employer-\(index)-\(arabic ? "ar" : "en")", app: app)
+                posting.tap()
+                XCTAssertTrue(detail.waitForExistence(timeout: 8))
+                XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "The shortcut must open the same posting")
+                if index < 2 {
+                    let type = detailTypes.firstMatch
+                    for _ in 0..<4 where !type.exists { app.swipeUp() }
+                    XCTAssertTrue(type.exists)
+                    XCTAssertEqual(detailTypes.count, 1, "Read the label once, without a second focus on its decorative symbol")
+                    XCTAssertEqual(type.label, expected)
+                } else {
+                    XCTAssertEqual(detailTypes.count, 0, "A reference to government clients or startup customers is not employer evidence")
+                }
+                detail.buttons.firstMatch.tap()
+                tab(chat, in: app)
+            }
+
+            tab(search, in: app)
+            let role = app.textFields["discovery.keywords"]
+            revealTowardTop(role, in: app, swipes: 8)
+            let previousRole = role.value as? String
+            role.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed)
+            role.typeText("x")
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                guard let edited = role.value as? String else { return false }
+                return edited != previousRole && edited.contains("x")
+            }, .completed, "The real Search field must show an unsent edit")
+            finishTyping(in: app)
+            tab(chat, in: app)
+            XCTAssertFalse(posting.exists, "Changing Search filters hides the original posting action")
+            sendChatCommand(question, in: app)
+            let needsSearch = arabic ? "أجرِ بحثًا حاليًا للتحقق من جهة العمل في أول نتيجة."
+                 : "Run a current search to check the employer in the first result."
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
+            XCTAssertFalse(posting.exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatComparesTheFirstJobUsingSavedSkillsAndOpensReview() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", savedSaudiCity: arabic ? "الرياض" : "Riyadh",

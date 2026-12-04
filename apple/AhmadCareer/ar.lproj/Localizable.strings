@@ -611,6 +611,7 @@
 "Employer search reached its time limit; results may be incomplete." = "انتهت المهلة الزمنية للبحث لدى جهات العمل؛ قد تكون النتائج غير مكتملة.";
 "Employer search was cancelled." = "أُلغي البحث لدى جهات العمل.";
 "Employer searches and links" = "عمليات البحث لدى جهات العمل والروابط";
+"Employer type unconfirmed in this posting." = "نوع جهة العمل غير مؤكد في هذا الإعلان.";
 "Employer updated" = "آخر تحديث من جهة العمل";
 "Employer website" = "موقع جهة العمل";
 "Empty profile fields were filled from this CV on your phone. Check them before Save." = "عُبئت الحقول الفارغة في ملفك الشخصي من هذه السيرة على هاتفك. راجعها قبل الحفظ.";
@@ -1402,6 +1403,7 @@
 "Run Search again with your current filters." = "أعد البحث باستخدام عوامل التصفية الحالية.";
 "Run a complete current search before reviewing all results." = "أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج.";
 "Run a current search before comparing the first job." = "أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك.";
+"Run a current search to check the employer in the first result." = "أجرِ بحثًا حاليًا للتحقق من جهة العمل في أول نتيجة.";
 "Run a search first to open a job." = "ابدأ البحث أولًا ثم افتح الوظيفة.";
 "Run a search first, then ask me to analyze the first result." = "ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى.";
 "Run approved test applications" = "تشغيل طلبات الاختبار الموافق عليها";
@@ -2158,6 +2160,7 @@
 "View employer / existing application" = "عرض جهة العمل / الطلب الحالي";
 "View employer board status" = "عرض حالة صفحات التوظيف";
 "View follow-ups" = "عرض المتابعات";
+"View job details" = "عرض تفاصيل الوظيفة";
 "View receipts" = "عرض إيصالات الإرسال";
 "View results · {0}" = "عرض النتائج · {0}";
 "View saved versions ({0})" = "عرض النسخ المحفوظة ({0})";

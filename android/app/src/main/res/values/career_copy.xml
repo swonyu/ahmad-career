@@ -613,6 +613,7 @@
     <string name="c_3264c5f18ed9" formatted="false">"Employer search reached its time limit; results may be incomplete."</string>
     <string name="c_34858c36b4b8" formatted="false">"Employer search was cancelled."</string>
     <string name="c_7a5c0d660620" formatted="false">"Employer searches and links"</string>
+    <string name="c_df8da7c06d86" formatted="false">"Employer type unconfirmed in this posting."</string>
     <string name="c_4e32735e0792" formatted="false">"Employer updated"</string>
     <string name="c_01b54baade0a" formatted="false">"Employer website"</string>
     <string name="c_70bdd5fe2f67" formatted="false">"Empty profile fields were filled from this CV on your phone. Check them before Save."</string>
@@ -1404,6 +1405,7 @@
     <string name="c_e8a9b94a9c91" formatted="false">"Run Search again with your current filters."</string>
     <string name="c_6143d6e156cd" formatted="false">"Run a complete current search before reviewing all results."</string>
     <string name="c_0c94c721f1e5" formatted="false">"Run a current search before comparing the first job."</string>
+    <string name="c_fb6ca9a17155" formatted="false">"Run a current search to check the employer in the first result."</string>
     <string name="c_4872d28b3f4b" formatted="false">"Run a search first to open a job."</string>
     <string name="c_72117b1f7378" formatted="false">"Run a search first, then ask me to analyze the first result."</string>
     <string name="c_caa413ba667e" formatted="false">"Run approved test applications"</string>
@@ -2160,6 +2162,7 @@
     <string name="c_0d108afe8965" formatted="false">"View employer / existing application"</string>
     <string name="c_9510f0022fe4" formatted="false">"View employer board status"</string>
     <string name="c_7af60a3590ab" formatted="false">"View follow-ups"</string>
+    <string name="c_0b99359fdd83" formatted="false">"View job details"</string>
     <string name="c_9d172d0159c4" formatted="false">"View receipts"</string>
     <string name="c_989c761f3c62" formatted="false">"View results · {0}"</string>
     <string name="c_b1e26038a4a2" formatted="false">"View saved versions ({0})"</string>

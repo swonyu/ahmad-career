@@ -997,8 +997,12 @@ private struct NativeDiscoveryJobDetail: View {
                 Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                 Text(job.company).font(.headline)
                 if tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
-                    Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
+                    let label = l10n(employerType.labelKey)
+                    Label(label, systemImage: employerType.symbolName)
                         .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(label)
                         .accessibilityIdentifier("discovery.detail.employerType")
                 }
                 Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")

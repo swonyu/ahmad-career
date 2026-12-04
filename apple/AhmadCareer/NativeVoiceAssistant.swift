@@ -49,7 +49,7 @@ private enum CareerChatHelpTopic: Equatable {
 
 @MainActor
 private enum CareerVoiceAction: Equatable {
-    case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, cv, applicationStatus
+    case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, firstEmployerType, cv, applicationStatus
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let englishJob = #"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))"#
@@ -86,7 +86,7 @@ private enum CareerVoiceAction: Equatable {
         case .search(let query) where query.keywords.isEmpty:
             return (direct, false)
         case .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
-             .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult:
+             .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult, .firstEmployerType:
             return (direct, false)
         default: break
         }
@@ -211,6 +211,7 @@ private enum CareerVoiceAction: Equatable {
             if var previous { previous.remoteOnly = true; return .search(previous) }
         default: break
         }
+        if asksForFirstEmployerType(command) { return .firstEmployerType }
         if let prefix = cityFollowUp,
            var previous {
             previous.location = String(command[prefix.upperBound...])
@@ -235,6 +236,23 @@ private enum CareerVoiceAction: Equatable {
             }
         }
         return nil
+    }
+
+    private static func asksForFirstEmployerType(_ command: String) -> Bool {
+        let text = command.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        func matches(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
+        let first = #"\bfirst\s+(?:(?:listed|visible|matching)\s+)?(?:result|job|listing|posting|role|employer|company)\b"#
+            + #"|ل?[اأ]ول\s+(?:نتيجة|وظيفة|[اإ]علان|فرصة|جهة\s+عمل|شركة)|(?:ال|لل)(?:نتيجة|وظيفة|جهة|شركة)\s+ال[اأ]ول[ىية]"#
+        guard let reference = text.range(of: first, options: .regularExpression) else { return false }
+        if matches(#"^(?:(?:is|are|tell me (?:if|whether)|check (?:if|whether))\b|هل\s)"#) {
+            let category = #"^\s+(?:is\s+)?(?:(?:from|with|for|at|in)\s+)?(?:an?\s+|the\s+)?"#
+                + #"(?:start[ -]?up\b|public[ -]sector\b|government\b(?=$|\s+(?:or|agency|body|department|employer|entity|authority|organisation|organization)\b))"#
+                + #"|^\s+(?:(?:من|في|لدى)\s+)?(?:ل?(?:شركة|جهة|هيئة|مؤسسة)\s+)?(?:ناشئ[ةه]?|حكومي[ةه]?|القطاع\s+العام)"#
+            if text[reference.upperBound...].range(of: category, options: .regularExpression) != nil { return true }
+        }
+        let type = #"\b(?:(?:kind|type|sort) of (?:employer|company)|(?:employer|company) type)\b|^(?:what|which)\s+sector\b"#
+            + #"|نوع\s+(?:جهة\s+(?:ال)?عمل|(?:ال)?شركة|(?:ال)?مؤسسة)"#
+        return matches(#"^(?:(?:what|which|tell me|check)\b|(?:هل|ما|وش|نوع|حدد)\s)"#) && matches(type)
     }
 
     private static func grounded(_ query: DiscoveryQuery, in question: String, previous: DiscoveryQuery?) -> Bool {
@@ -459,6 +477,7 @@ struct NativeVoiceAssistant: View {
     @State private var confirmingClear = false
     @State private var appleReply = false
     @State private var resultSearchSessionID: UUID?
+    @State private var employerResult: (jobID: String, searchID: UUID)?
     @State private var replyDestination: CareerChatDestination?
     @State private var profileRoute: ProfileRoute?
     @State private var fromMicrophone = false
@@ -524,6 +543,12 @@ struct NativeVoiceAssistant: View {
                                         Label(l10n("New job alerts"), systemImage: "bell.badge").frame(minHeight: 44)
                                     }.accessibilityIdentifier("chat.jobAlerts")
                                 }
+                            }
+                            if let employerResult, employerResult.searchID == discovery.searchSessionID,
+                               firstResult(at: discovery.searchRevision)?.id == employerResult.jobID {
+                                Button(l10n("View job details")) {
+                                    navigation.openChatSearchResults(.firstJob(employerResult.jobID))
+                                }.frame(minHeight: 44).accessibilityIdentifier("chat.employerPosting")
                             }
                             if replyDestination == .profile {
                                 Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
@@ -664,6 +689,7 @@ struct NativeVoiceAssistant: View {
         question = ""
         reply = nil
         resultSearchSessionID = nil
+        employerResult = nil
         replyDestination = nil
         fromMicrophone = false
         turns.removeAll()
@@ -676,6 +702,7 @@ struct NativeVoiceAssistant: View {
         let text = trimmedQuestion
         composing = false
         resultSearchSessionID = nil
+        employerResult = nil
         replyDestination = nil
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
@@ -795,6 +822,13 @@ struct NativeVoiceAssistant: View {
             return l10n("PDF CV added") + "\n" + l10n(readiness.nextAction)
         case .analyzeFirstResult, .compareFirstResult:
             return await describeFirstResult(at: searchRevision, comparingProfile: action == .compareFirstResult)
+        case .firstEmployerType:
+            guard let job = firstResult(at: searchRevision) else {
+                return l10n("Run a current search to check the employer in the first result.")
+            }
+            employerResult = (job.id, discovery.searchSessionID)
+            let label = DiscoveryPresentation.employerType(job)?.labelKey ?? "Employer type unconfirmed in this posting."
+            return [job.title, job.company, l10n(label)].filter { !$0.isEmpty }.joined(separator: "\n")
         case .open(let destination):
             if destination == .cvPicker {
                 return l10n("Choose your PDF in Files, then check the filled details in your profile.")

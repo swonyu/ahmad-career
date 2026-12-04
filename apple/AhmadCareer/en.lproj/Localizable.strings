@@ -611,6 +611,7 @@
 "Employer search reached its time limit; results may be incomplete." = "Employer search reached its time limit; results may be incomplete.";
 "Employer search was cancelled." = "Employer search was cancelled.";
 "Employer searches and links" = "Employer searches and links";
+"Employer type unconfirmed in this posting." = "Employer type unconfirmed in this posting.";
 "Employer updated" = "Employer updated";
 "Employer website" = "Employer website";
 "Empty profile fields were filled from this CV on your phone. Check them before Save." = "Empty profile fields were filled from this CV on your phone. Check them before Save.";
@@ -1402,6 +1403,7 @@
 "Run Search again with your current filters." = "Run Search again with your current filters.";
 "Run a complete current search before reviewing all results." = "Run a complete current search before reviewing all results.";
 "Run a current search before comparing the first job." = "Run a current search before comparing the first job.";
+"Run a current search to check the employer in the first result." = "Run a current search to check the employer in the first result.";
 "Run a search first to open a job." = "Run a search first to open a job.";
 "Run a search first, then ask me to analyze the first result." = "Run a search first, then ask me to analyze the first result.";
 "Run approved test applications" = "Run approved test applications";
@@ -2158,6 +2160,7 @@
 "View employer / existing application" = "View employer / existing application";
 "View employer board status" = "View employer board status";
 "View follow-ups" = "View follow-ups";
+"View job details" = "View job details";
 "View receipts" = "View receipts";
 "View results · {0}" = "View results · {0}";
 "View saved versions ({0})" = "View saved versions ({0})";
