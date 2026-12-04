@@ -616,7 +616,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         summary.tap()
         summary.typeText(" Updated.")
         let done = app.buttons["Done typing"]
-        if done.exists { done.tap() }
+        let keyboard = app.keyboards.firstMatch
+        try wait("Done typing is reachable from a CV section", app: app) {
+            done.exists && done.isHittable && keyboard.exists
+        }
+        try require(min(done.frame.width, done.frame.height) >= 44,
+                    "The CV section has a full-size Done typing action", app: app)
+        captureCV("section-keyboard", app: app)
+        done.tap()
+        try wait("Done typing closes the keyboard in the CV section", app: app) {
+            !done.exists && (!keyboard.exists || !keyboard.frame.intersects(app.frame))
+        }
         let edited = try XCTUnwrap(summary.value as? String)
         try require(edited.contains("Updated."), "A CV section can be edited", app: app)
         try chromeTap(app.navigationBars["CV sections"].buttons.element(boundBy: 0), app: app)

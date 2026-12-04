@@ -5534,6 +5534,65 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testProfileContactCorrectionCanDismissItsKeyboardAtLargestText() {
+        for arabic in [false, true] {
+            let id = UUID().uuidString
+            let languages = arabic ? "(ar)" : "(en)"
+            let city = arabic ? "الرياض" : "Riyadh"
+            let title = arabic ? "ملف التقديم" : "Application profile"
+            let correctedEmail = "cv@example.test"
+            var app = launch(id: id, largeText: true, languages: languages, savedSaudiCity: city, savedCVSearch: true)
+            let entry = app.buttons["home.applicationProfile"]
+            reveal(entry, in: app)
+            entry.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+
+            let email = app.textFields["application.email"]
+            revealProfileXXXL(email, in: app)
+            XCTAssertEqual(email.value as? String, "example@example.invalid")
+            email.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed)
+            let done = app.buttons[arabic ? "انتهيت من الكتابة" : "Done typing"]
+            let frame = done.exists ? done.frame : .null
+            let typingTop = app.keyboards.firstMatch.keys.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty && $0.intersects(app.frame) }.map(\.minY).min()
+            print("Profile email keyboard \(languages): Done \(frame), first typing row \(String(describing: typingTop))")
+            capture(arabic ? "profile-editing-keyboard-ar" : "profile-editing-keyboard-en", app: app)
+            XCTAssertTrue(hasVisibleHittableFrame(done, in: app) && frame.maxY <= (typingTop ?? app.keyboards.firstMatch.frame.minY) + 1,
+                          "Done typing must remain reachable above the keyboard")
+            XCTAssertLessThanOrEqual(email.frame.maxY, frame.minY + 1, "The profile keyboard action must not overlap the email field")
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44,
+                                        "Done typing must have a 44-point tap target in the profile editor")
+            let clear = app.buttons["profile.email.clear"]
+            XCTAssertTrue(hasVisibleHittableFrame(clear, in: app) && clear.isEnabled)
+            XCTAssertGreaterThanOrEqual(min(clear.frame.width, clear.frame.height), 44)
+            XCTAssertEqual(clear.label, arabic ? "مسح البريد الإلكتروني" : "Clear email")
+            clear.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed, "Clearing email must keep the keyboard open")
+            XCTAssertTrue(email.value as? String == "" || email.value as? String == email.placeholderValue)
+            XCTAssertFalse(clear.isEnabled)
+            email.typeText(correctedEmail)
+            finishTyping(in: app)
+            XCTAssertEqual(email.value as? String, correctedEmail)
+            app.navigationBars[title].buttons[arabic ? "حفظ" : "Save"].tap()
+            XCTAssertEqual(waitForObservation(timeout: 8) { !app.navigationBars[title].exists }, .completed)
+            app.terminate()
+
+            app = launch(id: id, largeText: true, languages: languages, savedSaudiCity: city, savedCVSearch: true)
+            let reopen = app.buttons["home.applicationProfile"]
+            reveal(reopen, in: app)
+            reopen.tap()
+            let savedEmail = app.textFields["application.email"]
+            revealProfileXXXL(savedEmail, in: app)
+            XCTAssertEqual(savedEmail.value as? String, correctedEmail)
+            let pdf = element("application.resume.currentFilename", app: app)
+            revealProfileXXXL(pdf, in: app)
+            XCTAssertEqual(pdf.label, "Example CV.pdf", "Correcting contact details keeps the attached CV")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     private func profileEditorXXXLFieldLayout(language: String) {
         let arabic = language == "(ar)"
         let id = UUID().uuidString

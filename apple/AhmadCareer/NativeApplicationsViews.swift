@@ -1160,6 +1160,7 @@ struct NativeApplicationProfileEditor: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { profileKeyboardActions }
             .disabled(occupied)
             .onChange(of: draft) { _ in
                 contactCopied = false
@@ -1186,7 +1187,6 @@ struct NativeApplicationProfileEditor: View {
                         }
                     }.disabled(occupied || conflicts)
                 }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) { focusedField = nil } }
             }
             .fileImporter(isPresented: $pickingPDF, allowedContentTypes: [.pdf]) { result in
                 let fromLinkedIn = pickingLinkedInPDF
@@ -1552,6 +1552,40 @@ struct NativeApplicationProfileEditor: View {
         savedCVReadRequested = false
         startSavedCVReadIfNeeded()
     }
+    @ViewBuilder private var profileKeyboardActions: some View {
+        if let focusedField {
+            HStack(spacing: 12) {
+                if focusedField == "email" {
+                    Button {
+                        draft.email = ""
+                    } label: {
+                        Label {
+                            if !dynamicTypeSize.isAccessibilitySize { Text(l10n("Clear email")) }
+                        } icon: {
+                            Image(systemName: "xmark.circle")
+                        }
+                        .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(l10n("Clear email"))
+                    .accessibilityIdentifier("profile.email.clear")
+                    .disabled(draft.email.isEmpty)
+                }
+                Spacer()
+                Button {
+                    self.focusedField = nil
+                } label: {
+                    Text(l10n("Done"))
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(l10n("Done typing"))
+            }
+            .buttonStyle(.bordered)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(.bar)
+        }
+    }
+
     private var cvSectionsEditor: some View {
         NativeForm {
             ForEach(draft.cvSections.indices, id: \.self) { index in
@@ -1572,6 +1606,7 @@ struct NativeApplicationProfileEditor: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { profileKeyboardActions }
         .navigationTitle(l10n("CV sections"))
         .navigationBarTitleDisplayMode(.inline)
     }
