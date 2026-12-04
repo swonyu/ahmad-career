@@ -42,11 +42,12 @@ private enum CareerVoiceAction: Equatable {
 
     private static func parse(_ phrase: String, previous: DiscoveryQuery?, sources: [String]) -> Self? {
         switch phrase.lowercased() {
-        case "how many follow-ups are due", "how many follow ups are due", "كم متابعة مستحقة", "كم متابعة مستحقة اليوم":
+        case "how many follow-ups are due", "how many follow ups are due", "كم متابعة مستحقة", "كم متابعة مستحقة اليوم", "كم عدد المتابعات المستحقة", "كم عدد المتابعات المستحقة اليوم":
             return .followUps
         case "analyze the first result", "analyze first result", "حلل أول نتيجة", "حلّل أول نتيجة":
             return .analyzeFirstResult
-        case "is my cv ready", "is my resume ready", "show my cv", "هل سيرتي الذاتية جاهزة", "اعرض سيرتي الذاتية":
+        case "is my cv ready", "is my resume ready", "is my résumé ready", "show my cv", "show my resume", "show my résumé",
+             "هل سيرتي الذاتية جاهزة", "اعرض سيرتي الذاتية":
             return .cv
         case "remote only", "عن بعد فقط":
             if var previous { previous.remoteOnly = true; return .search(previous) }
@@ -57,14 +58,16 @@ private enum CareerVoiceAction: Equatable {
             previous.location = String(phrase[prefix.upperBound...])
             if previous.validationError == nil { return .search(previous) }
         }
-        if let prefix = phrase.range(of: #"^(find(?: me)? |search for |show(?: me)? |ابحث عن |اعرض |أرني )"#,
+        if let prefix = phrase.range(of: #"^(?:(?:could|can) you )?(?:please )?(find(?: me)? |search for |show(?: me)? |ابحث عن |أبحث عن |اعرض |أرني )"#,
                                      options: [.regularExpression, .caseInsensitive]) {
-            let body = phrase[prefix.upperBound...].replacingOccurrences(of: #"^وظائف\s+"#, with: "", options: .regularExpression)
+            let body = phrase[prefix.upperBound...].replacingOccurrences(of: #"^(?:وظائف|وظيفة)\s+"#, with: "", options: .regularExpression)
             let separator = body.range(of: #"\s+(?:in|في)\s+"#, options: [.regularExpression, .caseInsensitive, .backwards])
-            let role = String(body[..<(separator?.lowerBound ?? body.endIndex)])
+            var role = String(body[..<(separator?.lowerBound ?? body.endIndex)])
                 .replacingOccurrences(of: #"\s+jobs?$"#, with: "", options: [.regularExpression, .caseInsensitive])
+            let remote = role.range(of: #"^(?:remote(?!\s+sensing\b)|عن بعد)\s+"#, options: [.regularExpression, .caseInsensitive])
+            if let remote { role.removeSubrange(remote) }
             let city = separator.map { String(body[$0.upperBound...]) } ?? ""
-            if let query = query(role: role, city: city, remote: false, sources: sources) { return .search(query) }
+            if let query = query(role: role, city: city, remote: remote != nil, sources: sources) { return .search(query) }
         }
         return nil
     }

@@ -3610,7 +3610,8 @@ final class CareerFinderUITests: XCTestCase {
             }
             XCTAssertEqual(outcome, .completed, "The assistant must answer \(text) with \(response)")
         }
-        askFor("Find software engineer jobs", expecting: "1 job matched")
+        askFor("Find remote interface designer jobs", expecting: "1 job matched")
+        askFor("Could you find software engineer jobs", expecting: "1 job matched")
         askFor("How many follow-ups are due", expecting: "Saved jobs due for follow-up today or earlier:")
         askFor("Analyze the first result", expecting: "Synthetic job for offline UI acceptance")
         askFor("And in Toronto", expecting: "1 job matched")
@@ -3658,7 +3659,7 @@ final class CareerFinderUITests: XCTestCase {
         let input = app.descendants(matching: .any)["voice.question"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
-        input.typeText("ابحث عن وظائف Software engineer في Toronto")
+        input.typeText("أبحث عن وظيفة Software engineer في Toronto")
         let ask = app.buttons["voice.ask"]
         reveal(ask, in: app)
         ask.tap()
