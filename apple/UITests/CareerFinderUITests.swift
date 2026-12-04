@@ -4889,6 +4889,78 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatReviewKeepsRequiredEmployerChoicesEditable() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "required-choices")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
+            let permission = app.buttons["application.review.consentStore.synthetic-job-1"]
+            let future = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+            let submit = app.buttons["application.review.submit"]
+            let suffix = arabic ? "ar" : "en"
+
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف Synthetic" : "Find synthetic jobs", in: app)
+            let entry = app.buttons["chat.reviewSearch"]
+            reveal(entry, in: app)
+            entry.tap()
+            let results = app.staticTexts["discovery.currentSearchApply.results"]
+            let manual = app.staticTexts["discovery.currentSearchApply.manual"]
+            XCTAssertTrue(results.waitForExistence(timeout: 10))
+            XCTAssertEqual(results.label.filter(\.isNumber), arabic ? "٣" : "3")
+            reveal(manual, in: app)
+            XCTAssertEqual(manual.label.filter(\.isNumber), arabic ? "١" : "1")
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            XCTAssertEqual(consent.value as? String, "0")
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            assertPreparationCount(2, button: prepare, arabic: arabic)
+            XCTAssertTrue(prepare.isEnabled)
+            prepare.tap()
+
+            if !review.waitForExistence(timeout: 12) {
+                captureObservation("required-choices-review-missing-\(suffix)", app: app,
+                                   details: "Two prepared jobs, one with editable answers and one requiring the employer site")
+                return XCTFail("Required employer choices must be editable even when zero applications are ready")
+            }
+            reveal(submit, in: app, swipes: 20)
+            XCTAssertEqual(submit.label.filter(\.isNumber), arabic ? "٠" : "0")
+            XCTAssertFalse(submit.isEnabled)
+            review.buttons[arabic ? "تحديث" : "Refresh"].tap()
+            revealTowardTop(permission, in: app, swipes: 18)
+            XCTAssertTrue(permission.staticTexts[arabic ? "لم تُحدَّد إجابة" : "Not answered"].exists)
+            capture("required-choices-open-\(suffix)", app: app)
+            permission.tap()
+            app.buttons[arabic ? "أوافق" : "I agree"].tap()
+            reveal(future, in: app)
+            future.tap()
+            app.buttons[arabic ? "لا" : "No"].tap()
+            reveal(update, in: app, swipes: 18)
+            update.tap()
+
+            XCTAssertEqual(waitForObservation(timeout: 15) { !update.exists }, .completed)
+            let declined = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
+            revealTowardTop(declined, in: app, swipes: 18)
+            XCTAssertTrue(declined.isHittable, "The new review keeps the explicit decision to decline future contact")
+            let employerLink = element("application.review.employerLink.synthetic-job-2", app: app)
+            reveal(employerLink, in: app, swipes: 14)
+            XCTAssertTrue(employerLink.isHittable)
+            let approval = app.switches["application.review.approval"]
+            reveal(approval, in: app)
+            XCTAssertEqual(approval.value as? String, "0")
+            reveal(submit, in: app)
+            XCTAssertEqual(submit.label.filter(\.isNumber), arabic ? "١" : "1")
+            XCTAssertFalse(submit.isEnabled, "The updated choices cannot authorize submission")
+            capture("required-choices-rechecked-\(suffix)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatExplainsItsFeaturesAndTheActualSearchStatusInBothLanguages() {
         for language in ["en", "ar"] {
             let arabic = language == "ar"

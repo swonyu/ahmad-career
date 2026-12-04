@@ -1290,7 +1290,6 @@ private struct NativeCurrentSearchApply: View {
     @State private var submittedIdentities = Set<String>()
     @State private var submittedPlanIDs = Set<String>()
     @State private var activeBatch: [DiscoveryJob] = []
-    @State private var readyInBatch = 0
     @State private var reviewSheet = false
     @State private var rereviewChoices = false
     @State private var continueRereviewOnDismiss = false
@@ -1832,7 +1831,7 @@ private struct NativeCurrentSearchApply: View {
                     completedIdentities.formUnion(activeBatch.map(identity))
                     skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
                     blockedReasons.merge(reviewedBlocked) { _, new in new }
-                    activeBatch = []; readyInBatch = 0
+                    activeBatch = []
                     activePlanID = nil; stoppedPlanForRereview = nil
                     activeJobIDs = []; activeReadyIdentities = []
                     applications.selected = []
@@ -2050,10 +2049,13 @@ private struct NativeCurrentSearchApply: View {
         activeJobIDs = ids
         activeReadyIdentities = Set(items.filter { $0["state"]?.string == "ready" }
             .compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: applications.jobs) })
-        readyInBatch = items.filter { ApplicationReviewPolicy.eligible($0) }.count
-        if readyInBatch == 0 && !ApplicationReviewPolicy.waitsForRetry(items) {
+        let hasEligibleItems = items.contains { ApplicationReviewPolicy.eligible($0) }
+        let needsChoices = items.contains {
+            $0["state"]?.string == "blocked" && !OfficialReceiptCopy.requiredApplicationChoices($0["reason"]?.string).isEmpty
+        }
+        if !hasEligibleItems && !needsChoices && !ApplicationReviewPolicy.waitsForRetry(items) {
             blockedReasons.merge(ApplicationPostingIdentity.reviewSplit(items, jobs: applications.jobs).blocked) { _, new in new }
-            await applications.stopReview(planID)
+            await applications.stopReview(planID, onlyIfUnapproved: true)
             guard applications.plan == nil else { issue = applications.message; stopped = true; return }
             completedIdentities.formUnion(batch.map(identity))
             skippedIdentities.formUnion(batch.map(identity))

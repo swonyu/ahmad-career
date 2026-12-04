@@ -2679,6 +2679,7 @@ struct NativeApplicationReview: View {
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
     @State private var discardChoices = false
+    @State private var expandedChoices: [String: Bool] = [:]
     @FocusState private var focusedMessage: String?
     private var items: [[String: ApplicationValue]] { model.plan?["items"]?.array.map(\.object) ?? [] }
     private var previouslyApproved: Bool { model.plan?["approvedAt"]?.string != nil }
@@ -2759,6 +2760,9 @@ struct NativeApplicationReview: View {
                     let jobCompany = job["company"]?.string ?? l10n("Not recorded")
                     let companyLine = job["company"]?.string ?? ""
                     let jobContext = l10n.format("{0} at {1}", [jobTitle, jobCompany])
+                    let requiredChoices = item["state"]?.string == "blocked"
+                        ? OfficialReceiptCopy.requiredApplicationChoices(item["reason"]?.string) : []
+                    let messageTitle = requiredChoices.contains("comments") ? "Additional information" : "Message to this employer (optional)"
                     Section {
                         Text(verbatim: isolated(jobTitle)).font(.headline).multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -2809,14 +2813,17 @@ struct NativeApplicationReview: View {
                         if let raw = item["privacyPolicyUrl"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {
                             Link(l10n("Read this employer's privacy policy"), destination: url)
                         }
-                        if !previouslyApproved { DisclosureGroup {
-                            TextField(l10n("Message to this employer (optional)"), text: Binding(
+                        if !previouslyApproved { DisclosureGroup(isExpanded: Binding(
+                            get: { expandedChoices[jobID] ?? !requiredChoices.isEmpty },
+                            set: { expandedChoices[jobID] = $0 }
+                        )) {
+                            TextField(l10n(messageTitle), text: Binding(
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
                                 set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = nil }
                             ), axis: .vertical)
                                 .focused($focusedMessage, equals: jobID)
                                 .multilineTextAlignment(.leading)
-                                .accessibilityLabel(l10n("Message to this employer (optional)") + " · " + jobContext)
+                                .accessibilityLabel(l10n(messageTitle) + " · " + jobContext)
                                 .accessibilityIdentifier("application.review.message." + jobID)
                             if !(model.answers[jobID]?["comments"]?.string ?? "").isEmpty {
                                 Button(l10n.format("Clear {0}", [l10n("Message")])) {

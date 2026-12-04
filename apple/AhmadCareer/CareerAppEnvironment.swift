@@ -763,8 +763,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
         }
         let checked = ISO8601DateFormatter().string(from: Date())
-        let resultCount = ["cooldown-review", "failed-refresh"].contains(mode)
-            ? 2 : (["prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification"].contains(mode) ? 1 : 25)
+        let resultCount = switch mode {
+        case "required-choices": 3
+        case "cooldown-review", "failed-refresh": 2
+        case "prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification": 1
+        default: 25
+        }
         let location = query.location == "الرياض" ? "Riyadh" : query.location
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
@@ -772,7 +776,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 url: String(format: "https://jobs.lever.co/career-fixture/%08d-0000-4000-8000-000000000000", number),
                 location: "Riyadh", country: "SA", remote: false,
                 summary: "Offline test posting. No real application is sent.", publishedAt: nil, updatedAt: nil,
-                checkedAt: checked, stale: false, autoApplySupported: true)
+                checkedAt: checked, stale: false, autoApplySupported: mode != "required-choices" || number != 3)
         }.filter { (query.keywords.isEmpty || $0.title.localizedCaseInsensitiveContains(query.keywords))
             && (location.isEmpty || $0.location.localizedCaseInsensitiveContains(location))
             && (!query.remoteOnly || $0.remote == true) }
@@ -811,8 +815,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "ok": .bool(true), "workspaceId": .string(wrongWorkspace ? "wrong-workspace" : workspaceID),
                 "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
                 "attempts": .array(attempts.map(ApplicationValue.object)),
-                "recoverablePlans": .array(plans.filter { mode != "cv-rereview" || $0["profileRevision"]?.integer == profileRevision }
-                    .map(ApplicationValue.object)),
+                "recoverablePlans": .array(plans.filter { plan in
+                    if mode == "required-choices" {
+                        return plan["items"]?.array.contains { $0.object["state"]?.string == "ready" } == true
+                    }
+                    return mode != "cv-rereview" || plan["profileRevision"]?.integer == profileRevision
+                }.map(ApplicationValue.object)),
                 "activePlanIds": .array([]), "mode": .string("test"),
                 "capabilities": .object(["liveEnabled": .bool(false)])
             ]
@@ -891,6 +899,20 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 }
                 var item: [String: ApplicationValue] = ["jobId": .string(jobID), "state": .string("ready"),
                     "job": .object(job), "payloadSummary": .object(summary)]
+                if mode == "required-choices" {
+                    if jobID == "synthetic-job-1" {
+                        let answer = body?["answers"]?.object[jobID]?.object ?? [:]
+                        item["payloadSummary"] = .object(summary.merging(answer) { _, value in value })
+                        item["privacyPolicyUrl"] = .string("https://example.org/privacy")
+                        if answer["consentStore"]?.bool != true || answer["consentMarketing"]?.bool == nil {
+                            item["state"] = .string("blocked")
+                            item["reason"] = .string("This employer requires: consentStore, consentMarketing. Review those fields before submitting.")
+                        }
+                    } else {
+                        item["state"] = .string("blocked")
+                        item["reason"] = .string("This employer has not connected an authorized application integration.")
+                    }
+                }
                 if includesReviewCV { item["resume"] = profile["resume"] }
                 return item
             }
@@ -904,7 +926,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "items": .array(items.map(ApplicationValue.object))]
             if mode == "cooldown-review" { plan["approvalGeneration"] = .number(0) }
             plans.append(plan)
-            attempts += items.enumerated().map { index, item in
+            attempts += items.enumerated().compactMap { index, item in
+                if mode == "required-choices", item["state"]?.string == "blocked" { return nil }
                 var attempt: [String: ApplicationValue] = ["id": .string("synthetic-attempt-\(planCount)-\(index)"),
                     "state": .string("ready"), "url": item["job"]?.object["url"] ?? .null,
                     "planId": .string(id)]
@@ -919,6 +942,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
             return ["ok": .bool(true), "plan": .object(plan)]
         case ("submit", "POST"):
+            guard mode != "required-choices" else {
+                throw MobileApplicationError(message: "The required-choices fixture never submits applications.")
+            }
             guard body?["approved"]?.bool == true,
                   let id = body?["planId"]?.string, let digest = body?["digest"]?.string,
                   let plan = plans.first(where: { $0["id"]?.string == id && $0["digest"]?.string == digest }) else {
@@ -944,9 +970,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             guard let id = body?["planId"]?.string, let plan = plans.first(where: { $0["id"]?.string == id }) else {
                 throw MobileApplicationError(message: "Synthetic review already stopped.")
             }
-            if mode == "cv-rereview" {
+            if mode == "cv-rereview" || mode == "required-choices" {
                 guard body?["onlyIfUnapproved"]?.bool == true, plan["approvedAt"]?.string == nil else {
-                    throw MobileApplicationError(message: "Synthetic CV fixture requires guarded stop before approval.")
+                    throw MobileApplicationError(message: "The acceptance fixture requires guarded stop before approval.")
                 }
                 attempts = attempts.map { row in
                     guard row["planId"]?.string == id else { return row }

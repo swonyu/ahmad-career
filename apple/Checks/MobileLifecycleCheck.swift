@@ -2153,17 +2153,18 @@ private final class LifecycleSuite {
                 "Post-refresh cleanup stops only its exact unapproved plan and sends nothing")
             scenarios += 1
         }
-        for approvalAttempt in [false, true] {
+        for action in ["dismiss", "approve", "update choices"] {
             let service = TestService()
             let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
                 "title": .string("Role"), "company": .string("Fixture")]
-            let returned = review("current-search-review")
+            var nextReviewID = "current-search-review"
             var plans: [[String: ApplicationValue]] = []
             var readyAttempts: [[String: ApplicationValue]] = []
             service.handle = { call in
                 if call.route == "prepare" {
+                    let returned = review(nextReviewID)
                     plans = [returned]
-                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string("current-search-review"),
+                    readyAttempts = [["id": .string("ready-attempt"), "planId": .string(nextReviewID),
                                       "state": .string("ready"), "dispatchCount": .number(0)]]
                     return ["ok": .bool(true), "plan": .object(returned)]
                 }
@@ -2185,17 +2186,25 @@ private final class LifecycleSuite {
                 "A current Search review opens after its workspace read confirms an unsubmitted ready attempt")
             try check(!service.calls.contains { $0.route == "stop" || $0.route == "submit" },
                       "Preparing a valid Search review does not stop it or submit an application")
+            if action == "update choices" {
+                nextReviewID = "updated-search-review"
+                store.answers["job-1"] = ["consentMarketing": .bool(false)]
+                await store.prepare(replacingUnapprovedReview: true)
+                try check(store.plan?["id"]?.string == nextReviewID,
+                          "Answer edits can replace the still-current Search review")
+            }
             searchDestinationOpen = false
-            if approvalAttempt {
+            if action != "dismiss" {
                 let submitted = await store.submitReviewed()
                 try check(!submitted, "A Search review cannot be approved after its owner closes")
             } else {
                 let retired = await store.retireLostSearchReview()
                 try check(retired, "Search dismissal retires only its own unapproved review")
             }
-            try check(store.plan == nil && service.calls.filter { $0.route == "stop" }.count == 1
-                && service.calls.contains { $0.route == "stop" && $0.body?["planId"]?.string == "current-search-review"
-                    && $0.body?["onlyIfUnapproved"] == .bool(true) }
+            let stops = service.calls.filter { $0.route == "stop" }
+            let expectedStops = action == "update choices" ? ["current-search-review", nextReviewID] : [nextReviewID]
+            try check(store.plan == nil && stops.compactMap { $0.body?["planId"]?.string } == expectedStops
+                && stops.allSatisfy { $0.body?["onlyIfUnapproved"] == .bool(true) }
                 && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
                 "A once-current Search review is held and stopped after dismissal without an approval POST")
             scenarios += 1

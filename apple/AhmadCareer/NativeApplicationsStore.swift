@@ -327,6 +327,17 @@ final class NativeApplicationsStore: ObservableObject {
                 || row["dispatchedAt"]?.string != nil
         }
     }
+    /// A fully blocked prepare response has no attempts and is absent from the workspace review list.
+    /// It can display its reasons and collect edits, but only a new prepare can create ready items.
+    private func blockedReviewMissingFromWorkspace(_ review: [String: ApplicationValue]) -> [String: ApplicationValue]? {
+        guard let id = review["id"]?.string, !id.isEmpty, review["approvedAt"]?.string == nil,
+              let items = review["items"]?.array, !items.isEmpty,
+              items.allSatisfy({ $0.object["state"]?.string == "blocked" }),
+              !state.holdsSubmission(id), !activePlanIDs.contains(id),
+              !recoverablePlans.contains(where: { $0["id"]?.string == id }),
+              !attempts.contains(where: { $0["planId"]?.string == id }) else { return nil }
+        return review
+    }
     private func holdUnapprovedSearchReview(_ candidate: [String: ApplicationValue], id: String, revision: Int?) -> Bool {
         guard candidate["id"]?.string == id, !id.isEmpty, id.utf16.count <= 200,
               candidate["approvedAt"]?.string == nil,
@@ -1160,8 +1171,10 @@ final class NativeApplicationsStore: ObservableObject {
             linkedInSuggestionSession = snapshot.linkedInProfileSuggestion == nil ? nil : sessionGeneration
             linkedInSuggestionScope = snapshot.linkedInProfileSuggestion == nil ? nil : state.recordScope
             mergeJobs()
-            if let id = plan?["id"]?.string {
-                if !profileNeedsSync, let current = recoverablePlans.first(where: { $0["id"]?.string == id }),
+            if let shown = plan, let id = shown["id"]?.string {
+                let current = recoverablePlans.first { $0["id"]?.string == id }
+                    ?? ((searchPlanOwnership?.current() ?? true) ? blockedReviewMissingFromWorkspace(shown) : nil)
+                if !profileNeedsSync, let current,
                    ApplicationReviewPolicy.current(current, revision: revision),
                    ApplicationReviewPolicy.linkedInMatchesProfile(current, link: profile.linkedin),
                    !planContainsMarkedApplication(current) { plan = current }
@@ -1463,7 +1476,13 @@ final class NativeApplicationsStore: ObservableObject {
     }
     func prepare(manualAppliedURLs: Set<String> = [], replacingUnapprovedReview: Bool = false,
                  searchStillCurrent: (@MainActor () -> Bool)? = nil) async {
-        guard searchStillCurrent?() ?? true else { return }
+        let ownedSearch = searchPlanOwnership.flatMap { owner -> (@MainActor () -> Bool)? in
+            guard replacingUnapprovedReview, owner.generation == sessionGeneration,
+                  plan?["id"]?.string == owner.id, plan?["digest"]?.string == owner.digest else { return nil }
+            return owner.current
+        }
+        let searchStillCurrent = searchStillCurrent ?? ownedSearch
+        guard searchStillCurrent?() ?? true else { await retireLostSearchReview(); return }
         guard let client else { message = "Connect your application service to review automatic submissions."; return }
         guard !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before preparing applications."; return }
         guard profile.linkedin.isEmpty || linkedInProfileSupported == true else {
@@ -1584,6 +1603,7 @@ final class NativeApplicationsStore: ObservableObject {
                 let refreshed = await refresh()
                 guard generation == sessionGeneration else { return }
                 let current = recoverablePlans.first { $0["id"]?.string == preparedID && $0["digest"]?.string == preparedDigest }
+                    ?? blockedReviewMissingFromWorkspace(prepared)
                 let currentIDs = current?["items"]?.array.compactMap { $0.object["jobId"]?.string }
                 guard refreshed, inputsAreCurrent(), searchStillCurrent(),
                       let current, current["approvedAt"]?.string == nil,
@@ -1742,9 +1762,12 @@ final class NativeApplicationsStore: ObservableObject {
             message = "This review is held because you requested Stop. Retry Stop to confirm it with the service, then prepare a new review if you still want to apply."; return false
         }
         guard !busy, !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before continuing a review."; return false }
+        let shownBlockedReview = plan.flatMap { shown in
+            shown["id"] == review["id"] && shown["digest"] == review["digest"] ? blockedReviewMissingFromWorkspace(shown) : nil
+        }
         guard let id = review["id"]?.string,
               !state.holdsSubmission(id),
-              let current = recoverablePlans.first(where: { $0["id"]?.string == id && $0["digest"] == review["digest"] }),
+              let current = recoverablePlans.first(where: { $0["id"]?.string == id && $0["digest"] == review["digest"] }) ?? shownBlockedReview,
               ApplicationReviewPolicy.current(current, revision: revision),
               ApplicationReviewPolicy.linkedInMatchesProfile(current, link: profile.linkedin),
               !planContainsMarkedApplication(current) else {
