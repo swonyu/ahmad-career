@@ -602,14 +602,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
     func testCVSectionWordingAndEditingSurviveReopening() throws {
         try configure("en")
-        let app = try launch()
+        var app = try launch()
         try openProfile(app)
         try selectPDF("CV-Reader-Realistic.pdf", app: app)
         let open = item("profile.cvSections", app: app)
         try tap(open, app: app)
         modalNavigationTitle = "CV sections"
-        let summary = app.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier BEGINSWITH %@ AND label == %@", "profile.cvSection.", "Professional Summary")).firstMatch
+        let summaryFilter = NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                                        "profile.cvSection.", "Professional Summary")
+        let summary = app.descendants(matching: .any).matching(summaryFilter).firstMatch
         try reveal(summary, app: app)
         try require(summary.value as? String == "Built synthetic systems for testing.",
                     "The summary is filled with its original wording", app: app)
@@ -635,12 +636,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let keep = app.buttons["Save draft on this phone"]
         try wait("Saving the edited sections is offered", app: app) { keep.exists }
         keep.tap()
-        modalNavigationTitle = nil
+        try wait("The profile closes after saving the edited CV sections", app: app) {
+            modalIsClosed("Application profile", app: app)
+        }
+        app.terminate()
+        app = try launch()
         try openProfile(app)
         try tap(item("profile.cvSections", app: app), app: app)
         modalNavigationTitle = "CV sections"
-        try reveal(summary, app: app)
-        try require(summary.value as? String == edited, "The saved section keeps the edited text", app: app)
+        try wait("The CV sections editor reopens", app: app) {
+            navigationBars("CV sections", app: app).count == 1
+        }
+        let reopened = app.descendants(matching: .any).matching(summaryFilter).firstMatch
+        try reveal(reopened, app: app)
+        try require(reopened.value as? String == edited, "The saved section keeps the edited text after relaunch", app: app)
     }
 
     func testRealisticPDFCityFlowsThroughExplicitSearchAndActionableZero() throws {
