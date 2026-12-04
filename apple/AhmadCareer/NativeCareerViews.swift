@@ -466,6 +466,7 @@ private struct NativeCriteriaSection: View {
 
 private struct NativeSavedScreen: View {
     @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
@@ -544,8 +545,14 @@ private struct NativeSavedScreen: View {
     var body: some View {
         NativeList {
             Section {
-                Picker(l10n("Show"), selection: $filter) { ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) } }
-                    .pickerStyle(.menu).accessibilityIdentifier("saved.filter")
+                Picker(selection: $filter) {
+                    ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) }
+                } label: {
+                    if !dynamicTypeSize.isAccessibilitySize { Text(l10n("Show")) }
+                }
+                .pickerStyle(.menu)
+                .accessibilityLabel(l10n("Show"))
+                .accessibilityIdentifier("saved.filter")
             }
             if filter != .followUps { comparisonControls }
             if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
@@ -573,7 +580,7 @@ private struct NativeSavedScreen: View {
                 }
             }
             if !applicationJobs.isEmpty {
-                Section(l10n.format("Application opportunities · {0}", [applicationJobs.count.formatted(.number.locale(l10n.locale))])) {
+                Section {
                     ForEach(applicationJobs) { row in
                         VStack(alignment: .leading, spacing: 6) {
                         NavigationLink { NativeSavedApplicationDetail(id: row.id) } label: {
@@ -625,6 +632,10 @@ private struct NativeSavedScreen: View {
                             .accessibilityIdentifier("saved.comparison.select." + row.id)
                         }
                         }
+                    }
+                } header: {
+                    if filter != .followUps {
+                        Text(l10n.format("Application opportunities · {0}", [applicationJobs.count.formatted(.number.locale(l10n.locale))]))
                     }
                 }
             }
