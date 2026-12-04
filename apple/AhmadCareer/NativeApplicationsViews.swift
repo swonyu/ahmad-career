@@ -2588,6 +2588,25 @@ private struct NativeHostedServicePresenter: UIViewControllerRepresentable {
     }
 }
 
+struct NativeKeyboardDoneBar: View {
+    @NativeLocalization private var l10n
+    let dismissKeyboard: () -> Void
+
+    var body: some View {
+        HStack {
+            Spacer()
+            Button(action: dismissKeyboard) {
+                Text(l10n("Done")).frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel(l10n("Done typing"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+}
+
 struct NativeApplicationReview: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
@@ -2843,6 +2862,11 @@ struct NativeApplicationReview: View {
                 }
                 }
             }.accessibilityIdentifier("application.review.content").disabled(model.busy)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if focusedMessage != nil {
+                        NativeKeyboardDoneBar { focusedMessage = nil }
+                    }
+                }
                 .navigationTitle(l10n(model.approvalResultUnconfirmed ? "Outcome uncertain" : "Review applications"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -2861,10 +2885,6 @@ struct NativeApplicationReview: View {
                                 await model.refresh()
                             }
                         }.disabled(model.busy)
-                    }
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button(l10n("Done typing")) { focusedMessage = nil }
                     }
                 }
             .confirmationDialog(l10n("Discard changes to this review?"), isPresented: $discardChoices, titleVisibility: .visible) {

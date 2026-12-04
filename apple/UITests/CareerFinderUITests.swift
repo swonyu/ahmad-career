@@ -746,15 +746,33 @@ final class CareerFinderUITests: XCTestCase {
         }
     }
     @MainActor
-    private func finishTyping(in app: XCUIApplication) {
+    private func finishTyping(in app: XCUIApplication, layoutSnapshot: String? = nil) {
         let englishDone = app.buttons["Done typing"]
         let done = englishDone.exists ? englishDone : app.buttons["انتهيت من الكتابة"]
         guard done.exists else {
-            XCTAssertFalse(app.keyboards.keys.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) },
-                           "An open editor keyboard must expose its Done action")
+            if let layoutSnapshot {
+                capture(layoutSnapshot + "-missing", app: app)
+                XCTFail("The message editor must expose Done typing")
+            } else {
+                XCTAssertFalse(app.keyboards.keys.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) },
+                               "An open editor keyboard must expose its Done action")
+            }
             return
         }
         XCTAssertTrue(hasVisibleHittableFrame(done, in: app), "Done typing must be reachable")
+        if let layoutSnapshot {
+            let keyboard = app.keyboards.firstMatch
+            let firstKey = keyboard.keys.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty && $0.intersects(app.frame) }.map(\.minY).min()
+            let frame = done.frame
+            print("\(layoutSnapshot): Done typing \(frame), first key y=\(String(describing: firstKey))")
+            capture(layoutSnapshot, app: app)
+            XCTAssertNotNil(firstKey, "The system typing keys must be visible")
+            XCTAssertTrue(app.frame.contains(frame), "Done typing must fit within the screen")
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44, "Done typing needs a 44-point target")
+            XCTAssertLessThanOrEqual(frame.maxY, (firstKey ?? keyboard.frame.minY) + 1,
+                                     "Done typing must sit above the keyboard keys")
+        }
         done.tap()
         let keyboards = app.keyboards
         let keys = app.keyboards.keys
@@ -3258,12 +3276,15 @@ final class CareerFinderUITests: XCTestCase {
             continueReview.tap()
             XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
             let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
-            XCTAssertTrue(shown.waitForExistence(timeout: 5), "The synthetic review shows the server's message")
+            reveal(shown, in: app)
+            XCTAssertTrue(shown.exists, "The synthetic review shows the server's message")
             let permission = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                 arabic ? "إذن استخدام بيانات التقديم" : "Application data permission", arabic ? "نعم" : "Yes")).firstMatch
+            reveal(permission, in: app)
             XCTAssertTrue(permission.exists, "The review displays the prefilled data permission")
             let contactChoice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                 arabic ? "فرص مستقبلية" : "Future opportunities", arabic ? "لا" : "No")).firstMatch
+            reveal(contactChoice, in: app)
             XCTAssertTrue(contactChoice.exists, "The review displays the prefilled future-contact choice")
             let choices = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
                 arabic ? "خيارات التقديم" : "Application choices")).firstMatch
@@ -3281,7 +3302,7 @@ final class CareerFinderUITests: XCTestCase {
                           "The editor must start with the displayed future-contact choice")
             let clearMessage = app.buttons["application.review.clearMessage.synthetic-job-1"]
             replace(message, with: "Updated message", in: app, clearWith: clearMessage)
-            finishTyping(in: app)
+            finishTyping(in: app, layoutSnapshot: arabic ? "application-review-keyboard-ar" : "application-review-keyboard-en")
             let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
             reveal(update, in: app); update.tap()
             XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists }, .completed,
@@ -3337,7 +3358,7 @@ final class CareerFinderUITests: XCTestCase {
             reveal(futureContact, in: app)
             XCTAssertTrue(futureContact.staticTexts[arabic ? "لم تُحدَّد إجابة" : "Not answered"].exists)
             replace(newMessage, with: "New CV-B answer", in: app)
-            finishTyping(in: app)
+            finishTyping(in: app, layoutSnapshot: arabic ? "cv-replacement-review-keyboard-ar" : "cv-replacement-review-keyboard-en")
             reveal(storePermission, in: app)
             storePermission.tap(); chooseMenu(arabic ? "أوافق" : "I agree", in: app)
             reveal(futureContact, in: app)

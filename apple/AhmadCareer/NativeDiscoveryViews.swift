@@ -1248,7 +1248,6 @@ private struct NativeCurrentSearchApply: View {
     @State private var rereviewChoices = false
     @State private var continueRereviewOnDismiss = false
     @State private var rereviewPreparationConsent = false
-    @FocusState private var rereviewFocusedMessage: String?
     @State private var restarting = false
     @State private var activePlanID: String?
     @State private var stoppedPlanForRereview: String?
@@ -1698,7 +1697,17 @@ private struct NativeCurrentSearchApply: View {
                     continueRereviewOnDismiss = false
                     Task { await rereviewPreparedBatch() }
                 }
-            }) { rereviewChoicesView }
+            }) {
+                NativeCurrentSearchRereviewChoices(
+                    applications: applications, batch: activeBatch, jobIDs: activeJobIDs,
+                    preparationConsent: $rereviewPreparationConsent,
+                    canContinue: { freshRereviewChoicesComplete && canRereview }
+                ) {
+                    guard freshRereviewChoicesComplete, canRereview else { return }
+                    continueRereviewOnDismiss = true
+                    rereviewChoices = false
+                }
+            }
             .onChange(of: applications.plan?["id"]?.string) { _ in
                 guard let current = applications.plan, let id = current["id"]?.string,
                       !activeBatch.isEmpty, let items = current["items"]?.array.map(\.object),
@@ -1746,78 +1755,6 @@ private struct NativeCurrentSearchApply: View {
         rereviewPreparationConsent = false
         continueRereviewOnDismiss = false
         rereviewChoices = true
-    }
-
-    private func rereviewChoice(_ id: String, _ field: String) -> Binding<String> {
-        Binding(get: {
-            guard let value = applications.answers[id]?[field] else { return "" }
-            return value.bool ? "yes" : "no"
-        }, set: { choice in
-            if choice.isEmpty { applications.answers[id, default: [:]].removeValue(forKey: field) }
-            else { applications.answers[id, default: [:]][field] = .bool(choice == "yes") }
-        })
-    }
-
-    private var rereviewChoicesView: some View {
-        NavigationStack {
-            NativeList {
-                Section {
-                    Text(l10n("Review this exact batch. Nothing was sent to an employer."))
-                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                    Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."),
-                           isOn: $rereviewPreparationConsent)
-                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.consent")
-                }
-                ForEach(Array(activeBatch.enumerated()), id: \.offset) { index, job in
-                    if activeJobIDs.indices.contains(index) {
-                        let id = activeJobIDs[index]
-                        Section {
-                            Text(job.company).font(.subheadline).foregroundStyle(.secondary)
-                            TextField(l10n("Message to this employer (optional)"), text: Binding(
-                                get: { applications.answers[id]?["comments"]?.string ?? "" },
-                                set: { applications.answers[id, default: [:]]["comments"] = .string($0) }
-                            ), axis: .vertical)
-                                .focused($rereviewFocusedMessage, equals: id)
-                                .accessibilityIdentifier("discovery.currentSearchApply.rereview.message." + id)
-                            Picker(l10n("Store and process this application"), selection: rereviewChoice(id, "consentStore")) {
-                                Text(l10n("Not answered")).tag("")
-                                Text(l10n("I agree")).tag("yes")
-                                Text(l10n("I do not agree")).tag("no")
-                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentStore." + id)
-                            Picker(l10n("Contact me about future roles"), selection: rereviewChoice(id, "consentMarketing")) {
-                                Text(l10n("Not answered")).tag("")
-                                Text(l10n("Yes")).tag("yes")
-                                Text(l10n("No")).tag("no")
-                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentMarketing." + id)
-                        } header: { Text(job.title) }
-                    }
-                }
-            }
-            .navigationTitle(l10n("Review this batch"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(l10n("Cancel")) { rereviewChoices = false }
-                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.cancel")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("Review this batch")) {
-                        guard freshRereviewChoicesComplete, canRereview else { return }
-                        continueRereviewOnDismiss = true
-                        rereviewChoices = false
-                    }
-                    .disabled(!freshRereviewChoicesComplete || !canRereview)
-                    .accessibilityIdentifier("discovery.currentSearchApply.rereview.continue")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(l10n("Done typing")) {
-                        rereviewFocusedMessage = nil
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    }
-                }
-            }
-        }
     }
 
     @MainActor private func prepareNext(reusingPreparedBatch: Bool = false) async {
@@ -1995,6 +1932,84 @@ private struct NativeCurrentSearchApply: View {
         for id in submittedPlanIDs where applications.activePlanIDs.contains(id) {
             await applications.stopReview(id)
         }
+    }
+}
+
+private struct NativeCurrentSearchRereviewChoices: View {
+    @NativeLocalization private var l10n
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focusedMessage: String?
+    @ObservedObject var applications: NativeApplicationsStore
+    let batch: [DiscoveryJob]
+    let jobIDs: [String]
+    @Binding var preparationConsent: Bool
+    let canContinue: () -> Bool
+    let onReview: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            NativeList {
+                Section {
+                    Text(l10n("Review this exact batch. Nothing was sent to an employer."))
+                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Toggle(l10n("I consent to prepare this exact set for review. Nothing is sent until I approve each batch."),
+                           isOn: $preparationConsent)
+                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.consent")
+                }
+                ForEach(Array(batch.enumerated()), id: \.offset) { index, job in
+                    if jobIDs.indices.contains(index) {
+                        let id = jobIDs[index]
+                        Section {
+                            Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                            TextField(l10n("Message to this employer (optional)"), text: Binding(
+                                get: { applications.answers[id]?["comments"]?.string ?? "" },
+                                set: { applications.answers[id, default: [:]]["comments"] = .string($0) }
+                            ), axis: .vertical)
+                                .focused($focusedMessage, equals: id)
+                                .accessibilityIdentifier("discovery.currentSearchApply.rereview.message." + id)
+                            Picker(l10n("Store and process this application"), selection: choice(id, "consentStore")) {
+                                Text(l10n("Not answered")).tag("")
+                                Text(l10n("I agree")).tag("yes")
+                                Text(l10n("I do not agree")).tag("no")
+                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentStore." + id)
+                            Picker(l10n("Contact me about future roles"), selection: choice(id, "consentMarketing")) {
+                                Text(l10n("Not answered")).tag("")
+                                Text(l10n("Yes")).tag("yes")
+                                Text(l10n("No")).tag("no")
+                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentMarketing." + id)
+                        } header: { Text(job.title) }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if focusedMessage != nil {
+                    NativeKeyboardDoneBar { focusedMessage = nil }
+                }
+            }
+            .navigationTitle(l10n("Review this batch"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(l10n("Cancel")) { dismiss() }
+                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(l10n("Review this batch"), action: onReview)
+                        .disabled(!canContinue())
+                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.continue")
+                }
+            }
+        }
+    }
+
+    private func choice(_ id: String, _ field: String) -> Binding<String> {
+        Binding(get: {
+            guard let value = applications.answers[id]?[field] else { return "" }
+            return value.bool ? "yes" : "no"
+        }, set: { choice in
+            if choice.isEmpty { applications.answers[id, default: [:]].removeValue(forKey: field) }
+            else { applications.answers[id, default: [:]][field] = .bool(choice == "yes") }
+        })
     }
 }
 #endif
