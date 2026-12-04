@@ -219,11 +219,9 @@
     <string name="c_8a8284bf3f13" formatted="false">"Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places."</string>
     <string name="c_b8c209cdead6" formatted="false">"Ask"</string>
     <string name="c_3a533d7ef80f" formatted="false">"Ask a question"</string>
-    <string name="c_2af1c963f508" formatted="false">"Ask for software engineer jobs in Riyadh."</string>
     <string name="c_75a0187c1f67" formatted="false">"Ask for the budgeted pay range, its currency and payment frequency."</string>
     <string name="c_d5f01adfadc9" formatted="false">"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result."</string>
     <string name="c_888ae6d498e7" formatted="false">"Ask your custom service operator for a one-time connection code."</string>
-    <string name="c_f17b9c403400" formatted="false">"Ask “Find jobs from my CV” to set up a search."</string>
     <string name="c_e635c09cf2b8" formatted="false">"Ask “Open job alerts” to view or stop your saved alert."</string>
     <string name="c_d8754cb0c1f2" formatted="false">"Attempt ID"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"Attempt details"</string>
@@ -408,6 +406,7 @@
     <string name="c_3e6d1349c68d" formatted="false">"Compare both profiles"</string>
     <string name="c_ee59ba66e956" formatted="false">"Compare records"</string>
     <string name="c_cfb1eea45aa3" formatted="false">"Compare saved openings"</string>
+    <string name="c_ea2585e6c85e" formatted="false">"Compare the first result with my CV"</string>
     <string name="c_09663a17dc95" formatted="false">"Compare the saved record versions before editing this opportunity."</string>
     <string name="c_08ac6f3aff67" formatted="false">"Compare the service profile"</string>
     <string name="c_37c693e9bca0" formatted="false">"Compare two"</string>
@@ -746,6 +745,7 @@
     <string name="c_0b3da9c8ba5e" formatted="false">"Historical text is displayed with explicit Unicode escapes. The original units remain in a verified recovery file. Affected details must be repaired before new applications."</string>
     <string name="c_e4fe7dad2eaf" formatted="false">"Historical text path is not a container."</string>
     <string name="c_c1d20e0fbdc7" formatted="false">"Hosted service privacy policy"</string>
+    <string name="c_9663bfc59c0b" formatted="false">"How many follow-ups are due?"</string>
     <string name="c_0ecc2199be73" formatted="false">"How your data is kept"</string>
     <string name="c_56f3c7d42593" formatted="false">"How your data is stored"</string>
     <string name="c_6c67dc13f839" formatted="false">"Hybrid"</string>
@@ -1212,6 +1212,7 @@
     <string name="c_2ef42ec21d93" formatted="false">"Published"</string>
     <string name="c_ba1f564e184e" formatted="false">"Qualifications exceed 300 characters. Shorten this field before saving."</string>
     <string name="c_661ff40a07e0" formatted="false">"Queued"</string>
+    <string name="c_b445440ffe4c" formatted="false">"Quick prompts"</string>
     <string name="c_5ddadc03f6e1" formatted="false">"Read details"</string>
     <string name="c_09c7a45a0187" formatted="false">"Read details for "</string>
     <string name="c_90aee7ffb965" formatted="false">"Read details for {0}"</string>
@@ -1458,6 +1459,7 @@
     <string name="c_3e283db2cfc0" formatted="false">"Save record on this phone"</string>
     <string name="c_01e108679f91" formatted="false">"Save synchronizes these details with your connected application service."</string>
     <string name="c_7f7fbda59ba7" formatted="false">"Save the acknowledgement and update your application status."</string>
+    <string name="c_a3a151784a9f" formatted="false">"Save the first job"</string>
     <string name="c_9a2ed50c4893" formatted="false">"Save the job before opening the employer’s page. Check its requirements, location and deadline there."</string>
     <string name="c_2058d6711032" formatted="false">"Save your current application details before approving a submission."</string>
     <string name="c_0fc94ff188e1" formatted="false">"Save your current application details before approving this review."</string>
@@ -1562,6 +1564,7 @@
     <string name="c_616058220b62" formatted="false">"Sending is paused on this phone because you requested Stop. Retry Stop to confirm it with the service; this phone will not resume the held review."</string>
     <string name="c_b1fca62dd1db" formatted="false">"Sending is paused on this phone. Checking whether the service stopped unsent work."</string>
     <string name="c_f8ffc94a4fb1" formatted="false">"Sending paused on this phone"</string>
+    <string name="c_b5d0f5d2e0a3" formatted="false">"Sends this prompt to Chat"</string>
     <string name="c_92613a8f4340" formatted="false">"Senior"</string>
     <string name="c_73fb0911f47d" formatted="false">"Separate phone draft"</string>
     <string name="c_096b35807a17" formatted="false">"Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically."</string>
@@ -2199,6 +2202,7 @@
     <string name="c_b19832280f3d" formatted="false">"Website or portfolio (optional)"</string>
     <string name="c_2975132481a7" formatted="false">"Weekly"</string>
     <string name="c_1afde71b02ce" formatted="false">"What comes next"</string>
+    <string name="c_74f788033283" formatted="false">"What is my application status?"</string>
     <string name="c_d3f8ee00c8a0" formatted="false">"When a job opens the employer site, review your details and submit there."</string>
     <string name="c_0dde224bd43f" formatted="false">"Which city should I search?"</string>
     <string name="c_cb5a73d32bd4" formatted="false">"With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped."</string>

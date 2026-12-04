@@ -219,11 +219,9 @@
     <string name="c_8a8284bf3f13" formatted="false">"حسابات تستند إلى مدخلاتك فقط. لا تُحفظ هذه المبالغ المؤقتة. المكافأة المستهدفة غير مضمونة. تُحسب الحقول الفارغة بصفر. استخدم الفاصلة للآلاف والنقطة للكسور العشرية؛ وتُقبل الأرقام والفواصل العربية أيضًا. تُرفض المبالغ التي تتجاوز منزلتين عشريتين. يُعرض المعادل الشهري بمنزلتين عشريتين."</string>
     <string name="c_b8c209cdead6" formatted="false">"اسأل"</string>
     <string name="c_3a533d7ef80f" formatted="false">"اطرح سؤالًا"</string>
-    <string name="c_2af1c963f508" formatted="false">"اطلب البحث عن وظائف مهندس برمجيات في الرياض."</string>
     <string name="c_75a0187c1f67" formatted="false">"اسأل عن نطاق الأجر المعتمد، وعملته، ودورية دفعه."</string>
     <string name="c_d5f01adfadc9" formatted="false">"اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى."</string>
     <string name="c_888ae6d498e7" formatted="false">"اطلب رمز اتصال يُستخدم مرة واحدة من مشغّل خدمتك المخصصة."</string>
-    <string name="c_f17b9c403400" formatted="false">"اكتب «ابحث عن وظائف بسيرتي الذاتية» لتجهيز البحث."</string>
     <string name="c_e635c09cf2b8" formatted="false">"قل «افتح تنبيهات الوظائف» لعرض تنبيهك المحفوظ أو إيقافه."</string>
     <string name="c_d8754cb0c1f2" formatted="false">"معرّف المحاولة"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"تفاصيل محاولة التقديم"</string>
@@ -408,6 +406,7 @@
     <string name="c_3e6d1349c68d" formatted="false">"مقارنة الملفين الشخصيين"</string>
     <string name="c_ee59ba66e956" formatted="false">"مقارنة السجلات"</string>
     <string name="c_cfb1eea45aa3" formatted="false">"مقارنة الفرص المحفوظة"</string>
+    <string name="c_ea2585e6c85e" formatted="false">"قارن أول نتيجة بسيرتي الذاتية"</string>
     <string name="c_09663a17dc95" formatted="false">"قارن نسخ السجل المحفوظة قبل تعديل هذه الفرصة."</string>
     <string name="c_08ac6f3aff67" formatted="false">"مقارنة الملف الشخصي لدى الخدمة"</string>
     <string name="c_37c693e9bca0" formatted="false">"قارن فرصتين"</string>
@@ -746,6 +745,7 @@
     <string name="c_0b3da9c8ba5e" formatted="false">"يظهر النص القديم بصيغ Unicode واضحة. تبقى الرموز الأصلية في ملف استرداد موثّق. أصلح التفاصيل المتأثرة قبل إعداد طلبات جديدة."</string>
     <string name="c_e4fe7dad2eaf" formatted="false">"تعذّر الوصول إلى موضع النص السابق."</string>
     <string name="c_c1d20e0fbdc7" formatted="false">"سياسة خصوصية الخدمة المستضافة"</string>
+    <string name="c_9663bfc59c0b" formatted="false">"كم متابعة مستحقة اليوم؟"</string>
     <string name="c_0ecc2199be73" formatted="false">"كيف تُحفظ بياناتك"</string>
     <string name="c_56f3c7d42593" formatted="false">"كيف تُخزَّن بياناتك"</string>
     <string name="c_6c67dc13f839" formatted="false">"هجين"</string>
@@ -1212,6 +1212,7 @@
     <string name="c_2ef42ec21d93" formatted="false">"تاريخ النشر"</string>
     <string name="c_ba1f564e184e" formatted="false">"تجاوزت المؤهلات 300 حرف. اختصر هذا الحقل قبل الحفظ."</string>
     <string name="c_661ff40a07e0" formatted="false">"في قائمة الانتظار"</string>
+    <string name="c_b445440ffe4c" formatted="false">"طلبات جاهزة"</string>
     <string name="c_5ddadc03f6e1" formatted="false">"قراءة التفاصيل"</string>
     <string name="c_09c7a45a0187" formatted="false">"قراءة تفاصيل "</string>
     <string name="c_90aee7ffb965" formatted="false">"قراءة تفاصيل {0}"</string>
@@ -1458,6 +1459,7 @@
     <string name="c_3e283db2cfc0" formatted="false">"حفظ السجل على هذا الهاتف"</string>
     <string name="c_01e108679f91" formatted="false">"يُزامن الحفظ هذه التفاصيل مع خدمة التقديم المتصلة."</string>
     <string name="c_7f7fbda59ba7" formatted="false">"احفظ إشعار الاستلام وحدّث حالة تقديمك."</string>
+    <string name="c_a3a151784a9f" formatted="false">"احفظ أول وظيفة"</string>
     <string name="c_9a2ed50c4893" formatted="false">"احفظ الوظيفة أولًا، ثم افتح صفحة جهة العمل لمراجعة المتطلبات والموقع وآخر موعد للتقديم."</string>
     <string name="c_2058d6711032" formatted="false">"احفظ تفاصيل التقديم الحالية قبل الموافقة على الإرسال."</string>
     <string name="c_0fc94ff188e1" formatted="false">"احفظ تفاصيل التقديم الحالية قبل الموافقة على هذه المراجعة."</string>
@@ -1562,6 +1564,7 @@
     <string name="c_616058220b62" formatted="false">"الإرسال معلّق على هذا الهاتف لأنك طلبت الإيقاف. أعد محاولة الإيقاف لتأكيده لدى الخدمة؛ لن يستأنف هذا الهاتف المراجعة المعلّقة."</string>
     <string name="c_b1fca62dd1db" formatted="false">"الإرسال معلّق على هذا الهاتف. يجري التحقق مما إذا كانت الخدمة قد أوقفت العمل غير المرسل."</string>
     <string name="c_f8ffc94a4fb1" formatted="false">"الإرسال معلّق على هذا الهاتف"</string>
+    <string name="c_b5d0f5d2e0a3" formatted="false">"يرسل الطلب إلى المحادثة"</string>
     <string name="c_92613a8f4340" formatted="false">"خبرة متقدمة"</string>
     <string name="c_73fb0911f47d" formatted="false">"مسودة هاتف منفصلة"</string>
     <string name="c_096b35807a17" formatted="false">"تبقى ملاحظات التخطيط المنفصلة وملفات النسخ الاحتياطية السابقة محلية. ولا تُضاف إلى حساب متصل تلقائيًا."</string>
@@ -2199,6 +2202,7 @@
     <string name="c_b19832280f3d" formatted="false">"الموقع الإلكتروني أو ملف الأعمال (اختياري)"</string>
     <string name="c_2975132481a7" formatted="false">"أسبوعي"</string>
     <string name="c_1afde71b02ce" formatted="false">"الخطوة التالية"</string>
+    <string name="c_74f788033283" formatted="false">"ما حالة طلباتي؟"</string>
     <string name="c_d3f8ee00c8a0" formatted="false">"عند فتح موقع جهة التوظيف، راجع بياناتك وقدّم طلبك هناك."</string>
     <string name="c_0dde224bd43f" formatted="false">"في أي مدينة أبحث؟"</string>
     <string name="c_cb5a73d32bd4" formatted="false">"عند تفعيل الإشعارات، يصلك تذكير واحد في كل يوم متابعة الساعة ٩ صباحًا بالتوقيت المحلي، حتى ٥٠ يومًا. إذا فات موعد التذكير، فلن يُرسل."</string>

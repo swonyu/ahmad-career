@@ -332,6 +332,7 @@ private struct CareerChatTurn: Identifiable {
     let question: String
     let answer: String
     let helpTopic: CareerChatHelpTopic?
+    let revealReply: Bool
 }
 
 @MainActor
@@ -520,13 +521,8 @@ struct NativeVoiceAssistant: View {
                             Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
                         }
                     } footer: {
-                        if reply == nil && !composing && working == nil {
-                            Text(l10n(applications.profileReadiness.resumeReady
-                                ? "Ask “Find jobs from my CV” to set up a search."
-                                : "Ask for software engineer jobs in Riyadh."))
-                            if !CareerVoiceAction.appleAvailable(locale: speechLocale) {
-                                Text(l10n("Apple Intelligence is unavailable. You can still search and check your CV."))
-                            }
+                        if reply == nil, !composing, working == nil, !CareerVoiceAction.appleAvailable(locale: speechLocale) {
+                            Text(l10n("Apple Intelligence is unavailable. You can still search and check your CV."))
                         }
                     }
                     if working != nil { ProgressView(l10n("Working…")) }
@@ -608,6 +604,9 @@ struct NativeVoiceAssistant: View {
                             }
                         }
                     }
+                    if !composing, trimmedQuestion.isEmpty, readyToSend {
+                        quickPrompts
+                    }
                     if !turns.isEmpty {
                         Section {
                             DisclosureGroup(l10n("Conversation")) {
@@ -630,9 +629,9 @@ struct NativeVoiceAssistant: View {
                     }
                 }
                 .task(id: turns.last?.id) {
-                    guard dynamicTypeSize.isAccessibilitySize, reply != nil else { return }
+                    guard reply != nil, dynamicTypeSize.isAccessibilitySize || turns.last?.revealReply == true else { return }
                     await Task.yield()
-                    guard !Task.isCancelled else { return }
+                    guard !Task.isCancelled, !composing, trimmedQuestion.isEmpty else { return }
                     scroll.scrollTo("voice.reply", anchor: .top)
                 }
             }
@@ -671,7 +670,7 @@ struct NativeVoiceAssistant: View {
 
     private var composerActions: some View {
         HStack(spacing: 12) {
-            Button(action: ask) {
+            Button { ask(question, speak: fromMicrophone) } label: {
                 Text(l10n("Ask"))
                     .foregroundStyle(NativeDesign.actionText)
                     .frame(minWidth: 44, minHeight: 44)
@@ -710,7 +709,37 @@ struct NativeVoiceAssistant: View {
     }
 
     private var trimmedQuestion: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canAsk: Bool { audio.phase == .idle && working == nil && !trimmedQuestion.isEmpty }
+    private var readyToSend: Bool { audio.phase == .idle && working == nil }
+    private var canAsk: Bool { readyToSend && !trimmedQuestion.isEmpty }
+
+    private var quickPrompts: some View {
+        Section(l10n("Quick prompts")) {
+            if ignoredSearchSessionID != discovery.searchSessionID, let job = firstResult(at: discovery.searchRevision) {
+                if currentJobToSave != job, !applications.containsOpportunity(url: job.url) {
+                    quickPrompt("Save the first job", id: "saveFirst", icon: "bookmark")
+                }
+                quickPrompt("Compare the first result with my CV", id: "compareFirst", icon: "checklist")
+            }
+            quickPrompt("Find jobs from my CV", id: "findFromCV", icon: "magnifyingglass")
+            quickPrompt("How many follow-ups are due?", id: "followUps", icon: "calendar")
+            quickPrompt("What is my application status?", id: "applicationStatus", icon: "list.bullet.rectangle")
+        }
+    }
+
+    private func quickPrompt(_ command: String, id: String, icon: String) -> some View {
+        let prompt = l10n(command)
+        return Button {
+            guard !composing, trimmedQuestion.isEmpty else { return }
+            ask(prompt, revealReply: true)
+        } label: {
+            Label(prompt, systemImage: icon)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityHint(l10n("Sends this prompt to Chat"))
+        .accessibilityIdentifier("chat.prompt." + id)
+    }
 
     private var chooseCVButton: some View {
         Button { profileRoute = .chooseCV } label: {
@@ -746,10 +775,10 @@ struct NativeVoiceAssistant: View {
         ignoredSearchSessionID = discovery.searchSessionID
     }
 
-    private func ask() {
+    private func ask(_ input: String, speak: Bool = false, revealReply: Bool = false) {
         let scope = applications.workspaceScope
-        guard canAsk, discovery.currentScope == scope else { return }
-        let text = trimmedQuestion
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard readyToSend, !text.isEmpty, discovery.currentScope == scope else { return }
         composing = false
         resultSearchSessionID = nil
         employerResult = nil
@@ -759,13 +788,12 @@ struct NativeVoiceAssistant: View {
         deferredCVSearch = nil
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
-        let speak = fromMicrophone
         let sources = discovery.query.sources
         let currentSearch = discovery.currentSearchQuery
         let searchRevision = currentSearch.map { _ in discovery.searchRevision }
         let previous = ignoredSearchSessionID == discovery.searchSessionID ? nil : currentSearch
         let previousHelp = turns.last?.helpTopic
-        pendingDraft = (question, scope)
+        pendingDraft = (input, scope)
         question = ""
         fromMicrophone = false
         reply = nil
@@ -783,7 +811,8 @@ struct NativeVoiceAssistant: View {
             pendingDraft = nil
             reply = answer
             if turns.count == 12 { turns.removeFirst() }
-            turns.append(CareerChatTurn(question: text, answer: answer, helpTopic: interpreted.action?.helpTopic))
+            turns.append(CareerChatTurn(question: text, answer: answer, helpTopic: interpreted.action?.helpTopic,
+                                        revealReply: revealReply))
             if case .open(let destination) = interpreted.action {
                 open(destination, searchRevision: searchRevision)
                 return

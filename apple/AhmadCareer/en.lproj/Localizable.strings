@@ -217,11 +217,9 @@
 "Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places." = "Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places.";
 "Ask" = "Ask";
 "Ask a question" = "Ask a question";
-"Ask for software engineer jobs in Riyadh." = "Ask for software engineer jobs in Riyadh.";
 "Ask for the budgeted pay range, its currency and payment frequency." = "Ask for the budgeted pay range, its currency and payment frequency.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";
 "Ask your custom service operator for a one-time connection code." = "Ask your custom service operator for a one-time connection code.";
-"Ask “Find jobs from my CV” to set up a search." = "Ask “Find jobs from my CV” to set up a search.";
 "Ask “Open job alerts” to view or stop your saved alert." = "Ask “Open job alerts” to view or stop your saved alert.";
 "Attempt ID" = "Attempt ID";
 "Attempt details" = "Attempt details";
@@ -406,6 +404,7 @@
 "Compare both profiles" = "Compare both profiles";
 "Compare records" = "Compare records";
 "Compare saved openings" = "Compare saved openings";
+"Compare the first result with my CV" = "Compare the first result with my CV";
 "Compare the saved record versions before editing this opportunity." = "Compare the saved record versions before editing this opportunity.";
 "Compare the service profile" = "Compare the service profile";
 "Compare two" = "Compare two";
@@ -744,6 +743,7 @@
 "Historical text is displayed with explicit Unicode escapes. The original units remain in a verified recovery file. Affected details must be repaired before new applications." = "Historical text is displayed with explicit Unicode escapes. The original units remain in a verified recovery file. Affected details must be repaired before new applications.";
 "Historical text path is not a container." = "Historical text path is not a container.";
 "Hosted service privacy policy" = "Hosted service privacy policy";
+"How many follow-ups are due?" = "How many follow-ups are due?";
 "How your data is kept" = "How your data is kept";
 "How your data is stored" = "How your data is stored";
 "Hybrid" = "Hybrid";
@@ -1210,6 +1210,7 @@
 "Published" = "Published";
 "Qualifications exceed 300 characters. Shorten this field before saving." = "Qualifications exceed 300 characters. Shorten this field before saving.";
 "Queued" = "Queued";
+"Quick prompts" = "Quick prompts";
 "Read details" = "Read details";
 "Read details for " = "Read details for ";
 "Read details for {0}" = "Read details for {0}";
@@ -1456,6 +1457,7 @@
 "Save record on this phone" = "Save record on this phone";
 "Save synchronizes these details with your connected application service." = "Save synchronizes these details with your connected application service.";
 "Save the acknowledgement and update your application status." = "Save the acknowledgement and update your application status.";
+"Save the first job" = "Save the first job";
 "Save the job before opening the employer’s page. Check its requirements, location and deadline there." = "Save the job before opening the employer’s page. Check its requirements, location and deadline there.";
 "Save your current application details before approving a submission." = "Save your current application details before approving a submission.";
 "Save your current application details before approving this review." = "Save your current application details before approving this review.";
@@ -1560,6 +1562,7 @@
 "Sending is paused on this phone because you requested Stop. Retry Stop to confirm it with the service; this phone will not resume the held review." = "Sending is paused on this phone because you requested Stop. Retry Stop to confirm it with the service; this phone will not resume the held review.";
 "Sending is paused on this phone. Checking whether the service stopped unsent work." = "Sending is paused on this phone. Checking whether the service stopped unsent work.";
 "Sending paused on this phone" = "Sending paused on this phone";
+"Sends this prompt to Chat" = "Sends this prompt to Chat";
 "Senior" = "Senior";
 "Separate phone draft" = "Separate phone draft";
 "Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically." = "Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically.";
@@ -2197,6 +2200,7 @@
 "Website or portfolio (optional)" = "Website or portfolio (optional)";
 "Weekly" = "Weekly";
 "What comes next" = "What comes next";
+"What is my application status?" = "What is my application status?";
 "When a job opens the employer site, review your details and submit there." = "When a job opens the employer site, review your details and submit there.";
 "Which city should I search?" = "Which city should I search?";
 "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped." = "With notifications on, you get one alert per follow-up date at 9 AM local time, for up to 50 dates. Past alert times are skipped.";

@@ -4061,9 +4061,11 @@ final class CareerFinderUITests: XCTestCase {
             tab(chat, in: app)
             sendChatCommand(arabic ? "ابحث عن وظائف في Toronto" : "Find jobs in Toronto", in: app)
             XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 12))
-            sendChatCommand(arabic ? "احفظ أول وظيفة" : "Save the first job", in: app)
+            tapChatPrompt("saveFirst", in: app)
             let save = app.buttons["chat.saveOpportunity"]
             reveal(save, in: app)
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected)
+            XCTAssertFalse(app.buttons["chat.openSavedJobs"].exists, "The prompt shows the job for review before bookmarking it")
             save.tap()
             let open = app.buttons["chat.openSavedJobs"]
             XCTAssertTrue(open.waitForExistence(timeout: 12))
@@ -4299,6 +4301,58 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    private func tapChatPrompt(_ id: String, in app: XCUIApplication) {
+        let prompt = app.buttons["chat.prompt." + id]
+        reveal(prompt, in: app, swipes: 24)
+        XCTAssertTrue(prompt.isEnabled)
+        XCTAssertGreaterThanOrEqual(prompt.frame.height, 44)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Tapping a ready prompt starts with the keyboard closed")
+        prompt.tap()
+    }
+
+    @MainActor
+    func testChatQuickPromptsSendWithoutTypingAndKeepDraft() {
+        for arabic in [false, true] {
+            let app = launch(largeText: arabic, languages: arabic ? "(ar)" : "(en)")
+            let language = arabic ? "ar" : "en"
+            tab(arabic ? "المحادثة" : "Chat", in: app)
+            XCTAssertFalse(app.buttons["chat.prompt.saveFirst"].exists)
+            XCTAssertFalse(app.buttons["chat.prompt.compareFirst"].exists)
+            let followUps = app.buttons["chat.prompt.followUps"]
+            reveal(followUps, in: app, swipes: 24)
+            XCTAssertEqual(followUps.label, arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?")
+            capture("chat-quick-prompts-\(language)", app: app)
+
+            tapChatPrompt("followUps", in: app)
+            let reply = app.staticTexts["voice.reply"]
+            let answer = arabic ? "لا توجد متابعات مستحقة." : "No follow-ups due."
+            XCTAssertEqual(waitForObservation(timeout: 12) {
+                guard reply.exists, reply.label == answer else { return false }
+                return contentViewport(in: app, navigationPadding: 0).contains(reply.frame)
+            }, .completed, "One tap sends the prompt and reveals the reply")
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
+            let ask = app.buttons["voice.ask"]
+            XCTAssertFalse(ask.exists && ask.isEnabled)
+            capture("chat-quick-prompt-reply-\(language)", app: app)
+
+            let input = element("voice.question", app: app)
+            revealTowardTop(input, in: app, swipes: 12)
+            input.tap()
+            let draft = "Draft for later"
+            input.typeText(draft)
+            let done = app.buttons[arabic ? "انتهيت من الكتابة" : "Done typing"]
+            XCTAssertTrue(done.waitForExistence(timeout: 5) && done.isHittable)
+            done.tap()
+            XCTAssertEqual(waitForObservation(timeout: 10) {
+                guard let composer = chatComposerSnapshot(in: app), composer.text == draft, composer.canAsk else { return false }
+                return !followUps.exists && !app.buttons["chat.prompt.findFromCV"].exists
+                    && !app.buttons["chat.prompt.applicationStatus"].exists
+            }, .completed, "An unsent draft stays in the composer with ready prompts out of the way")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatUsesPostingEvidenceForTheFirstEmployerType() {
         let jobs = [
             ("Interface designer", "Startup · employer posting", "شركة ناشئة · وفق إعلان جهة العمل"),
@@ -4378,7 +4432,7 @@ final class CareerFinderUITests: XCTestCase {
             tab(chat, in: app)
             sendChatCommand(arabic ? "أبغى وظيفة Software engineer في Toronto" : "Find software engineer jobs in Toronto", in: app)
             XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 15))
-            sendChatCommand(arabic ? "قارن أول نتيجة بسيرتي الذاتية" : "Compare the first result with my CV", in: app)
+            tapChatPrompt("compareFirst", in: app)
             let reply = app.staticTexts["voice.reply"]
             let heading = arabic ? "مهارات مذكورة في ملفك وفي الإعلان" : "Skills in your profile and this posting"
             let expected = [heading, "Build and test iPhone features with Swift.",
@@ -4557,7 +4611,7 @@ final class CareerFinderUITests: XCTestCase {
             let expectedCounts = arabic ? ["١", "٢"] : ["1", "2"]
             let app = launch(id: id, languages: arabic ? "(ar)" : "(en)", applicationHistory: "cv-details")
             tab(chat, in: app)
-            sendChatCommand(question, in: app)
+            tapChatPrompt("applicationStatus", in: app)
             let reply = app.staticTexts["voice.reply"]
             XCTAssertTrue(reply.waitForExistence(timeout: 20))
             guard reply.label.hasPrefix(receipts) else {
@@ -4658,8 +4712,11 @@ final class CareerFinderUITests: XCTestCase {
                 XCTAssertEqual(remote.value as? String, "1")
             }
             tab(arabic ? "المحادثة" : "Chat", in: app)
-            let command = arabic ? "ابحث عن وظائف في جدة بسيرتي الذاتية" : "Find jobs from my CV"
-            sendChatCommand(command, in: app)
+            if arabic {
+                sendChatCommand("ابحث عن وظائف في جدة بسيرتي الذاتية", in: app)
+            } else {
+                tapChatPrompt("findFromCV", in: app)
+            }
 
             let role = element("discovery.keywords", app: app)
             let city = app.textFields["discovery.location"]
@@ -4700,7 +4757,7 @@ final class CareerFinderUITests: XCTestCase {
             let app = launch(languages: arabic ? "(ar)" : "(en)")
             let chat = arabic ? "المحادثة" : "Chat"
             tab(chat, in: app)
-            sendChatCommand(arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs using my CV", in: app)
+            tapChatPrompt("findFromCV", in: app)
 
             let reply = app.staticTexts["voice.reply"]
             let explanation = arabic ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed"
