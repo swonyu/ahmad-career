@@ -460,33 +460,7 @@ struct NativeVoiceAssistant: View {
                             .focused($composing)
                             .disabled(audio.phase != .idle || working != nil)
                             .accessibilityIdentifier("voice.question")
-                        HStack(spacing: 12) {
-                            Button(action: ask) {
-                                Text(l10n("Ask")).frame(minWidth: 44, minHeight: 44)
-                            }
-                                .buttonStyle(.borderedProminent)
-                                .disabled(!canAsk)
-                                .accessibilityIdentifier("voice.ask")
-                            Spacer()
-                            if audio.phase == .listening {
-                                Button { audio.stopListening() } label: {
-                                    Label(l10n("Stop listening"), systemImage: "stop.circle.fill")
-                                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-                                }.buttonStyle(.borderless).accessibilityIdentifier("voice.stop")
-                            } else if audio.phase != .idle {
-                                ProgressView().frame(minWidth: 44, minHeight: 44)
-                                    .accessibilityLabel(l10n("Preparing voice input…"))
-                            } else {
-                                Button {
-                                    composing = false
-                                    startingVoice = Task { await audio.listen(locale: speechLocale) }
-                                } label: {
-                                    Label(l10n("Start listening"), systemImage: "mic")
-                                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-                                }.buttonStyle(.borderless).disabled(working != nil)
-                                    .accessibilityIdentifier("voice.listen")
-                            }
-                        }
+                        if !composing { composerActions }
                         if reply == nil, !composing, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
                            !applications.profileReadiness.resumeReady {
                             Button { profileRoute = .chooseCV } label: {
@@ -558,6 +532,14 @@ struct NativeVoiceAssistant: View {
                         }
                     }
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if composing {
+                        composerActions
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                            .background(.bar)
+                    }
+                }
                 .task(id: turns.last?.id) {
                     guard dynamicTypeSize.isAccessibilitySize, reply != nil else { return }
                     await Task.yield()
@@ -574,15 +556,6 @@ struct NativeVoiceAssistant: View {
                         Button { confirmingClear = true } label: {
                             Label(l10n("Clear chat"), systemImage: "trash").labelStyle(.iconOnly)
                         }.accessibilityIdentifier("voice.clear")
-                    }
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Button(action: ask) { Text(l10n("Ask")).frame(minWidth: 44, minHeight: 44) }
-                        .disabled(!canAsk).accessibilityIdentifier("voice.keyboardAsk")
-                    Spacer()
-                    Button { composing = false } label: {
-                        Label(l10n("Done typing"), systemImage: "keyboard.chevron.compact.down")
-                            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                     }
                 }
             }
@@ -603,6 +576,42 @@ struct NativeVoiceAssistant: View {
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
                 audio.cancel()
+            }
+        }
+    }
+
+    private var composerActions: some View {
+        HStack(spacing: 12) {
+            Button(action: ask) {
+                Text(l10n("Ask"))
+                    .foregroundStyle(NativeDesign.actionText)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!canAsk)
+            .accessibilityIdentifier("voice.ask")
+            Spacer()
+            if composing {
+                Button { composing = false } label: {
+                    Label(l10n("Done typing"), systemImage: "keyboard.chevron.compact.down")
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                }.buttonStyle(.borderless)
+            } else if audio.phase == .listening {
+                Button { audio.stopListening() } label: {
+                    Label(l10n("Stop listening"), systemImage: "stop.circle.fill")
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                }.buttonStyle(.borderless).accessibilityIdentifier("voice.stop")
+            } else if audio.phase != .idle {
+                ProgressView().frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel(l10n("Preparing voice input…"))
+            } else {
+                Button {
+                    startingVoice = Task { await audio.listen(locale: speechLocale) }
+                } label: {
+                    Label(l10n("Start listening"), systemImage: "mic")
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                }.buttonStyle(.borderless).disabled(working != nil)
+                    .accessibilityIdentifier("voice.listen")
             }
         }
     }

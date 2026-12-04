@@ -3798,16 +3798,17 @@ final class CareerFinderUITests: XCTestCase {
         guard let root = try? app.snapshot() else { return nil }
         var pending: [any XCUIElementSnapshot] = [root]
         var fields: [any XCUIElementSnapshot] = []
-        var askButtons: [String: Bool] = [:]
+        var canAsk: Bool?
         while let element = pending.popLast() {
             if element.elementType == .textField && element.identifier == "voice.question" { fields.append(element) }
-            if element.elementType == .button && ["voice.ask", "voice.keyboardAsk"].contains(element.identifier) {
-                guard askButtons.updateValue(element.isEnabled, forKey: element.identifier) == nil else { return nil }
+            if element.elementType == .button && element.identifier == "voice.ask" {
+                guard canAsk == nil else { return nil }
+                canAsk = element.isEnabled
             }
             pending.append(contentsOf: element.children)
         }
         guard fields.count <= 1 else { return nil }
-        return (fields.first?.value as? String, askButtons.values.contains(true))
+        return (fields.first?.value as? String, canAsk == true)
     }
 
     @MainActor
@@ -3823,13 +3824,8 @@ final class CareerFinderUITests: XCTestCase {
         }
         if ready != .completed { captureObservation("chat-command-not-ready", app: app, details: command) }
         XCTAssertEqual(ready, .completed, "Ask enables once the complete command appears")
-        let keyboardAsk = app.buttons["voice.keyboardAsk"]
-        if hasVisibleHittableFrame(keyboardAsk, in: app) && keyboardAsk.isEnabled {
-            keyboardAsk.tap()
-        } else {
-            reveal(send, in: app)
-            send.tap()
-        }
+        reveal(send, in: app)
+        send.tap()
         let accepted = waitForObservation(timeout: 20) {
             guard let composer = chatComposerSnapshot(in: app) else { return false }
             return composer.text != command
@@ -4462,8 +4458,9 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(waitForTypingKey(in: app), .completed)
             input.typeText(question)
 
-            let accessory = app.buttons["voice.keyboardAsk"]
-            let action = accessory.exists ? accessory : app.buttons["voice.ask"]
+            let askButtons = app.buttons.matching(identifier: "voice.ask")
+            XCTAssertEqual(askButtons.count, 1, "Chat must show one Ask action while typing")
+            let action = askButtons.element
             let typingTop = app.keyboards.firstMatch.keys.allElementsBoundByIndex.map(\.frame)
                 .filter { !$0.isEmpty && $0.intersects(app.frame) }.map(\.minY).min()
             let visible = hasVisibleHittableFrame(action, in: app)
@@ -4472,8 +4469,16 @@ final class CareerFinderUITests: XCTestCase {
             capture("voice-keyboard-largest-\(language == "(ar)" ? "ar" : "en")", app: app)
             XCTAssertTrue(visible && frame.maxY <= (typingTop ?? app.keyboards.firstMatch.frame.minY) + 1,
                           "Ask must be available above the typing keys without a swipe")
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44,
+                                        "Ask must have a 44-point tap target while typing")
             XCTAssertEqual(action.label, askLabel)
             XCTAssertTrue(action.isEnabled)
+            finishTyping(in: app)
+            XCTAssertEqual(input.value as? String, question, "Closing the keyboard must keep the Chat draft")
+            reveal(input, in: app)
+            input.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed)
+            XCTAssertTrue(hasVisibleHittableFrame(action, in: app) && action.isEnabled)
             action.tap()
             let reply = app.staticTexts["voice.reply"]
             let answer = waitForObservation(timeout: 10) {
