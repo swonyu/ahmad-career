@@ -906,6 +906,7 @@ private struct NativeDiscoveryJobDetail: View {
     @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
     let job: DiscoveryJob
     /// The whole visible search was kept from an earlier check. Individual rows
@@ -918,6 +919,10 @@ private struct NativeDiscoveryJobDetail: View {
     private var saved: Bool { applications.containsOpportunity(url: job.url) }
     private var savedStatus: String {
         saveMessage.map { l10n.message($0) } ?? l10n("Saved for application review")
+    }
+    private var currentPosting: Bool {
+        !job.stale && !restored && discovery.currentScope == applications.workspaceScope
+            && discovery.currentSearchQuery != nil && discovery.jobs.contains(job)
     }
     var body: some View {
         NativeList {
@@ -939,7 +944,7 @@ private struct NativeDiscoveryJobDetail: View {
             }
             if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
-                NativeJobPostingAnalysis(source: source, currentPosting: !job.stale && !restored)
+                NativeJobPostingAnalysis(source: source, currentPosting: currentPosting)
                     .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
@@ -1088,15 +1093,19 @@ private struct NativeJobPostingAnalysis: View {
             }
         }
         .task(id: request) {
-            guard let request, result == nil else { return }
+            guard let request, result == nil, request != .comparison || currentPosting else { return }
             let capturedSkills = request == .comparison ? skills : []
             let analysis = await JobPostingAnalysis.analyze(source, locale: l10n.locale, comparing: capturedSkills,
                                                             useAppleIntelligence: !CareerAppEnvironment.isUIAcceptance)
-            guard !Task.isCancelled, self.request == request, request != .comparison || capturedSkills == skills else { return }
+            guard !Task.isCancelled, self.request == request,
+                  request != .comparison || (currentPosting && capturedSkills == skills) else { return }
             result = analysis
         }
         .onChange(of: applications.profile.skills) { _ in
             if request == .comparison { request = nil; result = nil }
+        }
+        .onChange(of: currentPosting) { valid in
+            if !valid && request == .comparison { request = nil; result = nil }
         }
     }
 }

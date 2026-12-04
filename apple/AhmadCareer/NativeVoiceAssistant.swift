@@ -724,13 +724,14 @@ struct NativeVoiceAssistant: View {
         let needsSearch = l10n(comparingProfile ? "Run a current search before comparing the first job."
                                                  : "Run a search first, then ask me to analyze the first result.")
         guard let job = firstResult(at: revision) else { return needsSearch }
+        let scope = applications.workspaceScope
+        if comparingProfile && scope != discovery.currentScope { return needsSearch }
         let profileSkills = applications.profile.skills
         let skills = comparingProfile ? MobileApplicationPolicy.profileListItems(profileSkills) : []
         if comparingProfile && skills.isEmpty {
             showProfileAction = true
             return l10n("Add skills to your profile or import a CV to compare.")
         }
-        let scope = applications.workspaceScope
         let result = await JobPostingAnalysis.analyze(.init(title: job.title, employer: job.company, description: job.summary),
                                                       locale: l10n.locale, comparing: skills,
                                                       useAppleIntelligence: !CareerAppEnvironment.isUIAcceptance)

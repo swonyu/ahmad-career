@@ -3851,7 +3851,7 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    func testChatComparisonGuidesMissingSearchAndSkills() {
+    func testChatComparisonGuidesMissingSearchSkillsAndEditedFilters() {
         let app = launch()
         tab("Chat", in: app)
         let command = "Compare the first job with my CV"
@@ -3864,7 +3864,18 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label.contains("Add skills to your profile") }, .completed)
         let profile = app.buttons["voice.profile"]
         reveal(profile, in: app); profile.tap()
-        XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 10))
+        let editor = app.navigationBars["Application profile"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.buttons["Cancel"].tap()
+        tab("Search", in: app)
+        let remote = app.switches["discovery.remote"]
+        revealTowardTop(remote, in: app, swipes: 8)
+        remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(remote.value as? String, "1")
+        tab("Chat", in: app)
+        sendChatCommand(command, in: app)
+        XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label.contains("Run a current search") }, .completed)
+        XCTAssertFalse(profile.exists, "An edited search cannot reuse the previous posting or profile prompt")
     }
 
     @MainActor
