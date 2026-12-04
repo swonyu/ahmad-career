@@ -3614,6 +3614,7 @@ final class CareerFinderUITests: XCTestCase {
         askFor("How many follow-ups are due", expecting: "Saved jobs due for follow-up today or earlier:")
         askFor("Analyze the first result", expecting: "Synthetic job for offline UI acceptance")
         askFor("And in Toronto", expecting: "1 job matched")
+        XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The offline fallback cannot claim Apple Intelligence")
         capture("in-app-voice-assistant-search", app: app)
         let results = app.buttons["voice.results"]
         reveal(results, in: app)
@@ -3621,6 +3622,29 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Voice assistant"].exists } == .completed)
         let job = element("discovery.job.fixture-engineer", app: app)
         XCTAssertTrue(job.waitForExistence(timeout: 5) && job.isHittable)
+    }
+
+    @MainActor
+    func testInAppVoiceAssistantOpensCVProfile() {
+        let app = launch(savedSaudiCity: "Riyadh", savedCVSearch: true)
+        tab("Search", in: app)
+        let voice = app.buttons["discovery.voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5))
+        voice.tap()
+        let input = app.descendants(matching: .any)["voice.question"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("Is my CV ready?")
+        let ask = app.buttons["voice.ask"]
+        reveal(ask, in: app)
+        ask.tap()
+        let reply = app.staticTexts["voice.reply"]
+        let outcome = waitForObservation(timeout: 10) { reply.exists && reply.label == "PDF CV added" }
+        XCTAssertEqual(outcome, .completed, "CV assistant reply: \(reply.exists ? reply.label : "(not visible)")")
+        let profile = app.buttons["voice.profile"]
+        reveal(profile, in: app)
+        profile.tap()
+        XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 5))
     }
 
     @MainActor

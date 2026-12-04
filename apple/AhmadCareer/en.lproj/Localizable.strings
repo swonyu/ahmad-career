@@ -2263,8 +2263,11 @@
 "Stop listening" = "Stop listening";
 "Preparing voice input…" = "Preparing voice input…";
 "Ask" = "Ask";
-"Find jobs or check follow-ups" = "Find jobs or check follow-ups";
-"Try: Find software engineer jobs in Riyadh." = "Try: Find software engineer jobs in Riyadh.";
+"Find jobs, check your CV or review follow-ups" = "Find jobs, check your CV or review follow-ups";
+"Open profile" = "Open profile";
+"Ask for software engineer jobs in Riyadh." = "Ask for software engineer jobs in Riyadh.";
+"Apple Intelligence runs on this device." = "Apple Intelligence runs on this device.";
+"Used Apple Intelligence" = "Used Apple Intelligence";
 "Working…" = "Working…";
 "Read reply aloud" = "Read reply aloud";
 "View search results" = "View search results";
@@ -2278,4 +2281,4 @@
 "The search could not finish." = "The search could not finish.";
 "Search complete. 1 job matched." = "Search complete. 1 job matched.";
 "Run a search first, then ask me to analyze the first result." = "Run a search first, then ask me to analyze the first result.";
-"Ask me to find jobs, count your due follow-ups, or analyze the first search result." = "Ask me to find jobs, count your due follow-ups, or analyze the first search result.";
+"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";

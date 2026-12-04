@@ -2263,8 +2263,11 @@
 "Stop listening" = "أوقف الاستماع";
 "Preparing voice input…" = "جارٍ تجهيز الإدخال الصوتي…";
 "Ask" = "اسأل";
-"Find jobs or check follow-ups" = "ابحث عن وظائف أو تحقّق من المتابعات";
-"Try: Find software engineer jobs in Riyadh." = "جرّب: ابحث عن وظائف مهندس برمجيات في الرياض.";
+"Find jobs, check your CV or review follow-ups" = "ابحث عن وظائف أو تحقّق من سيرتك الذاتية أو راجع المتابعات";
+"Open profile" = "افتح الملف الشخصي";
+"Ask for software engineer jobs in Riyadh." = "اطلب البحث عن وظائف مهندس برمجيات في الرياض.";
+"Apple Intelligence runs on this device." = "تعمل Apple Intelligence على هذا الجهاز.";
+"Used Apple Intelligence" = "استُخدمت Apple Intelligence";
 "Working…" = "جارٍ تنفيذ طلبك…";
 "Read reply aloud" = "اقرأ الرد بصوت عالٍ";
 "View search results" = "عرض نتائج البحث";
@@ -2278,4 +2281,4 @@
 "The search could not finish." = "تعذّر إكمال البحث.";
 "Search complete. 1 job matched." = "اكتمل البحث. عُثر على وظيفة واحدة.";
 "Run a search first, then ask me to analyze the first result." = "ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى.";
-"Ask me to find jobs, count your due follow-ups, or analyze the first search result." = "اطلب البحث عن وظائف، أو معرفة عدد المتابعات المستحقة، أو تحليل نتيجة البحث الأولى.";
+"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
