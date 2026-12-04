@@ -1475,7 +1475,8 @@ final class NativeApplicationsStore: ObservableObject {
         selected = []
     }
     func prepare(manualAppliedURLs: Set<String> = [], replacingUnapprovedReview: Bool = false,
-                 searchStillCurrent: (@MainActor () -> Bool)? = nil) async {
+                 searchStillCurrent: (@MainActor () -> Bool)? = nil,
+                 onInterruptedReplacement: ((String) -> Void)? = nil) async {
         let ownedSearch = searchPlanOwnership.flatMap { owner -> (@MainActor () -> Bool)? in
             guard replacingUnapprovedReview, owner.generation == sessionGeneration,
                   plan?["id"]?.string == owner.id, plan?["digest"]?.string == owner.digest else { return nil }
@@ -1628,10 +1629,13 @@ final class NativeApplicationsStore: ObservableObject {
             }
         } catch {
             // Once Stop was acknowledged, the old review is no longer current.
-            // Return to Apply with the error and retained choices for an explicit retry.
-            // A delayed failure from a retired session cannot clear another owner's review.
-            if replacementStopAcknowledged, generation == sessionGeneration { plan = nil }
+            let stoppedID = replacementStopAcknowledged && generation == sessionGeneration
+                ? previousPlan?["id"]?.string : nil
+            if stoppedID != nil { plan = nil }
             acceptError(error, generation: generation)
+            if let stoppedID, inputsAreCurrent(), searchStillCurrent?() == true, !(error is CancellationError) {
+                onInterruptedReplacement?(stoppedID)
+            }
             finishOperation(operation)
             if (error as? MobileApplicationError)?.statusCode == 409 { await refresh() }
         }

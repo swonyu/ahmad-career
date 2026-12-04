@@ -1337,6 +1337,7 @@
 "Retry employer directory" = "إعادة محاولة تحميل دليل جهات العمل";
 "Retry previous search" = "إعادة محاولة البحث السابق";
 "Retry private storage" = "إعادة محاولة الوصول إلى التخزين الخاص";
+"Retry review" = "أعد محاولة المراجعة";
 "Retry saving search" = "إعادة محاولة حفظ البحث";
 "Retry this search" = "إعادة هذا البحث";
 "Return to Saved to see your current opportunities." = "ارجع إلى «المحفوظات» لرؤية فرصك الحالية.";
@@ -1790,6 +1791,7 @@
 "The response belongs to a different account." = "تخص الاستجابة حسابًا آخر.";
 "The review could not be prepared. Check your selection and connection in Apply." = "تعذّر تحضير المراجعة. تحقّق من الفرص المحددة والاتصال في قسم «التقديم».";
 "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving." = "لا تعرض المراجعة ملف LinkedIn المحفوظ بصورة صحيحة. حدّث وأعدّ مراجعة جديدة قبل الموافقة.";
+"The review update did not finish. You can retry with your answers." = "لم يكتمل تحديث المراجعة. يمكنك إعادة المحاولة بإجاباتك.";
 "The saved LinkedIn draft could not be read." = "تعذّرت قراءة مسودة LinkedIn المحفوظة.";
 "The saved application record could not be read. It is preserved." = "تعذّرت قراءة سجل التقديم المحفوظ. تم الاحتفاظ به.";
 "The saved application records could not be updated. Your existing phone data is preserved." = "تعذر تحديث سجلات التقديم المحفوظة. احتُفظ ببيانات هاتفك الحالية.";

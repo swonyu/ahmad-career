@@ -1339,6 +1339,7 @@
     <string name="c_460450c1855e" formatted="false">"إعادة محاولة تحميل دليل جهات العمل"</string>
     <string name="c_61eef6eea09e" formatted="false">"إعادة محاولة البحث السابق"</string>
     <string name="c_f55281c12499" formatted="false">"إعادة محاولة الوصول إلى التخزين الخاص"</string>
+    <string name="c_ba805b089799" formatted="false">"أعد محاولة المراجعة"</string>
     <string name="c_6b0ed0dbbc9d" formatted="false">"إعادة محاولة حفظ البحث"</string>
     <string name="c_de68d74c28a1" formatted="false">"إعادة هذا البحث"</string>
     <string name="c_4551cb19614f" formatted="false">"ارجع إلى «المحفوظات» لرؤية فرصك الحالية."</string>
@@ -1792,6 +1793,7 @@
     <string name="c_d3b9a1187c15" formatted="false">"تخص الاستجابة حسابًا آخر."</string>
     <string name="c_8894268aaf0e" formatted="false">"تعذّر تحضير المراجعة. تحقّق من الفرص المحددة والاتصال في قسم «التقديم»."</string>
     <string name="c_42be37a04a99" formatted="false">"لا تعرض المراجعة ملف LinkedIn المحفوظ بصورة صحيحة. حدّث وأعدّ مراجعة جديدة قبل الموافقة."</string>
+    <string name="c_7aee0f8d00f6" formatted="false">"لم يكتمل تحديث المراجعة. يمكنك إعادة المحاولة بإجاباتك."</string>
     <string name="c_898e9666ea7f" formatted="false">"تعذّرت قراءة مسودة LinkedIn المحفوظة."</string>
     <string name="c_b60018d3405a" formatted="false">"تعذّرت قراءة سجل التقديم المحفوظ. تم الاحتفاظ به."</string>
     <string name="c_bbd5d19d8e2a" formatted="false">"تعذر تحديث سجلات التقديم المحفوظة. احتُفظ ببيانات هاتفك الحالية."</string>

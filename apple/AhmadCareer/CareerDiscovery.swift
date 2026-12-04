@@ -165,7 +165,7 @@ enum CurrentSearchApplicationPolicy {
     }
     static func unsentBatchCanBeReviewedAgain(planID: String, batchIdentities: Set<String>, readyIdentities: Set<String>,
                                                attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]],
-                                               allowNoReadyItems: Bool = false) -> Bool {
+                                               allowNoReadyItems: Bool = false, afterConfirmedStop: Bool = false) -> Bool {
         guard !planID.isEmpty, !batchIdentities.isEmpty,
               allowNoReadyItems || !readyIdentities.isEmpty,
               readyIdentities.isSubset(of: batchIdentities) else { return false }
@@ -173,10 +173,15 @@ enum CurrentSearchApplicationPolicy {
         for attempt in attempts {
             let linked = ApplicationPostingIdentity.postingIdentities(attempt, jobs: jobs)
             if linked.isDisjoint(with: batchIdentities) { continue }
-            guard linked.count == 1, let identity = linked.first, readyIdentities.contains(identity),
-                  attempt["planId"]?.string == planID, let dispatchCount = attempt["dispatchCount"]?.integer,
-                  unsentAttemptCanBeReviewedAgain(state: attempt["state"]?.string ?? "", dispatchCount: dispatchCount,
+            let state = attempt["state"]?.string ?? ""
+            guard linked.count == 1, let identity = linked.first, let attemptPlanID = attempt["planId"]?.string,
+                  !attemptPlanID.isEmpty, let dispatchCount = attempt["dispatchCount"]?.integer,
+                  unsentAttemptCanBeReviewedAgain(state: state, dispatchCount: dispatchCount,
                       hasDispatchTimestamp: attempt["dispatchedAt"] != nil && attempt["dispatchedAt"] != .null),
+                  !afterConfirmedStop || state == "cancelled" else { return false }
+            // An earlier edit can leave another never-dispatched, cancelled attempt for the same job.
+            if afterConfirmedStop && attemptPlanID != planID { continue }
+            guard readyIdentities.contains(identity), attemptPlanID == planID,
                   observed.insert(identity).inserted else { return false }
         }
         return observed == readyIdentities

@@ -673,6 +673,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     private var attempts: [[String: ApplicationValue]] = []
     private var plans: [[String: ApplicationValue]] = []
     private var planCount = 0
+    private var interruptedReviewUpdate = false
     private var refreshesAfterApproval = 0
     private var profileRevision = 0
     private var cvName = "CV-A.pdf"
@@ -710,7 +711,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile"].contains(mode)
     }
     private var testsBlockedReviews: Bool {
-        ["required-choices", "required-profile", "batch-required-answers"].contains(mode)
+        ["required-choices", "required-profile", "batch-required-answers", "review-update-retry"].contains(mode)
     }
     private var profile: [String: ApplicationValue] {
         if let savedCVProfile { return savedCVProfile }
@@ -768,7 +769,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         let checked = ISO8601DateFormatter().string(from: Date())
         let resultCount = switch mode {
         case "required-choices": 3
-        case "cooldown-review", "failed-refresh": 2
+        case "cooldown-review", "failed-refresh", "review-update-retry": 2
         case "prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile": 1
         default: 25
         }
@@ -912,6 +913,18 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                     throw MobileApplicationError(message: "The same 20 jobs need a fresh unapproved review.")
                 }
             }
+            if mode == "review-update-retry", planCount == 1 {
+                let answer = body?["answers"]?.object["synthetic-job-1"]?.object
+                guard Set(ids) == ["synthetic-job-1", "synthetic-job-2"], savedJobs.count == 2, plans.isEmpty,
+                      attempts.count == 1, attempts[0]["state"]?.string == "cancelled",
+                      answer?["consentMarketing"]?.bool == false else {
+                    throw MobileApplicationError(message: "Retry requires the same stopped batch and its explicit No answer.")
+                }
+                if !interruptedReviewUpdate {
+                    interruptedReviewUpdate = true
+                    throw URLError(.networkConnectionLost)
+                }
+            }
             planCount += 1
             let id = "synthetic-plan-\(planCount)"
             var items: [[String: ApplicationValue]] = ids.compactMap { jobID in
@@ -940,7 +953,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                         item["reason"] = .string("This employer has not connected an authorized application integration.")
                     }
                 }
-                if mode == "batch-required-answers", jobID == "synthetic-job-18" || jobID == "synthetic-job-20" {
+                if (mode == "batch-required-answers" && ["synthetic-job-18", "synthetic-job-20"].contains(jobID))
+                    || (mode == "review-update-retry" && jobID == "synthetic-job-1") {
                     let answer = body?["answers"]?.object[jobID]?.object ?? [:]
                     item["payloadSummary"] = .object(summary.merging(answer) { _, value in value })
                     if answer["consentMarketing"]?.bool == nil {
@@ -975,7 +989,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 var attempt: [String: ApplicationValue] = ["id": .string("synthetic-attempt-\(planCount)-\(index)"),
                     "state": .string("ready"), "url": item["job"]?.object["url"] ?? .null,
                     "planId": .string(id)]
-                if mode == "cv-rereview" {
+                if mode == "cv-rereview" || mode == "review-update-retry" {
                     attempt["jobId"] = item["jobId"]
                     attempt["dispatchCount"] = .number(0)
                     attempt["dispatchedAt"] = .null

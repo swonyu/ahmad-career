@@ -2676,6 +2676,7 @@ struct NativeApplicationReview: View {
     let manualAppliedURLs: Set<String>
     var onSubmitted: ((String, Set<String>, [String: String]) -> Void)? = nil
     var onRequiredProfileEdit: (() -> Void)? = nil
+    var onInterruptedReplacement: ((String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
@@ -2975,7 +2976,8 @@ struct NativeApplicationReview: View {
                         Button {
                             Task {
                                 let previous = model.plan?["digest"]?.string
-                                await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true)
+                                await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true,
+                                                    onInterruptedReplacement: onInterruptedReplacement)
                                 guard let current = model.plan?["digest"]?.string, current != previous else {
                                     if let message = model.message {
                                         UIAccessibility.post(notification: .announcement, argument: l10n.message(message))

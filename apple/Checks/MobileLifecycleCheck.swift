@@ -2153,15 +2153,17 @@ private final class LifecycleSuite {
                 "Post-refresh cleanup stops only its exact unapproved plan and sends nothing")
             scenarios += 1
         }
-        for action in ["dismiss", "approve", "update choices"] {
+        for action in ["dismiss", "approve", "update choices", "interrupted update"] {
             let service = TestService()
             let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
                 "title": .string("Role"), "company": .string("Fixture")]
             var nextReviewID = "current-search-review"
             var plans: [[String: ApplicationValue]] = []
             var readyAttempts: [[String: ApplicationValue]] = []
+            var interruptPrepare = false
             service.handle = { call in
                 if call.route == "prepare" {
+                    if interruptPrepare { throw URLError(.networkConnectionLost) }
                     let returned = self.review(nextReviewID)
                     plans = [returned]
                     readyAttempts = [["id": .string("ready-attempt"), "planId": .string(nextReviewID),
@@ -2186,6 +2188,20 @@ private final class LifecycleSuite {
                 "A current Search review opens after its workspace read confirms an unsubmitted ready attempt")
             try check(!service.calls.contains { $0.route == "stop" || $0.route == "submit" },
                       "Preparing a valid Search review does not stop it or submit an application")
+            if action == "interrupted update" {
+                interruptPrepare = true
+                let answer: [String: ApplicationValue] = ["consentMarketing": .bool(false)]
+                store.answers["job-1"] = answer
+                var stoppedID: String?
+                await store.prepare(replacingUnapprovedReview: true, onInterruptedReplacement: { stoppedID = $0 })
+                try check(stoppedID == "current-search-review" && store.plan == nil && store.selected == ["job-1"]
+                          && store.answers["job-1"] == answer,
+                          "An interrupted replacement reports the acknowledged Stop to the current Search owner and keeps its answer")
+                try check(service.calls.filter { $0.method == "POST" }.map(\.route) == ["prepare", "stop", "prepare"],
+                          "An interrupted replacement makes no automatic retries or submission requests")
+                scenarios += 1
+                continue
+            }
             if action == "update choices" {
                 nextReviewID = "updated-search-review"
                 store.answers["job-1"] = ["consentMarketing": .bool(false)]

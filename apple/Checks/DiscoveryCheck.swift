@@ -881,6 +881,18 @@ private final class DiscoverySuite {
             try check(repairBlockedBatch([]) && !repairBlockedBatch([unsent])
                       && !repairBlockedBatch([cancelled]) && !repairBlockedBatch([dispatched]),
                       "A verified profile repair can retry a fully blocked batch only when none of its jobs had an attempt")
+            func retryStopped(_ attempts: [[String: ApplicationValue]], ready: Set<String> = [identityA]) -> Bool {
+                CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                    planID: "plan-a", batchIdentities: identities, readyIdentities: ready,
+                    attempts: attempts, jobs: jobs, allowNoReadyItems: true, afterConfirmedStop: true)
+            }
+            var olderCancelled = cancelled; olderCancelled["planId"] = .string("older-plan")
+            var olderDispatched = olderCancelled; olderDispatched["dispatchCount"] = .number(1)
+            try check(retryStopped([cancelled, olderCancelled]) && retryStopped([olderCancelled], ready: []),
+                      "A verified stopped batch can retry even after earlier edits left never-dispatched cancelled attempts")
+            try check(!retryStopped([unsent]) && !retryStopped([olderCancelled]) && !retryStopped([cancelled, olderDispatched])
+                      && !retryStopped([cancelled, ambiguous]) && !retryStopped([cancelled, cancelled]),
+                      "Retry needs the current cancellation and refuses any evidence of dispatch, a live attempt, or ambiguous history")
             scenarios += 1
         }
     }
