@@ -611,6 +611,7 @@
     <string name="c_4e32735e0792" formatted="false">"Employer updated"</string>
     <string name="c_01b54baade0a" formatted="false">"Employer website"</string>
     <string name="c_70bdd5fe2f67" formatted="false">"Empty profile fields were filled from this CV on your phone. Check them before Save."</string>
+    <string name="c_6bc52fee0008" formatted="false">"Enable alerts"</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>
     <string name="c_01ad75e05779" formatted="false">"Enter a connection code"</string>
     <string name="c_96f95f19c429" formatted="false">"Enter a job title or skill to search."</string>
@@ -1300,6 +1301,7 @@
     <string name="c_a1331a386935" formatted="false">"Repeated historical text evidence."</string>
     <string name="c_9291bc2a0e06" formatted="false">"Replace PDF CV"</string>
     <string name="c_7be2828217d6" formatted="false">"Replace PDF résumé"</string>
+    <string name="c_bba1ec40b84b" formatted="false">"Replace alert"</string>
     <string name="c_c6bd366d1f00" formatted="false">"Replace draft and merge records"</string>
     <string name="c_90cceaa557e3" formatted="false">"Replace phone draft with service version"</string>
     <string name="c_b90e53e3e104" formatted="false">"Replace profile fields with this private draft"</string>

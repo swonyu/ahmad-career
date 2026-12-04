@@ -2314,6 +2314,8 @@
     "Review job alert options for this search.": "راجع خيارات التنبيهات لهذا البحث.",
     "After a successful search, ask “Watch this search” in Chat.": "بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة.",
     "Choose “Notify me about new matches” to turn on job alerts.": "لتفعيل تنبيهات الوظائف، اختر «نبّهني بالوظائف المطابقة الجديدة».",
+    "Enable alerts": "فعّل التنبيهات",
+    "Replace alert": "استبدل التنبيه",
     "Run Search again with your current filters.": "أعد البحث باستخدام عوامل التصفية الحالية.",
     "Run a current search before comparing the first job.": "أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك.",
     "Run a search first to open a job.": "ابدأ البحث أولًا ثم افتح الوظيفة.",

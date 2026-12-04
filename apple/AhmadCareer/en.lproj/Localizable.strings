@@ -609,6 +609,7 @@
 "Employer updated" = "Employer updated";
 "Employer website" = "Employer website";
 "Empty profile fields were filled from this CV on your phone. Check them before Save." = "Empty profile fields were filled from this CV on your phone. Check them before Save.";
+"Enable alerts" = "Enable alerts";
 "English" = "English";
 "Enter a connection code" = "Enter a connection code";
 "Enter a job title or skill to search." = "Enter a job title or skill to search.";
@@ -1298,6 +1299,7 @@
 "Repeated historical text evidence." = "Repeated historical text evidence.";
 "Replace PDF CV" = "Replace PDF CV";
 "Replace PDF résumé" = "Replace PDF résumé";
+"Replace alert" = "Replace alert";
 "Replace draft and merge records" = "Replace draft and merge records";
 "Replace phone draft with service version" = "Replace phone draft with service version";
 "Replace profile fields with this private draft" = "Replace profile fields with this private draft";

@@ -4142,17 +4142,19 @@ final class CareerFinderUITests: XCTestCase {
             }
 
             let enable = app.buttons["discovery.alerts.enable"]
-            let showedSetup = waitForObservation(timeout: 10) {
-                app.tabBars.buttons[searchTab].isSelected && enable.exists && enable.isHittable
-            }
-            if showedSetup != .completed { captureObservation("chat-job-alerts-setup-missing", app: app, details: watchCommand) }
-            XCTAssertEqual(showedSetup, .completed, "Chat must open the alerts section without requiring a manual scroll")
             let preview = element("discovery.alerts.searchPreview", app: app)
-            XCTAssertTrue(preview.exists && preview.label.contains("nonexistent") && preview.label.contains("Synthetic employer"),
+            let showedSetup = waitForObservation(timeout: 10) {
+                guard app.tabBars.buttons[searchTab].isSelected, enable.exists, enable.isHittable, preview.exists else { return false }
+                let viewport = contentViewport(in: app)
+                return viewport.contains(preview.frame) && viewport.contains(enable.frame)
+            }
+            if showedSetup != .completed {
+                captureObservation("chat-job-alerts-setup-missing", app: app, details: watchCommand)
+            }
+            XCTAssertEqual(showedSetup, .completed, "Chat must show the alert preview and confirmation above the glass tabs")
+            XCTAssertTrue(preview.label.contains("nonexistent") && preview.label.contains("Synthetic employer"),
                           "The exact query and employer board must be visible before enabling alerts")
-            let viewport = contentViewport(in: app)
-            XCTAssertTrue(viewport.contains(preview.frame) && viewport.contains(enable.frame),
-                          "The watch preview and confirmation must fit above the glass tabs")
+            if arabic { XCTAssertTrue(app.navigationBars["البحث"].exists, "The short Search title must fit at the largest text size") }
             XCTAssertFalse(element("discovery.alerts.watchedSummary", app: app).exists)
             capture(arabic ? "chat-job-alerts-ar" : "chat-job-alerts-en", app: app)
             enable.tap()
@@ -4483,6 +4485,15 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(retained.exists)
         let reviewOffered = review.exists && review.isEnabled
 
+        XCTAssertTrue(retained.label.contains("Previous result · check employer"))
+        retained.tap()
+        let freshness = element("discovery.detail.freshness", app: app)
+        XCTAssertTrue(freshness.waitForExistence(timeout: 5) && freshness.label.contains("Previous result"))
+        let posting = element("discovery.externalPosting", app: app)
+        reveal(posting, in: app)
+        XCTAssertEqual(posting.label, "Open employer posting")
+        app.navigationBars["Opportunity"].buttons.firstMatch.tap()
+
         alerts.tap()
         let needsSearch = app.staticTexts["Complete a successful search before turning on job alerts."]
         XCTAssertEqual(waitForObservation(timeout: 5) { watch.exists || needsSearch.exists }, .completed)
@@ -4494,18 +4505,9 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertEqual([reviewOffered, watchOffered], [false, false],
                        "A failed refresh must keep the old rows available and wait for a successful search before enabling actions")
 
-        revealTowardTop(retained, in: app, swipes: 12)
-        XCTAssertTrue(retained.label.contains("Previous result · check employer"))
-        retained.tap()
-        let freshness = element("discovery.detail.freshness", app: app)
-        XCTAssertTrue(freshness.waitForExistence(timeout: 5) && freshness.label.contains("Previous result"))
-        let posting = element("discovery.externalPosting", app: app)
-        reveal(posting, in: app)
-        XCTAssertEqual(posting.label, "Open employer posting")
-        app.navigationBars["Opportunity"].buttons.firstMatch.tap()
-
+        top(app)
         let retry = app.buttons["discovery.retry"]
-        revealTowardTop(retry, in: app, swipes: 14)
+        reveal(retry, in: app)
         retry.tap()
         reveal(review, in: app)
         XCTAssertTrue(review.isEnabled)

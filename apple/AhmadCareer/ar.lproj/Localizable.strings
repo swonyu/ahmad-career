@@ -609,6 +609,7 @@
 "Employer updated" = "آخر تحديث من جهة العمل";
 "Employer website" = "موقع جهة العمل";
 "Empty profile fields were filled from this CV on your phone. Check them before Save." = "عُبئت الحقول الفارغة في ملفك الشخصي من هذه السيرة على هاتفك. راجعها قبل الحفظ.";
+"Enable alerts" = "فعّل التنبيهات";
 "English" = "English";
 "Enter a connection code" = "إدخال رمز الربط";
 "Enter a job title or skill to search." = "أدخل مسمى وظيفيًا أو مهارة للبحث.";
@@ -1298,6 +1299,7 @@
 "Repeated historical text evidence." = "سجل النص الأصلي مكرر.";
 "Replace PDF CV" = "استبدال السيرة الذاتية بصيغة PDF";
 "Replace PDF résumé" = "استبدال السيرة الذاتية بصيغة PDF";
+"Replace alert" = "استبدل التنبيه";
 "Replace draft and merge records" = "استبدال المسودة ودمج السجلات";
 "Replace phone draft with service version" = "استبدال مسودة الهاتف بنسخة الخدمة";
 "Replace profile fields with this private draft" = "استبدال حقول الملف الشخصي بهذه المسودة الخاصة";

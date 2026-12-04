@@ -516,21 +516,25 @@ struct NativeDiscoveryScreen: View {
                     }
                     if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
                        !watchingCurrentSearch, !searchAlerts.storageProblem {
+                        let filters = [query.keywords, query.location, query.remoteOnly ? l10n("Remote evidence") : ""]
+                            .filter { !$0.isEmpty }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(nativeDiscoverySummary(query, appCopy: { l10n($0) }))
+                            Text(filters.isEmpty ? l10n("All roles") : filters.joined(separator: " · "))
                             Text(searchAlertEmployerNames(sources))
                         }
                         .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("discovery.alerts.searchPreview")
                         let replacing = searchAlerts.watch != nil
+                        let action = replacing ? "Watch these results instead" : "Notify me about new matches"
+                        let title = dynamicTypeSize.isAccessibilitySize ? (replacing ? "Replace alert" : "Enable alerts") : action
                         Button {
                             Task { await searchAlerts.startWatching(discovery) }
                         } label: {
-                            Label(l10n(replacing ? "Watch these results instead" : "Notify me about new matches"), systemImage: "bell.badge")
-                                .frame(minHeight: 44)
+                            Label(l10n(title), systemImage: "bell.badge").frame(minHeight: 44)
                         }
                         .disabled(searchAlerts.busy)
+                        .accessibilityLabel(l10n(action))
                         .accessibilityIdentifier(replacing ? "discovery.alerts.replace" : "discovery.alerts.enable")
                     } else if searchAlerts.watch == nil && !searchAlerts.storageProblem {
                         Text(l10n("Complete a successful search before turning on job alerts."))
@@ -570,7 +574,7 @@ struct NativeDiscoveryScreen: View {
             }
         }
         .listStyle(.insetGrouped).scrollDismissesKeyboard(.interactively)
-        .navigationTitle(l10n("Search jobs")).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(l10n(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search jobs")).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
         .task(id: navigation.selectedTab == 1 ? navigation.chatSearchRevealRequest : nil) {
             await Task.yield()
