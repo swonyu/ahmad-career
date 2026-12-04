@@ -18,14 +18,23 @@ enum CareerAppEnvironment {
         #endif
     }
     static var isUIAcceptance: Bool { acceptanceRoot != nil }
+    #if os(iOS)
+    static var isAdMobUIAcceptance: Bool {
+        #if DEBUG
+        isUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_ADMOB_TEST_BANNER"] == "1"
+        #else
+        false
+        #endif
+    }
+    #endif
 
     #if os(iOS)
     static let searchAdLedger = SearchAdImpressionLedger(key: SearchAdImpressionLedger.storageKey
         + (acceptanceRoot.map { "." + $0.lastPathComponent } ?? ""))
 
-    /// Production has no inventory until the owner selects and approves a
-    /// provider. The offline fixture exercises placement without an ad call,
-    /// an external URL, or a tracking identifier.
+    /// The isolated offline fixture exercises placement without an ad call,
+    /// an external URL, or a tracking identifier. Production inventory comes
+    /// from SearchAdMobProvider only after UMP permits requests.
     static func searchAdCandidate() -> SearchAdCandidate? {
         #if DEBUG
         guard isUIAcceptance, ProcessInfo.processInfo.environment["CAREER_UI_SYNTHETIC_SEARCH_AD"] == "1" else { return nil }

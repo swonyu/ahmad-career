@@ -104,7 +104,7 @@ test("packaged privacy notice scopes iPhone ads and Google data choices in both 
     en: [
       "Ads in some iPhone versions", "Google AdMob", "after six visible job results",
       "only when a seventh result follows", "five actual impressions per installation",
-      "rolling 24-hour period", "non-personalized ads", "device or app identifiers",
+      "rolling 24-hour period", "limited, non-personalized ads", "device storage to detect invalid traffic",
       "approximate location inferred from it", "Settings → Ad privacy choices",
       "The hosted website and service do not add advertising or third-party analytics",
       "The Android app and iPhone versions without the ad feature do not show ads",
@@ -112,7 +112,7 @@ test("packaged privacy notice scopes iPhone ads and Google data choices in both 
     ar: [
       "الإعلانات في بعض إصدارات iPhone", "Google AdMob", "بعد ست وظائف ظاهرة",
       "إذا كانت هناك وظيفة سابعة", "خمس مرات ظهور فعلية لكل تثبيت",
-      "24 ساعة", "إعلانات غير مخصّصة", "معرّفات الجهاز أو التطبيق",
+      "24 ساعة", "إعلانات محدودة وغير مخصّصة", "لرصد الزيارات غير الصالحة",
       "الموقع التقريبي المستنتج منه", "خيارات خصوصية الإعلانات",
       "لا يضيف الموقع والخدمة المستضافة إعلانات", "تطبيق Android وإصدارات iPhone",
     ],

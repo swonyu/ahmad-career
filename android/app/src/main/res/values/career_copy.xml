@@ -79,6 +79,7 @@
     <string name="c_f6b44079c1c8" formatted="false">"Action needed"</string>
     <string name="c_38da1505ca83" formatted="false">"Activity"</string>
     <string name="c_1d97c9fec35a" formatted="false">"Ad"</string>
+    <string name="c_f4e49ae73eb0" formatted="false">"Ad privacy choices"</string>
     <string name="c_9fd728c66c9a" formatted="false">"Add"</string>
     <string name="c_054696cfe0d8" formatted="false">"Add Saudi employers"</string>
     <string name="c_f5661c85b5bc" formatted="false">"Add a follow-up date in an application record to see it here."</string>
@@ -107,6 +108,7 @@
     <string name="c_c1fb60d86eca" formatted="false">"Additions restored locally. Nothing was sent."</string>
     <string name="c_fa9891726fe6" formatted="false">"Advanced · use another service"</string>
     <string name="c_8cfdbe12d3b8" formatted="false">"Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ."</string>
+    <string name="c_7c50f8a38a76" formatted="false">"Advertising"</string>
     <string name="c_db5ee5931bfc" formatted="false">"After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application."</string>
     <string name="c_efa2fa18c655" formatted="false">"After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account."</string>
     <string name="c_a52ace420f21" formatted="false">"All"</string>
@@ -145,6 +147,7 @@
     <string name="c_1421f18c6968" formatted="false">"Any role"</string>
     <string name="c_9999dc3f9009" formatted="false">"Any work arrangement"</string>
     <string name="c_3907fa7f8072" formatted="false">"Appearance"</string>
+    <string name="c_97572db8ebd2" formatted="false">"Apple may process TestFlight testing, crash and feedback information under its own privacy practices."</string>
     <string name="c_85c3f434819b" formatted="false">"Apple privacy policy"</string>
     <string name="c_e7ad522ea327" formatted="false">"Application"</string>
     <string name="c_38c532631067" formatted="false">"Application checklist"</string>
@@ -677,6 +680,8 @@
     <string name="c_0a069a5194ff" formatted="false">"Future opportunities: {0}"</string>
     <string name="c_b88ddf3e912d" formatted="false">"Get application-service support"</string>
     <string name="c_7349a6f81256" formatted="false">"Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing."</string>
+    <string name="c_c1845296aafa" formatted="false">"Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."</string>
+    <string name="c_b62e83b01cbf" formatted="false">"Google privacy policy"</string>
     <string name="c_98797ae75385" formatted="false">"Government employer · employer posting"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>
@@ -1071,7 +1076,7 @@
     <string name="c_0e6b14dde4cd" formatted="false">"Planning currency"</string>
     <string name="c_bbf9817a413a" formatted="false">"Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records."</string>
     <string name="c_d80071e63f55" formatted="false">"Please wait before trying this action again."</string>
-    <string name="c_8472ff8fb0d9" formatted="false">"Policy updated 16 November 2026. The connected service\'s published policy describes its hosted data practices."</string>
+    <string name="c_f54fda58e3eb" formatted="false">"Policy updated 3 December 2026. The connected service\'s published policy describes its hosted data practices."</string>
     <string name="c_1853eb2e9e5e" formatted="false">"Portfolio"</string>
     <string name="c_bf69509f089d" formatted="false">"Portfolio HTTPS link (optional)"</string>
     <string name="c_afd80c5a1b84" formatted="false">"Posted"</string>
@@ -1253,6 +1258,7 @@
     <string name="c_3aed994276dc" formatted="false">"Replace this phone draft?"</string>
     <string name="c_3cc811399161" formatted="false">"Replace this workspace\'s last search"</string>
     <string name="c_a166ee284511" formatted="false">"Report ad"</string>
+    <string name="c_59ec4253ccab" formatted="false">"Report ad opens Google\'s report form in this app. Search and profile details are not added to its link; review what you submit to Google."</string>
     <string name="c_7666b4180d30" formatted="false">"Research checked"</string>
     <string name="c_7eacb63efc3d" formatted="false">"Research checked: {0} · Employer checked: {1}"</string>
     <string name="c_faa89e930429" formatted="false">"Resolve profile changes"</string>
@@ -1436,6 +1442,7 @@
     <string name="c_989ecb5d07fd" formatted="false">"Search jobs"</string>
     <string name="c_da850dcc501a" formatted="false">"Search listed Saudi employer boards"</string>
     <string name="c_0006c3853230" formatted="false">"Search listed Saudi employer boards in {0}"</string>
+    <string name="c_69527e428c00" formatted="false">"Search may show up to five Google ads per rolling 24 hours on this installation, after six current job results and only when another result follows. An unavailable ad leaves no space."</string>
     <string name="c_3e55dd3eacec" formatted="false">"Search privacy and data use"</string>
     <string name="c_193136b1f7bb" formatted="false">"Search public employer postings for a job title and optional city."</string>
     <string name="c_7ea99524fc86" formatted="false">"Search receipts by role, employer or reference"</string>
@@ -1602,7 +1609,6 @@
     <string name="c_f0e3a0e9d7c4" formatted="false">"The Professionals 2025 reports Supply &amp; Demand Manager at SAR 30,220 / 42,866 / 53,710 monthly for the 25th percentile / median / 75th percentile (p.49), including basic salary, housing and transportation (p.15). Different role definitions and samples are not interchangeable."</string>
     <string name="c_c281011d045f" formatted="false">"The acknowledged result is waiting for a fresh read."</string>
     <string name="c_62b1ef22b024" formatted="false">"The app could not check an earlier change. Reconnect and refresh before making another change."</string>
-    <string name="c_1f608afe787c" formatted="false">"The app has no advertising, tracking SDKs or developer analytics service. Apple may process TestFlight testing, crash and feedback information under its own privacy practices."</string>
     <string name="c_84f39050345f" formatted="false">"The application data is too large."</string>
     <string name="c_359732316329" formatted="false">"The application review could not be prepared with your current profile."</string>
     <string name="c_b3c916912d52" formatted="false">"The application service must use a secure HTTPS address."</string>
