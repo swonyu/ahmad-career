@@ -332,6 +332,7 @@ private final class LifecycleSuite {
 
         for outcome in ["not stopped", "stopped", "dispatch evidence", "blocked only"] {
             let service = TestService(), id = "stop-not-acknowledged"
+            let workspaceID = "00000000-0000-4000-8000-000000000702"
             let onlyBlocked = outcome == "blocked only"
             let original = review(id, itemState: onlyBlocked ? "blocked" : "ready")
             let replacement = detailedReview("stop-retried")
@@ -358,9 +359,10 @@ private final class LifecycleSuite {
                     plans = [replacement]
                     return ["ok": .bool(true), "plan": .object(replacement)]
                 }
-                return self.workspace(3, jobs: [job], attempts: attempts, plans: plans)
+                return self.workspace(3, jobs: [job], attempts: attempts, plans: plans, workspace: workspaceID)
             }
-            let (store, _, _) = try fixture(initial(), service: service)
+            var state = try initial(); state.workspaceID = workspaceID
+            let (store, _, _) = try fixture(state, service: service)
             await store.refresh()
             if onlyBlocked {
                 store.selected = ["job-1"]

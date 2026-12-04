@@ -665,7 +665,7 @@ enum AcceptanceCVPDF {
 @MainActor
 private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, MobileApplicationServing {
     let origin = URL(string: "https://career-ui.example")!
-    let workspaceID = "offline-current-search-workspace"
+    let workspaceID = "00000000-0000-4000-8000-000000000701"
     var token: String?
     var mutationIntentObserver: ((ApplicationMutationIntent) throws -> Void)?
     var mutationFinishedObserver: ((String) -> Void)?
