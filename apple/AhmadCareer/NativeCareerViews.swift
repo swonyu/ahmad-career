@@ -551,13 +551,13 @@ private struct NativeSavedScreen: View {
         Section {
             Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
                 .accessibilityIdentifier("saved.comparison.count")
-            Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
-                .disabled(comparisonSelection.count != 2).accessibilityIdentifier("saved.comparison.open")
-            if !comparisonSelection.isEmpty {
-                Button(l10n("Clear selection")) { comparisonSelection = [] }
-                    .accessibilityIdentifier("saved.comparison.clear")
+            if comparisonSelection.count == 2 {
+                Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
+                    .accessibilityIdentifier("saved.comparison.open")
             }
-        } header: { Text(l10n("Compare saved openings")) } footer: { Text(l10n("Choose two saved openings.")) }
+            Button(l10n("Clear selection")) { comparisonSelection = [] }
+                .accessibilityIdentifier("saved.comparison.clear")
+        } header: { Text(l10n("Compare saved openings")) }
     }
     var body: some View {
         if #available(iOS 26.0, *), dynamicTypeSize.isAccessibilitySize {
@@ -569,7 +569,7 @@ private struct NativeSavedScreen: View {
     private var savedList: some View {
         let visibleRows = applicationJobs
         let choices = applications.savedComparisonChoices
-        let showsComparison = !choices.isEmpty && (!comparisonSelection.isEmpty || visibleRows.contains { choices[$0.id] != nil })
+        let showsComparison = !choices.isEmpty && !comparisonSelection.isEmpty
         return NativeList {
             Section {
                 Picker(selection: $filter) {

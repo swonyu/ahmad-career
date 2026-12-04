@@ -238,10 +238,21 @@ class SavedComparisonUITestCase: XCTestCase {
     }
     func assertCount(_ expected: Int, app: XCUIApplication) throws {
         let count = item("saved.comparison.count", app: app)
+        let open = button("saved.comparison.open", app: app)
+        if expected == 0 {
+            let clear = button("saved.comparison.clear", app: app)
+            try wait("Saved hides the comparison panel until a job is selected", app: app) {
+                !count.exists && !open.exists && !clear.exists
+            }
+            return
+        }
         try reveal(count, app: app, forward: false)
         let number = countDigit(expected)
         let value = localized(number + " of 2 selected", "الفرص المحددة: " + number + " من ٢")
         try wait("The current comparison count is \(expected)", app: app) { whole(count, app: app) && normalized(count.label) == value }
+        if expected == 1 {
+            try require(!open.exists, "Compare two appears only when two jobs are selected", app: app)
+        }
     }
     func choose(_ id: String, selected: Bool, count: Int, app: XCUIApplication) throws {
         let control = button("saved.comparison.select." + id, app: app)
@@ -373,7 +384,7 @@ class SavedComparisonUITestCase: XCTestCase {
         app.terminate()
         app = try launch()
         try assertCount(0, app: app)
-        try capture("restart-saved", anchor: item("saved.comparison.count", app: app), app: app)
+        try capture("restart-saved", anchor: row("Riyadh", app: app), app: app)
         try choose(a, selected: true, count: 1, app: app)
         try choose(b, selected: true, count: 2, app: app)
         try compare(app, prefix: "restart-comparison", order: [a, b])

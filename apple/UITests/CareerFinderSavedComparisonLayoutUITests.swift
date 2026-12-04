@@ -12,10 +12,9 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
     override func launch() throws -> XCUIApplication {
         modalTitle = nil
         let app = XCUIApplication()
+        let contentSize = accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : requestedSize
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))",
-            "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
-            "-UIPreferredContentSizeCategoryName",
-            accessibilityText ? "UICTContentSizeCategoryAccessibilityXXXL" : requestedSize]
+            "-AppleLocale", language == "ar" ? "ar_JO" : "en_US", "-UIPreferredContentSizeCategoryName", contentSize]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings"
         if longNames { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON_LONG"] = language == "ar" ? "ar" : "1" }
@@ -25,9 +24,9 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         }
         try require(app.tabBars.buttons.count == 5, "The actual five-tab app is present", app: app)
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
-        try wait("The actual Saved screen is open", app: app) {
-            bars(localized("Saved opportunities", "الفرص المحفوظة"), app: app).count == 1
-        }
+        let title = contentSize.hasPrefix("UICTContentSizeCategoryAccessibility")
+            ? localized("Saved", "المحفوظات") : localized("Saved opportunities", "الفرص المحفوظة")
+        try wait("The actual Saved screen is open", app: app) { bars(title, app: app).count == 1 }
         return app
     }
 
