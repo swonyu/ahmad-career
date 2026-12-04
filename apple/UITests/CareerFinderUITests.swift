@@ -3327,8 +3327,9 @@ final class CareerFinderUITests: XCTestCase {
             let clearMessage = app.buttons["application.review.clearMessage.synthetic-job-1"]
             replace(message, with: "Updated message", in: app, clearWith: clearMessage)
             finishTyping(in: app, layoutSnapshot: arabic ? "application-review-keyboard-ar" : "application-review-keyboard-en")
-            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
-            reveal(update, in: app); update.tap()
+            let update = app.buttons["application.review.updateChoices"]
+            XCTAssertTrue(update.waitForExistence(timeout: 5) && update.isHittable)
+            update.tap()
             XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists }, .completed,
                            "A new review must replace the edited choice state before checking its summary")
             let updated = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Updated message")).firstMatch
@@ -4915,7 +4916,7 @@ final class CareerFinderUITests: XCTestCase {
             reveal(first, in: app, swipes: 3)
             capture("batch-answers-first-\(suffix)", app: app)
 
-            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
+            let update = app.buttons["application.review.updateChoices"]
             func answer(_ job: String) {
                 let choice = app.buttons["application.review.consentMarketing.synthetic-job-" + job]
                 reveal(choice, in: app, swipes: 6)
@@ -5029,7 +5030,7 @@ final class CareerFinderUITests: XCTestCase {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "required-choices")
             let chat = arabic ? "المحادثة" : "Chat"
             let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
-            let update = app.buttons[arabic ? "تحديث المراجعة باختياراتي" : "Update review with my choices"]
+            let update = app.buttons["application.review.updateChoices"]
             let permission = app.buttons["application.review.consentStore.synthetic-job-1"]
             let future = app.buttons["application.review.consentMarketing.synthetic-job-1"]
             let submit = app.buttons["application.review.submit"]
@@ -5073,7 +5074,7 @@ final class CareerFinderUITests: XCTestCase {
             reveal(future, in: app)
             future.tap()
             app.buttons[arabic ? "لا" : "No"].tap()
-            reveal(update, in: app, swipes: 18)
+            XCTAssertTrue(update.waitForExistence(timeout: 5) && update.isHittable)
             update.tap()
 
             XCTAssertEqual(waitForObservation(timeout: 15) { !update.exists }, .completed)
