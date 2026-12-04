@@ -2952,17 +2952,23 @@ final class CareerFinderUITests: XCTestCase {
             throw XCTSkip("Run with the publisher app ID, Google's demo unit and UMP test geography")
         }
         let app = launch(currentSearchApply: "full", adMobDemo: true)
-        let decline = app.buttons["Do not consent"]
-        guard decline.waitForExistence(timeout: 30) else {
+        let declineButtons = app.buttons.matching(NSPredicate(format: "label == %@", "Do not consent"))
+        guard declineButtons.firstMatch.waitForExistence(timeout: 30) else {
             capture("consent-first-screen", app: app)
             XCTFail("The published first screen must offer Do not consent. " + app.debugDescription)
             return
         }
         XCTAssertTrue(app.buttons["Consent"].exists)
+        // iOS 27 can expose the same UMP web dialog twice in its accessibility tree.
+        let decline = declineButtons.element(boundBy: max(0, declineButtons.count - 1))
+        XCTAssertTrue(decline.isHittable)
         decline.tap()
         XCTAssertTrue(decline.waitForNonExistence(timeout: 8))
         tab("Settings", in: app)
-        let options = app.buttons["Ad privacy choices"]
+        let privacy = app.buttons["settings.privacy"]
+        reveal(privacy, in: app)
+        privacy.tap()
+        let options = app.buttons["settings.adPrivacyChoices"]
         reveal(options, in: app)
         options.tap()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 12))
