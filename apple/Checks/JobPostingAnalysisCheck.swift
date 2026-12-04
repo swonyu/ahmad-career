@@ -37,6 +37,22 @@ enum JobPostingAnalysisCheck {
         let long = String(repeating: "ن", count: 2_000) + "\nA misleading appended requirement."
         let bounded = JobPostingAnalysis.candidateExcerpts(from: long)
         precondition(bounded.count == 1 && bounded[0].utf8.count == 2_400 && long.hasPrefix(bounded[0]))
+        let technologies = ["We use JavaScript, Pythonista and NoSQL.", "The tools are C++, C#, and .NET."]
+        let tech = JobPostingAnalysis.exactSkillEvidence(["Java", "Python", "SQL", "C", "C++", "C#", ".NET"], in: technologies)
+        precondition(tech.map(\.skill) == ["C++", "C#", ".NET"])
+        precondition(tech.allSatisfy { $0.excerpt == technologies[1] })
+        let arabicRequirement = "يُفضّل وجود خبرة في إِدارة الجَوْدة."
+        let hybrid = "Experience with Swift is required.\n\(arabicRequirement)\nConfirm weekend coverage with the employer."
+        let fit = await JobPostingAnalysis.analyze(.init(title: "Quality engineer", employer: "Example Studio", description: hybrid),
+                                                   locale: Locale(identifier: "ar"), comparing: ["Swift", "swíft", "إدارة الجودة", "Kubernetes"])
+        precondition(!fit.usedModel && fit.skillEvidence.map(\.skill) == ["Swift", "إدارة الجودة"])
+        precondition(fit.skillEvidence.map(\.excerpt) == ["Experience with Swift is required.", arabicRequirement])
+        precondition(fit.excerpts == ["Confirm weekend coverage with the employer."])
+        let clipped = String(repeating: "a", count: 2_395) + " JavaScript"
+        let partial = await JobPostingAnalysis.analyze(.init(title: "Engineer", employer: "Example Studio", description: clipped),
+                                                       locale: Locale(identifier: "en"), comparing: ["Java"])
+        precondition(partial.skillEvidence.isEmpty, "A clipped longer word is not a match")
         print("PASS job-posting fallback, bilingual source excerpts, model selection validation, empty input and byte bounds")
+        print("PASS exact skill evidence, Arabic diacritics, distinct technical terms, duplicate suppression and clipped-word rejection")
     }
 }

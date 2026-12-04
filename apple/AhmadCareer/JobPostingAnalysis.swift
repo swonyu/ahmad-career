@@ -13,26 +13,68 @@ enum JobPostingAnalysis {
 
     struct Result: Sendable {
         let excerpts: [String]
+        let skillEvidence: [SkillEvidence]
         let usedModel: Bool
     }
 
-    static func analyze(_ source: Source, locale: Locale) async -> Result {
-        let excerpts = candidateExcerpts(from: source.description)
-        #if os(iOS) && canImport(FoundationModels)
-        if #available(iOS 26.0, *), excerpts.count > 1,
-           let selection = await modelSelection(source, excerpts: excerpts, locale: locale),
-           let highlights = validatedSelection(selection, from: excerpts) {
-            return Result(excerpts: highlights, usedModel: true)
-        }
-        #endif
-        return Result(excerpts: fallback(from: excerpts), usedModel: false)
+    struct SkillEvidence: Hashable, Sendable {
+        let skill: String
+        let excerpt: String
     }
 
-    static func candidateExcerpts(from description: String) -> [String] {
+    static func analyze(_ source: Source, locale: Locale, comparing skills: [String] = [], useAppleIntelligence: Bool = true) async -> Result {
+        let excerpts = candidateExcerpts(from: source.description, omitClippedTail: !skills.isEmpty)
+        let evidence = exactSkillEvidence(skills, in: excerpts)
+        let quoted = Set(evidence.map(\.excerpt))
+        let remaining = excerpts.filter { !quoted.contains($0) }
+        #if os(iOS) && canImport(FoundationModels)
+        // Private profile text stays in the literal comparison. The model receives public posting text.
+        if #available(iOS 26.0, *), useAppleIntelligence, remaining.count > 1,
+           let selection = await modelSelection(source, excerpts: remaining, locale: locale),
+           let highlights = validatedSelection(selection, from: remaining) {
+            return Result(excerpts: highlights, skillEvidence: evidence, usedModel: true)
+        }
+        #endif
+        return Result(excerpts: fallback(from: remaining), skillEvidence: evidence, usedModel: false)
+    }
+
+    static func exactSkillEvidence(_ skills: [String], in excerpts: [String]) -> [SkillEvidence] {
+        let passages = excerpts.map { (excerpt: $0, normalized: normalizedSkillText($0)) }
+        let skillBoundary = #"[\p{L}\p{N}\p{M}+#_]"#
+        var seen: Set<String> = []
+        var result: [SkillEvidence] = []
+        for skill in skills.prefix(40) where skill.utf8.count <= 120 {
+            let term = normalizedSkillText(skill)
+            guard term.unicodeScalars.contains(where: CharacterSet.alphanumerics.contains), seen.insert(term).inserted else { continue }
+            let needle = NSRegularExpression.escapedPattern(for: term)
+            guard let pattern = try? NSRegularExpression(pattern: "(?<!\(skillBoundary))\(needle)(?!\(skillBoundary))"),
+                  let match = passages.first(where: { passage in
+                      pattern.firstMatch(in: passage.normalized, range: NSRange(passage.normalized.startIndex..., in: passage.normalized)) != nil
+                  }) else { continue }
+            result.append(SkillEvidence(skill: skill, excerpt: match.excerpt))
+            if result.count == 3 { break }
+        }
+        return result
+    }
+
+    private static func normalizedSkillText(_ text: String) -> String {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        // Foundation's diacritic folding leaves Arabic vowel marks in place.
+        let scalars = folded.unicodeScalars.filter { scalar in
+            scalar.value != 0x0640 && scalar.value != 0x0670 && !(0x064B...0x0652).contains(scalar.value)
+        }
+        return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    static func candidateExcerpts(from description: String, omitClippedTail: Bool = false) -> [String] {
         let tokenizer = NLTokenizer(unit: .sentence)
         var excerpts: [String] = []
         var seen: Set<String> = []
-        let text = bounded(description, to: 2_400)
+        var text = bounded(description, to: 2_400)
+        if omitClippedTail, text.utf8.count < description.utf8.count, text.last?.isWhitespace == false {
+            // A byte limit can cut a longer word into a false exact match.
+            text = text.lastIndex(where: \.isWhitespace).map { String(text[..<$0]) } ?? ""
+        }
         for line in text.split(whereSeparator: \.isNewline) {
             let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }

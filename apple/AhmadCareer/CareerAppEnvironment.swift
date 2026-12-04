@@ -303,6 +303,9 @@ enum CareerAppEnvironment {
                             state.profile.email = "example@example.invalid"
                             state.profile.headline = "Software Engineer | Quality Assurance"
                             state.profile.targetRoles = city == "الرياض" ? "مهندس برمجيات" : ""
+                            if ProcessInfo.processInfo.environment["CAREER_UI_PROFILE_COMPARISON"] == "1" {
+                                state.profile.skills = "Swift, أتمتة الاختبارات، SQL"
+                            }
                             try state.profile.selectResume(AcceptanceCVPDF.onePage, filename: "Example CV.pdf")
                         }
                         do { try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting) }
@@ -584,6 +587,14 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         let checked = ISO8601DateFormatter().string(from: Date())
         let employerLabels = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_EMPLOYER_LABELS"] == "1"
+        let engineerSummary: String
+        if ProcessInfo.processInfo.environment["CAREER_UI_PROFILE_COMPARISON"] == "1" {
+            engineerSummary = "Build and test iPhone features with Swift.\nيُفضّل وجود خبرة في أتمتة الاختبارات.\nWeekend coverage is required."
+        } else if employerLabels {
+            engineerSummary = "We are a government agency providing public services. Synthetic offline posting."
+        } else {
+            engineerSummary = "Synthetic job for offline UI acceptance. No application is sent by this fixture."
+        }
         var all = [
             DiscoveryJob(id: "fixture-design", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
@@ -595,8 +606,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             DiscoveryJob(id: "fixture-engineer", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Software engineer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/22222222-2222-4222-8222-222222222222",
                 location: "Toronto, Canada", country: "CA", remote: nil,
-                summary: employerLabels ? "We are a government agency providing public services. Synthetic offline posting."
-                    : "Synthetic job for offline UI acceptance. No application is sent by this fixture.",
+                summary: engineerSummary,
                 publishedAt: nil, updatedAt: resultDates ? "2026-11-16T12:00:00.000Z" : nil,
                 checkedAt: checked, stale: false)
         ]

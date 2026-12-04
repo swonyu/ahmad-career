@@ -940,7 +940,8 @@ private struct NativeDiscoveryJobDetail: View {
             if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
-                NativeJobPostingAnalysis(source: source).id(source).id(l10n.locale)
+                NativeJobPostingAnalysis(source: source, currentPosting: !job.stale && !restored)
+                    .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
             Section {
                 if saved {
@@ -1024,44 +1025,78 @@ private struct NativeDiscoveryJobDetail: View {
 
 private struct NativeJobPostingAnalysis: View {
     @NativeLocalization private var l10n
+    @EnvironmentObject private var applications: NativeApplicationsStore
 
+    private enum Request: Equatable { case posting, comparison }
     let source: JobPostingAnalysis.Source
-    @State private var requested = false
+    let currentPosting: Bool
+    @State private var request: Request?
     @State private var result: JobPostingAnalysis.Result?
+    private var skills: [String] { MobileApplicationPolicy.profileListItems(applications.profile.skills) }
 
     var body: some View {
         Section(l10n("Posting analysis")) {
             if let result {
-                if result.excerpts.isEmpty {
-                    Text(l10n("This posting has no description to analyze."))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(l10n(result.usedModel ? "Highlights selected on this iPhone" : "Excerpts from the posting"))
+                if request == .comparison && (!result.excerpts.isEmpty || !result.skillEvidence.isEmpty) {
+                    Text(l10n(result.skillEvidence.isEmpty ? "No exact skill names overlap in the available posting text."
+                                                         : "Skills in your profile and this posting"))
                         .font(.subheadline.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(result.excerpts, id: \.self) { excerpt in
-                        Text(verbatim: excerpt)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
+                    ForEach(result.skillEvidence, id: \.self) { evidence in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: evidence.skill).font(.headline)
+                            Text(verbatim: evidence.excerpt).fixedSize(horizontal: false, vertical: true)
+                        }.accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("discovery.profileSkillEvidence")
                     }
                 }
-            } else if requested {
-                ProgressView(l10n("Analyzing posting…"))
-            } else {
-                Button {
-                    requested = true
-                } label: {
-                    Label(l10n("Analyze posting"), systemImage: "text.magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                if !result.excerpts.isEmpty {
+                    let heading = request == .comparison ? "Other details to review"
+                        : result.usedModel ? "Highlights selected on this iPhone" : "Excerpts from the posting"
+                    Text(l10n(heading)).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    ForEach(result.excerpts, id: \.self) { excerpt in
+                        Text(verbatim: excerpt).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    }
+                } else if result.skillEvidence.isEmpty {
+                    Text(l10n("This posting has no description to analyze.")).foregroundStyle(.secondary)
                 }
-                .accessibilityIdentifier("discovery.analyzePosting")
+                if request == .comparison && result.usedModel {
+                    Text(l10n("Highlights selected on this iPhone")).font(.footnote).foregroundStyle(.secondary)
+                }
+            } else if request != nil {
+                ProgressView(l10n("Analyzing posting…"))
+            }
+            if request == nil || result != nil {
+                if request != .posting {
+                    Button {
+                        result = nil
+                        request = .posting
+                    } label: {
+                        Label(l10n("Analyze posting"), systemImage: "text.magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("discovery.analyzePosting")
+                }
+                if currentPosting, !skills.isEmpty, request != .comparison {
+                    Button {
+                        result = nil
+                        request = .comparison
+                    } label: {
+                        Label(l10n("Compare with my skills"), systemImage: "doc.text.magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("discovery.compareProfile")
+                }
             }
         }
-        .task(id: requested) {
-            guard requested, result == nil else { return }
-            let analysis = await JobPostingAnalysis.analyze(source, locale: l10n.locale)
-            guard !Task.isCancelled else { return }
+        .task(id: request) {
+            guard let request, result == nil else { return }
+            let capturedSkills = request == .comparison ? skills : []
+            let analysis = await JobPostingAnalysis.analyze(source, locale: l10n.locale, comparing: capturedSkills,
+                                                            useAppleIntelligence: !CareerAppEnvironment.isUIAcceptance)
+            guard !Task.isCancelled, self.request == request, request != .comparison || capturedSkills == skills else { return }
             result = analysis
+        }
+        .onChange(of: applications.profile.skills) { _ in
+            if request == .comparison { request = nil; result = nil }
         }
     }
 }

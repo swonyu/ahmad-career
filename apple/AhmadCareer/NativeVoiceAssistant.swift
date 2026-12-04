@@ -46,7 +46,8 @@ private enum CareerChatHelpTopic: Equatable {
 
 @MainActor
 private enum CareerVoiceAction: Equatable {
-    case search(DiscoveryQuery), followUps, analyzeFirstResult, cv, open(CareerChatDestination), help(CareerChatHelpTopic)
+    case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, cv
+    case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let explicitJob = #"(?<![\p{L}\p{N}])(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies)|"#
         + #"وظائف|وظيف[ةه]|فرص عمل|شغل)(?![\p{L}\p{N}])"#
@@ -77,7 +78,7 @@ private enum CareerVoiceAction: Equatable {
             return (nil, false)
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
-        if direct == .open(.searchReview) || direct == .open(.cvPicker) { return (direct, false) }
+        if direct == .open(.searchReview) || direct == .open(.cvPicker) || direct == .compareFirstResult { return (direct, false) }
         if direct == nil, let topic = CareerChatHelpTopic.match(command, previous: previousHelp) {
             return (.help(topic), false)
         }
@@ -168,6 +169,10 @@ private enum CareerVoiceAction: Equatable {
         case "analyze the first result", "analyze first result", "explain the first result", "explain the first listing",
              "حلل أول نتيجة", "حلّل أول نتيجة":
             return .analyzeFirstResult
+        case "compare the first result with my cv", "compare the first job with my cv", "compare the first result with my resume",
+             "how does the first job match my cv", "قارن أول نتيجة بسيرتي الذاتية", "قارن أول وظيفة بسيرتي الذاتية",
+             "هل تناسب أول نتيجة مهاراتي":
+            return .compareFirstResult
         case "is my cv ready", "is my resume ready", "is my résumé ready", "show my cv", "show my resume", "show my résumé",
              "check my cv", "check my resume", "check my résumé",
              "هل سيرتي الذاتية جاهزة", "اعرض سيرتي الذاتية":
@@ -687,16 +692,8 @@ struct NativeVoiceAssistant: View {
             guard readiness.resumeReady else { return l10n("PDF CV needed") }
             if readiness.ready { return l10n(readiness.summary) }
             return l10n("PDF CV added") + "\n" + l10n(readiness.nextAction)
-        case .analyzeFirstResult:
-            let needsSearch = l10n("Run a search first, then ask me to analyze the first result.")
-            guard let job = firstResult(at: searchRevision) else { return needsSearch }
-            let result = await JobPostingAnalysis.analyze(.init(title: job.title, employer: job.company,
-                                                               description: job.summary), locale: l10n.locale)
-            guard !Task.isCancelled, firstResult(at: searchRevision) == job else { return needsSearch }
-            resultRevision = searchRevision
-            guard !result.excerpts.isEmpty else { return l10n("This posting has no description to analyze.") }
-            appleReply = appleReply || result.usedModel
-            return ([job.title] + result.excerpts).joined(separator: "\n")
+        case .analyzeFirstResult, .compareFirstResult:
+            return await describeFirstResult(at: searchRevision, comparingProfile: action == .compareFirstResult)
         case .open(let destination):
             if destination == .cvPicker {
                 return l10n("Choose your PDF in Files, then check the filled details in your profile.")
@@ -723,10 +720,46 @@ struct NativeVoiceAssistant: View {
         }
     }
 
+    private func describeFirstResult(at revision: UUID?, comparingProfile: Bool) async -> String {
+        let needsSearch = l10n(comparingProfile ? "Run a current search before comparing the first job."
+                                                 : "Run a search first, then ask me to analyze the first result.")
+        guard let job = firstResult(at: revision) else { return needsSearch }
+        let profileSkills = applications.profile.skills
+        let skills = comparingProfile ? MobileApplicationPolicy.profileListItems(profileSkills) : []
+        if comparingProfile && skills.isEmpty {
+            showProfileAction = true
+            return l10n("Add skills to your profile or import a CV to compare.")
+        }
+        let scope = applications.workspaceScope
+        let result = await JobPostingAnalysis.analyze(.init(title: job.title, employer: job.company, description: job.summary),
+                                                      locale: l10n.locale, comparing: skills,
+                                                      useAppleIntelligence: !CareerAppEnvironment.isUIAcceptance)
+        guard !Task.isCancelled, firstResult(at: revision) == job else { return needsSearch }
+        if comparingProfile && (applications.workspaceScope != scope || applications.profile.skills != profileSkills) {
+            return l10n("Your saved skills changed. Compare again.")
+        }
+        resultRevision = revision
+        guard !result.excerpts.isEmpty || !result.skillEvidence.isEmpty else {
+            return l10n("This posting has no description to analyze.")
+        }
+        appleReply = appleReply || result.usedModel
+        if !comparingProfile { return ([job.title] + result.excerpts).joined(separator: "\n") }
+        var lines = [job.title]
+        if result.skillEvidence.isEmpty {
+            lines.append(l10n("No exact skill names overlap in the available posting text."))
+        } else {
+            lines.append(l10n("Skills in your profile and this posting"))
+            lines += result.skillEvidence.map { "\u{2068}\($0.skill)\u{2069}\n\($0.excerpt)" }
+        }
+        if !result.excerpts.isEmpty { lines += [l10n("Other details to review")] + result.excerpts }
+        return lines.joined(separator: "\n\n")
+    }
+
     private func helpFacts(_ topic: CareerChatHelpTopic) -> [String] {
         switch topic {
         case .overview:
             return [l10n("I can find jobs and explain the first result."),
+                    l10n("After a search, ask “Compare the first result with my CV”."),
                     l10n("I can check your CV and count due follow-ups."),
                     l10n("I can open Search, Saved, Apply, Profile, or Settings.")]
         case .search:

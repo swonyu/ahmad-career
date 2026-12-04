@@ -2302,6 +2302,14 @@
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";
 
 "I can find jobs and explain the first result." = "I can find jobs and explain the first result.";
+"After a search, ask “Compare the first result with my CV”." = "After a search, ask “Compare the first result with my CV”.";
+"Run a current search before comparing the first job." = "Run a current search before comparing the first job.";
+"Add skills to your profile or import a CV to compare." = "Add skills to your profile or import a CV to compare.";
+"Your saved skills changed. Compare again." = "Your saved skills changed. Compare again.";
+"No exact skill names overlap in the available posting text." = "No exact skill names overlap in the available posting text.";
+"Skills in your profile and this posting" = "Skills in your profile and this posting";
+"Other details to review" = "Other details to review";
+"Compare with my skills" = "Compare with my skills";
 "I can check your CV and count due follow-ups." = "I can check your CV and count due follow-ups.";
 "I can open Search, Saved, Apply, Profile, or Settings." = "I can open Search, Saved, Apply, Profile, or Settings.";
 "Open Search and enter a role or city." = "Open Search and enter a role or city.";

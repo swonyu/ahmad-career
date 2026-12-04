@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -27,6 +27,7 @@ final class CareerFinderUITests: XCTestCase {
         if retainedStaleRows { app.launchEnvironment["CAREER_UI_DISCOVERY_RETAINED_STALE"] = "1" }
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
+        if profileComparison { app.launchEnvironment["CAREER_UI_PROFILE_COMPARISON"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
@@ -3798,6 +3799,72 @@ final class CareerFinderUITests: XCTestCase {
         let accepted = waitForObservation(timeout: 20) { !input.exists || (input.value as? String) != command }
         if accepted != .completed { captureObservation("chat-command-not-accepted", app: app, details: command) }
         XCTAssertEqual(accepted, .completed, "Sending a command clears the composer")
+    }
+
+    @MainActor
+    func testChatComparesTheFirstJobUsingSavedSkillsAndOpensReview() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", savedSaudiCity: arabic ? "الرياض" : "Riyadh",
+                             savedCVSearch: true, profileComparison: true)
+            let chat = arabic ? "المحادثة" : "Chat"
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "أبغى وظيفة Software engineer في Toronto" : "Find software engineer jobs in Toronto", in: app)
+            XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 15))
+            sendChatCommand(arabic ? "قارن أول نتيجة بسيرتي الذاتية" : "Compare the first result with my CV", in: app)
+            let reply = app.staticTexts["voice.reply"]
+            let heading = arabic ? "مهارات مذكورة في ملفك وفي الإعلان" : "Skills in your profile and this posting"
+            let expected = [heading, "Build and test iPhone features with Swift.",
+                            "يُفضّل وجود خبرة في أتمتة الاختبارات.", "Weekend coverage is required."]
+            let gotEvidence = waitForObservation(timeout: 15) { reply.exists && expected.allSatisfy { reply.label.contains($0) } }
+            if gotEvidence != .completed { captureObservation("chat-profile-evidence-missing", app: app, details: heading) }
+            XCTAssertEqual(gotEvidence, .completed)
+            XCTAssertFalse(reply.label.contains("SQL"), "A saved but unmentioned skill cannot count as overlap")
+            XCTAssertFalse(reply.label.contains("example@example.invalid"), "Contact details are irrelevant to this comparison")
+            XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The built-in comparison cannot claim Apple Intelligence")
+            capture(arabic ? "chat-profile-comparison-ar" : "chat-profile-comparison-en", app: app)
+
+            let review = app.buttons["chat.reviewSearch"]
+            reveal(review, in: app); review.tap()
+            let total = app.staticTexts["discovery.currentSearchApply.results"]
+            XCTAssertTrue(total.waitForExistence(timeout: 20) && total.label.contains(arabic ? "١" : "1"))
+            XCTAssertTrue(app.tabBars.buttons[arabic ? "البحث" : "Search"].isSelected)
+            XCTAssertFalse(app.buttons["application.review.submit"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testPostingDetailComparesTheSelectedJobWithSavedSkills() {
+        let app = launch(savedSaudiCity: "Riyadh", savedCVSearch: true, profileComparison: true)
+        tab("Search", in: app)
+        let search = app.buttons["discovery.search"]
+        reveal(search, in: app); search.tap()
+        let selected = element("discovery.job.fixture-engineer", app: app)
+        tapVisibleText(selected, in: app)
+        let compare = app.buttons["discovery.compareProfile"]
+        reveal(compare, in: app); compare.tap()
+        let sharedSkill = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+            "discovery.profileSkillEvidence", "Build and test iPhone features with Swift.")).firstMatch
+        XCTAssertTrue(sharedSkill.waitForExistence(timeout: 15) && sharedSkill.label.contains("Swift"))
+        XCTAssertTrue(app.staticTexts["Other details to review"].exists)
+        capture("selected-job-profile-comparison", app: app)
+    }
+
+    @MainActor
+    func testChatComparisonGuidesMissingSearchAndSkills() {
+        let app = launch()
+        tab("Chat", in: app)
+        let command = "Compare the first job with my CV"
+        let reply = app.staticTexts["voice.reply"]
+        sendChatCommand(command, in: app)
+        XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label.contains("Run a current search") }, .completed)
+        sendChatCommand("Find software engineer jobs in Toronto", in: app)
+        XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 15))
+        sendChatCommand(command, in: app)
+        XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label.contains("Add skills to your profile") }, .completed)
+        let profile = app.buttons["voice.profile"]
+        reveal(profile, in: app); profile.tap()
+        XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 10))
     }
 
     @MainActor

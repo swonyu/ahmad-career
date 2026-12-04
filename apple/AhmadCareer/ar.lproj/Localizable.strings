@@ -2302,6 +2302,14 @@
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
 
 "I can find jobs and explain the first result." = "أستطيع البحث عن وظائف وشرح أول نتيجة.";
+"After a search, ask “Compare the first result with my CV”." = "بعد البحث، اكتب «قارن أول نتيجة بسيرتي الذاتية».";
+"Run a current search before comparing the first job." = "أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك.";
+"Add skills to your profile or import a CV to compare." = "أضف مهارات إلى ملفك أو استورد سيرة ذاتية لبدء المقارنة.";
+"Your saved skills changed. Compare again." = "تغيّرت المهارات المحفوظة. أعد المقارنة.";
+"No exact skill names overlap in the available posting text." = "لم نجد أسماء مهارات متطابقة في النص المتاح من الإعلان.";
+"Skills in your profile and this posting" = "مهارات مذكورة في ملفك وفي الإعلان";
+"Other details to review" = "تفاصيل أخرى للمراجعة";
+"Compare with my skills" = "قارن بمهاراتي";
 "I can check your CV and count due follow-ups." = "أستطيع التحقق من سيرتك الذاتية وإخبارك بعدد المتابعات المستحقة.";
 "I can open Search, Saved, Apply, Profile, or Settings." = "أستطيع فتح البحث أو المحفوظات أو التقديم أو ملف التقديم أو الإعدادات.";
 "Open Search and enter a role or city." = "افتح البحث وأدخل المسمى الوظيفي أو المدينة.";
