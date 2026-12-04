@@ -1318,22 +1318,48 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testLargestTextWrappedTitleSubmitsWithSearchKey() {
-        let app = launch(largeText: true)
-        tab("Search", in: app)
-        let role = element("discovery.keywords", app: app)
-        let title = "Senior Software Quality Engineering Lead"
-        reveal(role, in: app)
-        role.tap()
-        role.typeText(title)
-        XCTAssertEqual(role.value as? String, title)
-        let city = app.textFields["discovery.location"]
-        XCTAssertGreaterThan(role.frame.height, city.frame.height * 1.4, "Long input should wrap at the largest text size")
-        role.typeText("\n")
-        let outcome = app.buttons["discovery.searchOutcome"]
-        reveal(outcome, in: app)
-        XCTAssertTrue(outcome.exists, "The keyboard Search action must run the search")
-        revealTowardTop(role, in: app)
-        XCTAssertEqual(role.value as? String, title)
+        for (language, tabTitle, title, searchLabel, doneLabel) in [
+            ("en", "Search", "Senior Software Quality Engineering Lead", "Search jobs", "Done typing"),
+            ("ar", "البحث", "مهندس أول لضمان جودة البرمجيات", "البحث عن وظائف", "انتهيت من الكتابة")
+        ] {
+            let app = launch(largeText: true, languages: "(\(language))")
+            tab(tabTitle, in: app)
+            let role = element("discovery.keywords", app: app)
+            reveal(role, in: app)
+            role.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed)
+            role.typeText(title)
+            XCTAssertEqual(role.value as? String, title)
+            let city = app.textFields["discovery.location"]
+            XCTAssertGreaterThan(role.frame.height, city.frame.height * 1.4, "Long input should wrap at the largest text size")
+
+            let search = app.buttons["discovery.keyboardSearch"], done = app.buttons[doneLabel]
+            let keyboard = app.keyboards.firstMatch
+            let typingTop = keyboard.keys.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty && $0.intersects(app.frame) }.map(\.minY).min() ?? keyboard.frame.minY
+            capture("search-keyboard-largest-\(language)", app: app)
+            for (action, label) in [(search, searchLabel), (done, doneLabel)] {
+                XCTAssertTrue(action.exists, "Expect \(label) while editing Search")
+                guard action.exists else { continue }
+                let frame = action.frame
+                print("Search typing layout \(language): \(label) \(frame), first typing row \(typingTop)")
+                XCTAssertEqual(action.label, label)
+                XCTAssertTrue(hasVisibleHittableFrame(action, in: app) && app.frame.contains(frame))
+                XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44, "\(label) needs a 44-point target")
+                XCTAssertLessThanOrEqual(frame.maxY, typingTop + 1, "\(label) must stay above the keys")
+            }
+            finishTyping(in: app)
+            XCTAssertEqual(role.value as? String, title, "Done must preserve typed criteria")
+            revealTowardTop(role, in: app)
+            role.tap()
+            role.typeText("\n")
+            let outcome = app.buttons["discovery.searchOutcome"]
+            reveal(outcome, in: app)
+            XCTAssertTrue(outcome.exists, "Return must run the search")
+            revealTowardTop(role, in: app)
+            XCTAssertEqual(role.value as? String, title)
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -3593,13 +3619,22 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testSearchButtonIsAboveTabsAtLargestTextOnArrival() {
-        for language in ["(en)", "(ar)"] {
-            let app = launch(largeText: true, languages: language)
-            tab(language == "(ar)" ? "البحث" : "Search", in: app)
+        for (language, tabTitle, searchLabel, remoteLabel) in [
+            ("en", "Search", "Search jobs", "Remote roles only"),
+            ("ar", "البحث", "البحث عن وظائف", "وظائف عن بُعد فقط")
+        ] {
+            let app = launch(largeText: true, languages: "(\(language))")
+            tab(tabTitle, in: app)
             let search = app.buttons["discovery.search"]
+            let remote = app.switches["discovery.remote"]
             XCTAssertTrue(search.waitForExistence(timeout: 5))
-            XCTAssertTrue(search.isHittable)
-            XCTAssertLessThanOrEqual(search.frame.maxY, app.tabBars.firstMatch.frame.minY)
+            let tabBarTop = app.tabBars.firstMatch.frame.minY
+            print("Search arrival layout \(language): primary \(search.frame), remote \(remote.frame), tab bar y=\(tabBarTop)")
+            capture("search-arrival-largest-\(language)", app: app)
+            XCTAssertTrue(search.isHittable && remote.isHittable)
+            XCTAssertEqual(search.label, searchLabel)
+            XCTAssertEqual(remote.label, remoteLabel)
+            XCTAssertLessThanOrEqual(max(search.frame.maxY, remote.frame.maxY), tabBarTop)
             search.tap()
             reveal(element("discovery.summary", app: app), in: app)
             app.terminate()
@@ -4557,13 +4592,15 @@ final class CareerFinderUITests: XCTestCase {
             tab(searchTab, in: app)
             let keywords = app.textFields["discovery.keywords"]
             replace(keywords, with: "Interface designer", in: app)
-            searchFromKeyboard(in: app)
+            // Complete dismissal before starting the service's retry window.
+            finishTyping(in: app)
 
             let search = app.buttons["discovery.search"]
             XCTAssertTrue(search.waitForExistence(timeout: 5))
-            XCTAssertFalse(search.isEnabled, "The main Search button must reflect the service wait")
+            search.tap()
             let deadline = app.staticTexts["discovery.retryDeadline"]
             XCTAssertTrue(deadline.waitForExistence(timeout: 5))
+            XCTAssertFalse(search.isEnabled, "The main Search button must reflect the service wait")
             XCTAssertTrue(deadline.label.contains(retryMessage))
             XCTAssertGreaterThanOrEqual(deadline.frame.minY, search.frame.maxY)
             capture("search-cooldown-\(language)", app: app)

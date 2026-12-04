@@ -139,14 +139,19 @@ struct NativeDiscoveryScreen: View {
                         .accessibilityIdentifier("discovery.profileSearchExplanation")
                 }
                 HStack(spacing: 12) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "magnifyingglass").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
+                    }
                     TextField(l10n("Job title or keyword"), text: $discovery.query.keywords,
+                              prompt: Text(l10n(dynamicTypeSize.isAccessibilitySize ? "Jobs" : "Job title or keyword"))
+                                  .foregroundColor(NativeDesign.muted),
                               axis: dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal)
                         .lineLimit(1...4)
                         .focused($focusedField, equals: .keywords).submitLabel(.search).onSubmit { beginSearch() }
                         .onChange(of: discovery.query.keywords) { [previous = discovery.query.keywords] value in
                             handleWrappedKeywordEdit(value, previous: previous)
                         }
+                        .accessibilityLabel(l10n("Job title or keyword"))
                         .accessibilityIdentifier("discovery.keywords")
                 }
                 if !profileRoleShortcuts.isEmpty && profileRoleShortcuts != [discovery.query.keywords] {
@@ -165,9 +170,14 @@ struct NativeDiscoveryScreen: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    Image(systemName: "location").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
-                    TextField(l10n("Location text (optional)"), text: $discovery.query.location)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "location").foregroundStyle(NativeDesign.muted).accessibilityHidden(true)
+                    }
+                    TextField(l10n("Location text (optional)"), text: $discovery.query.location,
+                              prompt: Text(l10n(dynamicTypeSize.isAccessibilitySize ? "Location" : "Location text (optional)"))
+                                  .foregroundColor(NativeDesign.muted))
                         .focused($focusedField, equals: .location).submitLabel(.search).onSubmit { beginSearch() }
+                        .accessibilityLabel(l10n("Location text (optional)"))
                         .accessibilityIdentifier("discovery.location")
                 }
                 if discovery.query.location.isEmpty, let city = applications.profile.searchCity {
@@ -187,7 +197,8 @@ struct NativeDiscoveryScreen: View {
                     }
                     .accessibilityIdentifier("discovery.profileCity")
                 }
-                Toggle(l10n("Remote roles only"), isOn: $discovery.query.remoteOnly)
+                Toggle(l10n(dynamicTypeSize.isAccessibilitySize ? "Remote" : "Remote roles only"), isOn: $discovery.query.remoteOnly)
+                    .accessibilityLabel(l10n("Remote roles only"))
                     .accessibilityIdentifier("discovery.remote")
                 if discovery.isSearching {
                     ProgressView(l10n("Checking your employer boards…"))
@@ -195,9 +206,10 @@ struct NativeDiscoveryScreen: View {
                         .accessibilityIdentifier("discovery.cancel")
                 } else {
                     Button(action: beginSearch) {
-                        Label(l10n("Search jobs"), systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
+                        Label(searchTitle, systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
                     }
                     .disabled(waitingForRetry)
+                    .accessibilityLabel(l10n("Search jobs"))
                     .accessibilityIdentifier("discovery.search")
                     if waitingForRetry, let retry = discovery.retryAfter {
                         Text(l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))]))
@@ -573,7 +585,8 @@ struct NativeDiscoveryScreen: View {
             }
         }
         .listStyle(.insetGrouped).scrollDismissesKeyboard(.interactively)
-        .navigationTitle(l10n(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search jobs")).navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom, spacing: 0) { searchKeyboardActions }
+        .navigationTitle(searchTitle).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
         .task(id: navigation.selectedTab == 1 ? navigation.chatSearchRevealRequest : nil) {
             await Task.yield()
@@ -627,13 +640,6 @@ struct NativeDiscoveryScreen: View {
                     }.accessibilityIdentifier("discovery.alerts.shortcut")
                 }
             }
-            ToolbarItemGroup(placement: .keyboard) {
-                Button(l10n("Search jobs"), action: beginSearch)
-                    .disabled(discovery.isSearching || waitingForRetry)
-                    .accessibilityIdentifier("discovery.keyboardSearch")
-                Spacer()
-                Button(l10n("Done typing")) { focusedField = nil }
-            }
         }
         .onChange(of: discovery.error) { issue in
             if let issue { UIAccessibility.post(notification: .announcement, argument: l10n.message(issue)) }
@@ -675,6 +681,32 @@ struct NativeDiscoveryScreen: View {
             }
         }
       }
+    }
+    private var searchTitle: String {
+        l10n(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search jobs")
+    }
+    @ViewBuilder private var searchKeyboardActions: some View {
+        if focusedField != nil {
+            HStack(spacing: 12) {
+                Button(action: beginSearch) {
+                    Text(searchTitle)
+                        .foregroundStyle(NativeDesign.actionText)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(discovery.isSearching || waitingForRetry)
+                .accessibilityLabel(l10n("Search jobs"))
+                .accessibilityIdentifier("discovery.keyboardSearch")
+                Spacer()
+                Button { focusedField = nil } label: {
+                    Label(l10n("Done typing"), systemImage: "keyboard.chevron.compact.down")
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                }.buttonStyle(.borderless)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(.bar)
+        }
     }
     private func searchAlertFilterSummary(_ query: DiscoveryQuery) -> String {
         let filters = [query.keywords, query.location, query.remoteOnly ? l10n("Remote evidence") : ""]
