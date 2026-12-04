@@ -5009,6 +5009,10 @@ final class CareerFinderUITests: XCTestCase {
 
             let update = app.buttons["application.review.updateChoices"]
             XCTAssertTrue(update.waitForExistence(timeout: 15) && update.isHittable)
+            let editedJob = app.staticTexts["Synthetic role 01"]
+            XCTAssertEqual(waitForObservation(timeout: 6) { editedJob.exists && editedJob.isHittable },
+                           .completed, "Checking status should return to the job whose answer was edited")
+            capture("review-stop-edited-job-\(language)", app: app)
             reveal(choice, in: app, swipes: 8)
             guard choice.staticTexts[arabic ? "لا" : "No"].exists else {
                 captureObservation("review-stop-answer-missing-\(language)", app: app,
