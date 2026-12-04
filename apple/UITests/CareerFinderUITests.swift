@@ -5029,6 +5029,48 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testDiscardAfterAnUnconfirmedStopRestoresTheSavedAnswers() {
+        for arabic in [false, true] {
+            let app = interruptSyntheticReviewUpdate("review-stop-unconfirmed", arabic: arabic,
+                                                     viaChat: true, expectsReviewToClose: false)
+            let language = arabic ? "ar" : "en"
+            let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+            let check = app.buttons["application.review.checkUpdate"]
+            XCTAssertTrue(check.waitForExistence(timeout: 8) && check.isHittable)
+            let choice = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+            let no = arabic ? "لا" : "No"
+            XCTAssertTrue(choice.staticTexts[no].exists, "The changed answer is present before dismissing")
+
+            let back = review.buttons[arabic ? "رجوع" : "Back"]
+            back.tap()
+            let keep = app.buttons[arabic ? "متابعة التحرير" : "Keep editing"]
+            XCTAssertTrue(keep.waitForExistence(timeout: 6) && keep.isHittable)
+            keep.tap()
+            XCTAssertTrue(choice.staticTexts[no].exists, "Keeping the editor open retains its changes")
+            back.tap()
+            let discard = app.buttons[arabic ? "تجاهل التغييرات والرجوع" : "Discard changes and go back"]
+            XCTAssertTrue(discard.waitForExistence(timeout: 6) && discard.isHittable)
+            capture("review-discard-confirm-\(language)", app: app)
+            discard.tap()
+            XCTAssertEqual(waitForObservation(timeout: 15) { !review.exists }, .completed)
+
+            let reopen = app.buttons["discovery.currentSearchApply.review"]
+            reveal(reopen, in: app)
+            reopen.tap()
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            reveal(choice, in: app)
+            let unanswered = arabic ? "لم تُحدَّد إجابة" : "Not answered"
+            guard choice.staticTexts[unanswered].exists else {
+                captureObservation("review-discard-stale-answer-\(language)", app: app,
+                                   details: "The original review was reopened after explicitly discarding the changes.")
+                return XCTFail("Discard must restore the saved answer even while Stop is held")
+            }
+            capture("review-discard-restored-\(language)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSearchAnswerUpdateRecoversAfterStopReplyIsLost() {
         for arabic in [false, true] {
             let app = interruptSyntheticReviewUpdate("review-stop-reply-lost", arabic: arabic, expectsReviewToClose: false)

@@ -1665,7 +1665,6 @@
     "The saved profile changed again. Review the latest comparison before keeping your edits.": "تغير الملف الشخصي المحفوظ مجددًا. راجع أحدث مقارنة قبل الاحتفاظ بتعديلاتك.",
     "The saved record changed after this draft began. Compare the saved details before keeping your edits. No status change has been applied.": "تغير السجل المحفوظ بعد بدء هذه المسودة. قارن التفاصيل المحفوظة قبل الاحتفاظ بتعديلاتك. لم يُطبَّق أي تغيير على الحالة.",
     "The saved record identity could not be verified. Its file is preserved.": "تعذّر التحقق من هوية السجل المحفوظ. تم الاحتفاظ بملفه.",
-    "The saved review remains available. Your unreviewed message and permission changes will be discarded.": "تبقى المراجعة المحفوظة متاحة. ستُتجاهل رسالتك وتغييرات الأذونات التي لم تُراجع بعد.",
     "The saved search alert watch could not be read. It was preserved.": "تعذرت قراءة مراقبة تنبيهات البحث المحفوظة. احتُفظ بها دون تغيير.",
     "The saved search in this backup is unreadable.": "تعذرت قراءة البحث المحفوظ في هذه النسخة الاحتياطية.",
     "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup.": "تعذرت قراءة البحث المحفوظ، وقد احتُفظ به. امسحه باختيار صريح أو استعد ملفه الأصلي قبل تصدير نسخة احتياطية جديدة لمساحة العمل.",

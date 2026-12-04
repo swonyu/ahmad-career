@@ -2684,6 +2684,7 @@ struct NativeApplicationReview: View {
     @State private var checkingUpdateStatus = false
     @State private var checkedUpdateStatus = false
     @State private var discardChoices = false
+    @State private var discardContext: (id: String, digest: String, workspace: PhoneWorkspaceActionContext)?
     @State private var expandedChoices: [String: Bool] = [:]
     @State private var showingRequiredProfile = false
     @FocusState private var focusedMessage: String?
@@ -2994,8 +2995,10 @@ struct NativeApplicationReview: View {
                             if model.approvalResultUnconfirmed {
                                 model.acknowledgeUnconfirmedApproval()
                                 dismiss()
-                            } else if changed { discardChoices = true }
-                            else { dismiss() }
+                            } else if changed, let id = model.plan?["id"]?.string, let digest = model.plan?["digest"]?.string {
+                                discardContext = (id, digest, model.workspaceActionContext)
+                                discardChoices = true
+                            } else { dismiss() }
                         }.disabled(model.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -3009,13 +3012,17 @@ struct NativeApplicationReview: View {
                         }.disabled(model.busy || checkingUpdateStatus)
                     }
                 }
-            .confirmationDialog(l10n("Discard changes to this review?"), isPresented: $discardChoices, titleVisibility: .visible) {
+            .confirmationDialog(l10n("Discard changes to this review?"), isPresented: $discardChoices,
+                                titleVisibility: .visible, presenting: discardContext) { captured in
                 Button(l10n("Discard changes and go back"), role: .destructive) {
-                    if let current = model.plan { _ = model.resumeReview(current) }
-                    dismiss()
+                    if model.discardReviewAnswerEdits(planID: captured.id, digest: captured.digest, context: captured.workspace) {
+                        dismiss()
+                    } else {
+                        updateIssue = model.message
+                    }
                 }
-                Button(l10n("Keep editing")) { discardChoices = false }
-            } message: { Text(l10n("The saved review remains available. Your unreviewed message and permission changes will be discarded.")) }
+                Button(l10n("Keep editing"), role: .cancel) {}
+            }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || checkingUpdateStatus || changed || model.approvalResultUnconfirmed)
             .onChange(of: scope) { current in
                 if approved != current { approved = nil }

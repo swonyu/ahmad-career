@@ -1807,11 +1807,25 @@ final class NativeApplicationsStore: ObservableObject {
         selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
         return true
     }
+    func discardReviewAnswerEdits(planID: String, digest: String, context: PhoneWorkspaceActionContext) -> Bool {
+        guard actionMatches(context), let shown = plan,
+              shown["id"]?.string == planID, shown["digest"]?.string == digest else {
+            message = "This review is no longer current. Refresh your applications."; return false
+        }
+        // Restoring the editor must leave any pending Stop reconciliation and submission hold intact.
+        adoptShownChoices(from: shown)
+        return true
+    }
     private func adoptShownChoices(from review: [String: ApplicationValue]) {
+        let historical = review["_careerHistoricalText"]?.bool == true
+        var restored = answers
         for item in review["items"]?.array.map(\.object) ?? [] {
             guard let id = item["jobId"]?.string else { continue }
-            answers[id] = (item["payloadSummary"]?.object ?? [:]).filter { ["comments", "consentStore", "consentMarketing"].contains($0.key) }
+            restored[id] = historical ? nil : (item["payloadSummary"]?.object ?? [:]).filter {
+                ["comments", "consentStore", "consentMarketing"].contains($0.key)
+            }
         }
+        answers = restored
     }
     @discardableResult
     func stopReview(_ id: String, onlyIfUnapproved: Bool = false) async -> Bool {

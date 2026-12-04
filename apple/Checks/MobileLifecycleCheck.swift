@@ -377,6 +377,23 @@ private final class LifecycleSuite {
             try check(store.plan == original && !store.busy && store.heldPlanIDs.contains(id) && store.reconciliationRequired
                       && Array(service.calls.dropFirst(beforeStop)).map(\.route) == ["stop"],
                       "An unacknowledged Stop records a pending operation and holds the original review")
+            if outcome == "not stopped" {
+                let context = store.workspaceActionContext
+                let stale = PhoneWorkspaceActionContext(scope: context.scope, connection: UUID(), content: context.content)
+                let digest = "digest-" + id, selection = store.selected, callCount = service.calls.count
+                store.answers["another-job"] = choices
+                try check(!store.discardReviewAnswerEdits(planID: id, digest: digest, context: stale)
+                          && !store.discardReviewAnswerEdits(planID: id, digest: "stale", context: context)
+                          && store.answers["job-1"] == choices,
+                          "An old discard confirmation cannot overwrite the current review answers")
+                try check(store.discardReviewAnswerEdits(planID: id, digest: digest, context: context)
+                          && store.answers["job-1"] == ["consentMarketing": .bool(false)]
+                          && store.answers["another-job"] == choices && store.plan == original
+                          && store.selected == selection && store.heldPlanIDs.contains(id) && store.reconciliationRequired
+                          && service.calls.count == callCount,
+                          "Discard restores only the visible review answers without changing selection, Stop or the service")
+                store.answers["job-1"] = choices
+            }
             let beforeCheck = service.calls.count
             var stoppedReview: String?
             let checked = await store.refresh(onVerifiedStoppedReviewUpdate: { stoppedReview = $0 })

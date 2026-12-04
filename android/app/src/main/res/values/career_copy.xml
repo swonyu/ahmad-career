@@ -1812,7 +1812,6 @@
     <string name="c_12ad467e5108" formatted="false">"The saved profile changed again. Review the latest comparison before keeping your edits."</string>
     <string name="c_55b65ef46566" formatted="false">"The saved record changed after this draft began. Compare the saved details before keeping your edits. No status change has been applied."</string>
     <string name="c_6f4f28b081ab" formatted="false">"The saved record identity could not be verified. Its file is preserved."</string>
-    <string name="c_616239b657a3" formatted="false">"The saved review remains available. Your unreviewed message and permission changes will be discarded."</string>
     <string name="c_aba8761ba0f7" formatted="false">"The saved search alert watch could not be read. It was preserved."</string>
     <string name="c_38c2f8261291" formatted="false">"The saved search in this backup is unreadable."</string>
     <string name="c_9e9c4d11c863" formatted="false">"The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup."</string>

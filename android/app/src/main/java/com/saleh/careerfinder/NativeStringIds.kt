@@ -1870,7 +1870,6 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "The saved profile changed again. Review the latest comparison before keeping your edits." to R.string.c_12ad467e5108,
     "The saved record changed after this draft began. Compare the saved details before keeping your edits. No status change has been applied." to R.string.c_55b65ef46566,
     "The saved record identity could not be verified. Its file is preserved." to R.string.c_6f4f28b081ab,
-    "The saved review remains available. Your unreviewed message and permission changes will be discarded." to R.string.c_616239b657a3,
     "The saved search alert watch could not be read. It was preserved." to R.string.c_aba8761ba0f7,
     "The saved search in this backup is unreadable." to R.string.c_38c2f8261291,
     "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup." to R.string.c_9e9c4d11c863,
@@ -2009,10 +2008,10 @@ private fun nativeCopyIds12(): Map<String, Int> = mapOf(
     "This connection can approve these jobs after the remaining retry wait ends." to R.string.c_b046ca255d50,
     "This connection cannot download a complete recovery file." to R.string.c_f1e3a981844d,
     "This connection has expired. Pair this phone again to reconnect to your workspace." to R.string.c_b593f0e8f15b,
+    "This count covers the boards we could compare. Other results may need a complete check first." to R.string.c_5191cce5b502,
 )
 
 private fun nativeCopyIds13(): Map<String, Int> = mapOf(
-    "This count covers the boards we could compare. Other results may need a complete check first." to R.string.c_5191cce5b502,
     "This device cannot load this saved information safely." to R.string.c_84307d450ecc,
     "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself." to R.string.c_3a0201fbf5f3,
     "This document could not be opened. Choose it again from Files." to R.string.c_f1f6034bd9e7,
@@ -2162,10 +2161,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Unfinished record edits" to R.string.c_cd3d786f5710,
     "Unfinished record kept on this phone. Its saved application status is unchanged." to R.string.c_a11be0beac71,
     "Unknown status" to R.string.c_15eebb6f74cc,
+    "Unlock this phone to restore its secure application connection." to R.string.c_a9293a3fe05c,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
-    "Unlock this phone to restore its secure application connection." to R.string.c_a9293a3fe05c,
     "Unpaired phone workspace" to R.string.c_5fac578e085a,
     "Unsaved draft. Kept for this session; export your notes before closing the app." to R.string.c_c6e8d6ec98f0,
     "Unsaved drafts and changes that failed to save will be lost. Save or export your notes first. Saved records stay on this device." to R.string.c_596e0833e6a8,
@@ -2315,10 +2314,10 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "Your draft fields will be kept against saved version " to R.string.c_8af8ad3a1331,
     "Your draft fields will be kept against saved version {0}" to R.string.c_b1cc1aaa7e6f,
     "Your draft fields will be kept against saved version {0}. You can review everything before saving." to R.string.c_829703c310ee,
+    "Your draft is encrypted on this phone. Pairing alone does not upload it." to R.string.c_88df335fe8e2,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
-    "Your draft is encrypted on this phone. Pairing alone does not upload it." to R.string.c_88df335fe8e2,
     "Your draft is kept. Before sharing it: " to R.string.c_ce351fcaf27d,
     "Your draft is kept. Before sharing it: {0}" to R.string.c_bfa396b80632,
     "Your draft is stored privately on this phone. Connect an application service when you are ready to submit." to R.string.c_cdba4f033366,
