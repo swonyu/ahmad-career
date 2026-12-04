@@ -3021,7 +3021,8 @@ struct NativeApplicationReview: View {
                         updateIssue = model.message
                     }
                 }
-                Button(l10n("Keep editing"), role: .cancel) {}
+                // Anchored iPhone dialogs can hide cancel-role buttons.
+                Button(l10n("Keep editing")) { discardChoices = false }
             }
         }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || checkingUpdateStatus || changed || model.approvalResultUnconfirmed)
             .onChange(of: scope) { current in
