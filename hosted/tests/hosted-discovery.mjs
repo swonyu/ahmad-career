@@ -112,6 +112,27 @@ try{
     records.set('lever:eu:synthetic',[{...lever(7,'Support specialist','Berlin'),country:'DE',workplaceType:'remote',descriptionPlain:'<script>bad()</script><b>Help</b> &amp; support',createdAt:time}]);
     const lv=await call({sources:['lever:eu:synthetic']});assert.equal(lv.data.jobs[0].remote,true);assert.equal(lv.data.jobs[0].country,'DE');assert.equal(lv.data.jobs[0].summary,'Help & support');assert.equal(lv.data.jobs[0].publishedAt,null);assert(lv.data.jobs[0].url.startsWith('https://jobs.eu.lever.co/synthetic/'));assert(calls.at(-1).url.startsWith('https://api.eu.lever.co/'));
   });
+  await check('Arabic remote evidence filters cached public jobs without overriding structured workplace metadata',async()=>{
+    const rows=[
+      ['Riyadh · Remote',true],['Home-based',true],['Hybrid / Remote',false],['On-site',false],['Not remote',false],
+      ['الرياض · عن بُعد',true],['العمل عن بعد',true],['من المنزل',true],['ليس عن بعد',false],['لا يتوفر العمل عن بعد',false],
+      ['هجين · عن بعد',false],['حضوري',false],['في المكتب',false],['الرياض',null],['عن بعدين',null],
+      ['حضوري',true,'remote'],['عن بعد',false,'on-site'],['Remote',false,'hybrid'],['عن بعد',true,'unknown'],
+      ['الرياض · عن   بُعد',true],['العمل عن بعد غير متاح',false],['لا يسمح بالعمل عن بعد',false],
+      ['عن بعد جزئياً',false],['موقع كعن بعد',null],['Remote · حضوري',false]
+    ];
+    const greenhouse=rows.flatMap(([location,expected,mode],index)=>mode?[]:[[index+1,location,expected]]);
+    records.set('greenhouse:synthetic',greenhouse.map(([id,location])=>gh(id,'Synthetic role',location)));
+    const all=await call();
+    for(const [id,,expected] of greenhouse)assert.equal(all.data.jobs.find(job=>job.id==='greenhouse:synthetic:'+id)?.remote,expected,String(id));
+    const filtered=await call({remote:'remote'});
+    assert.deepEqual(new Set(filtered.data.jobs.map(job=>job.id)),new Set(greenhouse.filter(([, ,expected])=>expected===true).map(([id])=>'greenhouse:synthetic:'+id)));
+    assert.equal(calls.length,1,'The remote filter reuses the normalized public cache');
+    const structured=rows.flatMap(([location,expected,mode],index)=>mode?[[index+1,location,expected,mode]]:[]);
+    records.set('lever:global:synthetic',structured.map(([id,location,,mode])=>({...lever(id,'Synthetic role',location),workplaceType:mode})));
+    const leverResult=await call({sources:['lever:global:synthetic']});
+    for(const [id,,expected] of structured)assert.equal(leverResult.data.jobs.find(job=>job.id.endsWith(String(id).padStart(12,'0')))?.remote,expected,String(id));
+  });
   await check('Keyword AND, location text and remote-only filters operate on public metadata',async()=>{
     records.set('greenhouse:synthetic',[gh(1,'Senior clinical coordinator','Remote - London'),gh(2,'Junior clinical coordinator','Remote - Paris'),gh(3,'Senior clinical coordinator','London'),gh(4,'Senior clinical director','Remote - London')]);
     const result=await call({q:'clinical coordinator',location:'London',remote:'remote'});assert.equal(result.data.jobs.length,1);assert.equal(result.data.jobs[0].id,'greenhouse:synthetic:1');assert.equal(result.data.sources[0].availableCount,4);assert.equal(result.data.sources[0].matchedCount,1);
@@ -246,6 +267,34 @@ try{
   });
   await check('Expired stale data and complete source failures are unavailable rather than an empty successful search',async()=>{
     await call();time+=DISCOVERY_LIMITS.staleMilliseconds+1;behavior=()=>new Response('unavailable',{status:503});const r=await call();assert.equal(r.data.status,'unavailable');assert.deepEqual(r.data.jobs,[]);assert.equal(r.data.sources[0].checkedAt,null);
+  });
+  await check('Upstream no-store results appear once and cannot be replayed from the shared cache',async()=>{
+    behavior=()=>Response.json({jobs:[gh(42,'No-store fixture')],meta:{total:1}},{headers:{'Cache-Control':'private, no-store'}});
+    const fresh=await call();assert.equal(fresh.data.totalMatches,1);assert.equal(fresh.data.sources[0].status,'fresh');
+    assert.equal((await cached()).jobs_json,'[]');assert.equal((await cached()).checked_at,null);assert.equal((await cached()).lease_until,0);
+    behavior=()=>new Response(null,{status:503});const outage=await call();assert.equal(outage.data.status,'unavailable');assert.equal(outage.data.totalMatches,0);
+
+    await reset();behavior=()=>Response.json({jobs:Array.from({length:51},(_,i)=>gh(i+1,'No-store page '+i)),meta:{total:51}},{headers:{'Cache-Control':'no-store'}});
+    const firstPage=await call();assert.equal(firstPage.data.jobs.length,50);assert(firstPage.data.nextCursor);
+    time+=2000;const lastPage=await call({cursor:firstPage.data.nextCursor});assert.equal(lastPage.status,200);assert.equal(lastPage.data.jobs.length,1);assert.equal(lastPage.data.nextCursor,null);
+    assert.equal(calls.length,2);assert.equal((await cached()).jobs_json,'[]');
+    behavior=()=>Response.json({jobs:Array.from({length:51},(_,i)=>gh(i+1,i===50?'Changed no-store page':'No-store page '+i)),meta:{total:51}},{headers:{'Cache-Control':'no-store'}});
+    const changedPage=await call({cursor:firstPage.data.nextCursor});assert.equal(changedPage.status,409);assert.equal(changedPage.data.error.code,'discovery_changed');
+
+    await reset();records.set('greenhouse:synthetic',[gh(1,'Earlier cached fixture')]);await call();
+    time+=DISCOVERY_LIMITS.freshMilliseconds+1;
+    behavior=()=>Response.json({jobs:[gh(2,'Replacement no-store fixture')],meta:{total:1}},{headers:{'Cache-Control':'no-store'}});
+    assert.equal((await call()).data.jobs[0].title,'Replacement no-store fixture');
+    assert.equal((await cached()).jobs_json,'[]');assert.equal((await cached()).checked_at,null);
+    behavior=()=>new Response(null,{status:503});assert.equal((await call()).data.totalMatches,0);
+
+    for(const noStoreAt of [0,100]){
+      await reset();const source='lever:global:synthetic';records.set(source,Array.from({length:101},(_,i)=>lever(i+1)));
+      behavior=url=>{const skip=Number(url.searchParams.get('skip'));return skip===noStoreAt?Response.json(records.get(source).slice(skip,skip+100),{headers:{'Cache-Control':'no-store'}}):null};
+      const mixed=await call({sources:[source]});assert.equal(mixed.data.totalMatches,101);assert.equal(mixed.data.status,'complete');
+      assert.equal((await cached(source)).jobs_json,'[]');assert.equal((await cached(source)).checked_at,null);
+      behavior=()=>new Response(null,{status:503});assert.equal((await call({sources:[source]})).data.totalMatches,0);
+    }
   });
   await check('A missing board clears cached vacancies and the negative cooldown suppresses repeated requests',async()=>{
     await call();time+=DISCOVERY_LIMITS.freshMilliseconds+1;behavior=()=>new Response('gone',{status:404});const r=await call();assert.equal(r.data.status,'unavailable');assert.equal(r.data.sources[0].error.code,'board_missing');assert.equal((await cached()).jobs_json,'[]');assert.equal((await cached()).checked_at,null);

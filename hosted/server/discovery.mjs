@@ -69,11 +69,13 @@ function parseQuery(url){
   }
   return {...query,queryHash,page};
 }
+const arabicRemote=/(?<![\p{L}\p{N}])(?:عن بعد|من المنزل)(?![\p{L}\p{N}])/u;
+const arabicNotRemote=/(?<![\p{L}\p{N}])(?:(?:ليس|ليست|غير|غير متاح|لا يوجد|لا يتوفر|لا يتيح|لا يمكن) (?:العمل |عمل )?(?:عن بعد|من المنزل)|لا يسمح (?:بالعمل |ب)?(?:عن بعد|من المنزل)|(?:عن بعد|من المنزل) (?:غير متاح|غير مسموح|غير ممكن|جزييا)|هجين|مختلط|حضوري|في المكتب|من المكتب|في مقر العمل)(?![\p{L}\p{N}])/u;
 function remoteValue(job,provider,location){
   if(provider==='lever'&&['remote','hybrid','on-site'].includes(job.workplaceType))return job.workplaceType==='remote';
-  const label=fold(location);
-  if(/\b(?:not remote|no remote|hybrid|on[ -]?site|office[ -]based)\b/.test(label))return false;
-  if(/\b(?:remote|home[ -]based)\b/.test(label))return true;
+  const label=fold(location).replace(/\s+/gu,' ');
+  if(/\b(?:not remote|no remote|hybrid|on[ -]?site|office[ -]based)\b/.test(label)||arabicNotRemote.test(label))return false;
+  if(/\b(?:remote|home[ -]based)\b/.test(label)||arabicRemote.test(label))return true;
   return null;
 }
 function timestamp(value,now){
@@ -187,12 +189,12 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         const work=(async()=>{
           let response;try{response=await fetchImpl(address,{method:'GET',headers:{Accept:'application/json','User-Agent':'CareerFinder/0.4 (+https://career-finder-service.jazzy-drake-8323.chatgpt.site/support)'},redirect:'manual',signal:controller.signal})}catch{throw sourceError('source_unavailable','The employer board could not be reached.')}
           if(response.status!==200){void response.body?.cancel().catch(()=>{});if([404,410].includes(response.status))throw sourceError('board_missing','This employer board is unavailable or has moved.',600);if(response.status===429)throw sourceError('source_rate_limited','The employer board requested a pause. Try again later.',retrySeconds(response.headers.get('retry-after'),now()));if(response.status>=300&&response.status<400)throw sourceError('source_redirected','This employer board moved. Choose its current supported board URL.',600);throw sourceError('source_unavailable','The employer board could not be refreshed.')}
-          return readJSON(response,controller.signal);
+          return {data:await readJSON(response,controller.signal),cacheable:!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get('cache-control')??'')};
         })();
         try{return await Promise.race([work,timeout])}finally{clearTimeout(timer)}
       }
       async function retrieve(source){
-        const deadline=now()+DISCOVERY_LIMITS.sourceMilliseconds,items=[];let limited=false,invalidRows=0,bytes=2,interruption=null,retryAt=0;
+        const deadline=now()+DISCOVERY_LIMITS.sourceMilliseconds,items=[];let limited=false,invalidRows=0,bytes=2,interruption=null,retryAt=0,cacheable=true;
         const seen=new Set();
         function accept(rows){
           for(const raw of rows){
@@ -202,14 +204,15 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
           }
         }
         if(source.provider==='greenhouse'){
-          const data=await getJSON(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(source.board)}/jobs`,deadline,source);
+          const response=await getJSON(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(source.board)}/jobs`,deadline,source);
+          const {data}=response;cacheable&&=response.cacheable;
           if(!data||!Array.isArray(data.jobs)||!data.meta||!Number.isInteger(data.meta.total)||data.meta.total<0)throw sourceError('source_response_invalid','The employer board returned incomplete job data.');
           accept(data.jobs);if(data.meta.total>data.jobs.length||data.jobs.length>DISCOVERY_LIMITS.maxJobsPerSource)limited=true;
         }else{
           const host=source.region==='eu'?'https://api.eu.lever.co':'https://api.lever.co';
           for(let skip=0;skip<DISCOVERY_LIMITS.maxJobsPerSource;skip+=100){
             let rows;
-            try{rows=await getJSON(`${host}/v0/postings/${encodeURIComponent(source.board)}?mode=json&limit=100&skip=${skip}`,deadline,source)}
+            try{const response=await getJSON(`${host}/v0/postings/${encodeURIComponent(source.board)}?mode=json&limit=100&skip=${skip}`,deadline,source);rows=response.data;cacheable&&=response.cacheable}
             catch(error){
               // A later transient failure must not erase already validated pages.
               // Keep missing boards, redirects and malformed data on their existing failure path.
@@ -223,7 +226,7 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         if(invalidRows&&!items.length)throw sourceError('source_response_invalid','The employer board returned no usable job records.');
         const error=interruption?{code:interruption.code,message:interruption.code==='discovery_rate_limited'?'The public fetch budget is busy. Try this board again shortly.':interruption.message}:invalidRows?{code:'source_incomplete',message:'Some employer records could not be read; only validated postings are shown.'}:null;
         // A transient interruption is partial via its error; limited still describes existing data caps.
-        return {jobs:items,limited:limited||invalidRows>0,error,retryAt};
+        return {jobs:items,limited:limited||invalidRows>0,error,retryAt,cacheable};
       }
       function view(source,row,state,error=null){
         let jobs=[];
@@ -252,6 +255,11 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
           await budget('refreshes:'+client,DISCOVERY_LIMITS.refreshesPerClientMinute);
           const result=await retrieve(source),observedAt=now(),checkedAt=new Date(observedAt).toISOString();
           const retryAt=result.retryAt;
+          if(!result.cacheable){
+            const cleared=await run("UPDATE discovery_cache SET jobs_json='[]',checked_at=NULL,expires_at=0,stale_until=0,retry_at=?,claim=NULL,lease_until=0,limited=0,error_code=NULL,error_message=NULL WHERE id=? AND claim=? AND lease_until>?",retryAt,source.id,claim,now());
+            if(cleared.meta.changes!==1){const latest=await first('SELECT * FROM discovery_cache WHERE id=?',source.id);return view(source,latest,latest?.expires_at>now()?'cached':'stale',{code:'source_refreshing',message:'This employer board changed during refresh. Search again to check it.'})}
+            return {...view(source,{jobs_json:JSON.stringify(result.jobs),checked_at:checkedAt,stale_until:observedAt+DISCOVERY_LIMITS.staleMilliseconds,limited:result.limited},'fresh',result.error),ephemeral:true};
+          }
           const expiresAt=retryAt?Math.min(observedAt+DISCOVERY_LIMITS.freshMilliseconds,retryAt):observedAt+DISCOVERY_LIMITS.freshMilliseconds;
           const saved=await run('UPDATE discovery_cache SET jobs_json=?,checked_at=?,expires_at=?,stale_until=?,retry_at=?,claim=NULL,lease_until=0,limited=?,error_code=?,error_message=? WHERE id=? AND claim=? AND lease_until>?',JSON.stringify(result.jobs),checkedAt,expiresAt,observedAt+DISCOVERY_LIMITS.staleMilliseconds,retryAt,result.limited?1:0,result.error?.code??null,result.error?.message??null,source.id,claim,now());
           if(saved.meta.changes!==1){const latest=await first('SELECT * FROM discovery_cache WHERE id=?',source.id);return view(source,latest,latest?.expires_at>now()?'cached':'stale',{code:'source_refreshing',message:'This employer board changed during refresh. Search again to check it.'})}
@@ -280,7 +288,8 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       const jobs=[];for(let i=0;matched.some(rows=>rows.length>i);i++)for(const rows of matched)if(rows[i])jobs.push(rows[i]);
       // A matching-rule change invalidates old offsets through the existing
       // discovery_changed recovery path, even while board metadata stays cached.
-      const snapshot=sha256(JSON.stringify({matching:DISCOVERY_KEYWORD_MATCHING_VERSION,...(location?{locations:'sa-bilingual-v1'}:{}),sources:results.map(result=>({id:result.source.id,checkedAt:result.source.checkedAt,rows:result.jobs.map(job=>job.id),content:sha256(JSON.stringify(result.jobs.map(job=>({...job,stale:undefined}))))}))}));
+      // A no-store board can paginate only while its freshly fetched content remains identical.
+      const snapshot=sha256(JSON.stringify({matching:DISCOVERY_KEYWORD_MATCHING_VERSION,...(location?{locations:'sa-bilingual-v1'}:{}),sources:results.map(result=>({id:result.source.id,checkedAt:result.ephemeral?null:result.source.checkedAt,rows:result.jobs.map(job=>job.id),content:sha256(JSON.stringify(result.jobs.map(job=>({...job,checkedAt:result.ephemeral?undefined:job.checkedAt,stale:undefined}))))}))}));
       if(query.page&&query.page.s!==snapshot)throw new DiscoveryError('discovery_changed','These employer results changed. Start a new search before loading another page.',409);
       const offset=query.page?.o??0,next=offset+DISCOVERY_LIMITS.pageSize,nextCursor=next<jobs.length?Buffer.from(JSON.stringify({v:1,o:next,q:query.queryHash,s:snapshot})).toString('base64url'):null;
       const sources=results.map(result=>result.source),status=sources.every(s=>s.status==='unavailable')?'unavailable':sources.some(s=>['stale','unavailable'].includes(s.status)||s.limited||s.error)?'partial':'complete';
