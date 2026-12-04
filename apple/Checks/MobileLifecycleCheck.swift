@@ -1735,7 +1735,8 @@ private final class LifecycleSuite {
             let (store, _, _) = try fixture(try initial(), service: service)
             await store.refresh()
             try check(store.resumeReview(crossed), "The synthetic review can be inspected")
-            let submitted = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: crossed, revision: store.revision)
+            let submitted = await store.submitReviewed(approval: approval)
             try check(!submitted && store.message == "This review no longer matches the prepared jobs. No application was sent."
                       && !service.calls.contains { $0.route == "submit" },
                       "Direct approval of contradictory posting links makes no submission request")
@@ -1776,7 +1777,7 @@ private final class LifecycleSuite {
             await store.refresh()
             try check(store.supportsApprovedJobIDs && store.resumeReview(plan), "The iPhone reads the exact-job approval capability")
             let stale = await store.submitReviewed(approval: initialConsent)
-            let empty = await store.submitReviewed()
+            let empty = await store.submitReviewed(approval: nil)
             try check(!stale && !empty && !service.calls.contains { $0.route == "submit" },
                       "An earlier or absent consent sends no request after the eligible set changes")
             plan["approvalGeneration"] = .number(1)
@@ -1840,7 +1841,8 @@ private final class LifecycleSuite {
             await store.refresh(); store.selected = ["job-1"]; await store.prepare()
             try check(store.plan == ready && service.calls.first(where: { $0.route == "prepare" })?.body?["reviewSchema"] == .number(3),
                       "Preparing with LinkedIn advertises the review field and retains the exact visible plan")
-            let submitted = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let submitted = await store.submitReviewed(approval: approval)
             try check(submitted && service.calls.first(where: { $0.route == "submit" })?.body?["reviewSchema"] == .number(3),
                       "Approval explicitly supports the LinkedIn field in the exact reviewed payload")
             try check(service.calls.filter { $0.route == "submit" }.count == 1, "LinkedIn approval never creates an extra submission")
@@ -1853,7 +1855,8 @@ private final class LifecycleSuite {
             let (store, _, _) = try fixture(initial(), service: service)
             await store.refresh()
             try check(!store.resumeReview(plan), "An omitted, different or malformed LinkedIn summary cannot be reopened for approval")
-            let submitted = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: plan, revision: store.revision)
+            let submitted = await store.submitReviewed(approval: approval)
             try check(!submitted && !service.calls.contains(where: { $0.route == "submit" }), "Unsafe LinkedIn review data produces no application approval")
             scenarios += 1
         }
@@ -2192,7 +2195,8 @@ private final class LifecycleSuite {
             let preparing = Task { await store.prepare(searchStillCurrent: { searchDestinationOpen }) }
             try await waitUntil { refreshGate.started }
             searchDestinationOpen = false
-            let submittedWhileUnowned = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: returned, revision: store.revision)
+            let submittedWhileUnowned = await store.submitReviewed(approval: approval)
             let earlyPosts = service.calls.filter { $0.route == "submit" }.count
             try check(!submittedWhileUnowned && earlyPosts == 0,
                       "A Search plan awaiting its final owner check must reject explicit Submit (observed \(earlyPosts) POSTs)")
@@ -2268,7 +2272,8 @@ private final class LifecycleSuite {
             }
             searchDestinationOpen = false
             if action != "dismiss" {
-                let submitted = await store.submitReviewed()
+                let approval = store.plan.flatMap { ApplicationReviewPolicy.approval(for: $0, revision: store.revision) }
+                let submitted = await store.submitReviewed(approval: approval)
                 try check(!submitted, "A Search review cannot be approved after its owner closes")
             } else {
                 let retired = await store.retireLostSearchReview()
@@ -2345,7 +2350,7 @@ private final class LifecycleSuite {
             try check(store.keepProfileDraft(changed, context: context), "Background checkpoint saves exact editor state locally")
             await store.refresh()
             try check(store.profile.firstName == "Unsaved editor" && store.profile.resumeData == pdf && store.revision == 3, "Background refresh preserves checkpointed fields, CV, and base")
-            let approved = await store.submitReviewed()
+            let approved = await store.submitReviewed(approval: nil)
             try check(!approved && !service.calls.contains(where: { $0.route == "submit" }), "Pending draft cannot approve an old review")
             try check(store.discardCheckpoint(restoring: original, wasDirty: false, context: context), "Explicit discard can resolve a checkpoint")
             try check(store.profile.firstName == "Latest service" && store.revision == 4 && !store.profileNeedsSync, "Discard uses current service profile instead of reverting its newer revision")
@@ -2690,7 +2695,8 @@ private final class LifecycleSuite {
                   && ApplicationCVDetails(attempt: attemptA).profileRevision == 3,
                   "The earlier attempt keeps CV-A and its reviewed revision after the current profile becomes CV-B")
         try check(!store.resumeReview(planA), "Historical filename visibility does not make a stale review approvable")
-        let staleSubmit = await store.submitReviewed()
+        let staleApproval = ApplicationReviewPolicy.approval(for: planA, revision: 3)
+        let staleSubmit = await store.submitReviewed(approval: staleApproval)
         try check(!staleSubmit && !service.calls.contains { $0.route == "submit" }, "The stale review sends no approval request")
         store.selected = ["cv-job-b"]; await store.prepare()
         try check(store.plan == planB && ApplicationCVDetails(reviewItem: store.plan!["items"]!.array[0].object, plan: store.plan!).resumeName == "CV-B.pdf",
@@ -3003,7 +3009,8 @@ private final class LifecycleSuite {
         try check(store.attempts.first { $0["id"]?.string == "cv-attempt-a" }.map(ApplicationCVDetails.init(attempt:))?.resumeName == "CV-A.pdf",
                   "The unsent attempt keeps the CV-A filename after the profile becomes CV-B")
         let staleResume = store.resumeReview(planA)
-        let staleSubmit = await store.submitReviewed()
+        let staleApproval = ApplicationReviewPolicy.approval(for: planA, revision: 3)
+        let staleSubmit = await store.submitReviewed(approval: staleApproval)
         try check(!staleResume && !staleSubmit
                   && !service.calls.contains { $0.route == "submit" || $0.route == "advance" },
                   "The stale CV-A review cannot be approved or continued")
@@ -4047,10 +4054,11 @@ private final class LifecycleSuite {
             showReview = true; await store.refresh()
             try check(!store.removeLocalJob(captured) && store.jobs.count == 1, "A newly linked review prevents a stale removal confirmation")
             try check(store.resumeReview(ready), "An untouched review is initially resumable")
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
             var draft = PhoneRecordDraft(); draft.stage = .applied
             try check(store.saveRecord(draft, context: store.recordEditContext(for: localJob)!, now: now) && store.plan == nil, "Marking an external application invalidates its current unapproved review")
             try check(!store.resumeReview(ready), "The same recovered review cannot be approved after a private applied mark")
-            let submitted = await store.submitReviewed()
+            let submitted = await store.submitReviewed(approval: approval)
             try check(!submitted && !service.calls.contains(where: { $0.route == "submit" }), "A new manual applied mark produces no approval or submission request")
             scenarios += 1
         }
@@ -4144,7 +4152,11 @@ private final class LifecycleSuite {
             try check(refreshed && store.submissionAvailable == permitted && store.resumeReview(ready),
                       "The capability gate is exercised with a valid current ready review and synchronized profile")
             let before = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
-            let approved = await store.submitReviewed()
+            let withoutApproval = await store.submitReviewed(approval: nil)
+            try check(!withoutApproval && store.plan == ready && service.calls.map(\.route) == ["workspace"],
+                      "A legacy connection must receive the approval captured from its current review")
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(approved == permitted && !store.busy, "Review approval obeys verified live capability or explicit test mode")
             let posts = service.calls.filter { $0.method == "POST" }
             if permitted {
@@ -4179,7 +4191,8 @@ private final class LifecycleSuite {
             let (store, folder, tokens) = try fixture(state, service: service)
             let refreshed = await store.refresh()
             try check(refreshed && store.resumeReview(ready), "The test provider supplies a current review before its lost approval response")
-            let approved = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(!approved, "A lost approval response never reports success")
             try check(store.approvalResultUnconfirmed && store.plan == nil,
                       "A lost approval response leaves a visible uncertain outcome and no pending phone review")
@@ -4187,11 +4200,11 @@ private final class LifecycleSuite {
             let pending = PhoneOperationJournal(folder: folder, origin: service.origin.absoluteString, workspace: workspaceID)
             let pendingIDs = try pending.pendingIDs()
             try check(!pendingIDs.isEmpty, "The failed follow-up read preserves the original mutation intent")
-            let repeated = await store.submitReviewed()
+            let repeated = await store.submitReviewed(approval: approval)
             try check(!repeated && service.calls.filter { $0.route == "submit" }.count == 1,
                       "Repeated approval cannot send a second POST after a lost response")
             let reopened = store.resumeReview(ready)
-            let reopenedApproval = await store.submitReviewed()
+            let reopenedApproval = await store.submitReviewed(approval: approval)
             try check(reopened && !reopenedApproval && service.calls.filter { $0.route == "submit" }.count == 1,
                       "Even reopening the cached plan cannot bypass the unresolved journal")
             store.acknowledgeUnconfirmedApproval()
@@ -4208,7 +4221,8 @@ private final class LifecycleSuite {
             let (scopeStore, _, _) = try fixture(initial(), service: scopeService)
             let scopeRefreshed = await scopeStore.refresh()
             try check(scopeRefreshed && scopeStore.resumeReview(ready), "The separate session opens a test review")
-            _ = await scopeStore.submitReviewed()
+            let scopeApproval = ApplicationReviewPolicy.approval(for: ready, revision: scopeStore.revision)
+            _ = await scopeStore.submitReviewed(approval: scopeApproval)
             try check(scopeStore.approvalResultUnconfirmed, "The separate session displays its lost-response warning")
             await scopeStore.disconnect()
             try check(!scopeStore.approvalResultUnconfirmed && scopeStore.plan == nil,
@@ -4246,7 +4260,8 @@ private final class LifecycleSuite {
             let refreshed = await store.refresh()
             try check(refreshed && store.resumeReview(ready),
                       "The expiring provider supplies a current ready review before approval")
-            let approved = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: ready, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(!approved && !store.connected && store.plan == nil && store.approvalResultUnconfirmed,
                       "An expired follow-up read leaves the uncertain approval warning visible on the closed review")
             try check(store.message == "Synthetic session expired" && first.calls.map(\.route) == ["workspace", "submit", "workspace"],
@@ -4255,7 +4270,7 @@ private final class LifecycleSuite {
             let pendingIDs = try pending.pendingIDs()
             try check(store.reconciliationRequired && !pendingIDs.isEmpty,
                       "An expired read preserves the original scoped mutation intent")
-            let repeated = await store.submitReviewed()
+            let repeated = await store.submitReviewed(approval: approval)
             try check(!repeated && first.calls.filter { $0.route == "submit" }.count == 1,
                       "A disconnected uncertain approval cannot send a second POST")
             if recovery == "acknowledge" {
@@ -4532,7 +4547,8 @@ private final class LifecycleSuite {
             try check(advances == 0 && !service.calls.contains(where: { $0.route == "submit" }),
                       "Neither an unapproved review nor an elapsed 429 cooldown starts automatically")
             try check(store.resumeReview(held), "A cooldown review remains available for deliberate review")
-            let approved = await store.submitReviewed()
+            let approval = ApplicationReviewPolicy.approval(for: held, revision: store.revision)
+            let approved = await store.submitReviewed(approval: approval)
             try check(approved && explicitlyApproved && advances == 0, "Visible submit records a fresh server approval before continuation")
             await store.pollApprovedApplications()
             try check(advances == 1 && service.calls.filter { $0.route == "submit" }.count == 1,

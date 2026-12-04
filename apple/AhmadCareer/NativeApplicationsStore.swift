@@ -1699,7 +1699,7 @@ final class NativeApplicationsStore: ObservableObject {
         return true
     }
     @discardableResult
-    func submitReviewed(approval: ApplicationReviewPolicy.Approval? = nil) async -> Bool {
+    func submitReviewed(approval: ApplicationReviewPolicy.Approval?) async -> Bool {
         if let owner = searchPlanOwnership, plan?["id"]?.string == owner.id,
            plan?["digest"]?.string == owner.digest, !owner.current() {
             await retireLostSearchReview()
@@ -1721,14 +1721,16 @@ final class NativeApplicationsStore: ObservableObject {
             message = "This review no longer matches the prepared jobs. No application was sent."
             return false
         }
-        let now = Date()
-        if let approval {
-            guard let plan, approval == ApplicationReviewPolicy.approval(for: plan, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs) else {
-                message = "This review changed. Check the jobs and approve again."
-                return false
-            }
-        } else if supportsApprovedJobIDs {
+        guard let approval else {
             message = "Review the eligible jobs before approving."
+            return false
+        }
+        let now = Date()
+        let currentApproval = plan.flatMap {
+            ApplicationReviewPolicy.approval(for: $0, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs)
+        }
+        guard approval == currentApproval else {
+            message = "This review changed. Check the jobs and approve again."
             return false
         }
         if !supportsApprovedJobIDs, let items = plan?["items"]?.array,
@@ -1746,7 +1748,7 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         do {
             var body: [String: ApplicationValue] = ["planId": .string(id), "digest": .string(digest), "approved": .bool(true)]
-            if supportsApprovedJobIDs, let approval, let generation = approval.generation {
+            if supportsApprovedJobIDs, let generation = approval.generation {
                 body["approvedJobIds"] = .array(approval.jobIDs.sorted().map(ApplicationValue.string))
                 body["expectedApprovalGeneration"] = .number(Double(generation))
             }

@@ -165,7 +165,7 @@ private final class HistorySuite {
             && !reopened.submissionAvailable && !reopened.canExportApplicationReceipts, "restored display cache carries no operational authority")
         let beforeActions = offline.calls
         let resumed = reopened.resumeReview(["id": .string(planID), "digest": .string("not-authority")])
-        let submitted = await reopened.submitReviewed()
+        let submitted = await reopened.submitReviewed(approval: nil)
         await reopened.stopAndCheckReceipt(planID: planID, attemptID: attemptID)
         try check(!resumed && !submitted && offline.calls == beforeActions, "cached rows cannot resume, submit or Stop a receipt")
         let export = await reopened.exportReceipts()
