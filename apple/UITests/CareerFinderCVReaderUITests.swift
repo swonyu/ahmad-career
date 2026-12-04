@@ -53,29 +53,31 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try wait("The real Files picker opens", app: app, timeout: 20) {
             files.exists && browse.exists && browse.isHittable
         }
-        browse.tap()
+        if !browse.isSelected { browse.tap() }
         let root = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
             "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: ")).element
+        let collection = root.collectionViews.matching(identifier: "File View")
         let folderHeader = files.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
         let phoneNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
         let location = app.cells.matching(NSPredicate(format: "label IN %@", phoneNames)).element
-        if location.exists { try chromeTap(location, app: app) }
-        try wait("The local Files provider is open", app: app, timeout: 20) {
-            root.exists && root.collectionViews.matching(identifier: "File View").count == 1
+        try wait("Files shows the device location or its contents", app: app, timeout: 20) {
+            collection.count == 1 || (location.exists && location.isHittable)
         }
+        if collection.count != 1 { try chromeTap(location, app: app) }
+        try wait("The local Files provider is open", app: app, timeout: 20) {
+            collection.count == 1
+        }
+        let contents = collection.element
         if !folderHeader.exists {
             // Files remembers its last folder across tests; return to this device's root.
+            let folder = contents.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
             for _ in 0..<3 {
-                let folder = root.collectionViews.matching(identifier: "File View").cells
-                    .matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
                 if folder.exists { break }
                 let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
                     ["BackButton", "DOC.navBarButton.backInHistory"])).element
                 guard back.exists else { break }
                 try chromeTap(back, app: app)
             }
-            let folder = root.collectionViews.matching(identifier: "File View").cells
-                .matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
             try wait("The uniquely staged synthetic PDF folder appears", app: app, timeout: 20) { folder.exists }
             // Tap the icon above the caption to avoid Files inline Rename.
             let icon = folder.images.element
@@ -85,7 +87,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
         let stem = String(filename.dropLast(4))
-        let contents = root.collectionViews.matching(identifier: "File View").element
         let file = contents.cells.matching(identifier: stem + ", pdf").element
         for _ in 0..<4 {
             if file.exists {
@@ -301,11 +302,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("arabic-scan-prefilled", app: app)
         try tap(item("profile.cvImport.undo", app: app), app: app)
         let undoneCity = try profileValue("application.city", app: app, forward: false)
+        try require(undoneCity.isEmpty || undoneCity == city.placeholderValue,
+                    "Undo removes the imported city", app: app)
         let filename = item("application.resume.currentFilename", app: app)
         try reveal(filename, app: app, forward: true)
-        try require((undoneCity.isEmpty || undoneCity == city.placeholderValue)
-                    && filename.label == "CV-Reader-Scan.pdf",
-                    "Undo removes only the imported city and retains the selected PDF", app: app)
+        try require(filename.label == "CV-Reader-Scan.pdf", "Undo retains the selected PDF", app: app)
         captureCV("arabic-scan-undone", app: app)
         try nav("إلغاء", app: app)
         let keep = app.buttons["حفظ المسودة على هذا الهاتف"]
