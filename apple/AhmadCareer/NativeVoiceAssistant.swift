@@ -52,8 +52,9 @@ private enum CareerVoiceAction: Equatable {
     case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, cv, applicationStatus
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
-    private static let explicitJob = #"(?<![\p{L}\p{N}])(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies)|"#
-        + #"وظائف|وظيف[ةه]|فرص عمل|شغل)(?![\p{L}\p{N}])"#
+    private static let englishJob = #"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))"#
+    private static let arabicJob = #"(?:(?:ال)?(?:وظائف|وظيف[ةه])|فرص عمل|شغل)"#
+    private static let explicitJob = #"(?<![\p{L}\p{N}])(?:"# + englishJob + "|" + arabicJob + #")(?![\p{L}\p{N}])"#
     private static let deferredRequest = #"^(?:(?:don['’]t|do not|never)\b|stop\s+searching\b|"#
         + #"if\s+i\s+(?:wanted|were to|asked|ask)\b|لا\s+(?:تفتح|تبحث|تعرض)(?:\s|$))|"#
         + #"\b(?:just an example|don['’]t do it)\b"#
@@ -82,6 +83,8 @@ private enum CareerVoiceAction: Equatable {
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
         switch direct {
+        case .search(let query) where query.keywords.isEmpty:
+            return (direct, false)
         case .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
              .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult:
             return (direct, false)
@@ -214,19 +217,22 @@ private enum CareerVoiceAction: Equatable {
             if previous.validationError == nil { return .search(previous) }
         }
         let searchPrefix = #"^(?:find(?: me)? |search for |show(?: me)? |ابحث عن |أبحث عن |اعرض |أرني |"#
-            + #"(?:[اأ]بغ[اى]|[اأ]بي)\s+(?=(?:وظائف|وظيف[ةه]|شغل)(?:\s|$)))"#
+            + #"(?:[اأ]بغ[اى]|[اأ]بي)\s+(?=(?:كل\s+)?"# + arabicJob + #"(?:\s|$)))"#
         if let prefix = command.range(of: searchPrefix, options: [.regularExpression, .caseInsensitive]),
            command.range(of: explicitJob, options: [.regularExpression, .caseInsensitive]) != nil {
             let body = command[prefix.upperBound...]
-                .replacingOccurrences(of: #"^(?:وظائف|وظيف[ةه]|شغل)(?:\s+|$)"#, with: "", options: .regularExpression)
             let separator = body.range(of: #"\s+(?:in|في)\s+"#, options: [.regularExpression, .caseInsensitive, .backwards])
             var role = String(body[..<(separator?.lowerBound ?? body.endIndex)])
-                .replacingOccurrences(of: #"\s+(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))$"#,
+                .replacingOccurrences(of: #"^(?:كل\s+)?"# + arabicJob + #"(?:\s+|$)"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: #"(?:^(?:(?:a|all|any|the)\s+)?|\s+)"# + englishJob + "$",
                                       with: "", options: [.regularExpression, .caseInsensitive])
-            let remote = role.range(of: #"^(?:remote(?!\s+sensing\b)|عن بعد)\s+"#, options: [.regularExpression, .caseInsensitive])
+            let remote = role.range(of: #"^(?:remote(?!\s+sensing\b)|عن بعد)(?:\s+|$)"#,
+                                    options: [.regularExpression, .caseInsensitive])
             if let remote { role.removeSubrange(remote) }
             let city = separator.map { String(body[$0.upperBound...]) } ?? ""
-            if let query = query(role: role, city: city, remote: remote != nil, sources: sources) { return .search(query) }
+            if let query = query(role: role, city: city, remote: remote != nil, sources: sources, requireRole: false) {
+                return .search(query)
+            }
         }
         return nil
     }
@@ -239,10 +245,11 @@ private enum CareerVoiceAction: Equatable {
         return cityMentioned && previous.location.localizedCaseInsensitiveCompare(query.location) != .orderedSame
     }
 
-    private static func query(role: String, city: String, remote: Bool, sources: [String]) -> DiscoveryQuery? {
+    private static func query(role: String, city: String, remote: Bool, sources: [String], requireRole: Bool = true) -> DiscoveryQuery? {
         let query = DiscoveryQuery(sources: sources, keywords: role.trimmingCharacters(in: .whitespacesAndNewlines),
                                    location: city.trimmingCharacters(in: .whitespacesAndNewlines), remoteOnly: remote)
-        return query.keywords.isEmpty || query.validationError != nil ? nil : query
+        guard query.validationError == nil, !requireRole || !query.keywords.isEmpty else { return nil }
+        return query
     }
 
     #if canImport(FoundationModels)

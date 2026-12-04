@@ -4451,6 +4451,53 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatSearchesByCityWithoutRoleAndReviewsTheResults() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let search = arabic ? "البحث" : "Search"
+            let city = arabic ? "الرياض" : "Riyadh"
+            let command = arabic ? "ابحث عن وظائف في \(city)" : "Find jobs in \(city)"
+            tab(chat, in: app)
+            sendChatCommand(command, in: app)
+
+            let reply = app.staticTexts["voice.reply"]
+            let count = arabic ? "٢٥" : "25"
+            let outcome = waitForObservation(timeout: 12) { reply.exists && reply.label.contains(count) }
+            if outcome != .completed {
+                let actual = reply.exists ? reply.label : "No reply"
+                captureObservation("chat-city-search-before", app: app, details: actual)
+                return XCTFail("\(command) should match all 25 fictional jobs in the city. Actual reply: \(actual)")
+            }
+
+            let results = app.buttons["voice.results"]
+            reveal(results, in: app)
+            results.tap()
+            let cityField = app.textFields["discovery.location"]
+            revealTowardTop(cityField, in: app, swipes: 8)
+            XCTAssertEqual(cityField.value as? String, city)
+            let roleField = app.textFields["discovery.keywords"]
+            revealTowardTop(roleField, in: app)
+            XCTAssertEqual(roleField.value as? String, roleField.placeholderValue, "The role field should stay empty")
+            capture(arabic ? "chat-city-filters-ar" : "chat-city-filters-en", app: app)
+
+            tab(chat, in: app)
+            let review = app.buttons["chat.reviewSearch"]
+            reveal(review, in: app)
+            review.tap()
+            let total = app.staticTexts["discovery.currentSearchApply.results"]
+            XCTAssertTrue(total.waitForExistence(timeout: 15) && total.label.contains(count))
+            XCTAssertTrue(app.tabBars.buttons[search].isSelected)
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            XCTAssertEqual(consent.value as? String, "0")
+            XCTAssertFalse(app.buttons["discovery.currentSearchApply.prepare"].isEnabled)
+            capture(arabic ? "chat-city-review-ar" : "chat-city-review-en", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatOpensJobAlertSetupForACompletedZeroMatchSearch() {
         for arabic in [false, true] {
             let app = launch(largeText: arabic, languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")

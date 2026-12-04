@@ -765,6 +765,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         let checked = ISO8601DateFormatter().string(from: Date())
         let resultCount = ["cooldown-review", "failed-refresh"].contains(mode)
             ? 2 : (["prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification"].contains(mode) ? 1 : 25)
+        let location = query.location == "الرياض" ? "Riyadh" : query.location
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",
@@ -773,7 +774,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 summary: "Offline test posting. No real application is sent.", publishedAt: nil, updatedAt: nil,
                 checkedAt: checked, stale: false, autoApplySupported: true)
         }.filter { (query.keywords.isEmpty || $0.title.localizedCaseInsensitiveContains(query.keywords))
-            && (query.location.isEmpty || $0.location.localizedCaseInsensitiveContains(query.location))
+            && (location.isEmpty || $0.location.localizedCaseInsensitiveContains(location))
             && (!query.remoteOnly || $0.remote == true) }
         guard cursor == nil || cursor == "page-2" else { throw DiscoveryFailure(message: "Invalid synthetic cursor.") }
         let page = cursor == nil ? Array(all.prefix(20)) : Array(all.dropFirst(20))
