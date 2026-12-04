@@ -70,6 +70,7 @@ struct NativeDiscoveryScreen: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @EnvironmentObject private var navigation: NativeCareerNavigation
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @Environment(\.searchAdCandidate) private var searchAdCandidate
     @State private var choosingBoards = false
@@ -598,6 +599,11 @@ struct NativeDiscoveryScreen: View {
         }
         .onChange(of: discovery.query.keywords) { _ in announceLinkedInLimit() }
         .onChange(of: discovery.query.location) { _ in announceLinkedInLimit() }
+        .onChange(of: navigation.siriResultsScrollRequest) { request in
+            guard request != nil else { return }
+            let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }
+            scroll.scrollTo(firstJob ?? "discovery.resultsStart", anchor: .top)
+        }
         .onAppear {
             linkedInOpenable = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) != nil
             openPartialCoverage()

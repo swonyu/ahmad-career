@@ -144,14 +144,18 @@ class SavedComparisonUITestCase: XCTestCase {
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let from = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY + amount / 2))
         let to = origin.withOffset(CGVector(dx: bounds.midX - frame.minX, dy: bounds.midY - frame.minY - amount / 2))
-        from.press(forDuration: 0.05, thenDragTo: to)
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.25)
     }
     func reveal(_ element: XCUIElement, app: XCUIApplication, forward: Bool = true, disabledObservation: Bool = false) throws {
         for _ in 0..<24 {
             if disabledObservation ? fits(element, app: app) : whole(element, app: app) { return }
             let bounds = viewport(app), frame = element.exists ? element.frame : .zero
             let known = finite(frame)
-            try scroll((known ? (frame.midY < bounds.midY ? -1 : 1) : (forward ? 1 : -1)) * 170, app: app)
+            let overflow = frame.minY < bounds.minY ? frame.minY - bounds.minY
+                : frame.maxY > bounds.maxY ? frame.maxY - bounds.maxY : frame.midY - bounds.midY
+            let distance = known ? min(180, max(80, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
+                : (forward ? 180 : -180)
+            try scroll(distance, app: app)
         }
         try require(false, "The exact requested element must be wholly observable", app: app)
     }

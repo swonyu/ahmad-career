@@ -34,10 +34,14 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<16 {
-            if element.exists && element.isHittable { return }
-            app.swipeUp()
+            guard element.exists else { app.swipeUp(); continue }
+            let frame = element.frame
+            let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY : app.frame.minY
+            let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
+            if element.isHittable && frame.minY >= top + 4 && frame.maxY <= bottom - 4 { return }
+            frame.minY < top + 4 ? app.swipeDown() : app.swipeUp()
         }
-        XCTAssertTrue(element.exists && element.isHittable, "Expected control must be reachable")
+        XCTFail("Expected control fully inside visible content")
     }
 
     private func tap(_ identifier: String, in app: XCUIApplication) {
@@ -146,7 +150,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             let save = app.buttons["discovery.saveOpportunity"]
             reveal(save, in: app)
             XCTAssertTrue(save.isEnabled && save.isHittable, "Save must be ready in native details")
-            save.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+            save.tap()
             XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discovery.saved").firstMatch.waitForExistence(timeout: 8),
                 "A still-live advertised role can be saved locally from native details")
             app.terminate()
@@ -176,7 +180,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         tap("discovery.alerts.enable", in: app)
         waitFor("discovery.alerts.status", containing: "Notifications are off", in: app)
         XCTAssertFalse(app.buttons["discovery.alerts.disable"].exists)
-        XCTAssertTrue(app.buttons["discovery.alerts.settings"].exists)
+        reveal(app.buttons["discovery.alerts.settings"], in: app)
     }
 
     func testPartialBoardWithNewLookingRoleDoesNotAlert() {
@@ -283,6 +287,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
 #if CAREER_SYSTEM_INTENT_TESTS && canImport(AppIntentsTesting)
 // Run on a runtime matching the Xcode SDK with CAREER_SYSTEM_INTENT_TESTS enabled.
+import AppIntents
 import AppIntentsTesting
 
 final class CareerFinderSystemIntentTests: XCTestCase {
@@ -331,6 +336,16 @@ final class CareerFinderSystemIntentTests: XCTestCase {
     }
 
     @MainActor
+    func testSiriSearchSchemaAcceptsValidCriteria() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("The in-app search schema requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+            .intents["SearchInCareerFinderIntent"]
+            .makeIntent(criteria: StringSearchCriteria(term: "Interface designer"))
+        _ = try await intent.run()
+    }
+
+    @MainActor
     func testPostingAnalysisThroughShortcutsReturnsOnlySourceText() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
         _ = launchOfflineIntentHost()
@@ -345,6 +360,21 @@ final class CareerFinderSystemIntentTests: XCTestCase {
             XCTAssertFalse(lines.isEmpty)
             XCTAssertLessThanOrEqual(lines.count, 3)
             XCTAssertTrue(lines.allSatisfy { posting.contains($0) }, "The intent must return verbatim posting excerpts.")
+        }
+    }
+
+    @MainActor
+    func testEmptyPostingAnalysisExplainsMissingText() async throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
+        _ = launchOfflineIntentHost()
+        let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+            .intents["AnalyzeJobPostingIntent"].makeIntent(postingText: " \n\t")
+        do {
+            let _: String = try await intent.run().value
+            XCTFail("Empty posting text must not produce a successful analysis.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Paste some job-posting text"),
+                "Expected the missing-text failure, got: \(error.localizedDescription)")
         }
     }
 
