@@ -70,6 +70,8 @@ class SavedComparisonUITestCase: XCTestCase {
             guard app.navigationBars.count <= 1, app.tabBars.count <= 1 else { return .null }
             if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY + 4) }
             if app.tabBars.count == 1 { bottom = min(bottom, app.tabBars.element.frame.minY - 8) }
+            let controls = item("saved.comparison.controls", app: app)
+            if controls.exists, finite(controls.frame) { bottom = min(bottom, controls.frame.minY) }
         }
         return CGRect(x: frame.minX + 8, y: top, width: frame.width - 16, height: bottom - top)
     }
@@ -84,11 +86,16 @@ class SavedComparisonUITestCase: XCTestCase {
     func whole(_ element: XCUIElement, app: XCUIApplication, chrome: Bool = false) -> Bool {
         fits(element, app: app, chrome: chrome) && element.isHittable
     }
+    func comparisonControlIsReachable(_ element: XCUIElement, app: XCUIApplication) -> Bool {
+        let controls = item("saved.comparison.controls", app: app)
+        guard controls.exists, whole(element, app: app, chrome: true), app.tabBars.count == 1 else { return false }
+        return controls.frame.contains(element.frame) && element.frame.maxY <= app.tabBars.element.frame.minY
+    }
     func record(_ name: String, app: XCUIApplication, anchor: XCUIElement? = nil) {
         let prefix = "saved-comparison-\(language)-\(phase)-\(name)"
         let png = XCTAttachment(screenshot: app.screenshot()); png.name = prefix; png.lifetime = .keepAlways; add(png)
         let ax = XCTAttachment(string: app.debugDescription); ax.name = prefix + "-original-AX"; ax.lifetime = .keepAlways; add(ax)
-        var ids = ["saved.filter", "saved.comparison.count", "saved.comparison.open", "saved.comparison.clear", "saved.comparison.close"]
+        var ids = ["saved.filter", "saved.comparison.controls", "saved.comparison.count", "saved.comparison.open", "saved.comparison.clear", "saved.comparison.close"]
         for id in [a, b, c] { ids.append("saved.comparison.select." + id) }
         for id in [a, b] {
             for field in ["title", "location", "source", "checkedAt", "stage", "followUp", "employer"] {
@@ -225,7 +232,15 @@ class SavedComparisonUITestCase: XCTestCase {
     }
     func selectSavedFilter(_ title: String, app: XCUIApplication) throws {
         try tap(button("saved.filter", app: app), app: app, forward: false)
-        try chromeTap(app.buttons.matching(NSPredicate(format: "label == %@", title)).element, app: app)
+        let label = NSPredicate(format: "label == %@", title)
+        let option = app.buttons.matching(label).element
+        try wait("The filter menu exposes the requested option", app: app) { option.exists }
+        if !whole(option, app: app, chrome: true) {
+            let menu = app.collectionViews.containing(label)
+            try require(menu.count == 1 && menu.element.isHittable, "The system filter menu can scroll", app: app)
+            menu.element.swipeUp()
+        }
+        try chromeTap(option, app: app)
         try wait("Saved shows the chosen filter", app: app) {
             selectedSavedFilter(app).contains(title)
         }
@@ -246,18 +261,20 @@ class SavedComparisonUITestCase: XCTestCase {
             }
             return
         }
-        try reveal(count, app: app, forward: false)
         let number = countDigit(expected)
-        let value = localized(number + " of 2 selected", "الفرص المحددة: " + number + " من ٢")
-        try wait("The current comparison count is \(expected)", app: app) { whole(count, app: app) && normalized(count.label) == value }
+        let value = localized(number + " of 2 selected", "تم اختيار " + number + " من ٢")
+        try wait("The bottom comparison bar shows \(expected) above the tab bar", app: app) {
+            comparisonControlIsReachable(count, app: app) && normalized(count.label) == value
+        }
         if expected == 1 {
             try require(!open.exists, "Compare two appears only when two jobs are selected", app: app)
         }
     }
-    func choose(_ id: String, selected: Bool, count: Int, app: XCUIApplication) throws {
+    func choose(_ id: String, selected: Bool, count: Int, app: XCUIApplication, forward: Bool = true) throws {
         let control = button("saved.comparison.select." + id, app: app)
-        try tap(control, app: app)
-        try wait("The exact row's Compare action reflects its touch", app: app) { control.isSelected == selected }
+        try tap(control, app: app, forward: forward)
+        if !control.exists { try reveal(control, app: app, forward: forward) }
+        try wait("The exact row's Compare action reflects its touch", app: app) { control.exists && control.isSelected == selected }
         try assertCount(count, app: app)
     }
     func day(_ year: Int, _ month: Int, _ day: Int) -> String {
@@ -275,9 +292,11 @@ class SavedComparisonUITestCase: XCTestCase {
     }
     func compare(_ app: XCUIApplication, prefix: String, order: [String]) throws {
         let open = button("saved.comparison.open", app: app)
-        try reveal(open, app: app, forward: false)
-        let savedFrame = open.frame
-        try tap(open, app: app)
+        try require(comparisonControlIsReachable(open, app: app), "Compare two stays reachable above the tab bar", app: app)
+        let savedRow = [a, b, c].map { button("saved.comparison.select." + $0, app: app) }
+            .first { whole($0, app: app) }
+        let savedFrame = savedRow?.frame
+        try chromeTap(open, app: app)
         let comparisonTitle = localized("Compare two openings", "مقارنة فرصتين")
         modalTitle = comparisonTitle
         try wait("The real comparison sheet opens with its own navigation and content", app: app) {
@@ -330,8 +349,10 @@ class SavedComparisonUITestCase: XCTestCase {
             bars(closedTitle, app: app).count == 0 && !item("saved.comparison.content", app: app).exists
         }
         modalTitle = nil
-        try wait("Back keeps the observed Saved scroll position", app: app) {
-            whole(open, app: app) && abs(open.frame.minY - savedFrame.minY) <= 12
+        if let savedRow, let savedFrame {
+            try wait("Back keeps the observed Saved row in position", app: app) {
+                savedRow.exists && abs(savedRow.frame.minY - savedFrame.minY) <= 12
+            }
         }
         try assertCount(2, app: app)
     }
@@ -362,13 +383,14 @@ class SavedComparisonUITestCase: XCTestCase {
         var app = try launch()
         try assertCount(0, app: app)
         try choose(a, selected: true, count: 1, app: app)
+        record("one-selected", app: app, anchor: item("saved.comparison.count", app: app))
         try choose(b, selected: true, count: 2, app: app)
         let third = button("saved.comparison.select." + c, app: app)
         // A deliberately disabled control is inspected geometrically only.
         // No touch is admitted without the separate whole + live-hit gate.
         try reveal(third, app: app, disabledObservation: true)
         try require(fits(third, app: app) && !third.isEnabled, "A third distinct opening is visibly disabled at the two-selection limit", app: app)
-        try choose(a, selected: false, count: 1, app: app)
+        try choose(a, selected: false, count: 1, app: app, forward: false)
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
         if language == "ar" {
@@ -380,7 +402,9 @@ class SavedComparisonUITestCase: XCTestCase {
         let filter = button("saved.filter", app: app)
         try require(normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم")),
             "Closing comparison preserves the chosen Saved filter", app: app)
-        try capture("returned-saved", anchor: button("saved.comparison.open", app: app), app: app)
+        let open = button("saved.comparison.open", app: app)
+        try require(comparisonControlIsReachable(open, app: app), "Returning leaves Compare two above the tab bar", app: app)
+        record("returned-saved", app: app, anchor: open)
         app.terminate()
         app = try launch()
         try assertCount(0, app: app)
@@ -388,7 +412,9 @@ class SavedComparisonUITestCase: XCTestCase {
         try choose(a, selected: true, count: 1, app: app)
         try choose(b, selected: true, count: 2, app: app)
         try compare(app, prefix: "restart-comparison", order: [a, b])
-        try tap(button("saved.comparison.clear", app: app), app: app, forward: false)
+        let clear = button("saved.comparison.clear", app: app)
+        try require(comparisonControlIsReachable(clear, app: app), "Clear selection stays reachable above the tab bar", app: app)
+        try chromeTap(clear, app: app)
         try assertCount(0, app: app)
         try choose(c, selected: true, count: 1, app: app)
         try showApplied(app)

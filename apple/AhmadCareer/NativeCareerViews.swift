@@ -548,16 +548,54 @@ private struct NativeSavedScreen: View {
             currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
     private var comparisonControls: some View {
-        Section {
-            Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
-                .accessibilityIdentifier("saved.comparison.count")
-            if comparisonSelection.count == 2 {
-                Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
-                    .accessibilityIdentifier("saved.comparison.open")
-            }
-            Button(l10n("Clear selection")) { comparisonSelection = [] }
+        let number = IntegerFormatStyle<Int>.number.locale(l10n.locale)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Text(l10n.format("{0} of {1} selected", [comparisonSelection.count.formatted(number), 2.formatted(number)]))
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("saved.comparison.count")
+                Spacer(minLength: 0)
+                Button {
+                    comparisonSelection = []
+                } label: {
+                    Group {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Image(systemName: "xmark")
+                        } else {
+                            Text(l10n("Clear selection"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .font(.subheadline)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.careerAccent)
+                .accessibilityLabel(l10n("Clear selection"))
                 .accessibilityIdentifier("saved.comparison.clear")
-        } header: { Text(l10n("Compare saved openings")) }
+            }
+            if comparisonSelection.count == 2 {
+                Button {
+                    comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection)
+                } label: {
+                    Text(l10n("Compare two")).font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(NativeDesign.actionText)
+                .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityIdentifier("saved.comparison.open")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("saved.comparison.controls")
     }
     var body: some View {
         if #available(iOS 26.0, *), dynamicTypeSize.isAccessibilitySize {
@@ -582,7 +620,6 @@ private struct NativeSavedScreen: View {
                 .accessibilityValue(l10n(filter.rawValue))
                 .accessibilityIdentifier("saved.filter")
             }
-            if filter != .followUps && showsComparison { comparisonControls }
             if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
                 Section {
                     NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
@@ -681,9 +718,11 @@ private struct NativeSavedScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("saved.followUpReminderNote")
                 }
-                if showsComparison { comparisonControls }
             }
         }.nativeList().navigationTitle(l10n(dynamicTypeSize.isAccessibilitySize ? "Saved" : "Saved opportunities"))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showsComparison { comparisonControls }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: Text(l10n(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search saved opportunities")))
             .toolbarColorScheme(colorScheme, for: .navigationBar)
