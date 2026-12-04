@@ -1375,6 +1375,7 @@
     <string name="c_17c769cbd62d" formatted="false">"مراجعة الطلبات المتبقية"</string>
     <string name="c_6ef0d02f497f" formatted="false">"مراجعة مسودة الهاتف المحفوظة"</string>
     <string name="c_828f66ca967c" formatted="false">"مراجعة متطلبات الدور المختار"</string>
+    <string name="c_718a99836d9f" formatted="false">"تم التحقق من حالة المراجعة. يمكنك تحديثها بإجاباتك."</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"راجع الإضافات قبل الاستعادة. تُحفظ السجلات والملف وقائمة التحقق الحالية كما هي. لا يُنسخ شيء إلى حساب ولا يُرفَع أو يُقدَّم."</string>
     <string name="c_c6c85f025ebb" formatted="false">"راجع البيانات المستخرجة من ملف PDF قبل حفظ ملف التقديم."</string>
     <string name="c_686cbf9182ae" formatted="false">"راجع الوظائف المتاحة للتقديم قبل الموافقة."</string>

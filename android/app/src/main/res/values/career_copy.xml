@@ -1375,6 +1375,7 @@
     <string name="c_17c769cbd62d" formatted="false">"Review remaining applications"</string>
     <string name="c_6ef0d02f497f" formatted="false">"Review saved phone draft"</string>
     <string name="c_828f66ca967c" formatted="false">"Review selected role requirements"</string>
+    <string name="c_718a99836d9f" formatted="false">"Review status checked. You can update with your answers."</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted."</string>
     <string name="c_c6c85f025ebb" formatted="false">"Review the details found in your PDF before saving your profile."</string>
     <string name="c_686cbf9182ae" formatted="false">"Review the eligible jobs before approving."</string>

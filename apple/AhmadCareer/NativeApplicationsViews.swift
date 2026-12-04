@@ -2680,9 +2680,9 @@ struct NativeApplicationReview: View {
     @Environment(\.dismiss) private var dismiss
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
-    @State private var lastEditedJobID: String?
     @State private var updateIssue: String?
     @State private var checkingUpdateStatus = false
+    @State private var checkedUpdateStatus = false
     @State private var discardChoices = false
     @State private var expandedChoices: [String: Bool] = [:]
     @State private var showingRequiredProfile = false
@@ -2694,7 +2694,7 @@ struct NativeApplicationReview: View {
         return model.heldPlanIDs.contains(id)
     }
     private var updateNeedsStatusCheck: Bool {
-        updateIssue != nil && (reviewIsHeld || model.reconciliationRequired)
+        updateIssue != nil && (model.reconciliationRequired || (reviewIsHeld && !checkedUpdateStatus))
     }
     private var missingProfileDetails: String {
         let fields = Set(items.filter { $0["state"]?.string == "blocked" }.flatMap {
@@ -2823,7 +2823,6 @@ struct NativeApplicationReview: View {
                         Text(verbatim: isolated(jobTitle)).font(.headline).multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(jobTitle).accessibilityAddTraits(.isHeader)
-                            .id("application.review.job." + row.id)
                         Text(verbatim: isolated(companyLine)).foregroundStyle(.secondary)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(companyLine)
@@ -2876,7 +2875,7 @@ struct NativeApplicationReview: View {
                         )) {
                             TextField(l10n(messageTitle), text: Binding(
                                 get: { model.answers[jobID]?["comments"]?.string ?? "" },
-                                set: { editAnswer(.string($0), jobID: jobID, field: "comments") }
+                                set: { model.answers[jobID, default: [:]]["comments"] = .string($0); changed = true; approved = nil }
                             ), prompt: Text(l10n(messageTitle)).foregroundColor(NativeDesign.muted), axis: .vertical)
                                 .focused($focusedMessage, equals: jobID)
                                 .multilineTextAlignment(.leading)
@@ -2884,8 +2883,8 @@ struct NativeApplicationReview: View {
                                 .accessibilityIdentifier("application.review.message." + jobID)
                             if !(model.answers[jobID]?["comments"]?.string ?? "").isEmpty {
                                 Button(l10n.format("Clear {0}", [l10n("Message")])) {
-                                    editAnswer(.string(""), jobID: jobID, field: "comments")
-                                    focusedMessage = nil
+                                    model.answers[jobID, default: [:]]["comments"] = .string("")
+                                    changed = true; approved = nil; focusedMessage = nil
                                 }
                                 .frame(minHeight: 44)
                                 .accessibilityLabel(l10n.format("Clear {0}", [l10n("Message")]) + " · " + jobContext)
@@ -2999,7 +2998,7 @@ struct NativeApplicationReview: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button {
                             Task {
-                                if changed && updateNeedsStatusCheck { await checkReviewUpdate(scroll: scroll) }
+                                if changed && updateNeedsStatusCheck { await checkReviewUpdate() }
                                 else { await model.refresh() }
                             }
                         } label: {
@@ -3023,6 +3022,7 @@ struct NativeApplicationReview: View {
                 approved = nil
                 changed = false
                 updateIssue = nil
+                checkedUpdateStatus = false
             }
             .sheet(isPresented: $showingRequiredProfile, onDismiss: {
                 if model.plan == nil && !model.approvalResultUnconfirmed { dismiss() }
@@ -3058,18 +3058,32 @@ struct NativeApplicationReview: View {
     }
 
     private func reviewUpdateControls(scroll: ScrollViewProxy, hasUnansweredJobs: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let updateIssue {
-                Text(l10n.message(updateNeedsStatusCheck
-                    ? "The review update could not be confirmed. Check its status to keep going."
-                    : updateIssue))
+        let needsCheck = updateNeedsStatusCheck
+        let checkRequired = l10n("The review update could not be confirmed. Check its status to keep going.")
+        let checked = l10n("Review status checked. You can update with your answers.")
+        let updateTitle = l10n("Update review with my choices")
+        let checkTitle = l10n("Check review status")
+        return VStack(alignment: .leading, spacing: 8) {
+            if needsCheck || checkedUpdateStatus {
+                ZStack(alignment: .leading) {
+                    Text(checkRequired)
+                        .opacity(needsCheck ? 1 : 0).accessibilityHidden(!needsCheck)
+                        .accessibilityIdentifier("application.review.updateIssue")
+                    Text(checked)
+                        .opacity(needsCheck ? 0 : 1).accessibilityHidden(needsCheck)
+                        .accessibilityIdentifier("application.review.updateChecked")
+                }
+                .font(.footnote).fixedSize(horizontal: false, vertical: true)
+            } else if let updateIssue {
+                Text(l10n.message(updateIssue))
                     .font(.footnote).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("application.review.updateIssue")
             }
             Button {
                 Task {
-                    if updateNeedsStatusCheck { await checkReviewUpdate(scroll: scroll); return }
+                    if updateNeedsStatusCheck { await checkReviewUpdate(); return }
                     let previous = model.plan?["digest"]?.string
+                    checkedUpdateStatus = false
                     updateIssue = nil
                     await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true,
                                         onInterruptedReplacement: onInterruptedReplacement)
@@ -3088,34 +3102,33 @@ struct NativeApplicationReview: View {
                     if hasUnansweredJobs { scroll.scrollTo("application.review.start", anchor: .top) }
                 }
             } label: {
-                Text(l10n(updateNeedsStatusCheck ? "Check review status" : "Update review with my choices"))
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(ApplyDesign.actionText)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                ZStack {
+                    Text(updateTitle).opacity(needsCheck ? 0 : 1)
+                    Text(checkTitle).opacity(needsCheck ? 1 : 0)
+                }
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(ApplyDesign.actionText)
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
             .disabled(model.busy || checkingUpdateStatus || model.plan == nil)
-            .accessibilityIdentifier(updateNeedsStatusCheck ? "application.review.checkUpdate" : "application.review.updateChoices")
+            .accessibilityLabel(needsCheck ? checkTitle : updateTitle)
+            .accessibilityIdentifier(needsCheck ? "application.review.checkUpdate" : "application.review.updateChoices")
         }
         .padding(.vertical, 6).padding(.horizontal, 16)
         .background(.bar)
     }
 
-    @MainActor private func checkReviewUpdate(scroll: ScrollViewProxy) async {
+    @MainActor private func checkReviewUpdate() async {
         guard !checkingUpdateStatus else { return }
-        let previousID = model.plan?["id"]?.string
         checkingUpdateStatus = true
         defer { checkingUpdateStatus = false }
         let refreshed = await model.refresh(onVerifiedStoppedReviewUpdate: { id in
             onInterruptedReplacement?(id)
         })
-        guard refreshed, !model.reconciliationRequired else { return }
-        updateIssue = nil
-        if let previousID, model.plan?["id"]?.string == previousID, !previouslyApproved, let lastEditedJobID {
-            scroll.scrollTo("application.review.job." + lastEditedJobID, anchor: .top)
-        }
+        if refreshed && !model.reconciliationRequired { checkedUpdateStatus = model.plan != nil && changed }
     }
 
     private func isolated(_ text: String) -> String { text.isEmpty ? "" : "\u{2068}" + text + "\u{2069}" }
@@ -3155,14 +3168,10 @@ struct NativeApplicationReview: View {
             guard let value = model.answers[jobID]?[field] else { return "" }
             return value.bool ? "yes" : "no"
         }, set: { choice in
-            editAnswer(choice.isEmpty ? nil : .bool(choice == "yes"), jobID: jobID, field: field)
+            if choice.isEmpty { model.answers[jobID, default: [:]].removeValue(forKey: field) }
+            else { model.answers[jobID, default: [:]][field] = .bool(choice == "yes") }
+            changed = true; approved = nil
         })
-    }
-    private func editAnswer(_ answer: ApplicationValue?, jobID: String, field: String) {
-        model.answers[jobID, default: [:]][field] = answer
-        lastEditedJobID = jobID
-        changed = true
-        approved = nil
     }
 }
 
