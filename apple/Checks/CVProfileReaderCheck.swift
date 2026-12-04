@@ -1281,6 +1281,10 @@ struct CVProfileReaderCheck {
         check(conflictingCountries.values[.city] == nil && conflictingCountries.values[.country] == nil
               && conflictingCountries.values[.phone] == nil,
               "conflicting residence evidence cannot prefill an inconsistent location or infer a domestic number")
+        let uppercaseLocation = CVProfileSuggestions(text: "Nora Example\nSoftware Engineer\nRIYADH SAUDI ARABIA\nnora@example.test",
+                                                     fingerprint: "uppercase-location")
+        check(uppercaseLocation.values[.city] == "RIYADH" && uppercaseLocation.values[.country] == "SA",
+              "uppercase locations before the work history remain valid")
         let ambiguousBarePhones = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\n050 123 4567 | 059 123 4567",
                                                        fingerprint: "ambiguous-bare")
         check(ambiguousBarePhones.values[.phone] == nil, "distinct bare mobile candidates remain ambiguous")
@@ -1295,9 +1299,10 @@ struct CVProfileReaderCheck {
         let preservedCompact = compactEnglish.applying(Set(CVProfileSuggestions.Field.allCases), to: enteredCompact)
         check(preservedCompact.phone == enteredCompact.phone && preservedCompact.city == enteredCompact.city
               && preservedCompact.country == enteredCompact.country, "CV contact suggestions preserve entered phone and location")
-        enteredCompact.country = ""
-        check(!compactEnglish.availableFields(in: enteredCompact).contains(.country),
-              "autofill does not pair a PDF country with a different saved city")
+        enteredCompact.country = ""; enteredCompact.city = "Jeddah"
+        let filledCountry = compactEnglish.applying([.city, .country], to: enteredCompact)
+        check(filledCountry.city == "Jeddah" && filledCountry.country == "SA",
+              "autofill fills the country while preserving the manually entered city")
         enteredCompact.country = "FR"; enteredCompact.city = ""
         check(!compactEnglish.availableFields(in: enteredCompact).contains(.city),
               "autofill does not pair a PDF city with a different saved country")

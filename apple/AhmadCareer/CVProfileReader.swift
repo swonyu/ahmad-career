@@ -579,7 +579,10 @@ struct CVProfileSuggestions {
         // else's city, and a professional title can end in a country code like QA.
         let locationHeader = header.enumerated().prefix { index, line in
             guard let section = Self.sectionTitle(in: line, index: index) else { return true }
-            return Self.candidateContactSectionHeadings.contains(Self.heading(section.title))
+            let title = Self.heading(section.title)
+            // The section guess also recognizes uppercase multiword lines.
+            return Self.candidateContactSectionHeadings.contains(title)
+                || (!Self.sectionHeadings.contains(title) && Self.headerLocation([line]) != nil)
         }.compactMap { index, line in roleLine == index ? nil : line }
         let headerLocationSegments = Self.contactSegments(locationHeader)
         let locationContact = headerLocationSegments + laterContact
@@ -737,11 +740,9 @@ struct CVProfileSuggestions {
 
     func availableFields(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool = false) -> Set<Field> {
         var fields = Set(values.keys.filter { $0.canFill(in: profile, allowDefaultPreferences: allowDefaultPreferences) })
-        if let city = values[.city], let country = values[.country] {
-            let currentCity = profile.city.trimmingCharacters(in: .whitespacesAndNewlines)
-            let currentCountry = profile.country.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !currentCity.isEmpty, currentCity.caseInsensitiveCompare(city) != .orderedSame { fields.remove(.country) }
-            if !currentCountry.isEmpty, currentCountry.caseInsensitiveCompare(country) != .orderedSame { fields.remove(.city) }
+        let currentCountry = profile.country.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let country = values[.country], !currentCountry.isEmpty, currentCountry.caseInsensitiveCompare(country) != .orderedSame {
+            fields.remove(.city)
         }
         return fields
     }
