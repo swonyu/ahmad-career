@@ -4240,6 +4240,7 @@ final class CareerFinderUITests: XCTestCase {
                 captureObservation("chat-existing-job-alert-action-below-fold", app: reopened, details: prior)
             }
             XCTAssertEqual(actionVisible, .completed, "The watched search action must fit above the glass tabs")
+            XCTAssertEqual(viewSearch.label, arabic ? "عرض البحث الذي تراقبه" : "View watched search")
             XCTAssertFalse(reopened.buttons["discovery.alerts.replace"].exists)
             capture(arabic ? "chat-existing-job-alert-ar" : "chat-existing-job-alert-en", app: reopened)
 

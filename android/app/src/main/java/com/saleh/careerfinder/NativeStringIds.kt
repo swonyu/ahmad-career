@@ -2216,6 +2216,7 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "View receipts" to R.string.c_9d172d0159c4,
     "View results · {0}" to R.string.c_989c761f3c62,
     "View saved versions ({0})" to R.string.c_b1e26038a4a2,
+    "View search" to R.string.c_ce640e404fd5,
     "View search results" to R.string.c_0f3bdb8fec58,
     "View watched search" to R.string.c_d895c99ca14a,
     "Voice assistant" to R.string.c_290b79b6acea,
@@ -2314,10 +2315,10 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "Your phone draft and service application history will be kept. You can reconnect with a new code." to R.string.c_053aca649c2c,
     "Your phone draft is kept. Compare the latest service profile and choose which version to keep." to R.string.c_21b40c2da247,
     "Your phone draft is kept. The service has a different version, so choose which details to keep before saving." to R.string.c_c88c58e98002,
-    "Your phone draft is uploaded only when you choose to save it to the connected service." to R.string.c_484a27adb078,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
+    "Your phone draft is uploaded only when you choose to save it to the connected service." to R.string.c_484a27adb078,
     "Your phone profile and records were imported, but the previous search was preserved: " to R.string.c_ef900ccc59ba,
     "Your phone profile and records were imported, but the previous search was preserved: {0}" to R.string.c_f8acf84b40b7,
     "Your phone workspace remains available while it is disconnected." to R.string.c_b7342fd0da0a,

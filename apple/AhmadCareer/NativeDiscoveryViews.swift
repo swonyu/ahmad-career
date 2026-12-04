@@ -504,9 +504,10 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("discovery.alerts.watchedSummary")
-                        Button(l10n("View watched search")) {
+                        Button(l10n(dynamicTypeSize.isAccessibilitySize ? "View search" : "View watched search")) {
                             Task { await searchAlerts.openWatchedSearch(in: discovery) }
                         }
+                        .accessibilityLabel(l10n("View watched search"))
                         .accessibilityIdentifier("discovery.alerts.view")
                         Button(l10n("Stop watching"), role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
