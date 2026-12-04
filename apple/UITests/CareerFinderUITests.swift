@@ -4113,6 +4113,43 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatSearchActionsBelongToTheSearchThatProducedTheReply() {
+        let app = launch(currentSearchApply: "full")
+        tab("Chat", in: app)
+        sendChatCommand("Find synthetic jobs", in: app)
+        let reply = app.staticTexts["voice.reply"]
+        XCTAssertEqual(waitForObservation(timeout: 15) { reply.exists && reply.label.contains("25") }, .completed)
+        let results = app.buttons["voice.results"]
+        reveal(results, in: app)
+        results.tap()
+        XCTAssertTrue(app.tabBars.buttons["Search"].isSelected)
+
+        let remote = app.switches["discovery.remote"]
+        revealTowardTop(remote, in: app, swipes: 8)
+        remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(remote.value as? String, "1")
+        tab("Chat", in: app)
+        XCTAssertTrue(reply.exists && reply.label.contains("25"), "The previous reply remains in the conversation")
+        XCTAssertFalse(app.buttons["chat.reviewSearch"].exists)
+        if results.exists { captureObservation("chat-results-after-filter-edit", app: app, details: "Remote-only filter is unsent") }
+        XCTAssertFalse(results.exists, "The previous reply cannot open results for a changed query")
+
+        tab("Search", in: app)
+        revealTowardTop(remote, in: app, swipes: 8)
+        remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(remote.value as? String, "0")
+        let search = app.buttons["discovery.search"]
+        reveal(search, in: app)
+        search.tap()
+        let outcome = app.buttons["discovery.searchOutcome"]
+        reveal(outcome, in: app)
+        XCTAssertTrue(outcome.label.contains("20"))
+        tab("Chat", in: app)
+        XCTAssertTrue(reply.exists && reply.label.contains("25"))
+        XCTAssertFalse(results.exists, "A new search with the same filters cannot take over the previous reply")
+    }
+
+    @MainActor
     func testChatReviewsCurrentSearchBeforePreparingApplications() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")

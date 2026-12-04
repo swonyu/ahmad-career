@@ -420,7 +420,6 @@ struct NativeVoiceAssistant: View {
         var id: Self { self }
     }
 
-    let onOpenResults: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var discovery: CareerDiscoveryStore
@@ -505,9 +504,10 @@ struct NativeVoiceAssistant: View {
                                 Text(l10n("Used Apple Intelligence"))
                                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                             }
-                            if let resultRevision {
-                                Button(l10n("View search results"), action: onOpenResults)
-                                    .frame(minHeight: 44).accessibilityIdentifier("voice.results")
+                            if let resultRevision, resultRevision == discovery.searchRevision, !discovery.criteriaChanged {
+                                Button(l10n("View search results")) {
+                                    navigation.openChatSearchResults(.results(resultRevision))
+                                }.frame(minHeight: 44).accessibilityIdentifier("voice.results")
                                 if (discovery.reviewMatchCount(at: resultRevision) ?? 0) > 0 {
                                     Button {
                                         open(.searchReview, searchRevision: resultRevision)

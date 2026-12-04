@@ -100,7 +100,7 @@ struct NativeForm<Content: View>: View {
 final class NativeCareerNavigation: ObservableObject {
     struct ChatSearchReveal: Equatable {
         enum Destination: Equatable {
-            case results, firstJob(String), applicationReview(UUID)
+            case results(UUID), firstJob(String), applicationReview(UUID)
         }
         let id = UUID()
         let destination: Destination
@@ -121,7 +121,7 @@ final class NativeCareerNavigation: ObservableObject {
         savedNavigationID = UUID()
         openTab(3)
     }
-    func openChatSearchResults(_ destination: ChatSearchReveal.Destination = .results) {
+    func openChatSearchResults(_ destination: ChatSearchReveal.Destination) {
         let request = ChatSearchReveal(destination: destination)
         searchNavigationID = request.id
         chatSearchRevealRequest = request
@@ -249,7 +249,7 @@ struct NativeCareerRoot: View {
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
-            NativeVoiceAssistant { navigation.openChatSearchResults() }
+            NativeVoiceAssistant()
                 .id(applications.workspaceScope)
                 .tabItem { Label(l10n("Chat"), systemImage: "bubble.left.and.bubble.right") }
                 .tag(NativeCareerNavigation.chatTab)

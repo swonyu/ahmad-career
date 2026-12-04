@@ -573,8 +573,10 @@ struct NativeDiscoveryScreen: View {
             guard !Task.isCancelled, navigation.selectedTab == 1, let request = navigation.chatSearchRevealRequest,
                   request.id == navigationID else { return }
             switch request.destination {
-            case .results:
-                openSearchResults(in: scroll)
+            case .results(let revision):
+                if revision == discovery.searchRevision, !discovery.criteriaChanged {
+                    openSearchResults(in: scroll)
+                }
             case .firstJob(let id):
                 openSearchResults(in: scroll)
                 if discovery.currentSearchQuery != nil,
