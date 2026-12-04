@@ -1994,9 +1994,13 @@ private struct NativeCurrentSearchRereviewChoices: View {
                         .accessibilityIdentifier("discovery.currentSearchApply.rereview.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("Review this batch"), action: onReview)
-                        .disabled(!canContinue())
-                        .accessibilityIdentifier("discovery.currentSearchApply.rereview.continue")
+                    Button(action: onReview) {
+                        Label(l10n("Review this batch"), systemImage: "arrow.forward")
+                            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                    }
+                    .disabled(!canContinue())
+                    .accessibilityLabel(l10n("Review this batch"))
+                    .accessibilityIdentifier("discovery.currentSearchApply.rereview.continue")
                 }
             }
         }

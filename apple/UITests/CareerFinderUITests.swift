@@ -3347,6 +3347,12 @@ final class CareerFinderUITests: XCTestCase {
             rereview.tap()
             let continueReview = app.buttons["discovery.currentSearchApply.rereview.continue"]
             XCTAssertTrue(continueReview.waitForExistence(timeout: 5))
+            let batchTitle = arabic ? "مراجعة هذه الدفعة" : "Review this batch"
+            let heading = app.navigationBars[batchTitle].staticTexts[batchTitle]
+            XCTAssertTrue(heading.exists, "The sheet needs a visible review heading")
+            XCTAssertGreaterThan(heading.frame.width, continueReview.frame.width,
+                                 "The next action must leave room for the review heading")
+            XCTAssertEqual(continueReview.label, batchTitle)
             XCTAssertFalse(continueReview.isEnabled, "The old preparation consent cannot carry across CV replacement")
             let newMessage = element("discovery.currentSearchApply.rereview.message.synthetic-job-1", app: app)
             reveal(newMessage, in: app)
