@@ -276,6 +276,7 @@
 "Check for new jobs with \\(.applicationName)" = "Check for new jobs with \\(.applicationName)";
 "Check my watched search with \\(.applicationName)" = "Check my watched search with \\(.applicationName)";
 "Check original employer posting" = "Check original employer posting";
+"Check review status" = "Check review status";
 "Check selected deadlines" = "Check selected deadlines";
 "Check that the position is open and compare all mandatory requirements." = "Check that the position is open and compare all mandatory requirements.";
 "Check the address under Use another service before connecting." = "Check the address under Use another service before connecting.";
@@ -1792,6 +1793,7 @@
 "The response belongs to a different account." = "The response belongs to a different account.";
 "The review could not be prepared. Check your selection and connection in Apply." = "The review could not be prepared. Check your selection and connection in Apply.";
 "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving." = "The review does not show your saved LinkedIn profile correctly. Refresh and prepare a new review before approving.";
+"The review update could not be confirmed. Check its status to keep going." = "The review update could not be confirmed. Check its status to keep going.";
 "The review update did not finish. You can retry with your answers." = "The review update did not finish. You can retry with your answers.";
 "The saved LinkedIn draft could not be read." = "The saved LinkedIn draft could not be read.";
 "The saved application record could not be read. It is preserved." = "The saved application record could not be read. It is preserved.";

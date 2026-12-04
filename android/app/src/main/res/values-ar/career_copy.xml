@@ -278,6 +278,7 @@
     <string name="c_409eea869cae" formatted="false">"تحقق من وظائف جديدة باستخدام \\(.applicationName)"</string>
     <string name="c_00cbb728c0ba" formatted="false">"تحقق من بحثي المحفوظ باستخدام \\(.applicationName)"</string>
     <string name="c_e17f8127b606" formatted="false">"تحقق من إعلان جهة العمل الأصلي"</string>
+    <string name="c_9d5c1db5282f" formatted="false">"تحقّق من حالة المراجعة"</string>
     <string name="c_feee917a8150" formatted="false">"التحقق من المواعيد النهائية المختارة"</string>
     <string name="c_0344e68a3e84" formatted="false">"تحقق من أن الوظيفة لا تزال مفتوحة وقارن جميع المتطلبات الإلزامية."</string>
     <string name="c_ce896a46888b" formatted="false">"تحقق من العنوان ضمن «استخدام خدمة أخرى» قبل الاتصال."</string>
@@ -1794,6 +1795,7 @@
     <string name="c_d3b9a1187c15" formatted="false">"تخص الاستجابة حسابًا آخر."</string>
     <string name="c_8894268aaf0e" formatted="false">"تعذّر تحضير المراجعة. تحقّق من الفرص المحددة والاتصال في قسم «التقديم»."</string>
     <string name="c_42be37a04a99" formatted="false">"لا تعرض المراجعة ملف LinkedIn المحفوظ بصورة صحيحة. حدّث وأعدّ مراجعة جديدة قبل الموافقة."</string>
+    <string name="c_0aa96bfe3cff" formatted="false">"تعذّر تأكيد تحديث المراجعة. تحقّق من حالتها للمتابعة."</string>
     <string name="c_7aee0f8d00f6" formatted="false">"لم يكتمل تحديث المراجعة. يمكنك إعادة المحاولة بإجاباتك."</string>
     <string name="c_898e9666ea7f" formatted="false">"تعذّرت قراءة مسودة LinkedIn المحفوظة."</string>
     <string name="c_b60018d3405a" formatted="false">"تعذّرت قراءة سجل التقديم المحفوظ. تم الاحتفاظ به."</string>

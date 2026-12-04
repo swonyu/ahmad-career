@@ -330,30 +330,68 @@ private final class LifecycleSuite {
             scenarios += 1
         }
 
-        // A failed Stop is still held locally and can be retried; original 409 approval-race checks remain unchanged.
-        do {
-            let service = TestService(), original = review("stop-not-acknowledged")
+        for outcome in ["not stopped", "stopped", "dispatch evidence", "blocked only"] {
+            let service = TestService(), id = "stop-not-acknowledged"
+            let onlyBlocked = outcome == "blocked only"
+            let original = review(id, itemState: onlyBlocked ? "blocked" : "ready")
             let replacement = detailedReview("stop-retried")
-            var stopFails = true, plans = [original]
+            var stopFails = true, plans = onlyBlocked ? [] : [original]
+            var attempts: [[String: ApplicationValue]] = onlyBlocked ? [] : [[
+                "id": .string("attempt-stop"), "planId": .string(id), "jobId": .string("job-1"),
+                "url": job["url"]!, "state": .string("ready"), "dispatchCount": .number(0), "dispatchedAt": .null
+            ]]
+            service.journalMutations = true
             service.handle = { call in
                 if call.route == "stop" {
-                    if stopFails { throw URLError(.notConnectedToInternet) }
+                    if stopFails {
+                        if outcome == "stopped" || outcome == "dispatch evidence" {
+                            plans = []
+                            attempts[0]["state"] = .string("cancelled")
+                            if outcome == "dispatch evidence" { attempts[0]["dispatchCount"] = .number(1) }
+                        }
+                        throw URLError(.notConnectedToInternet)
+                    }
                     plans = []; return ["ok": .bool(true)]
                 }
-                if call.route == "prepare" { plans = [replacement]; return ["ok": .bool(true), "plan": .object(replacement)] }
-                return self.workspace(3, jobs: [job], plans: plans)
+                if call.route == "prepare" {
+                    if onlyBlocked && stopFails { return ["ok": .bool(true), "plan": .object(original)] }
+                    plans = [replacement]
+                    return ["ok": .bool(true), "plan": .object(replacement)]
+                }
+                return self.workspace(3, jobs: [job], attempts: attempts, plans: plans)
             }
             let (store, _, _) = try fixture(initial(), service: service)
-            await store.refresh(); try check(store.resumeReview(original), "Failed-Stop fixture opens its original review")
+            await store.refresh()
+            if onlyBlocked {
+                store.selected = ["job-1"]
+                await store.prepare(searchStillCurrent: { true })
+            } else {
+                try check(store.resumeReview(original), "The unacknowledged Stop fixture can open its original review")
+            }
+            try check(store.plan == original, "The original review opens before the update")
             store.answers["job-1"] = choices
+            let beforeStop = service.calls.count
             await store.prepare(replacingUnapprovedReview: true)
-            try check(store.plan == original && !store.busy && store.heldPlanIDs.contains("stop-not-acknowledged")
-                      && !service.calls.contains(where: { $0.route == "prepare" }),
-                      "An unacknowledged Stop preserves a visible held review and does not prepare another plan")
-            stopFails = false
-            await store.prepare(replacingUnapprovedReview: true)
-            try check(store.plan == replacement && !service.calls.contains(where: { $0.route == "submit" }),
-                      "Retrying the explicit Stop safely replaces the held unapproved review")
+            try check(store.plan == original && !store.busy && store.heldPlanIDs.contains(id) && store.reconciliationRequired
+                      && Array(service.calls.dropFirst(beforeStop)).map(\.route) == ["stop"],
+                      "An unacknowledged Stop records a pending operation and holds the original review")
+            let beforeCheck = service.calls.count
+            var stoppedReview: String?
+            let checked = await store.refresh(onVerifiedStoppedReviewUpdate: { stoppedReview = $0 })
+            let retainsOriginal = outcome == "not stopped" || onlyBlocked
+            try check(checked && !store.reconciliationRequired && store.answers["job-1"] == choices
+                      && stoppedReview == (outcome == "stopped" ? id : nil)
+                      && store.plan == (retainsOriginal ? original : nil)
+                      && Array(service.calls.dropFirst(beforeCheck)).map(\.route) == ["workspace"],
+                      "Checking the old review reads the workspace and reports only a verified, never-dispatched Stop: \(outcome)")
+            if retainsOriginal {
+                stopFails = false
+                await store.prepare(replacingUnapprovedReview: true)
+                try check(store.plan == replacement && service.calls.filter { $0.route == "stop" }.count == 2,
+                          "An explicit guarded retry can update the same checked review")
+            }
+            try check(!service.calls.contains(where: { $0.route == "submit" || $0.route == "advance" }),
+                      "Checking status and updating a review never approve or dispatch it")
             scenarios += 1
         }
 

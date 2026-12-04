@@ -329,14 +329,24 @@ final class NativeApplicationsStore: ObservableObject {
     }
     /// A fully blocked prepare response has no attempts and is absent from the workspace review list.
     /// It can display its reasons and collect edits, but only a new prepare can create ready items.
-    private func blockedReviewMissingFromWorkspace(_ review: [String: ApplicationValue]) -> [String: ApplicationValue]? {
+    private func blockedReviewMissingFromWorkspace(_ review: [String: ApplicationValue],
+                                                   checkingHeldUpdate: Bool = false) -> [String: ApplicationValue]? {
         guard let id = review["id"]?.string, !id.isEmpty, review["approvedAt"]?.string == nil,
               let items = review["items"]?.array, !items.isEmpty,
               items.allSatisfy({ $0.object["state"]?.string == "blocked" }),
-              !state.holdsSubmission(id), !activePlanIDs.contains(id),
+              checkingHeldUpdate || !state.holdsSubmission(id), !activePlanIDs.contains(id),
               !recoverablePlans.contains(where: { $0["id"]?.string == id }),
               !attempts.contains(where: { $0["planId"]?.string == id }) else { return nil }
         return review
+    }
+    private func confirmsUnsentReviewStop(_ review: [String: ApplicationValue], id: String) -> Bool {
+        let ready = (review["items"]?.array.map(\.object) ?? []).filter { $0["state"]?.string == "ready" }
+        let expected = Set(ready.compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: jobs) })
+        let receipts = attempts.filter { $0["planId"]?.string == id }
+        guard !ready.isEmpty, expected.count == ready.count, receipts.count == ready.count,
+              receipts.allSatisfy({ $0["state"]?.string == "cancelled" && $0["dispatchCount"]?.integer == 0
+                  && ($0["dispatchedAt"] == nil || $0["dispatchedAt"] == .null) }) else { return false }
+        return ApplicationPostingIdentity.matchesPreparedBatch(receipts, batchIdentities: expected, jobs: jobs)
     }
     private func holdUnapprovedSearchReview(_ candidate: [String: ApplicationValue], id: String, revision: Int?) -> Bool {
         guard candidate["id"]?.string == id, !id.isEmpty, id.utf16.count <= 200,
@@ -1119,7 +1129,7 @@ final class NativeApplicationsStore: ObservableObject {
         if let retired = detachLocally() { retireRemotely(retired, reportWhenDisconnected: true) }
     }
     @discardableResult
-    func refresh() async -> Bool {
+    func refresh(onVerifiedStoppedReviewUpdate: ((String) -> Void)? = nil) async -> Bool {
         guard !busy, continuationTicket == nil else { return false }
         restoreConnection()
         guard let client, refreshTicket == nil else { return false }
@@ -1172,13 +1182,25 @@ final class NativeApplicationsStore: ObservableObject {
             linkedInSuggestionScope = snapshot.linkedInProfileSuggestion == nil ? nil : state.recordScope
             mergeJobs()
             if let shown = plan, let id = shown["id"]?.string {
+                let searchCurrent = searchPlanOwnership?.current() ?? true
+                let checkingHeldUpdate = onVerifiedStoppedReviewUpdate != nil && state.holdsSubmission(id)
+                    && searchCurrent && !profileNeedsSync && !profileEditing
+                    && !reconciliationRequired && !recoveryIntegrityFailed && !activePlanIDs.contains(id)
+                    && shown["approvedAt"]?.string == nil && ApplicationReviewPolicy.current(shown, revision: revision)
+                    && ApplicationReviewPolicy.linkedInMatchesProfile(shown, link: profile.linkedin)
+                    && !planContainsMarkedApplication(shown)
                 let current = recoverablePlans.first { $0["id"]?.string == id }
-                    ?? ((searchPlanOwnership?.current() ?? true) ? blockedReviewMissingFromWorkspace(shown) : nil)
+                    ?? (searchCurrent ? blockedReviewMissingFromWorkspace(shown, checkingHeldUpdate: checkingHeldUpdate) : nil)
                 if !profileNeedsSync, let current,
                    ApplicationReviewPolicy.current(current, revision: revision),
                    ApplicationReviewPolicy.linkedInMatchesProfile(current, link: profile.linkedin),
                    !planContainsMarkedApplication(current) { plan = current }
-                else { plan = nil }
+                else {
+                    if checkingHeldUpdate && confirmsUnsentReviewStop(shown, id: id) {
+                        onVerifiedStoppedReviewUpdate?(id)
+                    }
+                    plan = nil
+                }
             }
             if plan == nil { searchPlanOwnership = nil }
             return true

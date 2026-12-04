@@ -667,6 +667,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     let origin = URL(string: "https://career-ui.example")!
     let workspaceID = "offline-current-search-workspace"
     var token: String?
+    var mutationIntentObserver: ((ApplicationMutationIntent) throws -> Void)?
+    var mutationFinishedObserver: ((String) -> Void)?
     private let mode: String
     private var firstPageRequests = 0
     private var savedJobs: [[String: ApplicationValue]] = []
@@ -714,8 +716,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         testsReviewUpdate || ["required-choices", "required-profile", "batch-required-answers"].contains(mode)
     }
     private var testsReviewUpdate: Bool {
-        mode == "review-update-retry" || mode == "review-update-committed"
+        testsStopUpdate || mode == "review-update-retry" || mode == "review-update-committed"
     }
+    private var testsStopUpdate: Bool { mode == "review-stop-unconfirmed" || mode == "review-stop-reply-lost" }
     private var profile: [String: ApplicationValue] {
         if let savedCVProfile { return savedCVProfile }
         let hasSavedCV = mode != "cv-file-verification"
@@ -772,7 +775,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         let checked = ISO8601DateFormatter().string(from: Date())
         let resultCount = switch mode {
         case "required-choices": 3
-        case "cooldown-review", "failed-refresh", "review-update-retry", "review-update-committed": 2
+        case "cooldown-review", "failed-refresh", "review-update-retry", "review-update-committed",
+             "review-stop-unconfirmed", "review-stop-reply-lost": 2
         case "prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile": 1
         default: 25
         }
@@ -1034,6 +1038,14 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             guard let id = body?["planId"]?.string, let plan = plans.first(where: { $0["id"]?.string == id }) else {
                 throw MobileApplicationError(message: "Synthetic review already stopped.")
             }
+            let lostStopReply = testsStopUpdate && !interruptedReviewUpdate
+            let journalID = lostStopReply ? UUID().uuidString : nil
+            if let journalID {
+                try mutationIntentObserver?(ApplicationMutationIntent(journalID: journalID, route: route, workspaceId: workspaceID))
+                interruptedReviewUpdate = true
+            }
+            defer { if let journalID { mutationFinishedObserver?(journalID) } }
+            if lostStopReply && mode == "review-stop-unconfirmed" { throw URLError(.networkConnectionLost) }
             if mode == "cv-rereview" || testsBlockedReviews {
                 guard body?["onlyIfUnapproved"]?.bool == true, plan["approvedAt"]?.string == nil else {
                     throw MobileApplicationError(message: "The acceptance fixture requires guarded stop before approval.")
@@ -1045,6 +1057,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 }
             }
             plans.removeAll { $0["id"]?.string == id }
+            if lostStopReply { throw URLError(.networkConnectionLost) }
             return ["ok": .bool(true), "plan": .object(plan),
                     "attempts": .array(attempts.map(ApplicationValue.object)), "activePlanIds": .array([])]
         default:

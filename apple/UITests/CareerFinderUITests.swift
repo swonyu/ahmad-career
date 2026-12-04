@@ -4952,8 +4952,21 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func interruptSyntheticReviewUpdate(_ mode: String, arabic: Bool) -> XCUIApplication {
-        let app = openSyntheticCurrentSearchApply(mode, arabic: arabic, expectedCount: 2)
+    private func interruptSyntheticReviewUpdate(_ mode: String, arabic: Bool, viaChat: Bool = false,
+                                                expectsReviewToClose: Bool = true) -> XCUIApplication {
+        let app: XCUIApplication
+        if viaChat {
+            app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: mode)
+            tab(arabic ? "المحادثة" : "Chat", in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف Synthetic" : "Find synthetic jobs", in: app)
+            let entry = app.buttons["chat.reviewSearch"]
+            reveal(entry, in: app); entry.tap()
+            let results = app.staticTexts["discovery.currentSearchApply.results"]
+            XCTAssertTrue(results.waitForExistence(timeout: 15))
+            XCTAssertEqual(results.label.filter(\.isNumber), arabic ? "٢" : "2")
+        } else {
+            app = openSyntheticCurrentSearchApply(mode, arabic: arabic, expectedCount: 2)
+        }
         let consent = app.switches["discovery.currentSearchApply.consent"]
         reveal(consent, in: app)
         consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
@@ -4971,8 +4984,60 @@ final class CareerFinderUITests: XCTestCase {
         let update = app.buttons["application.review.updateChoices"]
         XCTAssertTrue(update.isHittable)
         update.tap()
-        XCTAssertEqual(waitForObservation(timeout: 15) { !review.exists }, .completed)
+        if expectsReviewToClose { XCTAssertEqual(waitForObservation(timeout: 15) { !review.exists }, .completed) }
         return app
+    }
+
+    @MainActor
+    func testChatAnswerUpdateCanCheckUnconfirmedStop() {
+        for arabic in [false, true] {
+            let app = interruptSyntheticReviewUpdate("review-stop-unconfirmed", arabic: arabic,
+                                                     viaChat: true, expectsReviewToClose: false)
+            let language = arabic ? "ar" : "en"
+            let check = app.buttons["application.review.checkUpdate"]
+            guard check.waitForExistence(timeout: 6) && check.isHittable else {
+                captureObservation("review-stop-no-status-\(language)", app: app,
+                                   details: "The Stop response was lost and its pending operation was retained.")
+                return XCTFail("An unconfirmed Stop needs a visible status check beside the edited answers")
+            }
+            let notice = app.staticTexts["application.review.updateIssue"]
+            XCTAssertTrue(notice.exists && app.frame.contains(notice.frame))
+            let choice = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+            XCTAssertTrue(choice.staticTexts[arabic ? "لا" : "No"].exists)
+            capture("review-stop-status-\(language)", app: app)
+            check.tap()
+
+            let update = app.buttons["application.review.updateChoices"]
+            XCTAssertTrue(update.waitForExistence(timeout: 15) && update.isHittable)
+            XCTAssertTrue(choice.staticTexts[arabic ? "لا" : "No"].exists,
+                          "Checking the old review must keep the explicit choice")
+            update.tap()
+            XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists && !check.exists }, .completed)
+            assertRetriedAnswerAndApproval(in: app, arabic: arabic)
+            capture("review-stop-updated-\(language)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testSearchAnswerUpdateRecoversAfterStopReplyIsLost() {
+        for arabic in [false, true] {
+            let app = interruptSyntheticReviewUpdate("review-stop-reply-lost", arabic: arabic, expectsReviewToClose: false)
+            let language = arabic ? "ar" : "en"
+            let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+            let check = app.buttons["application.review.checkUpdate"]
+            XCTAssertTrue(check.waitForExistence(timeout: 8) && check.isHittable)
+            check.tap()
+            XCTAssertEqual(waitForObservation(timeout: 15) { !review.exists }, .completed)
+            let retry = app.buttons["discovery.currentSearchApply.retryUpdate"]
+            reveal(retry, in: app)
+            capture("review-stop-confirmed-\(language)", app: app)
+            retry.tap()
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            assertRetriedAnswerAndApproval(in: app, arabic: arabic)
+            capture("review-stop-confirmed-retry-\(language)", app: app)
+            app.terminate()
+        }
     }
 
     @MainActor

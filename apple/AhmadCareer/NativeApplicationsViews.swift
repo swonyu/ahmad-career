@@ -2680,12 +2680,21 @@ struct NativeApplicationReview: View {
     @Environment(\.dismiss) private var dismiss
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
+    @State private var updateIssue: String?
+    @State private var checkingUpdateStatus = false
     @State private var discardChoices = false
     @State private var expandedChoices: [String: Bool] = [:]
     @State private var showingRequiredProfile = false
     @FocusState private var focusedMessage: String?
     private var items: [[String: ApplicationValue]] { model.plan?["items"]?.array.map(\.object) ?? [] }
     private var previouslyApproved: Bool { model.plan?["approvedAt"]?.string != nil }
+    private var reviewIsHeld: Bool {
+        guard let id = model.plan?["id"]?.string else { return false }
+        return model.heldPlanIDs.contains(id)
+    }
+    private var updateNeedsStatusCheck: Bool {
+        updateIssue != nil && (reviewIsHeld || model.reconciliationRequired)
+    }
     private var missingProfileDetails: String {
         let fields = Set(items.filter { $0["state"]?.string == "blocked" }.flatMap {
             OfficialReceiptCopy.requiredProfileFields($0["reason"]?.string)
@@ -2721,7 +2730,7 @@ struct NativeApplicationReview: View {
         let needsAnswersIDs = Set(needsAnswers.map(\.id))
         let reviewRows = needsAnswers + rows.filter { !needsAnswersIDs.contains($0.id) }
         let legacyWait = !model.supportsApprovedJobIDs && ApplicationReviewPolicy.retryDates(items).contains { $0 > now }
-        let canApprove = scope != nil && !legacyWait && model.submissionAvailable && !changed && !model.profileNeedsSync
+        let canApprove = scope != nil && !legacyWait && model.submissionAvailable && !changed && !model.profileNeedsSync && !reviewIsHeld
         let consent = Binding<Bool>(
             get: { canApprove && approved != nil && approved == scope },
             set: { approved = $0 && canApprove ? scope : nil })
@@ -2897,9 +2906,6 @@ struct NativeApplicationReview: View {
                         }
                     }
                 }
-                if changed, let message = model.message {
-                    Section { Text(l10n(message)).font(.caption).foregroundStyle(.secondary) }
-                }
                 Section {
                     if !model.submissionAvailable {
                         Text(l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))
@@ -2973,34 +2979,7 @@ struct NativeApplicationReview: View {
                     if focusedMessage != nil {
                         NativeKeyboardDoneBar { focusedMessage = nil }
                     } else if changed && !model.approvalResultUnconfirmed {
-                        Button {
-                            Task {
-                                let previous = model.plan?["digest"]?.string
-                                await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true,
-                                                    onInterruptedReplacement: onInterruptedReplacement)
-                                guard let current = model.plan?["digest"]?.string, current != previous else {
-                                    if let message = model.message {
-                                        UIAccessibility.post(notification: .announcement, argument: l10n.message(message))
-                                    }
-                                    return
-                                }
-                                changed = false
-                                approved = nil
-                                if !needsAnswers.isEmpty { scroll.scrollTo("application.review.start", anchor: .top) }
-                            }
-                        } label: {
-                            Text(l10n("Update review with my choices"))
-                                .font(.subheadline.weight(.semibold))
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .foregroundStyle(ApplyDesign.actionText)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
-                        .padding(.vertical, 6).padding(.horizontal, 16)
-                        .background(.bar)
-                        .disabled(model.busy || model.plan == nil)
-                        .accessibilityIdentifier("application.review.updateChoices")
+                        reviewUpdateControls(scroll: scroll, hasUnansweredJobs: !needsAnswers.isEmpty)
                     }
                 }
                 .navigationTitle(l10n(model.approvalResultUnconfirmed ? "Outcome uncertain" : "Review applications"))
@@ -3017,10 +2996,13 @@ struct NativeApplicationReview: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button {
-                            Task { await model.refresh() }
+                            Task {
+                                if changed && updateNeedsStatusCheck { await checkReviewUpdate() }
+                                else { await model.refresh() }
+                            }
                         } label: {
                             Label(l10n("Refresh"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-                        }.disabled(model.busy)
+                        }.disabled(model.busy || checkingUpdateStatus)
                     }
                 }
             .confirmationDialog(l10n("Discard changes to this review?"), isPresented: $discardChoices, titleVisibility: .visible) {
@@ -3030,12 +3012,16 @@ struct NativeApplicationReview: View {
                 }
                 Button(l10n("Keep editing")) { discardChoices = false }
             } message: { Text(l10n("The saved review remains available. Your unreviewed message and permission changes will be discarded.")) }
-        }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || changed || model.approvalResultUnconfirmed)
+        }.tint(ApplyDesign.accent).interactiveDismissDisabled(model.busy || checkingUpdateStatus || changed || model.approvalResultUnconfirmed)
             .onChange(of: scope) { current in
                 if approved != current { approved = nil }
             }
             .onChange(of: model.plan?["digest"]?.string) { _ in approved = nil }
-            .onChange(of: model.plan?["approvedAt"]?.string) { _ in approved = nil; changed = false }
+            .onChange(of: model.plan?["approvedAt"]?.string) { _ in
+                approved = nil
+                changed = false
+                updateIssue = nil
+            }
             .sheet(isPresented: $showingRequiredProfile, onDismiss: {
                 if model.plan == nil && !model.approvalResultUnconfirmed { dismiss() }
             }) {
@@ -3068,6 +3054,63 @@ struct NativeApplicationReview: View {
                 }
             }
     }
+
+    private func reviewUpdateControls(scroll: ScrollViewProxy, hasUnansweredJobs: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let updateIssue {
+                Text(l10n.message(updateNeedsStatusCheck
+                    ? "The review update could not be confirmed. Check its status to keep going."
+                    : updateIssue))
+                    .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("application.review.updateIssue")
+            }
+            Button {
+                Task {
+                    if updateNeedsStatusCheck { await checkReviewUpdate(); return }
+                    let previous = model.plan?["digest"]?.string
+                    updateIssue = nil
+                    await model.prepare(manualAppliedURLs: manualAppliedURLs, replacingUnapprovedReview: true,
+                                        onInterruptedReplacement: onInterruptedReplacement)
+                    guard let current = model.plan?["digest"]?.string, current != previous else {
+                        updateIssue = model.message ?? "The review update did not finish. You can retry with your answers."
+                        let announcement = updateNeedsStatusCheck
+                            ? "The review update could not be confirmed. Check its status to keep going."
+                            : updateIssue
+                        if let announcement {
+                            UIAccessibility.post(notification: .announcement, argument: l10n.message(announcement))
+                        }
+                        return
+                    }
+                    changed = false
+                    approved = nil
+                    if hasUnansweredJobs { scroll.scrollTo("application.review.start", anchor: .top) }
+                }
+            } label: {
+                Text(l10n(updateNeedsStatusCheck ? "Check review status" : "Update review with my choices"))
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(ApplyDesign.actionText)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent).tint(ApplyDesign.actionFill)
+            .disabled(model.busy || checkingUpdateStatus || model.plan == nil)
+            .accessibilityIdentifier(updateNeedsStatusCheck ? "application.review.checkUpdate" : "application.review.updateChoices")
+        }
+        .padding(.vertical, 6).padding(.horizontal, 16)
+        .background(.bar)
+    }
+
+    @MainActor private func checkReviewUpdate() async {
+        guard !checkingUpdateStatus else { return }
+        checkingUpdateStatus = true
+        defer { checkingUpdateStatus = false }
+        let refreshed = await model.refresh(onVerifiedStoppedReviewUpdate: { id in
+            onInterruptedReplacement?(id)
+        })
+        if refreshed && !model.reconciliationRequired { updateIssue = nil }
+    }
+
     private func isolated(_ text: String) -> String { text.isEmpty ? "" : "\u{2068}" + text + "\u{2069}" }
     private func groupedSummary(_ summary: [String: ApplicationValue]) -> (answers: [String], details: [String]) {
         let reserved = Set(answerOrder + profileOrder)
