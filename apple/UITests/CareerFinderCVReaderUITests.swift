@@ -56,29 +56,25 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         if !browse.isSelected { browse.tap() }
         let root = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@",
             "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: ")).element
-        let collection = root.collectionViews.matching(identifier: "File View")
+        let contents = root.collectionViews.matching(identifier: "File View").element
         let folderHeader = files.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
         let phoneNames = language == "ar" ? ["على الـ iPhone", "على iPhone"] : ["On My iPhone"]
         let location = app.cells.matching(NSPredicate(format: "label IN %@", phoneNames)).element
-        try wait("Files shows the device location or its contents", app: app, timeout: 20) {
-            collection.count == 1 || (location.exists && location.isHittable)
-        }
-        if collection.count != 1 { try chromeTap(location, app: app) }
-        try wait("The local Files provider is open", app: app, timeout: 20) {
-            collection.count == 1
-        }
-        let contents = collection.element
         if !folderHeader.exists {
-            // Files remembers its last folder across tests; return to this device's root.
+            // Back can return to Locations while Files remembers a previous picker folder.
             let folder = contents.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
-            for _ in 0..<3 {
+            let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
+                ["BackButton", "DOC.navBarButton.backInHistory"])).element
+            for _ in 0..<4 {
+                try wait("Files shows the staged folder or the navigation to reach it", app: app, timeout: 20) {
+                    folder.exists || (location.exists && location.isHittable) || (back.exists && back.isHittable)
+                }
                 if folder.exists { break }
-                let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
-                    ["BackButton", "DOC.navBarButton.backInHistory"])).element
-                guard back.exists else { break }
-                try chromeTap(back, app: app)
+                let next = location.exists && location.isHittable ? location : back
+                try chromeTap(next, app: app)
             }
             try wait("The uniquely staged synthetic PDF folder appears", app: app, timeout: 20) { folder.exists }
+            try revealFilesItem(folder, in: contents, below: files, app: app)
             // Tap the icon above the caption to avoid Files inline Rename.
             let icon = folder.images.element
             try require(icon.exists && folder.frame.contains(icon.frame), "The folder icon is visible", app: app)
@@ -88,17 +84,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
         let stem = String(filename.dropLast(4))
         let file = contents.cells.matching(identifier: stem + ", pdf").element
-        for _ in 0..<4 {
-            if file.exists {
-                if file.isHittable { break }
-                if file.frame.midY < files.frame.maxY {
-                    contents.swipeDown()
-                    continue
-                }
-            }
-            contents.swipeUp()
-        }
-        try wait("The exact synthetic PDF is selectable", app: app, timeout: 20) { file.exists && file.isHittable }
+        try revealFilesItem(file, in: contents, below: files, app: app)
         file.tap()
         try wait("The Files picker returns to the profile", app: app, timeout: 20) {
             !files.exists && navigationBars(modalNavigationTitle!, app: app).count == 1
@@ -107,6 +93,21 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try wait("The chosen PDF snapshot is shown", app: app, timeout: 15) {
             current.exists && current.label == (existingCV ?? filename)
         }
+    }
+
+    private func revealFilesItem(_ item: XCUIElement, in contents: XCUIElement, below bar: XCUIElement,
+                                 app: XCUIApplication) throws {
+        for _ in 0..<4 {
+            if item.exists {
+                if item.isHittable { return }
+                if item.frame.midY < bar.frame.maxY {
+                    contents.swipeDown()
+                    continue
+                }
+            }
+            contents.swipeUp()
+        }
+        try wait("The staged Files entry is selectable", app: app, timeout: 20) { item.exists && item.isHittable }
     }
 
     func testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV() throws {
