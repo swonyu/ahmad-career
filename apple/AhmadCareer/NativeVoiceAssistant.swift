@@ -254,7 +254,6 @@ struct NativeVoiceAssistant: View {
     @State private var question = ""
     @State private var reply: String?
     @State private var appleReply = false
-    @State private var previous: DiscoveryQuery?
     @State private var showResults = false
     @State private var showProfileAction = false
     @State private var editingProfile = false
@@ -363,6 +362,8 @@ struct NativeVoiceAssistant: View {
         let speak = fromMicrophone
         let scope = discovery.currentScope
         let sources = discovery.query.sources
+        let previous = discovery.currentSearchQuery
+        let searchRevision = previous.map { _ in discovery.searchRevision }
         composing = false
         question = ""
         fromMicrophone = false
@@ -372,14 +373,14 @@ struct NativeVoiceAssistant: View {
             let interpreted = await CareerVoiceAction.interpret(text, previous: previous, sources: sources, locale: speechLocale)
             guard !Task.isCancelled, discovery.currentScope == scope else { return }
             appleReply = interpreted.usedApple
-            let answer = await respond(to: interpreted.action)
+            let answer = await respond(to: interpreted.action, searchRevision: searchRevision)
             guard !Task.isCancelled, discovery.currentScope == scope else { return }
             reply = answer
             if speak { audio.read(answer, locale: speechLocale) }
         }
     }
 
-    private func respond(to action: CareerVoiceAction?) async -> String {
+    private func respond(to action: CareerVoiceAction?, searchRevision: UUID?) async -> String {
         switch action {
         case .search(let query):
             if discovery.isSearching { return l10n("A search is already running. Try again when it finishes.") }
@@ -391,7 +392,6 @@ struct NativeVoiceAssistant: View {
             await discovery.search()
             if let issue = discovery.error { return l10n.message(issue) }
             guard discovery.lastQuery == query, let page = discovery.page else { return l10n("The search could not finish.") }
-            previous = query
             showResults = true
             if page.status == "complete", !page.limited,
                page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) {
@@ -409,12 +409,14 @@ struct NativeVoiceAssistant: View {
             showProfileAction = true
             return l10n(applications.profileReadiness.resumeReady ? "PDF CV added" : "PDF CV needed")
         case .analyzeFirstResult:
-            guard let previous, discovery.lastQuery == previous, !discovery.restoredResults,
-                  let job = discovery.jobs.first, !job.stale else {
-                return l10n("Run a search first, then ask me to analyze the first result.")
-            }
+            let needsSearch = l10n("Run a search first, then ask me to analyze the first result.")
+            guard let searchRevision, discovery.searchRevision == searchRevision, discovery.currentSearchQuery != nil,
+                  let job = discovery.visibleJobs.first, !job.stale else { return needsSearch }
             let result = await JobPostingAnalysis.analyze(.init(title: job.title, employer: job.company,
                                                                description: job.summary), locale: l10n.locale)
+            guard !Task.isCancelled, discovery.searchRevision == searchRevision,
+                  discovery.currentSearchQuery != nil, discovery.visibleJobs.first == job else { return needsSearch }
+            showResults = true
             guard !result.excerpts.isEmpty else { return l10n("This posting has no description to analyze.") }
             appleReply = appleReply || result.usedModel
             return ([job.title] + result.excerpts).joined(separator: "\n")

@@ -1058,6 +1058,11 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     var canLoadMore: Bool { page?.nextCursor != nil && lastQuery == query && !isSearching && !restoredResults && !needsNewSearch }
     var criteriaChanged: Bool { lastQuery != nil && lastQuery != query }
+    var currentSearchQuery: DiscoveryQuery? {
+        guard !isSearching, !restoredResults, !needsNewSearch, !submittedSearchFailed, error == nil,
+              let page, page.status != "unavailable", let lastQuery, lastQuery == query else { return nil }
+        return lastQuery
+    }
     private var hasCompleteCurrentZero: Bool {
         guard lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
               !submittedSearchFailed, storageReadable, error == nil,

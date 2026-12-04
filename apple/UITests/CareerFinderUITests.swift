@@ -3673,6 +3673,53 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testInAppVoiceAssistantContinuesTheVisibleSearch() {
+        let app = launch()
+        tab("Search", in: app)
+        replace(app.textFields["discovery.keywords"], with: "Software engineer", in: app)
+        searchFromKeyboard(in: app)
+        let job = element("discovery.job.fixture-engineer", app: app)
+        reveal(job, in: app)
+        XCTAssertTrue(job.exists)
+
+        let voice = app.buttons["discovery.voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5) && voice.isHittable)
+        voice.tap()
+        let input = app.descendants(matching: .any)["voice.question"]
+        let ask = app.buttons["voice.ask"]
+        let reply = app.staticTexts["voice.reply"]
+        func askFor(_ question: String, expecting expected: String) {
+            reveal(input, in: app)
+            input.tap()
+            input.typeText(question)
+            reveal(ask, in: app)
+            ask.tap()
+            let outcome = waitForObservation(timeout: 12) { reply.exists && reply.label.contains(expected) }
+            XCTAssertEqual(outcome, .completed, "\(question) returned \(reply.exists ? reply.label : "(no reply)")")
+        }
+
+        let results = app.buttons["voice.results"]
+        askFor("Analyze the first result", expecting: "Software engineer")
+        XCTAssertTrue(results.exists)
+        askFor("And in Toronto", expecting: "1 job matched")
+        reveal(results, in: app)
+        results.tap()
+        XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Voice assistant"].exists } == .completed)
+        XCTAssertTrue(job.waitForExistence(timeout: 5) && job.isHittable)
+
+        let location = app.textFields["discovery.location"]
+        revealTowardTop(location, in: app, swipes: 8)
+        XCTAssertEqual(location.value as? String, "Toronto")
+        let role = app.textFields["discovery.keywords"]
+        revealTowardTop(role, in: app)
+        replace(role, with: "Interface designer", in: app)
+        app.buttons["Done typing"].tap()
+        voice.tap()
+        askFor("Analyze the first result", expecting: "Run a search first")
+        XCTAssertFalse(results.exists, "An unsent role change must not make the previous result look current")
+    }
+
+    @MainActor
     func testPrimarySearchShowsServiceCooldownAndRecovers() {
         for (language, searchTab, retryMessage) in [("en", "Search", "Try again after"), ("ar", "البحث", "حاول مجددًا بعد")] {
             let app = launch(languages: "(\(language))", rateLimitDelay: "30")
