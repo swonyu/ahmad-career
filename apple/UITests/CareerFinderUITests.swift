@@ -4188,6 +4188,64 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatOpensAnExistingJobAlertAfterRelaunch() {
+        for arabic in [false, true] {
+            let id = UUID().uuidString
+            let languages = arabic ? "(ar)" : "(en)"
+            let chatTab = arabic ? "المحادثة" : "Chat"
+            let searchTab = arabic ? "البحث" : "Search"
+            let watchCommand = arabic ? "راقب هذا البحث" : "Watch this search"
+            let app = launch(id: id, largeText: arabic, languages: languages, currentSearchApply: "full")
+            tab(chatTab, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف nonexistent" : "Find nonexistent jobs", in: app)
+            let shortcut = app.buttons["chat.jobAlerts"]
+            reveal(shortcut, in: app)
+            shortcut.tap()
+            let enable = app.buttons["discovery.alerts.enable"]
+            reveal(enable, in: app)
+            enable.tap()
+            let watch = element("discovery.alerts.watchedSummary", app: app)
+            XCTAssertEqual(waitForObservation(timeout: 12) {
+                watch.exists && watch.label.contains("nonexistent")
+            }, .completed)
+            app.terminate()
+
+            let reopened = launch(id: id, largeText: arabic, languages: languages, currentSearchApply: "full")
+            tab(chatTab, in: reopened)
+            sendChatCommand(watchCommand, in: reopened)
+            let reply = reopened.staticTexts["voice.reply"]
+            let guidance = arabic ? "أكمل بحثاً ناجحاً قبل تفعيل تنبيهات الوظائف."
+                : "Complete a successful search before turning on job alerts."
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == guidance }, .completed)
+            XCTAssertTrue(reopened.tabBars.buttons[chatTab].isSelected)
+
+            sendChatCommand(arabic ? "افتح تنبيهات الوظائف" : "Open job alerts", in: reopened)
+            let restored = element("discovery.alerts.watchedSummary", app: reopened)
+            let prior = arabic ? "تتم مراقبة بحث سابق" : "Watching a previous search"
+            let opened = waitForObservation(timeout: 10) {
+                guard reopened.tabBars.buttons[searchTab].isSelected, restored.exists else { return false }
+                return contentViewport(in: reopened, navigationPadding: 0).contains(restored.frame)
+                    && restored.label.contains(prior) && restored.label.contains("nonexistent")
+            }
+            if opened != .completed {
+                captureObservation("chat-existing-job-alert-missing", app: reopened, details: reply.exists ? reply.label : "")
+            }
+            XCTAssertEqual(opened, .completed, "Chat must reveal the saved alert without requiring another search")
+            XCTAssertFalse(reopened.buttons["discovery.alerts.replace"].exists)
+            capture(arabic ? "chat-existing-job-alert-ar" : "chat-existing-job-alert-en", app: reopened)
+
+            let stop = reopened.buttons["discovery.alerts.disable"]
+            reveal(stop, in: reopened)
+            stop.tap()
+            let status = element("discovery.alerts.status", app: reopened)
+            let stopped = arabic ? "تنبيهات البحث متوقفة." : "Search alerts are off."
+            XCTAssertEqual(waitForObservation(timeout: 12) { status.exists && status.label == stopped }, .completed)
+            XCTAssertFalse(restored.exists)
+            reopened.terminate()
+        }
+    }
+
+    @MainActor
     func testChatSearchActionsBelongToTheSearchThatProducedTheReply() {
         let app = launch(currentSearchApply: "full")
         tab("Chat", in: app)

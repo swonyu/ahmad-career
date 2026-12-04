@@ -220,6 +220,7 @@
     <string name="c_75a0187c1f67" formatted="false">"Ask for the budgeted pay range, its currency and payment frequency."</string>
     <string name="c_d5f01adfadc9" formatted="false">"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result."</string>
     <string name="c_888ae6d498e7" formatted="false">"Ask your custom service operator for a one-time connection code."</string>
+    <string name="c_e635c09cf2b8" formatted="false">"Ask “Open job alerts” to view or stop your saved alert."</string>
     <string name="c_d8754cb0c1f2" formatted="false">"Attempt ID"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"Attempt details"</string>
     <string name="c_cc8b822d4e24" formatted="false">"Auto Apply is not activated"</string>
@@ -2279,6 +2280,7 @@
     <string name="c_a82531eee3b8" formatted="false">"Your résumé"</string>
     <string name="c_86bb11a14a61" formatted="false">"Your saved application draft could not be read. It has been preserved and will not be overwritten."</string>
     <string name="c_6103e57517de" formatted="false">"Your saved follow-ups could not be read. Open Career Finder and try again."</string>
+    <string name="c_f543d891e2ea" formatted="false">"Your saved job alert is in Search."</string>
     <string name="c_2df66aa68d37" formatted="false">"Your saved profile and CV do not start a search. Choose how to search below."</string>
     <string name="c_7e7fe020655d" formatted="false">"Your saved roles are still here. Clear the search to see them again."</string>
     <string name="c_41499942c179" formatted="false">"Your saved skills changed. Compare again."</string>

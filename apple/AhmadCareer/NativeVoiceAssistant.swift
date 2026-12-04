@@ -9,7 +9,7 @@ import FoundationModels
 private enum CareerChatDestination: String, Equatable {
     case start = "Start", search = "Search", apply = "Apply", saved = "Saved", settings = "Settings", profile = "Application profile"
     case firstResult = "First result", searchReview = "Review this search", jobAlerts = "New job alerts"
-    case cvPicker = "Choose a PDF CV"
+    case manageJobAlerts = "Job alerts", cvPicker = "Choose a PDF CV"
     case followUps = "Follow-ups", continueReview = "Continue application review"
 }
 
@@ -81,7 +81,8 @@ private enum CareerVoiceAction: Equatable {
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
         switch direct {
-        case .followUps, .open(.followUps), .open(.continueReview), .open(.searchReview), .open(.jobAlerts), .open(.cvPicker), .compareFirstResult:
+        case .followUps, .open(.followUps), .open(.continueReview), .open(.searchReview),
+             .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult:
             return (direct, false)
         default: break
         }
@@ -166,9 +167,12 @@ private enum CareerVoiceAction: Equatable {
              "ارفع سيرتي الذاتية", "اختر سيرتي الذاتية", "املأ ملفي من سيرتي الذاتية":
             return .open(.cvPicker)
         case "open the first result", "open first result", "افتح أول نتيجة": return .open(.firstResult)
-        case "watch this search", "watch my search", "set up job alerts", "open job alerts",
-             "notify me about new matches", "راقب هذا البحث", "راقب بحثي", "افتح تنبيهات الوظائف", "نبّهني بالوظائف المطابقة الجديدة":
+        case "watch this search", "watch my search", "set up job alerts", "notify me about new matches",
+             "راقب هذا البحث", "راقب بحثي", "نبّهني بالوظائف المطابقة الجديدة":
             return .open(.jobAlerts)
+        case "open job alerts", "show my job alerts", "manage job alerts", "manage my job alerts",
+             "افتح تنبيهات الوظائف", "اعرض تنبيهات الوظائف", "إدارة تنبيهات الوظائف":
+            return .open(.manageJobAlerts)
         case "review this search", "review applications for this search", "review applications for these jobs",
              "prepare applications for this search", "prepare applications for these jobs", "apply to all these jobs",
              "apply to all results in this search", "apply to all current results", "auto apply to all",
@@ -689,11 +693,18 @@ struct NativeVoiceAssistant: View {
             if let searchRevision, (discovery.reviewMatchCount(at: searchRevision) ?? 0) > 0 {
                 navigation.openChatSearchResults(.applicationReview(searchRevision))
             }
-        case .jobAlerts:
-            if let searchRevision, discovery.canOpenSearchAlerts(at: searchRevision) {
+        case .jobAlerts, .manageJobAlerts:
+            if destination == .manageJobAlerts, let watchID = savedJobAlertID {
+                navigation.openChatSearchResults(.savedJobAlerts(watchID))
+            } else if let searchRevision, discovery.canOpenSearchAlerts(at: searchRevision) {
                 navigation.openChatSearchResults(.jobAlerts(searchRevision))
             }
         }
+    }
+
+    private var savedJobAlertID: UUID? {
+        guard let watch = CareerSearchAlerts.shared.watch, watch.scope == discovery.currentScope else { return nil }
+        return watch.id
     }
 
     private func firstResult(at revision: UUID?) -> DiscoveryJob? {
@@ -754,7 +765,10 @@ struct NativeVoiceAssistant: View {
                 }
                 return l10n(count == 0 ? "No matching jobs in these boards." : "Review the jobs and your details before preparing applications.")
             }
-            if destination == .jobAlerts {
+            if destination == .manageJobAlerts, savedJobAlertID != nil {
+                return l10n("Your saved job alert is in Search.")
+            }
+            if destination == .jobAlerts || destination == .manageJobAlerts {
                 return l10n(discovery.canOpenSearchAlerts(at: searchRevision) ? "Review job alert options for this search."
                             : "Complete a successful search before turning on job alerts.")
             }
@@ -823,6 +837,10 @@ struct NativeVoiceAssistant: View {
                     l10n("Check the original employer posting to confirm the role is open."),
                     l10n("A previous result is kept so you can check it again.")]
         case .jobAlerts:
+            if savedJobAlertID != nil {
+                return [l10n("Your saved job alert is in Search."),
+                        l10n("Ask “Open job alerts” to view or stop your saved alert.")]
+            }
             return [l10n("After a successful search, ask “Watch this search” in Chat."),
                     l10n("Choose “Notify me about new matches” to turn on job alerts.")]
         case .cv:

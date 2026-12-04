@@ -595,6 +595,10 @@ struct NativeDiscoveryScreen: View {
                 if (discovery.reviewMatchCount(at: revision) ?? 0) > 0 { openCurrentSearchReview() }
             case .jobAlerts(let revision):
                 if discovery.canOpenSearchAlerts(at: revision) { openJobAlerts(in: scroll) }
+            case .savedJobAlerts(let id):
+                if let watch = searchAlerts.watch, watch.id == id, watch.scope == discovery.currentScope {
+                    openJobAlerts(in: scroll)
+                }
             }
             navigation.chatSearchRevealRequest = nil
         }

@@ -218,6 +218,7 @@
 "Ask for the budgeted pay range, its currency and payment frequency." = "اسأل عن نطاق الأجر المعتمد، وعملته، ودورية دفعه.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
 "Ask your custom service operator for a one-time connection code." = "اطلب رمز اتصال يُستخدم مرة واحدة من مشغّل خدمتك المخصصة.";
+"Ask “Open job alerts” to view or stop your saved alert." = "قل «افتح تنبيهات الوظائف» لعرض تنبيهك المحفوظ أو إيقافه.";
 "Attempt ID" = "معرّف المحاولة";
 "Attempt details" = "تفاصيل محاولة التقديم";
 "Auto Apply is not activated" = "التقديم التلقائي غير مفعّل";
@@ -2277,6 +2278,7 @@
 "Your résumé" = "سيرتك الذاتية";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "تعذرت قراءة مسودة التقديم المحفوظة. احتُفظ بها ولن تُستبدل.";
 "Your saved follow-ups could not be read. Open Career Finder and try again." = "تعذّرت قراءة المتابعات المحفوظة. افتح Career Finder وحاول مجدداً.";
+"Your saved job alert is in Search." = "تنبيه الوظائف المحفوظ موجود في البحث.";
 "Your saved profile and CV do not start a search. Choose how to search below." = "لا يبدأ ملف التقديم المحفوظ وسيرتك الذاتية بحثًا تلقائيًا. اختر طريقة البحث أدناه.";
 "Your saved roles are still here. Clear the search to see them again." = "وظائفك المحفوظة ما تزال هنا. امسح البحث لرؤيتها مجددًا.";
 "Your saved skills changed. Compare again." = "تغيّرت المهارات المحفوظة. أعد المقارنة.";

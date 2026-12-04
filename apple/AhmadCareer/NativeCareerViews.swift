@@ -100,7 +100,7 @@ struct NativeForm<Content: View>: View {
 final class NativeCareerNavigation: ObservableObject {
     struct ChatSearchReveal: Equatable {
         enum Destination: Equatable {
-            case results(UUID), firstJob(String), applicationReview(UUID), jobAlerts(UUID)
+            case results(UUID), firstJob(String), applicationReview(UUID), jobAlerts(UUID), savedJobAlerts(UUID)
         }
         let id = UUID()
         let destination: Destination

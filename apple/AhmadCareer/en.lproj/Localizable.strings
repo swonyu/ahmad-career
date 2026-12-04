@@ -218,6 +218,7 @@
 "Ask for the budgeted pay range, its currency and payment frequency." = "Ask for the budgeted pay range, its currency and payment frequency.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";
 "Ask your custom service operator for a one-time connection code." = "Ask your custom service operator for a one-time connection code.";
+"Ask “Open job alerts” to view or stop your saved alert." = "Ask “Open job alerts” to view or stop your saved alert.";
 "Attempt ID" = "Attempt ID";
 "Attempt details" = "Attempt details";
 "Auto Apply is not activated" = "Auto Apply is not activated";
@@ -2277,6 +2278,7 @@
 "Your résumé" = "Your résumé";
 "Your saved application draft could not be read. It has been preserved and will not be overwritten." = "Your saved application draft could not be read. It has been preserved and will not be overwritten.";
 "Your saved follow-ups could not be read. Open Career Finder and try again." = "Your saved follow-ups could not be read. Open Career Finder and try again.";
+"Your saved job alert is in Search." = "Your saved job alert is in Search.";
 "Your saved profile and CV do not start a search. Choose how to search below." = "Your saved profile and CV do not start a search. Choose how to search below.";
 "Your saved roles are still here. Clear the search to see them again." = "Your saved roles are still here. Clear the search to see them again.";
 "Your saved skills changed. Compare again." = "Your saved skills changed. Compare again.";
