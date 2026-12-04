@@ -4032,6 +4032,10 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(openSaved.isHittable && !save.exists, "Repeating the Chat request only opens the existing saved job")
             openSaved.tap()
             XCTAssertTrue(app.tabBars.buttons[saved].isSelected)
+            let detail = app.navigationBars[arabic ? "فرصة محفوظة" : "Saved opportunity"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 8))
+            XCTAssertTrue(role.exists)
+            detail.buttons.firstMatch.tap()
             reveal(role, in: app)
             XCTAssertTrue(role.waitForExistence(timeout: 8))
             XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Software engineer")).count, 1)
@@ -4043,6 +4047,70 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(reopened.staticTexts["Software engineer"].waitForExistence(timeout: 8))
             capture("chat-saved-after-relaunch-\(language)", app: reopened)
             reopened.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatOpensExactSavedJobAndKeepsFollowUpFilter() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let saved = arabic ? "المحفوظات" : "Saved"
+            let followUps = arabic ? "المتابعات" : "Follow-ups"
+            let language = arabic ? "ar" : "en"
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف في Toronto" : "Find jobs in Toronto", in: app)
+            XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 12))
+            sendChatCommand(arabic ? "احفظ أول وظيفة" : "Save the first job", in: app)
+            let save = app.buttons["chat.saveOpportunity"]
+            reveal(save, in: app)
+            save.tap()
+            let open = app.buttons["chat.openSavedJobs"]
+            XCTAssertTrue(open.waitForExistence(timeout: 12))
+
+            tab(saved, in: app)
+            let filter = element("saved.filter", app: app)
+            reveal(filter, in: app)
+            filter.tap()
+            chooseMenu(followUps, in: app)
+            let role = app.staticTexts["Software engineer"]
+            let empty = app.staticTexts[arabic ? "لا توجد متابعات لعرضها." : "No follow-ups to show."]
+            XCTAssertTrue(empty.waitForExistence(timeout: 8))
+            XCTAssertFalse(role.exists, "The existing filter hides an ordinary bookmark")
+            tab(chat, in: app)
+            reveal(open, in: app)
+            open.tap()
+            let detail = app.navigationBars[arabic ? "فرصة محفوظة" : "Saved opportunity"]
+            guard detail.waitForExistence(timeout: 10) else {
+                captureObservation("chat-saved-filter-blocks-detail-\(language)", app: app,
+                                   details: "Saved is filtered to follow-ups and the bookmark has no date yet.")
+                return XCTFail("Open saved job should show its exact detail regardless of the Saved filter")
+            }
+            XCTAssertTrue(app.tabBars.buttons[saved].isSelected)
+            XCTAssertTrue(role.exists && app.staticTexts["Synthetic employer"].exists)
+            capture("chat-saved-exact-detail-\(language)", app: app)
+
+            let edit = app.buttons["record.edit"]
+            reveal(edit, in: app); edit.tap()
+            let followUp = app.switches["record.hasFollowUp"]
+            reveal(followUp, in: app)
+            followUp.switches.firstMatch.tap()
+            XCTAssertTrue(element("record.followUpDate", app: app).waitForExistence(timeout: 5))
+            let saveRecord = app.buttons["record.save"]
+            XCTAssertTrue(saveRecord.isHittable); saveRecord.tap()
+            XCTAssertEqual(waitForObservation(timeout: 10) { !saveRecord.exists && detail.exists }, .completed)
+            let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@",
+                arabic ? "تاريخ المتابعة" : "Follow-up date")).firstMatch
+            reveal(date, in: app)
+            XCTAssertTrue(date.exists && date.isHittable)
+            capture("chat-saved-follow-up-date-\(language)", app: app)
+            detail.buttons.firstMatch.tap()
+            XCTAssertTrue(filter.waitForExistence(timeout: 5))
+            XCTAssertTrue((filter.label + " " + (filter.value as? String ?? "")).contains(followUps))
+            reveal(role, in: app)
+            XCTAssertTrue(role.exists, "The saved follow-up appears under the retained filter")
+            capture("chat-saved-retained-filter-\(language)", app: app)
+            app.terminate()
         }
     }
 

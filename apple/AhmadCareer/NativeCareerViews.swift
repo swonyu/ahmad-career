@@ -110,6 +110,7 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var showingSettings = false
     @Published var searchNavigationID = UUID()
     @Published var savedNavigationID: UUID?
+    @Published var savedOpportunityPath: [PhoneSavedComparisonKey] = []
     @Published var chatSearchRevealRequest: ChatSearchReveal?
     @Published var applicationActivityRequest: UUID?
     func openSettings() { showingSettings = true }
@@ -121,9 +122,13 @@ final class NativeCareerNavigation: ObservableObject {
         searchNavigationID = UUID()
         openTab(1)
     }
+    func openSaved(_ key: PhoneSavedComparisonKey? = nil) {
+        savedOpportunityPath = key.map { [$0] } ?? []
+        openTab(3)
+    }
     func openFollowUps() {
         savedNavigationID = UUID()
-        openTab(3)
+        openSaved()
     }
     func openApplicationActivity() {
         applicationActivityRequest = UUID()
@@ -253,7 +258,13 @@ struct NativeCareerRoot: View {
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
-            NavigationStack { NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil, followUpToday: followUpToday).settingsShortcut() }
+            NavigationStack(path: $navigation.savedOpportunityPath) {
+                NativeSavedScreen(showFollowUps: navigation.savedNavigationID != nil, followUpToday: followUpToday)
+                    .settingsShortcut()
+                    .navigationDestination(for: PhoneSavedComparisonKey.self) { key in
+                        NativeSavedApplicationDetail(id: key.rowID, startingFrom: key)
+                    }
+            }
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
@@ -906,14 +917,23 @@ struct NativeSavedApplicationDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var rememberedIdentity: String?
     @State private var rememberedOwner: PhoneSavedComparisonOwner?
+    @State private var rememberedRecordScope: PhoneRecordScope?
     @State private var editingRecord = false
     @State private var reviewingVersions = false
     @State private var removing: PhoneLocalRemovalContext?
     @State private var addingLink = false
     @State private var adoption: PhoneRecordAdoptionContext?
     @State private var confirmingAdoption = false
+    init(id: String, startingFrom key: PhoneSavedComparisonKey? = nil) {
+        self.id = id
+        _rememberedIdentity = State(initialValue: key?.identity)
+        _rememberedOwner = State(initialValue: key?.owner)
+        _rememberedRecordScope = State(initialValue: key?.recordScope)
+    }
+
     private var job: [String: ApplicationValue]? {
-        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner)
+        applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner,
+                                            rememberedRecordScope: rememberedRecordScope)
     }
     var body: some View {
         NativeList {
@@ -1005,9 +1025,7 @@ struct NativeSavedApplicationDetail: View {
                 }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in
-                if applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner) == nil {
-                    dismiss()
-                }
+                if job == nil { dismiss() }
             }
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
@@ -1023,7 +1041,11 @@ struct NativeSavedApplicationDetail: View {
             // An alert keeps both decisions visible; popover-style confirmation
             // dialogs can omit their cancel action on a phone.
             .alert(l10n("Keep this record with your connected workspace?"), isPresented: $confirmingAdoption) {
-                Button(l10n("Keep with this workspace")) { if let adoption { _ = applications.adoptUnpairedRecord(adoption) } }
+                Button(l10n("Keep with this workspace")) {
+                    if let adoption, applications.adoptUnpairedRecord(adoption), rememberedRecordScope != nil {
+                        rememberedRecordScope = adoption.destination
+                    }
+                }
                 Button(l10n("Keep separate on this phone"), role: .cancel) { adoption = nil }
             } message: {
                 Text(l10n("The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer."))

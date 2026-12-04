@@ -3715,6 +3715,18 @@ private final class LifecycleSuite {
                 "Connecting and its refresh keep both saved notes and stages for one posting")
             try check(store.savedDetailOpportunity(id: "local-record-job", rememberedIdentity: local.identity) == nil,
                 "An open phone bookmark does not switch to the workspace note while both records remain")
+            let bookmark = store.savedBookmark(for: serviceURL)
+            guard let bookmark, let key = store.savedComparisonKey(for: bookmark),
+                  let localRowID = localRow["id"]?.string else {
+                throw MobileApplicationError(message: "The scoped saved bookmark fixtures need both row identities")
+            }
+            try check(key.rowID == "service-designer" && key.recordScope == destinationScope
+                && store.savedDetailOpportunity(id: localRowID, rememberedIdentity: key.identity, rememberedOwner: key.owner,
+                                                rememberedRecordScope: key.recordScope)?["id"]?.string == key.rowID,
+                "A stale row identifier binds to the exact posting in the captured workspace rather than the other person's same-link record")
+            try check(store.savedDetailOpportunity(id: key.rowID, rememberedIdentity: unrelated.identity, rememberedOwner: key.owner,
+                                                   rememberedRecordScope: key.recordScope) == nil,
+                "A reused row identifier never opens another posting")
             var edited = PhoneRecordDraft(store.currentRecord(for: serviceRow)); edited.note = "Saved only on the workspace row"
             try check(store.saveRecord(edited, context: store.recordEditContext(for: serviceRow)!, now: now)
                 && store.currentRecord(for: serviceRow)?.note == edited.note

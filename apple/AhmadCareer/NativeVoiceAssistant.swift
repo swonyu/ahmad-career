@@ -538,17 +538,20 @@ struct NativeVoiceAssistant: View {
                                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                             }
                             if let job = currentJobToSave {
-                                let saved = applications.containsOpportunity(url: job.url)
+                                let bookmark = applications.savedBookmark(for: job.url)
+                                let saved = bookmark != nil
+                                let key = bookmark.flatMap { applications.savedComparisonKey(for: $0) }
+                                let title = key != nil ? "Open saved job" : saved ? "Open saved jobs" : "Save opportunity"
                                 Button {
-                                    if saved { open(.saved, searchRevision: nil) }
+                                    if saved { openSavedJob(job) }
                                     else { saveReviewedJob(job) }
                                 } label: {
-                                    Label(l10n(saved ? "Open saved jobs" : "Save opportunity"),
+                                    Label(l10n(title),
                                           systemImage: saved ? "heart" : "bookmark").frame(minHeight: 44)
                                 }
                                 .disabled(working != nil || (!saved && applications.busy))
-                                .accessibilityLabel(saved ? l10n("Open saved jobs")
-                                                    : l10n("Save opportunity") + " · " + job.title + " · " + job.company)
+                                .accessibilityLabel(saved ? l10n(title)
+                                                    : l10n(title) + " · " + job.title + " · " + job.company)
                                 .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
                                 if let saveFeedback, saveFeedback.saved == saved {
                                     Text(l10n.message(saveFeedback.message))
@@ -799,7 +802,7 @@ struct NativeVoiceAssistant: View {
         case .search: navigation.openTab(1)
         case .apply: navigation.openTab(2)
         case .applicationActivity: navigation.openApplicationActivity()
-        case .saved: navigation.openTab(3)
+        case .saved: navigation.openSaved()
         case .followUps: navigation.openFollowUps()
         case .continueReview:
             guard !applications.availableReviews.isEmpty else { return }
@@ -843,6 +846,11 @@ struct NativeVoiceAssistant: View {
               saveReview.searchID == discovery.searchSessionID,
               firstResult(at: discovery.searchRevision) == saveReview.job else { return nil }
         return saveReview.job
+    }
+
+    private func openSavedJob(_ job: DiscoveryJob) {
+        guard currentJobToSave == job, let bookmark = applications.savedBookmark(for: job.url) else { return }
+        navigation.openSaved(applications.savedComparisonKey(for: bookmark))
     }
 
     private func saveReviewedJob(_ job: DiscoveryJob) {

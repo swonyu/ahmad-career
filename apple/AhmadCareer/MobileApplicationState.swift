@@ -341,12 +341,12 @@ enum PhoneSavedJobMetadata {
     }
 }
 
-/// Ephemeral comparison identity is independent of Apply selection and never enters a backup.
-struct PhoneSavedComparisonOwner: Equatable {
+/// The Saved identity is independent of Apply selection and never enters a backup.
+struct PhoneSavedComparisonOwner: Hashable {
     let scope: PhoneRecordScope
     let connection: UUID
 }
-struct PhoneSavedComparisonKey: Equatable {
+struct PhoneSavedComparisonKey: Hashable {
     let owner: PhoneSavedComparisonOwner
     let recordScope: PhoneRecordScope
     let rowID: String

@@ -253,11 +253,15 @@ final class NativeApplicationsStore: ObservableObject {
     /// A replaced link can reopen its one remaining row while the workspace owner is unchanged.
     /// Two records for that posting stay separate until the person chooses one.
     /// An unrelated workspace switch does not retarget the open detail.
-    func savedDetailOpportunity(id: String, rememberedIdentity: String?, rememberedOwner: PhoneSavedComparisonOwner? = nil) -> [String: ApplicationValue]? {
+    func savedDetailOpportunity(id: String, rememberedIdentity: String?, rememberedOwner: PhoneSavedComparisonOwner? = nil,
+                                rememberedRecordScope: PhoneRecordScope? = nil) -> [String: ApplicationValue]? {
         if let rememberedOwner, rememberedOwner != savedComparisonOwner { return nil }
-        if let current = savedOpportunity(id) { return current }
-        guard let rememberedIdentity else { return nil }
-        let matches = savedOpportunities.filter { MobileApplicationPolicy.savedPresentationIdentity($0["url"]?.string ?? "") == rememberedIdentity }
+        let matches = savedOpportunities.filter { job in
+            if let rememberedRecordScope, recordScope(for: job) != rememberedRecordScope { return false }
+            guard let rememberedIdentity else { return job["id"]?.string == id }
+            return MobileApplicationPolicy.savedPresentationIdentity(job["url"]?.string ?? "") == rememberedIdentity
+        }
+        if let current = matches.first(where: { $0["id"]?.string == id }) { return current }
         return matches.count == 1 ? matches[0] : nil
     }
     var savedComparisonOwner: PhoneSavedComparisonOwner {
@@ -1400,8 +1404,12 @@ final class NativeApplicationsStore: ObservableObject {
         } catch { message = error.localizedDescription; return false }
     }
     func containsOpportunity(url: String) -> Bool {
+        savedBookmark(for: url) != nil
+    }
+    func savedBookmark(for url: String) -> [String: ApplicationValue]? {
         let identity = MobileApplicationPolicy.jobIdentity(url)
-        return jobs.contains { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
+        guard !identity.isEmpty else { return nil }
+        return jobs.first { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
     }
     private var markedApplicationIdentities: Set<String> {
         var identities = Set<String>()
