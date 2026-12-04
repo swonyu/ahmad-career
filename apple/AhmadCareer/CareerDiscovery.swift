@@ -1098,13 +1098,22 @@ final class CareerDiscoveryStore: ObservableObject {
         query.keywords = ""
         await search()
     }
+    private var completeSearchPageForReview: DiscoveryPage? {
+        guard !isSearching, !restoredResults, !needsNewSearch, storageReadable,
+              lastQuery == query, let page, page.status == "complete", !page.limited,
+              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
+            return nil
+        }
+        return page
+    }
+    func reviewMatchCount(at revision: UUID?) -> Int? {
+        guard let revision, revision == searchRevision, currentSearchQuery != nil else { return nil }
+        return completeSearchPageForReview?.totalMatches
+    }
     /// Follow the exact cursor chain that belongs to the visible, complete search.
     /// The server rejects a changed search snapshot with 409. Nothing is submitted here.
     func currentSearchApplicationSnapshot() async throws -> CurrentSearchApplicationSnapshot {
-        guard !isSearching, !restoredResults, !needsNewSearch, storageReadable,
-              let captured = lastQuery, query == captured, let first = page,
-              first.status == "complete", !first.limited,
-              first.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
+        guard let captured = lastQuery, let first = completeSearchPageForReview else {
             throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
         }
         let capturedScope = scope

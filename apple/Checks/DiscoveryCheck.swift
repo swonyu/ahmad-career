@@ -501,7 +501,11 @@ private final class DiscoverySuite {
         do {
             let service = DiscoveryStub(first); let (model, _) = store(service)
             service.handle = { _, cursor in cursor == nil ? first : second }
+            try check(model.reviewMatchCount(at: model.searchRevision) == nil,
+                      "A Chat review needs a completed search")
             await model.search()
+            try check(model.reviewMatchCount(at: model.searchRevision) == 55,
+                      "Chat sees the full current match count before any cursor fetch")
             let snapshot = try await model.currentSearchApplicationSnapshot()
             try check(snapshot.totalMatches == 55 && snapshot.jobs == all && snapshot.supported.count == 55,
                       "The frozen current search includes all 55 verified jobs, not just the first page")
@@ -520,6 +524,9 @@ private final class DiscoverySuite {
             try check(model.query == snapshot.query && model.jobs == Array(all.prefix(50))
                 && model.searchRevision != snapshot.searchRevision,
                 "A fresh search with identical filters retires the earlier application snapshot")
+            try check(model.reviewMatchCount(at: snapshot.searchRevision) == nil
+                && model.reviewMatchCount(at: model.searchRevision) == 55,
+                "A delayed Chat request must not open a later search with identical filters")
             scenarios += 1
         }
         do {

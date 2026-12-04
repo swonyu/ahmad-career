@@ -3784,6 +3784,79 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatReviewsCurrentSearchBeforePreparingApplications() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let searchTab = arabic ? "البحث" : "Search"
+            let command = arabic ? "راجع طلبات هذا البحث" : "Apply to all results in this search"
+            let input = element("voice.question", app: app)
+            let send = app.buttons["voice.ask"]
+            let reply = app.staticTexts["voice.reply"]
+            func askForReview() {
+                revealTowardTop(input, in: app, swipes: 8)
+                input.tap()
+                input.typeText(command)
+                reveal(send, in: app)
+                send.tap()
+            }
+
+            tab(chat, in: app)
+            askForReview()
+            let needsSearch = arabic ? "أجرِ بحثًا حاليًا مكتملًا" : "Run a complete current search"
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected)
+
+            tab(searchTab, in: app)
+            let search = app.buttons["discovery.search"]
+            let entry = app.buttons["discovery.currentSearchApply"]
+            reveal(search, in: app)
+            search.tap()
+            reveal(entry, in: app)
+            XCTAssertTrue(entry.isHittable, "The original search must finish before changing a filter")
+            let city = app.textFields["discovery.location"]
+            revealTowardTop(city, in: app, swipes: 8)
+            replace(city, with: "Toronto", in: app)
+            let openChat = app.buttons["discovery.voice"]
+            XCTAssertTrue(openChat.isHittable)
+            openChat.tap()
+            askForReview()
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains(needsSearch) }, .completed)
+            XCTAssertTrue(app.tabBars.buttons[chat].isSelected, "Unsubmitted filter edits cannot reuse the previous search")
+
+            tab(searchTab, in: app)
+            reveal(search, in: app)
+            search.tap()
+            let current = app.buttons["discovery.searchOutcome"]
+            reveal(current, in: app)
+            tab(chat, in: app)
+            askForReview()
+            let total = app.staticTexts["discovery.currentSearchApply.results"]
+            XCTAssertTrue(total.waitForExistence(timeout: 15), "Chat must open the actual full-search review")
+            XCTAssertTrue(total.label.contains(arabic ? "٢٥" : "25"), "Both pages belong to the staged review")
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            XCTAssertEqual(consent.value as? String, "0")
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            XCTAssertFalse(prepare.isEnabled, "Opening review from Chat must not approve preparation")
+            XCTAssertFalse(app.buttons["application.review.submit"].exists)
+            if !arabic {
+                enableSyntheticApproval(consent, in: app)
+                reveal(prepare, in: app)
+                prepare.tap()
+                XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 20))
+                let submit = app.buttons["application.review.submit"]
+                for _ in 0..<60 where !submit.exists { app.swipeUp(velocity: .fast) }
+                reveal(submit, in: app, swipes: 20)
+                XCTAssertTrue(submit.label.contains("20"))
+                XCTAssertFalse(submit.isEnabled, "Prepared applications still require separate approval")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatExplainsItsFeaturesAndTheActualSearchStatusInBothLanguages() {
         for language in ["en", "ar"] {
             let arabic = language == "ar"

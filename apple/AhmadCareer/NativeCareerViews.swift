@@ -99,8 +99,11 @@ struct NativeForm<Content: View>: View {
 @MainActor
 final class NativeCareerNavigation: ObservableObject {
     struct ChatSearchReveal: Equatable {
+        enum Destination: Equatable {
+            case results, firstJob(String), applicationReview(UUID)
+        }
         let id = UUID()
-        let resultID: String?
+        let destination: Destination
     }
     static let chatTab = 4
     @Published var selectedTab = 0
@@ -114,8 +117,8 @@ final class NativeCareerNavigation: ObservableObject {
         selectedTab = tab
     }
     func openChat() { openTab(Self.chatTab) }
-    func openChatSearchResults(resultID: String? = nil) {
-        let request = ChatSearchReveal(resultID: resultID)
+    func openChatSearchResults(_ destination: ChatSearchReveal.Destination = .results) {
+        let request = ChatSearchReveal(destination: destination)
         searchNavigationID = request.id
         chatSearchRevealRequest = request
         openTab(1)

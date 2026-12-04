@@ -429,10 +429,7 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.empty.chooseBoards")
                     }
                 } else {
-                    Button {
-                        focusedField = nil
-                        showingCurrentSearchApply = true
-                    } label: {
+                    Button(action: openCurrentSearchReview) {
                         Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
                               systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -575,10 +572,17 @@ struct NativeDiscoveryScreen: View {
             await Task.yield()
             guard !Task.isCancelled, navigation.selectedTab == 1, let request = navigation.chatSearchRevealRequest,
                   request.id == navigationID else { return }
-            openSearchResults(in: scroll)
-            if let id = request.resultID, discovery.currentSearchQuery != nil,
-               let job = discovery.visibleJobs.first, job.id == id, !job.stale {
-                openedChatResult = job
+            switch request.destination {
+            case .results:
+                openSearchResults(in: scroll)
+            case .firstJob(let id):
+                openSearchResults(in: scroll)
+                if discovery.currentSearchQuery != nil,
+                   let job = discovery.visibleJobs.first, job.id == id, !job.stale {
+                    openedChatResult = job
+                }
+            case .applicationReview(let revision):
+                if (discovery.reviewMatchCount(at: revision) ?? 0) > 0 { openCurrentSearchReview() }
             }
             navigation.chatSearchRevealRequest = nil
         }
@@ -595,7 +599,7 @@ struct NativeDiscoveryScreen: View {
                     focusedField = nil
                     navigation.openChat()
                 } label: {
-                    Label(l10n("Voice assistant"), systemImage: "mic")
+                    Label(l10n("Chat"), systemImage: "bubble.left.and.bubble.right")
                 }
                 .accessibilityIdentifier("discovery.voice")
             }
@@ -699,6 +703,10 @@ struct NativeDiscoveryScreen: View {
         guard !waitingForRetry else { return }
         searchAlerts.clearOpenedAlert()
         Task { await discovery.search() }
+    }
+    private func openCurrentSearchReview() {
+        focusedField = nil
+        showingCurrentSearchApply = true
     }
     private func openSearchResults(in scroll: ScrollViewProxy) {
         let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }

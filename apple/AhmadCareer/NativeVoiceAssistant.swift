@@ -8,7 +8,7 @@ import FoundationModels
 
 private enum CareerChatDestination: String, Equatable {
     case start = "Start", search = "Search", apply = "Apply", saved = "Saved", settings = "Settings", profile = "Application profile"
-    case firstResult = "First result"
+    case firstResult = "First result", searchReview = "Review this search"
 }
 
 private enum CareerChatHelpTopic: Equatable {
@@ -76,6 +76,7 @@ private enum CareerVoiceAction: Equatable {
             return (nil, false)
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
+        if direct == .open(.searchReview) { return (direct, false) }
         if direct == nil, let topic = CareerChatHelpTopic.match(command, previous: previousHelp) {
             return (.help(topic), false)
         }
@@ -148,6 +149,14 @@ private enum CareerVoiceAction: Equatable {
         case "open settings", "go to settings", "افتح الإعدادات": return .open(.settings)
         case "open my profile", "open my application profile", "افتح ملف التقديم": return .open(.profile)
         case "open the first result", "open first result", "افتح أول نتيجة": return .open(.firstResult)
+        case "review this search", "review applications for this search", "review applications for these jobs",
+             "prepare applications for this search", "prepare applications for these jobs", "apply to all these jobs",
+             "apply to all results in this search", "apply to all current results", "auto apply to all",
+             "auto apply to current results", "auto-apply to all current search results",
+             "راجع نتائج هذا البحث", "راجع طلبات هذا البحث", "راجع طلبات التقديم لهذه النتائج",
+             "جهز طلبات التقديم لهذه النتائج", "جهّز طلبات التقديم لهذه النتائج", "قدّم على كل نتائج البحث الحالي",
+             "قدم على كل نتائج البحث الحالي", "التقديم التلقائي على نتائج البحث الحالي":
+            return .open(.searchReview)
         case "how many follow-ups are due", "how many follow ups are due", "كم متابعة مستحقة", "كم متابعة مستحقة اليوم", "كم عدد المتابعات المستحقة", "كم عدد المتابعات المستحقة اليوم":
             return .followUps
         case "analyze the first result", "analyze first result", "explain the first result", "explain the first listing",
@@ -598,7 +607,11 @@ struct NativeVoiceAssistant: View {
         case .settings: navigation.openSettings()
         case .profile: editingProfile = true
         case .firstResult:
-            if let job = firstResult(at: searchRevision) { navigation.openChatSearchResults(resultID: job.id) }
+            if let job = firstResult(at: searchRevision) { navigation.openChatSearchResults(.firstJob(job.id)) }
+        case .searchReview:
+            if let searchRevision, (discovery.reviewMatchCount(at: searchRevision) ?? 0) > 0 {
+                navigation.openChatSearchResults(.applicationReview(searchRevision))
+            }
         }
     }
 
@@ -653,6 +666,12 @@ struct NativeVoiceAssistant: View {
             if destination == .firstResult && firstResult(at: searchRevision) == nil {
                 return l10n("Run a search first to open a job.")
             }
+            if destination == .searchReview {
+                guard let count = discovery.reviewMatchCount(at: searchRevision) else {
+                    return l10n("Run a complete current search before reviewing all results.")
+                }
+                return l10n(count == 0 ? "No matching jobs in these boards." : "Review the jobs and your details before preparing applications.")
+            }
             return l10n.format("Opened {0}.", [l10n(destination.rawValue)])
         case .help(let topic):
             let answer = await CareerVoiceAction.helpAnswer(question, facts: helpFacts(topic), locale: speechLocale)
@@ -687,7 +706,8 @@ struct NativeVoiceAssistant: View {
                     l10n("Open a saved job to add a follow-up date."),
                     l10n("You can turn on follow-up reminders in Settings.")]
         case .apply:
-            return [l10n("Open Apply to review drafts and application status."),
+            return [l10n("In Chat, ask “Review applications for this search” after a search finishes."),
+                    l10n("Open Apply to review drafts and application status."),
                     l10n("When a job opens the employer site, review your details and submit there.")]
         case .settings:
             return [l10n("Tap the gear to open Settings."),
