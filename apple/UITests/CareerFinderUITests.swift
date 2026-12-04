@@ -4120,17 +4120,12 @@ final class CareerFinderUITests: XCTestCase {
             }
 
             tab(search, in: app)
-            let role = app.textFields["discovery.keywords"]
-            revealTowardTop(role, in: app, swipes: 8)
-            let previousRole = role.value as? String
-            role.tap()
-            XCTAssertEqual(waitForTypingKey(in: app), .completed)
-            role.typeText("x")
-            XCTAssertEqual(waitForObservation(timeout: 5) {
-                guard let edited = role.value as? String else { return false }
-                return edited != previousRole && edited.contains("x")
-            }, .completed, "The real Search field must show an unsent edit")
-            finishTyping(in: app)
+            let remote = app.switches["discovery.remote"]
+            for _ in 0..<4 where !remote.exists || !remote.isHittable { app.swipeDown(velocity: .fast) }
+            revealTowardTop(remote, in: app, swipes: 12)
+            XCTAssertEqual(remote.value as? String, "0")
+            remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(remote.value as? String, "1", "Use an unsent change to the native Search filter")
             tab(chat, in: app)
             XCTAssertFalse(posting.exists, "Changing Search filters hides the original posting action")
             sendChatCommand(question, in: app)
