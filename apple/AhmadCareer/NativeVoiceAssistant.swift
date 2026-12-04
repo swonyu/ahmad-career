@@ -276,6 +276,12 @@ struct NativeVoiceAssistant: View {
                         .focused($composing)
                         .disabled(audio.phase != .idle || working != nil)
                         .accessibilityIdentifier("voice.question")
+                    if reply == nil || !trimmedQuestion.isEmpty {
+                        Button(l10n("Ask"), action: ask)
+                            .frame(minHeight: 44)
+                            .disabled(!canAsk)
+                            .accessibilityIdentifier("voice.ask")
+                    }
                     if audio.phase == .listening {
                         Button { audio.stopListening() } label: {
                             Label(l10n("Stop listening"), systemImage: "stop.circle.fill").frame(minHeight: 44)
@@ -294,14 +300,8 @@ struct NativeVoiceAssistant: View {
                     if let issue = audio.issue {
                         Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
                     }
-                    Button(l10n("Ask"), action: ask)
-                        .frame(minHeight: 44)
-                        .disabled(audio.phase != .idle || working != nil || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("voice.ask")
-                } header: {
-                    Text(l10n("Find jobs, check your CV or review follow-ups"))
                 } footer: {
-                    Text(l10n("Ask for software engineer jobs in Riyadh."))
+                    if reply == nil { Text(l10n("Ask for software engineer jobs in Riyadh.")) }
                 }
                 if working != nil { ProgressView(l10n("Working…")) }
                 if let reply {
@@ -311,9 +311,6 @@ struct NativeVoiceAssistant: View {
                             Text(l10n("Used Apple Intelligence"))
                                 .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                         }
-                        Button { audio.read(reply, locale: speechLocale) } label: {
-                            Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
-                        }
                         if showResults {
                             Button(l10n("View search results")) { dismiss(); onOpenResults() }
                                 .frame(minHeight: 44).accessibilityIdentifier("voice.results")
@@ -322,12 +319,26 @@ struct NativeVoiceAssistant: View {
                             Button(l10n("Open profile")) { editingProfile = true }
                                 .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
                         }
+                        Button { audio.read(reply, locale: speechLocale) } label: {
+                            Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
+                        }
                     }
                 }
             }
             .navigationTitle(l10n("Voice assistant"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(l10n("Done")) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(l10n("Done")) { dismiss() } }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Button(action: ask) { Text(l10n("Ask")).frame(minWidth: 44, minHeight: 44) }
+                        .disabled(!canAsk).accessibilityIdentifier("voice.keyboardAsk")
+                    Spacer()
+                    Button { composing = false } label: {
+                        Label(l10n("Done typing"), systemImage: "keyboard.chevron.compact.down")
+                            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                    }
+                }
+            }
         }
         .onReceive(audio.$transcript) { words in
             if !words.isEmpty { question = words; fromMicrophone = true }
@@ -347,6 +358,9 @@ struct NativeVoiceAssistant: View {
         Locale(identifier: l10n.locale.language.languageCode?.identifier == "ar" ? "ar-SA" : "en-US")
     }
 
+    private var trimmedQuestion: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canAsk: Bool { audio.phase == .idle && working == nil && !trimmedQuestion.isEmpty }
+
     private func cancel() {
         startingVoice?.cancel()
         working?.cancel()
@@ -354,9 +368,9 @@ struct NativeVoiceAssistant: View {
     }
 
     private func ask() {
-        guard working == nil else { return }
-        let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard canAsk else { return }
+        let text = trimmedQuestion
+        composing = false
         showResults = false
         showProfileAction = false
         appleReply = false
@@ -366,7 +380,6 @@ struct NativeVoiceAssistant: View {
         let sources = discovery.query.sources
         let previous = discovery.currentSearchQuery
         let searchRevision = previous.map { _ in discovery.searchRevision }
-        composing = false
         question = ""
         fromMicrophone = false
         reply = nil

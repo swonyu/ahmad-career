@@ -3720,6 +3720,53 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testInAppVoiceAssistantKeepsAskReachableWithLargestTextAndKeyboard() {
+        for (language, searchTab, question, askLabel, expected, profileTitle) in [
+            ("(en)", "Search", "Is my CV ready?", "Ask", "PDF CV needed", "Application profile"),
+            ("(ar)", "البحث", "هل سيرتي الذاتية جاهزة؟", "اسأل", "السيرة الذاتية بصيغة PDF مطلوبة", "ملف التقديم")
+        ] {
+            let app = launch(largeText: true, languages: language)
+            tab(searchTab, in: app)
+            let voice = app.buttons["discovery.voice"]
+            XCTAssertTrue(voice.waitForExistence(timeout: 5) && voice.isHittable)
+            voice.tap()
+            let input = element("voice.question", app: app)
+            reveal(input, in: app)
+            input.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed)
+            input.typeText(question)
+
+            let accessory = app.buttons["voice.keyboardAsk"]
+            let action = accessory.exists ? accessory : app.buttons["voice.ask"]
+            let typingTop = app.keyboards.firstMatch.keys.allElementsBoundByIndex.map(\.frame)
+                .filter { !$0.isEmpty && $0.intersects(app.frame) }.map(\.minY).min()
+            let visible = hasVisibleHittableFrame(action, in: app)
+            let frame = action.exists ? action.frame : .null
+            print("Voice typing layout \(language): Ask \(frame), first typing row \(String(describing: typingTop)), hittable \(visible)")
+            capture("voice-keyboard-largest-\(language == "(ar)" ? "ar" : "en")", app: app)
+            XCTAssertTrue(visible && frame.maxY <= (typingTop ?? app.keyboards.firstMatch.frame.minY) + 1,
+                          "Ask must be available above the typing keys without a swipe")
+            XCTAssertEqual(action.label, askLabel)
+            XCTAssertTrue(action.isEnabled)
+            action.tap()
+            let reply = app.staticTexts["voice.reply"]
+            let answer = waitForObservation(timeout: 10) {
+                guard reply.exists, reply.label == expected else { return false }
+                let visible = reply.frame.intersection(contentViewport(in: app))
+                return !visible.isNull && visible.height >= reply.frame.height - 1
+            }
+            capture("voice-reply-largest-\(language == "(ar)" ? "ar" : "en")", app: app)
+            let detail = reply.exists ? "\(reply.label) at \(reply.frame)" : "(no visible reply)"
+            XCTAssertEqual(answer, .completed, "The reply must be readable without another swipe. Observed \(detail)")
+            let profile = app.buttons["voice.profile"]
+            XCTAssertTrue(hasVisibleHittableFrame(profile, in: app), "Open profile should follow the CV answer on screen")
+            profile.tap()
+            XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testPrimarySearchShowsServiceCooldownAndRecovers() {
         for (language, searchTab, retryMessage) in [("en", "Search", "Try again after"), ("ar", "البحث", "حاول مجددًا بعد")] {
             let app = launch(languages: "(\(language))", rateLimitDelay: "30")
