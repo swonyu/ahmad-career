@@ -285,6 +285,9 @@ jobs:
           assert info['CFBundleDisplayName'] == 'Career Finder', info.get('CFBundleDisplayName')
           assert info['CFBundleName'] == 'Career Finder', info.get('CFBundleName')
           assert info['CFBundleSupportedPlatforms'] == ['iPhoneOS'], info.get('CFBundleSupportedPlatforms')
+          assert info['GADApplicationIdentifier'] == 'ca-app-pub-9483395972163356~2114118207', info.get('GADApplicationIdentifier')
+          assert info['CareerAdMobBannerUnitIdentifier'] == 'ca-app-pub-9483395972163356/9817795517', info.get('CareerAdMobBannerUnitIdentifier')
+          assert {'SKAdNetworkIdentifier': 'cstr6suwn9.skadnetwork'} in info['SKAdNetworkItems']
           assert (product / info['CFBundleExecutable']).is_file()
           with (product / 'PrivacyInfo.xcprivacy').open('rb') as source:
               privacy = plistlib.load(source)

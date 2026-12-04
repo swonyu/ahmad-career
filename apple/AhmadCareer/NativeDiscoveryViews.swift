@@ -23,6 +23,13 @@ private struct SearchAdCandidateKey: EnvironmentKey {
     static let defaultValue: SearchAdCandidate? = nil
 }
 
+private struct SearchAdRowWidthPreferenceKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 extension EnvironmentValues {
     var searchAdCandidate: SearchAdCandidate? {
         get { self[SearchAdCandidateKey.self] }
@@ -31,6 +38,7 @@ extension EnvironmentValues {
 }
 
 private struct NativeSearchInlineAdCard: View {
+    static let horizontalPadding: CGFloat = 8
     @NativeLocalization private var l10n
     let candidate: SearchAdCandidate
     let onImpression: () -> Void
@@ -54,7 +62,8 @@ private struct NativeSearchInlineAdCard: View {
             }
             candidate.render(onImpression)
         }
-        .padding(12)
+        .padding(.vertical, 12)
+        .padding(.horizontal, Self.horizontalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12).fill(NativeDesign.surface))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(NativeDesign.border, lineWidth: 1))
@@ -71,6 +80,7 @@ struct NativeDiscoveryScreen: View {
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
+    @EnvironmentObject private var searchAds: SearchAdMobProvider
     @Environment(\.searchAdCandidate) private var searchAdCandidate
     @State private var choosingBoards = false
     @State private var profileRolesExpanded = false
@@ -83,6 +93,7 @@ struct NativeDiscoveryScreen: View {
     @State private var searchAdReservation: UUID?
     @State private var presentedSearchAd: SearchAdCandidate?
     @State private var searchAdImpressed = false
+    @State private var searchAdRowWidth: CGFloat = 0
     private enum SearchField: Hashable { case keywords, location }
     @FocusState private var focusedField: SearchField?
     var body: some View {
@@ -440,6 +451,7 @@ struct NativeDiscoveryScreen: View {
                     let adIndex = SearchInlineAdPlacement.insertionIndex(
                         visibleJobCount: visibleJobs.count,
                         currentResults: !discovery.restoredResults && !discovery.criteriaChanged)
+                    let adSession = discovery.searchAdSessionID
                     if discovery.showNewOnly && visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
@@ -449,7 +461,7 @@ struct NativeDiscoveryScreen: View {
                     ForEach(Array(visibleJobs.enumerated()), id: \.element.id) { index, job in
                         if index == adIndex, let token = searchAdReservation, let presentedSearchAd {
                             NativeSearchInlineAdCard(candidate: presentedSearchAd,
-                                                     onImpression: { confirmSearchAdImpression(token) })
+                                                     onImpression: { confirmSearchAdImpression(token, session: adSession) })
                         }
                         NavigationLink { NativeDiscoveryJobDetail(job: job, restored: discovery.restoredResults) } label: {
                             VStack(alignment: .leading, spacing: 7) {
@@ -477,7 +489,16 @@ struct NativeDiscoveryScreen: View {
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
                                 if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
                             }.padding(.vertical, 6)
-                        }.accessibilityIdentifier("discovery.job.\(job.id)")
+                        }
+                        .background {
+                            if index == 0 {
+                                GeometryReader { geometry in
+                                    Color.clear.preference(key: SearchAdRowWidthPreferenceKey.self,
+                                                           value: geometry.size.width)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("discovery.job.\(job.id)")
                         .id("discovery.result." + job.id)
                     }
                     if discovery.canLoadMore {
@@ -610,6 +631,13 @@ struct NativeDiscoveryScreen: View {
         .onChange(of: discovery.restoredResults) { _ in updateSearchAd() }
         .onChange(of: discovery.criteriaChanged) { _ in updateSearchAd() }
         .onChange(of: searchAdCandidate != nil) { _ in updateSearchAd() }
+        .onChange(of: searchAds.candidate != nil) { _ in updateSearchAd() }
+        .onChange(of: searchAds.canRequest) { _ in updateSearchAd() }
+        .onPreferenceChange(SearchAdRowWidthPreferenceKey.self) { width in
+            guard width.isFinite, width > 0, abs(width - searchAdRowWidth) > 1 else { return }
+            searchAdRowWidth = width
+            updateSearchAd()
+        }
         .onChange(of: coverageOpenToken) { _ in openPartialCoverage() }
         .task(id: discovery.retryAfter) {
             searchClock = Date()
@@ -676,17 +704,34 @@ struct NativeDiscoveryScreen: View {
             if searchAdReservation != nil { releaseSearchAd() }
             return
         }
-        guard searchAdReservation == nil, !searchAdImpressed, let searchAdCandidate,
+        let session = discovery.searchAdSessionID
+        let offlineSynthetic = CareerAppEnvironment.isUIAcceptance && !CareerAppEnvironment.isAdMobUIAcceptance
+        let activeCandidate = offlineSynthetic ? searchAdCandidate : searchAds.candidate
+        if !offlineSynthetic && (!searchAds.canRequest ||
+            (searchAdReservation != nil && !searchAds.candidateReady(for: session))) {
+            if searchAdReservation != nil { releaseSearchAd() }
+            if !searchAds.canRequest { return }
+        }
+        guard !discovery.currentSearchAdWasImpressed else { return }
+        if searchAdReservation == nil, !offlineSynthetic,
+           CareerAppEnvironment.searchAdLedger.canReserve() {
+            searchAds.prepare(for: session,
+                              width: searchAdRowWidth - 2 * NativeSearchInlineAdCard.horizontalPadding)
+        }
+        guard offlineSynthetic || searchAds.candidateReady(for: session) else { return }
+        guard searchAdReservation == nil, !searchAdImpressed, let activeCandidate,
               let token = CareerAppEnvironment.searchAdLedger.reserve() else { return }
-        presentedSearchAd = searchAdCandidate
+        presentedSearchAd = activeCandidate
         searchAdReservation = token
     }
-    private func confirmSearchAdImpression(_ token: UUID) {
-        guard !searchAdImpressed, searchAdReservation == token else { return }
+    private func confirmSearchAdImpression(_ token: UUID, session: UUID) {
+        guard !searchAdImpressed, searchAdReservation == token,
+              discovery.searchAdSessionID == session else { return }
         if CareerAppEnvironment.searchAdLedger.confirmRenderedImpression(token) {
             // Keep this particular card mounted and tappable. The provider must
             // keep its rendered unit fixed; a later Search session gets a new gate.
             searchAdImpressed = true
+            discovery.markSearchAdImpressed(for: session)
         } else {
             releaseSearchAd()
         }
