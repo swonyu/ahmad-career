@@ -270,9 +270,10 @@ enum CareerAppEnvironment {
                 return NativeApplicationsStore(folder: folder, credentials: AcceptanceCredentials(),
                     clientFactory: { _, _ in service })
             }
-            if ProcessInfo.processInfo.environment["CAREER_UI_APPLICATION_HISTORY"] == "cv-details" {
+            if let history = ProcessInfo.processInfo.environment["CAREER_UI_APPLICATION_HISTORY"],
+               ["cv-details", "cv-details-offline"].contains(history) {
                 let folder = root.appendingPathComponent("applications", isDirectory: true)
-                let service = AcceptanceApplicationHistory(root: root)
+                let service = AcceptanceApplicationHistory(root: root, offline: history == "cv-details-offline")
                 do { try service.seedIfAbsent(folder: folder) }
                 catch { preconditionFailure("The isolated CV-history fixture could not be prepared.") }
                 return NativeApplicationsStore(folder: folder, credentials: AcceptanceCredentials(connected: true),

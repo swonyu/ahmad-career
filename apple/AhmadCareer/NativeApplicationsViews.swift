@@ -212,6 +212,54 @@ struct NativeApplicationsScreen: View {
     private var confirmed: Int { model.displayConfirmedApplicationCount }
     private var uncertain: Int { model.displayUncertainApplicationCount }
     private var appliedURLs: Set<String> { career.manualAppliedApplicationURLs }
+    private var reviewControlScrolls: Bool { model.connected && dynamicTypeSize.isAccessibilitySize }
+
+    private var reviewControl: some View {
+        let setup = reviewProfileSetup
+        let actionTitle = setup.map { l10n($0.title) } ?? reviewActionTitle
+        let disabled = model.busy || model.connected && model.selected.isEmpty
+        return VStack(spacing: 8) {
+            Button {
+                if !model.connected { navigation.selectedTab = hasSavedOpportunities ? 3 : 1 }
+                else if let currentSetup = reviewProfileSetup { profileSheet = currentSetup.choosePDF ? .pdf : .editor }
+                else { Task { await model.prepare(manualAppliedURLs: appliedURLs); reviewSheet = model.plan != nil } }
+            } label: {
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 8) {
+                            if model.busy { ProgressView().tint(ApplyDesign.actionText) }
+                            Text(actionTitle)
+                                .font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.leading).lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } else {
+                        HStack {
+                            if model.busy { ProgressView().tint(ApplyDesign.actionText) }
+                            Image(systemName: setup == nil ? "paperplane.fill" : "person.crop.rectangle")
+                                .accessibilityHidden(true)
+                            Text(actionTitle).font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Image(systemName: "arrow.forward")
+                        }
+                    }
+                }.padding(16).frame(maxWidth: .infinity).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(ApplyDesign.actionText)
+            .background(ApplyDesign.actionFill, in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityIdentifier(model.connected ? "applications.review" : "applications.manual")
+            .accessibilityLabel(actionTitle)
+            .disabled(disabled)
+            .opacity(disabled ? 0.65 : 1)
+            if model.connected && !dynamicTypeSize.isAccessibilitySize {
+                Text(l10n("Confirmed submissions include a provider receipt."))
+                    .font(.caption).foregroundStyle(NativeDesign.muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
 
     private func openShortcutReview() {
         guard navigation.selectedTab == 2, let id = shortcutReviews.request?.id,
@@ -227,9 +275,7 @@ struct NativeApplicationsScreen: View {
             model.message = "This review is no longer current. Refresh your applications."
         }
     }
-    var body: some View {
-        let setup = reviewProfileSetup
-        let actionTitle = setup.map { l10n($0.title) } ?? reviewActionTitle
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
@@ -297,16 +343,37 @@ struct NativeApplicationsScreen: View {
                     }.buttonStyle(.plain).disabled(model.busy)
                         .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
                 }
-                if dynamicTypeSize.isAccessibilitySize {
-                    Picker(l10n("Show"), selection: $activity) { Text(l10n("Opportunities")).tag(false); Text(l10n("Activity")).tag(true) }
-                        .pickerStyle(.menu).accessibilityIdentifier("applications.viewPicker")
-                } else {
-                    Picker(l10n("Applications view"), selection: $activity) { Text(l10n("Opportunities")).tag(false); Text(l10n("Activity")).tag(true) }
-                        .pickerStyle(.segmented).accessibilityIdentifier("applications.viewPicker")
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Picker(l10n("Show"), selection: $activity) { Text(l10n("Opportunities")).tag(false); Text(l10n("Activity")).tag(true) }
+                            .pickerStyle(.menu).accessibilityIdentifier("applications.viewPicker")
+                    } else {
+                        Picker(l10n("Applications view"), selection: $activity) { Text(l10n("Opportunities")).tag(false); Text(l10n("Activity")).tag(true) }
+                            .pickerStyle(.segmented).accessibilityIdentifier("applications.viewPicker")
+                    }
                 }
-                if activity { activityList } else { opportunities }
+                .id("applications.viewPicker")
+                if activity {
+                    activityList
+                } else {
+                    opportunities
+                    if reviewControlScrolls { reviewControl }
+                }
                 coverage
             }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 24)
+        }
+    }
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            content.task(id: navigation.applicationActivityRequest) {
+                guard let request = navigation.applicationActivityRequest, navigation.selectedTab == 2 else { return }
+                activity = true
+                await Task.yield()
+                guard !Task.isCancelled, navigation.applicationActivityRequest == request else { return }
+                scroll.scrollTo("applications.viewPicker", anchor: .top)
+                navigation.applicationActivityRequest = nil
+            }
         }
         .modifier(NativeScrollPalette())
         .accessibilityIdentifier("applications.content")
@@ -321,48 +388,9 @@ struct NativeApplicationsScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if !activity {
-                VStack(spacing: 8) {
-                    Button {
-                        if !model.connected { navigation.selectedTab = hasSavedOpportunities ? 3 : 1 }
-                        else if let currentSetup = reviewProfileSetup { profileSheet = currentSetup.choosePDF ? .pdf : .editor }
-                        else { Task { await model.prepare(manualAppliedURLs: appliedURLs); reviewSheet = model.plan != nil } }
-                    } label: {
-                        Group {
-                            if dynamicTypeSize.isAccessibilitySize {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    if model.busy { ProgressView().tint(ApplyDesign.actionText) }
-                                    Text(actionTitle)
-                                        .font(.subheadline.weight(.semibold))
-                                        .multilineTextAlignment(.leading).lineLimit(nil)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            } else {
-                                HStack {
-                                    if model.busy { ProgressView().tint(ApplyDesign.actionText) }
-                                    Image(systemName: setup == nil ? "paperplane.fill" : "person.crop.rectangle")
-                                        .accessibilityHidden(true)
-                                    Text(actionTitle).font(.subheadline.weight(.semibold))
-                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 4)
-                                    Image(systemName: "arrow.forward")
-                                }
-                            }
-                        }.padding(16).frame(maxWidth: .infinity).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).foregroundStyle(ApplyDesign.actionText)
-                    .background(ApplyDesign.actionFill, in: RoundedRectangle(cornerRadius: 16))
-                    .accessibilityIdentifier(model.connected ? "applications.review" : "applications.manual")
-                    .accessibilityLabel(actionTitle)
-                    .disabled(model.busy || model.connected && model.selected.isEmpty)
-                    .opacity(model.busy || model.connected && model.selected.isEmpty ? 0.65 : 1)
-                    if model.connected && !dynamicTypeSize.isAccessibilitySize {
-                        Text(l10n("Confirmed submissions include a provider receipt."))
-                            .font(.caption).foregroundStyle(NativeDesign.muted).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).background(ApplyDesign.canvas)
+            if !activity && !reviewControlScrolls {
+                reviewControl.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10)
+                    .background(ApplyDesign.canvas)
             }
         }
         .sheet(item: $profileSheet) { destination in
@@ -502,6 +530,17 @@ struct NativeApplicationsScreen: View {
             }
         }
     }
+    private func opportunityDetails(_ job: [String: ApplicationValue]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(job["title"]?.string ?? l10n("Opportunity")).font(.headline).foregroundStyle(.primary)
+            Text(job["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
+            if let location = job["location"]?.string, !location.isEmpty {
+                Label(location, systemImage: "mappin").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
     private var opportunities: some View {
         VStack(alignment: .leading, spacing: 12) {
             opportunitiesHeader
@@ -520,32 +559,40 @@ struct NativeApplicationsScreen: View {
                 let job = row.value, id = row.id
                 let companyForInitial: String = job["company"]?.string ?? "?"
                 let companyInitial: String = String(companyForInitial.prefix(1)).uppercased()
+                let selected = model.selected.contains(id)
+                let selectionIcon = selected ? "checkmark.circle.fill" : "circle"
                 VStack(alignment: .leading, spacing: 12) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        opportunityDetails(job).accessibilityHidden(true)
+                    }
                     Button {
                         if model.selected.contains(id) { model.selected.remove(id) }
                         else if model.selected.count < 20 { model.selected.insert(id) }
                         else { model.message = "Review up to 20 opportunities in one batch." }
                     } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            Text(companyInitial)
-                                .font(.title3.weight(.semibold)).foregroundStyle(ApplyDesign.accent)
-                                .frame(width: 42, height: 42).background(ApplyDesign.accentSurface, in: RoundedRectangle(cornerRadius: 12))
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(job["title"]?.string ?? l10n("Opportunity")).font(.headline).foregroundStyle(.primary)
-                                Text(job["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
-                                if let location = job["location"]?.string, !location.isEmpty {
-                                    Label(location, systemImage: "mappin").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: model.selected.contains(id) ? "checkmark.circle.fill" : "circle")
-                                .font(.title2).foregroundStyle(model.selected.contains(id) ? ApplyDesign.accent : NativeDesign.muted)
-                                .frame(minWidth: 30, minHeight: 44)
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Label(l10n(selected ? "Selected" : "Select for application review"), systemImage: selectionIcon)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(selected ? ApplyDesign.accent : NativeDesign.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        } else {
+                            HStack(alignment: .top, spacing: 12) {
+                                Text(companyInitial)
+                                    .font(.title3.weight(.semibold)).foregroundStyle(ApplyDesign.accent)
+                                    .frame(width: 42, height: 42).background(ApplyDesign.accentSurface, in: RoundedRectangle(cornerRadius: 12))
+                                    .accessibilityHidden(true)
+                                opportunityDetails(job)
+                                Image(systemName: selectionIcon)
+                                    .font(.title2).foregroundStyle(selected ? ApplyDesign.accent : NativeDesign.muted)
+                                    .frame(minWidth: 30, minHeight: 44)
+                            }
                         }
                     }.buttonStyle(.plain).disabled(model.busy)
                         .accessibilityLabel(opportunityAccessibilityLabel(for: job))
                         .accessibilityIdentifier("applications.select." + id)
-                        .accessibilityValue(l10n(model.selected.contains(id) ? "Selected" : "Not selected"))
+                        .accessibilityValue(l10n(selected ? "Selected" : "Not selected"))
                         .accessibilityHint(l10n("Select for application review"))
                     VStack(alignment: .leading, spacing: 8) {
                         Text(l10n(job["provider"]?.string == "lever" ? "Lever · eligibility checked at review" : "Employer website"))
@@ -581,6 +628,7 @@ struct NativeApplicationsScreen: View {
                 Text(l10n("Application receipts")).font(.headline)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("applications.receipts")
                 if model.canExportApplicationReceipts {
                     Button { Task {
                         let result = await model.exportReceipts()

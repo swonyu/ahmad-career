@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -33,6 +33,7 @@ final class CareerFinderUITests: XCTestCase {
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
         if profileComparison { app.launchEnvironment["CAREER_UI_PROFILE_COMPARISON"] = "1" }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
+        if let applicationHistory { app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = applicationHistory }
         if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -159,7 +160,9 @@ final class CareerFinderUITests: XCTestCase {
             var bottom = min(viewport.maxY, tabs.exists ? tabs.frame.minY - 8 : viewport.maxY - 8)
             let reviewAction = app.buttons["applications.review"]
             let action = reviewAction.exists ? reviewAction : app.buttons["applications.manual"]
-            if action.exists && action.isHittable { bottom = min(bottom, action.frame.minY - 12) }
+            if action.exists && action.isHittable && !scroll.buttons[action.identifier].exists {
+                bottom = min(bottom, action.frame.minY - 12)
+            }
             viewport = CGRect(x: viewport.minX + 12, y: top, width: viewport.width - 24, height: bottom - top)
             XCTAssertGreaterThan(viewport.height, 120, "Application content must have a usable touch viewport")
             let targetFrame = target.exists ? target.frame : .null
@@ -4236,6 +4239,58 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatReportsApplicationReceiptsAndOpensActivity() {
+        for arabic in [false, true] {
+            let id = UUID().uuidString
+            let chat = arabic ? "المحادثة" : "Chat"
+            let apply = arabic ? "التقديم" : "Apply"
+            let receipts = arabic ? "إيصالات التقديم" : "Application receipts"
+            let question = arabic ? "وش صار على طلباتي؟" : "How many applications did I send?"
+            let expectedCounts = arabic ? ["١", "٢"] : ["1", "2"]
+            let app = launch(id: id, languages: arabic ? "(ar)" : "(en)", applicationHistory: "cv-details")
+            tab(chat, in: app)
+            sendChatCommand(question, in: app)
+            let reply = app.staticTexts["voice.reply"]
+            XCTAssertTrue(reply.waitForExistence(timeout: 20))
+            guard reply.label.hasPrefix(receipts) else {
+                captureObservation("chat-receipts-before", app: app, details: reply.label)
+                return XCTFail("Chat must report the receipt states. Actual reply: \(reply.label)")
+            }
+            XCTAssertEqual(reply.label.split(whereSeparator: { !$0.isNumber }).map(String.init), expectedCounts,
+                           "The draft and test confirmations cannot count as provider-confirmed sends")
+            XCTAssertTrue(reply.label.contains(arabic ? "بحاجة إلى تحقق" : "To verify"))
+            capture("chat-application-receipts-\(arabic ? "ar" : "en")", app: app)
+            let activity = app.buttons["chat.applicationActivity"]
+            reveal(activity, in: app)
+            XCTAssertEqual(activity.label, arabic ? "عرض إيصالات الإرسال" : "View receipts")
+            activity.tap()
+            XCTAssertTrue(app.tabBars.buttons[apply].isSelected)
+            let heading = app.staticTexts["applications.receipts"]
+            XCTAssertEqual(waitForObservation(timeout: 12) {
+                heading.exists && contentViewport(in: app).contains(heading.frame)
+            }, .completed, "The activity shortcut must put the actual receipts on screen")
+            XCTAssertTrue(app.staticTexts["Synthetic confirmed example"].exists)
+            XCTAssertFalse(app.buttons["application.review.submit"].exists, "Viewing receipts does not open submission review")
+            capture("chat-receipts-activity-\(arabic ? "ar" : "en")", app: app)
+            app.terminate()
+
+            if !arabic {
+                let cached = launch(id: id, applicationHistory: "cv-details-offline")
+                tab(chat, in: cached)
+                sendChatCommand(question, in: cached)
+                let saved = cached.staticTexts["voice.reply"]
+                XCTAssertTrue(saved.waitForExistence(timeout: 20))
+                XCTAssertTrue(saved.label.hasPrefix("Saved history from "), saved.label)
+                let counts = saved.label.split(whereSeparator: { !$0.isNumber }).suffix(2).map(String.init)
+                XCTAssertEqual(counts, expectedCounts, "Losing the connection must preserve the saved receipt counts")
+                XCTAssertTrue(cached.buttons["chat.applicationActivity"].exists)
+                capture("chat-application-receipts-saved", app: cached)
+                cached.terminate()
+            }
+        }
+    }
+
+    @MainActor
     func testChatExplainsWhenNothingIsReadyForFollowUpOrReview() {
         let app = launch()
         tab("Chat", in: app)
@@ -4245,6 +4300,10 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["chat.followUps"].exists)
         sendChatCommand("Continue my application review", in: app)
         XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == "No application reviews are ready to resume." }, .completed)
+        sendChatCommand("What is my application status?", in: app)
+        XCTAssertEqual(waitForObservation(timeout: 10) {
+            reply.exists && reply.label == "Application receipts are unavailable. Open Apply to check your workspace."
+        }, .completed)
         XCTAssertTrue(app.tabBars.buttons["Chat"].isSelected)
     }
 
@@ -5043,25 +5102,18 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testConnectedWorkspaceExplainsUnavailableSubmissionAtLargeText() {
-        for (availability, heading) in [("disabled", "Auto Apply is not activated"), ("unverified", "Submission availability is unverified")] {
-            let app = launch(largeText: true, availability: availability)
-            tab("Apply", in: app)
-            let review = app.buttons["applications.review"]
-            XCTAssertTrue(review.waitForExistence(timeout: 5))
-            XCTAssertEqual(review.label, "Select opportunities to check", "Connection alone must not promise live submission")
-            XCTAssertFalse(review.isEnabled, "An empty workspace cannot start an application review")
+        for (availability, arabic) in [("disabled", false), ("unverified", true)] {
+            let app = launch(largeText: true, availability: availability, connectedBookmark: true,
+                             languages: arabic ? "(ar)" : "(en)")
+            tab(arabic ? "التقديم" : "Apply", in: app)
             let content = app.scrollViews["applications.content"]
             XCTAssertTrue(content.waitForExistence(timeout: 5))
-            // These controls belong to this scroll view. A typed, scoped query
-            // avoids repeatedly resolving every element in the application.
+            XCTAssertGreaterThan(contentViewport(in: app).intersection(content.frame).height, app.frame.height * 0.6,
+                                 "The largest text must leave most of the phone available for scrolling")
             let explanation = content.staticTexts["applications.availability.heading"]
-            XCTAssertLessThan(review.frame.height, app.frame.height * 0.4,
-                              "The largest text setting must leave most of the phone available for scrolling content")
-            XCTAssertGreaterThan(review.frame.minY - app.navigationBars.firstMatch.frame.maxY, app.frame.height * 0.45,
-                                 "The fixed application action must leave a usable scrolling viewport above it")
             revealInApplicationContent(explanation, app: app)
             XCTAssertTrue(explanation.exists && explanation.isHittable, "Availability must be reachable inside the application workspace")
-            XCTAssertEqual(explanation.label, heading)
+            XCTAssertEqual(explanation.label, arabic ? "لم يُتحقق من إتاحة الإرسال" : "Auto Apply is not activated")
             capture("14-\(availability)-submission-explained", app: app)
             let refresh = content.buttons["applications.availability.refresh"]
             revealInApplicationContent(refresh, app: app)
@@ -5069,6 +5121,17 @@ final class CareerFinderUITests: XCTestCase {
             refresh.tap()
             XCTAssertTrue(explanation.exists, "Refreshing an offline service must preserve its explicit availability state")
             capture("15-\(availability)-refresh-reachable", app: app)
+            let review = content.buttons["applications.review"]
+            XCTAssertTrue(review.exists, "The full-size review button belongs inside the scroll view")
+            XCTAssertEqual(review.label, arabic ? "اختر فرصًا للتحقق منها" : "Select opportunities to check")
+            XCTAssertFalse(review.isEnabled, "Checking opportunities needs a selection")
+            let job = content.buttons["applications.select.connected-retained-record"]
+            revealInApplicationContent(job, app: app)
+            job.tap()
+            revealInApplicationContent(review, app: app)
+            XCTAssertTrue(review.isEnabled && review.isHittable)
+            XCTAssertEqual(review.label, arabic ? "التحقق من خيارات التقديم" : "Check application options")
+            capture("16-\(availability)-inline-review-reachable", app: app)
             app.terminate()
         }
     }

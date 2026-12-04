@@ -178,6 +178,7 @@
 "Application preparation checklist" = "Application preparation checklist";
 "Application profile" = "Application profile";
 "Application receipts" = "Application receipts";
+"Application receipts are unavailable. Open Apply to check your workspace." = "Application receipts are unavailable. Open Apply to check your workspace.";
 "Application record" = "Application record";
 "Application record for {0} at {1}" = "Application record for {0} at {1}";
 "Application record · bookmark removed" = "Application record · bookmark removed";
@@ -420,6 +421,7 @@
 "Confirm your professional record" = "Confirm your professional record";
 "Confirmed" = "Confirmed";
 "Confirmed by provider" = "Confirmed by provider";
+"Confirmed by provider · {0}" = "Confirmed by provider · {0}";
 "Confirmed means the provider accepted the application. It does not mean recruiter review, an interview or an offer." = "Confirmed means the provider accepted the application. It does not mean recruiter review, an interview or an offer.";
 "Confirmed receipts, pending outcomes and stopped applications stay separate." = "Confirmed receipts, pending outcomes and stopped applications stay separate.";
 "Confirmed submissions include a provider receipt." = "Confirmed submissions include a provider receipt.";
@@ -757,6 +759,7 @@
 "In Chat, ask “Import my CV” to choose a PDF in Files." = "In Chat, ask “Import my CV” to choose a PDF in Files.";
 "In Chat, ask “Open my follow-ups” to see the jobs you’re following up on." = "In Chat, ask “Open my follow-ups” to see the jobs you’re following up on.";
 "In Chat, ask “Review applications for this search” after a search finishes." = "In Chat, ask “Review applications for this search” after a search finishes.";
+"In Chat, ask “What is my application status?” to check your receipts." = "In Chat, ask “What is my application status?” to check your receipts.";
 "Include PDF résumé bytes" = "Include PDF résumé bytes";
 "Include what changed, over what period, and your own contribution. Avoid confidential employer data." = "Include what changed, over what period, and your own contribution. Avoid confidential employer data.";
 "Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust." = "Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust.";
@@ -828,6 +831,7 @@
 "Language" = "Language";
 "Language changes only this app’s display. Your saved data and account stay the same." = "Language changes only this app’s display. Your saved data and account stay the same.";
 "Last checked" = "Last checked";
+"Last checked application activity" = "Last checked application activity";
 "Last checked: " = "Last checked: ";
 "Last checked: {0}" = "Last checked: {0}";
 "Last name" = "Last name";
@@ -2051,6 +2055,7 @@
 "This workspace's private phone data was cleared and its phone connection disabled. Other workspaces, exported files and employer/cloud records are unchanged. Stop holds were retained." = "This workspace's private phone data was cleared and its phone connection disabled. Other workspaces, exported files and employer/cloud records are unchanged. Stop holds were retained.";
 "Time not recorded" = "Time not recorded";
 "To verify" = "To verify";
+"To verify · {0}" = "To verify · {0}";
 "Tools and responsibilities" = "Tools and responsibilities";
 "Track this application" = "Track this application";
 "Track this opportunity" = "Track this opportunity";

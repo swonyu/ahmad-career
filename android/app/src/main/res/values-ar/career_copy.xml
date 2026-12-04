@@ -180,6 +180,7 @@
     <string name="c_d204aae01946" formatted="false">"قائمة التحقق من إعداد التقديم"</string>
     <string name="c_57af318d79ea" formatted="false">"ملف التقديم"</string>
     <string name="c_a047d5fa6296" formatted="false">"إيصالات التقديم"</string>
+    <string name="c_a7731df65887" formatted="false">"إيصالات التقديم غير متاحة. افتح التقديم للتحقّق من مساحة عملك."</string>
     <string name="c_f11c8100aeed" formatted="false">"سجل التقديم"</string>
     <string name="c_7f899ab3518e" formatted="false">"سجل التقديم لوظيفة {0} لدى {1}"</string>
     <string name="c_63b001972a44" formatted="false">"سجل تقديم · أُزيلت العلامة المرجعية"</string>
@@ -422,6 +423,7 @@
     <string name="c_a2748c18d435" formatted="false">"تأكّد من صحة سجلك المهني"</string>
     <string name="c_fe00b67b6dd1" formatted="false">"تم تأكيد الإرسال"</string>
     <string name="c_ada40d134b0a" formatted="false">"مؤكد من مزوّد الخدمة"</string>
+    <string name="c_99832ecf9bc6" formatted="false">"مؤكد من مزوّد الخدمة · {0}"</string>
     <string name="c_a6c66425fa8c" formatted="false">"تعني «مؤكد» أن مزوّد الخدمة قَبِل الطلب. لا يعني ذلك أن مسؤول التوظيف راجعه أو أنك حصلت على مقابلة أو عرض."</string>
     <string name="c_56b3daee73c8" formatted="false">"تبقى إيصالات الإرسال المؤكدة والنتائج المعلّقة والطلبات المتوقفة منفصلة."</string>
     <string name="c_19e69696a67d" formatted="false">"تتضمن طلبات التقديم المؤكدة إيصالًا من مزوّد الخدمة."</string>
@@ -759,6 +761,7 @@
     <string name="c_d1613d240ec7" formatted="false">"في المحادثة، اكتب «استورد سيرتي الذاتية» لاختيار ملف PDF من تطبيق الملفات."</string>
     <string name="c_9a588c43a85a" formatted="false">"اكتب «افتح متابعاتي» في المحادثة لعرض الوظائف التي تتابعها."</string>
     <string name="c_18e3f266408f" formatted="false">"في المحادثة، اكتب «راجع طلبات هذا البحث» بعد انتهاء البحث."</string>
+    <string name="c_746aab909ceb" formatted="false">"اكتب «ما حالة طلباتي؟» في المحادثة للتحقّق من إيصالات التقديم."</string>
     <string name="c_22c74836100a" formatted="false">"تضمين بيانات السيرة الذاتية بصيغة PDF"</string>
     <string name="c_fc5b4dd36319" formatted="false">"اذكر ما تغيّر، والفترة الزمنية، ومساهمتك الشخصية. تجنّب بيانات جهة العمل السرية."</string>
     <string name="c_7d13bc7f6d92" formatted="false">"تتضمن ملفك الشخصي والوظائف المحفوظة والملاحظات والتواريخ وسجل التغييرات والتعديلات غير المكتملة ونسخ إيصالات الإرسال والبحث الأخير. يمكن لأي شخص بحوزته ملف JSON هذا قراءته. احفظه في مكان تثق به."</string>
@@ -830,6 +833,7 @@
     <string name="c_a4fe65264ef7" formatted="false">"اللغة"</string>
     <string name="c_ccaf5a9f6574" formatted="false">"يتغير عرض هذا التطبيق فقط عند تغيير اللغة. تبقى بياناتك المحفوظة وحسابك كما هما."</string>
     <string name="c_0c0c351a9713" formatted="false">"آخر تحقق"</string>
+    <string name="c_c582881305e7" formatted="false">"آخر حالة معروفة لطلبات التقديم"</string>
     <string name="c_c3bea8c164c9" formatted="false">"آخر تحقق: "</string>
     <string name="c_33dcc1a004e3" formatted="false">"آخر تحقق: {0}"</string>
     <string name="c_7b4888049459" formatted="false">"اسم العائلة"</string>
@@ -2053,6 +2057,7 @@
     <string name="c_cd623486f919" formatted="false">"مُسحت البيانات الخاصة بمساحة العمل هذه على الهاتف وعُطل اتصالها به. لم تتغير مساحات العمل الأخرى أو الملفات المصدّرة أو السجلات لدى جهة العمل والخدمة السحابية. احتُفظ بأقفال الإيقاف."</string>
     <string name="c_9bfe7039c408" formatted="false">"لم يُسجَّل الوقت"</string>
     <string name="c_a5beb36e1f69" formatted="false">"بحاجة إلى تحقق"</string>
+    <string name="c_b2df0052fb8c" formatted="false">"بحاجة إلى تحقق · {0}"</string>
     <string name="c_550acf516bbe" formatted="false">"الأدوات والمسؤوليات"</string>
     <string name="c_0f367fa2e43b" formatted="false">"متابعة هذا الطلب"</string>
     <string name="c_76c176df00fb" formatted="false">"متابعة هذه الفرصة"</string>

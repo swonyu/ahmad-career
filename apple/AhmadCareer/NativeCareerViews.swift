@@ -111,6 +111,7 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var searchNavigationID = UUID()
     @Published var savedNavigationID: UUID?
     @Published var chatSearchRevealRequest: ChatSearchReveal?
+    @Published var applicationActivityRequest: UUID?
     func openSettings() { showingSettings = true }
     func openTab(_ tab: Int) {
         showingSettings = false
@@ -119,6 +120,10 @@ final class NativeCareerNavigation: ObservableObject {
     func openFollowUps() {
         savedNavigationID = UUID()
         openTab(3)
+    }
+    func openApplicationActivity() {
+        applicationActivityRequest = UUID()
+        openTab(2)
     }
     func openChatSearchResults(_ destination: ChatSearchReveal.Destination) {
         let request = ChatSearchReveal(destination: destination)

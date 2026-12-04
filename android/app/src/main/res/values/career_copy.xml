@@ -180,6 +180,7 @@
     <string name="c_d204aae01946" formatted="false">"Application preparation checklist"</string>
     <string name="c_57af318d79ea" formatted="false">"Application profile"</string>
     <string name="c_a047d5fa6296" formatted="false">"Application receipts"</string>
+    <string name="c_a7731df65887" formatted="false">"Application receipts are unavailable. Open Apply to check your workspace."</string>
     <string name="c_f11c8100aeed" formatted="false">"Application record"</string>
     <string name="c_7f899ab3518e" formatted="false">"Application record for {0} at {1}"</string>
     <string name="c_63b001972a44" formatted="false">"Application record · bookmark removed"</string>
@@ -422,6 +423,7 @@
     <string name="c_a2748c18d435" formatted="false">"Confirm your professional record"</string>
     <string name="c_fe00b67b6dd1" formatted="false">"Confirmed"</string>
     <string name="c_ada40d134b0a" formatted="false">"Confirmed by provider"</string>
+    <string name="c_99832ecf9bc6" formatted="false">"Confirmed by provider · {0}"</string>
     <string name="c_a6c66425fa8c" formatted="false">"Confirmed means the provider accepted the application. It does not mean recruiter review, an interview or an offer."</string>
     <string name="c_56b3daee73c8" formatted="false">"Confirmed receipts, pending outcomes and stopped applications stay separate."</string>
     <string name="c_19e69696a67d" formatted="false">"Confirmed submissions include a provider receipt."</string>
@@ -759,6 +761,7 @@
     <string name="c_d1613d240ec7" formatted="false">"In Chat, ask “Import my CV” to choose a PDF in Files."</string>
     <string name="c_9a588c43a85a" formatted="false">"In Chat, ask “Open my follow-ups” to see the jobs you’re following up on."</string>
     <string name="c_18e3f266408f" formatted="false">"In Chat, ask “Review applications for this search” after a search finishes."</string>
+    <string name="c_746aab909ceb" formatted="false">"In Chat, ask “What is my application status?” to check your receipts."</string>
     <string name="c_22c74836100a" formatted="false">"Include PDF résumé bytes"</string>
     <string name="c_fc5b4dd36319" formatted="false">"Include what changed, over what period, and your own contribution. Avoid confidential employer data."</string>
     <string name="c_7d13bc7f6d92" formatted="false">"Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust."</string>
@@ -830,6 +833,7 @@
     <string name="c_a4fe65264ef7" formatted="false">"Language"</string>
     <string name="c_ccaf5a9f6574" formatted="false">"Language changes only this app’s display. Your saved data and account stay the same."</string>
     <string name="c_0c0c351a9713" formatted="false">"Last checked"</string>
+    <string name="c_c582881305e7" formatted="false">"Last checked application activity"</string>
     <string name="c_c3bea8c164c9" formatted="false">"Last checked: "</string>
     <string name="c_33dcc1a004e3" formatted="false">"Last checked: {0}"</string>
     <string name="c_7b4888049459" formatted="false">"Last name"</string>
@@ -2053,6 +2057,7 @@
     <string name="c_cd623486f919" formatted="false">"This workspace\'s private phone data was cleared and its phone connection disabled. Other workspaces, exported files and employer/cloud records are unchanged. Stop holds were retained."</string>
     <string name="c_9bfe7039c408" formatted="false">"Time not recorded"</string>
     <string name="c_a5beb36e1f69" formatted="false">"To verify"</string>
+    <string name="c_b2df0052fb8c" formatted="false">"To verify · {0}"</string>
     <string name="c_550acf516bbe" formatted="false">"Tools and responsibilities"</string>
     <string name="c_0f367fa2e43b" formatted="false">"Track this application"</string>
     <string name="c_76c176df00fb" formatted="false">"Track this opportunity"</string>

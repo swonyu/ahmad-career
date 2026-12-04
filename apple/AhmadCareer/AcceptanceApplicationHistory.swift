@@ -9,13 +9,17 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
     let workspaceID = "offline-cv-history-workspace"
     var token: String?
     private let root: URL
+    private let offline: Bool
     private let recordedAt = "2026-11-21T18:00:00Z"
     // Historical attempts keep their fixed dates; this separate unsent review must remain current on every CI run.
     private let reviewExpiresAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(24 * 60 * 60))
     private let pdfHash = String(repeating: "a", count: 64)
     private let manualRecordID = "CFA00000-0000-4000-8000-000000000001"
 
-    init(root: URL) { self.root = root }
+    init(root: URL, offline: Bool = false) {
+        self.root = root
+        self.offline = offline
+    }
 
     var profile: [String: ApplicationValue] {
         var value = PhoneApplicationProfile().payload()
@@ -132,6 +136,7 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
             throw MobileApplicationError(message: "The synthetic CV-history fixture permits workspace reads only.")
         }
         try record(accepted: true)
+        if offline { throw URLError(.notConnectedToInternet) }
         return ["ok": .bool(true), "workspaceId": .string(workspaceID), "profile": .object(profile),
             "jobs": .array([.object(reviewJob), .object(manualJob)]), "attempts": .array(attempts.map(ApplicationValue.object)),
             "recoverablePlans": .array([.object(plan)]), "activePlanIds": .array([]), "mode": .string("test"),

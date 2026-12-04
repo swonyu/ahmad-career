@@ -11,6 +11,7 @@ private enum CareerChatDestination: String, Equatable {
     case firstResult = "First result", searchReview = "Review this search", jobAlerts = "New job alerts"
     case manageJobAlerts = "Job alerts", cvPicker = "Choose a PDF CV"
     case followUps = "Follow-ups", continueReview = "Continue application review"
+    case applicationActivity = "Application receipts"
 }
 
 private enum CareerChatHelpTopic: Equatable {
@@ -48,7 +49,7 @@ private enum CareerChatHelpTopic: Equatable {
 
 @MainActor
 private enum CareerVoiceAction: Equatable {
-    case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, cv
+    case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, cv, applicationStatus
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let explicitJob = #"(?<![\p{L}\p{N}])(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies)|"#
@@ -81,7 +82,7 @@ private enum CareerVoiceAction: Equatable {
         }
         let direct = parse(command, cityFollowUp: followUp, previous: previous, sources: sources)
         switch direct {
-        case .followUps, .open(.followUps), .open(.continueReview), .open(.searchReview),
+        case .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
              .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult:
             return (direct, false)
         default: break
@@ -159,6 +160,13 @@ private enum CareerVoiceAction: Equatable {
              "view follow-ups", "افتح متابعاتي", "اعرض متابعاتي", "اعرض المتابعات": return .open(.followUps)
         case "continue application review", "continue my application review", "resume my application review",
              "تابع مراجعة طلباتي", "أكمل مراجعة طلباتي", "اكمل مراجعة طلباتي": return .open(.continueReview)
+        case "application status", "my application status", "what is my application status", "check my application status",
+             "how can i check my application status", "what's the status of my applications", "what’s the status of my applications",
+             "how many applications did i send", "how many applications have i sent", "how many jobs have i applied to",
+             "did my applications go through", "show my application receipts", "where can i see my application receipts",
+             "حالة طلباتي", "ما حالة طلباتي", "وش صار على طلباتي", "كم طلب أرسلت", "كم طلب تقديم أرسلت",
+             "كم وظيفة قدمت عليها", "اعرض إيصالات طلباتي":
+            return .applicationStatus
         case "open settings", "go to settings", "افتح الإعدادات": return .open(.settings)
         case "open my profile", "open my application profile", "افتح ملف التقديم": return .open(.profile)
         case "import my cv", "upload my cv", "add my cv", "replace my cv", "scan my cv", "autofill from my cv",
@@ -514,6 +522,10 @@ struct NativeVoiceAssistant: View {
                                 Button { open(.followUps, searchRevision: nil) } label: {
                                     Label(l10n("View follow-ups"), systemImage: "calendar").frame(minHeight: 44)
                                 }.accessibilityIdentifier("chat.followUps")
+                            } else if replyDestination == .applicationActivity {
+                                Button { open(.applicationActivity, searchRevision: nil) } label: {
+                                    Label(l10n("View receipts"), systemImage: "list.bullet.rectangle").frame(minHeight: 44)
+                                }.accessibilityIdentifier("chat.applicationActivity")
                             }
                             Button { audio.read(reply, locale: speechLocale) } label: {
                                 Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
@@ -695,6 +707,7 @@ struct NativeVoiceAssistant: View {
         case .start: navigation.openTab(0)
         case .search: navigation.openTab(1)
         case .apply: navigation.openTab(2)
+        case .applicationActivity: navigation.openApplicationActivity()
         case .saved: navigation.openTab(3)
         case .followUps: navigation.openFollowUps()
         case .continueReview:
@@ -762,6 +775,8 @@ struct NativeVoiceAssistant: View {
             if count > 0 || !applications.activeFollowUpDays.isEmpty { replyDestination = .followUps }
             guard count > 0 else { return l10n("No follow-ups due.") }
             return l10n.format("Due follow-ups · {0}", [count.formatted(.number.locale(l10n.locale))])
+        case .applicationStatus:
+            return await describeApplicationStatus()
         case .cv:
             replyDestination = .profile
             let readiness = applications.profileReadiness
@@ -805,6 +820,29 @@ struct NativeVoiceAssistant: View {
         case nil:
             return l10n("Try asking me to find jobs, open Saved, or check your CV.")
         }
+    }
+
+    private func describeApplicationStatus() async -> String {
+        let scope = applications.workspaceScope
+        let refreshed = applications.connected ? await applications.refresh() : false
+        guard !Task.isCancelled, applications.workspaceScope == scope else { return "" }
+        replyDestination = .applicationActivity
+
+        let heading: String
+        if refreshed {
+            heading = l10n("Application receipts")
+        } else if let date = ApplicationReviewPolicy.date(applications.applicationHistorySavedAt) {
+            heading = l10n.format("Saved history from {0}. Connect and refresh to check the latest status.",
+                                  [l10n.date(date, includeTime: true)])
+        } else if applications.showingSavedApplicationHistory || applications.hasFreshWorkspace {
+            heading = l10n("Last checked application activity")
+        } else {
+            return l10n("Application receipts are unavailable. Open Apply to check your workspace.")
+        }
+        let confirmed = CurrentSearchApplicationPolicy.countText(applications.displayConfirmedApplicationCount, locale: l10n.locale)
+        let uncertain = CurrentSearchApplicationPolicy.countText(applications.displayUncertainApplicationCount, locale: l10n.locale)
+        return [heading, l10n.format("Confirmed by provider · {0}", [confirmed]),
+                l10n.format("To verify · {0}", [uncertain])].joined(separator: "\n")
     }
 
     private func describeFirstResult(at revision: UUID?, comparingProfile: Bool) async -> String {
@@ -876,7 +914,7 @@ struct NativeVoiceAssistant: View {
         case .apply:
             return [l10n("In Chat, ask “Review applications for this search” after a search finishes."),
                     l10n("In Chat, ask “Continue my application review” to pick up a prepared review."),
-                    l10n("Open Apply to review drafts and application status."),
+                    l10n("In Chat, ask “What is my application status?” to check your receipts."),
                     l10n("When a job opens the employer site, review your details and submit there.")]
         case .settings:
             return [l10n("Tap the gear to open Settings."),

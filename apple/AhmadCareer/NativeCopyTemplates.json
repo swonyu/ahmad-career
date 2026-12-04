@@ -875,6 +875,14 @@
     "arguments": 1
   },
   {
+    "key": "Confirmed by provider · {0}",
+    "parts": [
+      "Confirmed by provider · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Open employer board for {0}",
     "parts": [
       "Open employer board for ",
@@ -1447,6 +1455,14 @@
     "key": "Role words: {0}",
     "parts": [
       "Role words: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "To verify · {0}",
+    "parts": [
+      "To verify · ",
       ""
     ],
     "arguments": 1
