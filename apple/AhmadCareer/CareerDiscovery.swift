@@ -1098,22 +1098,22 @@ final class CareerDiscoveryStore: ObservableObject {
         query.keywords = ""
         await search()
     }
-    private var completeSearchPageForReview: DiscoveryPage? {
-        guard !isSearching, !restoredResults, !needsNewSearch, storageReadable,
-              lastQuery == query, let page, page.status == "complete", !page.limited,
+    private var completeCurrentSearchPage: DiscoveryPage? {
+        guard currentSearchQuery != nil, storageReadable,
+              let page, page.status == "complete", !page.limited,
               page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) else {
             return nil
         }
         return page
     }
     func reviewMatchCount(at revision: UUID?) -> Int? {
-        guard let revision, revision == searchRevision, currentSearchQuery != nil else { return nil }
-        return completeSearchPageForReview?.totalMatches
+        guard let revision, revision == searchRevision else { return nil }
+        return completeCurrentSearchPage?.totalMatches
     }
     /// Follow the exact cursor chain that belongs to the visible, complete search.
     /// The server rejects a changed search snapshot with 409. Nothing is submitted here.
     func currentSearchApplicationSnapshot() async throws -> CurrentSearchApplicationSnapshot {
-        guard let captured = lastQuery, let first = completeSearchPageForReview else {
+        guard let captured = currentSearchQuery, let first = completeCurrentSearchPage else {
             throw DiscoveryFailure(message: "Run a complete current search before reviewing all results.")
         }
         let capturedScope = scope
@@ -1127,10 +1127,8 @@ final class CareerDiscoveryStore: ObservableObject {
         var cursor = capturedPageCursor
         var rateLimitWaits = 0
         func stillCurrent() -> Bool {
-            scope == capturedScope && searchRevision == capturedRevision
-                && query == captured && lastQuery == captured && !isSearching
-                && !restoredResults && !needsNewSearch && page?.nextCursor == capturedPageCursor
-                && jobs == capturedJobs
+            scope == capturedScope && searchRevision == capturedRevision && currentSearchQuery == captured
+                && page?.nextCursor == capturedPageCursor && jobs == capturedJobs
         }
         guard stillCurrent(), identifiers.count == collected.count, collected.count <= capturedTotal else {
             throw DiscoveryFailure(message: "These search results changed. Search again before reviewing applications.")
@@ -1177,12 +1175,8 @@ final class CareerDiscoveryStore: ObservableObject {
     var currentScope: PhoneRecordScope { scope }
     var lastSearchSources: [String]? { lastSearchSourceIds }
     var watchableQuery: DiscoveryQuery? {
-        guard storageReadable, !isSearching, !restoredResults, !needsNewSearch,
-              let lastQuery, lastQuery == query, let page, page.status == "complete", !page.limited,
-              let sources = lastSearchSourceIds, !sources.isEmpty,
-              page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil })
-        else { return nil }
-        return lastQuery
+        guard completeCurrentSearchPage != nil, let sources = lastSearchSourceIds, !sources.isEmpty else { return nil }
+        return currentSearchQuery
     }
     #endif
     var newJobIDs: Set<String> { searchNewResult?.baselineReset == true ? [] : Set(searchNewResult?.newIds ?? []) }

@@ -463,10 +463,11 @@ final class CareerSearchAlerts: ObservableObject {
         busy = true; statusKey = nil; newCount = nil
         defer { busy = false }
         let scope = discovery.currentScope
+        let revision = discovery.searchRevision
         let ticket = generation
         await readPermission(requestIfUnknown: true)
         guard !Task.isCancelled, ticket == generation, discovery.currentScope == scope,
-              discovery.watchableQuery == captured else { return }
+              discovery.searchRevision == revision, discovery.watchableQuery == captured else { return }
         guard permission == .allowed else {
             statusKey = "Notifications are off. Enable them in iPhone Settings to watch a search."
             return
@@ -474,7 +475,7 @@ final class CareerSearchAlerts: ObservableObject {
         do {
             let snapshot = try await fetchComplete(query: captured, expectedSources: discovery.lastSearchSources)
             guard !Task.isCancelled, ticket == generation, discovery.currentScope == scope,
-                  discovery.watchableQuery == captured else { return }
+                  discovery.searchRevision == revision, discovery.watchableQuery == captured else { return }
             var fixed = captured
             fixed.sources = snapshot.sources
             let stamp = now()

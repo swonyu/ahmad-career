@@ -667,6 +667,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
     let workspaceID = "offline-current-search-workspace"
     var token: String?
     private let mode: String
+    private var firstPageRequests = 0
     private var savedJobs: [[String: ApplicationValue]] = []
     private var attempts: [[String: ApplicationValue]] = []
     private var plans: [[String: ApplicationValue]] = []
@@ -736,8 +737,13 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if mode == "failed-refresh", cursor == nil {
+            firstPageRequests += 1
+            if firstPageRequests == 2 { throw URLError(.notConnectedToInternet) }
+        }
         let checked = ISO8601DateFormatter().string(from: Date())
-        let resultCount = mode == "cooldown-review" ? 2 : (["prefilled-choices", "cv-rereview"].contains(mode) ? 1 : 25)
+        let resultCount = ["cooldown-review", "failed-refresh"].contains(mode)
+            ? 2 : (["prefilled-choices", "cv-rereview"].contains(mode) ? 1 : 25)
         let all = (1...resultCount).map { number in
             DiscoveryJob(id: "fixture-bulk-\(number)", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: String(format: "Synthetic role %02d", number), company: "Synthetic employer",

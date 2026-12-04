@@ -4384,6 +4384,65 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testFailedRefreshKeepsJobsButRequiresASuccessfulRetryForActions() {
+        let app = launch(currentSearchApply: "failed-refresh")
+        tab("Search", in: app)
+        let search = app.buttons["discovery.search"]
+        reveal(search, in: app)
+        search.tap()
+
+        let review = app.buttons["discovery.currentSearchApply"]
+        reveal(review, in: app)
+        XCTAssertTrue(review.isEnabled)
+        let alerts = app.buttons["discovery.alerts.shortcut"]
+        XCTAssertTrue(alerts.isHittable)
+        alerts.tap()
+        let watch = app.buttons["discovery.alerts.enable"]
+        reveal(watch, in: app)
+        XCTAssertTrue(watch.isEnabled)
+
+        revealTowardTop(search, in: app, swipes: 14)
+        search.tap()
+        let issue = app.staticTexts["discovery.error"]
+        reveal(issue, in: app)
+        XCTAssertTrue(issue.label.contains("previous results are kept"))
+        let retained = element("discovery.job.fixture-bulk-1", app: app)
+        reveal(retained, in: app)
+        XCTAssertTrue(retained.exists)
+        let reviewOffered = review.exists && review.isEnabled
+
+        alerts.tap()
+        let needsSearch = app.staticTexts["Complete a successful search before turning on job alerts."]
+        XCTAssertEqual(waitForObservation(timeout: 5) { watch.exists || needsSearch.exists }, .completed)
+        let watchOffered = watch.exists && watch.isEnabled
+        if reviewOffered || watchOffered {
+            captureObservation("actions-after-failed-refresh", app: app,
+                               details: "Review offered: \(reviewOffered). New alert offered: \(watchOffered).")
+        }
+        XCTAssertEqual([reviewOffered, watchOffered], [false, false],
+                       "A failed refresh must keep the old rows available and wait for a successful search before enabling actions")
+
+        revealTowardTop(retained, in: app, swipes: 12)
+        XCTAssertTrue(retained.label.contains("Previous result · check employer"))
+        retained.tap()
+        let freshness = element("discovery.detail.freshness", app: app)
+        XCTAssertTrue(freshness.waitForExistence(timeout: 5) && freshness.label.contains("Previous result"))
+        let posting = element("discovery.externalPosting", app: app)
+        reveal(posting, in: app)
+        XCTAssertEqual(posting.label, "Open employer posting")
+        app.navigationBars["Opportunity"].buttons.firstMatch.tap()
+
+        let retry = app.buttons["discovery.retry"]
+        revealTowardTop(retry, in: app, swipes: 14)
+        retry.tap()
+        reveal(review, in: app)
+        XCTAssertTrue(review.isEnabled)
+        alerts.tap()
+        reveal(watch, in: app)
+        XCTAssertTrue(watch.isEnabled)
+    }
+
+    @MainActor
     func testSearchEmptyAndFailurePreservesPreviousResults() {
         let app = launch(recoverableRetry: true); tab("Search", in: app)
         replace(app.textFields["discovery.keywords"], with: "nothing matches", in: app)

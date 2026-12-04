@@ -429,13 +429,14 @@ struct NativeDiscoveryScreen: View {
                             .accessibilityIdentifier("discovery.empty.chooseBoards")
                     }
                 } else {
-                    Button(action: openCurrentSearchReview) {
-                        Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
-                              systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    if (discovery.reviewMatchCount(at: discovery.searchRevision) ?? 0) > 0 {
+                        Button(action: openCurrentSearchReview) {
+                            Label(l10n(applications.submissionAvailable ? "Auto Apply to current results" : "Review current results"),
+                                  systemImage: applications.submissionAvailable ? "paperplane" : "list.bullet.rectangle")
+                                .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }.accessibilityIdentifier("discovery.currentSearchApply")
                     }
-                    .disabled(discovery.isSearching)
-                    .accessibilityIdentifier("discovery.currentSearchApply")
+                    let showingEarlierResults = discovery.currentSearchQuery == nil
                     let visibleJobs = discovery.visibleJobs
                     let arabicResults = l10n.locale.language.languageCode?.identifier == "ar"
                     let boardCaptions = DiscoveryPresentation.ResultBoardCaptions(
@@ -454,7 +455,7 @@ struct NativeDiscoveryScreen: View {
                             NativeSearchInlineAdCard(candidate: presentedSearchAd,
                                                      onImpression: { confirmSearchAdImpression(token) })
                         }
-                        NavigationLink { NativeDiscoveryJobDetail(job: job, restored: discovery.restoredResults) } label: {
+                        NavigationLink { NativeDiscoveryJobDetail(job: job, restored: showingEarlierResults) } label: {
                             VStack(alignment: .leading, spacing: 7) {
                                 if discovery.newJobIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
@@ -478,7 +479,7 @@ struct NativeDiscoveryScreen: View {
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.job.metadata.\(job.id)")
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
-                                if job.stale || discovery.restoredResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
+                                if job.stale || showingEarlierResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
                             }.padding(.vertical, 6)
                         }.accessibilityIdentifier("discovery.job.\(job.id)")
                         .id("discovery.result." + job.id)
@@ -674,7 +675,7 @@ struct NativeDiscoveryScreen: View {
     }
     private var watchingCurrentSearch: Bool {
         guard let watch = searchAlerts.watch, watch.scope == discovery.currentScope,
-              let lastQuery = discovery.lastQuery, let sources = discovery.lastSearchSources,
+              let lastQuery = discovery.watchableQuery, let sources = discovery.lastSearchSources,
               sources == watch.sources else { return false }
         return DiscoveryHistoryPolicy.key(for: lastQuery, sourceIDs: sources)
             == DiscoveryHistoryPolicy.key(for: watch.query, sourceIDs: watch.sources)
@@ -707,6 +708,7 @@ struct NativeDiscoveryScreen: View {
         Task { await discovery.search() }
     }
     private func openCurrentSearchReview() {
+        guard (discovery.reviewMatchCount(at: discovery.searchRevision) ?? 0) > 0 else { return }
         focusedField = nil
         showingCurrentSearchApply = true
     }
