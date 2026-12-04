@@ -162,6 +162,7 @@ struct NativeDiscoveryScreen: View {
                         .accessibilityLabel(l10n("Job title or keyword"))
                         .accessibilityIdentifier("discovery.keywords")
                 }
+                .id("discovery.searchForm")
                 if !profileRoleShortcuts.isEmpty && profileRoleShortcuts != [discovery.query.keywords] {
                     Button { focusedField = nil; profileRolesExpanded.toggle() } label: {
                         Label(l10n("Choose a job title from your saved profile"), systemImage: profileRolesExpanded ? "chevron.up" : "chevron.down")
@@ -629,6 +630,17 @@ struct NativeDiscoveryScreen: View {
             if let job = openedChatResult { NativeDiscoveryJobDetail(job: job, restored: false) }
         }
         .toolbar {
+            if discovery.page != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        focusedField = nil
+                        scroll.scrollTo("discovery.searchForm", anchor: .top)
+                    } label: {
+                        Label(l10n("Edit search filters"), systemImage: "slider.horizontal.3")
+                            .labelStyle(.iconOnly)
+                    }.accessibilityIdentifier("discovery.editFilters")
+                }
+            }
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

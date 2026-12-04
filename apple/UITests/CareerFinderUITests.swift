@@ -3729,6 +3729,67 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatResultsReturnToEditableSearchFilters() {
+        for arabic in [false, true] {
+            let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let city = arabic ? "الرياض" : "Riyadh"
+            let results = app.buttons["voice.results"]
+            let filters = app.buttons["discovery.editFilters"]
+
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف Synthetic في \(city)" : "Find Synthetic jobs in \(city)", in: app)
+            reveal(results, in: app)
+            results.tap()
+
+            let job = element("discovery.job.fixture-bulk-1", app: app)
+            reveal(job, in: app)
+            let previousY = job.frame.minY
+            job.tap()
+            let detail = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Synthetic role 01"].exists)
+            detail.buttons.firstMatch.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                job.exists && job.isHittable && abs(job.frame.minY - previousY) <= 44
+            }, .completed, "Back keeps the result visible")
+
+            let suffix = arabic ? "ar" : "en"
+            capture("search-filters-return-\(suffix)", app: app)
+            XCTAssertTrue(filters.waitForExistence(timeout: 5) && filters.isHittable,
+                          "Search filters should be one tap away from the result")
+            XCTAssertEqual(filters.label, arabic ? "تعديل مرشحات البحث" : "Edit search filters")
+            filters.tap()
+            let role = element("discovery.keywords", app: app)
+            let location = app.textFields["discovery.location"]
+            let remote = app.switches["discovery.remote"]
+            let shown = waitForObservation(timeout: 5) {
+                [role, location, remote].allSatisfy {
+                    $0.exists && $0.isHittable && contentViewport(in: app).contains($0.frame)
+                }
+            }
+            if shown != .completed { captureObservation("search-filters-not-reachable", app: app, details: suffix) }
+            XCTAssertEqual(shown, .completed)
+            XCTAssertEqual((role.value as? String)?.lowercased(), "synthetic")
+            XCTAssertEqual(location.value as? String, city)
+            XCTAssertEqual(remote.value as? String, "0")
+            XCTAssertFalse(app.keyboards.firstMatch.isHittable, "Jumping to the filters leaves the fields unfocused")
+            capture("search-filters-restored-\(suffix)", app: app)
+
+            tab(chat, in: app)
+            reveal(results, in: app)
+            XCTAssertTrue(results.isHittable, "The original Chat link still points to the same search")
+            tab(arabic ? "البحث" : "Search", in: app)
+            remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(remote.value as? String, "1")
+            XCTAssertFalse(app.buttons["discovery.searchOutcome"].exists, "An unsent edit does not refresh Search results")
+            tab(chat, in: app)
+            XCTAssertFalse(results.exists, "Unsent filter changes invalidate the old Chat link")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testLaterStaleBoardMarksOnlyItsRetainedFirstPageRow() {
         let app = launch(retainedStaleRows: true)
         tab("Search", in: app)
