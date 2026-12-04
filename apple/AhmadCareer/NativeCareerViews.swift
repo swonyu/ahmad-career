@@ -466,6 +466,7 @@ private struct NativeCriteriaSection: View {
 
 private struct NativeSavedScreen: View {
     @NativeLocalization private var l10n
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
@@ -543,6 +544,13 @@ private struct NativeSavedScreen: View {
         }
     }
     var body: some View {
+        if #available(iOS 26.0, *), dynamicTypeSize.isAccessibilitySize {
+            savedList.searchToolbarBehavior(.minimize)
+        } else {
+            savedList
+        }
+    }
+    private var savedList: some View {
         NativeList {
             Section {
                 Picker(selection: $filter) {
@@ -656,9 +664,10 @@ private struct NativeSavedScreen: View {
                 }
                 comparisonControls
             }
-        }.nativeList().navigationTitle(l10n("Saved opportunities"))
+        }.nativeList().navigationTitle(l10n(dynamicTypeSize.isAccessibilitySize ? "Saved" : "Saved opportunities"))
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: Text(l10n("Search saved opportunities")))
+            .searchable(text: $query, prompt: Text(l10n(dynamicTypeSize.isAccessibilitySize ? "Search" : "Search saved opportunities")))
+            .toolbarColorScheme(colorScheme, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) {
                 Button { adding = true } label: {
                     Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add opportunity"), systemImage: "plus")

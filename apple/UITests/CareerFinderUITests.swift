@@ -1014,12 +1014,15 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func chooseMenu(_ label: String, in app: XCUIApplication) {
         let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            matches.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
-        guard let choice = matches.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) else {
-            XCTFail("Missing reachable menu choice: \(label)"); return
+        var choice: XCUIElement?
+        let ready = waitForObservation(timeout: 5) {
+            choice = matches.allElementsBoundByIndex.first(where: \.isHittable)
+            return choice != nil
+        }
+        guard ready == .completed, let choice else {
+            captureObservation("menu-choice-unreachable", app: app, details: "Menu choice: \(label)")
+            XCTFail("Missing reachable menu choice: \(label)")
+            return
         }
         choice.tap()
     }
@@ -3911,6 +3914,35 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testSavedSearchAtLargestTextKeepsFollowUpsVisibleAndSearchable() throws {
+        guard #available(iOS 26.0, *) else { throw XCTSkip("Compact toolbar search requires iOS 26") }
+        for arabic in [false, true] {
+            let app = launch(largeText: true, availability: "disabled", orphanRecord: true,
+                             languages: arabic ? "(ar)" : "(en)", dueFollowUp: true)
+            tab(arabic ? "المحفوظات" : "Saved", in: app)
+            element("saved.filter", app: app).tap()
+            chooseMenu(arabic ? "المتابعات" : "Follow-ups", in: app)
+            let role = app.staticTexts["Record without a bookmark"]
+            XCTAssertTrue(role.waitForExistence(timeout: 5))
+            XCTAssertTrue(contentViewport(in: app).contains(role.frame), "The first follow-up title must fit before searching")
+            let search = app.navigationBars.buttons[arabic ? "بحث" : "Search"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5) && search.isHittable, "Saved needs a visible search button")
+            capture("saved-search-largest-followups-\(arabic ? "ar" : "en")", app: app)
+            search.tap()
+            let field = app.searchFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5) && field.isHittable)
+            field.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed, "Saved search needs a visible keyboard")
+            capture("saved-search-largest-focused-\(arabic ? "ar" : "en")", app: app)
+            field.typeText("nomatch-query")
+            let empty = app.staticTexts[arabic ? "لا توجد متابعات مطابقة." : "No follow-ups match."]
+            XCTAssertTrue(empty.waitForExistence(timeout: 5), "Toolbar search must filter the saved follow-ups")
+            XCTAssertFalse(role.exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatOpensTheSavedFollowUpsInBothLanguages() {
         for arabic in [false, true] {
             let app = launch(availability: "disabled", orphanRecord: true, connectedBookmark: true,
@@ -3943,7 +3975,7 @@ final class CareerFinderUITests: XCTestCase {
             capture("chat-followup-saved-\(arabic ? "ar" : "en")", app: app)
             tab(chatTab, in: app)
             sendChatCommand(arabic ? "افتح متابعاتي" : "Open my follow-ups", in: app)
-            XCTAssertTrue(app.navigationBars[arabic ? "الفرص المحفوظة" : "Saved opportunities"].waitForExistence(timeout: 5))
+            XCTAssertTrue(filter.waitForExistence(timeout: 5))
             XCTAssertTrue(app.tabBars.buttons[savedTab].isSelected)
             XCTAssertTrue(dueRole.waitForExistence(timeout: 5))
             XCTAssertFalse(ordinaryBookmark.exists)
