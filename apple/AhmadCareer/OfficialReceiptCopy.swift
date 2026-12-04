@@ -29,6 +29,11 @@ enum OfficialReceiptCopy {
         return format(requirementTemplate, [insertion])
     }
 
+    static func requiredProfileFields(_ reason: String?) -> [String] {
+        guard let reason, let fields = requirementFields(reason) else { return [] }
+        return fields.filter { ["name", "email", "resume", "phone", "urls"].contains($0) }
+    }
+
     static func requiredApplicationChoices(_ reason: String?) -> [String] {
         guard let reason, let fields = requirementFields(reason),
               fields.allSatisfy({ ["comments", "consentStore", "consentMarketing"].contains($0) }) else { return [] }

@@ -4889,6 +4889,79 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testCurrentSearchProfileRepairReturnsToSameBatch() {
+        for arabic in [false, true] {
+            let app = openSyntheticCurrentSearchApply("required-profile", arabic: arabic, expectedCount: 1)
+            let reviewTitle = arabic ? "مراجعة الطلبات" : "Review applications"
+            let review = app.navigationBars[reviewTitle]
+            let suffix = arabic ? "ar" : "en"
+            let consent = app.switches["discovery.currentSearchApply.consent"]
+            reveal(consent, in: app)
+            consent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            let prepare = app.buttons["discovery.currentSearchApply.prepare"]
+            reveal(prepare, in: app)
+            assertPreparationCount(1, button: prepare, arabic: arabic)
+            prepare.tap()
+
+            if !review.waitForExistence(timeout: 12) {
+                captureObservation("required-profile-review-missing-\(suffix)", app: app, details: "Employer requires a phone number")
+                return XCTFail("A missing employer profile detail should lead to an editable review")
+            }
+            let edit = app.buttons["application.review.editRequiredProfile"]
+            reveal(edit, in: app)
+            capture("required-profile-review-\(suffix)", app: app)
+            edit.tap()
+            let profile = app.navigationBars[arabic ? "ملف التقديم" : "Application profile"]
+            XCTAssertTrue(profile.waitForExistence(timeout: 8))
+            if !arabic {
+                profile.buttons["Cancel"].tap()
+                XCTAssertTrue(review.waitForExistence(timeout: 8))
+                reveal(edit, in: app)
+                edit.tap()
+                XCTAssertTrue(profile.waitForExistence(timeout: 8))
+            }
+            let phone = app.textFields["application.phone"]
+            reveal(phone, in: app)
+            phone.tap()
+            phone.typeText("2025550123")
+            finishTyping(in: app)
+            profile.buttons[arabic ? "حفظ" : "Save"].tap()
+
+            let returnToBatch = app.buttons["discovery.currentSearchApply.rereview"]
+            reveal(returnToBatch, in: app, swipes: 12)
+            XCTAssertFalse(review.exists, "The old review closes after the profile is saved")
+            XCTAssertTrue(returnToBatch.isEnabled)
+            returnToBatch.tap()
+            let freshConsent = app.switches["discovery.currentSearchApply.rereview.consent"]
+            let continueReview = app.buttons["discovery.currentSearchApply.rereview.continue"]
+            reveal(freshConsent, in: app)
+            XCTAssertEqual(freshConsent.value as? String, "0")
+            XCTAssertFalse(continueReview.isEnabled)
+            reveal(app.staticTexts["Synthetic role 01"], in: app)
+            capture("required-profile-new-consent-\(suffix)", app: app)
+            revealTowardTop(freshConsent, in: app, swipes: 4)
+            freshConsent.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertTrue(continueReview.isEnabled)
+            continueReview.tap()
+
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            XCTAssertTrue(app.staticTexts["Synthetic role 01"].exists)
+            let savedPhone = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "2025550123")).firstMatch
+            reveal(savedPhone, in: app)
+            XCTAssertTrue(savedPhone.isHittable)
+            let approval = app.switches["application.review.approval"]
+            reveal(approval, in: app)
+            XCTAssertEqual(approval.value as? String, "0")
+            let submit = app.buttons["application.review.submit"]
+            reveal(submit, in: app)
+            XCTAssertEqual(submit.label.filter(\.isNumber), arabic ? "١" : "1")
+            XCTAssertFalse(submit.isEnabled)
+            capture("required-profile-updated-review-\(suffix)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatReviewKeepsRequiredEmployerChoicesEditable() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "required-choices")

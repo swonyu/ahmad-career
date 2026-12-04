@@ -873,6 +873,14 @@ private final class DiscoverySuite {
             try check(!eligible([dispatched]) && !eligible([wrongPlan]) && !eligible([ambiguous])
                       && !eligible([missingCount]) && !eligible([unsent, cancelled]) && !eligible([]),
                       "Dispatch, another plan, ambiguous posting, missing evidence, duplicate and missing attempts block re-review")
+            func repairBlockedBatch(_ attempts: [[String: ApplicationValue]]) -> Bool {
+                CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
+                    planID: "plan-a", batchIdentities: identities, readyIdentities: [],
+                    attempts: attempts, jobs: jobs, allowNoReadyItems: true)
+            }
+            try check(repairBlockedBatch([]) && !repairBlockedBatch([unsent])
+                      && !repairBlockedBatch([cancelled]) && !repairBlockedBatch([dispatched]),
+                      "A verified profile repair can retry a fully blocked batch only when none of its jobs had an attempt")
             scenarios += 1
         }
     }

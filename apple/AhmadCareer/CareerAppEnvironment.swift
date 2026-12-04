@@ -707,8 +707,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         }
     }
     private var includesReviewCV: Bool {
-        ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification"].contains(mode)
+        ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile"].contains(mode)
     }
+    private var testsBlockedReviews: Bool { mode == "required-choices" || mode == "required-profile" }
     private var profile: [String: ApplicationValue] {
         if let savedCVProfile { return savedCVProfile }
         let hasSavedCV = mode != "cv-file-verification"
@@ -766,7 +767,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         let resultCount = switch mode {
         case "required-choices": 3
         case "cooldown-review", "failed-refresh": 2
-        case "prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification": 1
+        case "prefilled-choices", "cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile": 1
         default: 25
         }
         let location = query.location == "الرياض" ? "Riyadh" : query.location
@@ -816,8 +817,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
                 "attempts": .array(attempts.map(ApplicationValue.object)),
                 "recoverablePlans": .array(plans.filter { plan in
-                    if mode == "required-choices" {
-                        return plan["items"]?.array.contains { $0.object["state"]?.string == "ready" } == true
+                    if testsBlockedReviews {
+                        return plan["profileRevision"]?.integer == profileRevision &&
+                            plan["items"]?.array.contains { $0.object["state"]?.string == "ready" } == true
                     }
                     return mode != "cv-rereview" || plan["profileRevision"]?.integer == profileRevision
                 }.map(ApplicationValue.object)),
@@ -858,6 +860,17 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "size": .number(Double(bytes.count)), "sha256": .string(ApplicationReadWire.sha256(bytes))])
             savedCVProfile = fields
             return ["ok": .bool(true), "profile": .object(fields)]
+        case ("profile", "PUT") where mode == "required-profile":
+            guard body?["expectedRevision"]?.integer == profileRevision,
+                  var fields = body?["profile"]?.object, fields["phone"]?.string == "2025550123",
+                  fields["resume"] == nil else {
+                throw MobileApplicationError(message: "The test requires the provided phone number and preservation of the original CV.")
+            }
+            fields["resume"] = profile["resume"]
+            profileRevision += 1
+            fields["revision"] = .number(Double(profileRevision))
+            savedCVProfile = fields
+            return ["ok": .bool(true), "profile": .object(fields)]
         case ("profile", "PUT") where mode == "cv-rereview":
             guard body?["expectedRevision"]?.integer == profileRevision,
                   let resume = body?["profile"]?.object["resume"]?.object,
@@ -875,6 +888,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             guard let ids = body?["jobIds"]?.array.compactMap(\.string), !ids.isEmpty, ids.count <= 20,
                   Set(ids).count == ids.count, ids.allSatisfy({ id in savedJobs.contains { $0["id"]?.string == id } }) else {
                 throw MobileApplicationError(message: "Synthetic preparation needs distinct saved jobs.")
+            }
+            if mode == "required-profile", planCount > 0 {
+                guard ids == ["synthetic-job-1"], savedJobs.count == 1, plans.isEmpty,
+                      profileRevision == 1, (body?["answers"]?.object.values.allSatisfy { $0.object.isEmpty } ?? true) else {
+                    throw MobileApplicationError(message: "The same job needs a new review after the old review was stopped.")
+                }
             }
             if mode == "cv-rereview" && planCount > 0 {
                 let answer = body?["answers"]?.object["synthetic-job-1"]?.object
@@ -913,6 +932,15 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                         item["reason"] = .string("This employer has not connected an authorized application integration.")
                     }
                 }
+                if mode == "required-profile" {
+                    if let phone = profile["phone"]?.string, !phone.isEmpty {
+                        summary["phone"] = .string(phone)
+                        item["payloadSummary"] = .object(summary)
+                    } else {
+                        item["state"] = .string("blocked")
+                        item["reason"] = .string("This employer requires: phone. Review those fields before submitting.")
+                    }
+                }
                 if includesReviewCV { item["resume"] = profile["resume"] }
                 return item
             }
@@ -927,7 +955,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             if mode == "cooldown-review" { plan["approvalGeneration"] = .number(0) }
             plans.append(plan)
             attempts += items.enumerated().compactMap { index, item in
-                if mode == "required-choices", item["state"]?.string == "blocked" { return nil }
+                if testsBlockedReviews, item["state"]?.string == "blocked" { return nil }
                 var attempt: [String: ApplicationValue] = ["id": .string("synthetic-attempt-\(planCount)-\(index)"),
                     "state": .string("ready"), "url": item["job"]?.object["url"] ?? .null,
                     "planId": .string(id)]
@@ -942,8 +970,8 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             }
             return ["ok": .bool(true), "plan": .object(plan)]
         case ("submit", "POST"):
-            guard mode != "required-choices" else {
-                throw MobileApplicationError(message: "The required-choices fixture never submits applications.")
+            guard !testsBlockedReviews else {
+                throw MobileApplicationError(message: "The blocked-review fixtures never submit applications.")
             }
             guard body?["approved"]?.bool == true,
                   let id = body?["planId"]?.string, let digest = body?["digest"]?.string,
@@ -970,7 +998,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             guard let id = body?["planId"]?.string, let plan = plans.first(where: { $0["id"]?.string == id }) else {
                 throw MobileApplicationError(message: "Synthetic review already stopped.")
             }
-            if mode == "cv-rereview" || mode == "required-choices" {
+            if mode == "cv-rereview" || testsBlockedReviews {
                 guard body?["onlyIfUnapproved"]?.bool == true, plan["approvedAt"]?.string == nil else {
                     throw MobileApplicationError(message: "The acceptance fixture requires guarded stop before approval.")
                 }

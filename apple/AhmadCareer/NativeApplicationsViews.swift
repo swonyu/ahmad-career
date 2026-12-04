@@ -2675,14 +2675,23 @@ struct NativeApplicationReview: View {
     @ObservedObject var model: NativeApplicationsStore
     let manualAppliedURLs: Set<String>
     var onSubmitted: ((String, Set<String>, [String: String]) -> Void)? = nil
+    var onRequiredProfileEdit: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
     @State private var discardChoices = false
     @State private var expandedChoices: [String: Bool] = [:]
+    @State private var showingRequiredProfile = false
     @FocusState private var focusedMessage: String?
     private var items: [[String: ApplicationValue]] { model.plan?["items"]?.array.map(\.object) ?? [] }
     private var previouslyApproved: Bool { model.plan?["approvedAt"]?.string != nil }
+    private var missingProfileDetails: String {
+        let fields = Set(items.filter { $0["state"]?.string == "blocked" }.flatMap {
+            OfficialReceiptCopy.requiredProfileFields($0["reason"]?.string)
+        })
+        let labels = fields.sorted().compactMap { OfficialReceiptCopy.fieldLabels[$0] }.map { l10n($0) }
+        return labels.joined(separator: l10n.locale.language.languageCode?.identifier == "ar" ? "، " : ", ")
+    }
     private let answerOrder = ["comments", "consentStore", "consentMarketing"]
     private let profileOrder = ["name", "email", "phone", "website", "linkedin"]
     private let fieldLabels = ["name": "Name", "email": "Email", "phone": "Phone", "website": "Portfolio", "linkedin": "LinkedIn profile", "comments": "Message",
@@ -2749,6 +2758,21 @@ struct NativeApplicationReview: View {
                     if model.mode == "test" {
                         Label(l10n("Test workspace — no real employer application"), systemImage: "testtube.2").foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                    let missingDetails = missingProfileDetails
+                    if !previouslyApproved && !missingDetails.isEmpty {
+                        Button {
+                            onRequiredProfileEdit?()
+                            showingRequiredProfile = true
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Label(l10n("Add required profile details"), systemImage: "person.crop.rectangle")
+                                Text(missingDetails).font(.footnote).foregroundStyle(.secondary)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("application.review.editRequiredProfile")
                     }
                 }
                 if model.reviewNeedsHistoricalRepair || model.reconciliationRequired { Section { NativeHistoricalRecovery(model: model) } }
@@ -2970,7 +2994,14 @@ struct NativeApplicationReview: View {
             }
             .onChange(of: model.plan?["digest"]?.string) { _ in approved = nil }
             .onChange(of: model.plan?["approvedAt"]?.string) { _ in approved = nil; changed = false }
-            .onChange(of: model.plan?["id"]?.string) { id in if id == nil && !model.approvalResultUnconfirmed { dismiss() } }
+            .sheet(isPresented: $showingRequiredProfile, onDismiss: {
+                if model.plan == nil && !model.approvalResultUnconfirmed { dismiss() }
+            }) {
+                NativeApplicationProfileEditor(model: model)
+            }
+            .onChange(of: model.plan?["id"]?.string) { id in
+                if id == nil && !model.approvalResultUnconfirmed && !showingRequiredProfile { dismiss() }
+            }
             .onChange(of: model.approvalResultUnconfirmed) { uncertain in
                 if uncertain {
                     UIAccessibility.post(notification: .announcement, argument: l10n("Outcome uncertain") + ". "

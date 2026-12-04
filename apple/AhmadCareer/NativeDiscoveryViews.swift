@@ -1296,6 +1296,7 @@ private struct NativeCurrentSearchApply: View {
     @State private var rereviewPreparationConsent = false
     @State private var restarting = false
     @State private var activePlanID: String?
+    @State private var profileRepairPlanID: String?
     @State private var stoppedPlanForRereview: String?
     @State private var activeJobIDs: [String] = []
     @State private var activeReadyIdentities = Set<String>()
@@ -1502,12 +1503,16 @@ private struct NativeCurrentSearchApply: View {
             batchPrepared: !activeBatch.isEmpty, planOpen: applications.plan != nil,
             runStopped: stopped, submissionBlocked: submissionBlocked)
     }
-    private var freshRereviewChoicesComplete: Bool {
+    private var repairingRequiredProfile: Bool {
+        guard let activePlanID else { return false }
+        return activePlanID == profileRepairPlanID
+    }
+    private var rereviewPreparationConfirmed: Bool {
         rereviewPreparationConsent && activeJobIDs.count == activeBatch.count && !activeJobIDs.isEmpty
-            && activeJobIDs.allSatisfy { id in
+            && (repairingRequiredProfile || activeJobIDs.allSatisfy { id in
                 applications.answers[id]?["consentStore"]?.bool == true
                     && applications.answers[id]?["consentMarketing"]?.bool != nil
-            }
+            })
     }
     private var unresolvedSubmission: Bool {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
@@ -1835,6 +1840,8 @@ private struct NativeCurrentSearchApply: View {
                     activePlanID = nil; stoppedPlanForRereview = nil
                     activeJobIDs = []; activeReadyIdentities = []
                     applications.selected = []
+                }, onRequiredProfileEdit: {
+                    if applications.plan?["id"]?.string == activePlanID { profileRepairPlanID = activePlanID }
                 })
             }
             .sheet(isPresented: $rereviewChoices, onDismiss: {
@@ -1845,10 +1852,10 @@ private struct NativeCurrentSearchApply: View {
             }) {
                 NativeCurrentSearchRereviewChoices(
                     applications: applications, batch: activeBatch, jobIDs: activeJobIDs,
-                    preparationConsent: $rereviewPreparationConsent,
-                    canContinue: { freshRereviewChoicesComplete && canRereview }
+                    includesEmployerChoices: !repairingRequiredProfile, preparationConsent: $rereviewPreparationConsent,
+                    canContinue: { rereviewPreparationConfirmed && canRereview }
                 ) {
-                    guard freshRereviewChoicesComplete, canRereview else { return }
+                    guard rereviewPreparationConfirmed, canRereview else { return }
                     continueRereviewOnDismiss = true
                     rereviewChoices = false
                 }
@@ -2050,10 +2057,12 @@ private struct NativeCurrentSearchApply: View {
         activeReadyIdentities = Set(items.filter { $0["state"]?.string == "ready" }
             .compactMap { ApplicationPostingIdentity.agreedIdentity($0, jobs: applications.jobs) })
         let hasEligibleItems = items.contains { ApplicationReviewPolicy.eligible($0) }
-        let needsChoices = items.contains {
-            $0["state"]?.string == "blocked" && !OfficialReceiptCopy.requiredApplicationChoices($0["reason"]?.string).isEmpty
+        let needsInput = items.contains { item in
+            guard item["state"]?.string == "blocked" else { return false }
+            let reason = item["reason"]?.string
+            return !OfficialReceiptCopy.requiredApplicationChoices(reason).isEmpty || !OfficialReceiptCopy.requiredProfileFields(reason).isEmpty
         }
-        if !hasEligibleItems && !needsChoices && !ApplicationReviewPolicy.waitsForRetry(items) {
+        if !hasEligibleItems && !needsInput && !ApplicationReviewPolicy.waitsForRetry(items) {
             blockedReasons.merge(ApplicationPostingIdentity.reviewSplit(items, jobs: applications.jobs).blocked) { _, new in new }
             await applications.stopReview(planID, onlyIfUnapproved: true)
             guard applications.plan == nil else { issue = applications.message; stopped = true; return }
@@ -2068,8 +2077,9 @@ private struct NativeCurrentSearchApply: View {
     }
 
     @MainActor private func rereviewPreparedBatch() async {
-        guard canRereview, freshRereviewChoicesComplete, !restarting, !preparing,
+        guard canRereview, rereviewPreparationConfirmed, !restarting, !preparing,
               let planID = activePlanID else { return }
+        let allowNoReadyItems = repairingRequiredProfile
         restarting = true
         defer { restarting = false }
         issue = nil
@@ -2082,7 +2092,7 @@ private struct NativeCurrentSearchApply: View {
               !activeBatch.contains(where: { applications.hasRecordedApplicationMark(url: $0.url) }),
               CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
                   planID: planID, batchIdentities: identities, readyIdentities: activeReadyIdentities,
-                  attempts: applications.attempts, jobs: applications.jobs) else {
+                  attempts: applications.attempts, jobs: applications.jobs, allowNoReadyItems: allowNoReadyItems) else {
             issue = "This batch could not be prepared. No application was sent."
             return
         }
@@ -2097,7 +2107,7 @@ private struct NativeCurrentSearchApply: View {
               applications.plan == nil, searchStillHeld, savedProfileDiffers, !submissionBlocked,
               CurrentSearchApplicationPolicy.unsentBatchCanBeReviewedAgain(
                   planID: planID, batchIdentities: identities, readyIdentities: activeReadyIdentities,
-                  attempts: applications.attempts, jobs: applications.jobs),
+                  attempts: applications.attempts, jobs: applications.jobs, allowNoReadyItems: allowNoReadyItems),
               applications.attempts.filter({ $0["planId"]?.string == planID }).allSatisfy({ $0["state"]?.string == "cancelled" }) else {
             issue = applications.message ?? "This batch could not be prepared. No application was sent."
             return
@@ -2160,6 +2170,7 @@ private struct NativeCurrentSearchRereviewChoices: View {
     @ObservedObject var applications: NativeApplicationsStore
     let batch: [DiscoveryJob]
     let jobIDs: [String]
+    let includesEmployerChoices: Bool
     @Binding var preparationConsent: Bool
     let canContinue: () -> Bool
     let onReview: () -> Void
@@ -2179,22 +2190,24 @@ private struct NativeCurrentSearchRereviewChoices: View {
                         let id = jobIDs[index]
                         Section {
                             Text(job.company).font(.subheadline).foregroundStyle(.secondary)
-                            TextField(l10n("Message to this employer (optional)"), text: Binding(
-                                get: { applications.answers[id]?["comments"]?.string ?? "" },
-                                set: { applications.answers[id, default: [:]]["comments"] = .string($0) }
-                            ), axis: .vertical)
-                                .focused($focusedMessage, equals: id)
-                                .accessibilityIdentifier("discovery.currentSearchApply.rereview.message." + id)
-                            Picker(l10n("Store and process this application"), selection: choice(id, "consentStore")) {
-                                Text(l10n("Not answered")).tag("")
-                                Text(l10n("I agree")).tag("yes")
-                                Text(l10n("I do not agree")).tag("no")
-                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentStore." + id)
-                            Picker(l10n("Contact me about future roles"), selection: choice(id, "consentMarketing")) {
-                                Text(l10n("Not answered")).tag("")
-                                Text(l10n("Yes")).tag("yes")
-                                Text(l10n("No")).tag("no")
-                            }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentMarketing." + id)
+                            if includesEmployerChoices {
+                                TextField(l10n("Message to this employer (optional)"), text: Binding(
+                                    get: { applications.answers[id]?["comments"]?.string ?? "" },
+                                    set: { applications.answers[id, default: [:]]["comments"] = .string($0) }
+                                ), axis: .vertical)
+                                    .focused($focusedMessage, equals: id)
+                                    .accessibilityIdentifier("discovery.currentSearchApply.rereview.message." + id)
+                                Picker(l10n("Store and process this application"), selection: choice(id, "consentStore")) {
+                                    Text(l10n("Not answered")).tag("")
+                                    Text(l10n("I agree")).tag("yes")
+                                    Text(l10n("I do not agree")).tag("no")
+                                }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentStore." + id)
+                                Picker(l10n("Contact me about future roles"), selection: choice(id, "consentMarketing")) {
+                                    Text(l10n("Not answered")).tag("")
+                                    Text(l10n("Yes")).tag("yes")
+                                    Text(l10n("No")).tag("no")
+                                }.accessibilityIdentifier("discovery.currentSearchApply.rereview.consentMarketing." + id)
+                            }
                         } header: { Text(job.title) }
                     }
                 }

@@ -164,8 +164,10 @@ enum CurrentSearchApplicationPolicy {
         (state == "ready" || state == "cancelled") && dispatchCount == 0 && !hasDispatchTimestamp
     }
     static func unsentBatchCanBeReviewedAgain(planID: String, batchIdentities: Set<String>, readyIdentities: Set<String>,
-                                               attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]]) -> Bool {
-        guard !planID.isEmpty, !batchIdentities.isEmpty, !readyIdentities.isEmpty,
+                                               attempts: [[String: ApplicationValue]], jobs: [[String: ApplicationValue]],
+                                               allowNoReadyItems: Bool = false) -> Bool {
+        guard !planID.isEmpty, !batchIdentities.isEmpty,
+              allowNoReadyItems || !readyIdentities.isEmpty,
               readyIdentities.isSubset(of: batchIdentities) else { return false }
         var observed = Set<String>()
         for attempt in attempts {
