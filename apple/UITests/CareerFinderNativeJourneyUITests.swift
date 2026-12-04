@@ -867,7 +867,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try capture("restart-followup", anchor: item("record.stageSummary", app: app), app: app, companions: [date, savedNote])
     }
     private func connectionStatus(_ app: XCUIApplication) throws {
-        try tab("Settings", "الإعدادات", app: app)
+        try tap(item("navigation.settings", app: app), app: app)
         try tap(item("settings.connection", app: app), app: app)
         modalNavigationTitle = localized("Application connection", "اتصال التقديم")
         let status = text(localized("Your application workspace is connected.", "مساحة التقديم متصلة."), app: app)
@@ -877,6 +877,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         let title = modalNavigationTitle!
         try wait("Read-only connection inspection closes", app: app) { modalIsClosed(title, app: app) }
         modalNavigationTitle = nil
+        try tap(item("settings.close", app: app), app: app)
     }
     private func journey(_ language: String) throws {
         try configure(language)

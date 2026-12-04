@@ -65,19 +65,21 @@ private struct NativeSearchInlineAdCard: View {
 }
 
 struct NativeDiscoveryScreen: View {
+    let navigationID: UUID
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
     @EnvironmentObject private var discovery: CareerDiscoveryStore
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @EnvironmentObject private var navigation: NativeCareerNavigation
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @Environment(\.searchAdCandidate) private var searchAdCandidate
     @State private var choosingBoards = false
-    @State private var showingVoiceAssistant = false
     @State private var profileRolesExpanded = false
     @State private var searchClock = Date()
     @State private var linkedInOpenable = true
     @State private var showingCurrentSearchApply = false
+    @State private var openedChatResult: DiscoveryJob?
     @State private var coverageExpanded = false
     @State private var openedCoverageToken: String?
     @State private var searchPrivacyExpanded = false
@@ -569,18 +571,29 @@ struct NativeDiscoveryScreen: View {
         .listStyle(.insetGrouped).scrollDismissesKeyboard(.interactively)
         .navigationTitle(l10n("Search jobs")).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
-        .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
-        .sheet(isPresented: $showingVoiceAssistant) {
-            NativeVoiceAssistant { openSearchResults(in: scroll) }
+        .task(id: navigation.selectedTab == 1 ? navigation.chatSearchRevealRequest : nil) {
+            await Task.yield()
+            guard !Task.isCancelled, navigation.selectedTab == 1, let request = navigation.chatSearchRevealRequest,
+                  request.id == navigationID else { return }
+            openSearchResults(in: scroll)
+            if let id = request.resultID, discovery.currentSearchQuery != nil,
+               let job = discovery.visibleJobs.first, job.id == id, !job.stale {
+                openedChatResult = job
+            }
+            navigation.chatSearchRevealRequest = nil
         }
+        .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
         .navigationDestination(isPresented: $showingCurrentSearchApply) {
             NativeCurrentSearchApply(discovery: discovery, applications: applications)
+        }
+        .navigationDestination(isPresented: Binding(get: { openedChatResult != nil }, set: { if !$0 { openedChatResult = nil } })) {
+            if let job = openedChatResult { NativeDiscoveryJobDetail(job: job, restored: false) }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     focusedField = nil
-                    showingVoiceAssistant = true
+                    navigation.openChat()
                 } label: {
                     Label(l10n("Voice assistant"), systemImage: "mic")
                 }

@@ -271,6 +271,15 @@
 "Check watched search now" = "تحقق من البحث المحفوظ الآن";
 "Check your board URLs and search fields. Only supported public employer boards can be searched." = "تحقق من روابط اللوحات وحقول البحث. يمكن البحث في لوحات الوظائف العامة المدعومة فقط.";
 "Check your email" = "تحقق من بريدك الإلكتروني";
+"Chat" = "المحادثة";
+"Clear chat" = "مسح المحادثة";
+"Clear this chat?" = "هل تريد مسح هذه المحادثة؟";
+"Conversation" = "سجل المحادثة";
+"Opened {0}." = "فُتحت صفحة {0}.";
+"First result" = "أول نتيجة";
+"Run a search first to open a job." = "ابدأ البحث أولًا ثم افتح الوظيفة.";
+"Apple Intelligence is unavailable. You can still search and check your CV." = "‏Apple Intelligence غير متاحة الآن. يمكنك البحث والتحقق من سيرتك الذاتية.";
+"Try asking me to find jobs, open Saved, or check your CV." = "اطلب البحث عن وظائف، أو فتح المحفوظات، أو التحقق من سيرتك الذاتية.";
 "Check your selected opportunities in Apply before preparing a review." = "تحقّق من الفرص المحددة في قسم «التقديم» قبل تحضير مراجعة.";
 "Checked" = "تم التحقق";
 "Checked " = "تم التحقق ";

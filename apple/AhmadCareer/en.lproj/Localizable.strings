@@ -271,6 +271,15 @@
 "Check watched search now" = "Check watched search now";
 "Check your board URLs and search fields. Only supported public employer boards can be searched." = "Check your board URLs and search fields. Only supported public employer boards can be searched.";
 "Check your email" = "Check your email";
+"Chat" = "Chat";
+"Clear chat" = "Clear chat";
+"Clear this chat?" = "Clear this chat?";
+"Conversation" = "Conversation";
+"Opened {0}." = "Opened {0}.";
+"First result" = "First result";
+"Run a search first to open a job." = "Run a search first to open a job.";
+"Apple Intelligence is unavailable. You can still search and check your CV." = "Apple Intelligence is unavailable. You can still search and check your CV.";
+"Try asking me to find jobs, open Saved, or check your CV." = "Try asking me to find jobs, open Saved, or check your CV.";
 "Check your selected opportunities in Apply before preparing a review." = "Check your selected opportunities in Apply before preparing a review.";
 "Checked" = "Checked";
 "Checked " = "Checked ";

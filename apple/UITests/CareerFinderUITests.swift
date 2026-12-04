@@ -39,6 +39,17 @@ final class CareerFinderUITests: XCTestCase {
     }
     @MainActor
     private func tab(_ name: String, in app: XCUIApplication) {
+        let closeSettings = app.buttons["settings.close"]
+        if name == "Settings" || name == "الإعدادات" {
+            if !closeSettings.exists {
+                let gear = app.buttons["navigation.settings"]
+                XCTAssertTrue(gear.waitForExistence(timeout: 5) && gear.isHittable)
+                gear.tap()
+            }
+            XCTAssertTrue(closeSettings.waitForExistence(timeout: 5))
+            return
+        }
+        if closeSettings.exists { closeSettings.tap() }
         let matchingTabs = app.tabBars.buttons.matching(identifier: name)
         let button = matchingTabs.element(boundBy: 0)
         // Check the current matching collection before live hittability.
@@ -3586,13 +3597,87 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testDedicatedChatTabKeepsPrimaryDestinationsAndSettingsReachable() {
+        for (language, titles) in [("(en)", ["Start", "Search", "Apply", "Saved", "Chat"]),
+                                   ("(ar)", ["البداية", "البحث", "التقديم", "المحفوظات", "المحادثة"])] {
+            let app = launch(largeText: true, languages: language)
+            for title in titles {
+                let button = app.tabBars.buttons[title]
+                XCTAssertTrue(button.waitForExistence(timeout: 5) && button.isHittable, "Tab must be directly reachable: \(title)")
+            }
+            let chat = titles[4]
+            tab(chat, in: app)
+            XCTAssertTrue(app.navigationBars[chat].waitForExistence(timeout: 5))
+            XCTAssertTrue(element("voice.question", app: app).exists)
+            let gear = app.buttons["navigation.settings"]
+            XCTAssertTrue(gear.isHittable)
+            gear.tap()
+            let settings = language == "(ar)" ? "الإعدادات" : "Settings"
+            XCTAssertTrue(app.navigationBars[settings].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["settings.language.system"].exists)
+            app.buttons["settings.close"].tap()
+            XCTAssertTrue(waitForObservation(timeout: 5) { app.tabBars.buttons[chat].exists && app.tabBars.buttons[chat].isSelected } == .completed)
+            capture(language == "(ar)" ? "dedicated-chat-large-ar" : "dedicated-chat-large-en", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatOpensTheFirstJobAndSavedAndCanClearItsConversation() {
+        let app = launch()
+        tab("Chat", in: app)
+        let input = element("voice.question", app: app)
+        let reply = app.staticTexts["voice.reply"]
+        func ask(_ words: String) {
+            revealTowardTop(input, in: app, swipes: 8)
+            input.tap()
+            input.typeText(words)
+            let send = app.buttons["voice.keyboardAsk"]
+            XCTAssertTrue(send.waitForExistence(timeout: 5) && send.isHittable && send.isEnabled)
+            send.tap()
+        }
+
+        ask("Find software engineer jobs in Toronto")
+        XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains("1 job matched") }, .completed)
+        ask("Open the first result")
+        XCTAssertTrue(app.navigationBars["Opportunity"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Software engineer"].exists)
+
+        tab("Chat", in: app)
+        let conversation = app.buttons["Conversation"]
+        reveal(conversation, in: app)
+        conversation.tap()
+        let earlier = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+            "Find software engineer jobs in Toronto", "1 job matched")).firstMatch
+        reveal(earlier, in: app)
+        XCTAssertTrue(earlier.exists && earlier.label.contains("1 job matched"))
+        ask("Show my saved jobs")
+        XCTAssertEqual(waitForObservation(timeout: 8) { app.tabBars.buttons["Saved"].isSelected }, .completed)
+
+        tab("Chat", in: app)
+        let clear = app.buttons["voice.clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5) && clear.isHittable)
+        clear.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Clear chat", "voice.clear")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) { !conversation.exists && !reply.exists }, .completed)
+        ask("And in Dammam")
+        XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label.contains("Try asking me to find jobs") }, .completed)
+        tab("Search", in: app)
+        if app.navigationBars["Opportunity"].exists { app.navigationBars["Opportunity"].buttons.firstMatch.tap() }
+        let location = app.textFields["discovery.location"]
+        revealTowardTop(location, in: app, swipes: 8)
+        XCTAssertEqual(location.value as? String, "Toronto", "Clearing chat must preserve the actual Search filters")
+    }
+
+    @MainActor
     func testInAppVoiceAssistantUsesSearchAndFollowUps() {
         let app = launch()
         tab("Search", in: app)
         let voice = app.buttons["discovery.voice"]
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
         voice.tap()
-        XCTAssertTrue(app.navigationBars["Voice assistant"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Chat"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["voice.listen"].exists)
         let input = app.descendants(matching: .any)["voice.question"]
         let ask = app.buttons["voice.ask"]
@@ -3620,7 +3705,7 @@ final class CareerFinderUITests: XCTestCase {
         let results = app.buttons["voice.results"]
         reveal(results, in: app)
         results.tap()
-        XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Voice assistant"].exists } == .completed)
+        XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Chat"].exists } == .completed)
         let job = element("discovery.job.fixture-engineer", app: app)
         XCTAssertTrue(job.waitForExistence(timeout: 5) && job.isHittable)
     }
@@ -3669,7 +3754,7 @@ final class CareerFinderUITests: XCTestCase {
         let voice = app.buttons["discovery.voice"]
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
         voice.tap()
-        XCTAssertTrue(app.navigationBars["المساعد الصوتي"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["المحادثة"].waitForExistence(timeout: 5))
         let input = app.descendants(matching: .any)["voice.question"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
@@ -3718,8 +3803,10 @@ final class CareerFinderUITests: XCTestCase {
         askFor("And in Toronto", expecting: "1 job matched")
         reveal(results, in: app)
         results.tap()
-        XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Voice assistant"].exists } == .completed)
-        XCTAssertTrue(job.waitForExistence(timeout: 5) && job.isHittable)
+        XCTAssertTrue(waitForObservation(timeout: 5) { !app.navigationBars["Chat"].exists } == .completed)
+        let searchResultIsVisible = job.waitForExistence(timeout: 5) && job.isHittable
+        if !searchResultIsVisible { capture("chat-search-result-not-revealed", app: app); print(app.debugDescription) }
+        XCTAssertTrue(searchResultIsVisible, "View search results must reveal the matching job without a swipe")
 
         let location = app.textFields["discovery.location"]
         revealTowardTop(location, in: app, swipes: 8)
@@ -3768,7 +3855,8 @@ final class CareerFinderUITests: XCTestCase {
             let answer = waitForObservation(timeout: 10) {
                 guard reply.exists, reply.label == expected else { return false }
                 let visible = reply.frame.intersection(contentViewport(in: app))
-                return !visible.isNull && visible.height >= reply.frame.height - 1
+                // The Form accessibility frame includes row padding. Allow only the viewport's 8-point navigation margin.
+                return !visible.isNull && visible.height >= reply.frame.height - 8
             }
             capture("voice-reply-largest-\(language == "(ar)" ? "ar" : "en")", app: app)
             let detail = reply.exists ? "\(reply.label) at \(reply.frame)" : "(no visible reply)"
@@ -4060,7 +4148,7 @@ final class CareerFinderUITests: XCTestCase {
         let gear = app.buttons["navigation.settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 5) && gear.isHittable)
         gear.tap()
-        XCTAssertTrue(app.tabBars.buttons["Settings"].isSelected, "Gear and tab must open the same Settings destination")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let system = app.buttons["settings.appearance.system"]
         reveal(system, in: app)
         XCTAssertTrue(system.isSelected, "A new isolated workspace follows the system appearance")
@@ -4114,15 +4202,15 @@ final class CareerFinderUITests: XCTestCase {
         tab("Settings", in: app)
         let arabic = app.buttons["settings.language.ar"]; reveal(arabic, in: app); arabic.tap()
         XCTAssertTrue(arabic.isSelected)
-        XCTAssertTrue(app.tabBars.buttons["الإعدادات"].waitForExistence(timeout: 5))
-        let start = app.tabBars.buttons["البداية"], settings = app.tabBars.buttons["الإعدادات"]
-        XCTAssertTrue(start.exists && settings.exists)
-        XCTAssertGreaterThan(start.frame.midX, settings.frame.midX, "Arabic navigation follows right-to-left order")
         capture("27-settings-arabic-large-text", app: app)
+        app.buttons["settings.close"].tap()
+        let start = app.tabBars.buttons["البداية"], chat = app.tabBars.buttons["المحادثة"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 5) && start.exists)
+        XCTAssertGreaterThan(start.frame.midX, chat.frame.midX, "Arabic navigation follows right-to-left order")
         app.terminate()
 
         app = launch(id: id, largeText: true, availability: "disabled")
-        XCTAssertTrue(app.tabBars.buttons["الإعدادات"].waitForExistence(timeout: 5), "Explicit Arabic survives a relaunch on an English device")
+        XCTAssertTrue(app.tabBars.buttons["المحادثة"].waitForExistence(timeout: 5), "Explicit Arabic survives a relaunch on an English device")
         let reopen = app.buttons["home.applicationProfile"]; reveal(reopen, in: app); reopen.tap()
         XCTAssertTrue(app.textFields["application.firstName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["application.firstName"].value as? String, "Saved", "User text equal to an English label stays verbatim")
@@ -4147,7 +4235,7 @@ final class CareerFinderUITests: XCTestCase {
         app.navigationBars.buttons["إلغاء"].tap()
         tab("الإعدادات", in: app)
         let english = app.buttons["settings.language.en"]; reveal(english, in: app); english.tap()
-        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         XCTAssertTrue(english.isSelected)
         tab("Apply", in: app)
         let availability = app.scrollViews["applications.content"].staticTexts["applications.availability.heading"]
@@ -4175,15 +4263,15 @@ final class CareerFinderUITests: XCTestCase {
     func testDeviceLanguageUsesAnOrderedSupportedFallbackAndAllowsEnglishOverride() {
         let id = UUID().uuidString
         var app = launch(id: id, languages: "(fr, ar)")
-        XCTAssertTrue(app.tabBars.buttons["الإعدادات"].waitForExistence(timeout: 5), "System chooses Arabic after an unsupported preferred language")
+        XCTAssertTrue(app.tabBars.buttons["المحادثة"].waitForExistence(timeout: 5), "System chooses Arabic after an unsupported preferred language")
         tab("الإعدادات", in: app)
         let system = app.buttons["settings.language.system"]; reveal(system, in: app)
         XCTAssertTrue(system.isSelected)
         let english = app.buttons["settings.language.en"]; reveal(english, in: app); english.tap()
-        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.terminate()
         app = launch(id: id, languages: "(fr, ar)")
-        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5), "Explicit English remains separate from device-language fallback")
+        XCTAssertTrue(app.tabBars.buttons["Chat"].waitForExistence(timeout: 5), "Explicit English remains separate from device-language fallback")
 
         // Use a fresh isolated Arabic-app workspace at the largest text size.
         // This launch override does not change the simulator's system Safari
@@ -4655,7 +4743,7 @@ final class CareerFinderUITests: XCTestCase {
         let english = app.buttons["settings.language.en"]
         reveal(english, in: app)
         english.tap()
-        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         XCTAssertTrue(english.isSelected)
 
         capture("settings-english-after-arabic-direction-change", app: app)

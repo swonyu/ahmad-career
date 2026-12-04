@@ -98,13 +98,27 @@ struct NativeForm<Content: View>: View {
 
 @MainActor
 final class NativeCareerNavigation: ObservableObject {
+    struct ChatSearchReveal: Equatable {
+        let id = UUID()
+        let resultID: String?
+    }
+    static let chatTab = 4
     @Published var selectedTab = 0
-    @Published var settingsNavigationID = UUID()
+    @Published var showingSettings = false
     @Published var searchNavigationID = UUID()
     @Published var savedNavigationID: UUID?
-    func openSettings() {
-        settingsNavigationID = UUID()
-        selectedTab = 4
+    @Published var chatSearchRevealRequest: ChatSearchReveal?
+    func openSettings() { showingSettings = true }
+    func openTab(_ tab: Int) {
+        showingSettings = false
+        selectedTab = tab
+    }
+    func openChat() { openTab(Self.chatTab) }
+    func openChatSearchResults(resultID: String? = nil) {
+        let request = ChatSearchReveal(resultID: resultID)
+        searchNavigationID = request.id
+        chatSearchRevealRequest = request
+        openTab(1)
     }
 }
 
@@ -191,11 +205,11 @@ struct NativeCareerRoot: View {
         case .savedFollowUp:
             notificationRoutes.identifier = nil
             navigation.savedNavigationID = UUID()
-            navigation.selectedTab = 3
+            navigation.openTab(3)
         case .watchedSearch:
             notificationRoutes.identifier = nil
             navigation.searchNavigationID = UUID()
-            navigation.selectedTab = 1
+            navigation.openTab(1)
             Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
         case .waitingForWatch:
             break
@@ -216,11 +230,12 @@ struct NativeCareerRoot: View {
     }
 
     var body: some View {
+        let searchNavigationID = navigation.searchNavigationID
         TabView(selection: $navigation.selectedTab) {
             NavigationStack { NativeShortlistScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Start"), systemImage: "square.stack") }.tag(0)
-            NavigationStack { NativeDiscoveryScreen().settingsShortcut() }
-                .id(navigation.searchNavigationID)
+            NavigationStack { NativeDiscoveryScreen(navigationID: searchNavigationID).settingsShortcut() }
+                .id(searchNavigationID)
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Apply"), systemImage: "paperplane") }.tag(2)
@@ -228,9 +243,20 @@ struct NativeCareerRoot: View {
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
-            NavigationStack { NativeSettingsScreen() }
-                .id(navigation.settingsNavigationID)
-                .tabItem { Label(l10n("Settings"), systemImage: "gearshape") }.tag(4)
+            NativeVoiceAssistant { navigation.openChatSearchResults() }
+                .id(applications.workspaceScope)
+                .tabItem { Label(l10n("Chat"), systemImage: "bubble.left.and.bubble.right") }
+                .tag(NativeCareerNavigation.chatTab)
+        }
+        .sheet(isPresented: $navigation.showingSettings) {
+            NavigationStack {
+                NativeSettingsScreen().toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(l10n("Done")) { navigation.showingSettings = false }
+                            .accessibilityIdentifier("settings.close")
+                    }
+                }
+            }
         }
         .modifier(NativeAcceptanceProvenance(text: l10n("Offline UI acceptance · synthetic data")))
         .environmentObject(store)
@@ -241,7 +267,7 @@ struct NativeCareerRoot: View {
         .environmentObject(reminders)
         .modifier(WorkspaceToolPreferences(scope: applications.workspaceScope))
         .onReceive(CareerApplicationReviewRoutes.shared.$request.compactMap { $0 }) { _ in
-            navigation.selectedTab = 2
+            navigation.openTab(2)
         }
         .onReceive(notificationRoutes.$identifier.compactMap { $0 }.receive(on: RunLoop.main)) { id in
             openStoredNotification(id)
@@ -2267,10 +2293,13 @@ private struct NativeEmpty: View {
     }
 }
 
-private extension View {
+extension View {
     func settingsShortcut() -> some View {
         self.toolbar { ToolbarItem(placement: .navigationBarTrailing) { NativeSettingsButton() } }
     }
+}
+
+private extension View {
     func nativeList() -> some View {
         self.listStyle(.insetGrouped).scrollContentBackground(.hidden)
             .background(NativeDesign.canvas)
