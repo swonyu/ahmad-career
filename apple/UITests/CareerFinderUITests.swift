@@ -3137,22 +3137,32 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testCurrentSearchReviewUsesOneMetricColumnAtLargestTextInSystemAppearance() {
-        let app = launch(largeText: true, currentSearchApply: "full")
-        tab("Search", in: app)
-        let search = app.buttons["discovery.search"]
-        reveal(search, in: app)
-        search.tap()
-        let entry = app.buttons["discovery.currentSearchApply"]
-        reveal(entry, in: app)
-        entry.tap()
-        let results = app.staticTexts["discovery.currentSearchApply.results"]
-        let supported = app.staticTexts["discovery.currentSearchApply.supported"]
-        XCTAssertTrue(results.waitForExistence(timeout: 15) && supported.exists)
-        XCTAssertLessThan(abs(results.frame.midX - supported.frame.midX), 24,
-                          "Accessibility text sizes should show metric cards in one column")
-        XCTAssertGreaterThan(supported.frame.minY, results.frame.minY)
-        XCTAssertTrue(app.tabBars.buttons["Search"].exists)
-        capture("current-search-review-system-largest-synthetic", app: app)
+        for (language, tabTitle, fullScope) in [
+            ("en", "Search", "All roles · Any location · Any work arrangement"),
+            ("ar", "البحث", "جميع الوظائف · أي موقع · أي نمط عمل")
+        ] {
+            let app = launch(largeText: true, languages: "(\(language))", currentSearchApply: "full")
+            tab(tabTitle, in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app)
+            search.tap()
+            let entry = app.buttons["discovery.currentSearchApply"]
+            reveal(entry, in: app)
+            entry.tap()
+            let results = app.staticTexts["discovery.currentSearchApply.results"]
+            let supported = app.staticTexts["discovery.currentSearchApply.supported"]
+            XCTAssertTrue(results.waitForExistence(timeout: 15) && supported.exists)
+            XCTAssertLessThan(abs(results.frame.midX - supported.frame.midX), 24,
+                              "Accessibility text sizes should show metric cards in one column")
+            XCTAssertGreaterThan(supported.frame.minY, results.frame.minY)
+            XCTAssertTrue(app.tabBars.buttons[tabTitle].isSelected)
+            let tabTop = app.tabBars.firstMatch.frame.minY
+            print("Search review arrival \(language): results \(results.frame), tab bar y=\(tabTop)")
+            capture("current-search-review-system-largest-\(language)", app: app)
+            XCTAssertLessThanOrEqual(results.frame.maxY, tabTop, "The result count must be readable before scrolling")
+            XCTAssertTrue(app.staticTexts[fullScope].exists, "The accessibility label must describe the complete search scope")
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -3299,13 +3309,14 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(prepare.isEnabled)
             prepare.tap()
             XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            let oldAnswer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Old CV-A answer")).firstMatch
+            reveal(oldAnswer, in: app)
+            XCTAssertTrue(hasVisibleHittableFrame(oldAnswer, in: app), "The first review shows the original answer")
             let oldDetails = element("application.details.review.synthetic-plan-1.synthetic-job-1", app: app)
             reveal(oldDetails, in: app)
             oldDetails.tap()
             let oldCV = element("application.details.review.synthetic-plan-1.synthetic-job-1.resume", app: app)
             XCTAssertTrue(oldCV.label.contains("CV-A.pdf"), "The first review must show the original CV")
-            let oldAnswer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Old CV-A answer")).firstMatch
-            XCTAssertTrue(oldAnswer.exists, "The first review shows the original answer")
             let replaceCV = app.buttons["acceptance.replaceCV"]
             revealTowardTop(replaceCV, in: app)
             replaceCV.tap()

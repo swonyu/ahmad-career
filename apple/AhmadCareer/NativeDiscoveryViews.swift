@@ -10,6 +10,12 @@ func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String
 import SwiftUI
 import UIKit
 
+private func nativeDiscoveryFilterSummary(_ query: DiscoveryQuery, appCopy: (String) -> String) -> String {
+    let filters = [query.keywords, query.location, query.remoteOnly ? appCopy("Remote evidence") : ""]
+        .filter { !$0.isEmpty }
+    return filters.isEmpty ? appCopy("All roles") : filters.joined(separator: " · ")
+}
+
 /// Provider seam for one loaded Search unit. `render` must invoke the callback
 /// only for an actual rendered impression and must not refresh this unit while
 /// it remains mounted. The required report action receives no search or profile
@@ -510,7 +516,7 @@ struct NativeDiscoveryScreen: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
                                 .font(.subheadline.weight(.semibold))
-                            Text(searchAlertFilterSummary(watch.query))
+                            Text(nativeDiscoveryFilterSummary(watch.query, appCopy: { l10n($0) }))
                             Text(searchAlertEmployerNames(watch.sources))
                         }
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
@@ -530,7 +536,7 @@ struct NativeDiscoveryScreen: View {
                     if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
                        !watchingCurrentSearch, !searchAlerts.storageProblem {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(searchAlertFilterSummary(query))
+                            Text(nativeDiscoveryFilterSummary(query, appCopy: { l10n($0) }))
                             Text(searchAlertEmployerNames(sources))
                         }
                         .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -707,11 +713,6 @@ struct NativeDiscoveryScreen: View {
             .padding(.vertical, 6)
             .background(.bar)
         }
-    }
-    private func searchAlertFilterSummary(_ query: DiscoveryQuery) -> String {
-        let filters = [query.keywords, query.location, query.remoteOnly ? l10n("Remote evidence") : ""]
-            .filter { !$0.isEmpty }
-        return filters.isEmpty ? l10n("All roles") : filters.joined(separator: " · ")
     }
     private func searchAlertEmployerNames(_ sources: [String]) -> String {
         let names = sources.map { id in
@@ -1427,21 +1428,26 @@ private struct NativeCurrentSearchApply: View {
                 if let snapshot {
                     let prior = applications.applicationHistoryIdentities
                     let priorCount = uniqueJobs.filter { prior.contains(identity($0)) }.count
+                    let fullSummary = nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) })
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
-                            Image(systemName: "doc.text.magnifyingglass")
-                                .font(.system(size: 38, weight: .light))
-                                .foregroundStyle(reviewAccent)
-                                .accessibilityHidden(true)
+                            if !dynamicTypeSize.isAccessibilitySize {
+                                Image(systemName: "doc.text.magnifyingglass")
+                                    .font(.system(size: 38, weight: .light))
+                                    .foregroundStyle(reviewAccent)
+                                    .accessibilityHidden(true)
+                            }
                             Text(l10n("Review this search"))
                                 .font(.largeTitle.weight(.bold))
                                 .foregroundStyle(NativeDesign.text)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)
-                            Text(nativeDiscoverySummary(snapshot.query, appCopy: { l10n($0) }))
+                            Text(dynamicTypeSize.isAccessibilitySize
+                                 ? nativeDiscoveryFilterSummary(snapshot.query, appCopy: { l10n($0) }) : fullSummary)
                                 .font(.subheadline)
                                 .foregroundStyle(reviewMuted)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel(fullSummary)
                             metricPair {
                                 metric(snapshot.totalMatches, title: "Results",
                                        spoken: l10n.format("Current search · {0} results", [countText(snapshot.totalMatches)]),
