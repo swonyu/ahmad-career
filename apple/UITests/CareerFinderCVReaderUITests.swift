@@ -85,8 +85,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
         let stem = String(filename.dropLast(4))
-        let file = root.collectionViews.matching(identifier: "File View").cells
-            .matching(identifier: stem + ", pdf").element
+        let contents = root.collectionViews.matching(identifier: "File View").element
+        let file = contents.cells.matching(identifier: stem + ", pdf").element
+        for _ in 0..<4 {
+            if file.exists {
+                if file.isHittable { break }
+                if file.frame.midY < files.frame.maxY {
+                    contents.swipeDown()
+                    continue
+                }
+            }
+            contents.swipeUp()
+        }
         try wait("The exact synthetic PDF is selectable", app: app, timeout: 20) { file.exists && file.isHittable }
         file.tap()
         try wait("The Files picker returns to the profile", app: app, timeout: 20) {
