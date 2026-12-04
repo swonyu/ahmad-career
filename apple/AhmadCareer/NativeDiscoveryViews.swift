@@ -628,15 +628,6 @@ struct NativeDiscoveryScreen: View {
             if let job = openedChatResult { NativeDiscoveryJobDetail(job: job, restored: false) }
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    focusedField = nil
-                    navigation.openChat()
-                } label: {
-                    Label(l10n("Chat"), systemImage: "bubble.left.and.bubble.right")
-                }
-                .accessibilityIdentifier("discovery.voice")
-            }
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

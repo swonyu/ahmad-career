@@ -3752,6 +3752,12 @@ final class CareerFinderUITests: XCTestCase {
                 XCTAssertTrue(button.waitForExistence(timeout: 5) && button.isHittable, "Tab must be directly reachable: \(title)")
             }
             let chat = titles[4]
+            tab(titles[1], in: app)
+            let searchBar = app.navigationBars[titles[1]]
+            XCTAssertTrue(searchBar.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["navigation.settings"].isHittable)
+            XCTAssertFalse(searchBar.buttons[chat].exists, "Search leaves the Chat entry in the tab bar")
+            capture(language == "(ar)" ? "search-header-large-ar" : "search-header-large-en", app: app)
             tab(chat, in: app)
             XCTAssertTrue(app.navigationBars[chat].waitForExistence(timeout: 5))
             XCTAssertTrue(element("voice.question", app: app).exists)
@@ -3823,10 +3829,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testInAppVoiceAssistantUsesSearchAndFollowUps() {
         let app = launch()
-        tab("Search", in: app)
-        let voice = app.buttons["discovery.voice"]
-        XCTAssertTrue(voice.waitForExistence(timeout: 5))
-        voice.tap()
+        tab("Chat", in: app)
         XCTAssertTrue(app.navigationBars["Chat"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["voice.listen"].exists)
         let input = app.descendants(matching: .any)["voice.question"]
@@ -3863,10 +3866,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testInAppVoiceAssistantOpensCVProfile() {
         let app = launch(savedSaudiCity: "Riyadh", savedCVSearch: true)
-        tab("Search", in: app)
-        let voice = app.buttons["discovery.voice"]
-        XCTAssertTrue(voice.waitForExistence(timeout: 5))
-        voice.tap()
+        tab("Chat", in: app)
         let input = app.descendants(matching: .any)["voice.question"]
         let ask = app.buttons["voice.ask"]
         let reply = app.staticTexts["voice.reply"]
@@ -3900,10 +3900,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testInAppVoiceAssistantParsesArabicAndRepliesInArabic() {
         let app = launch(languages: "(ar)")
-        tab("البحث", in: app)
-        let voice = app.buttons["discovery.voice"]
-        XCTAssertTrue(voice.waitForExistence(timeout: 5))
-        voice.tap()
+        tab("المحادثة", in: app)
         XCTAssertTrue(app.navigationBars["المحادثة"].waitForExistence(timeout: 5))
         let input = app.descendants(matching: .any)["voice.question"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
@@ -4589,9 +4586,7 @@ final class CareerFinderUITests: XCTestCase {
         reveal(job, in: app)
         XCTAssertTrue(job.exists)
 
-        let voice = app.buttons["discovery.voice"]
-        XCTAssertTrue(voice.waitForExistence(timeout: 5) && voice.isHittable)
-        voice.tap()
+        tab("Chat", in: app)
         let input = app.descendants(matching: .any)["voice.question"]
         let ask = app.buttons["voice.ask"]
         let reply = app.staticTexts["voice.reply"]
@@ -4623,23 +4618,20 @@ final class CareerFinderUITests: XCTestCase {
         revealTowardTop(role, in: app)
         replace(role, with: "Interface designer", in: app)
         app.buttons["Done typing"].tap()
-        voice.tap()
+        tab("Chat", in: app)
         askFor("Analyze the first result", expecting: "Run a search first")
         XCTAssertFalse(results.exists, "An unsent role change must not make the previous result look current")
     }
 
     @MainActor
     func testInAppVoiceAssistantKeepsAskReachableWithLargestTextAndKeyboard() {
-        for (language, searchTab, question, askLabel, expected, profileTitle) in [
-            ("(en)", "Search", "Is my CV ready?", "Ask", "Name, email and PDF CV added", "Application profile"),
-            ("(ar)", "البحث", "هل سيرتي الذاتية جاهزة؟", "اسأل", "السيرة الذاتية بصيغة PDF مطلوبة", "ملف التقديم")
+        for (language, chatTab, question, askLabel, expected, profileTitle) in [
+            ("(en)", "Chat", "Is my CV ready?", "Ask", "Name, email and PDF CV added", "Application profile"),
+            ("(ar)", "المحادثة", "هل سيرتي الذاتية جاهزة؟", "اسأل", "السيرة الذاتية بصيغة PDF مطلوبة", "ملف التقديم")
         ] {
             let hasCV = language == "(en)"
             let app = launch(largeText: true, languages: language, savedSaudiCity: hasCV ? "Riyadh" : nil, savedCVSearch: hasCV)
-            tab(searchTab, in: app)
-            let voice = app.buttons["discovery.voice"]
-            XCTAssertTrue(voice.waitForExistence(timeout: 5) && voice.isHittable)
-            voice.tap()
+            tab(chatTab, in: app)
             let input = element("voice.question", app: app)
             reveal(input, in: app)
             input.tap()

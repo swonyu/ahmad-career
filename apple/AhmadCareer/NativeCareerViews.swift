@@ -116,7 +116,6 @@ final class NativeCareerNavigation: ObservableObject {
         showingSettings = false
         selectedTab = tab
     }
-    func openChat() { openTab(Self.chatTab) }
     func openFollowUps() {
         savedNavigationID = UUID()
         openTab(3)
