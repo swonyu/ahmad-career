@@ -1439,7 +1439,7 @@ struct PhoneApplicationProfile: Codable, Equatable {
     var linkedInSections: [CVProfileSection] = []
     /// Local-only completion for the exact saved PDF and reader revision. Bump the revision when autofill changes.
     var cvAutofillMarker: String?
-    private static let cvAutofillReaderRevision = "2026-12-04-apple"
+    private static let cvAutofillReaderRevision = "2026-12-05-contact-location"
     init() {}
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin

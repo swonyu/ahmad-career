@@ -132,6 +132,22 @@ struct CVProfileReaderCheck {
               "Unverified words, line numbers and contact changes cannot overwrite the original PDF evidence")
         check(!source.appleSourceLines.contains(where: { $0.contains("Morgan Vendor") }), "References stay out of the Apple Intelligence input")
         check(!source.appleSourceLines.contains(where: { $0.contains("@") }), "Contact e-mails are parsed separately from Apple Intelligence")
+        for text in [
+            "Nora Example\nEmail: nora@example.test\nLocation: Paris, France\nCountry: Saudi Arabia",
+            "Nora Example\nEmail: nora@example.test\nEmployment History\nCity: Paris\nCountry: France"
+        ] {
+            let profile = CVProfileSuggestions(text: text, fingerprint: "fictional-location")
+            let line = profile.appleSourceLines.firstIndex { $0.contains("Paris") }! + 1
+            let enriched = profile.addingVerifiedAppleQuotes([("city", line, "Paris")])
+            check(enriched.values[.city] == nil && enriched.values[.country] == nil
+                  && enriched.values[.email] == "nora@example.test",
+                  "CV review excludes conflicting applicant locations and employer cities, including Apple quotes")
+        }
+        let locationQuote = CVProfileSuggestions(text: "Nora Example\nBased in Riyadh\nEmail: nora@example.test",
+                                                 fingerprint: "fictional-location-quote")
+        let locationLine = locationQuote.appleSourceLines.firstIndex(of: "Based in Riyadh")! + 1
+        check(locationQuote.addingVerifiedAppleQuotes([("city", locationLine, "Riyadh")]).values[.city] == "Riyadh",
+              "an exact model quote still fills a city from the applicant's contact header")
 
         var draft = PhoneApplicationProfile()
         draft.firstName = "Ada"; draft.email = "ada@example.test"; draft.headline = "Saved headline"
@@ -1262,7 +1278,9 @@ struct CVProfileReaderCheck {
         check(foreignBarePhone.values[.phone] == nil, "unlabeled Saudi mobile is not inferred for a foreign applicant location")
         let conflictingCountries = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nParis, France\nCountry: Saudi Arabia | 050 123 4567",
                                                         fingerprint: "country-conflict")
-        check(conflictingCountries.values[.phone] == nil, "conflicting country evidence cannot enable domestic phone inference")
+        check(conflictingCountries.values[.city] == nil && conflictingCountries.values[.country] == nil
+              && conflictingCountries.values[.phone] == nil,
+              "conflicting residence evidence cannot prefill an inconsistent location or infer a domestic number")
         let ambiguousBarePhones = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\n050 123 4567 | 059 123 4567",
                                                        fingerprint: "ambiguous-bare")
         check(ambiguousBarePhones.values[.phone] == nil, "distinct bare mobile candidates remain ambiguous")
@@ -1277,6 +1295,15 @@ struct CVProfileReaderCheck {
         let preservedCompact = compactEnglish.applying(Set(CVProfileSuggestions.Field.allCases), to: enteredCompact)
         check(preservedCompact.phone == enteredCompact.phone && preservedCompact.city == enteredCompact.city
               && preservedCompact.country == enteredCompact.country, "CV contact suggestions preserve entered phone and location")
+        enteredCompact.country = ""
+        check(!compactEnglish.availableFields(in: enteredCompact).contains(.country),
+              "autofill does not pair a PDF country with a different saved city")
+        enteredCompact.country = "FR"; enteredCompact.city = ""
+        check(!compactEnglish.availableFields(in: enteredCompact).contains(.city),
+              "autofill does not pair a PDF city with a different saved country")
+        enteredCompact.country = " sa "
+        check(compactEnglish.availableFields(in: enteredCompact).contains(.city),
+              "autofill fills a missing city when the saved country matches")
         let targetSentence = CVProfileSuggestions(text: "Target jobs in Riyadh, Saudi Arabia (UTC+3) · Preferred location\nContact: a.example@example.test",
                                                   fingerprint: "synthetic-negative")
         check(targetSentence.values[.city] == nil && targetSentence.values[.country] == nil,

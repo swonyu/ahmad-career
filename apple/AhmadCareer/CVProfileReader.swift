@@ -473,6 +473,7 @@ struct CVProfileSuggestions {
     let fingerprint: String
     let values: [Field: String]
     let sections: [CVProfileSection]
+    private let appleLocationLines: Set<String>
 
     init(text: String, fingerprint: String, headerLinks: [Int: [String]] = [:]) {
         self.fingerprint = fingerprint
@@ -574,30 +575,33 @@ struct CVProfileSuggestions {
             if let value = candidates.first, value.count <= 100,
                value.range(of: #"^[\p{L}\p{M} '\-’]+$"#, options: .regularExpression) != nil { found[field] = value }
         }
-        if let city = Self.labeled(labeledContact, labels: ["City", "المدينة"])
-            ?? Self.labeled(lines, labels: ["City", "المدينة"]), (2...60).contains(city.count),
-           city.rangeOfCharacter(from: .decimalDigits) == nil { found[.city] = city }
-        let labeledLocation = Self.labeled(labeledContact, labels: ["Location", "الموقع"]).flatMap { Self.headerLocation([$0]) }
-        // The title itself can end in QA, a country code. Once the adjacent
-        // contact has confirmed that line as a profession, keep it out of
-        // location candidates while retaining the actual contact line.
-        let locationHeader = header.enumerated().compactMap { index, line in roleLine == index ? nil : line }
-        let locations = [Self.headerLocation(locationHeader), Self.headerLocation(Self.contactSegments(locationHeader)),
-                         Self.headerLocation(laterContact)].compactMap { $0 }
-        let standaloneLocation = Set(locations.map { $0.city + "|" + $0.country }).count == 1 ? locations.first : nil
-        if let location = labeledLocation ?? standaloneLocation {
-            if found[.city] == nil { found[.city] = location.city }
-            found[.country] = location.country
+        // Restrict location to applicant contact. Work sections can list someone
+        // else's city, and a professional title can end in a country code like QA.
+        let locationHeader = header.enumerated().prefix { index, line in
+            guard let section = Self.sectionTitle(in: line, index: index) else { return true }
+            return Self.candidateContactSectionHeadings.contains(Self.heading(section.title))
+        }.compactMap { index, line in roleLine == index ? nil : line }
+        let headerLocationSegments = Self.contactSegments(locationHeader)
+        let locationContact = headerLocationSegments + laterContact
+        let locationValues = Self.labeledValues(locationContact, labels: ["Location", "الموقع"])
+            + Array(locationHeader.prefix(8)) + Array(headerLocationSegments.prefix(8)) + Array(laterContact.prefix(8))
+        let locations = locationValues.compactMap { Self.headerLocation([$0]) }
+        let cities = Self.labeledValues(locationContact, labels: ["City", "المدينة"]).filter { city in
+            (2...60).contains(city.count) && city.rangeOfCharacter(from: .decimalDigits) == nil
+        } + locations.map(\.city)
+        let countries = Self.labeledValues(locationContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
+            .compactMap { Self.countryCodes[$0.lowercased()] } + locations.map(\.country)
+        let conflictingLocation = Set(cities.map { $0.lowercased() }).count > 1 || Set(countries).count > 1
+        if !conflictingLocation {
+            found[.city] = cities.first
+            found[.country] = countries.first
         }
-        let labeledCountry = Self.labeled(labeledContact, labels: ["Country", "Country of residence", "الدولة", "بلد الإقامة"])
-            .flatMap { Self.countryCodes[$0.lowercased()] }
-        if let labeledCountry { found[.country] = labeledCountry }
+        appleLocationLines = conflictingLocation ? [] : Set(locationHeader + locationContact)
         let phoneLabels = ["Phone", "Mobile", "Telephone", "Tel", "Contact number", "Contact", "الجوال", "الهاتف", "رقم الهاتف", "رقم التواصل"]
         let labeledPhones = Set(labeledContact.compactMap { Self.labeled([$0], labels: phoneLabels) }.compactMap(Self.normalizedPhone))
         if labeledPhones.count == 1 { found[.phone] = labeledPhones.first }
         else if labeledPhones.isEmpty {
-            let countryEvidence = [labeledLocation?.country, standaloneLocation?.country, labeledCountry].compactMap { $0 }
-            let saudi = found[.country] == "SA" && countryEvidence.allSatisfy { $0 == "SA" }
+            let saudi = found[.country] == "SA"
             found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
         }
         let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
@@ -644,10 +648,11 @@ struct CVProfileSuggestions {
         values = found
     }
 
-    private init(fingerprint: String, values: [Field: String], sections: [CVProfileSection]) {
+    private init(fingerprint: String, values: [Field: String], sections: [CVProfileSection], appleLocationLines: Set<String>) {
         self.fingerprint = fingerprint
         self.values = values
         self.sections = sections
+        self.appleLocationLines = appleLocationLines
     }
 
     var appleSourceLines: [String] {
@@ -693,7 +698,7 @@ struct CVProfileSuggestions {
             if quote.field == "city" || quote.field == "country" {
                 let label = quote.field == "city" ? #"city\s*:|المدينة\s*:"# : #"country\s*:|الدولة\s*:"#
                 let location = #"location\s*:|based in\s|located in\s|الموقع\s*:|مقيم في\s"#
-                guard source.range(of: "^(?:" + label + "|" + location + ")",
+                guard appleLocationLines.contains(source), source.range(of: "^(?:" + label + "|" + location + ")",
                                    options: [.regularExpression, .caseInsensitive]) != nil else { continue }
                 if quote.field == "city", Self.countryCodes[text.lowercased()] != nil { continue }
             }
@@ -726,11 +731,19 @@ struct CVProfileSuggestions {
         }
         let parsed = Self(text: labeled.joined(separator: "\n"), fingerprint: fingerprint)
         let additions = parsed.values.filter { authorized.contains($0.key) }
-        return Self(fingerprint: fingerprint, values: values.merging(additions) { original, _ in original }, sections: sections)
+        return Self(fingerprint: fingerprint, values: values.merging(additions) { original, _ in original },
+                    sections: sections, appleLocationLines: appleLocationLines)
     }
 
     func availableFields(in profile: PhoneApplicationProfile, allowDefaultPreferences: Bool = false) -> Set<Field> {
-        Set(values.keys.filter { $0.canFill(in: profile, allowDefaultPreferences: allowDefaultPreferences) })
+        var fields = Set(values.keys.filter { $0.canFill(in: profile, allowDefaultPreferences: allowDefaultPreferences) })
+        if let city = values[.city], let country = values[.country] {
+            let currentCity = profile.city.trimmingCharacters(in: .whitespacesAndNewlines)
+            let currentCountry = profile.country.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !currentCity.isEmpty, currentCity.caseInsensitiveCompare(city) != .orderedSame { fields.remove(.country) }
+            if !currentCountry.isEmpty, currentCountry.caseInsensitiveCompare(country) != .orderedSame { fields.remove(.city) }
+        }
+        return fields
     }
     func applying(_ selected: Set<Field>, to profile: PhoneApplicationProfile, allowDefaultPreferences: Bool = false) -> PhoneApplicationProfile {
         var result = profile
