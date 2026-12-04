@@ -3740,7 +3740,7 @@ final class CareerFinderUITests: XCTestCase {
         let b = element("discovery.job." + bID, app: app)
         let outcome = app.buttons["discovery.searchOutcome"]
         XCTAssertTrue(outcome.waitForExistence(timeout: 5))
-        XCTAssertEqual(outcome.label, "View results · 2")
+        XCTAssertEqual(outcome.label, "View results · 2 of 3")
         outcome.tap()
         XCTAssertTrue(a.waitForExistence(timeout: 5) && a.isHittable, "The result shortcut brings the first opening into view")
         reveal(a, in: app)
@@ -4452,8 +4452,13 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testChatSearchesByCityWithoutRoleAndReviewsTheResults() {
+        func displayedLabel(_ element: XCUIElement) -> String {
+            element.label.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+        }
         for arabic in [false, true] {
-            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let id = UUID().uuidString
+            print("Paged Chat acceptance ID \(arabic ? "ar" : "en"): \(id)")
+            let app = launch(id: id, languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full", syntheticSearchAd: true)
             let chat = arabic ? "المحادثة" : "Chat"
             let search = arabic ? "البحث" : "Search"
             let city = arabic ? "الرياض" : "Riyadh"
@@ -4481,8 +4486,37 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(roleField.value as? String, roleField.placeholderValue, "The role field should stay empty")
             capture(arabic ? "chat-city-filters-ar" : "chat-city-filters-en", app: app)
 
+            let searchLink = app.buttons["discovery.searchOutcome"]
+            reveal(searchLink, in: app)
+            let before = displayedLabel(searchLink)
+            capture(arabic ? "chat-city-first-page-ar" : "chat-city-first-page-en", app: app)
+            let ad = element("discovery.ad.inline", app: app)
+            reveal(ad, in: app, swipes: 20)
+            let more = app.buttons["discovery.loadMore"]
+            reveal(more, in: app, swipes: 30)
+            more.tap()
+            let lastJob = element("discovery.job.fixture-bulk-25", app: app)
+            reveal(lastJob, in: app)
+            XCTAssertTrue(lastJob.exists && lastJob.isHittable, "The second page reaches the last matching job")
+            revealTowardTop(ad, in: app, swipes: 30)
+            revealTowardTop(searchLink, in: app, swipes: 12)
+            let after = displayedLabel(searchLink)
+            capture(arabic ? "chat-city-final-page-ar" : "chat-city-final-page-en", app: app)
+
             tab(chat, in: app)
             let review = app.buttons["chat.reviewSearch"]
+            revealTowardTop(reply, in: app, swipes: 8)
+            let opensResults = results.exists
+            let opensReview = review.exists
+            let expectedFirst = arabic ? "عرض النتائج · ٢٠ من ٢٥" : "View results · 20 of 25"
+            let expectedLast = arabic ? "عرض النتائج · ٢٥" : "View results · 25"
+            let observed = "First page: \(before). Final page: \(after). Chat results: \(opensResults). Chat review: \(opensReview)."
+            print(observed)
+            if before != expectedFirst || after != expectedLast || !opensResults || !opensReview {
+                captureObservation("chat-city-pagination-handoff", app: app, details: observed)
+                return XCTFail(observed)
+            }
+            XCTAssertTrue(reply.label.contains(count))
             reveal(review, in: app)
             review.tap()
             let total = app.staticTexts["discovery.currentSearchApply.results"]

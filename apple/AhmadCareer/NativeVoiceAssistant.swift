@@ -455,10 +455,10 @@ struct NativeVoiceAssistant: View {
     @State private var question = ""
     @State private var reply: String?
     @State private var turns: [CareerChatTurn] = []
-    @State private var ignoredSearchRevision: UUID?
+    @State private var ignoredSearchSessionID: UUID?
     @State private var confirmingClear = false
     @State private var appleReply = false
-    @State private var resultRevision: UUID?
+    @State private var resultSearchSessionID: UUID?
     @State private var replyDestination: CareerChatDestination?
     @State private var profileRoute: ProfileRoute?
     @State private var fromMicrophone = false
@@ -503,21 +503,23 @@ struct NativeVoiceAssistant: View {
                                 Text(l10n("Used Apple Intelligence"))
                                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                             }
-                            if let resultRevision, resultRevision == discovery.searchRevision, !discovery.criteriaChanged {
+                            if resultSearchSessionID == discovery.searchSessionID, !discovery.isSearching,
+                               !discovery.criteriaChanged, !discovery.restoredResults, discovery.error == nil {
+                                let currentRevision = discovery.searchRevision
                                 Button(l10n("View search results")) {
-                                    navigation.openChatSearchResults(.results(resultRevision))
+                                    navigation.openChatSearchResults(.results(currentRevision))
                                 }.frame(minHeight: 44).accessibilityIdentifier("voice.results")
-                                if (discovery.reviewMatchCount(at: resultRevision) ?? 0) > 0 {
+                                if (discovery.reviewMatchCount(at: currentRevision) ?? 0) > 0 {
                                     Button {
-                                        open(.searchReview, searchRevision: resultRevision)
+                                        open(.searchReview, searchRevision: currentRevision)
                                     } label: {
                                         Label(l10n("Review this search"), systemImage: "list.bullet.rectangle")
                                             .frame(minHeight: 44)
                                     }.accessibilityIdentifier("chat.reviewSearch")
                                 }
-                                if discovery.canOpenSearchAlerts(at: resultRevision) {
+                                if discovery.canOpenSearchAlerts(at: currentRevision) {
                                     Button {
-                                        open(.jobAlerts, searchRevision: resultRevision)
+                                        open(.jobAlerts, searchRevision: currentRevision)
                                     } label: {
                                         Label(l10n("New job alerts"), systemImage: "bell.badge").frame(minHeight: 44)
                                     }.accessibilityIdentifier("chat.jobAlerts")
@@ -661,11 +663,11 @@ struct NativeVoiceAssistant: View {
         composing = false
         question = ""
         reply = nil
-        resultRevision = nil
+        resultSearchSessionID = nil
         replyDestination = nil
         fromMicrophone = false
         turns.removeAll()
-        ignoredSearchRevision = discovery.searchRevision
+        ignoredSearchSessionID = discovery.searchSessionID
     }
 
     private func ask() {
@@ -673,7 +675,7 @@ struct NativeVoiceAssistant: View {
         guard canAsk, discovery.currentScope == scope else { return }
         let text = trimmedQuestion
         composing = false
-        resultRevision = nil
+        resultSearchSessionID = nil
         replyDestination = nil
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
@@ -681,7 +683,7 @@ struct NativeVoiceAssistant: View {
         let sources = discovery.query.sources
         let currentSearch = discovery.currentSearchQuery
         let searchRevision = currentSearch.map { _ in discovery.searchRevision }
-        let previous = ignoredSearchRevision == searchRevision ? nil : currentSearch
+        let previous = ignoredSearchSessionID == discovery.searchSessionID ? nil : currentSearch
         let previousHelp = turns.last?.helpTopic
         pendingDraft = (question, scope)
         question = ""
@@ -768,7 +770,7 @@ struct NativeVoiceAssistant: View {
             guard !Task.isCancelled else { return "" }
             if let issue = discovery.error { return l10n.message(issue) }
             guard discovery.lastQuery == query, let page = discovery.page else { return l10n("The search could not finish.") }
-            resultRevision = discovery.searchRevision
+            resultSearchSessionID = discovery.searchSessionID
             if page.status == "complete", !page.limited,
                page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) {
                 if page.totalMatches == 0 { return l10n("No matching jobs in these boards.") }
@@ -872,7 +874,7 @@ struct NativeVoiceAssistant: View {
         if comparingProfile && (applications.workspaceScope != scope || applications.profile.skills != profileSkills) {
             return l10n("Your saved skills changed. Compare again.")
         }
-        resultRevision = revision
+        resultSearchSessionID = discovery.searchSessionID
         guard !result.excerpts.isEmpty || !result.skillEvidence.isEmpty else {
             return l10n("This posting has no description to analyze.")
         }

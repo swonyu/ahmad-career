@@ -910,6 +910,8 @@ private struct DiscoverySavedState: Codable {
 @MainActor
 final class CareerDiscoveryStore: ObservableObject {
     @Published var query = DiscoveryQuery() { didSet { if !restoring { persist() } } }
+    /// Stays stable across pages. The revision still changes for each request.
+    @Published private(set) var searchSessionID = UUID()
     @Published private(set) var searchRevision = UUID()
     @Published private(set) var catalog: DiscoveryCatalog?
     @Published private(set) var jobs: [DiscoveryJob] = []
@@ -1013,6 +1015,7 @@ final class CareerDiscoveryStore: ObservableObject {
         return copy
     }
     private func restore() {
+        searchSessionID = UUID()
         searchRevision = UUID()
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         restoring = true
@@ -1298,6 +1301,7 @@ final class CareerDiscoveryStore: ObservableObject {
         return true
     }
     func cancelSearch() {
+        searchSessionID = UUID()
         searchRevision = UUID()
         requestID = nil; requestTask?.cancel(); requestTask = nil; isSearching = false; submittedSearchFailed = false
         error = "Search stopped. Previous results and saved opportunities are kept."
@@ -1347,6 +1351,7 @@ final class CareerDiscoveryStore: ObservableObject {
         guard !Task.isCancelled else { return }
         if let retryAfter, retryAfter > Date() { return }
         if let issue = captured.validationError { error = issue; return }
+        if !more { searchSessionID = UUID() }
         searchRevision = UUID()
         let cursor = more ? page?.nextCursor : nil, ticket = UUID()
         requestID = ticket; isSearching = true; error = nil; retryAfter = nil; submittedSearchFailed = false

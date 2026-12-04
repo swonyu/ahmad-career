@@ -506,6 +506,7 @@ private final class DiscoverySuite {
             await model.search()
             try check(model.reviewMatchCount(at: model.searchRevision) == 55,
                       "Chat sees the full current match count before any cursor fetch")
+            let searchSession = model.searchSessionID
             let snapshot = try await model.currentSearchApplicationSnapshot()
             try check(snapshot.totalMatches == 55 && snapshot.jobs == all && snapshot.supported.count == 55,
                       "The frozen current search includes all 55 verified jobs, not just the first page")
@@ -520,9 +521,15 @@ private final class DiscoverySuite {
             try check(firstBatch.count == 20 && secondBatch.count == 20
                 && CurrentSearchApplicationPolicy.nextBatch(snapshot.jobs, excluding: fortyKeys).count == 15,
                 "More than twenty results advance through bounded, non-overlapping review batches")
+            await model.search(more: true)
+            try check(model.jobs == all && model.searchSessionID == searchSession,
+                      "Paging retains the same Search session after adding the missing rows")
+            try check(model.reviewMatchCount(at: snapshot.searchRevision) == nil
+                && model.reviewMatchCount(at: model.searchRevision) == 55,
+                "A retained Chat link must use the latest exact revision for review")
             await model.search()
             try check(model.query == snapshot.query && model.jobs == Array(all.prefix(50))
-                && model.searchRevision != snapshot.searchRevision,
+                && model.searchSessionID != searchSession && model.searchRevision != snapshot.searchRevision,
                 "A fresh search with identical filters retires the earlier application snapshot")
             try check(model.reviewMatchCount(at: snapshot.searchRevision) == nil
                 && model.reviewMatchCount(at: model.searchRevision) == 55,

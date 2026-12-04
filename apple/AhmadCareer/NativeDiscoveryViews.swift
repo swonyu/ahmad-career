@@ -228,7 +228,7 @@ struct NativeDiscoveryScreen: View {
                         let complete = page.status == "complete"
                         let title = complete
                             ? (discovery.jobs.isEmpty ? l10n("No matches · View search options")
-                               : l10n.format("View results · {0}", [String(discovery.jobs.count)]))
+                               : l10n.format("View results · {0}", [resultCount]))
                             : l10n("View employer board status")
                         Button {
                             focusedField = nil
@@ -405,7 +405,7 @@ struct NativeDiscoveryScreen: View {
                     .id("discovery.coverageStart")
                 } header: {
                     Text(discovery.showNewOnly ? l10n.format("{0} of {1} shown", [String(discovery.visibleJobs.count), String(discovery.jobs.count)])
-                         : l10n.format("Opportunities to review · {0}", [String(discovery.jobs.count)]))
+                         : l10n.format("Opportunities to review · {0}", [resultCount]))
                 }
             }
             Section {
@@ -462,8 +462,7 @@ struct NativeDiscoveryScreen: View {
                     let boardCaptions = DiscoveryPresentation.ResultBoardCaptions(
                         companies: visibleJobs.map(\.company), urls: visibleJobs.map(\.url))
                     let adIndex = SearchInlineAdPlacement.insertionIndex(
-                        visibleJobCount: visibleJobs.count,
-                        currentResults: !discovery.restoredResults && !discovery.criteriaChanged)
+                        visibleJobCount: visibleJobs.count, currentResults: canShowSearchAd)
                     if discovery.showNewOnly && visibleJobs.isEmpty {
                         Text(l10n("No openings are new in the results compared.")).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Show all results")) { discovery.showNewOnly = false }
@@ -642,6 +641,7 @@ struct NativeDiscoveryScreen: View {
         }
         .onChange(of: discovery.error) { issue in
             if let issue { UIAccessibility.post(notification: .announcement, argument: l10n.message(issue)) }
+            updateSearchAd()
         }
         .onChange(of: discovery.storageNotice) { notice in
             if let notice { UIAccessibility.post(notification: .announcement, argument: l10n(notice)) }
@@ -660,7 +660,10 @@ struct NativeDiscoveryScreen: View {
             // Returning from a job should keep the banner that already counted for these results.
             if !searchAdImpressed { releaseSearchAd() }
         }
-        .onChange(of: discovery.searchRevision) { _ in releaseSearchAd() }
+        .onChange(of: discovery.searchSessionID) { _ in
+            releaseSearchAd()
+            updateSearchAd()
+        }
         .onChange(of: discovery.visibleJobs.count) { _ in updateSearchAd() }
         .onChange(of: discovery.isSearching) { _ in updateSearchAd() }
         .onChange(of: discovery.restoredResults) { _ in updateSearchAd() }
@@ -765,11 +768,22 @@ struct NativeDiscoveryScreen: View {
         focusedField = nil
         withAnimation { scroll.scrollTo("discovery.alerts.section", anchor: .top) }
     }
+    private var resultCount: String {
+        let loaded = discovery.jobs.count
+        let shown = discovery.showNewOnly ? discovery.visibleJobs.count : loaded
+        let displayed = CurrentSearchApplicationPolicy.countText(shown, locale: l10n.locale)
+        guard !discovery.showNewOnly, discovery.canLoadMore,
+              let total = discovery.reviewMatchCount(at: discovery.searchRevision), total > loaded else { return displayed }
+        return l10n.format("{0} of {1}", [displayed, CurrentSearchApplicationPolicy.countText(total, locale: l10n.locale)])
+    }
+    private var canShowSearchAd: Bool {
+        !discovery.restoredResults && !discovery.criteriaChanged && discovery.error == nil
+    }
     private func updateSearchAd() {
-        guard !discovery.isSearching,
-              SearchInlineAdPlacement.insertionIndex(visibleJobCount: discovery.visibleJobs.count,
-                  currentResults: !discovery.restoredResults && !discovery.criteriaChanged) != nil else {
-            if searchAdReservation != nil { releaseSearchAd() }
+        guard !discovery.isSearching else { return }
+        guard SearchInlineAdPlacement.insertionIndex(visibleJobCount: discovery.visibleJobs.count,
+                  currentResults: canShowSearchAd) != nil else {
+            if !searchAdImpressed && searchAdReservation != nil { releaseSearchAd() }
             return
         }
         guard searchAdReservation == nil, !searchAdImpressed, let searchAdCandidate,

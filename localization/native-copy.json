@@ -2144,6 +2144,7 @@
     "{0} of 2,000 characters": "{0} من 2,000 حرف",
     "{0} of 3 application essentials ready": "{0} من 3 متطلبات أساسية للتقديم جاهزة",
     "{0} of 30 selected · Leave empty for no preference.": "{0} من 30 محددة · اتركها فارغة لعدم تحديد أفضلية.",
+    "{0} of {1}": "{0} من {1}",
     "{0} of {1} preparation steps complete": "اكتملت {0} من أصل {1} خطوات التحضير",
     "{0} of {1} selected": "تم اختيار {0} من {1}",
     "{0} of {1} shown": "المعروض: {0} من {1}",

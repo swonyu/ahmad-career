@@ -2331,6 +2331,7 @@
     <string name="c_400deb1c839a" formatted="false">"{0} من 2,000 حرف"</string>
     <string name="c_d267a3a4a970" formatted="false">"{0} من 3 متطلبات أساسية للتقديم جاهزة"</string>
     <string name="c_e9af4fe9ef47" formatted="false">"{0} من 30 محددة · اتركها فارغة لعدم تحديد أفضلية."</string>
+    <string name="c_9fea8201753a" formatted="false">"{0} من {1}"</string>
     <string name="c_cf446aa7787a" formatted="false">"اكتملت {0} من أصل {1} خطوات التحضير"</string>
     <string name="c_d06c59a5a557" formatted="false">"تم اختيار {0} من {1}"</string>
     <string name="c_126813912ddb" formatted="false">"المعروض: {0} من {1}"</string>
