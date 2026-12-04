@@ -737,9 +737,12 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
             notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        if mode == "failed-refresh", cursor == nil {
+        if cursor == nil, mode == "failed-refresh" || mode == "chat-interrupted" {
             firstPageRequests += 1
-            if firstPageRequests == 2 { throw URLError(.notConnectedToInternet) }
+            if mode == "failed-refresh", firstPageRequests == 2 { throw URLError(.notConnectedToInternet) }
+            if mode == "chat-interrupted", firstPageRequests == 1 {
+                try await Task.sleep(nanoseconds: 45_000_000_000)
+            }
         }
         let checked = ISO8601DateFormatter().string(from: Date())
         let resultCount = ["cooldown-review", "failed-refresh"].contains(mode)

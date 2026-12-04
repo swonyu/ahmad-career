@@ -1557,6 +1557,31 @@ private final class DiscoverySuite {
             scenarios += 1
         }
         do {
+            let service = DiscoveryStub(fixture)
+            let (model, file) = store(service)
+            await model.search()
+            let savedResults = try Data(contentsOf: file)
+            let gate = DiscoveryGate()
+            var transportCancelled = false
+            service.handle = { _, _ in
+                let response = try await gate.wait()
+                transportCancelled = Task.isCancelled
+                return response
+            }
+            let request = Task { await model.search() }
+            try await waitUntil { gate.started }
+            request.cancel()
+            gate.finish(page(jobs: []))
+            await request.value
+            let persistedResults = try Data(contentsOf: file)
+            try check(transportCancelled, "Cancelling the caller signals its employer-board transport")
+            try check(model.jobs == fixture.jobs && persistedResults == savedResults,
+                      "A late response to a cancelled caller cannot replace visible or stored jobs")
+            try check(!model.isSearching && model.error == "Search stopped. Previous results are kept.",
+                      "Caller cancellation clears the busy state for a manual retry")
+            scenarios += 1
+        }
+        do {
             let service = DiscoveryStub(fixture); let (model, _) = store(service)
             service.handle = { _, cursor in cursor == nil ? self.page(jobs: [self.fixture.jobs[0]], cursor: "page-two") : self.page() }
             await model.search(); try check(model.canLoadMore, "Cursor enables explicit next page")

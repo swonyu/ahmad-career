@@ -1308,6 +1308,7 @@ final class CareerDiscoveryStore: ObservableObject {
         await execute(captured: captured, more: false, ignoreDraftEdits: true)
     }
     func search(more: Bool = false) async {
+        guard !Task.isCancelled else { return }
         // Preserve the provider error; the view presents a separate localized deadline.
         if let retryAfter, retryAfter > Date() { return }
         if more {
@@ -1343,6 +1344,7 @@ final class CareerDiscoveryStore: ObservableObject {
         return merged
     }
     private func execute(captured: DiscoveryQuery, more: Bool, ignoreDraftEdits: Bool) async {
+        guard !Task.isCancelled else { return }
         if let retryAfter, retryAfter > Date() { return }
         if let issue = captured.validationError { error = issue; return }
         searchRevision = UUID()
@@ -1353,8 +1355,13 @@ final class CareerDiscoveryStore: ObservableObject {
         let task = Task { try await service.search(outgoing, cursor: cursor) }
         requestTask = task
         do {
-            let result = try await task.value
+            let result = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
             guard requestID == ticket else { return }
+            try Task.checkCancellation()
             try DiscoveryPolicy.validate(result)
             if !ignoreDraftEdits && query != captured {
                 isSearching = false; requestID = nil; requestTask = nil

@@ -448,6 +448,7 @@ struct NativeVoiceAssistant: View {
     @State private var profileRoute: ProfileRoute?
     @State private var fromMicrophone = false
     @State private var working: Task<Void, Never>?
+    @State private var pendingDraft: (text: String, scope: PhoneRecordScope)?
     @State private var startingVoice: Task<Void, Never>?
 
     var body: some View {
@@ -626,10 +627,16 @@ struct NativeVoiceAssistant: View {
     private func cancel() {
         startingVoice?.cancel()
         working?.cancel()
+        if let pendingDraft, pendingDraft.scope == applications.workspaceScope,
+           pendingDraft.scope == discovery.currentScope, question.isEmpty {
+            question = pendingDraft.text
+        }
+        pendingDraft = nil
         audio.cancel()
     }
 
     private func clearChat() {
+        pendingDraft = nil
         cancel()
         composing = false
         question = ""
@@ -642,7 +649,8 @@ struct NativeVoiceAssistant: View {
     }
 
     private func ask() {
-        guard canAsk else { return }
+        let scope = applications.workspaceScope
+        guard canAsk, discovery.currentScope == scope else { return }
         let text = trimmedQuestion
         composing = false
         resultRevision = nil
@@ -650,23 +658,27 @@ struct NativeVoiceAssistant: View {
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
         let speak = fromMicrophone
-        let scope = discovery.currentScope
         let sources = discovery.query.sources
         let currentSearch = discovery.currentSearchQuery
         let searchRevision = currentSearch.map { _ in discovery.searchRevision }
         let previous = ignoredSearchRevision == searchRevision ? nil : currentSearch
         let previousHelp = turns.last?.helpTopic
+        pendingDraft = (question, scope)
         question = ""
         fromMicrophone = false
         reply = nil
         working = Task {
-            defer { working = nil }
+            defer {
+                pendingDraft = nil
+                working = nil
+            }
             let interpreted = await CareerVoiceAction.interpret(text, previous: previous, sources: sources,
                                                                 locale: speechLocale, previousHelp: previousHelp)
-            guard !Task.isCancelled, discovery.currentScope == scope else { return }
+            guard !Task.isCancelled, applications.workspaceScope == scope, discovery.currentScope == scope else { return }
             appleReply = interpreted.usedApple
             let answer = await respond(to: interpreted.action, question: text, searchRevision: searchRevision)
-            guard !Task.isCancelled, discovery.currentScope == scope else { return }
+            guard !Task.isCancelled, applications.workspaceScope == scope, discovery.currentScope == scope else { return }
+            pendingDraft = nil
             reply = answer
             if turns.count == 12 { turns.removeFirst() }
             turns.append(CareerChatTurn(question: text, answer: answer, helpTopic: interpreted.action?.helpTopic))
@@ -732,6 +744,7 @@ struct NativeVoiceAssistant: View {
             discovery.query = query
             CareerSearchAlerts.shared.clearOpenedAlert()
             await discovery.search()
+            guard !Task.isCancelled else { return "" }
             if let issue = discovery.error { return l10n.message(issue) }
             guard discovery.lastQuery == query, let page = discovery.page else { return l10n("The search could not finish.") }
             resultRevision = discovery.searchRevision

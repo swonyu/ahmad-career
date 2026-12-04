@@ -4085,6 +4085,58 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatKeepsItsRequestWhenLeavingDuringSearch() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "chat-interrupted")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let search = arabic ? "البحث" : "Search"
+            let draft = arabic ? "ابحث عن وظائف synthetic" : "Find synthetic jobs"
+            let input = element("voice.question", app: app)
+            tab(chat, in: app)
+            sendChatCommand(draft, in: app)
+            XCTAssertFalse(input.isEnabled, "The first request must still be in flight")
+
+            tab(search, in: app)
+            let role = app.textFields["discovery.keywords"]
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                role.exists && role.value as? String == "synthetic"
+            }, .completed, "The pending request must have reached Search")
+
+            let searchButton = app.buttons["discovery.search"]
+            let stopButton = app.buttons["discovery.cancel"]
+            if !searchButton.exists && !stopButton.exists { app.swipeUp() }
+            let stopped = waitForObservation(timeout: 8) {
+                searchButton.exists && searchButton.isEnabled && !stopButton.exists
+            }
+            let noResultsWhileStopped = !app.buttons["discovery.searchOutcome"].exists
+
+            tab(chat, in: app)
+            let restored = waitForObservation(timeout: 8) {
+                guard let composer = chatComposerSnapshot(in: app) else { return false }
+                return composer.text == draft && composer.canAsk
+            }
+            if stopped != .completed || restored != .completed {
+                captureObservation("chat-interrupted-request", app: app, details: "Search stopped: \(stopped); draft restored: \(restored)")
+            }
+            XCTAssertEqual(stopped, .completed, "Leaving Chat must cancel its in-flight employer-board request")
+            XCTAssertTrue(noResultsWhileStopped, "The canceled request must not publish results")
+            XCTAssertEqual(restored, .completed, "Returning to Chat must restore the draft and enable Ask")
+            XCTAssertFalse(app.staticTexts["voice.reply"].exists)
+            capture(arabic ? "chat-interrupted-draft-ar" : "chat-interrupted-draft-en", app: app)
+
+            let ask = app.buttons["voice.ask"]
+            reveal(ask, in: app)
+            ask.tap()
+            let reply = app.staticTexts["voice.reply"]
+            let count = arabic ? "٢٥" : "25"
+            XCTAssertEqual(waitForObservation(timeout: 15) { reply.exists && reply.label.contains(count) }, .completed)
+            reveal(app.buttons["voice.results"], in: app)
+            XCTAssertFalse(app.tabBars.buttons[search].isSelected, "The retry shows its result in Chat first")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatOffersOneTapReviewForItsCompletedSearch() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
