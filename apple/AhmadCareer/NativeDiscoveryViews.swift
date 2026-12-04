@@ -663,7 +663,10 @@ struct NativeDiscoveryScreen: View {
             openPartialCoverage()
             updateSearchAd()
         }
-        .onDisappear { releaseSearchAd() }
+        .onDisappear {
+            // Returning from a job should keep the banner that already counted for these results.
+            if !searchAdImpressed { releaseSearchAd() }
+        }
         .onChange(of: discovery.searchRevision) { _ in releaseSearchAd() }
         .onChange(of: discovery.visibleJobs.count) { _ in updateSearchAd() }
         .onChange(of: discovery.isSearching) { _ in updateSearchAd() }

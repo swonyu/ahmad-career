@@ -2947,6 +2947,14 @@ final class CareerFinderUITests: XCTestCase {
                        "The report tap must fire only its own action once")
         capture("search-inline-ad-en", app: app)
 
+        reveal(seventh, in: app)
+        seventh.tap()
+        let detail = app.navigationBars["Opportunity"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        detail.buttons.firstMatch.tap()
+        reveal(ad, in: app)
+        XCTAssertTrue(ad.exists, "The same results can still show their banner after returning from a job")
+
         top(app)
         revealTowardTop(app.buttons["discovery.search"], in: app)
         app.buttons["discovery.search"].tap()
@@ -3565,6 +3573,60 @@ final class CareerFinderUITests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    @MainActor
+    private func verifyPagedSearchKeepsItsPlace(arabic: Bool, withAd: Bool) {
+        let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full", syntheticSearchAd: withAd)
+        tab(arabic ? "البحث" : "Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let outcome = app.buttons["discovery.searchOutcome"]
+        XCTAssertTrue(outcome.waitForExistence(timeout: 10))
+        outcome.tap()
+
+        if withAd {
+            let ad = element("discovery.ad.inline", app: app)
+            reveal(ad, in: app)
+            XCTAssertTrue(ad.isHittable)
+        }
+        let nextPage = app.buttons["discovery.loadMore"]
+        reveal(nextPage, in: app, swipes: 30)
+        nextPage.tap()
+        let job = element("discovery.job.fixture-bulk-24", app: app)
+        reveal(job, in: app)
+        let snapshot = arabic ? "search-return-paged-ar" : "search-return-paged-en"
+        let previousFrame = job.frame
+        let previousOffset = previousFrame.minY - contentViewport(in: app).minY
+        capture(snapshot + "-before", app: app)
+        job.tap()
+
+        let detail = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Synthetic role 24"].exists)
+        detail.buttons.firstMatch.tap()
+
+        var returnedFrame: CGRect = .null
+        let restored = waitForObservation(timeout: 5) {
+            guard job.exists, job.isHittable else { return false }
+            returnedFrame = job.frame
+            let viewport = contentViewport(in: app)
+            return viewport.contains(returnedFrame)
+                && abs(returnedFrame.minY - viewport.minY - previousOffset) <= 44
+        }
+        print("\(snapshot): before \(previousFrame), returned \(returnedFrame)")
+        capture(snapshot + "-after", app: app)
+        XCTAssertEqual(restored, .completed, "Back must return to the same visible job without another swipe")
+        app.terminate()
+    }
+
+    @MainActor
+    func testPagedSearchReturnsToTheSameJobInEnglish() {
+        verifyPagedSearchKeepsItsPlace(arabic: false, withAd: false)
+    }
+
+    @MainActor
+    func testPagedSearchWithAdReturnsToTheSameJobInArabic() {
+        verifyPagedSearchKeepsItsPlace(arabic: true, withAd: true)
     }
 
     @MainActor
