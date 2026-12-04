@@ -7,18 +7,27 @@ import { formatNumber } from "../i18n/core";
 import { requestApplePlan } from "./apple-assistant";
 import { understandAppleSearch, understandSearchQuestion, type SearchSuggestion } from "./search-assistant";
 
-export function SearchAssistant({ due, cvAdded, disabled, onSearch, onProfile }: {
+type AssistantTurn = {
+  question: string;
+  reply: ReturnType<typeof understandSearchQuestion>;
+  apple: boolean;
+  searchBase?: SearchSuggestion;
+  draft?: SearchSuggestion;
+};
+
+export function SearchAssistant({ due, cvAdded, disabled, currentSearch, onSearch, onProfile }: {
   due: number;
   cvAdded: boolean;
   disabled: boolean;
+  currentSearch?: SearchSuggestion;
   onSearch: (suggestion: SearchSuggestion) => void;
   onProfile: () => void;
 }) {
   const { t, language } = useI18n();
   const [input, setInput] = useState("");
-  const [previous, setPrevious] = useState<SearchSuggestion>();
-  const [turn, setTurn] = useState<{ question: string; reply: ReturnType<typeof understandSearchQuestion>; apple: boolean }>();
+  const [lastTurn, setTurn] = useState<AssistantTurn>();
   const [asking, setAsking] = useState(false);
+  const turn = lastTurn?.searchBase === currentSearch ? lastTurn : undefined;
   const proposal = turn?.reply.kind === "search" ? turn.reply.filters : undefined;
 
   return <details className="phone-search-options phone-search-assistant">
@@ -27,6 +36,8 @@ export function SearchAssistant({ due, cvAdded, disabled, onSearch, onProfile }:
       event.preventDefault();
       const question = input.trim();
       if (!question || disabled || asking) return;
+      const context = turn?.draft ?? currentSearch;
+      const previous = context && { query: context.query, location: context.location, remoteOnly: context.remoteOnly };
       setInput("");
       setTurn(undefined);
       let reply = understandSearchQuestion(question, previous);
@@ -40,8 +51,7 @@ export function SearchAssistant({ due, cvAdded, disabled, onSearch, onProfile }:
         }
         setAsking(false);
       }
-      if (reply.kind === "search") setPrevious(reply.filters);
-      setTurn({ question, reply, apple });
+      setTurn({ question, reply, apple, searchBase: currentSearch, draft: reply.kind === "search" ? reply.filters : turn?.draft });
     }}>
       <label>{t("Ask a question")}<input value={input} onChange={event => setInput(event.target.value)} maxLength={300}
         placeholder={t("Find software engineer jobs in Riyadh")} dir="auto" autoComplete="off" /></label>

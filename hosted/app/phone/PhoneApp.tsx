@@ -1244,6 +1244,8 @@ export default function PhoneApp({ account }: { account: Account }) {
   const saudiEmployers = catalog?.sources.filter(source => source.employerCountry === "SA" && discoverySourceKey(source.boardUrl) === source.id) ?? [];
   const searchSourceNames = searchSources.map(id => catalog?.sources.find(source => source.id === discoverySourceKey(id))?.name ?? id);
   const savedRoleSuggestions = [...new Set((snapshot?.profile.targetRoles ?? []).map(role => role.trim()).filter(Boolean))].slice(0, 3);
+  const currentAssistantSearch = searchPage && searchPage === freshSearchPage && !restored && searchPage.status !== "unavailable"
+    && searchedFilters && same({ ...filters, sources: searchSources }, searchedFilters) ? searchedFilters : undefined;
   const incompleteSearch = Boolean(searchPage && (searchPage.status !== "complete" || searchPage.limited || searchPage.sources.some(source => source.limited || source.error || ["stale", "unavailable"].includes(source.status))));
   const offerSaudiEmployers = Boolean(searchPage && searchPage === freshSearchPage && !restored && !incompleteSearch
     && !searchPage.jobs.length && !searchPage.totalMatches && !searchPage.nextCursor && !boardsTouched && !filters.sources.length
@@ -1327,7 +1329,7 @@ export default function PhoneApp({ account }: { account: Account }) {
         </form>
         {snapshot && !loading && !locked && !checkingIdentity && <SearchAssistant key={snapshot.scope} due={due}
           cvAdded={profileEssentials(profile).resume} onProfile={() => navigate("profile")}
-          disabled={Boolean(busy)}
+          currentSearch={currentAssistantSearch} disabled={Boolean(busy)}
           onSearch={proposal => {
             setFilters({ ...filterDraftRef.current, ...proposal });
             void searchJobs("new", true);

@@ -86,6 +86,23 @@ test('Apple Intelligence can propose filters and CV status within the same Searc
   assert.equal(understandAppleSearch({ ...plan, subject: '' }).kind, 'help');
   assert.equal(understandAppleSearch({ ...plan, location: 'Ri\nadh' }).kind, 'help');
 });
+test('the assistant receives only the search that matches the current results and filters', () => {
+  const filters = submitted();
+  const searchPage = { status: 'complete' };
+  const baseline = { filters, searchPage, searchedFilters: filters, searchSources: filters.sources,
+    freshSearchPage: searchPage, restored: false, same: (a, b) => JSON.stringify(a) === JSON.stringify(b) };
+  const scope = vm.createContext({ ...baseline });
+  install('currentAssistantSearch', scope);
+  assert.equal(scope.currentAssistantSearch, filters);
+
+  const unavailable = { status: 'unavailable' };
+  for (const changes of [{ restored: true }, { freshSearchPage: null }, { filters: draft() },
+    { searchSources: ['lever:synthetic-b'] }, { searchPage: unavailable, freshSearchPage: unavailable }]) {
+    const changed = vm.createContext({ ...baseline, ...changes });
+    install('currentAssistantSearch', changed);
+    assert.equal(changed.currentAssistantSearch, undefined);
+  }
+});
 function job(index) {
   return { id: `synthetic-${index}`, title: `Synthetic opportunity ${index}`, company: 'Synthetic board',
     url: `https://example.org/career-finder-search/${index}`, location: 'Riyadh', country: 'SA',
