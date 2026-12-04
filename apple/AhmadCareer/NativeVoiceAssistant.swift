@@ -419,7 +419,7 @@ struct NativeVoiceAssistant: View {
     @State private var ignoredSearchRevision: UUID?
     @State private var confirmingClear = false
     @State private var appleReply = false
-    @State private var showResults = false
+    @State private var resultRevision: UUID?
     @State private var showProfileAction = false
     @State private var profileRoute: ProfileRoute?
     @State private var fromMicrophone = false
@@ -488,9 +488,17 @@ struct NativeVoiceAssistant: View {
                                 Text(l10n("Used Apple Intelligence"))
                                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                             }
-                            if showResults {
+                            if let resultRevision {
                                 Button(l10n("View search results"), action: onOpenResults)
                                     .frame(minHeight: 44).accessibilityIdentifier("voice.results")
+                                if (discovery.reviewMatchCount(at: resultRevision) ?? 0) > 0 {
+                                    Button {
+                                        open(.searchReview, searchRevision: resultRevision)
+                                    } label: {
+                                        Label(l10n("Review this search"), systemImage: "list.bullet.rectangle")
+                                            .frame(minHeight: 44)
+                                    }.accessibilityIdentifier("chat.reviewSearch")
+                                }
                             }
                             if showProfileAction {
                                 Button(l10n("Open profile")) { profileRoute = .profile }
@@ -581,6 +589,7 @@ struct NativeVoiceAssistant: View {
         composing = false
         question = ""
         reply = nil
+        resultRevision = nil
         fromMicrophone = false
         turns.removeAll()
         ignoredSearchRevision = discovery.searchRevision
@@ -590,7 +599,7 @@ struct NativeVoiceAssistant: View {
         guard canAsk else { return }
         let text = trimmedQuestion
         composing = false
-        showResults = false
+        resultRevision = nil
         showProfileAction = false
         appleReply = false
         guard text.count <= 300 else { reply = l10n("Keep your question under 300 characters."); return }
@@ -659,7 +668,7 @@ struct NativeVoiceAssistant: View {
             await discovery.search()
             if let issue = discovery.error { return l10n.message(issue) }
             guard discovery.lastQuery == query, let page = discovery.page else { return l10n("The search could not finish.") }
-            showResults = true
+            resultRevision = discovery.searchRevision
             if page.status == "complete", !page.limited,
                page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil }) {
                 if page.totalMatches == 0 { return l10n("No matching jobs in these boards.") }
@@ -684,7 +693,7 @@ struct NativeVoiceAssistant: View {
             let result = await JobPostingAnalysis.analyze(.init(title: job.title, employer: job.company,
                                                                description: job.summary), locale: l10n.locale)
             guard !Task.isCancelled, firstResult(at: searchRevision) == job else { return needsSearch }
-            showResults = true
+            resultRevision = searchRevision
             guard !result.excerpts.isEmpty else { return l10n("This posting has no description to analyze.") }
             appleReply = appleReply || result.usedModel
             return ([job.title] + result.excerpts).joined(separator: "\n")

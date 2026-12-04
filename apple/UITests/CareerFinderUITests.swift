@@ -3866,6 +3866,32 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatOffersOneTapReviewForItsCompletedSearch() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let search = arabic ? "البحث" : "Search"
+            tab(chat, in: app)
+            XCTAssertFalse(app.buttons["chat.reviewSearch"].exists)
+            sendChatCommand(arabic ? "ابحث عن وظائف Synthetic" : "Find synthetic jobs", in: app)
+            let reply = app.staticTexts["voice.reply"]
+            let count = arabic ? "٢٥" : "25"
+            XCTAssertEqual(waitForObservation(timeout: 15) { reply.exists && reply.label.contains(count) }, .completed)
+            let review = app.buttons["chat.reviewSearch"]
+            reveal(review, in: app)
+            capture(arabic ? "chat-review-action-ar" : "chat-review-action-en", app: app)
+            review.tap()
+            let total = app.staticTexts["discovery.currentSearchApply.results"]
+            let opened = total.waitForExistence(timeout: 15)
+            if !opened { captureObservation("chat-result-review-missing", app: app, details: "Expected \(count) results") }
+            XCTAssertTrue(opened && total.label.contains(count))
+            XCTAssertTrue(app.tabBars.buttons[search].isSelected)
+            capture(arabic ? "chat-review-opened-ar" : "chat-review-opened-en", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testChatReviewsCurrentSearchBeforePreparingApplications() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
