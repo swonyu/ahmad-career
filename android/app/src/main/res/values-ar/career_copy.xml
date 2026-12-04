@@ -80,6 +80,7 @@
     <string name="c_c78a38ebbe25" formatted="false">"قصص الإنجازات"</string>
     <string name="c_f76d823ea104" formatted="false">"الإنجازات التي يمكنك إثباتها"</string>
     <string name="c_f6b44079c1c8" formatted="false">"يلزم إجراء"</string>
+    <string name="c_92340695899b" formatted="false">"نشطة"</string>
     <string name="c_38da1505ca83" formatted="false">"النشاط"</string>
     <string name="c_1d97c9fec35a" formatted="false">"إعلان"</string>
     <string name="c_9fd728c66c9a" formatted="false">"إضافة"</string>
@@ -797,6 +798,7 @@
     <string name="c_2f17a0f8d518" formatted="false">"الوظائف"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"وظائف تحتاج إلى إجابات · {0}"</string>
     <string name="c_33186308849d" formatted="false">"الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه."</string>
+    <string name="c_81903f7d8382" formatted="false">"تظهر هنا الوظائف التي تحددها على أنها مغلقة."</string>
     <string name="c_d59db53772a9" formatted="false">"أبقِ Career Finder مفتوحًا لمتابعة مجموعة الطلبات التي وافقت عليها. مغادرة التطبيق توقف الطلب التالي مؤقتًا؛ وقد يكتمل طلب سبق إرساله."</string>
     <string name="c_eded25b81ef0" formatted="false">"أبقِ Career Finder مفتوحًا لمتابعة قائمة الانتظار. إغلاقه يعلّق الإرسالات اللاحقة؛ وقد يكتمل طلب بدأ إرساله بالفعل. تبقى الإيصالات لدى الخدمة."</string>
     <string name="c_a199ac03dba8" formatted="false">"احتفظ بنسخة من أي نص مسودة تحتاج إليه، ثم ألغِ التحرير وأعِد فتح هذا المحرّر لاستخدام أحدث ملف شخصي. لم تُحفَظ مسودتك."</string>
@@ -939,10 +941,12 @@
     <string name="c_b14903008340" formatted="false">"لا تتوفر اقتراحات من LinkedIn لمساحة العمل هذه بعد. اربط حساب LinkedIn في المتصفح ثم حدّث التفاصيل هنا."</string>
     <string name="c_b0fc9c1c1a36" formatted="false">"لا يوجد ملف PDF"</string>
     <string name="c_7c4dda77ce57" formatted="false">"لم يُحدَّد ملف PDF"</string>
+    <string name="c_52577e9f4f3a" formatted="false">"لا توجد وظائف محفوظة نشطة."</string>
     <string name="c_c6adb256721f" formatted="false">"لا توجد مراجعات جاهزة للمتابعة."</string>
     <string name="c_b5b531e9dedd" formatted="false">"لم تُحدَّد أي طلبات توظيف بعد."</string>
     <string name="c_e103b447e4b6" formatted="false">"لا توجد تنبيهات تستدعي الانتباه في سجلاتك المحفوظة."</string>
     <string name="c_96b2d734a7e2" formatted="false">"لا توجد جهات عمل مطابقة في الدليل. يمكنك إضافة رابط صفحة مدعومة أدناه."</string>
+    <string name="c_ff08b04cf1df" formatted="false">"لا توجد وظائف محفوظة مغلقة."</string>
     <string name="c_93eb69ae40fb" formatted="false">"لا توجد مساحة عمل مرتبطة"</string>
     <string name="c_79a73b1b16ad" formatted="false">"لا توجد بلدان تطابق هذا البحث."</string>
     <string name="c_3d48475048ef" formatted="false">"لا توجد أفضلية لبلد"</string>
@@ -1032,6 +1036,7 @@
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
     <string name="c_7a4db1295369" formatted="false">"افتح البحث وأدخل المسمى الوظيفي أو المدينة."</string>
     <string name="c_6870441ad36f" formatted="false">"افتح البحث لاستعادة بحثك المحفوظ."</string>
+    <string name="c_b511dc3e12ac" formatted="false">"افتح وظيفة مغلقة لتغيير مرحلتها."</string>
     <string name="c_0ce26f6691e3" formatted="false">"افتح وظيفة وحدّث حالتها بعد إكمال خطوة."</string>
     <string name="c_785ac4cf8ed6" formatted="false">"افتح وظيفة محفوظة لإضافة تاريخ للمتابعة."</string>
     <string name="c_616b10d89509" formatted="false">"افتح فرصة وأضف تاريخ متابعة إلى «سجلك»."</string>

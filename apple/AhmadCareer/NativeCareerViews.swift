@@ -494,7 +494,7 @@ private struct NativeSavedScreen: View {
     @State private var filter: NativeSavedFilter
     init(showFollowUps: Bool = false, followUpToday: String) {
         self.followUpToday = followUpToday
-        _filter = State(initialValue: showFollowUps ? .followUps : .all)
+        _filter = State(initialValue: showFollowUps ? .followUps : .active)
     }
     @State private var comparisonSelection: [PhoneSavedComparisonKey] = []
     @State private var comparisonSheet: NativeSavedComparisonSelection?
@@ -502,6 +502,7 @@ private struct NativeSavedScreen: View {
     private func legacyJobs(matching requested: [String]) -> [CareerJob] {
         store.savedJobs.filter { job in
             let status = store.status(for: job)
+            guard filter.includes(closed: status == "Closed / not pursuing") else { return false }
             let spoken = status == "Not started" ? "" : l10n(status)
             return nativeMatches(job, terms: requested, note: store.applicationRecords[job.id]?.receiptNote ?? "", status: spoken)
                 && filter != .followUps
@@ -513,6 +514,8 @@ private struct NativeSavedScreen: View {
         applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
             let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+            // Conflicting current records stay visible until the user chooses a version.
+            guard filter.includes(closed: active.count == 1 && active.first?.stage == .closed) else { return false }
             let notes = active.map(\.note)
             let stages = active.map { l10n($0.stage.title) }
             let metadata = ["title", "company", "location"].compactMap { row.value[$0]?.string }
@@ -697,7 +700,7 @@ private struct NativeSavedScreen: View {
             .onChange(of: choices) { current in
                 comparisonSelection.removeAll { current[$0.rowID] != $0 }
             }
-            .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
+            .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .active }
     }
 }
 

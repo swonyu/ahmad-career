@@ -80,6 +80,7 @@
     <string name="c_c78a38ebbe25" formatted="false">"Achievement stories"</string>
     <string name="c_f76d823ea104" formatted="false">"Achievements you can substantiate"</string>
     <string name="c_f6b44079c1c8" formatted="false">"Action needed"</string>
+    <string name="c_92340695899b" formatted="false">"Active"</string>
     <string name="c_38da1505ca83" formatted="false">"Activity"</string>
     <string name="c_1d97c9fec35a" formatted="false">"Ad"</string>
     <string name="c_9fd728c66c9a" formatted="false">"Add"</string>
@@ -797,6 +798,7 @@
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"Jobs needing answers · {0}"</string>
     <string name="c_33186308849d" formatted="false">"Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below."</string>
+    <string name="c_81903f7d8382" formatted="false">"Jobs you mark Closed appear here."</string>
     <string name="c_d59db53772a9" formatted="false">"Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish."</string>
     <string name="c_eded25b81ef0" formatted="false">"Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service."</string>
     <string name="c_a199ac03dba8" formatted="false">"Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved."</string>
@@ -939,10 +941,12 @@
     <string name="c_b14903008340" formatted="false">"No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here."</string>
     <string name="c_b0fc9c1c1a36" formatted="false">"No PDF"</string>
     <string name="c_7c4dda77ce57" formatted="false">"No PDF selected"</string>
+    <string name="c_52577e9f4f3a" formatted="false">"No active saved jobs."</string>
     <string name="c_c6adb256721f" formatted="false">"No application reviews are ready to resume."</string>
     <string name="c_b5b531e9dedd" formatted="false">"No applications marked yet."</string>
     <string name="c_e103b447e4b6" formatted="false">"No attention prompts from your saved records."</string>
     <string name="c_96b2d734a7e2" formatted="false">"No catalog employers match. You can add a supported board link below."</string>
+    <string name="c_ff08b04cf1df" formatted="false">"No closed saved jobs."</string>
     <string name="c_93eb69ae40fb" formatted="false">"No connected workspace"</string>
     <string name="c_79a73b1b16ad" formatted="false">"No countries match this search."</string>
     <string name="c_3d48475048ef" formatted="false">"No country preference"</string>
@@ -1032,6 +1036,7 @@
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
     <string name="c_7a4db1295369" formatted="false">"Open Search and enter a role or city."</string>
     <string name="c_6870441ad36f" formatted="false">"Open Search to recover your saved search."</string>
+    <string name="c_b511dc3e12ac" formatted="false">"Open a closed job to change its stage."</string>
     <string name="c_0ce26f6691e3" formatted="false">"Open a role and update its status after you complete a step."</string>
     <string name="c_785ac4cf8ed6" formatted="false">"Open a saved job to add a follow-up date."</string>
     <string name="c_616b10d89509" formatted="false">"Open an opportunity and add a follow-up date to Your record."</string>

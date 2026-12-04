@@ -216,11 +216,18 @@ class SavedComparisonUITestCase: XCTestCase {
         return app
     }
     func showApplied(_ app: XCUIApplication) throws {
+        try selectSavedFilter(localized("Applied", "تم التقديم"), app: app)
+    }
+    func selectedSavedFilter(_ app: XCUIApplication) -> String {
+        let filter = button("saved.filter", app: app)
+        guard filter.exists else { return "" }
+        return normalized(filter.label + " " + (filter.value as? String ?? ""))
+    }
+    func selectSavedFilter(_ title: String, app: XCUIApplication) throws {
         try tap(button("saved.filter", app: app), app: app, forward: false)
-        try chromeTap(app.buttons.matching(NSPredicate(format: "label == %@", localized("Applied", "تم التقديم"))).element, app: app)
-        try wait("The chosen real Saved filter is Applied", app: app) {
-            let filter = button("saved.filter", app: app)
-            return normalized(filter.label + " " + (filter.value as? String ?? "")).contains(localized("Applied", "تم التقديم"))
+        try chromeTap(app.buttons.matching(NSPredicate(format: "label == %@", title)).element, app: app)
+        try wait("Saved shows the chosen filter", app: app) {
+            selectedSavedFilter(app).contains(title)
         }
     }
     func assertArabicAppliedHeading(_ app: XCUIApplication) throws {
@@ -397,6 +404,38 @@ final class CareerFinderSavedComparisonBeforeUITests: SavedComparisonUITestCase 
 final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     func testAfterEnglish() throws { try after(language: "en") }
     func testAfterArabic() throws { try after(language: "ar") }
+
+    private func closedFilter(_ language: String) throws {
+        comparisonMode = "closed-filter"
+        begin(language: language, phase: "closed-filter")
+        let app = try launch()
+        let active = row("Riyadh", app: app)
+        let closed = row("Jeddah", app: app)
+        try require(selectedSavedFilter(app).contains(localized("Active", "نشطة")),
+                    "Saved starts with Active jobs", app: app)
+        try capture("active-rows", anchor: active, app: app)
+        try require(!closed.exists, "Active hides the opportunity marked Closed", app: app)
+
+        let closedTitle = localized("Closed", "مغلقة")
+        try selectSavedFilter(closedTitle, app: app)
+        try capture("closed-rows", anchor: closed, app: app)
+        try require(!active.exists && normalized(closed.label).contains(closedTitle),
+                    "Closed shows the marked opportunity without an active row", app: app)
+
+        try selectSavedFilter(localized("All", "الكل"), app: app)
+        try reveal(active, app: app)
+        try reveal(closed, app: app)
+        try require(closed.exists, "All keeps the closed opportunity available", app: app)
+        try tapReadableRow(closed, app: app)
+        let edit = button("record.edit", app: app)
+        try reveal(edit, app: app)
+        try require(edit.isHittable, "The closed opportunity still opens its private record", app: app)
+        app.terminate()
+    }
+
+    func testSavedSeparatesActiveAndClosedEnglish() throws { try closedFilter("en") }
+    func testSavedSeparatesActiveAndClosedArabic() throws { try closedFilter("ar") }
+
     func testArabicAppliedHeadingUsesEasternTwo() throws {
         begin(language: "ar", phase: "applied-heading")
         let app = try launch()

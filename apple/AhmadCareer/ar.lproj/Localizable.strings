@@ -78,6 +78,7 @@
 "Achievement stories" = "قصص الإنجازات";
 "Achievements you can substantiate" = "الإنجازات التي يمكنك إثباتها";
 "Action needed" = "يلزم إجراء";
+"Active" = "نشطة";
 "Activity" = "النشاط";
 "Ad" = "إعلان";
 "Add" = "إضافة";
@@ -795,6 +796,7 @@
 "Jobs" = "الوظائف";
 "Jobs needing answers · {0}" = "وظائف تحتاج إلى إجابات · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه.";
+"Jobs you mark Closed appear here." = "تظهر هنا الوظائف التي تحددها على أنها مغلقة.";
 "Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish." = "أبقِ Career Finder مفتوحًا لمتابعة مجموعة الطلبات التي وافقت عليها. مغادرة التطبيق توقف الطلب التالي مؤقتًا؛ وقد يكتمل طلب سبق إرساله.";
 "Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service." = "أبقِ Career Finder مفتوحًا لمتابعة قائمة الانتظار. إغلاقه يعلّق الإرسالات اللاحقة؛ وقد يكتمل طلب بدأ إرساله بالفعل. تبقى الإيصالات لدى الخدمة.";
 "Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved." = "احتفظ بنسخة من أي نص مسودة تحتاج إليه، ثم ألغِ التحرير وأعِد فتح هذا المحرّر لاستخدام أحدث ملف شخصي. لم تُحفَظ مسودتك.";
@@ -937,10 +939,12 @@
 "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "لا تتوفر اقتراحات من LinkedIn لمساحة العمل هذه بعد. اربط حساب LinkedIn في المتصفح ثم حدّث التفاصيل هنا.";
 "No PDF" = "لا يوجد ملف PDF";
 "No PDF selected" = "لم يُحدَّد ملف PDF";
+"No active saved jobs." = "لا توجد وظائف محفوظة نشطة.";
 "No application reviews are ready to resume." = "لا توجد مراجعات جاهزة للمتابعة.";
 "No applications marked yet." = "لم تُحدَّد أي طلبات توظيف بعد.";
 "No attention prompts from your saved records." = "لا توجد تنبيهات تستدعي الانتباه في سجلاتك المحفوظة.";
 "No catalog employers match. You can add a supported board link below." = "لا توجد جهات عمل مطابقة في الدليل. يمكنك إضافة رابط صفحة مدعومة أدناه.";
+"No closed saved jobs." = "لا توجد وظائف محفوظة مغلقة.";
 "No connected workspace" = "لا توجد مساحة عمل مرتبطة";
 "No countries match this search." = "لا توجد بلدان تطابق هذا البحث.";
 "No country preference" = "لا توجد أفضلية لبلد";
@@ -1030,6 +1034,7 @@
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
 "Open Search and enter a role or city." = "افتح البحث وأدخل المسمى الوظيفي أو المدينة.";
 "Open Search to recover your saved search." = "افتح البحث لاستعادة بحثك المحفوظ.";
+"Open a closed job to change its stage." = "افتح وظيفة مغلقة لتغيير مرحلتها.";
 "Open a role and update its status after you complete a step." = "افتح وظيفة وحدّث حالتها بعد إكمال خطوة.";
 "Open a saved job to add a follow-up date." = "افتح وظيفة محفوظة لإضافة تاريخ للمتابعة.";
 "Open an opportunity and add a follow-up date to Your record." = "افتح فرصة وأضف تاريخ متابعة إلى «سجلك».";

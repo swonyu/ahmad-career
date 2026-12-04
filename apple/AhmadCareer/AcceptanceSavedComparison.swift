@@ -41,7 +41,8 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
     private func seedBytes() throws -> Data {
         var a = job("local-comparison-a", city: "Riyadh")
         a["sourceName"] = .string(firstSourceName); a["checkedAt"] = .string(recordedAt)
-        let sameCity = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] == "same-city"
+        let mode = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"]
+        let sameCity = mode == "same-city"
         var b = job("local-comparison-b", city: sameCity ? "Riyadh" : "Jeddah", path: sameCity ? "second-riyadh" : nil)
         if sameCity { b["company"] = .string("Synthetic Beacon Studio") }
         let c = job("local-comparison-c", city: "Amman", title: "Support coordinator")
@@ -53,7 +54,8 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
         first.appliedOn = "2026-11-20"; first.followUpOn = "2030-01-10"
         var second = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(b))
         second.id = recordB; second.updatedAt = recordedAt
-        second.stage = .interview; second.appliedElsewhere = true
+        second.stage = mode == "closed-filter" ? .closed : .interview
+        second.appliedElsewhere = true
         second.appliedOn = "2026-11-19"; second.followUpOn = "2030-02-20"
         state.applicationRecords = [first, second]
         // Add the same optional public facts to both builds' encoded fixture.

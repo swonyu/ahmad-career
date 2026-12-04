@@ -78,6 +78,7 @@
 "Achievement stories" = "Achievement stories";
 "Achievements you can substantiate" = "Achievements you can substantiate";
 "Action needed" = "Action needed";
+"Active" = "Active";
 "Activity" = "Activity";
 "Ad" = "Ad";
 "Add" = "Add";
@@ -795,6 +796,7 @@
 "Jobs" = "Jobs";
 "Jobs needing answers · {0}" = "Jobs needing answers · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below.";
+"Jobs you mark Closed appear here." = "Jobs you mark Closed appear here.";
 "Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish." = "Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish.";
 "Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service." = "Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service.";
 "Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved." = "Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved.";
@@ -937,10 +939,12 @@
 "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here." = "No LinkedIn suggestions are available for this workspace yet. Link LinkedIn in your browser, then refresh here.";
 "No PDF" = "No PDF";
 "No PDF selected" = "No PDF selected";
+"No active saved jobs." = "No active saved jobs.";
 "No application reviews are ready to resume." = "No application reviews are ready to resume.";
 "No applications marked yet." = "No applications marked yet.";
 "No attention prompts from your saved records." = "No attention prompts from your saved records.";
 "No catalog employers match. You can add a supported board link below." = "No catalog employers match. You can add a supported board link below.";
+"No closed saved jobs." = "No closed saved jobs.";
 "No connected workspace" = "No connected workspace";
 "No countries match this search." = "No countries match this search.";
 "No country preference" = "No country preference";
@@ -1030,6 +1034,7 @@
 "Open LinkedIn profile" = "Open LinkedIn profile";
 "Open Search and enter a role or city." = "Open Search and enter a role or city.";
 "Open Search to recover your saved search." = "Open Search to recover your saved search.";
+"Open a closed job to change its stage." = "Open a closed job to change its stage.";
 "Open a role and update its status after you complete a step." = "Open a role and update its status after you complete a step.";
 "Open a saved job to add a follow-up date." = "Open a saved job to add a follow-up date.";
 "Open an opportunity and add a follow-up date to Your record." = "Open an opportunity and add a follow-up date to Your record.";

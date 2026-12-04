@@ -47,6 +47,16 @@ private struct SearchCase: Decodable {
     static func checkEmptyRecovery(catalogPath: String) throws {
         let note = "Private follow-up note"
         let stage = "Applied"
+        precondition(NativeSavedFilter.active.includes(closed: false) && !NativeSavedFilter.active.includes(closed: true))
+        precondition(NativeSavedFilter.closed.includes(closed: true) && !NativeSavedFilter.closed.includes(closed: false))
+        precondition(NativeSavedFilter.all.includes(closed: true) && NativeSavedFilter.applied.includes(closed: true))
+        let noActive = NativeSavedEmptyRecovery.decide(filter: .active, query: "", currentFilterHasRowsWithoutQuery: false)
+        precondition(noActive == .noActiveJobs && noActive.resetsFilterToAll && noActive.buttonTitle == "Show all opportunities")
+        let noClosed = NativeSavedEmptyRecovery.decide(filter: .closed, query: "", currentFilterHasRowsWithoutQuery: false)
+        precondition(noClosed == .noClosedJobs && noClosed.resetsFilterToAll)
+        let closedHidden = NativeSavedEmptyRecovery.decide(filter: .closed, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
+        precondition(closedHidden == .noMatchesClearQuery && !closedHidden.resetsFilterToAll,
+                     "Clearing a search in Closed keeps the filter selected")
         let hiddenFollowUps = NativeSavedEmptyRecovery.decide(filter: .followUps, query: "nomatch-query", currentFilterHasRowsWithoutQuery: true)
         precondition(hiddenFollowUps == .noFollowUpsMatch && !hiddenFollowUps.resetsFilterToAll, "A query that hides dated follow-ups clears only the query")
         precondition(hiddenFollowUps.title == "No follow-ups match." && hiddenFollowUps.buttonTitle == "Clear search", "Hidden follow-ups use the no-match copy")
@@ -71,6 +81,12 @@ private struct SearchCase: Decodable {
             fatalError("Saved empty-state catalog is unreadable")
         }
         let expected = [
+            "Active": "نشطة",
+            "Closed": "مغلقة",
+            "No active saved jobs.": "لا توجد وظائف محفوظة نشطة.",
+            "No closed saved jobs.": "لا توجد وظائف محفوظة مغلقة.",
+            "Open a closed job to change its stage.": "افتح وظيفة مغلقة لتغيير مرحلتها.",
+            "Jobs you mark Closed appear here.": "تظهر هنا الوظائف التي تحددها على أنها مغلقة.",
             "No follow-ups to show.": "لا توجد متابعات لعرضها.",
             "No follow-ups match.": "لا توجد متابعات مطابقة.",
             "No saved roles match this view.": "لا توجد أدوار محفوظة تطابق هذا العرض.",
@@ -84,7 +100,7 @@ private struct SearchCase: Decodable {
             guard case .string(let translated)? = strings[english] else { fatalError("Missing Arabic copy for \(english)") }
             precondition(translated == arabic, "Arabic empty-state copy changed for \(english)")
         }
-        print("Saved empty recovery: hidden follow-ups, absent follow-ups, and query-only filter preservation passed in English and Arabic")
+        print("Saved filters and empty recovery: Active, Closed, Applied and Follow-ups passed in English and Arabic")
     }
 }
 
