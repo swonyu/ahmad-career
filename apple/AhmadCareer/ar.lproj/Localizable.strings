@@ -767,6 +767,7 @@
 "In Chat, ask “Import my CV” to choose a PDF in Files." = "في المحادثة، اكتب «استورد سيرتي الذاتية» لاختيار ملف PDF من تطبيق الملفات.";
 "In Chat, ask “Open my follow-ups” to see the jobs you’re following up on." = "اكتب «افتح متابعاتي» في المحادثة لعرض الوظائف التي تتابعها.";
 "In Chat, ask “Review applications for this search” after a search finishes." = "في المحادثة، اكتب «راجع طلبات هذا البحث» بعد انتهاء البحث.";
+"In Chat, ask “Save the first job” to review and save it." = "في «المحادثة»، اكتب «احفظ أول وظيفة» لمراجعتها وحفظها.";
 "In Chat, ask “What is my application status?” to check your receipts." = "اكتب «ما حالة طلباتي؟» في المحادثة للتحقّق من إيصالات التقديم.";
 "Include PDF résumé bytes" = "تضمين بيانات السيرة الذاتية بصيغة PDF";
 "Include what changed, over what period, and your own contribution. Avoid confidential employer data." = "اذكر ما تغيّر، والفترة الزمنية، ومساهمتك الشخصية. تجنّب بيانات جهة العمل السرية.";
@@ -1414,6 +1415,7 @@
 "Run Search again with your current filters." = "أعد البحث باستخدام عوامل التصفية الحالية.";
 "Run a complete current search before reviewing all results." = "أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج.";
 "Run a current search before comparing the first job." = "أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك.";
+"Run a current search before saving the first job." = "شغّل البحث الحالي قبل حفظ أول وظيفة.";
 "Run a current search to check the employer in the first result." = "أجرِ بحثًا حاليًا للتحقق من جهة العمل في أول نتيجة.";
 "Run a search first to open a job." = "ابدأ البحث أولًا ثم افتح الوظيفة.";
 "Run a search first, then ask me to analyze the first result." = "ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى.";

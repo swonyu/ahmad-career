@@ -1097,11 +1097,7 @@ private struct NativeDiscoveryJobDetail: View {
     }
 
     private func saveCurrentJob() async {
-        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
-                                                  checkedAt: job.checkedAt, url: job.url)
-        let succeeded = await applications.addJob(url: job.url, title: job.title, company: job.company,
-                                                   location: job.location, country: job.country ?? "",
-                                                   sourceName: job.sourceName, checkedAt: job.checkedAt, posting: posting)
+        let succeeded = await applications.saveDiscoveredOpportunity(job)
         let feedback = applications.message
         guard succeeded || feedback != nil else { return }
         saveFailed = !succeeded
@@ -1111,6 +1107,16 @@ private struct NativeDiscoveryJobDetail: View {
         } else if let feedback {
             UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
+    }
+}
+
+extension NativeApplicationsStore {
+    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
+        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
+                                                  checkedAt: job.checkedAt, url: job.url)
+        return await addJob(url: job.url, title: job.title, company: job.company,
+                            location: job.location, country: job.country ?? "",
+                            sourceName: job.sourceName, checkedAt: job.checkedAt, posting: posting)
     }
 }
 

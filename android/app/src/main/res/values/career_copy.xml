@@ -769,6 +769,7 @@
     <string name="c_d1613d240ec7" formatted="false">"In Chat, ask “Import my CV” to choose a PDF in Files."</string>
     <string name="c_9a588c43a85a" formatted="false">"In Chat, ask “Open my follow-ups” to see the jobs you’re following up on."</string>
     <string name="c_18e3f266408f" formatted="false">"In Chat, ask “Review applications for this search” after a search finishes."</string>
+    <string name="c_a5d719a2fe7b" formatted="false">"In Chat, ask “Save the first job” to review and save it."</string>
     <string name="c_746aab909ceb" formatted="false">"In Chat, ask “What is my application status?” to check your receipts."</string>
     <string name="c_22c74836100a" formatted="false">"Include PDF résumé bytes"</string>
     <string name="c_fc5b4dd36319" formatted="false">"Include what changed, over what period, and your own contribution. Avoid confidential employer data."</string>
@@ -1416,6 +1417,7 @@
     <string name="c_e8a9b94a9c91" formatted="false">"Run Search again with your current filters."</string>
     <string name="c_6143d6e156cd" formatted="false">"Run a complete current search before reviewing all results."</string>
     <string name="c_0c94c721f1e5" formatted="false">"Run a current search before comparing the first job."</string>
+    <string name="c_cde9a645a877" formatted="false">"Run a current search before saving the first job."</string>
     <string name="c_fb6ca9a17155" formatted="false">"Run a current search to check the employer in the first result."</string>
     <string name="c_4872d28b3f4b" formatted="false">"Run a search first to open a job."</string>
     <string name="c_72117b1f7378" formatted="false">"Run a search first, then ask me to analyze the first result."</string>

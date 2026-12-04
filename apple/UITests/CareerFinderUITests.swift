@@ -3988,6 +3988,96 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatSavesTheReviewedFirstJobOnce() {
+        for arabic in [false, true] {
+            let id = UUID().uuidString
+            let languages = arabic ? "(ar)" : "(en)"
+            let app = launch(id: id, largeText: arabic, languages: languages)
+            let chat = arabic ? "المحادثة" : "Chat"
+            let saved = arabic ? "المحفوظات" : "Saved"
+            let language = arabic ? "ar" : "en"
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف في Toronto" : "Find jobs in Toronto", in: app)
+            XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 12))
+            let command = arabic ? "احفظ أول وظيفة" : "Save the first job"
+            sendChatCommand(command, in: app)
+            let preview = app.staticTexts["voice.reply"]
+            let save = app.buttons["chat.saveOpportunity"]
+            let showsCandidate = waitForObservation(timeout: 12) {
+                preview.exists && preview.label.contains("Software engineer")
+                    && preview.label.contains("Synthetic employer") && save.exists
+            }
+            if showsCandidate != .completed {
+                captureObservation("chat-save-missing-\(language)", app: app,
+                                   details: preview.exists ? preview.label : "No Chat reply")
+                return XCTFail("Chat should show the exact first job and offer to save it")
+            }
+            let role = app.staticTexts["Software engineer"]
+            tab(saved, in: app)
+            XCTAssertFalse(role.exists, "A typed request previews a job before writing the bookmark")
+            tab(chat, in: app)
+            reveal(save, in: app)
+            XCTAssertTrue(save.isHittable)
+            capture("chat-save-preview-\(language)", app: app)
+            save.tap()
+            let openSaved = app.buttons["chat.openSavedJobs"]
+            XCTAssertTrue(openSaved.waitForExistence(timeout: 12))
+            XCTAssertFalse(save.exists, "A saved job offers Saved rather than a duplicate write")
+            capture("chat-save-complete-\(language)", app: app)
+            sendChatCommand(command, in: app)
+            XCTAssertTrue(openSaved.waitForExistence(timeout: 12))
+            XCTAssertFalse(save.exists, "Repeating the Chat request only opens the existing saved job")
+            reveal(openSaved, in: app)
+            openSaved.tap()
+            XCTAssertTrue(app.tabBars.buttons[saved].isSelected)
+            reveal(role, in: app)
+            XCTAssertTrue(role.waitForExistence(timeout: 8))
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Software engineer")).count, 1)
+            app.terminate()
+
+            let reopened = launch(id: id, largeText: arabic, languages: languages)
+            tab(saved, in: reopened)
+            reveal(reopened.staticTexts["Software engineer"], in: reopened)
+            XCTAssertTrue(reopened.staticTexts["Software engineer"].waitForExistence(timeout: 8))
+            capture("chat-saved-after-relaunch-\(language)", app: reopened)
+            reopened.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatSaveReviewExpiresWithChangedSearch() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)")
+            let chat = arabic ? "المحادثة" : "Chat"
+            let search = arabic ? "البحث" : "Search"
+            let command = arabic ? "احفظ أول نتيجة" : "Save the first result"
+            let save = app.buttons["chat.saveOpportunity"]
+            let reply = app.staticTexts["voice.reply"]
+            tab(chat, in: app)
+            sendChatCommand(arabic ? "ابحث عن وظائف في Toronto" : "Find jobs in Toronto", in: app)
+            XCTAssertTrue(app.buttons["voice.results"].waitForExistence(timeout: 12))
+            sendChatCommand(command, in: app)
+            XCTAssertTrue(save.waitForExistence(timeout: 10))
+            tab(search, in: app)
+            let remote = app.switches["discovery.remote"]
+            reveal(remote, in: app)
+            remote.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+            XCTAssertEqual(remote.value as? String, "1")
+            tab(chat, in: app)
+            XCTAssertTrue(reply.exists && reply.label.contains("Software engineer"), "Keep the earlier conversation readable")
+            XCTAssertFalse(save.exists, "Changed search filters invalidate the offered save")
+            capture("chat-save-expired-\(arabic ? "ar" : "en")", app: app)
+            sendChatCommand(command, in: app)
+            let unavailable = arabic ? "شغّل البحث الحالي قبل حفظ أول وظيفة." : "Run a current search before saving the first job."
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == unavailable }, .completed)
+            XCTAssertFalse(save.exists)
+            tab(arabic ? "المحفوظات" : "Saved", in: app)
+            XCTAssertFalse(app.staticTexts["Software engineer"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testInAppVoiceAssistantUsesSearchAndFollowUps() {
         let app = launch()
         tab("Chat", in: app)
@@ -4219,6 +4309,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(reply.label.contains("SQL"), "A saved but unmentioned skill cannot count as overlap")
             XCTAssertFalse(reply.label.contains("example@example.invalid"), "Contact details are irrelevant to this comparison")
             XCTAssertFalse(app.staticTexts["voice.engine"].exists, "The built-in comparison cannot claim Apple Intelligence")
+            XCTAssertTrue(reply.label.contains("Synthetic employer") && app.buttons["chat.saveOpportunity"].exists,
+                          "The comparison identifies the job and offers its save action")
             capture(arabic ? "chat-profile-comparison-ar" : "chat-profile-comparison-en", app: app)
 
             let review = app.buttons["chat.reviewSearch"]

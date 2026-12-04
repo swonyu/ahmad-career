@@ -767,6 +767,7 @@
 "In Chat, ask “Import my CV” to choose a PDF in Files." = "In Chat, ask “Import my CV” to choose a PDF in Files.";
 "In Chat, ask “Open my follow-ups” to see the jobs you’re following up on." = "In Chat, ask “Open my follow-ups” to see the jobs you’re following up on.";
 "In Chat, ask “Review applications for this search” after a search finishes." = "In Chat, ask “Review applications for this search” after a search finishes.";
+"In Chat, ask “Save the first job” to review and save it." = "In Chat, ask “Save the first job” to review and save it.";
 "In Chat, ask “What is my application status?” to check your receipts." = "In Chat, ask “What is my application status?” to check your receipts.";
 "Include PDF résumé bytes" = "Include PDF résumé bytes";
 "Include what changed, over what period, and your own contribution. Avoid confidential employer data." = "Include what changed, over what period, and your own contribution. Avoid confidential employer data.";
@@ -1414,6 +1415,7 @@
 "Run Search again with your current filters." = "Run Search again with your current filters.";
 "Run a complete current search before reviewing all results." = "Run a complete current search before reviewing all results.";
 "Run a current search before comparing the first job." = "Run a current search before comparing the first job.";
+"Run a current search before saving the first job." = "Run a current search before saving the first job.";
 "Run a current search to check the employer in the first result." = "Run a current search to check the employer in the first result.";
 "Run a search first to open a job." = "Run a search first to open a job.";
 "Run a search first, then ask me to analyze the first result." = "Run a search first, then ask me to analyze the first result.";

@@ -769,6 +769,7 @@
     <string name="c_d1613d240ec7" formatted="false">"في المحادثة، اكتب «استورد سيرتي الذاتية» لاختيار ملف PDF من تطبيق الملفات."</string>
     <string name="c_9a588c43a85a" formatted="false">"اكتب «افتح متابعاتي» في المحادثة لعرض الوظائف التي تتابعها."</string>
     <string name="c_18e3f266408f" formatted="false">"في المحادثة، اكتب «راجع طلبات هذا البحث» بعد انتهاء البحث."</string>
+    <string name="c_a5d719a2fe7b" formatted="false">"في «المحادثة»، اكتب «احفظ أول وظيفة» لمراجعتها وحفظها."</string>
     <string name="c_746aab909ceb" formatted="false">"اكتب «ما حالة طلباتي؟» في المحادثة للتحقّق من إيصالات التقديم."</string>
     <string name="c_22c74836100a" formatted="false">"تضمين بيانات السيرة الذاتية بصيغة PDF"</string>
     <string name="c_fc5b4dd36319" formatted="false">"اذكر ما تغيّر، والفترة الزمنية، ومساهمتك الشخصية. تجنّب بيانات جهة العمل السرية."</string>
@@ -1416,6 +1417,7 @@
     <string name="c_e8a9b94a9c91" formatted="false">"أعد البحث باستخدام عوامل التصفية الحالية."</string>
     <string name="c_6143d6e156cd" formatted="false">"أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج."</string>
     <string name="c_0c94c721f1e5" formatted="false">"أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك."</string>
+    <string name="c_cde9a645a877" formatted="false">"شغّل البحث الحالي قبل حفظ أول وظيفة."</string>
     <string name="c_fb6ca9a17155" formatted="false">"أجرِ بحثًا حاليًا للتحقق من جهة العمل في أول نتيجة."</string>
     <string name="c_4872d28b3f4b" formatted="false">"ابدأ البحث أولًا ثم افتح الوظيفة."</string>
     <string name="c_72117b1f7378" formatted="false">"ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى."</string>

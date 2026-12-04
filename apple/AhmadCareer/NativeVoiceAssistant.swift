@@ -50,7 +50,7 @@ private enum CareerChatHelpTopic: Equatable {
 @MainActor
 private enum CareerVoiceAction: Equatable {
     case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, firstEmployerType, cv, applicationStatus
-    case searchFromCV(DiscoveryQuery)
+    case searchFromCV(DiscoveryQuery), saveFirstResult
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let englishJob = #"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))"#
@@ -88,7 +88,7 @@ private enum CareerVoiceAction: Equatable {
         switch direct {
         case .search(let query) where query.keywords.isEmpty:
             return (direct, false)
-        case .searchFromCV, .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
+        case .searchFromCV, .saveFirstResult, .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
              .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult, .firstEmployerType:
             return (direct, false)
         default: break
@@ -181,6 +181,9 @@ private enum CareerVoiceAction: Equatable {
              "ارفع سيرتي الذاتية", "اختر سيرتي الذاتية", "املأ ملفي من سيرتي الذاتية":
             return .open(.cvPicker)
         case "open the first result", "open first result", "افتح أول نتيجة": return .open(.firstResult)
+        case "save the first job", "save first job", "save the first result", "save first result", "bookmark the first job",
+             "احفظ أول وظيفة", "احفظ اول وظيفة", "احفظ أول نتيجة", "احفظ اول نتيجة":
+            return .saveFirstResult
         case "watch this search", "watch my search", "set up job alerts", "notify me about new matches",
              "راقب هذا البحث", "راقب بحثي", "نبّهني بالوظائف المطابقة الجديدة":
             return .open(.jobAlerts)
@@ -487,6 +490,8 @@ struct NativeVoiceAssistant: View {
     @State private var appleReply = false
     @State private var resultSearchSessionID: UUID?
     @State private var employerResult: (jobID: String, searchID: UUID)?
+    @State private var saveReview: (job: DiscoveryJob, searchID: UUID, scope: PhoneRecordScope)?
+    @State private var saveFeedback: (message: String, saved: Bool)?
     @State private var replyDestination: CareerChatDestination?
     @State private var profileRoute: ProfileRoute?
     @State private var deferredCVSearch: (request: DiscoveryQuery, scope: PhoneRecordScope)?
@@ -559,6 +564,27 @@ struct NativeVoiceAssistant: View {
                                 Button(l10n("View job details")) {
                                     navigation.openChatSearchResults(.firstJob(employerResult.jobID))
                                 }.frame(minHeight: 44).accessibilityIdentifier("chat.employerPosting")
+                            }
+                            if let job = currentJobToSave {
+                                let saved = applications.containsOpportunity(url: job.url)
+                                if let saveFeedback, saveFeedback.saved == saved {
+                                    Text(l10n.message(saveFeedback.message))
+                                        .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
+                                        .accessibilityIdentifier("chat.saveFeedback")
+                                } else if saved {
+                                    Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Button {
+                                    if saved { open(.saved, searchRevision: nil) }
+                                    else { saveReviewedJob(job) }
+                                } label: {
+                                    Label(l10n(saved ? "Open saved jobs" : "Save opportunity"),
+                                          systemImage: saved ? "heart" : "bookmark").frame(minHeight: 44)
+                                }
+                                .disabled(working != nil || (!saved && applications.busy))
+                                .accessibilityLabel(saved ? l10n("Open saved jobs")
+                                                    : l10n("Save opportunity") + " · " + job.title + " · " + job.company)
+                                .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
                             }
                             if replyDestination == .profile {
                                 Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
@@ -708,6 +734,8 @@ struct NativeVoiceAssistant: View {
         reply = nil
         resultSearchSessionID = nil
         employerResult = nil
+        saveReview = nil
+        saveFeedback = nil
         replyDestination = nil
         deferredCVSearch = nil
         fromMicrophone = false
@@ -722,6 +750,8 @@ struct NativeVoiceAssistant: View {
         composing = false
         resultSearchSessionID = nil
         employerResult = nil
+        saveReview = nil
+        saveFeedback = nil
         replyDestination = nil
         deferredCVSearch = nil
         appleReply = false
@@ -808,6 +838,30 @@ struct NativeVoiceAssistant: View {
         return job
     }
 
+    private var currentJobToSave: DiscoveryJob? {
+        guard let saveReview, saveReview.scope == applications.workspaceScope, saveReview.scope == discovery.currentScope,
+              saveReview.searchID == discovery.searchSessionID,
+              firstResult(at: discovery.searchRevision) == saveReview.job else { return nil }
+        return saveReview.job
+    }
+
+    private func saveReviewedJob(_ job: DiscoveryJob) {
+        guard working == nil, !applications.busy, currentJobToSave == job,
+              !applications.containsOpportunity(url: job.url) else { return }
+        saveFeedback = nil
+        working = Task {
+            defer { working = nil }
+            guard !Task.isCancelled, currentJobToSave == job else { return }
+            _ = await applications.saveDiscoveredOpportunity(job)
+            guard !Task.isCancelled, currentJobToSave == job else { return }
+            let saved = applications.containsOpportunity(url: job.url)
+            let message = applications.message ?? (saved ? "Saved for application review"
+                : "The saved application records could not be updated. Your existing phone data is preserved.")
+            saveFeedback = (message, saved)
+            UIAccessibility.post(notification: .announcement, argument: l10n.message(message))
+        }
+    }
+
     private func resumeCVSearch() {
         guard let deferredCVSearch, deferredCVSearch.scope == applications.workspaceScope,
               deferredCVSearch.scope == discovery.currentScope, applications.profileReadiness.resumeReady,
@@ -864,6 +918,12 @@ struct NativeVoiceAssistant: View {
             return CareerAutomationFailure.incompleteSearch(discovery.jobs.count).localizedMessage(locale: l10n.locale)
         case .searchFromCV(let request):
             return stageCVSearch(request)
+        case .saveFirstResult:
+            guard let job = firstResult(at: searchRevision) else {
+                return l10n("Run a current search before saving the first job.")
+            }
+            saveReview = (job, discovery.searchSessionID, applications.workspaceScope)
+            return [job.title, job.company, job.location].filter { !$0.isEmpty }.joined(separator: "\n")
         case .followUps:
             guard let count = applications.dueFollowUpCount(on: PhoneRecordDay.string(Date())) else {
                 return l10n("Your saved follow-ups could not be read. Open Career Finder and try again.")
@@ -971,14 +1031,16 @@ struct NativeVoiceAssistant: View {
         guard !result.excerpts.isEmpty || !result.skillEvidence.isEmpty else {
             return l10n("This posting has no description to analyze.")
         }
+        saveReview = (job, discovery.searchSessionID, scope)
+        let heading = [job.title, job.company].filter { !$0.isEmpty }.joined(separator: "\n")
         appleReply = appleReply || result.usedModel
-        if !comparingProfile { return ([job.title] + result.excerpts).joined(separator: "\n") }
+        if !comparingProfile { return ([heading] + result.excerpts).joined(separator: "\n") }
         let skillsSection = result.skillEvidence.isEmpty
             ? l10n("No exact skill names overlap in the available posting text.")
             : ([l10n("Skills in your profile and this posting")] + result.skillEvidence.map {
                 "\u{2068}\($0.skill)\u{2069}\n\($0.excerpt)"
             }).joined(separator: "\n")
-        var sections = [job.title, skillsSection]
+        var sections = [heading, skillsSection]
         if !result.excerpts.isEmpty {
             sections.append(([l10n("Other details to review")] + result.excerpts).joined(separator: "\n"))
         }
@@ -1012,6 +1074,7 @@ struct NativeVoiceAssistant: View {
         case .saved:
             return [l10n("Save an opportunity from its details to find it later in Saved."),
                     l10n("Open a saved job to add a follow-up date."),
+                    l10n("In Chat, ask “Save the first job” to review and save it."),
                     l10n("In Chat, ask “Open my follow-ups” to see the jobs you’re following up on."),
                     l10n("You can turn on follow-up reminders in Settings.")]
         case .apply:
