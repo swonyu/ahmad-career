@@ -153,8 +153,8 @@ class SavedComparisonUITestCase: XCTestCase {
             let known = finite(frame)
             let overflow = frame.minY < bounds.minY ? frame.minY - bounds.minY
                 : frame.maxY > bounds.maxY ? frame.maxY - bounds.maxY : frame.midY - bounds.midY
-            let distance = known ? min(80, max(25, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
-                : (forward ? 80 : -80)
+            let distance = known ? min(180, max(25, abs(overflow) * 0.6)) * (overflow < 0 ? -1 : 1)
+                : (forward ? 180 : -180)
             try scroll(distance, app: app)
         }
         try require(false, "The exact requested element must be wholly observable", app: app)
