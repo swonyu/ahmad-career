@@ -471,7 +471,8 @@ struct NativeVoiceAssistant: View {
             ScrollViewReader { scroll in
                 NativeForm {
                     Section {
-                        TextField(l10n("Ask a question"), text: $question, axis: .vertical)
+                        TextField(l10n("Ask a question"), text: $question,
+                                  prompt: Text(l10n("Ask a question")).foregroundColor(NativeDesign.muted), axis: .vertical)
                             .lineLimit(2...5)
                             .focused($composing)
                             .disabled(audio.phase != .idle || working != nil)

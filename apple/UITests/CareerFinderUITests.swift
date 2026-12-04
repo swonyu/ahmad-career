@@ -4837,6 +4837,8 @@ final class CareerFinderUITests: XCTestCase {
             tab(chatTab, in: app)
             let input = element("voice.question", app: app)
             reveal(input, in: app)
+            XCTAssertNotNil(input.placeholderValue)
+            captureObservation("chat-empty-composer-\(hasCV ? "en" : "ar")", app: app, details: "Question field \(input.frame)")
             input.tap()
             XCTAssertEqual(waitForTypingKey(in: app), .completed)
             input.typeText(question)
