@@ -2010,6 +2010,7 @@
 "This opportunity is linked to an application review. Its saved record and application activity are preserved." = "هذه الفرصة مرتبطة بمراجعة تقديم. سجلها المحفوظ ونشاط التقديم محفوظان.";
 "This opportunity is no longer available here." = "لم تعد هذه الفرصة متاحة هنا.";
 "This opportunity is part of a review or queue. Finish or stop that review before removing the saved link." = "هذه الفرصة ضمن مراجعة أو قائمة انتظار. أكمل تلك المراجعة أو أوقفها قبل إزالة الرابط المحفوظ.";
+"This phone could not save your review edits." = "تعذّر حفظ تعديلات المراجعة على هذا الهاتف.";
 "This phone has reached its private record limit. Your current record and earlier versions were kept unchanged." = "بلغ هذا الهاتف الحد الأقصى للسجلات الخاصة. احتُفظ بالسجل الحالي ونسخه السابقة من دون تغيير.";
 "This phone has reached its private record limit. Your existing records and this draft are kept." = "بلغ هذا الهاتف الحد الأقصى للسجلات الخاصة. احتُفظ بسجلاتك الحالية وهذه المسودة.";
 "This phone is connected" = "هذا الهاتف متصل";

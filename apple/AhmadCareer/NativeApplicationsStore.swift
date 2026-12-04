@@ -906,6 +906,8 @@ final class NativeApplicationsStore: ObservableObject {
               next.recordDrafts.allSatisfy(\.valid), next.recordDraftAlternatives.allSatisfy(\.valid),
               next.recoveredOpportunityDrafts.count <= 200, next.recoveredOpportunityDrafts.allSatisfy(\.valid),
               next.submissionHolds.count <= 500, next.submissionHolds.allSatisfy(\.valid),
+              next.reviewAnswerDrafts.count <= PhoneReviewAnswerDraft.maximumCount,
+              next.reviewAnswerDrafts.allSatisfy(\.valid),
               next.savedApplicationHistory.map({ $0.valid && $0.matches(next) }) ?? true,
               next.historicalRecovery.count <= 10_000, next.historicalRecovery.allSatisfy(\.valid),
               Set(next.historicalRecovery.map(\.documentFileName)).count == next.historicalRecovery.count else {
@@ -928,7 +930,8 @@ final class NativeApplicationsStore: ObservableObject {
             || next.recordDrafts != state.recordDrafts || next.recordDraftAlternatives != state.recordDraftAlternatives
             || next.recoveredOpportunityDrafts != state.recoveredOpportunityDrafts
             || next.workspaceDrafts != state.workspaceDrafts
-            || next.submissionHolds != state.submissionHolds { workspaceMutation = UUID() }
+            || next.submissionHolds != state.submissionHolds
+            || next.reviewAnswerDrafts != state.reviewAnswerDrafts { workspaceMutation = UUID() }
         let reload = next.historicalRecovery != state.historicalRecovery || next.recordScope != state.recordScope
             || next.historicalWorkspaceProjectionSHA256 != state.historicalWorkspaceProjectionSHA256
         let scopeChanged = next.recordScope != state.recordScope
@@ -1178,6 +1181,8 @@ final class NativeApplicationsStore: ObservableObject {
             if let existing = next.savedApplicationHistory, let candidate = history,
                existing.sameProjection(as: candidate) { history = existing }
             next.savedApplicationHistory = history // A successful empty snapshot replaces old history too.
+            let now = Date()
+            next.reviewAnswerDrafts.removeAll { $0.expiresAt <= now }
             try persist(next)
             if let metadata = value.document?.metadata {
                 try operationJournal?.clear(capturedIDs: capturedIDs, account: metadata.accountId)
@@ -1729,7 +1734,7 @@ final class NativeApplicationsStore: ObservableObject {
         let currentApproval = plan.flatMap {
             ApplicationReviewPolicy.approval(for: $0, revision: revision, at: now, requireGeneration: supportsApprovedJobIDs)
         }
-        guard approval == currentApproval else {
+        guard approval == currentApproval, editedReviewAnswerJobIDs.isEmpty else {
             message = "This review changed. Check the jobs and approve again."
             return false
         }
@@ -1827,7 +1832,7 @@ final class NativeApplicationsStore: ObservableObject {
         if current["_careerHistoricalText"]?.bool == true {
             selected = []; answers = [:]; message = Self.historicalWriteMessage; return true
         }
-        adoptShownChoices(from: current)
+        adoptShownChoices(from: current, edited: restoredReviewAnswers(for: current))
         selected = Set(current["items"]?.array.compactMap { $0.object["jobId"]?.string } ?? [])
         return true
     }
@@ -1837,17 +1842,77 @@ final class NativeApplicationsStore: ObservableObject {
             message = "This review is no longer current. Refresh your applications."; return false
         }
         // Restoring the editor must leave any pending Stop reconciliation and submission hold intact.
-        adoptShownChoices(from: shown)
-        return true
+        do {
+            var next = state
+            next.reviewAnswerDrafts.removeAll { isCurrentReviewDraft($0, planID: planID) && $0.digest == digest }
+            if next.reviewAnswerDrafts != state.reviewAnswerDrafts { try persist(next) }
+            adoptShownChoices(from: shown)
+            return true
+        } catch {
+            message = "This phone could not save your review edits."
+            return false
+        }
     }
-    private func adoptShownChoices(from review: [String: ApplicationValue]) {
-        let historical = review["_careerHistoricalText"]?.bool == true
-        var restored = answers
+
+    var editedReviewAnswerJobIDs: Set<String> {
+        guard let plan, plan["approvedAt"]?.string == nil else { return [] }
+        return Set(shownReviewAnswers(plan).compactMap { id, shown in answers[id, default: [:]] == shown ? nil : id })
+    }
+
+    func keepReviewAnswerDraft() -> Bool {
+        let now = Date()
+        guard let plan, let id = plan["id"]?.string, let digest = plan["digest"]?.string,
+              let expiry = ApplicationReviewPolicy.date(plan["expiresAt"]?.string),
+              plan["approvedAt"]?.string == nil, plan["_careerHistoricalText"]?.bool != true,
+              ApplicationReviewPolicy.current(plan, revision: revision, at: now),
+              connected, !state.recordScope.isLocal else { return true }
+        let shown = shownReviewAnswers(plan)
+        var edited: [String: [String: ApplicationValue]] = [:]
+        for id in shown.keys { edited[id] = answers[id, default: [:]] }
+        var next = state
+        next.reviewAnswerDrafts.removeAll { $0.expiresAt <= now || isCurrentReviewDraft($0, planID: id) }
+        if edited != shown {
+            next.reviewAnswerDrafts.append(PhoneReviewAnswerDraft(scope: state.recordScope, credentialAccount: state.tokenAccount,
+                planID: id, digest: digest, expiresAt: expiry, answers: edited))
+        }
+        do { try persist(next); return true }
+        catch {
+            message = "This phone could not save your review edits."
+            return false
+        }
+    }
+
+    private func isCurrentReviewDraft(_ draft: PhoneReviewAnswerDraft, planID: String) -> Bool {
+        draft.scope == state.recordScope && draft.credentialAccount == state.tokenAccount && draft.planID == planID
+    }
+
+    private func restoredReviewAnswers(for review: [String: ApplicationValue]) -> [String: [String: ApplicationValue]]? {
+        guard let id = review["id"]?.string, let digest = review["digest"]?.string, review["approvedAt"]?.string == nil else { return nil }
+        let now = Date()
+        let drafts = state.reviewAnswerDrafts.filter {
+            isCurrentReviewDraft($0, planID: id) && $0.digest == digest && $0.expiresAt > now
+        }
+        guard drafts.count == 1, let draft = drafts.first,
+              Set(draft.answers.keys) == Set(shownReviewAnswers(review).keys) else { return nil }
+        return draft.answers
+    }
+
+    private func shownReviewAnswers(_ review: [String: ApplicationValue]) -> [String: [String: ApplicationValue]] {
+        var result: [String: [String: ApplicationValue]] = [:]
         for item in review["items"]?.array.map(\.object) ?? [] {
             guard let id = item["jobId"]?.string else { continue }
-            restored[id] = historical ? nil : (item["payloadSummary"]?.object ?? [:]).filter {
-                ["comments", "consentStore", "consentMarketing"].contains($0.key)
+            result[id] = (item["payloadSummary"]?.object ?? [:]).filter {
+                PhoneReviewAnswerDraft.supports($0.key, value: $0.value)
             }
+        }
+        return result
+    }
+
+    private func adoptShownChoices(from review: [String: ApplicationValue], edited: [String: [String: ApplicationValue]]? = nil) {
+        let historical = review["_careerHistoricalText"]?.bool == true
+        var restored = answers
+        for (id, value) in edited ?? shownReviewAnswers(review) {
+            restored[id] = historical ? nil : value
         }
         answers = restored
     }
@@ -2321,6 +2386,7 @@ final class NativeApplicationsStore: ObservableObject {
             next.recordDraftAlternatives.removeAll { $0.scope == context.scope }
             next.recoveredOpportunityDrafts.removeAll { $0.scope == context.scope }
             next.workspaceDrafts.removeAll { $0.scope == context.scope }
+            next.reviewAnswerDrafts.removeAll { $0.scope == context.scope }
             let account = state.tokenAccount, retired = client
             next.connectionEnabled = false; next.credentialAccount = account.isEmpty ? nil : account
             next.savedApplicationHistory = nil

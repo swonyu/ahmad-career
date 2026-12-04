@@ -2073,6 +2073,7 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "This opportunity is linked to an application review. Its saved record and application activity are preserved." to R.string.c_7a7ab83722b3,
     "This opportunity is no longer available here." to R.string.c_c4c27da87350,
     "This opportunity is part of a review or queue. Finish or stop that review before removing the saved link." to R.string.c_bf8a3bc8ade8,
+    "This phone could not save your review edits." to R.string.c_5b59312d7f1c,
     "This phone has reached its private record limit. Your current record and earlier versions were kept unchanged." to R.string.c_024aa09ee2ce,
     "This phone has reached its private record limit. Your existing records and this draft are kept." to R.string.c_320531da32e9,
     "This phone is connected" to R.string.c_3564c181c43a,
@@ -2161,10 +2162,10 @@ private fun nativeCopyIds13(): Map<String, Int> = mapOf(
     "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." to R.string.c_54a7cd462933,
     "Try storage again" to R.string.c_4b5a05139376,
     "Turn on Apple Intelligence in iPhone Settings to use it in Chat." to R.string.c_255df12d1560,
-    "Turn on follow-up reminders with \\(.applicationName)" to R.string.c_4081275d432c,
 )
 
 private fun nativeCopyIds14(): Map<String, Int> = mapOf(
+    "Turn on follow-up reminders with \\(.applicationName)" to R.string.c_4081275d432c,
     "Turn on job follow-up reminders" to R.string.c_10edc6ecd388,
     "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." to R.string.c_ab4d2aec9f72,
     "UTC" to R.string.c_7e5f76c94a63,
@@ -2314,10 +2315,10 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "Your application record" to R.string.c_55d476a1b8c2,
     "Your application record is saved on this phone. No employer was contacted." to R.string.c_8ae682a88ab3,
     "Your application status changed. Check the current search again before preparing a batch." to R.string.c_e5cbfe4a9816,
-    "Your application workspace is connected." to R.string.c_27b3d8529baa,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
+    "Your application workspace is connected." to R.string.c_27b3d8529baa,
     "Your application workspace keeps a phone draft and your selected PDF. The same application profile is reachable from Start, Apply and Profile in Settings. Connecting does not upload that draft. Saving to a connected service sends the applicant fields and selected CV; adding opportunities and preparing reviews sends the links and choices you provide. The phone connection token is stored in Keychain." to R.string.c_347f13b581b5,
     "Your application, step by step" to R.string.c_0cd91e4435f4,
     "Your approved applications are processing. Confirmed receipts will appear here." to R.string.c_4b0a24156e35,

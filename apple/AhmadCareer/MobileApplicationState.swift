@@ -499,6 +499,41 @@ struct PhoneSubmissionHold: Codable, Equatable {
     var valid: Bool { scope.valid && !scope.isLocal && !planID.isEmpty && planID.utf16.count <= 256 }
 }
 
+/// Unsent edits for one exact review. Approval and profile details are never stored here.
+struct PhoneReviewAnswerDraft: Codable, Equatable {
+    static let maximumCount = 100
+    let scope: PhoneRecordScope
+    let credentialAccount: String
+    let planID: String
+    let digest: String
+    let expiresAt: Date
+    let answers: [String: [String: ApplicationValue]]
+
+    var valid: Bool {
+        guard scope.valid, !scope.isLocal, expiresAt.timeIntervalSinceReferenceDate.isFinite,
+              Self.validKey(credentialAccount, limit: 2_048),
+              Self.validKey(planID, limit: 256), Self.validKey(digest, limit: 256),
+              (1...20).contains(answers.count) else { return false }
+        return answers.allSatisfy { jobID, values in
+            Self.validKey(jobID, limit: 256) && values.allSatisfy { field, value in
+                Self.supports(field, value: value) && (value.string?.utf16.count ?? 0) <= 16_384
+            }
+        }
+    }
+
+    static func supports(_ field: String, value: ApplicationValue) -> Bool {
+        switch (field, value) {
+        case ("comments", .string), ("consentStore", .bool), ("consentMarketing", .bool): return true
+        default: return false
+        }
+    }
+
+    private static func validKey(_ key: String, limit: Int) -> Bool {
+        !key.isEmpty && key.utf16.count <= limit
+            && !key.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+    }
+}
+
 /// Only inactive drafts are archived. Tokens and server approval are never copied here.
 struct PhoneWorkspaceDraft: Codable, Equatable {
     var scope: PhoneRecordScope
@@ -1231,6 +1266,7 @@ struct PhoneApplicationState: Codable, Equatable {
     /// Unfinished opportunities that differ from the current draft. Filtered by workspace scope.
     var recoveredOpportunityDrafts: [PhoneRecoveredOpportunity] = []
     var submissionHolds: [PhoneSubmissionHold] = []
+    var reviewAnswerDrafts: [PhoneReviewAnswerDraft] = []
     /// Display-only history is excluded from portable backups and workspace draft transfer.
     var savedApplicationHistory: PhoneApplicationHistoryCache?
     /// Scoped references remain with parked drafts; the original protected documents never enter portable v1 backups.
@@ -1243,6 +1279,7 @@ struct PhoneApplicationState: Codable, Equatable {
         case latestServerRevision, latestServerProfile, connectionEnabled, credentialAccount
         case applicationRecordSchema, applicationRecords
         case workspaceDraftSchema, workspaceDrafts, recordDrafts, recordDraftAlternatives, recoveredOpportunityDrafts, submissionHolds
+        case reviewAnswerDrafts
         case savedApplicationHistory, historicalRecovery, historicalWorkspaceProjectionSHA256
     }
     init(from decoder: Decoder) throws {
@@ -1264,6 +1301,7 @@ struct PhoneApplicationState: Codable, Equatable {
         recordDraftAlternatives = try c.decodeIfPresent([PhoneRecordDraftCheckpoint].self, forKey: .recordDraftAlternatives) ?? []
         recoveredOpportunityDrafts = try c.decodeIfPresent([PhoneRecoveredOpportunity].self, forKey: .recoveredOpportunityDrafts) ?? []
         submissionHolds = try c.decodeIfPresent([PhoneSubmissionHold].self, forKey: .submissionHolds) ?? []
+        reviewAnswerDrafts = try c.decodeIfPresent([PhoneReviewAnswerDraft].self, forKey: .reviewAnswerDrafts) ?? []
         historicalWorkspaceProjectionSHA256 = try c.decodeIfPresent(String.self, forKey: .historicalWorkspaceProjectionSHA256)
         guard historicalWorkspaceProjectionSHA256.map(ApplicationReadWire.hash) ?? true else { throw ApplicationReadWire.invalid() }
         historicalRecovery = try c.decodeIfPresent([PhoneRecoveryReference].self, forKey: .historicalRecovery) ?? []
@@ -1277,7 +1315,9 @@ struct PhoneApplicationState: Codable, Equatable {
               recordDrafts.count + recordDraftAlternatives.count <= 200,
               recordDrafts.allSatisfy(\.valid), recordDraftAlternatives.allSatisfy(\.valid),
               recoveredOpportunityDrafts.count <= 200, recoveredOpportunityDrafts.allSatisfy(\.valid),
-              submissionHolds.count <= 500, submissionHolds.allSatisfy(\.valid) else {
+              submissionHolds.count <= 500, submissionHolds.allSatisfy(\.valid),
+              reviewAnswerDrafts.count <= PhoneReviewAnswerDraft.maximumCount,
+              reviewAnswerDrafts.allSatisfy(\.valid) else {
             throw MobileApplicationError(message: "These workspace drafts need a compatible app version. The original phone data has been preserved.")
         }
         for (index, draft) in workspaceDrafts.enumerated() {

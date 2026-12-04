@@ -2010,6 +2010,7 @@
 "This opportunity is linked to an application review. Its saved record and application activity are preserved." = "This opportunity is linked to an application review. Its saved record and application activity are preserved.";
 "This opportunity is no longer available here." = "This opportunity is no longer available here.";
 "This opportunity is part of a review or queue. Finish or stop that review before removing the saved link." = "This opportunity is part of a review or queue. Finish or stop that review before removing the saved link.";
+"This phone could not save your review edits." = "This phone could not save your review edits.";
 "This phone has reached its private record limit. Your current record and earlier versions were kept unchanged." = "This phone has reached its private record limit. Your current record and earlier versions were kept unchanged.";
 "This phone has reached its private record limit. Your existing records and this draft are kept." = "This phone has reached its private record limit. Your existing records and this draft are kept.";
 "This phone is connected" = "This phone is connected";

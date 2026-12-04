@@ -3293,13 +3293,16 @@ final class CareerFinderUITests: XCTestCase {
     func testPrefilledChoiceEditorMatchesShownReviewInEnglishAndArabic() {
         for arabic in [false, true] {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "prefilled-review")
-            tab(arabic ? "التقديم" : "Apply", in: app)
             let continueReview = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
                 arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
-            reveal(continueReview, in: app)
-            XCTAssertTrue(continueReview.isEnabled, "The isolated review must be available without Search consent")
-            continueReview.tap()
-            XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            func openReview() {
+                tab(arabic ? "التقديم" : "Apply", in: app)
+                reveal(continueReview, in: app)
+                XCTAssertTrue(continueReview.isEnabled, "The isolated review must be available without Search consent")
+                continueReview.tap()
+                XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20))
+            }
+            openReview()
             let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
             reveal(shown, in: app)
             XCTAssertTrue(shown.exists, "The synthetic review shows the server's message")
@@ -3328,8 +3331,36 @@ final class CareerFinderUITests: XCTestCase {
             let clearMessage = app.buttons["application.review.clearMessage.synthetic-job-1"]
             replace(message, with: "Updated message", in: app, clearWith: clearMessage)
             finishTyping(in: app, layoutSnapshot: arabic ? "application-review-keyboard-ar" : "application-review-keyboard-en")
+            let yes = arabic ? "نعم" : "Yes"
+            reveal(futureContact, in: app)
+            futureContact.tap()
+            let yesChoice = app.buttons.matching(NSPredicate(format: "label == %@", yes)).element
+            XCTAssertTrue(yesChoice.waitForExistence(timeout: 5))
+            yesChoice.tap()
+            XCTAssertTrue(futureContact.staticTexts[yes].exists)
+
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+            app.terminate()
+            app.launch()
+            openReview()
             let update = app.buttons["application.review.updateChoices"]
-            XCTAssertTrue(update.waitForExistence(timeout: 5) && update.isHittable)
+            guard update.waitForExistence(timeout: 5), update.isHittable else {
+                captureObservation("application-review-edits-after-restart-missing", app: app,
+                                   details: "Reopened the exact unapproved review after backgrounding and relaunching.")
+                return XCTFail("A reopened review must restore the locally edited choices and offer Update.")
+            }
+            reveal(choices, in: app)
+            if !message.exists { choices.tap() }
+            reveal(message, in: app)
+            XCTAssertEqual(message.value as? String, "Updated message")
+            reveal(futureContact, in: app)
+            XCTAssertTrue(futureContact.staticTexts[yes].exists, "The employer-specific choice must survive the restart")
+            let approval = app.switches["application.review.approval"]
+            reveal(approval, in: app)
+            XCTAssertEqual(approval.value as? String, "0")
+            XCTAssertFalse(approval.isEnabled, "Local edits must be reviewed again before approval is available")
+            capture("application-review-edits-restored-\(arabic ? "ar" : "en")", app: app)
             update.tap()
             XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists }, .completed,
                            "A new review must replace the edited choice state before checking its summary")

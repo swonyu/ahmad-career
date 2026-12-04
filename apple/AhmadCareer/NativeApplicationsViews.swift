@@ -2678,6 +2678,7 @@ struct NativeApplicationReview: View {
     var onRequiredProfileEdit: (() -> Void)? = nil
     var onInterruptedReplacement: ((String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var approved: ApplicationReviewPolicy.Approval?
     @State private var changed = false
     @State private var updateIssue: String?
@@ -3049,7 +3050,17 @@ struct NativeApplicationReview: View {
                         + l10n("The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."))
                 }
             }
+            .onChange(of: scenePhase) { phase in
+                if phase != .active && changed && !model.keepReviewAnswerDraft() {
+                    updateIssue = model.message
+                }
+            }
             .onAppear {
+                let editedJobs = model.editedReviewAnswerJobIDs
+                if !editedJobs.isEmpty {
+                    changed = true
+                    for jobID in editedJobs { expandedChoices[jobID] = true }
+                }
                 if !model.submissionAvailable {
                     UIAccessibility.post(notification: .announcement, argument: l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))
                 } else if model.profileNeedsSync {

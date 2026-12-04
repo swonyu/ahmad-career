@@ -2012,6 +2012,7 @@
     <string name="c_7a7ab83722b3" formatted="false">"This opportunity is linked to an application review. Its saved record and application activity are preserved."</string>
     <string name="c_c4c27da87350" formatted="false">"This opportunity is no longer available here."</string>
     <string name="c_bf8a3bc8ade8" formatted="false">"This opportunity is part of a review or queue. Finish or stop that review before removing the saved link."</string>
+    <string name="c_5b59312d7f1c" formatted="false">"This phone could not save your review edits."</string>
     <string name="c_024aa09ee2ce" formatted="false">"This phone has reached its private record limit. Your current record and earlier versions were kept unchanged."</string>
     <string name="c_320531da32e9" formatted="false">"This phone has reached its private record limit. Your existing records and this draft are kept."</string>
     <string name="c_3564c181c43a" formatted="false">"This phone is connected"</string>

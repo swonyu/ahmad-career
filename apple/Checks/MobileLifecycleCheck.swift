@@ -269,6 +269,70 @@ private final class LifecycleSuite {
         scenarios += 1
     }
 
+    func reviewAnswerDraftLifecycle() async throws {
+        let job: [String: ApplicationValue] = ["id": .string("job-1"), "title": .string("Synthetic role"),
+            "company": .string("Fixture"), "url": .string("https://jobs.example/draft-role")]
+        var original = review("checkpoint-review")
+        var item = original["items"]!.array[0].object
+        item["job"] = .object(job)
+        original["items"] = .array([.object(item)])
+        var offeredReview = original
+        let service = TestService()
+        service.handle = { call in
+            guard call.route == "workspace" else { throw MobileApplicationError(message: "Unexpected application write") }
+            return self.workspace(3, jobs: [job], plans: [offeredReview])
+        }
+        let (store, folder, tokens) = try fixture(initial(), service: service)
+        let file = folder.appendingPathComponent("phone-draft.json")
+        let originalLoaded = await store.refresh()
+        try check(originalLoaded && store.resumeReview(original), "The existing application review can be opened")
+        let edited: [String: ApplicationValue] = ["comments": .string("Synthetic draft\nمسودة"), "consentMarketing": .bool(true)]
+        store.answers["job-1"] = edited
+        let beforeSave = service.calls.count
+        try check(store.keepReviewAnswerDraft() && service.calls.count == beforeSave,
+                  "Backgrounding saves the user's edits without contacting the service")
+        let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+        try check(saved.reviewAnswerDrafts.count == 1 && saved.reviewAnswerDrafts.first?.answers == ["job-1": edited],
+                  "The protected phone file contains only the intended review answers")
+
+        let reopened = NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service })
+        let reopenedLoaded = await reopened.refresh()
+        try check(reopenedLoaded && reopened.resumeReview(original)
+                  && reopened.answers["job-1"] == edited && reopened.editedReviewAnswerJobIDs == ["job-1"],
+                  "The same active review restores the exact local edits after restart")
+        let approval = ApplicationReviewPolicy.approval(for: original, revision: 3)
+        let beforeApproval = service.calls.count
+        let submitted = await reopened.submitReviewed(approval: approval)
+        try check(approval != nil && !submitted && service.calls.count == beforeApproval,
+                  "The unupdated draft cannot authorize a submit request")
+
+        var otherAccount = saved
+        otherAccount.credentialAccount = "synthetic-different-account"
+        let (other, _, _) = try fixture(otherAccount, service: service)
+        let otherLoaded = await other.refresh()
+        try check(otherLoaded && other.resumeReview(original) && other.editedReviewAnswerJobIDs.isEmpty
+                  && other.answers["job-1"] == ["consentMarketing": .bool(false)],
+                  "An account change cannot restore private answers even when IDs coincide")
+        offeredReview["digest"] = .string("replacement-digest")
+        let (replacement, _, _) = try fixture(saved, service: service)
+        let replacementLoaded = await replacement.refresh()
+        try check(replacementLoaded && replacement.resumeReview(offeredReview)
+                  && replacement.editedReviewAnswerJobIDs.isEmpty
+                  && replacement.answers["job-1"] == ["consentMarketing": .bool(false)],
+                  "A changed review cannot inherit an older answer draft")
+
+        guard let id = original["id"]?.string, let digest = original["digest"]?.string else {
+            throw MobileApplicationError(message: "Invalid review fixture")
+        }
+        let beforeDiscard = service.calls.count
+        try check(reopened.discardReviewAnswerEdits(planID: id, digest: digest, context: reopened.workspaceActionContext)
+                  && reopened.editedReviewAnswerJobIDs.isEmpty && service.calls.count == beforeDiscard,
+                  "Discard removes the saved edit without contacting the service")
+        let discarded = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
+        try check(discarded.reviewAnswerDrafts.isEmpty, "A discarded edit cannot reappear on the next restart")
+        scenarios += 1
+    }
+
     /// Exercise the real store while requests are suspended; no UI, credentials or network.
     func replacementReviewTransitions() async throws {
         let job: [String: ApplicationValue] = ["id": .string("job-1"), "url": .string("https://jobs.example/one"),
@@ -1434,6 +1498,7 @@ private final class LifecycleSuite {
         try await blankPairingCodeRejection()
         try await expiredConnectionKeepsDrafts()
         try await linkedInSuggestionLifecycle()
+        try await reviewAnswerDraftLifecycle()
         try await replacementReviewTransitions()
         try await savedComparisonLifecycle()
         // Both keyboard commas describe the same lists in sharing, shortcuts and portable backups.
