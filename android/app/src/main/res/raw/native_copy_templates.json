@@ -1140,6 +1140,14 @@
     "arguments": 1
   },
   {
+    "key": "Due follow-ups · {0}",
+    "parts": [
+      "Due follow-ups · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Follow-up date · {0}",
     "parts": [
       "Follow-up date · ",
@@ -1534,6 +1542,14 @@
       ""
     ],
     "arguments": 2
+  },
+  {
+    "key": "Opened {0}.",
+    "parts": [
+      "Opened ",
+      "."
+    ],
+    "arguments": 1
   },
   {
     "key": "Résumé: {0}",
