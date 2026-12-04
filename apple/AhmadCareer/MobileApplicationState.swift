@@ -351,6 +351,7 @@ struct PhoneSavedComparisonKey: Hashable {
     let recordScope: PhoneRecordScope
     let rowID: String
     let identity: String
+    let applicationIdentity: String
 }
 struct PhoneSavedComparisonItem {
     let key: PhoneSavedComparisonKey

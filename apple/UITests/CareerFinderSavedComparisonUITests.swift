@@ -372,6 +372,14 @@ class SavedComparisonUITestCase: XCTestCase {
         try compare(app, prefix: "restart-comparison", order: [a, b])
         try tap(button("saved.comparison.clear", app: app), app: app, forward: false)
         try assertCount(0, app: app)
+        try choose(c, selected: true, count: 1, app: app)
+        try showApplied(app)
+        try require(!button("saved.comparison.select." + c, app: app).exists,
+                    "The Applied filter hides the selected opening without an applied record", app: app)
+        try assertCount(1, app: app)
+        try choose(a, selected: true, count: 2, app: app)
+        try require(button("saved.comparison.open", app: app).isEnabled,
+                    "A second choice in another filter completes the comparison", app: app)
         app.terminate()
     }
 }

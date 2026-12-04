@@ -4069,12 +4069,20 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(open.waitForExistence(timeout: 12))
 
             tab(saved, in: app)
+            let role = app.staticTexts["Software engineer"]
+            XCTAssertTrue(role.waitForExistence(timeout: 5))
+            let compare = app.buttons["saved.comparison.open"]
+            let selectForComparison = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved.comparison.select.")).firstMatch
+            guard !compare.exists && !selectForComparison.exists else {
+                capture("saved-one-job-comparison-clutter-\(language)", app: app)
+                return XCTFail("One saved job should be visible without two-job comparison controls")
+            }
+            capture("saved-one-job-\(language)", app: app)
             let filter = element("saved.filter", app: app)
             // The first Saved row sits flush below the expanded Arabic search bar.
             reveal(filter, in: app, navigationPadding: 0)
             filter.tap()
             chooseMenu(followUps, in: app)
-            let role = app.staticTexts["Software engineer"]
             let empty = app.staticTexts[arabic ? "لا توجد متابعات لعرضها." : "No follow-ups to show."]
             XCTAssertTrue(empty.waitForExistence(timeout: 8))
             XCTAssertFalse(role.exists, "The existing filter hides an ordinary bookmark")
@@ -4110,6 +4118,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue((filter.label + " " + (filter.value as? String ?? "")).contains(followUps))
             reveal(role, in: app)
             XCTAssertTrue(role.exists, "The saved follow-up appears under the retained filter")
+            XCTAssertFalse(compare.exists || selectForComparison.exists, "A follow-up date does not create a second comparison candidate")
             capture("chat-saved-retained-filter-\(language)", app: app)
             app.terminate()
         }

@@ -271,21 +271,40 @@ final class NativeApplicationsStore: ObservableObject {
     var savedComparisonOwner: PhoneSavedComparisonOwner {
         PhoneSavedComparisonOwner(scope: state.recordScope, connection: sessionGeneration)
     }
+    /// Selections span the Saved filters and need two usable application links in this workspace.
+    var savedComparisonChoices: [String: PhoneSavedComparisonKey] {
+        let rows = savedOpportunities
+        guard rows.count >= 2 else { return [:] }
+        let rowsByID = Dictionary(grouping: rows) { $0["id"]?.string ?? "" }
+        var choices: [String: PhoneSavedComparisonKey] = [:]
+        for matches in rowsByID.values where matches.count == 1 {
+            let row = matches[0]
+            guard let key = savedComparisonKey(in: row), PhoneRecordJob(row).valid else { continue }
+            choices[key.rowID] = key
+        }
+        return Set(choices.values.map(\.applicationIdentity)).count >= 2 ? choices : [:]
+    }
+
     func savedComparisonKey(for job: [String: ApplicationValue]) -> PhoneSavedComparisonKey? {
         guard let id = job["id"]?.string, !id.isEmpty, let url = job["url"]?.string,
               MobileApplicationPolicy.jobURL(url) != nil else { return nil }
         let matches = savedOpportunities.filter { $0["id"]?.string == id }
-        guard matches.count == 1, MobileApplicationPolicy.savedPresentationIdentity(matches[0]["url"]?.string ?? "") == MobileApplicationPolicy.savedPresentationIdentity(url),
-              PhoneSavedJobMetadata.valid(matches[0]) else { return nil }
-        return PhoneSavedComparisonKey(owner: savedComparisonOwner, recordScope: recordScope(for: matches[0]),
-            rowID: id, identity: MobileApplicationPolicy.savedPresentationIdentity(url))
+        guard matches.count == 1, let key = savedComparisonKey(in: matches[0]),
+              key.identity == MobileApplicationPolicy.savedPresentationIdentity(url) else { return nil }
+        return key
     }
+
+    private func savedComparisonKey(in row: [String: ApplicationValue]) -> PhoneSavedComparisonKey? {
+        guard let id = row["id"]?.string, !id.isEmpty, let url = row["url"]?.string,
+              MobileApplicationPolicy.jobURL(url) != nil, PhoneSavedJobMetadata.valid(row) else { return nil }
+        return PhoneSavedComparisonKey(owner: savedComparisonOwner, recordScope: recordScope(for: row), rowID: id,
+            identity: MobileApplicationPolicy.savedPresentationIdentity(url), applicationIdentity: MobileApplicationPolicy.jobIdentity(url))
+    }
+
     func savedComparisonItem(for key: PhoneSavedComparisonKey) -> PhoneSavedComparisonItem? {
         guard key.owner == savedComparisonOwner else { return nil }
         let matches = savedOpportunities.filter { $0["id"]?.string == key.rowID }
-        guard matches.count == 1, let row = matches.first,
-              MobileApplicationPolicy.savedPresentationIdentity(row["url"]?.string ?? "") == key.identity,
-              recordScope(for: row) == key.recordScope, PhoneSavedJobMetadata.valid(row) else { return nil }
+        guard matches.count == 1, let row = matches.first, savedComparisonKey(in: row) == key else { return nil }
         let active = recordVersions(for: row).filter { !$0.archived }
         let record = active.count == 1 ? active[0] : nil
         let facts = record.map { PhoneSavedJobMetadata.preserving(row, from: $0.job.applicationJob(id: key.rowID)) } ?? row
@@ -300,19 +319,10 @@ final class NativeApplicationsStore: ObservableObject {
     /// Query order can leave two Saved rows for one posting. Those rows stay comparable.
     /// A second copy of the same application link does not.
     func savedComparisonItems(_ keys: [PhoneSavedComparisonKey]) -> [PhoneSavedComparisonItem]? {
-        guard keys.count == 2, keys[0].rowID != keys[1].rowID else { return nil }
+        guard keys.count == 2, keys[0].rowID != keys[1].rowID,
+              keys[0].applicationIdentity != keys[1].applicationIdentity else { return nil }
         let items = keys.compactMap(savedComparisonItem)
-        guard items.count == 2,
-              MobileApplicationPolicy.jobIdentity(items[0].job.url) != MobileApplicationPolicy.jobIdentity(items[1].job.url) else { return nil }
-        return items
-    }
-    func savedComparisonRepeatsApplicationLink(_ key: PhoneSavedComparisonKey, among selected: [PhoneSavedComparisonKey]) -> Bool {
-        guard let url = savedComparisonItem(for: key)?.job.url else { return true }
-        let identity = MobileApplicationPolicy.jobIdentity(url)
-        return selected.contains { other in
-            guard let otherURL = savedComparisonItem(for: other)?.job.url else { return false }
-            return MobileApplicationPolicy.jobIdentity(otherURL) == identity
-        }
+        return items.count == 2 ? items : nil
     }
     private var localAppliedIdentities: Set<String> {
         Set(jobs.filter(isMarkedApplied).compactMap { $0["url"]?.string }.map(MobileApplicationPolicy.jobIdentity))

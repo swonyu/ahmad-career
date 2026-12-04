@@ -544,19 +544,17 @@ private struct NativeSavedScreen: View {
         return NativeSavedEmptyRecovery.decide(filter: filter, query: query,
             currentFilterHasRowsWithoutQuery: !legacyJobs(matching: []).isEmpty || !applicationRows(matching: []).isEmpty)
     }
-    @ViewBuilder private var comparisonControls: some View {
-        if !applications.savedOpportunities.isEmpty {
-            Section {
-                Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
-                    .accessibilityIdentifier("saved.comparison.count")
-                Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
-                    .disabled(comparisonSelection.count != 2).accessibilityIdentifier("saved.comparison.open")
-                if !comparisonSelection.isEmpty {
-                    Button(l10n("Clear selection")) { comparisonSelection = [] }
-                        .accessibilityIdentifier("saved.comparison.clear")
-                }
-            } header: { Text(l10n("Compare saved openings")) } footer: { Text(l10n("Choose two saved openings.")) }
-        }
+    private var comparisonControls: some View {
+        Section {
+            Text(l10n.format("{0} of 2 selected", [comparisonSelection.count.formatted(.number.locale(l10n.locale))]))
+                .accessibilityIdentifier("saved.comparison.count")
+            Button(l10n("Compare two")) { comparisonSheet = NativeSavedComparisonSelection(keys: comparisonSelection) }
+                .disabled(comparisonSelection.count != 2).accessibilityIdentifier("saved.comparison.open")
+            if !comparisonSelection.isEmpty {
+                Button(l10n("Clear selection")) { comparisonSelection = [] }
+                    .accessibilityIdentifier("saved.comparison.clear")
+            }
+        } header: { Text(l10n("Compare saved openings")) } footer: { Text(l10n("Choose two saved openings.")) }
     }
     var body: some View {
         if #available(iOS 26.0, *), dynamicTypeSize.isAccessibilitySize {
@@ -566,7 +564,10 @@ private struct NativeSavedScreen: View {
         }
     }
     private var savedList: some View {
-        NativeList {
+        let visibleRows = applicationJobs
+        let choices = applications.savedComparisonChoices
+        let showsComparison = !choices.isEmpty && (!comparisonSelection.isEmpty || visibleRows.contains { choices[$0.id] != nil })
+        return NativeList {
             Section {
                 Picker(selection: $filter) {
                     ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) }
@@ -578,7 +579,7 @@ private struct NativeSavedScreen: View {
                 .accessibilityValue(l10n(filter.rawValue))
                 .accessibilityIdentifier("saved.filter")
             }
-            if filter != .followUps { comparisonControls }
+            if filter != .followUps && showsComparison { comparisonControls }
             if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
                 Section {
                     NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
@@ -603,9 +604,9 @@ private struct NativeSavedScreen: View {
                     .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
             }
-            if !applicationJobs.isEmpty {
+            if !visibleRows.isEmpty {
                 Section {
-                    ForEach(applicationJobs) { row in
+                    ForEach(visibleRows) { row in
                         VStack(alignment: .leading, spacing: 6) {
                         NavigationLink { NativeSavedApplicationDetail(id: row.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
@@ -633,9 +634,9 @@ private struct NativeSavedScreen: View {
                                 }
                             }.padding(.vertical, 5)
                         }
-                        if let key = applications.savedComparisonKey(for: row.value) {
+                        if let key = choices[row.id] {
                             let chosen = comparisonSelection.contains(key)
-                            let repeatsLink = applications.savedComparisonRepeatsApplicationLink(key, among: comparisonSelection)
+                            let repeatsLink = comparisonSelection.contains { $0.applicationIdentity == key.applicationIdentity }
                             let storedPlace = row.value["location"]?.string ?? ""
                             let spokenPlace = storedPlace.isEmpty ? l10n("Location not specified") : spokenListingLocation(storedPlace, l10n)
                             Button {
@@ -659,7 +660,7 @@ private struct NativeSavedScreen: View {
                     }
                 } header: {
                     if filter != .followUps {
-                        Text(l10n.format("Application opportunities · {0}", [applicationJobs.count.formatted(.number.locale(l10n.locale))]))
+                        Text(l10n.format("Application opportunities · {0}", [visibleRows.count.formatted(.number.locale(l10n.locale))]))
                     }
                 }
             }
@@ -677,7 +678,7 @@ private struct NativeSavedScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("saved.followUpReminderNote")
                 }
-                comparisonControls
+                if showsComparison { comparisonControls }
             }
         }.nativeList().navigationTitle(l10n(dynamicTypeSize.isAccessibilitySize ? "Saved" : "Saved opportunities"))
             .navigationBarTitleDisplayMode(.inline)
@@ -693,8 +694,8 @@ private struct NativeSavedScreen: View {
                 NativeSavedComparisonSheet(model: applications, keys: selection.keys) { comparisonSheet = nil }
             }
             .onChange(of: applications.savedComparisonOwner) { _ in comparisonSelection = []; comparisonSheet = nil }
-            .onChange(of: applications.savedOpportunities.map { $0["id"]?.string ?? "" }) { _ in
-                comparisonSelection.removeAll { applications.savedComparisonItem(for: $0) == nil }
+            .onChange(of: choices) { current in
+                comparisonSelection.removeAll { current[$0.rowID] != $0 }
             }
             .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .all }
     }
