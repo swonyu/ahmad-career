@@ -41,9 +41,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         return app
     }
 
-    private func selectPDF(_ filename: String, app: XCUIApplication) throws {
-        let choose = item("application.resume.picker", app: app)
-        try tap(choose, app: app, forward: !item("profile.cvReview.expand", app: app).exists)
+    private func selectPDF(_ filename: String, app: XCUIApplication, existingCV: String? = nil) throws {
+        let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
+        try tap(choose, app: app)
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
@@ -91,13 +91,26 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         let current = item("application.resume.currentFilename", app: app)
         try wait("The chosen PDF snapshot is shown", app: app, timeout: 15) {
-            current.exists && current.label == filename
+            current.exists && current.label == (existingCV ?? filename)
+        }
+    }
+
+    func testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest()
+        try openProfile(app)
+        try selectPDF("CV-Reader-A.pdf", app: app)
+        try selectPDF("CV-Reader-LinkedIn.pdf", app: app, existingCV: "CV-Reader-A.pdf")
+        let sections = item("profile.linkedinPDF.sections", app: app)
+        try tap(sections, app: app)
+        try wait("Imported professional history is shown in the normal profile", app: app) {
+            app.staticTexts["Quality Engineer at Example Systems"].exists && app.staticTexts["Example University"].exists
         }
     }
 
     private func cancelPicker(_ app: XCUIApplication) throws {
         let choose = item("application.resume.picker", app: app)
-        try tap(choose, app: app, forward: !item("profile.cvReview.expand", app: app).exists)
+        try tap(choose, app: app)
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let recents = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Recents", "الحديثة"))).element

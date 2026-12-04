@@ -96,6 +96,14 @@ struct LinkedInProfileSuggestion: Equatable {
         if selected.contains(.verifiedEmail), let verifiedEmail { next.email = verifiedEmail }
         return next
     }
+
+    func fillingAfterCV(into draft: PhoneApplicationProfile) -> PhoneApplicationProfile {
+        for field in Field.allCases {
+            let saved = current(field, in: draft).trimmingCharacters(in: .whitespacesAndNewlines)
+            if let value = value(for: field), !saved.isEmpty, saved.caseInsensitiveCompare(value) != .orderedSame { return draft }
+        }
+        return applying(defaultFields(in: draft), to: draft)
+    }
 }
 
 struct ApplicationWorkspaceSnapshot {
@@ -657,6 +665,7 @@ struct PhoneWorkspaceBackup: Codable {
         /// Private iPhone-only CV text, bound to the selected PDF rather than the shared profile wire shape.
         var cvSections: [CVProfileSection]?
         var cvSectionsSHA256: String?
+        var linkedInSections: [CVProfileSection]?
         var savedPostings: [PhoneSavedPosting]?
     }
     private struct AndroidExtension: Codable {
@@ -705,6 +714,12 @@ struct PhoneWorkspaceBackup: Codable {
             }
             profile.cvSections = sections
         }
+        if let sections = envelope.extensions?.ios?.linkedInSections {
+            guard sections.count <= 24, sections.allSatisfy({ $0.title.count <= 180 && $0.text.utf16.count <= 16_000 }) else {
+                throw MobileApplicationError(message: "The backup contains invalid or unsupported phone data. Nothing was replaced.")
+            }
+            profile.linkedInSections = sections
+        }
         var jobs = contents.jobs.enumerated().map { $0.element.decoded(index: $0.offset) }
         if let postings = envelope.extensions?.ios?.savedPostings {
             let invalidPosting = MobileApplicationError(message: "This backup contains invalid or unsupported phone data. Nothing was replaced.")
@@ -750,6 +765,7 @@ struct PhoneWorkspaceBackup: Codable {
         try Envelope(format: "career-finder-phone-workspace", version: schemaVersion, platform: "ios", exportedAt: exportedAt,
             source: source, data: contents, extensions: Extensions(ios: IOS(discoverySnapshotBase64: discoverySnapshot?.base64EncodedString(),
                 cvSections: sections, cvSectionsSHA256: sections == nil ? nil : hash,
+                linkedInSections: profile.linkedInSections.isEmpty ? nil : profile.linkedInSections,
                 savedPostings: savedPostings.isEmpty ? nil : savedPostings), android: android)).encode(to: encoder)
     }
 }

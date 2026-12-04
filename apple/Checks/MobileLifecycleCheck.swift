@@ -1198,18 +1198,22 @@ private final class LifecycleSuite {
         selected.firstName = "Example"; selected.email = "example@example.invalid"
         try selected.selectResume(pdf, filename: "Synthetic-A.pdf")
         selected.cvSections = sections
+        let linkedInHistory = [CVProfileSection(title: "Education", text: "Synthetic LinkedIn education")]
+        selected.linkedInSections = linkedInHistory
 
         var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selected)) as! [String: Any]
         legacy.removeValue(forKey: "cvSections")
+        legacy.removeValue(forKey: "linkedInSections")
         let oldProfile = try JSONDecoder().decode(PhoneApplicationProfile.self, from: JSONSerialization.data(withJSONObject: legacy))
-        try check(oldProfile.cvSections.isEmpty && oldProfile.resumeSHA256 == selected.resumeSHA256,
+        try check(oldProfile.cvSections.isEmpty && oldProfile.linkedInSections.isEmpty && oldProfile.resumeSHA256 == selected.resumeSHA256,
                   "A pre-sections phone profile still decodes with an empty section list")
         var samePDF = selected
         try samePDF.selectResume(pdf, filename: "Renamed-A.pdf")
         try check(samePDF.cvSections == sections, "Selecting identical PDF bytes keeps its edited sections")
         var replacement = selected
         try replacement.selectResume(pdf + Data("\n% synthetic replacement".utf8), filename: "Synthetic-B.pdf")
-        try check(replacement.cvSections.isEmpty, "A different PDF clears the prior PDF's sections")
+        try check(replacement.cvSections.isEmpty && replacement.linkedInSections == linkedInHistory,
+                  "Replacing the application CV keeps the separately imported LinkedIn history")
         var removed = selected; removed.removeResume()
         try check(removed.cvSections.isEmpty, "Removing the PDF clears its sections")
         var metadataOnly = selected; metadataOnly.adoptResumeMetadata(from: selected)
@@ -1217,8 +1221,13 @@ private final class LifecycleSuite {
                   "Acknowledging metadata for the same PDF keeps private sections")
         metadataOnly.adoptResumeMetadata(from: replacement)
         try check(metadataOnly.cvSections.isEmpty, "Adopting a different service PDF clears old sections")
-        try check(selected.payload()["cvSections"] == nil,
-                  "Private CV sections do not enter the strict hosted profile payload")
+        try check(selected.payload()["cvSections"] == nil && selected.payload()["linkedInSections"] == nil,
+                  "Private CV and LinkedIn sections do not enter the hosted profile payload")
+        let linkedIn = LinkedInProfileSuggestion(.object(["source": .string("linkedin"), "givenName": .string("Example"),
+            "familyName": .string("Person"), "verifiedEmail": .string("example@example.invalid")]))!
+        try check(linkedIn.fillingAfterCV(into: selected).lastName == "Person", "LinkedIn may fill a missing field after CV import")
+        var conflicting = selected; conflicting.email = "different@example.invalid"
+        try check(linkedIn.fillingAfterCV(into: conflicting) == conflicting, "LinkedIn contacts are not combined when e-mails disagree")
         scenarios += 1
 
         do {
@@ -1334,12 +1343,13 @@ private final class LifecycleSuite {
                       && (extensionFields["cvSections"] as? [[String: String]])?.count == sections.count,
                       "Portable export keeps sections in the iPhone extension without changing the common profile contract")
             let imported = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: encoded).draft.profile
-            try check(imported.cvSections == sections && imported.resumeData == pdf,
+            try check(imported.cvSections == sections && imported.linkedInSections == linkedInHistory && imported.resumeData == pdf,
                       "A backup with verified PDF bytes restores exact bilingual and literal markup text")
             let (importStore, _, _) = try fixture(PhoneApplicationState(), service: TestService())
             let merged = importStore.mergeBackup(try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: encoded),
                                                  context: importStore.workspaceActionContext)
-            try check(merged && importStore.profile.cvSections == sections && importStore.profile.resumeData == pdf,
+            try check(merged && importStore.profile.cvSections == sections && importStore.profile.linkedInSections == linkedInHistory
+                      && importStore.profile.resumeData == pdf,
                       "The actual phone import retains sections only with its verified PDF")
             var tampered = wire
             var extensions = tampered["extensions"] as! [String: Any]

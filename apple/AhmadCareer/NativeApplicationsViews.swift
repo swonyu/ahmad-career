@@ -735,6 +735,9 @@ struct NativeApplicationProfileEditor: View {
     @State private var originallyDirty: Bool
     @State private var context: ApplicationProfileEditContext
     @State private var pickingPDF = false
+    @State private var pickingLinkedInPDF = false
+    @State private var linkedInPDFMessage: String?
+    @State private var linkedInPDFUsedApple = false
     @State private var initialPickerRequested = false
     @State private var savedCVReadRequested = false
     @State private var readingPDF = false
@@ -761,6 +764,7 @@ struct NativeApplicationProfileEditor: View {
     @State private var cvImportPatch: CVImportPatch?
     @State private var cvReadMessage: String?
     @State private var cvWasScanned = false
+    @State private var cvUsedApple = false
     @State private var cvReadCoverage: CVProfileReader.Coverage?
     private var layoutDirection: LayoutDirection {
         l10n.locale.language.languageCode?.identifier == "ar" ? .rightToLeft : .leftToRight
@@ -894,7 +898,7 @@ struct NativeApplicationProfileEditor: View {
                             .accessibilityLabel(draft.resumeName)
                             .accessibilityIdentifier("application.resume.currentFilename")
                     }
-                    Button { pickingPDF = true } label: {
+                    Button { pickingLinkedInPDF = false; pickingPDF = true } label: {
                         Label {
                             Text(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"))
                                 .multilineTextAlignment(.leading)
@@ -907,6 +911,7 @@ struct NativeApplicationProfileEditor: View {
                         .labelStyle(ProfilePDFChoiceLabelStyle(stacksIcon: dynamicTypeSize.isAccessibilitySize))
                         .padding(.vertical, 8)
                     }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
+                    linkedInPDFImport
                     if readingPDF {
                         ProgressView {
                             Text(l10n("Reading your selected PDF"))
@@ -996,6 +1001,7 @@ struct NativeApplicationProfileEditor: View {
                                     guard !conflicts, patch.fingerprint == draft.resumeSHA256 else { return }
                                     draft = patch.revertingUntouched(in: draft)
                                     cvImportPatch = nil; cvReview = nil; cvReviewExpanded = false
+                                    cvUsedApple = false
                                     cvReadMessage = "CV-filled details were removed. Your other edits were kept."
                                     persistReadMarkerIfOnlyChange()
                                 }.disabled(occupied || conflicts)
@@ -1011,6 +1017,10 @@ struct NativeApplicationProfileEditor: View {
                             Text(l10n(cvReadMessage)).font(.footnote).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("profile.cvReview.message")
+                            if cvUsedApple {
+                                Text(l10n("Used Apple Intelligence")).font(.caption).foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("profile.cvReview.engine")
+                            }
                         }
                         if let coverage = cvReadCoverage, coverage.isPartial {
                             Text(l10n("Only part of this CV could be read on this device. Check details against the PDF yourself."))
@@ -1174,6 +1184,8 @@ struct NativeApplicationProfileEditor: View {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done typing")) { focusedField = nil } }
             }
             .fileImporter(isPresented: $pickingPDF, allowedContentTypes: [.pdf]) { result in
+                let fromLinkedIn = pickingLinkedInPDF
+                pickingLinkedInPDF = false
                 do {
                     let url = try result.get()
                     let selectionContext = context
@@ -1190,6 +1202,10 @@ struct NativeApplicationProfileEditor: View {
                             guard selectionContext == context, selectionContext == model.editContext,
                                   !closingIntentionally else {
                                 issue = "The application workspace changed while reading this PDF. Choose it again in the current profile."
+                                return
+                            }
+                            if fromLinkedIn {
+                                await readLinkedInPDF(bytes)
                                 return
                             }
                             var replacement = draft
@@ -1247,6 +1263,7 @@ struct NativeApplicationProfileEditor: View {
         .task {
             if openPickerOnAppear && !initialPickerRequested {
                 initialPickerRequested = true
+                pickingLinkedInPDF = false
                 pickingPDF = true
             }
         }
@@ -1394,8 +1411,42 @@ struct NativeApplicationProfileEditor: View {
                 }
             }
         } header: { Text(l10n("Fill from LinkedIn")) } footer: {
-            Text(l10n("Signing in or connecting this phone does not copy profile details, upload your CV or submit an application."))
+            Text(l10n("LinkedIn sign-in shares basic contact details. Import your LinkedIn profile PDF to add your work and education history."))
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    @ViewBuilder private var linkedInPDFImport: some View {
+        Button {
+            pickingLinkedInPDF = true
+            linkedInPDFMessage = nil
+            linkedInPDFUsedApple = false
+            pickingPDF = true
+        } label: {
+            Label(l10n("Import LinkedIn profile PDF"), systemImage: "doc.text")
+                .fixedSize(horizontal: false, vertical: true)
+        }.disabled(occupied || conflicts).accessibilityIdentifier("profile.linkedinPDF")
+        if let linkedInPDFMessage {
+            Text(l10n(linkedInPDFMessage)).font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("profile.linkedinPDF.message")
+            if linkedInPDFUsedApple { Text(l10n("Used Apple Intelligence")).font(.caption).foregroundStyle(.secondary) }
+        }
+        if !draft.linkedInSections.isEmpty {
+            NavigationLink {
+                NativeForm {
+                    ForEach(Array(draft.linkedInSections.enumerated()), id: \.offset) { _, section in
+                        Section {
+                            Text(verbatim: section.text).textSelection(.enabled)
+                        } header: {
+                            Text(verbatim: section.title)
+                        }
+                    }
+                    Button(l10n("Remove imported LinkedIn sections"), role: .destructive) {
+                        draft.linkedInSections.removeAll()
+                    }.disabled(occupied || conflicts)
+                }.navigationTitle(l10n("LinkedIn profile sections"))
+            } label: {
+                Label(l10n("LinkedIn profile sections"), systemImage: "text.alignleading")
+            }.accessibilityIdentifier("profile.linkedinPDF.sections")
         }
     }
     private func linkedInActionLabel(_ title: String) -> some View {
@@ -1489,7 +1540,8 @@ struct NativeApplicationProfileEditor: View {
     }
     private func resetFromModel() {
         _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
-        cvReviewExpanded = false; cvImportPatch = nil
+        cvReviewExpanded = false; cvImportPatch = nil; cvUsedApple = false
+        linkedInPDFMessage = nil; linkedInPDFUsedApple = false
         draft = model.profile; original = draft; originallyDirty = model.profileNeedsSync
         context = model.editContext; checkpointed = false; issue = nil
         savedCVReadRequested = false
@@ -1539,10 +1591,12 @@ struct NativeApplicationProfileEditor: View {
     }
     private func readCVDetails(_ bytes: Data, fingerprint: String) async {
         let ticket = cvReadGate.next()
-        cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil
+        cvReview = nil; cvReviewExpanded = false; cvReadMessage = nil; cvReadCoverage = nil; cvUsedApple = false
+        let locale = l10n.locale
+        let useApple = !CareerAppEnvironment.isUIAcceptance
         let result = await Task.detached(priority: .userInitiated) { () -> CVProfileReader.ReadResult? in
             guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == fingerprint.lowercased() else { return nil }
-            return CVProfileReader.inspect(bytes, fingerprint: fingerprint)
+            return await CVProfileReader.inspectForAutofill(bytes, fingerprint: fingerprint, locale: locale, useAppleIntelligence: useApple)
         }.value
         guard cvReadGate.accepts(ticket, expectedFingerprint: fingerprint, profile: draft),
               context == model.editContext, !conflicts else { return }
@@ -1551,6 +1605,7 @@ struct NativeApplicationProfileEditor: View {
             return
         }
         cvReadCoverage = result.coverage
+        cvUsedApple = result.usedAppleIntelligence
         switch result.outcome {
         case .suggestions(let suggestion, let scanned):
             cvWasScanned = scanned
@@ -1579,10 +1634,44 @@ struct NativeApplicationProfileEditor: View {
         case .scanLanguageUnavailable:
             cvReadMessage = "This device cannot read the language in this scanned PDF. Choose a text-based PDF or enter details yourself."
         }
+        if let linkedin = model.currentLinkedInSuggestion(for: context) {
+            let combined = linkedin.fillingAfterCV(into: draft)
+            if combined.hasUserFacingChanges(comparedTo: draft) {
+                draft = combined
+                cvReadMessage = "LinkedIn filled missing contact details. Check your profile before Save."
+            }
+        }
         if !result.coverage.limitations.contains(.cancelled) {
             draft.completeCVAutofill(for: fingerprint)
             persistReadMarkerIfOnlyChange()
         }
+    }
+    private func readLinkedInPDF(_ bytes: Data) async {
+        let expectedContext = context
+        let ticket = cvReadGate.next()
+        let locale = l10n.locale
+        let useApple = !CareerAppEnvironment.isUIAcceptance
+        let result = await Task.detached(priority: .userInitiated) {
+            let fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            return await CVProfileReader.inspectForAutofill(bytes, fingerprint: fingerprint, locale: locale, useAppleIntelligence: useApple)
+        }.value
+        guard cvReadGate.generation == ticket, expectedContext == context, expectedContext == model.editContext,
+              !closingIntentionally, !conflicts else { return }
+        guard case .suggestions(let extracted, _) = result.outcome else {
+            linkedInPDFMessage = "No profile details could be read from this PDF."
+            return
+        }
+        guard let combined = extracted.fillingFromLinkedInExport(into: draft) else {
+            linkedInPDFMessage = "This LinkedIn PDF has a different name or email. Check that it is your profile."
+            return
+        }
+        let changed = combined.hasUserFacingChanges(comparedTo: draft)
+        draft = combined
+        linkedInPDFUsedApple = result.usedAppleIntelligence
+        linkedInPDFMessage = result.coverage.isPartial
+            ? "Part of the LinkedIn PDF could be read. Check the draft against your export."
+            : changed ? "Your profile was filled from the LinkedIn PDF. Review it before Save."
+                : "The LinkedIn PDF did not add any new details."
     }
     private func serverProfile(_ profile: PhoneApplicationProfile) -> some View {
         VStack(alignment: .leading, spacing: 12) {

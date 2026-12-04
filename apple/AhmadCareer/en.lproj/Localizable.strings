@@ -2268,6 +2268,16 @@
 "Ask for software engineer jobs in Riyadh." = "Ask for software engineer jobs in Riyadh.";
 "Apple Intelligence runs on this device." = "Apple Intelligence runs on this device.";
 "Used Apple Intelligence" = "Used Apple Intelligence";
+"Import LinkedIn profile PDF" = "Import LinkedIn profile PDF";
+"LinkedIn profile sections" = "LinkedIn profile sections";
+"Remove imported LinkedIn sections" = "Remove imported LinkedIn sections";
+"LinkedIn sign-in shares basic contact details. Import your LinkedIn profile PDF to add your work and education history." = "LinkedIn sign-in shares basic contact details. Import your LinkedIn profile PDF to add your work and education history.";
+"LinkedIn filled missing contact details. Check your profile before Save." = "LinkedIn filled missing contact details. Check your profile before Save.";
+"No profile details could be read from this PDF." = "No profile details could be read from this PDF.";
+"This LinkedIn PDF has a different name or email. Check that it is your profile." = "This LinkedIn PDF has a different name or email. Check that it is your profile.";
+"Part of the LinkedIn PDF could be read. Check the draft against your export." = "Part of the LinkedIn PDF could be read. Check the draft against your export.";
+"Your profile was filled from the LinkedIn PDF. Review it before Save." = "Your profile was filled from the LinkedIn PDF. Review it before Save.";
+"The LinkedIn PDF did not add any new details." = "The LinkedIn PDF did not add any new details.";
 "Working…" = "Working…";
 "Read reply aloud" = "Read reply aloud";
 "View search results" = "View search results";

@@ -1,0 +1,103 @@
+"""Run the actual iPhone CV and LinkedIn import paths with synthetic PDFs."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import plistlib
+import subprocess
+import uuid
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", required=True, type=lambda value: str(uuid.UUID(value)).upper())
+    parser.add_argument("--derived-data", type=Path, help="Reuse an existing local test build cache")
+    parser.add_argument("--output", required=True, type=Path, help="A new evidence directory")
+    parser.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    args.output.mkdir(mode=0o700)
+    output = args.output.resolve()
+    git = ["git", "-C", str(root)]
+    head = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    source = subprocess.check_output([*git, "diff", "HEAD", "--", "apple"])
+    derived = args.derived_data.resolve() if args.derived_data else output / "DerivedData"
+    destination = "platform=iOS Simulator,id=" + args.device
+    with (output / "build.log").open("w") as log:
+        subprocess.run(["xcodebuild", "-project", "apple/AhmadCareer.xcodeproj", "-scheme",
+                        "CareerFinderAcceptance", "-destination", destination, "-derivedDataPath", str(derived),
+                        "-jobs", "2", "build-for-testing"], cwd=root, stdout=log, stderr=subprocess.STDOUT, check=True)
+    run_files = list((derived / "Build/Products").glob("CareerFinderAcceptance_iphonesimulator*.xctestrun"))
+    if len(run_files) != 1:
+        raise SystemExit("Use a test build cache for a single iOS Simulator runtime.")
+    run_file = run_files[0]
+    settings = plistlib.loads(run_file.read_bytes())
+    target = settings.get("CareerFinderUITests")
+    if not isinstance(target, dict):
+        raise SystemExit("The test bundle is missing the Career Finder UI target.")
+    binary = output / "cv-profile-check"
+    subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5",
+                    str(root / "apple/AhmadCareer/MobileApplicationClient.swift"),
+                    str(root / "apple/AhmadCareer/CVProfileReader.swift"),
+                    str(root / "apple/Checks/CVProfileReaderCheck.swift"), "-o", str(binary)], check=True)
+    with (output / "profile-validation.log").open("w") as log:
+        subprocess.run([str(binary)], check=True, stdout=log)
+    apple_exit = None
+    if args.apple_intelligence:
+        with (output / "apple-intelligence.log").open("w") as log:
+            apple_exit = subprocess.run([str(binary), "--apple-intelligence-smoke"], stdout=log).returncode
+
+    groups = subprocess.check_output(["xcrun", "simctl", "get_app_container", args.device,
+                                      "com.apple.DocumentsApp", "groups"], text=True)
+    locations = [line.split("\t", 1)[1] for line in groups.splitlines()
+                 if line.startswith("group.com.apple.FileProvider.LocalStorage\t")]
+    if len(locations) != 1:
+        raise SystemExit("This simulator must have one initialized local Files provider.")
+    group = Path(locations[0]).resolve(strict=True)
+    device_groups = Path.home() / "Library/Developer/CoreSimulator/Devices" / args.device / "data/Containers/Shared/AppGroup"
+    if group.parent != device_groups.resolve(strict=True):
+        raise SystemExit("The Files directory must belong to the selected simulator.")
+    storage = group / "File Provider Storage"
+    storage.mkdir(mode=0o700, exist_ok=True)
+    if storage.resolve(strict=True) != storage:
+        raise SystemExit("The local Files storage must have its original path.")
+    folder = storage / ("Career Finder CV QA " + uuid.uuid4().hex[:8])
+    folder.mkdir(mode=0o700)
+    subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
+    target.setdefault("EnvironmentVariables", {})["CAREER_CV_READER_FILES_FOLDER"] = folder.name
+
+    # __TESTROOT__ in the generated spec resolves relative to this directory.
+    generated = run_file.with_name("CareerFinder-CV-" + uuid.uuid4().hex + ".xctestrun")
+    try:
+        with generated.open("xb") as file:
+            plistlib.dump(settings, file)
+        cases = ["testTextPDFAutoFillReplaceCancelAndSavedMetadata",
+                 "testArabicScannedPDFAutoFillUndoAndSavedRead",
+                 "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV"]
+        command = ["xcodebuild", "test-without-building", "-xctestrun", str(generated),
+                   "-destination", destination, "-parallel-testing-enabled", "NO",
+                   "-resultBundlePath", str(output / "CVReader.xcresult")]
+        command += ["-only-testing:CareerFinderUITests/CareerFinderCVReaderUITests/" + case for case in cases]
+        with (output / "simulator.log").open("w") as log:
+            process = subprocess.run(command, cwd=root, stdout=log, stderr=subprocess.STDOUT)
+        bundle = output / "CVReader.xcresult"
+        summary = json.loads(subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results", "summary",
+                                                      "--path", str(bundle), "--compact"])) if bundle.is_dir() else {}
+        stable = (head == subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+                  and source == subprocess.check_output([*git, "diff", "HEAD", "--", "apple"]))
+        receipt = {"sourceCommit": head, "appleDiffSHA256": hashlib.sha256(source).hexdigest() if source else None,
+                   "sourceStable": stable, "passed": summary.get("passedTests", 0), "failed": summary.get("failedTests", 0),
+                   "skipped": summary.get("skippedTests", 0), "appleIntelligenceExit": apple_exit}
+        with (output / "receipt.json").open("x") as file:
+            json.dump(receipt, file, indent=2)
+            file.write("\n")
+        print(json.dumps(receipt))
+        accepted = (stable and receipt["passed"] == len(cases) and receipt["failed"] == receipt["skipped"] == 0
+                    and apple_exit in (None, 0))
+        return process.returncode or int(not accepted)
+    finally:
+        generated.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

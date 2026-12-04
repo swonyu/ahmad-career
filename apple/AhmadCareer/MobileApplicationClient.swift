@@ -1435,13 +1435,16 @@ struct PhoneApplicationProfile: Codable, Equatable {
     var resumeSHA256: String?
     /// Parsed CV content stays in this phone's draft. It is never included in the service profile payload.
     var cvSections: [CVProfileSection] = []
+    /// The profile PDF is a separate source and never becomes the application CV.
+    var linkedInSections: [CVProfileSection] = []
     /// Local-only completion for the exact saved PDF and reader revision. Bump the revision when autofill changes.
     var cvAutofillMarker: String?
-    private static let cvAutofillReaderRevision = "2026-12-03-30"
+    private static let cvAutofillReaderRevision = "2026-12-04-apple"
     init() {}
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin
         case experienceLevel, remote, hybrid, onsite, resumeName, resumeData, resumeChanged, resumeRemoved, resumeSize, resumeSHA256, cvSections, cvAutofillMarker
+        case linkedInSections
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1458,12 +1461,13 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeChanged = try c.decode(Bool.self, forKey: .resumeChanged); resumeRemoved = try c.decode(Bool.self, forKey: .resumeRemoved)
         resumeSize = try c.decodeIfPresent(Int.self, forKey: .resumeSize); resumeSHA256 = try c.decodeIfPresent(String.self, forKey: .resumeSHA256)
         cvSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .cvSections) ?? []
+        linkedInSections = try c.decodeIfPresent([CVProfileSection].self, forKey: .linkedInSections) ?? []
         cvAutofillMarker = try c.decodeIfPresent(String.self, forKey: .cvAutofillMarker)
     }
     var hasContent: Bool {
         [firstName, lastName, email, phone, city, country, headline, skills, targetRoles, targetCountries, website, linkedin]
             .contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            || resumeData != nil || !resumeName.isEmpty || resumeRemoved
+            || resumeData != nil || !resumeName.isEmpty || resumeRemoved || !linkedInSections.isEmpty
     }
     var needsCVAutofill: Bool {
         guard resumeData != nil, let digest = resumeSHA256?.lowercased(), !digest.isEmpty else { return false }
@@ -1509,8 +1513,9 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeName = other.resumeName; resumeSize = other.resumeSize; resumeSHA256 = other.resumeSHA256
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }
-    /// A service response contains only CV metadata; keep local sections for the exact same PDF.
+    /// Call with data from the same workspace. The LinkedIn import belongs to the profile; CV sections belong to the PDF.
     mutating func retainCVSections(from previous: PhoneApplicationProfile) {
+        linkedInSections = previous.linkedInSections
         guard !resumeRemoved, !previous.resumeRemoved,
               let digest = resumeSHA256?.lowercased(), !digest.isEmpty,
               digest == previous.resumeSHA256?.lowercased() else {
@@ -1567,6 +1572,7 @@ struct PhoneApplicationProfile: Codable, Equatable {
         resumeSize = object["resume"]?.object["size"]?.integer
         resumeSHA256 = object["resume"]?.object["sha256"]?.string
         cvSections = []
+        linkedInSections = []
         // Server metadata never reconstructs or substitutes résumé bytes.
         resumeData = nil; resumeChanged = false; resumeRemoved = false
     }

@@ -5,6 +5,17 @@ import Vision
 
 @main
 struct CVProfileReaderCheck {
+    static let linkedInFixture = """
+    Name: Ada Example
+    Email: ada@example.test
+    Top Skills
+    Swift, SQL
+    Experience
+    Quality Engineer at Example Systems
+    Education
+    Example University
+    """
+
     static func check(_ condition: @autoclosure () -> Bool, _ message: String) {
         precondition(condition(), message)
     }
@@ -97,7 +108,55 @@ struct CVProfileReaderCheck {
         try checkProfile(nil)
     }
 
-    static func main() throws {
+    static func checkGroundedAppleAutofill() throws {
+        let source = CVProfileSuggestions(text: """
+        Nora Example
+        Email: nora.work@example.test
+        Delivery toolkit
+        I use Swift, SQL and VoiceOver every week.
+        References
+        Morgan Vendor knows Kotlin
+        """, fingerprint: "grounded")
+        let line = source.appleSourceLines.firstIndex { $0.contains("VoiceOver") }! + 1
+        let merged = source.addingVerifiedAppleQuotes([
+            ("skills", line, "VoiceOver"), ("skills", line, "Kotlin"),
+            ("skills", line, "Voice"),
+            ("city", 0, "Riyadh"), ("city", 1, "Nora Example"),
+            ("skills", line, "I use Swift, SQL and VoiceOver every week."),
+            ("fullName", 1, "Morgan Vendor")
+        ])
+        check(merged.values[.skills]?.contains("VoiceOver") == true && merged.values[.skills]?.contains("Kotlin") == false,
+              "Apple skill suggestions must be complete words quoted from the numbered CV line")
+        check(merged.values[.skills]?.contains("Voice") == true && merged.values[.skills] != "Voice" && merged.values[.city] == nil
+              && merged.values[.email] == source.values[.email] && merged.sections == source.sections,
+              "Unverified words, line numbers and contact changes cannot overwrite the original PDF evidence")
+        check(!source.appleSourceLines.contains(where: { $0.contains("Morgan Vendor") }), "References stay out of the Apple Intelligence input")
+        check(!source.appleSourceLines.contains(where: { $0.contains("@") }), "Contact e-mails are parsed separately from Apple Intelligence")
+
+        var draft = PhoneApplicationProfile()
+        draft.firstName = "Ada"; draft.email = "ada@example.test"; draft.headline = "Saved headline"
+        try draft.selectResume(textPDF("Name: Ada Example\nEmail: ada@example.test"), filename: "CV.pdf")
+        let linkedin = CVProfileSuggestions(text: linkedInFixture, fingerprint: "separate-source")
+        let combined = linkedin.fillingFromLinkedInExport(into: draft)!
+        check(combined.resumeData == draft.resumeData && combined.resumeSHA256 == draft.resumeSHA256
+              && combined.headline == draft.headline, "A LinkedIn export cannot change the CV or override existing fields")
+        check(combined.skills.contains("Swift") && combined.linkedInSections.contains { $0.title == "Experience" },
+              "LinkedIn fills skills and retains work history in a distinct local record")
+        draft.email = "someone-else@example.test"
+        check(linkedin.fillingFromLinkedInExport(into: draft) == nil, "A conflicting LinkedIn email cannot adopt profile fields")
+    }
+
+    static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--apple-intelligence-smoke"] {
+            let data = textPDF("Name: Nora Example\nEmail: nora@example.test\nI use Swift and VoiceOver every week.")
+            let result = await CVProfileReader.inspectForAutofill(data, fingerprint: "apple-smoke", locale: Locale(identifier: "en-US"), useAppleIntelligence: true)
+            guard case .suggestions(let profile, _) = result.outcome else { preconditionFailure("The synthetic PDF did not parse") }
+            let skills = MobileApplicationPolicy.profileListItems(profile.values[.skills] ?? "")
+            print("Apple Intelligence: \(result.appleStatus.rawValue). Synthetic skills: \(skills).")
+            guard result.usedAppleIntelligence, skills.contains("Swift"), profile.values[.city] == nil else { exit(1) }
+            return
+        }
+        try checkGroundedAppleAutofill()
         try checkLinkedInAnnotation()
         for availability in [" · On-site, hybrid or remote", " — Available Full-Time (On-Site, Hybrid, or Remote)"] {
             let header = CVProfileSuggestions(text: "Nora Example\nJeddah, Saudi Arabia (Saudi National)" + availability + "\nnora@example.test",
@@ -198,6 +257,7 @@ struct CVProfileReaderCheck {
             try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
             try textPDF(wrappedExpertiseText).write(to: folder.appendingPathComponent("CV-Reader-Expertise.pdf"), options: .withoutOverwriting)
             try textPDF(physicalToolLinesText).write(to: folder.appendingPathComponent("CV-Reader-Tools-Lines.pdf"), options: .withoutOverwriting)
+            try textPDF(linkedInFixture).write(to: folder.appendingPathComponent("CV-Reader-LinkedIn.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")

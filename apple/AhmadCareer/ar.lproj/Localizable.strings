@@ -2268,6 +2268,16 @@
 "Ask for software engineer jobs in Riyadh." = "اطلب البحث عن وظائف مهندس برمجيات في الرياض.";
 "Apple Intelligence runs on this device." = "تعمل Apple Intelligence على هذا الجهاز.";
 "Used Apple Intelligence" = "استُخدمت Apple Intelligence";
+"Import LinkedIn profile PDF" = "استورد ملف LinkedIn بصيغة PDF";
+"LinkedIn profile sections" = "أقسام ملف LinkedIn الشخصي";
+"Remove imported LinkedIn sections" = "أزل الأقسام المستوردة من LinkedIn";
+"LinkedIn sign-in shares basic contact details. Import your LinkedIn profile PDF to add your work and education history." = "يشارك LinkedIn بيانات التواصل الأساسية عند تسجيل الدخول. استورد ملفك بصيغة PDF لإضافة خبراتك ومؤهلاتك الدراسية.";
+"LinkedIn filled missing contact details. Check your profile before Save." = "أكمل LinkedIn بيانات التواصل الناقصة. راجع ملفك قبل الحفظ.";
+"No profile details could be read from this PDF." = "تعذّرت قراءة بيانات الملف الشخصي من ملف PDF.";
+"This LinkedIn PDF has a different name or email. Check that it is your profile." = "يتضمن ملف LinkedIn اسمًا أو بريدًا مختلفًا. تأكّد من اختيار ملفك الشخصي.";
+"Part of the LinkedIn PDF could be read. Check the draft against your export." = "أمكنت قراءة جزء من ملف LinkedIn. قارن المسودة بالملف المصدَّر.";
+"Your profile was filled from the LinkedIn PDF. Review it before Save." = "مُلئت بيانات ملفك الشخصي من ملف LinkedIn. راجعها قبل الحفظ.";
+"The LinkedIn PDF did not add any new details." = "لا يحتوي ملف LinkedIn على بيانات جديدة لملفك الشخصي.";
 "Working…" = "جارٍ تنفيذ طلبك…";
 "Read reply aloud" = "اقرأ الرد بصوت عالٍ";
 "View search results" = "عرض نتائج البحث";
