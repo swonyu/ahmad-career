@@ -1237,7 +1237,7 @@ final class NativeApplicationsStore: ObservableObject {
         do {
             var next = state
             if wasDirty { next.retainDraft(original, basedOn: context.revision) }
-            else if next.useLatestProfile() { next.profile.retainCVSections(from: state.profile) }
+            else if next.useLatestProfile() { next.profile.retainCVSections(from: original) }
             else { next.profile = original; next.profileNeedsSync = false; next.profileRevision = context.revision }
             try persist(next)
             return true

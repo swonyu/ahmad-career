@@ -2253,9 +2253,13 @@ private final class LifecycleSuite {
         // Background checkpointing preserves edits; an explicit discard adopts the latest server version.
         do {
             let service = TestService(); service.handle = { _ in self.workspace(4, name: "Latest service") }
-            let (store, _, _) = try fixture(initial(), service: service)
+            var state = try initial()
+            let originalSections = [CVProfileSection(title: "Education", text: "Original synthetic history")]
+            state.profile.linkedInSections = originalSections
+            let (store, _, _) = try fixture(state, service: service)
             let context = store.editContext, original = store.profile
             var changed = original; changed.firstName = "Unsaved editor"; try changed.selectResume(pdf, filename: "Background.pdf")
+            changed.linkedInSections += [CVProfileSection(title: "Experience", text: "Checkpointed synthetic import")]
             try check(store.keepProfileDraft(changed, context: context), "Background checkpoint saves exact editor state locally")
             await store.refresh()
             try check(store.profile.firstName == "Unsaved editor" && store.profile.resumeData == pdf && store.revision == 3, "Background refresh preserves checkpointed fields, CV, and base")
@@ -2263,6 +2267,7 @@ private final class LifecycleSuite {
             try check(!approved && !service.calls.contains(where: { $0.route == "submit" }), "Pending draft cannot approve an old review")
             try check(store.discardCheckpoint(restoring: original, wasDirty: false, context: context), "Explicit discard can resolve a checkpoint")
             try check(store.profile.firstName == "Latest service" && store.revision == 4 && !store.profileNeedsSync, "Discard uses current service profile instead of reverting its newer revision")
+            try check(store.profile.linkedInSections == originalSections, "Discard restores local LinkedIn history from the original draft")
             scenarios += 1
         }
         // An interrupted invalid replacement checkpoints the pending PDF, then relaunch restores its exact file.
