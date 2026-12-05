@@ -51,7 +51,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
             try tap(choose, app: app, forward: forward)
         }
-        try choosePDFInFiles(filename, app: app)
+        try chooseFileInFiles(filename, app: app)
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         try wait("The Files picker returns to the profile", app: app, timeout: 20) {
             !files.exists && navigationBars(modalNavigationTitle!, app: app).count == 1
@@ -62,7 +62,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func choosePDFInFiles(_ filename: String, app: XCUIApplication) throws {
+    private func chooseFileInFiles(_ filename: String, app: XCUIApplication) throws {
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let browse = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Browse", "تصفح"))).element
@@ -103,9 +103,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             folder.coordinate(withNormalizedOffset: .zero).withOffset(
                 CGVector(dx: icon.frame.midX - folder.frame.minX, dy: icon.frame.midY - folder.frame.minY)).tap()
         }
-        try wait("The synthetic PDF folder opens", app: app, timeout: 20) { folderHeader.exists }
-        let stem = String(filename.dropLast(4))
-        let file = contents.cells.matching(identifier: stem + ", pdf").element
+        try wait("The synthetic CV folder opens", app: app, timeout: 20) { folderHeader.exists }
+        let url = URL(fileURLWithPath: filename)
+        let stem = url.deletingPathExtension().lastPathComponent
+        let file = contents.cells.matching(identifier: stem + ", " + url.pathExtension).element
         try revealFilesItem(file, below: files, above: tabs, app: app)
         file.tap()
     }
@@ -172,7 +173,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             modalNavigationTitle = nil
 
             try tap(card, app: app)
-            try choosePDFInFiles("CV-Reader-Review-alternate.pdf", app: app)
+            try chooseFileInFiles("CV-Reader-Review-alternate.pdf", app: app)
             let issue = app.staticTexts["discovery.currentSearchApply.cvIssue"]
             let previewTitle = localized("CV preview", "معاينة السيرة الذاتية")
             try wait("Different PDF bytes of the same size are rejected within the same Search review", app: app, timeout: 20) {
@@ -182,7 +183,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("review-rejected-different-pdf", app: app)
 
             try tap(card, app: app)
-            try choosePDFInFiles("CV-Reader-Review-copy.pdf", app: app)
+            try chooseFileInFiles("CV-Reader-Review-copy.pdf", app: app)
             modalNavigationTitle = previewTitle
             let verifiedName = app.staticTexts["discovery.currentSearchApply.cvPreview.name"]
             let document = item("discovery.currentSearchApply.cvPreview.document", app: app)
@@ -260,7 +261,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية"),
                         "Start advertises the result of choosing a CV", app: app)
             try tap(choose, app: app)
-            try choosePDFInFiles("CV-Reader-Realistic.pdf", app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
             let searchTab = app.tabBars.buttons[localized("Search", "البحث")]
             let matchingJob = app.buttons["discovery.job.fixture-engineer"]
             let widerJob = app.buttons["discovery.job.fixture-engineer-wide"]
@@ -282,6 +283,22 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
+    }
+
+    func testHomeCVSearchReadsWordPhotoAndText() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest(cvCoverage: true)
+        for filename in ["CV-Word.docx", "CV-Photo.png", "CV-Text.txt"] {
+            try tab("Start", "البداية", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            try chooseFileInFiles(filename, app: app)
+            try wait("The CV format produces a match directly: " + filename, app: app, timeout: 25) {
+                app.tabBars.buttons["Search"].isSelected
+                    && app.staticTexts["Jobs matching your CV"].exists
+                    && app.buttons["discovery.job.fixture-engineer"].exists
+            }
+        }
+        app.terminate()
     }
 
     private func cancelPicker(_ app: XCUIApplication) throws {

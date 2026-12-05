@@ -1270,6 +1270,7 @@
     <string name="c_b5c3b949edad" formatted="false">"قُرئت {0} من أصل {1} صفحات PDF على هذا الجهاز. راجع الصفحات المتبقية بنفسك."</string>
     <string name="c_ec9351bb95fe" formatted="false">"مساحة استرداد للقراءة فقط"</string>
     <string name="c_e72fbb36b74a" formatted="false">"جارٍ قراءة النسخة الاحتياطية…"</string>
+    <string name="c_e3bb6e22b185" formatted="false">"جارٍ قراءة سيرتك الذاتية…"</string>
     <string name="c_98547e5d81b8" formatted="false">"جارٍ قراءة ملف PDF المختار"</string>
     <string name="c_5fa7aac5375c" formatted="false">"جاهز"</string>
     <string name="c_f4e51d02955c" formatted="false">"الطلبات الجاهزة: {0}"</string>
@@ -1993,6 +1994,8 @@
     <string name="c_29d546fef388" formatted="false">"تغيّرت نتائج البحث هذه. أعد البحث قبل مراجعة الطلبات."</string>
     <string name="c_96191c761aae" formatted="false">"تبقى ملاحظات التخطيط المنفصلة هذه على جهازك. ولا تحل محل ملف التقديم الخاص بك ولا تُرسَل إلى جهات العمل."</string>
     <string name="c_6b7e16de99c4" formatted="false">"تحتاج مسودات مساحة العمل هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية."</string>
+    <string name="c_e510a11efcbe" formatted="false">"تعذّرت قراءة السيرة الذاتية."</string>
+    <string name="c_8622a9702b90" formatted="false">"حجم السيرة الذاتية أكبر من الحد الذي يمكن قراءته."</string>
     <string name="c_6072dd2f56f4" formatted="false">"تعذّر فتح رابط HTTPS هذا."</string>
     <string name="c_5bdddcc651eb" formatted="false">"يتضمن ملف LinkedIn اسمًا أو بريدًا مختلفًا. تأكّد من اختيار ملفك الشخصي."</string>
     <string name="c_f3048972b8b9" formatted="false">"لا يمكن قراءة ملف PDF هذا من دون كلمة مرور. صدّر سيرة ذاتية بصيغة PDF غير مشفّرة واخترها مجددًا. احتُفظ بالسيرة السابقة."</string>

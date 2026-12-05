@@ -1,4 +1,4 @@
-"""Run the actual iPhone CV and LinkedIn import paths with synthetic PDFs."""
+"""Run the actual iPhone CV and LinkedIn import paths with synthetic files."""
 import argparse
 import hashlib
 import json
@@ -10,11 +10,13 @@ import uuid
 
 TEST_SUITE = "CareerFinderCVReaderUITests"
 CORRUPT_ARABIC_CASE = "testArabicCorruptTextPDFWarnsWithoutInventingContactDetails"
+CV_FORMAT_CASE = "testHomeCVSearchReadsWordPhotoAndText"
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVLocationChoiceKeepsCityAndCountryTogether",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
             "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV",
             "testHomeCVFindsJobsWithoutAnotherAction",
+            CV_FORMAT_CASE,
             "testCurrentSearchVerifiesTheExactSavedCVFromFiles")
 
 
@@ -107,6 +109,8 @@ def main():
         with TemporaryDirectory(prefix="Career Finder CV QA ", dir=storage) as directory:
             folder = Path(directory)
             subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
+            if CV_FORMAT_CASE in cases:
+                subprocess.run([str(binary), "--emit-search-formats", str(folder)], check=True)
             if corrupt_arabic_check is not None:
                 subprocess.run([str(corrupt_arabic_check), "--emit-file",
                                 str(folder / "CV-Reader-Corrupt-Ar.pdf")], check=True)

@@ -64,8 +64,8 @@ struct CVProfileReaderCheck {
         return bytes as Data
     }
 
-    static func scanPDF(_ lines: [String]) -> Data {
-        let image = NSImage(size: NSSize(width: 1200, height: 1600), flipped: false) { rect in
+    static func scanImage(_ lines: [String]) -> NSImage {
+        NSImage(size: NSSize(width: 1200, height: 1600), flipped: false) { rect in
             NSColor.white.setFill(); rect.fill()
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 44), .foregroundColor: NSColor.black]
             for (index, line) in lines.enumerated() {
@@ -73,8 +73,11 @@ struct CVProfileReaderCheck {
             }
             return true
         }
+    }
+
+    static func scanPDF(_ lines: [String]) -> Data {
         let document = PDFDocument()
-        document.insert(PDFPage(image: image)!, at: 0)
+        document.insert(PDFPage(image: scanImage(lines))!, at: 0)
         return document.dataRepresentation()!
     }
 
@@ -264,6 +267,21 @@ struct CVProfileReaderCheck {
             PROFESSIONAL EXPERIENCE
             Workshop lead | Fictional Gallery
             """
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-search-formats" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let lines = ["Ada Example", "Professional headline: Software Engineer", "City: Riyadh"]
+            let text = lines.joined(separator: "\n")
+            let attributed = NSAttributedString(string: text)
+            let docx = try attributed.data(from: NSRange(location: 0, length: attributed.length),
+                                           documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML])
+            try docx.write(to: folder.appendingPathComponent("CV-Word.docx"), options: .withoutOverwriting)
+            let image = scanImage(lines)
+            guard let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+            else { throw CocoaError(.fileWriteUnknown) }
+            try png.write(to: folder.appendingPathComponent("CV-Photo.png"), options: .withoutOverwriting)
+            try Data(text.utf8).write(to: folder.appendingPathComponent("CV-Text.txt"), options: .withoutOverwriting)
+            return
+        }
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

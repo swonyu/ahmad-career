@@ -476,7 +476,7 @@ private struct NativeShortlistScreen: View {
                 }.buttonStyle(.plain).disabled(readingCV).accessibilityIdentifier("home.addCV")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 if readingCV {
-                    ProgressView(l10n("Reading your selected PDF")).accessibilityIdentifier("home.readingCV")
+                    ProgressView(l10n("Reading your CV…")).accessibilityIdentifier("home.readingCV")
                 }
                 if let cvSearchIssue {
                     Text(l10n.message(cvSearchIssue))
@@ -522,7 +522,7 @@ private struct NativeShortlistScreen: View {
         .nativeList()
         .navigationTitle(l10n("Career Finder"))
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $choosingCV, allowedContentTypes: [.pdf], onCompletion: findJobs)
+        .fileImporter(isPresented: $choosingCV, allowedContentTypes: CVProfileReader.searchFileTypes, onCompletion: findJobs)
         .sheet(item: $sheet) { destination in
             switch destination {
             case .profile: NativeApplicationProfileEditor(model: applications)
@@ -547,8 +547,7 @@ private struct NativeShortlistScreen: View {
                 let profile = try await Task.detached(priority: .userInitiated) {
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    let bytes = try MobileApplicationPolicy.readResume(at: url)
-                    return await CVProfileReader.jobSearchProfile(bytes, locale: locale, useAppleIntelligence: useApple)
+                    return try await CVProfileReader.jobSearchProfile(at: url, locale: locale, useAppleIntelligence: useApple)
                 }.value
                 guard navigation.selectedTab == 0, applications.workspaceScope == scope,
                       discovery.currentScope == scope else { return }

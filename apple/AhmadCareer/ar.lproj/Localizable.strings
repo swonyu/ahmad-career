@@ -1268,6 +1268,7 @@
 "Read {0} of {1} PDF pages on this device. Check the remaining pages yourself." = "قُرئت {0} من أصل {1} صفحات PDF على هذا الجهاز. راجع الصفحات المتبقية بنفسك.";
 "Read-only recovery area" = "مساحة استرداد للقراءة فقط";
 "Reading backup…" = "جارٍ قراءة النسخة الاحتياطية…";
+"Reading your CV…" = "جارٍ قراءة سيرتك الذاتية…";
 "Reading your selected PDF" = "جارٍ قراءة ملف PDF المختار";
 "Ready" = "جاهز";
 "Ready applications: {0}" = "الطلبات الجاهزة: {0}";
@@ -1991,6 +1992,8 @@
 "These search results changed. Search again before reviewing applications." = "تغيّرت نتائج البحث هذه. أعد البحث قبل مراجعة الطلبات.";
 "These separate planning notes stay on this device. They do not replace your application profile or go to employers." = "تبقى ملاحظات التخطيط المنفصلة هذه على جهازك. ولا تحل محل ملف التقديم الخاص بك ولا تُرسَل إلى جهات العمل.";
 "These workspace drafts need a compatible app version. The original phone data has been preserved." = "تحتاج مسودات مساحة العمل هذه إلى إصدار متوافق من التطبيق. احتُفظ ببيانات الهاتف الأصلية.";
+"This CV could not be read." = "تعذّرت قراءة السيرة الذاتية.";
+"This CV is too large to read." = "حجم السيرة الذاتية أكبر من الحد الذي يمكن قراءته.";
 "This HTTPS link could not be opened." = "تعذّر فتح رابط HTTPS هذا.";
 "This LinkedIn PDF has a different name or email. Check that it is your profile." = "يتضمن ملف LinkedIn اسمًا أو بريدًا مختلفًا. تأكّد من اختيار ملفك الشخصي.";
 "This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept." = "لا يمكن قراءة ملف PDF هذا من دون كلمة مرور. صدّر سيرة ذاتية بصيغة PDF غير مشفّرة واخترها مجددًا. احتُفظ بالسيرة السابقة.";

@@ -269,25 +269,29 @@ enum MobileApplicationPolicy {
     /// cancellation is NSUserCancelledError and is left unchanged.
     static let unavailableResumeMessage = "This PDF could not be opened from Files. If it is still only in iCloud, download it there and choose it again. Your previous CV is kept."
     static func readResume(at url: URL) throws -> Data {
+        let bytes = try readCVBytes(at: url, limit: maximumResumeBytes, unavailableMessage: unavailableResumeMessage)
+        if let error = resumeError(bytes, filename: url.lastPathComponent) { throw MobileApplicationError(message: error) }
+        return bytes
+    }
+    static func readCVBytes(at url: URL, limit: Int, unavailableMessage: String) throws -> Data {
         let file: FileHandle
         do { file = try FileHandle(forReadingFrom: url) }
         catch {
             if isFileSelectionCancelled(error) { throw error }
-            throw MobileApplicationError(message: unavailableResumeMessage)
+            throw MobileApplicationError(message: unavailableMessage)
         }
         defer { try? file.close() }
         var bytes = Data()
         do {
-            while bytes.count <= maximumResumeBytes {
-                let chunk = try file.read(upToCount: min(64 * 1024, maximumResumeBytes + 1 - bytes.count)) ?? Data()
+            while bytes.count <= limit {
+                let chunk = try file.read(upToCount: min(64 * 1024, limit + 1 - bytes.count)) ?? Data()
                 if chunk.isEmpty { break }
                 bytes.append(chunk)
             }
         } catch {
             if isFileSelectionCancelled(error) { throw error }
-            throw MobileApplicationError(message: unavailableResumeMessage)
+            throw MobileApplicationError(message: unavailableMessage)
         }
-        if let error = resumeError(bytes, filename: url.lastPathComponent) { throw MobileApplicationError(message: error) }
         return bytes
     }
     static func isFileSelectionCancelled(_ error: Error) -> Bool {

@@ -1270,6 +1270,7 @@
     <string name="c_b5c3b949edad" formatted="false">"Read {0} of {1} PDF pages on this device. Check the remaining pages yourself."</string>
     <string name="c_ec9351bb95fe" formatted="false">"Read-only recovery area"</string>
     <string name="c_e72fbb36b74a" formatted="false">"Reading backup…"</string>
+    <string name="c_e3bb6e22b185" formatted="false">"Reading your CV…"</string>
     <string name="c_98547e5d81b8" formatted="false">"Reading your selected PDF"</string>
     <string name="c_5fa7aac5375c" formatted="false">"Ready"</string>
     <string name="c_f4e51d02955c" formatted="false">"Ready applications: {0}"</string>
@@ -1993,6 +1994,8 @@
     <string name="c_29d546fef388" formatted="false">"These search results changed. Search again before reviewing applications."</string>
     <string name="c_96191c761aae" formatted="false">"These separate planning notes stay on this device. They do not replace your application profile or go to employers."</string>
     <string name="c_6b7e16de99c4" formatted="false">"These workspace drafts need a compatible app version. The original phone data has been preserved."</string>
+    <string name="c_e510a11efcbe" formatted="false">"This CV could not be read."</string>
+    <string name="c_8622a9702b90" formatted="false">"This CV is too large to read."</string>
     <string name="c_6072dd2f56f4" formatted="false">"This HTTPS link could not be opened."</string>
     <string name="c_5bdddcc651eb" formatted="false">"This LinkedIn PDF has a different name or email. Check that it is your profile."</string>
     <string name="c_f3048972b8b9" formatted="false">"This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept."</string>

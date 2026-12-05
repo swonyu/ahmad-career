@@ -2,6 +2,11 @@ import CryptoKit
 import Foundation
 import PDFKit
 import Vision
+#if os(iOS)
+import Compression
+import ImageIO
+import UniformTypeIdentifiers
+#endif
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -122,15 +127,126 @@ enum CVProfileReader {
         let fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let result = await inspectForAutofill(bytes, fingerprint: fingerprint, locale: locale,
                                              useAppleIntelligence: useAppleIntelligence)
-        let emptyProfile = PhoneApplicationProfile()
-        guard case .suggestions(let details, _) = result.outcome else { return emptyProfile }
-        var profile = details.applying([.targetRoles, .city, .country], to: emptyProfile)
+        guard case .suggestions(let details, _) = result.outcome else { return PhoneApplicationProfile() }
+        return jobSearchProfile(from: details)
+    }
+
+    private static func jobSearchProfile(from details: CVProfileSuggestions) -> PhoneApplicationProfile {
+        var profile = details.applying([.targetRoles, .city, .country], to: PhoneApplicationProfile())
         profile.targetRoles = profile.targetRoleShortcuts.compactMap(CVProfileSuggestions.cleanSearchPhrase)
             .joined(separator: ", ")
         profile.headline = details.values[.headline].flatMap(CVProfileSuggestions.cleanSearchPhrase)
             ?? details.suggestedJobSearchTerms ?? ""
         return profile
     }
+
+    #if os(iOS)
+    private static let wordDocument = UTType(filenameExtension: "docx")
+        ?? UTType(importedAs: "org.openxmlformats.wordprocessingml.document", conformingTo: .data)
+    static let searchFileTypes: [UTType] = [.pdf, wordDocument, .image, .plainText]
+
+    static func jobSearchProfile(at url: URL, locale: Locale, useAppleIntelligence: Bool) async throws -> PhoneApplicationProfile {
+        let type = UTType(filenameExtension: url.pathExtension)
+            ?? (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)
+        if type?.conforms(to: .pdf) == true {
+            let bytes = try MobileApplicationPolicy.readResume(at: url)
+            return await jobSearchProfile(bytes, locale: locale, useAppleIntelligence: useAppleIntelligence)
+        }
+        let unreadable = MobileApplicationError(message: "This CV could not be read.")
+        let limit = 12 * 1_024 * 1_024
+        let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: limit, unavailableMessage: unreadable.message)
+        guard !bytes.isEmpty else { throw unreadable }
+        guard bytes.count <= limit else { throw MobileApplicationError(message: "This CV is too large to read.") }
+
+        let text: String?
+        if type?.conforms(to: .image) == true {
+            text = photoText(bytes)
+        } else if type == wordDocument || url.pathExtension.lowercased() == "docx" {
+            text = wordText(bytes)
+        } else if type?.conforms(to: .plainText) == true {
+            text = String(data: bytes, encoding: .utf8) ?? String(data: bytes, encoding: .utf16)
+        } else {
+            text = nil
+        }
+        guard let text else { throw unreadable }
+        let bounded = limited(text, characters: maximumPages * maximumTextCharactersPerPage,
+                              lines: maximumPages * maximumTextLinesPerPage)
+        let fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        return jobSearchProfile(from: CVProfileSuggestions(text: bounded.value, fingerprint: fingerprint))
+    }
+
+    private static func photoText(_ bytes: Data) -> String? {
+        guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 3_000
+              ] as CFDictionary) else { return nil }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        let supported = (try? request.supportedRecognitionLanguages()) ?? []
+        let languages = ["en", "ar"].compactMap { language in
+            supported.first { $0.lowercased().hasPrefix(language) }
+        }
+        if !languages.isEmpty { request.recognitionLanguages = languages }
+        request.automaticallyDetectsLanguage = languages.count > 1
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        } catch { return nil }
+    }
+
+    // A Word CV needs only its main text part. Never expand the archive to disk.
+    private static func wordText(_ bytes: Data) -> String? {
+        func u16(_ index: Int) -> Int { Int(bytes[index]) | Int(bytes[index + 1]) << 8 }
+        func u32(_ index: Int) -> Int { u16(index) | u16(index + 2) << 16 }
+        guard bytes.count >= 22 else { return nil }
+        let tail = bytes.count - 22
+        guard let end = stride(from: tail, through: max(0, tail - 65_535), by: -1)
+            .first(where: { u32($0) == 0x06054b50 && $0 + 22 + u16($0 + 20) == bytes.count }),
+              u16(end + 4) == 0, u16(end + 6) == 0, u16(end + 8) == u16(end + 10),
+              (1...512).contains(u16(end + 10)) else { return nil }
+        var record = u32(end + 16)
+        let directoryEnd = record + u32(end + 12)
+        guard directoryEnd <= end else { return nil }
+        let entryName = Data("word/document.xml".utf8)
+        for _ in 0..<u16(end + 10) {
+            guard record + 46 <= directoryEnd, u32(record) == 0x02014b50 else { return nil }
+            let name = record + 46
+            let nameEnd = name + u16(record + 28)
+            let next = nameEnd + u16(record + 30) + u16(record + 32)
+            guard next <= directoryEnd else { return nil }
+            defer { record = next }
+            guard bytes[name..<nameEnd].elementsEqual(entryName) else { continue }
+
+            let local = u32(record + 42)
+            let method = u16(record + 10)
+            let size = u32(record + 24)
+            let packedSize = u32(record + 20)
+            let directoryStart = u32(end + 16)
+            guard u16(record + 8) & 1 == 0, local + 30 <= directoryStart,
+                  u32(local) == 0x04034b50, u16(local + 6) & 1 == 0, u16(local + 8) == method,
+                  (1...2_097_152).contains(size), packedSize > 0 else { return nil }
+            let localName = local + 30
+            let localNameEnd = localName + u16(local + 26)
+            let offset = localNameEnd + u16(local + 28)
+            guard offset + packedSize <= directoryStart,
+                  bytes[localName..<localNameEnd].elementsEqual(entryName) else { return nil }
+            let packed = Data(bytes[offset..<(offset + packedSize)])
+            if method == 0 && size == packedSize { return CVWordTextReader.read(packed) }
+            guard method == 8 else { return nil }
+            var xml = Data(count: size + 1)
+            let written = xml.withUnsafeMutableBytes { destination in
+                packed.withUnsafeBytes { source in
+                    compression_decode_buffer(destination.bindMemory(to: UInt8.self).baseAddress!, size + 1,
+                                              source.bindMemory(to: UInt8.self).baseAddress!, packedSize, nil, COMPRESSION_ZLIB)
+                }
+            }
+            return written == size ? CVWordTextReader.read(Data(xml.prefix(size))) : nil
+        }
+        return nil
+    }
+    #endif
 
     static func inspect(_ bytes: Data, fingerprint: String) -> ReadResult {
         guard bytes.count <= maximumPDFBytes else {
@@ -410,6 +526,43 @@ enum CVProfileReader {
         return context.makeImage()
     }
 }
+
+#if os(iOS)
+private final class CVWordTextReader: NSObject, XMLParserDelegate {
+    private static let namespaces: Set<String> = ["http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                                                    "http://purl.oclc.org/ooxml/wordprocessingml/main"]
+    private var text = ""
+    private var inText = false
+
+    static func read(_ xml: Data) -> String? {
+        guard let source = String(data: xml, encoding: .utf8), !source.contains("<!DOCTYPE") else { return nil }
+        let reader = CVWordTextReader()
+        let parser = XMLParser(data: xml)
+        parser.delegate = reader
+        parser.shouldProcessNamespaces = true
+        parser.shouldResolveExternalEntities = false
+        return parser.parse() ? reader.text : nil
+    }
+
+    func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
+                attributes: [String: String] = [:]) {
+        guard let namespaceURI, Self.namespaces.contains(namespaceURI) else { return }
+        if name == "t" { inText = true }
+        if name == "tab" { text += "\t" }
+        if name == "br" { text += "\n" }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if inText { text += string }
+    }
+
+    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+        guard let namespaceURI, Self.namespaces.contains(namespaceURI) else { return }
+        if name == "t" { inText = false }
+        if name == "p" { text += "\n" }
+    }
+}
+#endif
 
 struct CVProfileSuggestions {
     enum Field: String, CaseIterable, Hashable {
