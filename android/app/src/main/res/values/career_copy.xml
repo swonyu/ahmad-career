@@ -822,7 +822,6 @@
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"Job title or skill"</string>
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
-    <string name="c_5670d8f5e35e" formatted="false">"Jobs in Saudi Arabia"</string>
     <string name="c_0fc92cd36304" formatted="false">"Jobs matching your CV"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"Jobs needing answers · {0}"</string>
     <string name="c_33186308849d" formatted="false">"Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below."</string>
@@ -991,7 +990,7 @@
     <string name="c_0e29117dbc58" formatted="false">"No follow-ups to show."</string>
     <string name="c_b04e9a1f8968" formatted="false">"No matches in the results we could check."</string>
     <string name="c_c6f48939003f" formatted="false">"No matches · View search options"</string>
-    <string name="c_b9817ac970db" formatted="false">"No matching jobs in Saudi Arabia."</string>
+    <string name="c_fa4dda14e0fd" formatted="false">"No matching Saudi jobs posted in the last 30 days."</string>
     <string name="c_20686db7f8fa" formatted="false">"No matching jobs in these boards."</string>
     <string name="c_3634c7282fa4" formatted="false">"No more recovery files can be saved on this phone. Your existing recovery files are kept."</string>
     <string name="c_05f27908afdb" formatted="false">"No new matches in the latest complete check."</string>
@@ -1284,6 +1283,7 @@
     <string name="c_e9345906eaba" formatted="false">"Receipt export saved. It contains application evidence, not your PDF or connection token."</string>
     <string name="c_6ee720ad79f5" formatted="false">"Receipt or record note"</string>
     <string name="c_60a627df404a" formatted="false">"Receipts"</string>
+    <string name="c_4c591a409ff1" formatted="false">"Recent Saudi jobs"</string>
     <string name="c_74e7944be56e" formatted="false">"Recent cached result"</string>
     <string name="c_747c08035327" formatted="false">"Recent cached results"</string>
     <string name="c_7aea02df41e4" formatted="false">"Recheck listed deadline"</string>

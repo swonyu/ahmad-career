@@ -822,7 +822,6 @@
     <string name="c_d9833dd3a833" formatted="false">"المسمى الوظيفي أو كلمة مفتاحية"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"المسمى الوظيفي أو المهارة"</string>
     <string name="c_2f17a0f8d518" formatted="false">"الوظائف"</string>
-    <string name="c_5670d8f5e35e" formatted="false">"وظائف في السعودية"</string>
     <string name="c_0fc92cd36304" formatted="false">"وظائف تناسب سيرتك الذاتية"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"وظائف تحتاج إلى إجابات · {0}"</string>
     <string name="c_33186308849d" formatted="false">"الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه."</string>
@@ -991,7 +990,7 @@
     <string name="c_0e29117dbc58" formatted="false">"لا توجد متابعات لعرضها."</string>
     <string name="c_b04e9a1f8968" formatted="false">"لا توجد مطابقات في النتائج التي أمكن التحقق منها."</string>
     <string name="c_c6f48939003f" formatted="false">"لا توجد نتائج مطابقة · عرض خيارات البحث"</string>
-    <string name="c_b9817ac970db" formatted="false">"لا توجد وظائف مطابقة في السعودية."</string>
+    <string name="c_fa4dda14e0fd" formatted="false">"لا توجد وظائف مطابقة نُشرت في السعودية خلال آخر ٣٠ يومًا."</string>
     <string name="c_20686db7f8fa" formatted="false">"لا توجد وظائف مطابقة في لوحات التوظيف هذه."</string>
     <string name="c_3634c7282fa4" formatted="false">"لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة."</string>
     <string name="c_05f27908afdb" formatted="false">"لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل."</string>
@@ -1284,6 +1283,7 @@
     <string name="c_e9345906eaba" formatted="false">"تم حفظ تصدير إيصالات الإرسال. يحتوي على أدلة التقديم، ولا يتضمن ملف PDF أو رمز الاتصال."</string>
     <string name="c_6ee720ad79f5" formatted="false">"ملاحظة الإيصال أو السجل"</string>
     <string name="c_60a627df404a" formatted="false">"إيصالات الإرسال"</string>
+    <string name="c_4c591a409ff1" formatted="false">"وظائف حديثة في السعودية"</string>
     <string name="c_74e7944be56e" formatted="false">"نتيجة حديثة محفوظة مؤقتًا"</string>
     <string name="c_747c08035327" formatted="false">"نتائج حديثة محفوظة مؤقتًا"</string>
     <string name="c_7aea02df41e4" formatted="false">"أعد التحقق من الموعد المذكور"</string>

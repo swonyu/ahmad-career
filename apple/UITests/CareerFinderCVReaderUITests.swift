@@ -267,7 +267,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let matchingJob = app.buttons["discovery.job.fixture-engineer"]
             let widerJob = app.buttons["discovery.job.fixture-engineer-wide"]
             let otherJob = app.buttons["discovery.job.fixture-cv-other"]
-            let saudiResults = app.navigationBars[localized("Jobs in Saudi Arabia", "وظائف في السعودية")]
+            let saudiResults = app.navigationBars[localized("Recent Saudi jobs", "وظائف حديثة في السعودية")]
             try wait("Choosing the PDF recovers the unavailable board and shows Saudi jobs", app: app, timeout: 35) {
                 searchTab.isSelected && saudiResults.exists && matchingJob.exists && widerJob.exists && otherJob.exists
             }
@@ -282,9 +282,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && app.buttons.matching(identifier: "discovery.job.fixture-engineer").count == 1
                         && app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
                         "Each match appears once and related Saudi jobs are labeled", app: app)
-            try require(["fixture-cv-foreign", "fixture-cv-foreign-page", "fixture-cv-remote", "fixture-cv-unrelated"]
+            try require(["fixture-cv-foreign", "fixture-cv-foreign-page", "fixture-cv-remote", "fixture-cv-unrelated",
+                         "fixture-cv-old", "fixture-cv-undated", "fixture-cv-stale"]
                         .allSatisfy { !app.buttons["discovery.job." + $0].exists },
-                        "Foreign, location-unknown and unrelated jobs are excluded", app: app)
+                        "Out-of-scope, older, undated and stale jobs stay out of the results", app: app)
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }

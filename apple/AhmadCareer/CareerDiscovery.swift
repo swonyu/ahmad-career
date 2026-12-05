@@ -697,6 +697,14 @@ enum SaudiCVEmployerBoards {
         (account: "lucidya", employer: "Lucidya"), (account: "foodics", employer: "Foodics"),
         (account: "mozn-ai", employer: "Mozn"), (account: "qiddiya-investment-company-1", employer: "Qiddiya")
     ]
+    private static let smartBoards = [
+        ("DeliveryHero", "Delivery Hero"), ("Devoteam", "Devoteam"), ("TurnerTownsend", "Turner & Townsend")
+    ]
+    private static let sapBoards = [
+        (id: "jhah", origin: "https://careers.jhah.com", employer: "Johns Hopkins Aramco Healthcare", keyword: ""),
+        (id: "al-futtaim", origin: "https://www.afuturewithus.com", employer: "Al-Futtaim", keyword: "Saudi Arabia")
+    ]
+    static let healthcareSources: Set<String> = ["sap:jhah"]
     private static let tamerOrigin = "https://eenp.fa.em3.oraclecloud.com"
 
     // These fixed public board requests do not include a CV, role, account or device location.
@@ -713,6 +721,15 @@ enum SaudiCVEmployerBoards {
             for (account, employer) in workableBoards {
                 group.addTask { await workable(account: account, employer: employer, session: session, now: now) }
             }
+            for (board, employer) in smartBoards {
+                group.addTask { await smartRecruiters(board: board, employer: employer, session: session, now: now) }
+            }
+            for board in sapBoards {
+                group.addTask {
+                    await sap(id: board.id, origin: board.origin, employer: board.employer,
+                              keyword: board.keyword, session: session, now: now)
+                }
+            }
             group.addTask { await tamer(session: session, now: now) }
             var combined = Snapshot()
             for await snapshot in group {
@@ -722,6 +739,104 @@ enum SaudiCVEmployerBoards {
             combined.jobs.sort { ($0.publishedAt ?? "", $0.id) > ($1.publishedAt ?? "", $1.id) }
             return combined
         }
+    }
+
+    private static func smartRecruiters(board: String, employer: String, session: URLSession, now: Date) async -> Snapshot {
+        let url = URL(string: "https://api.smartrecruiters.com/v1/companies/\(board)/postings?country=sa&limit=100&offset=0")!
+        do {
+            let response = try await CareerFeed.json(publicRequest(url), session: session)
+            guard let rows = response["content"] as? [[String: Any]], rows.count <= 100,
+                  let total = response["totalFound"] as? Int, total >= rows.count else { return Snapshot(incomplete: true) }
+            let jobs = rows.compactMap { row -> DiscoveryJob? in
+                guard let company = row["company"] as? [String: Any], company["identifier"] as? String == board,
+                      row["visibility"] as? String == "PUBLIC",
+                      let id = row["id"] as? String, id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil,
+                      let location = row["location"] as? [String: Any], let country = location["country"] as? String,
+                      SaudiJobLocation.isSaudiCountry(country) else { return nil }
+                let city = (location["city"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return posting(id: id, source: "smartrecruiters:\(board.lowercased())", employer: employer,
+                               provider: "smartrecruiters", title: row["name"],
+                               location: city.isEmpty ? "Saudi Arabia" : city + ", Saudi Arabia",
+                               published: row["releasedDate"], url: "https://jobs.smartrecruiters.com/\(board)/\(id)", now: now)
+            }
+            return Snapshot(jobs: jobs, incomplete: total > rows.count)
+        } catch { return Snapshot(incomplete: true) }
+    }
+
+    private static func sap(id: String, origin: String, employer: String, keyword: String,
+                            session: URLSession, now: Date) async -> Snapshot {
+        let rowPattern = try! NSRegularExpression(pattern: #"(?is)<tr\b[^>]*>.*?</tr>"#)
+        let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
+        let locationPattern = #"(?is)<span\b[^>]*\bclass="jobLocation"[^>]*>\s*([^<]+?)\s*</span>"#
+        let datePattern = #"(?is)<span\b[^>]*\bclass="jobDate"[^>]*>\s*([^<]+?)\s*</span>"#
+        let pathPattern = #"^/job/[A-Za-z0-9_~.()%&+,@'!-]{1,210}/([0-9]{1,20})/?\z"#
+        let locale = Locale(identifier: "en_US_POSIX")
+        let dateFormat = DateFormatter()
+        dateFormat.locale = locale
+        dateFormat.timeZone = TimeZone(identifier: "Asia/Riyadh")
+        dateFormat.dateFormat = "MMM d, yyyy"
+        var snapshot = Snapshot()
+        let pageSize = 25
+        // ponytail: scan up to three public pages per board and report any remaining coverage.
+        for offset in stride(from: 0, to: 75, by: pageSize) {
+            var url = URLComponents(string: origin + "/search/")!
+            url.queryItems = [
+                URLQueryItem(name: "q", value: keyword), URLQueryItem(name: "startrow", value: String(offset)),
+                URLQueryItem(name: "sortColumn", value: "referencedate"), URLQueryItem(name: "sortDirection", value: "desc")
+            ]
+            do {
+                let data = try await CareerFeed.responseData(publicRequest(url.url!, accept: "text/html"),
+                                                             session: session, limit: 1_000_000)
+                guard let html = String(data: data, encoding: .utf8) else { break }
+                let contents = html as NSString
+                let rows = rowPattern.matches(in: html, range: NSRange(location: 0, length: contents.length))
+                    .map { contents.substring(with: $0.range) }.filter { $0.contains("jobTitle-link") }
+                if rows.isEmpty, !html.localizedCaseInsensitiveContains("searchResultsShell") { break }
+                for row in rows {
+                    guard let anchor = captures(titlePattern, in: row),
+                          let locationText = captures(locationPattern, in: row)?.first else {
+                        snapshot.incomplete = true
+                        continue
+                    }
+                    let path = decodeHTML(anchor[0])
+                    guard let postingID = captures(pathPattern, in: path)?.first,
+                          let decoded = path.removingPercentEncoding,
+                          decoded.split(separator: "/").count == 3,
+                          !decoded.contains("\\"), !decoded.contains("?"), !decoded.contains("#"),
+                          !decoded.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+                        snapshot.incomplete = true
+                        continue
+                    }
+                    let label = decodeHTML(locationText)
+                    let last = label.components(separatedBy: ",").last?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let country = last.range(of: #"^[A-Z]{2}\z"#, options: .regularExpression) != nil ? last : nil
+                    guard SaudiJobLocation.containsSaudiWorksite(label, country: country) else { continue }
+                    let location = country == "SA" ? label.replacingOccurrences(of: #"\bSA\z"#, with: "Saudi Arabia", options: .regularExpression) : label
+                    let date = captures(datePattern, in: row)?.first.flatMap(dateFormat.date(from:))
+                    if let result = posting(id: postingID, source: "sap:\(id)", employer: employer, provider: "sap",
+                                            title: decodeHTML(anchor[1]), location: location, published: date.map(CareerFeed.saudiDay),
+                                            url: origin + path, now: now) {
+                        snapshot.jobs.append(result)
+                    }
+                }
+                if rows.count < pageSize { return snapshot }
+            } catch { break }
+        }
+        snapshot.incomplete = true
+        return snapshot
+    }
+
+    private static func captures(_ pattern: String, in value: String) -> [String]? {
+        let text = value as NSString
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: value, range: NSRange(location: 0, length: text.length)) else { return nil }
+        return (1..<match.numberOfRanges).map { text.substring(with: match.range(at: $0)) }
+    }
+
+    private static func decodeHTML(_ value: String) -> String {
+        [("&nbsp;", " "), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&amp;", "&")].reduce(value) {
+            $0.replacingOccurrences(of: $1.0, with: $1.1)
+        }.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func workable(account: String, employer: String, session: URLSession, now: Date) async -> Snapshot {
@@ -786,9 +901,9 @@ enum SaudiCVEmployerBoards {
         return snapshot
     }
 
-    private static func publicRequest(_ url: URL) -> URLRequest {
+    private static func publicRequest(_ url: URL, accept: String = "application/json") -> URLRequest {
         var request = URLRequest(url: url)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
         return request
     }
 
@@ -828,6 +943,8 @@ final class CVJobSearch: ObservableObject {
     private var started = false
     private var seen = Set<String>()
     private var nextPages: [Request] = []
+    private var searchDate = Date()
+    static let postingWindowDays = 30
 
     init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false) {
         role = DiscoveryQuery.fromCV(profile, sources: []).keywords
@@ -848,6 +965,10 @@ final class CVJobSearch: ObservableObject {
         guard !started, !isLoading else { return }
         started = true
         isLoading = true
+        searchDate = Date()
+        matches.removeAll { !Self.recentlyPosted($0, now: searchDate) }
+        otherOpenings.removeAll { !Self.recentlyPosted($0, now: searchDate) }
+        seen = Set((matches + otherOpenings).map { MobileApplicationPolicy.jobIdentity($0.url) })
         defer {
             if Task.isCancelled { started = false }
             isLoading = false
@@ -931,34 +1052,43 @@ final class CVJobSearch: ObservableObject {
     }
 
     private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
-        for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country) {
+        for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country)
+            && Self.recentlyPosted(job, now: searchDate) {
             let title = Self.words(job.title)
             let matchesRole = Self.contains(roleTerms, in: title) || Self.contains(alternateTerms, in: title)
-            guard matchesRole || !hasCVRole || relatedRole(title),
+            guard matchesRole || !hasCVRole || relatedRole(title, sourceID: job.sourceId),
                   seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted else { continue }
             if matchesRole { matches.append(job) }
             else { otherOpenings.append(job) }
         }
     }
 
-    private func relatedRole(_ title: [String]) -> Bool {
+    private func relatedRole(_ title: [String], sourceID: String) -> Bool {
         let intent = Set(roleTerms + alternateTerms)
         func matchesAny(_ phrases: [String]) -> Bool {
             phrases.contains { Self.contains(Self.words($0), in: title) }
         }
         if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) {
-            return matchesAny(["software developer", "frontend engineer", "frontend developer", "backend engineer",
-                               "backend developer", "full stack", "fullstack", "mobile engineer", "application developer",
-                               "ai engineer", "devops engineer", "qa engineer", "مبرمج", "مطور تطبيقات", "مهندس برمجيات"])
+            return matchesAny(["software developer", "frontend engineer", "frontend developer", "front end",
+                               "backend engineer", "backend developer", "back end", "full stack", "fullstack",
+                               "mobile engineer", "android engineer", "ios developer", "application developer",
+                               "ai engineer", "machine learning engineer", "data engineer", "platform engineer",
+                               "devops engineer", "site reliability engineer", "test automation", "qa engineer",
+                               "quality assurance engineer", "مبرمج", "مطور تطبيقات", "مهندس برمجيات"])
         }
         if !intent.isDisjoint(with: ["supply", "procurement", "logistics", "امداد", "توريد", "مشتريات", "لوجستيات"]) {
-            return matchesAny(["supply chain", "supply planner", "procurement", "logistics", "medical warehouse",
+            return (SaudiCVEmployerBoards.healthcareSources.contains(sourceID) && matchesAny(["contracting", "warehouse", "inventory"]))
+                || matchesAny(["supply chain", "supply planner", "procurement", "logistics", "medical warehouse",
                                "medical inventory", "سلاسل الامداد", "توريد", "مشتريات", "لوجستيات"])
         }
         if !intent.isDisjoint(with: ["healthcare", "health", "hospital", "medical", "صحية", "صحي", "طبية"]) {
-            return matchesAny(["healthcare", "health care", "hospital", "medical", "رعاية صحية", "مستشفى", "طبية"])
-                && matchesAny(["operations", "administration", "support services", "healthcare services",
-                               "تشغيل", "عمليات", "خدمات مساندة", "ادارة صحية"])
+            let healthcare = SaudiCVEmployerBoards.healthcareSources.contains(sourceID)
+                || matchesAny(["healthcare", "health care", "hospital", "medical", "patient", "رعاية صحية", "مستشفى", "طبية"])
+            return healthcare && matchesAny(["operations", "operation center", "operational excellence", "administration",
+                                             "support services", "healthcare services", "healthcare planning",
+                                             "patient experience", "patient services", "patient safety", "care coordination",
+                                             "business improvement", "process improvement", "service delivery", "contracting",
+                                             "تشغيل", "عمليات", "خدمات مساندة", "خدمات المرضى", "ادارة صحية"])
         }
         return false
     }
@@ -976,11 +1106,25 @@ final class CVJobSearch: ObservableObject {
         }
     }
 
+    static func recentlyPosted(_ job: DiscoveryJob, now: Date) -> Bool {
+        guard !job.stale, let published = job.publishedAt.flatMap(CareerFeed.parsedDate), published <= now else { return false }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        guard let firstDay = calendar.date(byAdding: .day, value: 1 - postingWindowDays,
+                                           to: calendar.startOfDay(for: now)) else { return false }
+        return published >= firstDay
+    }
+
     private func prioritized(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
-        guard !preferredCity.isEmpty else { return jobs }
-        let nearby = jobs.filter { $0.location.localizedCaseInsensitiveContains(preferredCity) }
-        let nearbyIDs = Set(nearby.map(\.id))
-        return nearby + jobs.filter { !nearbyIDs.contains($0.id) }
+        let positions = jobs.map { job in
+            (job: job, nearby: !preferredCity.isEmpty && job.location.localizedCaseInsensitiveContains(preferredCity),
+             date: job.publishedAt.flatMap(CareerFeed.parsedDate) ?? .distantPast)
+        }
+        return positions.sorted { first, second in
+            if first.nearby != second.nearby { return first.nearby }
+            if first.date != second.date { return first.date > second.date }
+            return first.job.id < second.job.id
+        }.map(\.job)
     }
 }
 

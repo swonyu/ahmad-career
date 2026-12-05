@@ -820,7 +820,6 @@
 "Job title or keyword" = "Job title or keyword";
 "Job title or skill" = "Job title or skill";
 "Jobs" = "Jobs";
-"Jobs in Saudi Arabia" = "Jobs in Saudi Arabia";
 "Jobs matching your CV" = "Jobs matching your CV";
 "Jobs needing answers · {0}" = "Jobs needing answers · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below.";
@@ -989,7 +988,7 @@
 "No follow-ups to show." = "No follow-ups to show.";
 "No matches in the results we could check." = "No matches in the results we could check.";
 "No matches · View search options" = "No matches · View search options";
-"No matching jobs in Saudi Arabia." = "No matching jobs in Saudi Arabia.";
+"No matching Saudi jobs posted in the last 30 days." = "No matching Saudi jobs posted in the last 30 days.";
 "No matching jobs in these boards." = "No matching jobs in these boards.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "No more recovery files can be saved on this phone. Your existing recovery files are kept.";
 "No new matches in the latest complete check." = "No new matches in the latest complete check.";
@@ -1282,6 +1281,7 @@
 "Receipt export saved. It contains application evidence, not your PDF or connection token." = "Receipt export saved. It contains application evidence, not your PDF or connection token.";
 "Receipt or record note" = "Receipt or record note";
 "Receipts" = "Receipts";
+"Recent Saudi jobs" = "Recent Saudi jobs";
 "Recent cached result" = "Recent cached result";
 "Recent cached results" = "Recent cached results";
 "Recheck listed deadline" = "Recheck listed deadline";

@@ -820,7 +820,6 @@
 "Job title or keyword" = "المسمى الوظيفي أو كلمة مفتاحية";
 "Job title or skill" = "المسمى الوظيفي أو المهارة";
 "Jobs" = "الوظائف";
-"Jobs in Saudi Arabia" = "وظائف في السعودية";
 "Jobs matching your CV" = "وظائف تناسب سيرتك الذاتية";
 "Jobs needing answers · {0}" = "وظائف تحتاج إلى إجابات · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه.";
@@ -989,7 +988,7 @@
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
 "No matches in the results we could check." = "لا توجد مطابقات في النتائج التي أمكن التحقق منها.";
 "No matches · View search options" = "لا توجد نتائج مطابقة · عرض خيارات البحث";
-"No matching jobs in Saudi Arabia." = "لا توجد وظائف مطابقة في السعودية.";
+"No matching Saudi jobs posted in the last 30 days." = "لا توجد وظائف مطابقة نُشرت في السعودية خلال آخر ٣٠ يومًا.";
 "No matching jobs in these boards." = "لا توجد وظائف مطابقة في لوحات التوظيف هذه.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة.";
 "No new matches in the latest complete check." = "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل.";
@@ -1282,6 +1281,7 @@
 "Receipt export saved. It contains application evidence, not your PDF or connection token." = "تم حفظ تصدير إيصالات الإرسال. يحتوي على أدلة التقديم، ولا يتضمن ملف PDF أو رمز الاتصال.";
 "Receipt or record note" = "ملاحظة الإيصال أو السجل";
 "Receipts" = "إيصالات الإرسال";
+"Recent Saudi jobs" = "وظائف حديثة في السعودية";
 "Recent cached result" = "نتيجة حديثة محفوظة مؤقتًا";
 "Recent cached results" = "نتائج حديثة محفوظة مؤقتًا";
 "Recheck listed deadline" = "أعد التحقق من الموعد المذكور";

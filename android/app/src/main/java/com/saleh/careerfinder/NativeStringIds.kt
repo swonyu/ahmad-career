@@ -860,7 +860,6 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
     "Job title or keyword" to R.string.c_d9833dd3a833,
     "Job title or skill" to R.string.c_16bc4a0cfd99,
     "Jobs" to R.string.c_2f17a0f8d518,
-    "Jobs in Saudi Arabia" to R.string.c_5670d8f5e35e,
     "Jobs matching your CV" to R.string.c_0fc92cd36304,
     "Jobs needing answers · {0}" to R.string.c_fc0151e8f4ff,
     "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." to R.string.c_33186308849d,
@@ -939,10 +938,10 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
     "LinkedIn profile link" to R.string.c_64ad3e377a03,
     "LinkedIn profile sections" to R.string.c_2d0287cbf396,
     "LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate." to R.string.c_e887336fac82,
+    "LinkedIn sign-in availability could not be checked. Enter your details manually or try again." to R.string.c_5a8fb7cfd652,
 )
 
 private fun nativeCopyIds6(): Map<String, Int> = mapOf(
-    "LinkedIn sign-in availability could not be checked. Enter your details manually or try again." to R.string.c_5a8fb7cfd652,
     "LinkedIn sign-in is not enabled on Career Finder yet. Enter your details manually or check again later." to R.string.c_be7e646c757c,
     "LinkedIn sign-in shares basic contact details. Import your LinkedIn profile PDF to add your work and education history." to R.string.c_d32f26866626,
     "LinkedIn suggests: {0}" to R.string.c_a020de1aad8f,
@@ -1032,7 +1031,7 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "No follow-ups to show." to R.string.c_0e29117dbc58,
     "No matches in the results we could check." to R.string.c_b04e9a1f8968,
     "No matches · View search options" to R.string.c_c6f48939003f,
-    "No matching jobs in Saudi Arabia." to R.string.c_b9817ac970db,
+    "No matching Saudi jobs posted in the last 30 days." to R.string.c_fa4dda14e0fd,
     "No matching jobs in these boards." to R.string.c_20686db7f8fa,
     "No more recovery files can be saved on this phone. Your existing recovery files are kept." to R.string.c_3634c7282fa4,
     "No new matches in the latest complete check." to R.string.c_05f27908afdb,
@@ -1092,10 +1091,10 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "One-time code" to R.string.c_1b774f3cfe6a,
     "One-time connection code" to R.string.c_f27f1552c1fb,
     "Online checked this session" to R.string.c_e01fa1c4a65f,
+    "Only a default for your local offer calculator. Existing SAR criteria and source evidence stay SAR; no conversion is performed." to R.string.c_431fc49df09e,
 )
 
 private fun nativeCopyIds7(): Map<String, Int> = mapOf(
-    "Only a default for your local offer calculator. Existing SAR criteria and source evidence stay SAR; no conversion is performed." to R.string.c_431fc49df09e,
     "Only a link saved on this phone can be removed here. Connected records are preserved." to R.string.c_e6e6702f0365,
     "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization." to R.string.c_93d35841b2d2,
     "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page." to R.string.c_7717b108c454,
@@ -1245,10 +1244,10 @@ private fun nativeCopyIds7(): Map<String, Int> = mapOf(
     "Prepare applications ({0})" to R.string.c_bd4504736ffe,
     "Prepare my selected applications with \\(.applicationName)" to R.string.c_a11bf3650f84,
     "Prepare next batch · up to 20" to R.string.c_d55b124323c0,
+    "Prepare selected applications" to R.string.c_09154a6681fe,
 )
 
 private fun nativeCopyIds8(): Map<String, Int> = mapOf(
-    "Prepare selected applications" to R.string.c_09154a6681fe,
     "Prepare the selected opportunities for review in Career Finder." to R.string.c_e3e8b70800f8,
     "Prepare three achievement stories" to R.string.c_f495d3c6a874,
     "Prepare your CV materials" to R.string.c_22faff3681e6,
@@ -1331,6 +1330,7 @@ private fun nativeCopyIds8(): Map<String, Int> = mapOf(
     "Receipt export saved. It contains application evidence, not your PDF or connection token." to R.string.c_e9345906eaba,
     "Receipt or record note" to R.string.c_6ee720ad79f5,
     "Receipts" to R.string.c_60a627df404a,
+    "Recent Saudi jobs" to R.string.c_4c591a409ff1,
     "Recent cached result" to R.string.c_74e7944be56e,
     "Recent cached results" to R.string.c_747c08035327,
     "Recheck listed deadline" to R.string.c_7aea02df41e4,

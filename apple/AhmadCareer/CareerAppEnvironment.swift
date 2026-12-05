@@ -665,12 +665,13 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         let checked = ISO8601DateFormatter().string(from: Date())
         let boards = secondBatch ? [retainedA] : defaultRiyadhSources
         let board = boards[0]
-        func job(_ id: String, _ title: String, _ suffix: Int,
-                 location: String? = nil, country: String? = "SA") -> DiscoveryJob {
-            DiscoveryJob(id: id, sourceId: board.id, sourceName: board.name, provider: board.provider,
+        func job(_ id: String, _ title: String, _ suffix: Int, location: String? = nil,
+                 country: String? = "SA", dated: Bool = true, old: Bool = false, stale: Bool = false) -> DiscoveryJob {
+            let published = old ? ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60 * 86_400)) : checked
+            return DiscoveryJob(id: id, sourceId: board.id, sourceName: board.name, provider: board.provider,
                 title: title, company: board.name, url: board.boardUrl + "/31111111-1111-4111-8111-11111111111\(suffix)",
                 location: location ?? (secondBatch ? "Riyadh" : "Jeddah"), country: country, remote: nil,
-                summary: "", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
+                summary: "", publishedAt: dated ? published : nil, updatedAt: checked, checkedAt: checked, stale: stale)
         }
         let exact = secondBatch ? job("fixture-engineer-wide", "Software Engineer, Platform", 2)
             : job("fixture-engineer", "Software Engineer", 1, country: nil)
@@ -686,6 +687,9 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         } else if !secondBatch && roleMatches {
             jobs.append(job("fixture-cv-foreign", "Software Engineer", 7, location: "Toronto", country: "CA"))
             jobs.append(job("fixture-cv-remote", "Software Engineer", 8, location: "Remote EMEA", country: nil))
+            jobs.append(job("fixture-cv-old", "Software Engineer", 9, old: true))
+            jobs.append(job("fixture-cv-undated", "Software Engineer", 0, dated: false))
+            jobs.append(job("fixture-cv-stale", "Software Engineer", 5, stale: true))
         }
         let unavailable = cvUnavailableOnce && secondBatch && !broad && roleMatches && cursor == nil
         if unavailable { cvUnavailableOnce = false; jobs = [] }
