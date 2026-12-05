@@ -1118,6 +1118,7 @@ final class CVJobSearch: ObservableObject {
             group.addTask { await self.loadHostedBoards() }
             group.addTask { await self.loadLicensedFeed() }
         }
+        if !Task.isCancelled { await fetchNextPages() }
     }
 
     private func loadDirectBoards() async {
@@ -1166,6 +1167,10 @@ final class CVJobSearch: ObservableObject {
         guard !isLoading, canLoadMore else { return }
         isLoading = true
         defer { isLoading = false; paginationRevision += 1 }
+        await fetchNextPages()
+    }
+
+    private func fetchNextPages() async {
         let requests = nextPages
         nextPages = []
         _ = await fetch(requests)
