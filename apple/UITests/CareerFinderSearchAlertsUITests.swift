@@ -196,10 +196,12 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             waitFor("discovery.alerts.manualStatus", containing: expected, in: app)
             XCTAssertEqual(app.staticTexts["discovery.alerts.manualStatus"].label, deadline,
                            "Both controls report the same service deadline")
+            #if targetEnvironment(simulator)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "alert-cooldown-" + language
             screenshot.lifetime = .keepAlways
             add(screenshot)
+            #endif
             app.terminate()
         }
     }
