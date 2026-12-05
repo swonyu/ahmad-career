@@ -2563,9 +2563,7 @@ extension View {
     func settingsShortcut() -> some View {
         self.toolbar { ToolbarItem(placement: .navigationBarTrailing) { NativeSettingsButton() } }
     }
-}
 
-private extension View {
     func nativeList() -> some View {
         self.listStyle(.insetGrouped).scrollContentBackground(.hidden)
             .background(NativeDesign.canvas)
