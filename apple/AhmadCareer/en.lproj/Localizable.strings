@@ -1256,6 +1256,7 @@
 "Public Lever or Greenhouse board link" = "Public Lever or Greenhouse board link";
 "Public employer board URL" = "Public employer board URL";
 "Published" = "Published";
+"Published {0}" = "Published {0}";
 "Qualifications exceed 300 characters. Shorten this field before saving." = "Qualifications exceed 300 characters. Shorten this field before saving.";
 "Queued" = "Queued";
 "Quick prompts" = "Quick prompts";

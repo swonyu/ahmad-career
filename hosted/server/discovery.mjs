@@ -23,6 +23,7 @@ const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const SAUDI_CV_SOURCE = 'headcount:sa';
 const HEADCOUNT_JOB_URL = 'https://api.headcountlabs.com/v1/jobs';
 const HEADCOUNT_PAGE_SIZE = 60;
+const HEADCOUNT_RETRY_KEY = 'headcount_retry_until';
 class DiscoveryError extends Error {constructor(code,message,status=400,retrySeconds=0){super(message);this.code=code;this.status=status;this.retrySeconds=retrySeconds}}
 const invalid=(message='Use a supported employer board and valid search filters.')=>{throw new DiscoveryError('invalid_query',message)};
 const json=(status,data,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...headers}});
@@ -151,21 +152,26 @@ function headcountJobs(data, now) {
   }
   const jobs = new Map();
   const since = saudiPostingWindowStart(now), checkedAt = new Date(now).toISOString();
+  let needsAttribution = false;
   for (const row of data.data) {
     if (typeof row?.job_id !== 'string' || !UUID.test(row.job_id) ||
-        row.currentness !== 'current' || row.stale !== false || !Array.isArray(row.postings)) continue;
+        row.currentness !== 'current' || row.stale !== false || !Array.isArray(row.postings) ||
+        row.title?.state !== 'known' || row.employer_name?.state !== 'known') continue;
     const title = plain(row.title?.value, 250), company = plain(row.employer_name?.value, 200);
     if (!title || !company) continue;
     let candidate;
     for (const posting of row.postings.slice(0, 40)) {
-      const location = posting?.location?.value;
       if (posting?.posting_status !== 'listed' || posting.location?.state !== 'known' ||
-          location?.country !== 'SA' || posting.source === 'linkedin' ||
-          posting.attribution?.required === true) continue;
+          posting.posting_url?.state !== 'known' || posting.source === 'linkedin') continue;
+      const primary = posting.location.value;
+      const alternatives = Array.isArray(primary?.alternatives) ? primary.alternatives.slice(0, 12) : [];
+      const location = [primary, ...alternatives].find(place => place?.country === 'SA');
+      if (!location) continue;
       const publishedAt = timestamp(posting.source_posted_at, now);
       if (!publishedAt || Date.parse(publishedAt) < since || Date.parse(publishedAt) > now) continue;
       const url = headcountPostingURL(posting.posting_url?.value);
       if (!url || (candidate && candidate.publishedAt >= publishedAt)) continue;
+      if (posting.attribution?.required === true) { needsAttribution = true; continue; }
       const city = plain(location.city, 150);
       candidate = {id: SAUDI_CV_SOURCE + ':' + row.job_id.toLowerCase(), sourceId: SAUDI_CV_SOURCE,
         sourceName: 'Headcount Labs', provider: 'headcount', title, company, url,
@@ -177,7 +183,7 @@ function headcountJobs(data, now) {
       jobs.set(candidate.id, candidate);
     }
   }
-  return {ok: true, version: 1, status: 'complete', jobs: [...jobs.values()], limited: Boolean(data.next_cursor)};
+  return {ok: true, version: 1, status: 'complete', jobs: [...jobs.values()], limited: Boolean(data.next_cursor) || needsAttribution};
 }
 
 // Capability is evaluated when a page is read, outside the shared board cache.
@@ -277,11 +283,23 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       }
       if (cvFeed) {
         // The vendor returns private, no-store. Keep each result transient and cap free quota consumption.
+        const pause = await first('SELECT value FROM meta WHERE key=?', HEADCOUNT_RETRY_KEY);
+        const remaining = Math.ceil((Number(pause?.value ?? 0) - now()) / 1_000);
+        const paused = seconds => new DiscoveryError('headcount_rate_limited', 'The licensed Saudi feed requested a pause.', 429, seconds);
+        if (remaining > 0) throw paused(remaining);
         await budget('headcount:global', 8);
         await budget('headcount:' + client, 3);
         const stamp = now();
-        const {data} = await getJSON(headcountRequest(titles, stamp), stamp + DISCOVERY_LIMITS.requestMilliseconds, {id: SAUDI_CV_SOURCE});
-        return json(200, headcountJobs(data, now()), {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
+        try {
+          const {data} = await getJSON(headcountRequest(titles, stamp), stamp + DISCOVERY_LIMITS.requestMilliseconds, {id: SAUDI_CV_SOURCE});
+          return json(200, headcountJobs(data, now()), {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
+        } catch (error) {
+          if (error?.code !== 'source_rate_limited') throw error;
+          const until = Math.min(8_640_000_000_000_000, now() + error.retrySeconds * 1_000);
+          await run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(excluded.value AS INTEGER)>CAST(meta.value AS INTEGER)',
+            HEADCOUNT_RETRY_KEY, String(until));
+          throw paused(error.retrySeconds);
+        }
       }
       async function retrieve(source){
         const deadline=now()+DISCOVERY_LIMITS.sourceMilliseconds,items=[];let limited=false,invalidRows=0,bytes=2,interruption=null,retryAt=0,cacheable=true;

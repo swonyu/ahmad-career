@@ -83,8 +83,8 @@ try{
     };
     const job = (suffix, overrides = {}) => ({
       job_id: '00000000-0000-4000-8000-' + String(suffix).padStart(12, '0'),
-      currentness: 'current', stale: false, title: {value: 'Software Engineer'},
-      employer_name: {value: 'Synthetic company'}, description: {value: 'Do not return the description'},
+      currentness: 'current', stale: false, title: {state: 'known', value: 'Software Engineer'},
+      employer_name: {state: 'known', value: 'Synthetic company'}, description: {value: 'Do not return the description'},
       postings: [{...posting, ...overrides}]
     });
     const rows = [
@@ -94,11 +94,15 @@ try{
       job(4, {location: {state: 'known', value: {country: 'AE', city: 'Dubai'}}}),
       job(5, {location: {state: 'derived', value: {country: 'SA'}}}),
       job(6, {posting_status: 'expired'}),
-      job(7, {posting_url: {value: 'https://www.linkedin.com/jobs/view/100'}}),
-      job(8, {posting_url: {value: 'https://127.0.0.1/jobs/8'}}),
+      job(7, {posting_url: {state: 'known', value: 'https://www.linkedin.com/jobs/view/100'}}),
+      job(8, {posting_url: {state: 'known', value: 'https://127.0.0.1/jobs/8'}}),
       job(9, {source_posted_at: new Date(base + 1).toISOString()}),
       {...job(10), stale: true},
-      job(11, {attribution: {required: true}})
+      job(11, {attribution: {required: true}}),
+      job(12, {
+        posting_url: {state: 'known', value: 'https://careers.example.com/jobs/12'},
+        location: {state: 'known', value: {country: 'AE', city: 'Dubai', alternatives: [{country: 'SA', city: 'Jeddah'}]}}
+      })
     ];
     let providerCalls = 0;
     const key = 'synthetic-headcount-key-for-fixture';
@@ -116,7 +120,8 @@ try{
       assert.equal(options.redirect, 'manual');
       assert.equal(options.headers.Authorization, 'Bearer ' + key);
       assert.equal(options.headers.Cookie, undefined);
-      return Response.json({data: rows, next_cursor: 'provider-only-cursor'},
+      const data = providerCalls === 3 ? [job(11, {attribution: {required: true}})] : rows;
+      return Response.json({data, next_cursor: providerCalls === 3 ? null : 'provider-only-cursor'},
         {headers: {'Cache-Control': 'private, no-store'}});
     }});
     const path = '/api/discovery/saudi-cv?title=Software+Engineer&title=Backend+Engineer';
@@ -132,8 +137,9 @@ try{
     assert.match(active.headers.get('Link'), /rel="license"/);
     assert.equal(active.data.status, 'complete');
     assert.equal(active.data.limited, true);
-    assert.equal(active.data.jobs.length, 1);
+    assert.equal(active.data.jobs.length, 2);
     assert.equal(active.data.jobs[0].publishedAt, goodDate);
+    assert(active.data.jobs.some(job => job.location === 'Jeddah, Saudi Arabia'));
     assert.equal(active.data.jobs[0].autoApplySupported, false);
     assert.equal(active.data.jobs[0].summary, '');
     assert(!JSON.stringify(active.data).includes(key));
@@ -141,22 +147,34 @@ try{
     const again = await call({path, requestHandler, environment});
     assert.equal(again.status, 200);
     assert.equal(providerCalls, 2);
+    const needsCredit = await call({path, requestHandler, environment});
+    assert.deepEqual(needsCredit.data.jobs, []);
+    assert.equal(needsCredit.data.limited, true);
   });
   await check('Licensed CV feed stops at the provider quota and keeps the employer discovery route available', async () => {
     let requests = 0;
     const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (url, options) => {
       if (new URL(url).hostname === 'api.headcountlabs.com') {
         requests++;
-        return Response.json({error: 'limit'}, {status: 429});
+        return time === base
+          ? Response.json({error: 'limit'}, {status: 429, headers: {'Retry-After': '120'}})
+          : Response.json({data: [], next_cursor: null});
       }
       return fixture(url, options);
     }});
     const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
     const result = await call({path: '/api/discovery/saudi-cv?title=Analyst', requestHandler, environment});
-    assert.equal(result.status, 503);
+    assert.equal(result.status, 429);
+    assert.equal(result.headers.get('Retry-After'), '120');
+    const held = await call({path: '/api/discovery/saudi-cv?title=Engineer', requestHandler, environment});
+    assert.equal(held.status, 429);
     assert.equal(requests, 1);
     const fallback = await call({sources: ['greenhouse:synthetic'], requestHandler, environment});
     assert.equal(fallback.data.status, 'complete');
+    time += 120_000;
+    const resumed = await call({path: '/api/discovery/saudi-cv?title=Analyst', requestHandler, environment});
+    assert.equal(resumed.status, 200);
+    assert.equal(requests, 2);
   });
   await check('Public catalog includes Tamara and four default boards and works without an account',async()=>{
     const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);

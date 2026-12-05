@@ -1256,6 +1256,7 @@
 "Public Lever or Greenhouse board link" = "رابط صفحة وظائف عامة على Lever أو Greenhouse";
 "Public employer board URL" = "رابط صفحة الوظائف العامة لجهة العمل";
 "Published" = "تاريخ النشر";
+"Published {0}" = "نُشرت في {0}";
 "Qualifications exceed 300 characters. Shorten this field before saving." = "تجاوزت المؤهلات 300 حرف. اختصر هذا الحقل قبل الحفظ.";
 "Queued" = "في قائمة الانتظار";
 "Quick prompts" = "طلبات جاهزة";

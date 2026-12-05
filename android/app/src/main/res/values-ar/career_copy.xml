@@ -1258,6 +1258,7 @@
     <string name="c_92b7853caea7" formatted="false">"رابط صفحة وظائف عامة على Lever أو Greenhouse"</string>
     <string name="c_4aab9aedfb1b" formatted="false">"رابط صفحة الوظائف العامة لجهة العمل"</string>
     <string name="c_2ef42ec21d93" formatted="false">"تاريخ النشر"</string>
+    <string name="c_4d645c3db1f5" formatted="false">"نُشرت في {0}"</string>
     <string name="c_ba1f564e184e" formatted="false">"تجاوزت المؤهلات 300 حرف. اختصر هذا الحقل قبل الحفظ."</string>
     <string name="c_661ff40a07e0" formatted="false">"في قائمة الانتظار"</string>
     <string name="c_b445440ffe4c" formatted="false">"طلبات جاهزة"</string>

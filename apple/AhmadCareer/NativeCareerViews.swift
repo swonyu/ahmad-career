@@ -125,11 +125,11 @@ final class NativeCareerNavigation: ObservableObject {
         searchNavigationID = UUID()
         openTab(1)
     }
-    func openCVResults(_ search: CVJobSearch) {
+    func openCVResults(_ search: CVJobSearch, selectSearch: Bool = true) {
         cvJobSearch = search
         searchRevealRequest = nil
         searchNavigationID = UUID()
-        openTab(1)
+        if selectSearch { openTab(1) }
     }
     func clearCVResults() { cvJobSearch = nil }
     func openSaved(_ key: PhoneSavedComparisonKey? = nil) {
@@ -549,11 +549,12 @@ private struct NativeShortlistScreen: View {
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     return try await CVProfileReader.jobSearchProfile(at: url, locale: locale, useAppleIntelligence: useApple)
                 }.value
-                guard navigation.selectedTab == 0, applications.workspaceScope == scope,
-                      discovery.currentScope == scope else { return }
-                CareerSearchAlerts.shared.clearOpenedAlert()
-                navigation.openCVResults(discovery.cvJobSearch(for: profile,
-                    includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance))
+                guard applications.workspaceScope == scope, discovery.currentScope == scope else { return }
+                let search = discovery.cvJobSearch(for: profile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
+                let selectSearch = !navigation.showingSettings && [0, 1].contains(navigation.selectedTab)
+                if selectSearch { CareerSearchAlerts.shared.clearOpenedAlert() }
+                navigation.openCVResults(search, selectSearch: selectSearch)
+                if !selectSearch { await search.start() }
             } catch {
                 if !MobileApplicationPolicy.isFileSelectionCancelled(error) { cvSearchIssue = error.localizedDescription }
             }

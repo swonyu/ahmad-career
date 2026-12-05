@@ -140,8 +140,8 @@ struct NativeCVJobResults: View {
                             Label(l10n("Government role"), systemImage: "building.columns")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        if job.stale {
-                            Label(l10n("Previous result · check employer"), systemImage: "clock")
+                        if let publication = DiscoveryPresentation.employerDate(job), publication.published {
+                            Text(l10n.format("Published {0}", [l10n.date(publication.date)]))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }.padding(.vertical, 6)

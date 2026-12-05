@@ -1102,8 +1102,9 @@ final class CVJobSearch: ObservableObject {
         started = true
         isLoading = true
         let now = Date()
-        matches.removeAll { !Self.recentlyPosted($0, now: now) }
-        otherOpenings.removeAll { !Self.recentlyPosted($0, now: now) }
+        // Each licensed page is a current observation and must be refreshed before showing it again.
+        matches.removeAll { $0.provider == "headcount" || !Self.recentlyPosted($0, now: now) }
+        otherOpenings.removeAll { $0.provider == "headcount" || !Self.recentlyPosted($0, now: now) }
         seen = Set((matches + otherOpenings).map { MobileApplicationPolicy.jobIdentity($0.url) })
         defer {
             if Task.isCancelled { started = false }
@@ -1235,7 +1236,7 @@ final class CVJobSearch: ObservableObject {
         switch roleFamily {
         case .software: related = ["software developer", "backend engineer", "full stack developer", "مهندس برمجيات"]
         case .supply: related = ["supply chain", "procurement", "logistics", "سلاسل الإمداد"]
-        case .healthcare: related = ["hospital operations", "patient experience", "healthcare services", "إدارة صحية"]
+        case .healthcare: related = ["hospital operations", "patient journey", "patient experience", "إدارة صحية"]
         case nil: related = []
         }
         var seen = Set<String>()
@@ -1269,7 +1270,7 @@ final class CVJobSearch: ObservableObject {
                 || matchesAny(["healthcare", "health care", "hospital", "medical", "patient", "رعاية صحية", "مستشفى", "طبية"])
             return healthcare && matchesAny(["operations", "operation center", "operational excellence", "administration",
                                              "support services", "healthcare services", "healthcare planning",
-                                             "patient experience", "patient services", "patient safety", "care coordination",
+                                             "patient experience", "patient journey", "patient services", "patient safety", "care coordination",
                                              "business improvement", "business analytics", "process improvement", "service delivery", "contracting",
                                              "تشغيل", "عمليات", "خدمات مساندة", "خدمات المرضى", "ادارة صحية"])
         case nil:

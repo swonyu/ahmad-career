@@ -1258,6 +1258,7 @@
     <string name="c_92b7853caea7" formatted="false">"Public Lever or Greenhouse board link"</string>
     <string name="c_4aab9aedfb1b" formatted="false">"Public employer board URL"</string>
     <string name="c_2ef42ec21d93" formatted="false">"Published"</string>
+    <string name="c_4d645c3db1f5" formatted="false">"Published {0}"</string>
     <string name="c_ba1f564e184e" formatted="false">"Qualifications exceed 300 characters. Shorten this field before saving."</string>
     <string name="c_661ff40a07e0" formatted="false">"Queued"</string>
     <string name="c_b445440ffe4c" formatted="false">"Quick prompts"</string>

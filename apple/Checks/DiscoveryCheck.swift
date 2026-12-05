@@ -50,6 +50,7 @@ private final class DiscoveryStub: CareerDiscoveryServing {
     var catalogCalls = 0
     var catalogFailure = false
     var calls: [(DiscoveryQuery, String?)] = []
+    var licensedCVJobs: [DiscoveryJob]?
     var handle: (DiscoveryQuery, String?) async throws -> DiscoveryPage
     init(_ fixture: DiscoveryPage) {
         directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [fixture.sources[0].id],
@@ -65,6 +66,9 @@ private final class DiscoveryStub: CareerDiscoveryServing {
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         calls.append((query, cursor)); return try await handle(query, cursor)
+    }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        licensedCVJobs.map { SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: $0, limited: false) }
     }
 }
 @MainActor
@@ -1482,9 +1486,37 @@ private final class DiscoverySuite {
             "A matching source label cannot confer government status on a different host")
         scenarios += 1
     }
+    private func runLicensedRefreshCheck() async throws {
+        let service = DiscoveryStub(fixture)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        func job(_ url: String) -> DiscoveryJob {
+            DiscoveryJob(id: "headcount:sa:synthetic", sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: "Software Engineer", company: "Example", url: url,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+        var profile = PhoneApplicationProfile()
+        profile.headline = "Software Engineer"
+        let search = CVJobSearch(profile: profile, service: service)
+        let previous = job("https://example.org/jobs/previous")
+        service.licensedCVJobs = [previous]
+        await search.start()
+        try check(search.matchingJobs.contains(previous), "A current licensed listing appears automatically from the CV")
+        let replacement = job("https://example.org/jobs/replacement")
+        service.licensedCVJobs = [replacement]
+        await search.retry()
+        try check(search.matchingJobs.filter { $0.provider == "headcount" } == [replacement],
+                  "A new employer URL replaces the old representation of the same listing")
+        service.licensedCVJobs = []
+        await search.retry()
+        try check(search.matchingJobs.allSatisfy { $0.provider != "headcount" },
+                  "A closed listing disappears when the licensed source returns a fresh empty page")
+        scenarios += 1
+    }
     func run() async throws {
         try runEmployerTypeChecks()
         try runSaudiPostingChecks()
+        try await runLicensedRefreshCheck()
         var profile = PhoneApplicationProfile()
         try check(DiscoveryQuery().fillingFromProfile(profile) == nil,
                   "A saved-profile search needs a role instead of silently searching every job")
