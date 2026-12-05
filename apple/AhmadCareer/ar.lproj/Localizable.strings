@@ -81,6 +81,7 @@
 "Active" = "نشطة";
 "Activity" = "النشاط";
 "Ad" = "إعلان";
+"Ad privacy choices" = "خيارات خصوصية الإعلانات";
 "Add" = "إضافة";
 "Add Saudi employers" = "إضافة جهات عمل سعودية";
 "Add a follow-up date in an application record to see it here." = "أضف تاريخ متابعة في سجل تقديم ليظهر هنا.";
@@ -112,6 +113,7 @@
 "Additions restored locally. Nothing was sent." = "استُعيدت الإضافات محليًا. لم يُرسَل شيء.";
 "Advanced · use another service" = "متقدم · استخدام خدمة أخرى";
 "Advanced: use the HTTPS address from your own service operator. Its account, privacy and submission features may differ." = "إعداد متقدم: استخدم عنوان HTTPS من مشغّل خدمتك. قد تختلف ميزات الحساب والخصوصية والتقديم لديه.";
+"Advertising" = "الإعلانات";
 "After a search, ask “Compare the first result with my CV”." = "بعد البحث، اكتب «قارن أول نتيجة بسيرتي الذاتية».";
 "After a successful search, ask “Watch this search” in Chat." = "بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم.";
@@ -155,6 +157,7 @@
 "Any role" = "أي دور";
 "Any work arrangement" = "أي نمط عمل";
 "Appearance" = "المظهر";
+"Apple may process TestFlight testing, crash and feedback information under its own privacy practices." = "قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها.";
 "Apple privacy policy" = "سياسة خصوصية Apple";
 "Application" = "طلب توظيف";
 "Application checklist" = "قائمة الاستعداد للتقديم";
@@ -715,6 +718,8 @@
 "Future opportunities: {0}" = "الفرص المستقبلية: {0}";
 "Get application-service support" = "الحصول على دعم خدمة التقديم";
 "Get basic pay, allowances, bonus terms, medical coverage, leave and relocation support in writing." = "احصل على الأجر الأساسي والبدلات وشروط المكافآت والتغطية الطبية والإجازات ودعم الانتقال كتابةً.";
+"Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier." = "قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وإعداد التقارير. يحسب Career Finder حد ظهور خمسة إعلانات في بيانات محلية على هذا الجهاز. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات.";
+"Google privacy policy" = "سياسة خصوصية Google";
 "Government employer · employer posting" = "جهة عمل حكومية · وفق إعلان جهة العمل";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "صفحة وظائف Greenhouse";
@@ -1147,7 +1152,7 @@
 "Planning currency" = "عملة التخطيط";
 "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records." = "تبقى ملاحظات التخطيط وسجلات المتابعة السابقة التي أدخلتها بنفسك وخطوات التحضير على هذا الجهاز. يحتفظ «البحث» بخيارات لوحات الوظائف وحقول البحث والنتائج العامة محليًا. وتعرض «المحفوظات» فرص التقديم وأي سجلات محلية سابقة.";
 "Please wait before trying this action again." = "انتظر قبل محاولة هذا الإجراء مجددًا.";
-"Policy updated 16 November 2026. The connected service's published policy describes its hosted data practices." = "حُدِّثت السياسة في 16 نوفمبر 2026. توضح السياسة المنشورة للخدمة المتصلة ممارساتها المتعلقة بالبيانات المستضافة.";
+"Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices." = "حُدّثت السياسة في ٣ ديسمبر ٢٠٢٦. توضّح السياسة المنشورة للخدمة المتصلة ممارسات بياناتها المستضافة.";
 "Portfolio" = "ملف الأعمال";
 "Portfolio HTTPS link (optional)" = "رابط أعمالك بصيغة HTTPS (اختياري)";
 "Posted" = "تاريخ النشر";
@@ -1335,6 +1340,7 @@
 "Replace this phone draft?" = "هل تريد استبدال مسودة الهاتف هذه؟";
 "Replace this workspace's last search" = "استبدال البحث الأخير لمساحة العمل هذه";
 "Report ad" = "الإبلاغ عن الإعلان";
+"Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google." = "يفتح «الإبلاغ عن الإعلان» نموذج الإبلاغ لدى Google داخل التطبيق. لا تُضاف تفاصيل البحث أو الملف الشخصي إلى رابط النموذج؛ راجع ما ترسله إلى Google.";
 "Research checked" = "تاريخ التحقق من البحث";
 "Research checked: {0} · Employer checked: {1}" = "تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}";
 "Resolve profile changes" = "مراجعة تغييرات الملف الشخصي";
@@ -1532,6 +1538,7 @@
 "Search jobs" = "البحث عن وظائف";
 "Search listed Saudi employer boards" = "البحث في لوحات جهات العمل السعودية المذكورة";
 "Search listed Saudi employer boards in {0}" = "ابحث في صفحات وظائف جهات العمل السعودية المذكورة في {0}";
+"Search may show up to five Google ads per rolling 24 hours on this installation, after six current job results and only when another result follows. An unavailable ad leaves no space." = "قد يعرض البحث ما يصل إلى خمسة إعلانات من Google خلال فترة متحركة مدتها ٢٤ ساعة لهذا التثبيت من التطبيق، بعد ست نتائج وظائف حالية فقط وعندما تتبعها نتيجة أخرى. لا تُترك مساحة لإعلان غير متاح.";
 "Search privacy and data use" = "خصوصية البحث واستخدام البيانات";
 "Search public employer postings for a job title and optional city." = "ابحث في إعلانات جهات التوظيف العامة حسب المسمى الوظيفي والمدينة الاختيارية.";
 "Search receipts by role, employer or reference" = "البحث في إيصالات الإرسال حسب الدور أو جهة العمل أو الرقم المرجعي";
@@ -1707,7 +1714,6 @@
 "The Professionals 2025 reports Supply & Demand Manager at SAR 30,220 / 42,866 / 53,710 monthly for the 25th percentile / median / 75th percentile (p.49), including basic salary, housing and transportation (p.15). Different role definitions and samples are not interchangeable." = "يورد The Professionals 2025 أجر مدير العرض والطلب بمبالغ SAR 30,220 / 42,866 / 53,710 شهريًا للمئين 25 / الوسيط / المئين 75 (ص. 49)، شاملًا الراتب الأساسي والسكن والنقل (ص. 15). لا يمكن اعتبار التعريفات والعينات المختلفة للأدوار متكافئة.";
 "The acknowledged result is waiting for a fresh read." = "تحتاج النتيجة المؤكدة إلى تحميل السجلات المحدّثة.";
 "The app could not check an earlier change. Reconnect and refresh before making another change." = "تعذر على التطبيق التحقق من تغيير سابق. أعد الاتصال وحدّث قبل إجراء تغيير آخر.";
-"The app has no advertising, tracking SDKs or developer analytics service. Apple may process TestFlight testing, crash and feedback information under its own privacy practices." = "لا يتضمن التطبيق إعلانات أو حزم تطوير لتتبع المستخدمين أو خدمة تحليلات للمطوّر. قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها.";
 "The application data is too large." = "بيانات التقديم كبيرة جدًا.";
 "The application review could not be prepared with your current profile." = "تعذر إعداد مراجعة الطلب باستخدام ملفك الشخصي الحالي.";
 "The application service must use a secure HTTPS address." = "يجب أن تستخدم خدمة التقديم عنوان HTTPS آمنًا.";

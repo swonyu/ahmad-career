@@ -213,7 +213,8 @@ struct NativeCareerRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var applications = CareerAppEnvironment.applications
     @StateObject private var discovery = CareerAppEnvironment.makeDiscoveryStore()
-    @State private var searchAdCandidate = CareerAppEnvironment.searchAdCandidate()
+    @State private var syntheticSearchAdCandidate = CareerAppEnvironment.searchAdCandidate()
+    @StateObject private var searchAds = SearchAdMobProvider.shared
     @StateObject private var navigation = NativeCareerNavigation()
     @StateObject private var reminders = FollowUpReminders.shared
     @ObservedObject private var notificationRoutes = CareerNotificationRoutes.shared
@@ -337,7 +338,10 @@ struct NativeCareerRoot: View {
         .environmentObject(store)
         .environmentObject(applications)
         .environmentObject(discovery)
-        .environment(\.searchAdCandidate, searchAdCandidate)
+        .environmentObject(searchAds)
+        .environment(\.searchAdCandidate,
+                     CareerAppEnvironment.isUIAcceptance && !CareerAppEnvironment.isAdMobUIAcceptance
+                         ? syntheticSearchAdCandidate : nil)
         .environmentObject(navigation)
         .environmentObject(reminders)
         .handleCareerSiriSearch { openSiriSearch($0) }
@@ -375,6 +379,10 @@ struct NativeCareerRoot: View {
             openSavedSearchAlertForAcceptance()
             openSiriSearchForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
+            searchAds.startConsentIfNeeded()
+        }
+        .sheet(item: $searchAds.reportDestination) { destination in
+            SearchAdReportBrowser(url: destination.url)
         }
         // Reload and discard publish even when the watch stays nil; retry after that file decision.
         .onReceive(searchAlerts.$watch.receive(on: RunLoop.main)) { _ in
@@ -2073,6 +2081,7 @@ private struct NativeNotesPreview: View {
 private struct NativePrivacyScreen: View {
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
+    @EnvironmentObject private var searchAds: SearchAdMobProvider
     var body: some View {
         NativeList {
             Section(l10n("Information on this phone")) {
@@ -2099,8 +2108,19 @@ private struct NativePrivacyScreen: View {
             }
             Section(l10n("Sharing and beta feedback")) {
                 Text(l10n("Exported notes include your entered professional details and tracked roles, and exclude country/city/role, planning and display preferences. They leave the app only when you choose a destination in the system share sheet. Review the content before sharing."))
-                Text(l10n("The app has no advertising, tracking SDKs or developer analytics service. Apple may process TestFlight testing, crash and feedback information under its own privacy practices."))
+                Text(l10n("Apple may process TestFlight testing, crash and feedback information under its own privacy practices."))
                 Link(l10n("Apple privacy policy"), destination: URL(string: "https://www.apple.com/legal/privacy/")!)
+            }
+            Section(l10n("Advertising")) {
+                Text(l10n("Search may show up to five Google ads per rolling 24 hours on this installation, after six current job results and only when another result follows. An unavailable ad leaves no space."))
+                Text(l10n("Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."))
+                Text(l10n("Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google."))
+                if searchAds.privacyOptionsRequired {
+                    Button(l10n("Ad privacy choices")) { searchAds.presentPrivacyOptions() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("settings.adPrivacyChoices")
+                }
+                Link(l10n("Google privacy policy"), destination: URL(string: "https://policies.google.com/privacy")!)
             }
             Section(l10n("Retention and removal")) {
                 Text(l10n("You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search."))
@@ -2109,7 +2129,7 @@ private struct NativePrivacyScreen: View {
             }
             Section(l10n("Support and feedback")) {
                 Text(l10n("During beta testing, open this app in TestFlight and choose Send Beta Feedback to contact the developer. Include the screen and steps that caused the problem. Review screenshots and diagnostics before sending."))
-                Text(l10n("Policy updated 16 November 2026. The connected service's published policy describes its hosted data practices.")).font(.footnote).foregroundStyle(.secondary)
+                Text(l10n("Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices.")).font(.footnote).foregroundStyle(.secondary)
             }
         }.nativeList().navigationTitle(l10n("Privacy & support"))
             .navigationBarTitleDisplayMode(.inline)

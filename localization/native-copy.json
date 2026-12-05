@@ -1049,7 +1049,6 @@
     "Planning currency": "عملة التخطيط",
     "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records.": "تبقى ملاحظات التخطيط وسجلات المتابعة السابقة التي أدخلتها بنفسك وخطوات التحضير على هذا الجهاز. يحتفظ «البحث» بخيارات لوحات الوظائف وحقول البحث والنتائج العامة محليًا. وتعرض «المحفوظات» فرص التقديم وأي سجلات محلية سابقة.",
     "Please wait before trying this action again.": "انتظر قبل محاولة هذا الإجراء مجددًا.",
-    "Policy updated 16 November 2026. The connected service's published policy describes its hosted data practices.": "حُدِّثت السياسة في 16 نوفمبر 2026. توضح السياسة المنشورة للخدمة المتصلة ممارساتها المتعلقة بالبيانات المستضافة.",
     "Portfolio": "ملف الأعمال",
     "Portfolio HTTPS link (optional)": "رابط أعمالك بصيغة HTTPS (اختياري)",
     "Posted": "تاريخ النشر",
@@ -1560,7 +1559,6 @@
     "The Professionals 2025 reports Supply & Demand Manager at SAR 30,220 / 42,866 / 53,710 monthly for the 25th percentile / median / 75th percentile (p.49), including basic salary, housing and transportation (p.15). Different role definitions and samples are not interchangeable.": "يورد The Professionals 2025 أجر مدير العرض والطلب بمبالغ SAR 30,220 / 42,866 / 53,710 شهريًا للمئين 25 / الوسيط / المئين 75 (ص. 49)، شاملًا الراتب الأساسي والسكن والنقل (ص. 15). لا يمكن اعتبار التعريفات والعينات المختلفة للأدوار متكافئة.",
     "The acknowledged result is waiting for a fresh read.": "تحتاج النتيجة المؤكدة إلى تحميل السجلات المحدّثة.",
     "The app could not check an earlier change. Reconnect and refresh before making another change.": "تعذر على التطبيق التحقق من تغيير سابق. أعد الاتصال وحدّث قبل إجراء تغيير آخر.",
-    "The app has no advertising, tracking SDKs or developer analytics service. Apple may process TestFlight testing, crash and feedback information under its own privacy practices.": "لا يتضمن التطبيق إعلانات أو حزم تطوير لتتبع المستخدمين أو خدمة تحليلات للمطوّر. قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها.",
     "The application data is too large.": "بيانات التقديم كبيرة جدًا.",
     "The application review could not be prepared with your current profile.": "تعذر إعداد مراجعة الطلب باستخدام ملفك الشخصي الحالي.",
     "The application service must use a secure HTTPS address.": "يجب أن تستخدم خدمة التقديم عنوان HTTPS آمنًا.",
@@ -2397,6 +2395,14 @@
     "Your profile was filled from the LinkedIn PDF. Review it before Save.": "مُلئت بيانات ملفك الشخصي من ملف LinkedIn. راجعها قبل الحفظ.",
     "Your saved skills changed. Compare again.": "تغيّرت المهارات المحفوظة. أعد المقارنة.",
     "Due follow-ups · {0}": "المتابعات المستحقة · {0}",
-    "Open Search to recover your saved search.": "افتح البحث لاستعادة بحثك المحفوظ."
+    "Open Search to recover your saved search.": "افتح البحث لاستعادة بحثك المحفوظ.",
+    "Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google.": "يفتح «الإبلاغ عن الإعلان» نموذج الإبلاغ لدى Google داخل التطبيق. لا تُضاف تفاصيل البحث أو الملف الشخصي إلى رابط النموذج؛ راجع ما ترسله إلى Google.",
+    "Search may show up to five Google ads per rolling 24 hours on this installation, after six current job results and only when another result follows. An unavailable ad leaves no space.": "قد يعرض البحث ما يصل إلى خمسة إعلانات من Google خلال فترة متحركة مدتها ٢٤ ساعة لهذا التثبيت من التطبيق، بعد ست نتائج وظائف حالية فقط وعندما تتبعها نتيجة أخرى. لا تُترك مساحة لإعلان غير متاح.",
+    "Advertising": "الإعلانات",
+    "Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices.": "حُدّثت السياسة في ٣ ديسمبر ٢٠٢٦. توضّح السياسة المنشورة للخدمة المتصلة ممارسات بياناتها المستضافة.",
+    "Apple may process TestFlight testing, crash and feedback information under its own privacy practices.": "قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها.",
+    "Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier.": "قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وإعداد التقارير. يحسب Career Finder حد ظهور خمسة إعلانات في بيانات محلية على هذا الجهاز. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات.",
+    "Google privacy policy": "سياسة خصوصية Google",
+    "Ad privacy choices": "خيارات خصوصية الإعلانات"
   }
 }
