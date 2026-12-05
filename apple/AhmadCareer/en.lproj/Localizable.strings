@@ -141,6 +141,7 @@
 "Analyze a job posting with \\(.applicationName)" = "Analyze a job posting with \\(.applicationName)";
 "Analyze job posting" = "Analyze job posting";
 "Analyze posting" = "Analyze posting";
+"Analyzed on this iPhone" = "Analyzed on this iPhone";
 "Analyzing posting…" = "Analyzing posting…";
 "Annual" = "Annual";
 "Annual fixed amounts" = "Annual fixed amounts";
@@ -154,9 +155,6 @@
 "Any role" = "Any role";
 "Any work arrangement" = "Any work arrangement";
 "Appearance" = "Appearance";
-"Apple Intelligence doesn’t support this Chat language. Quick prompts still work." = "Apple Intelligence doesn’t support this Chat language. Quick prompts still work.";
-"Apple Intelligence is unavailable right now. Quick prompts still work." = "Apple Intelligence is unavailable right now. Quick prompts still work.";
-"Apple Intelligence isn’t ready yet. Check Apple Intelligence & Siri in iPhone Settings." = "Apple Intelligence isn’t ready yet. Check Apple Intelligence & Siri in iPhone Settings.";
 "Apple privacy policy" = "Apple privacy policy";
 "Application" = "Application";
 "Application checklist" = "Application checklist";
@@ -277,6 +275,7 @@
 "Check employer status" = "Check employer status";
 "Check file fingerprint" = "Check file fingerprint";
 "Check for new jobs with \\(.applicationName)" = "Check for new jobs with \\(.applicationName)";
+"Check iPhone Settings for more Chat features. Quick prompts still work." = "Check iPhone Settings for more Chat features. Quick prompts still work.";
 "Check my watched search with \\(.applicationName)" = "Check my watched search with \\(.applicationName)";
 "Check original employer posting" = "Check original employer posting";
 "Check review status" = "Check review status";
@@ -918,6 +917,7 @@
 "Monthly" = "Monthly";
 "Monthly equivalent (annual ÷ 12)" = "Monthly equivalent (annual ÷ 12)";
 "Monthly fixed amounts" = "Monthly fixed amounts";
+"More Chat features aren’t ready yet. Quick prompts still work." = "More Chat features aren’t ready yet. Quick prompts still work.";
 "Name" = "Name";
 "Name added" = "Name added";
 "Name needed" = "Name needed";
@@ -1612,6 +1612,8 @@
 "Skills, separated by commas" = "Skills, separated by commas";
 "Skipped · {0}" = "Skipped · {0}";
 "Some CV details differ from your profile. Review them to choose which values to use." = "Some CV details differ from your profile. Review them to choose which values to use.";
+"Some Chat replies aren’t available in this language. Quick prompts still work." = "Some Chat replies aren’t available in this language. Quick prompts still work.";
+"Some Chat replies aren’t supported on this iPhone. Quick prompts still work." = "Some Chat replies aren’t supported on this iPhone. Quick prompts still work.";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "Some boards have more openings than this search can include. Narrow your search or open the original board.";
 "Some employer checks were incomplete: " = "Some employer checks were incomplete: ";
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
@@ -1637,6 +1639,7 @@
 "Start a job search" = "Start a job search";
 "Start a separate phone workspace" = "Start a separate phone workspace";
 "Start listening" = "Start listening";
+"Start with a quick prompt to find jobs or check your applications." = "Start with a quick prompt to find jobs or check your applications.";
 "Start with an opportunity" = "Start with an opportunity";
 "Start with the essentials. Everything else is optional, and you can save an unfinished draft." = "Start with the essentials. Everything else is optional, and you can save an unfinished draft.";
 "Startup · employer posting" = "Startup · employer posting";
@@ -1989,7 +1992,6 @@
 "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact." = "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact.";
 "This historical workspace needs its complete recovery file. Your previous phone data is kept." = "This historical workspace needs its complete recovery file. Your previous phone data is kept.";
 "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." = "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept.";
-"This iPhone doesn’t support Apple Intelligence. Quick prompts still work." = "This iPhone doesn’t support Apple Intelligence. Quick prompts still work.";
 "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." = "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked.";
 "This is a test service. Any generated receipt is simulated and does not count as a real application." = "This is a test service. Any generated receipt is simulated and does not count as a real application.";
 "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." = "This is not a supported Career Finder phone workspace backup. Existing files are unchanged.";
@@ -2098,7 +2100,6 @@
 "Try asking me to find jobs, open Saved, or check your CV." = "Try asking me to find jobs, open Saved, or check your CV.";
 "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." = "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged.";
 "Try storage again" = "Try storage again";
-"Turn on Apple Intelligence in iPhone Settings to use it in Chat." = "Turn on Apple Intelligence in iPhone Settings to use it in Chat.";
 "Turn on follow-up reminders with \\(.applicationName)" = "Turn on follow-up reminders with \\(.applicationName)";
 "Turn on job follow-up reminders" = "Turn on job follow-up reminders";
 "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." = "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted.";
@@ -2133,7 +2134,7 @@
 "Up to 5 MiB. The exact file and fingerprint appear in the application review." = "Up to 5 MiB. The exact file and fingerprint appear in the application review.";
 "Update application record" = "Update application record";
 "Update review with my choices" = "Update review with my choices";
-"Update to iOS 26 or later to use Apple Intelligence in Chat." = "Update to iOS 26 or later to use Apple Intelligence in Chat.";
+"Update to iOS 26 or later for more Chat features. Quick prompts still work." = "Update to iOS 26 or later for more Chat features. Quick prompts still work.";
 "Use 0 to 1,000,000 with at most two decimal places." = "Use 0 to 1,000,000 with at most two decimal places.";
 "Use 0 to 10,000,000 with at most two decimal places." = "Use 0 to 10,000,000 with at most two decimal places.";
 "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it." = "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it.";
@@ -2178,7 +2179,6 @@
 "Use your device language, or choose English or Arabic." = "Use your device language, or choose English or Arabic.";
 "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." = "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application.";
 "Use {0} from CV: {1}" = "Use {0} from CV: {1}";
-"Used Apple Intelligence" = "Used Apple Intelligence";
 "Useful posting excerpts: {0}" = "Useful posting excerpts: {0}";
 "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." = "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save.";
 "Verified" = "Verified";

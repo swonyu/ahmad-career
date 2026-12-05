@@ -68,12 +68,12 @@ private enum CareerVoiceAction: Equatable {
         var notice: String? {
             switch self {
             case .ready, .acceptance: return nil
-            case .needsUpdate: return "Update to iOS 26 or later to use Apple Intelligence in Chat."
-            case .ineligible: return "This iPhone doesn’t support Apple Intelligence. Quick prompts still work."
-            case .disabled: return "Turn on Apple Intelligence in iPhone Settings to use it in Chat."
-            case .notReady: return "Apple Intelligence isn’t ready yet. Check Apple Intelligence & Siri in iPhone Settings."
-            case .language: return "Apple Intelligence doesn’t support this Chat language. Quick prompts still work."
-            case .unavailable: return "Apple Intelligence is unavailable right now. Quick prompts still work."
+            case .needsUpdate: return "Update to iOS 26 or later for more Chat features. Quick prompts still work."
+            case .ineligible: return "Some Chat replies aren’t supported on this iPhone. Quick prompts still work."
+            case .disabled: return "Check iPhone Settings for more Chat features. Quick prompts still work."
+            case .notReady: return "More Chat features aren’t ready yet. Quick prompts still work."
+            case .language: return "Some Chat replies aren’t available in this language. Quick prompts still work."
+            case .unavailable: return "Start with a quick prompt to find jobs or check your applications."
             }
         }
     }
@@ -558,7 +558,7 @@ struct NativeVoiceAssistant: View {
                         Section {
                             Text(reply).textSelection(.enabled).accessibilityIdentifier("voice.reply").id("voice.reply")
                             if appleReply {
-                                Text(l10n("Used Apple Intelligence"))
+                                Text(l10n("Analyzed on this iPhone"))
                                     .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
                             }
                             if let job = currentJobToSave {

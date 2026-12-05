@@ -143,6 +143,7 @@
     <string name="c_c6a582a00490" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_cacafaca7885" formatted="false">"حلل إعلان وظيفة"</string>
     <string name="c_ad6d74f4b4ea" formatted="false">"حلّل إعلان الوظيفة"</string>
+    <string name="c_b2ec371b12d9" formatted="false">"تم التحليل على هذا الجهاز"</string>
     <string name="c_f7c276969a72" formatted="false">"جارٍ تحليل الإعلان…"</string>
     <string name="c_2c5e81714652" formatted="false">"سنوي"</string>
     <string name="c_65095904d6da" formatted="false">"مبالغ سنوية ثابتة"</string>
@@ -156,9 +157,6 @@
     <string name="c_1421f18c6968" formatted="false">"أي دور"</string>
     <string name="c_9999dc3f9009" formatted="false">"أي نمط عمل"</string>
     <string name="c_3907fa7f8072" formatted="false">"المظهر"</string>
-    <string name="c_275ca3a5c50c" formatted="false">"لا تدعم Apple Intelligence لغة المحادثة الحالية. يمكنك استخدام الطلبات الجاهزة."</string>
-    <string name="c_b009d0533777" formatted="false">"‏Apple Intelligence غير متاحة الآن. يمكنك استخدام الطلبات الجاهزة."</string>
-    <string name="c_b73780cb52a5" formatted="false">"‏Apple Intelligence ليست جاهزة بعد. تحقّق من قسم «Apple Intelligence وSiri» في إعدادات iPhone."</string>
     <string name="c_85c3f434819b" formatted="false">"سياسة خصوصية Apple"</string>
     <string name="c_e7ad522ea327" formatted="false">"طلب توظيف"</string>
     <string name="c_38c532631067" formatted="false">"قائمة الاستعداد للتقديم"</string>
@@ -279,6 +277,7 @@
     <string name="c_8efb2035a282" formatted="false">"التحقق من الحالة لدى جهة العمل"</string>
     <string name="c_5eae821ef729" formatted="false">"التحقق من بصمة الملف"</string>
     <string name="c_409eea869cae" formatted="false">"تحقق من وظائف جديدة باستخدام \\(.applicationName)"</string>
+    <string name="c_78221dec5dd2" formatted="false">"تحقّق من إعدادات iPhone لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة."</string>
     <string name="c_00cbb728c0ba" formatted="false">"تحقق من بحثي المحفوظ باستخدام \\(.applicationName)"</string>
     <string name="c_e17f8127b606" formatted="false">"تحقق من إعلان جهة العمل الأصلي"</string>
     <string name="c_9d5c1db5282f" formatted="false">"تحقّق من حالة المراجعة"</string>
@@ -920,6 +919,7 @@
     <string name="c_9b11f6b707d2" formatted="false">"شهري"</string>
     <string name="c_48a5f3816138" formatted="false">"المعادل الشهري (السنوي ÷ 12)"</string>
     <string name="c_ebf91204e066" formatted="false">"مبالغ شهرية ثابتة"</string>
+    <string name="c_d01e41512664" formatted="false">"بعض ميزات المحادثة غير جاهزة بعد. الطلبات الجاهزة متاحة."</string>
     <string name="c_dcd1d5223f73" formatted="false">"الاسم"</string>
     <string name="c_289033f22eac" formatted="false">"أُضيف الاسم"</string>
     <string name="c_2e0b02b73c36" formatted="false">"الاسم مطلوب"</string>
@@ -1614,6 +1614,8 @@
     <string name="c_5bc21d65de1f" formatted="false">"المهارات، مفصولة بفواصل"</string>
     <string name="c_1d46320bfa54" formatted="false">"تم تخطيها · {0}"</string>
     <string name="c_6fef2df39dbf" formatted="false">"تختلف بعض بيانات السيرة الذاتية عن بيانات ملفك. راجعها واختر البيانات التي تريد استخدامها."</string>
+    <string name="c_ae635bf2b954" formatted="false">"بعض ردود المحادثة غير متاحة بهذه اللغة. الطلبات الجاهزة متاحة."</string>
+    <string name="c_d2242ca9774a" formatted="false">"بعض ردود المحادثة غير مدعومة على هذا الجهاز. الطلبات الجاهزة متاحة."</string>
     <string name="c_fc01531d66ba" formatted="false">"تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية."</string>
     <string name="c_84b2cc451e6c" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: "</string>
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
@@ -1639,6 +1641,7 @@
     <string name="c_a54b70bf12de" formatted="false">"ابدأ البحث عن وظائف"</string>
     <string name="c_07595e0d7d72" formatted="false">"بدء مساحة عمل منفصلة على الهاتف"</string>
     <string name="c_4c15103c8011" formatted="false">"ابدأ الاستماع"</string>
+    <string name="c_21a1e4711767" formatted="false">"استخدم طلبًا جاهزًا للعثور على وظائف أو لمراجعة طلبات التقديم."</string>
     <string name="c_2d00f171174a" formatted="false">"ابدأ بفرصة"</string>
     <string name="c_e5f625beda4f" formatted="false">"ابدأ بالأساسيات. كل ما عداها اختياري، ويمكنك حفظ مسودة غير مكتملة."</string>
     <string name="c_7610422fa308" formatted="false">"شركة ناشئة · وفق إعلان جهة العمل"</string>
@@ -1991,7 +1994,6 @@
     <string name="c_834d483abc19" formatted="false">"تحتاج مساحة العمل السابقة هذه إلى تصدير نسخة استرداد قبل فتحها على هذا الهاتف. بيانات هاتفك السابقة سليمة."</string>
     <string name="c_acc29f9a3ff2" formatted="false">"تحتاج مساحة العمل القديمة هذه إلى ملف الاسترداد الكامل. تم الاحتفاظ ببيانات الهاتف السابقة."</string>
     <string name="c_761333f55604" formatted="false">"يجري حذف مساحة العمل المستضافة. أُوقفت الطلبات الجديدة. افتح إدارة الحساب لمعرفة الحالة الحالية؛ احتُفظ بمسودة هاتفك."</string>
-    <string name="c_8e9b7821807d" formatted="false">"لا يدعم هذا الـ iPhone ميزة Apple Intelligence. يمكنك استخدام الطلبات الجاهزة."</string>
     <string name="c_e63a3b09f69a" formatted="false">"هذه فرصة منشورة للعامة، وليست تقييمًا متحققًا منه لمدى ملاءمتك. قد يتغير الإعلان أو يُغلق بعد التحقق منه."</string>
     <string name="c_9b8b4fb16697" formatted="false">"هذه خدمة اختبار. أي إيصال إرسال يُنشأ هو محاكاة ولا يُحتسب طلب تقديم فعليًا."</string>
     <string name="c_91f4014c7980" formatted="false">"هذا الملف ليس نسخة احتياطية مدعومة لمساحة عمل Career Finder على الهاتف. لم تتغير الملفات الحالية."</string>
@@ -2100,7 +2102,6 @@
     <string name="c_7d290e4b09f3" formatted="false">"اطلب البحث عن وظائف، أو فتح المحفوظات، أو التحقق من سيرتك الذاتية."</string>
     <string name="c_54a7cd462933" formatted="false">"جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي."</string>
     <string name="c_4b5a05139376" formatted="false">"إعادة محاولة الوصول إلى التخزين"</string>
-    <string name="c_255df12d1560" formatted="false">"فعّل Apple Intelligence من إعدادات iPhone لاستخدامها في المحادثة."</string>
     <string name="c_4081275d432c" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
     <string name="c_10edc6ecd388" formatted="false">"تفعيل تذكيرات متابعة الوظائف"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة."</string>
@@ -2135,7 +2136,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"حتى 5 MiB. يظهر الملف المحدد وبصمته في مراجعة التقديم."</string>
     <string name="c_1d20b9e458e4" formatted="false">"تحديث سجل التقديم"</string>
     <string name="c_2eff5414e244" formatted="false">"تحديث المراجعة باختياراتي"</string>
-    <string name="c_33628bc1dc65" formatted="false">"حدّث إلى iOS 26 أو أحدث لاستخدام Apple Intelligence في المحادثة."</string>
+    <string name="c_ab278039171c" formatted="false">"حدّث إلى iOS 26 أو أحدث لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة."</string>
     <string name="c_ab21975e2b55" formatted="false">"استخدم مبلغًا من 0 إلى 1,000,000 بمنزلتين عشريتين كحد أقصى."</string>
     <string name="c_1c5655861af6" formatted="false">"استخدم مبلغًا من 0 إلى 10,000,000 بمنزلتين عشريتين كحد أقصى."</string>
     <string name="c_689ef2a43f25" formatted="false">"استخدم «إلغاء» لحفظ مسودة على الهاتف، أو متابعة التحرير، أو تجاهل التغييرات. الانتقال إلى تطبيق آخر يحتفظ بمسودة محلية من دون رفعها."</string>
@@ -2180,7 +2181,6 @@
     <string name="c_9013acb19714" formatted="false">"استخدم لغة جهازك، أو اختر الإنجليزية أو العربية."</string>
     <string name="c_e9a5035bb0b4" formatted="false">"استخدم خبرتك الفعلية والسيرة الذاتية التي تريد إرسالها إلى جهات العمل. حفظ هذا الملف الشخصي لا يرسل طلب توظيف."</string>
     <string name="c_4b4842a5c154" formatted="false">"استخدام {0} من السيرة الذاتية: {1}"</string>
-    <string name="c_6aea51d27ccc" formatted="false">"استُخدمت Apple Intelligence"</string>
     <string name="c_4994fe10e89e" formatted="false">"مقتطفات مفيدة من الإعلان: {0}"</string>
     <string name="c_00a993bc2e78" formatted="false">"يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ."</string>
     <string name="c_4f7838402f37" formatted="false">"متحقق منه"</string>

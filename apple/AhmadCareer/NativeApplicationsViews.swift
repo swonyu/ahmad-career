@@ -998,7 +998,7 @@ struct NativeApplicationProfileEditor: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("profile.cvReview.message")
                             if cvUsedApple {
-                                Text(l10n("Used Apple Intelligence")).font(.caption).foregroundStyle(.secondary)
+                                Text(l10n("Analyzed on this iPhone")).font(.caption).foregroundStyle(.secondary)
                                     .accessibilityIdentifier("profile.cvReview.engine")
                             }
                         }
@@ -1505,7 +1505,7 @@ struct NativeApplicationProfileEditor: View {
         if let linkedInPDFMessage {
             Text(l10n(linkedInPDFMessage)).font(.footnote).foregroundStyle(.secondary)
                 .accessibilityIdentifier("profile.linkedinPDF.message")
-            if linkedInPDFUsedApple { Text(l10n("Used Apple Intelligence")).font(.caption).foregroundStyle(.secondary) }
+            if linkedInPDFUsedApple { Text(l10n("Analyzed on this iPhone")).font(.caption).foregroundStyle(.secondary) }
         }
         if !draft.linkedInSections.isEmpty {
             NavigationLink {

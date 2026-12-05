@@ -4443,18 +4443,19 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    func testChatExplainsAppleIntelligenceLimitsAndKeepsQuickPrompts() {
+    func testChatKeepsQuickPromptsAvailableWithLimitedFeatures() {
         let cases = [
-            ("en", "disabled", "Chat", "Turn on Apple Intelligence in iPhone Settings", "No follow-ups due."),
-            ("ar", "language", "المحادثة", "لغة المحادثة الحالية", "لا توجد متابعات مستحقة.")
+            ("en", "disabled", "Chat", "Check iPhone Settings for more Chat features. Quick prompts still work.", "No follow-ups due."),
+            ("en", "unavailable", "Chat", "Start with a quick prompt to find jobs or check your applications.", "No follow-ups due."),
+            ("ar", "language", "المحادثة", "بعض ردود المحادثة غير متاحة بهذه اللغة. الطلبات الجاهزة متاحة.", "لا توجد متابعات مستحقة.")
         ]
         for (language, reason, chat, expectedNotice, expectedReply) in cases {
             let app = launch(languages: "(" + language + ")", appleIntelligenceReason: reason)
             tab(chat, in: app)
             let status = app.staticTexts["chat.appleIntelligenceStatus"]
             reveal(status, in: app)
-            XCTAssertTrue(status.label.contains(expectedNotice))
-            capture("chat-apple-intelligence-" + reason + "-" + language, app: app)
+            XCTAssertEqual(status.label, expectedNotice)
+            capture("chat-quick-prompt-status-" + reason + "-" + language, app: app)
             tapChatPrompt("followUps", in: app)
             let reply = app.staticTexts["voice.reply"]
             XCTAssertEqual(waitForObservation(timeout: 12) { reply.exists && reply.label == expectedReply }, .completed)

@@ -143,6 +143,7 @@
     <string name="c_c6a582a00490" formatted="false">"Analyze a job posting with \\(.applicationName)"</string>
     <string name="c_cacafaca7885" formatted="false">"Analyze job posting"</string>
     <string name="c_ad6d74f4b4ea" formatted="false">"Analyze posting"</string>
+    <string name="c_b2ec371b12d9" formatted="false">"Analyzed on this iPhone"</string>
     <string name="c_f7c276969a72" formatted="false">"Analyzing posting…"</string>
     <string name="c_2c5e81714652" formatted="false">"Annual"</string>
     <string name="c_65095904d6da" formatted="false">"Annual fixed amounts"</string>
@@ -156,9 +157,6 @@
     <string name="c_1421f18c6968" formatted="false">"Any role"</string>
     <string name="c_9999dc3f9009" formatted="false">"Any work arrangement"</string>
     <string name="c_3907fa7f8072" formatted="false">"Appearance"</string>
-    <string name="c_275ca3a5c50c" formatted="false">"Apple Intelligence doesn’t support this Chat language. Quick prompts still work."</string>
-    <string name="c_b009d0533777" formatted="false">"Apple Intelligence is unavailable right now. Quick prompts still work."</string>
-    <string name="c_b73780cb52a5" formatted="false">"Apple Intelligence isn’t ready yet. Check Apple Intelligence &amp; Siri in iPhone Settings."</string>
     <string name="c_85c3f434819b" formatted="false">"Apple privacy policy"</string>
     <string name="c_e7ad522ea327" formatted="false">"Application"</string>
     <string name="c_38c532631067" formatted="false">"Application checklist"</string>
@@ -279,6 +277,7 @@
     <string name="c_8efb2035a282" formatted="false">"Check employer status"</string>
     <string name="c_5eae821ef729" formatted="false">"Check file fingerprint"</string>
     <string name="c_409eea869cae" formatted="false">"Check for new jobs with \\(.applicationName)"</string>
+    <string name="c_78221dec5dd2" formatted="false">"Check iPhone Settings for more Chat features. Quick prompts still work."</string>
     <string name="c_00cbb728c0ba" formatted="false">"Check my watched search with \\(.applicationName)"</string>
     <string name="c_e17f8127b606" formatted="false">"Check original employer posting"</string>
     <string name="c_9d5c1db5282f" formatted="false">"Check review status"</string>
@@ -920,6 +919,7 @@
     <string name="c_9b11f6b707d2" formatted="false">"Monthly"</string>
     <string name="c_48a5f3816138" formatted="false">"Monthly equivalent (annual ÷ 12)"</string>
     <string name="c_ebf91204e066" formatted="false">"Monthly fixed amounts"</string>
+    <string name="c_d01e41512664" formatted="false">"More Chat features aren’t ready yet. Quick prompts still work."</string>
     <string name="c_dcd1d5223f73" formatted="false">"Name"</string>
     <string name="c_289033f22eac" formatted="false">"Name added"</string>
     <string name="c_2e0b02b73c36" formatted="false">"Name needed"</string>
@@ -1614,6 +1614,8 @@
     <string name="c_5bc21d65de1f" formatted="false">"Skills, separated by commas"</string>
     <string name="c_1d46320bfa54" formatted="false">"Skipped · {0}"</string>
     <string name="c_6fef2df39dbf" formatted="false">"Some CV details differ from your profile. Review them to choose which values to use."</string>
+    <string name="c_ae635bf2b954" formatted="false">"Some Chat replies aren’t available in this language. Quick prompts still work."</string>
+    <string name="c_d2242ca9774a" formatted="false">"Some Chat replies aren’t supported on this iPhone. Quick prompts still work."</string>
     <string name="c_fc01531d66ba" formatted="false">"Some boards have more openings than this search can include. Narrow your search or open the original board."</string>
     <string name="c_84b2cc451e6c" formatted="false">"Some employer checks were incomplete: "</string>
     <string name="c_b2a61242bb56" formatted="false">"Some employer checks were incomplete: {0}"</string>
@@ -1639,6 +1641,7 @@
     <string name="c_a54b70bf12de" formatted="false">"Start a job search"</string>
     <string name="c_07595e0d7d72" formatted="false">"Start a separate phone workspace"</string>
     <string name="c_4c15103c8011" formatted="false">"Start listening"</string>
+    <string name="c_21a1e4711767" formatted="false">"Start with a quick prompt to find jobs or check your applications."</string>
     <string name="c_2d00f171174a" formatted="false">"Start with an opportunity"</string>
     <string name="c_e5f625beda4f" formatted="false">"Start with the essentials. Everything else is optional, and you can save an unfinished draft."</string>
     <string name="c_7610422fa308" formatted="false">"Startup · employer posting"</string>
@@ -1991,7 +1994,6 @@
     <string name="c_834d483abc19" formatted="false">"This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact."</string>
     <string name="c_acc29f9a3ff2" formatted="false">"This historical workspace needs its complete recovery file. Your previous phone data is kept."</string>
     <string name="c_761333f55604" formatted="false">"This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept."</string>
-    <string name="c_8e9b7821807d" formatted="false">"This iPhone doesn’t support Apple Intelligence. Quick prompts still work."</string>
     <string name="c_e63a3b09f69a" formatted="false">"This is a public lead, not a verified personal fit score. A listing may change or close after it was checked."</string>
     <string name="c_9b8b4fb16697" formatted="false">"This is a test service. Any generated receipt is simulated and does not count as a real application."</string>
     <string name="c_91f4014c7980" formatted="false">"This is not a supported Career Finder phone workspace backup. Existing files are unchanged."</string>
@@ -2100,7 +2102,6 @@
     <string name="c_7d290e4b09f3" formatted="false">"Try asking me to find jobs, open Saved, or check your CV."</string>
     <string name="c_54a7cd462933" formatted="false">"Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged."</string>
     <string name="c_4b5a05139376" formatted="false">"Try storage again"</string>
-    <string name="c_255df12d1560" formatted="false">"Turn on Apple Intelligence in iPhone Settings to use it in Chat."</string>
     <string name="c_4081275d432c" formatted="false">"Turn on follow-up reminders with \\(.applicationName)"</string>
     <string name="c_10edc6ecd388" formatted="false">"Turn on job follow-up reminders"</string>
     <string name="c_ab4d2aec9f72" formatted="false">"Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted."</string>
@@ -2135,7 +2136,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"Up to 5 MiB. The exact file and fingerprint appear in the application review."</string>
     <string name="c_1d20b9e458e4" formatted="false">"Update application record"</string>
     <string name="c_2eff5414e244" formatted="false">"Update review with my choices"</string>
-    <string name="c_33628bc1dc65" formatted="false">"Update to iOS 26 or later to use Apple Intelligence in Chat."</string>
+    <string name="c_ab278039171c" formatted="false">"Update to iOS 26 or later for more Chat features. Quick prompts still work."</string>
     <string name="c_ab21975e2b55" formatted="false">"Use 0 to 1,000,000 with at most two decimal places."</string>
     <string name="c_1c5655861af6" formatted="false">"Use 0 to 10,000,000 with at most two decimal places."</string>
     <string name="c_689ef2a43f25" formatted="false">"Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it."</string>
@@ -2180,7 +2181,6 @@
     <string name="c_9013acb19714" formatted="false">"Use your device language, or choose English or Arabic."</string>
     <string name="c_e9a5035bb0b4" formatted="false">"Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."</string>
     <string name="c_4b4842a5c154" formatted="false">"Use {0} from CV: {1}"</string>
-    <string name="c_6aea51d27ccc" formatted="false">"Used Apple Intelligence"</string>
     <string name="c_4994fe10e89e" formatted="false">"Useful posting excerpts: {0}"</string>
     <string name="c_00a993bc2e78" formatted="false">"Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save."</string>
     <string name="c_4f7838402f37" formatted="false">"Verified"</string>

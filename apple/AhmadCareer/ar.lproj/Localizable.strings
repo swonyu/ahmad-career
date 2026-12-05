@@ -141,6 +141,7 @@
 "Analyze a job posting with \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "Analyze job posting" = "حلل إعلان وظيفة";
 "Analyze posting" = "حلّل إعلان الوظيفة";
+"Analyzed on this iPhone" = "تم التحليل على هذا الجهاز";
 "Analyzing posting…" = "جارٍ تحليل الإعلان…";
 "Annual" = "سنوي";
 "Annual fixed amounts" = "مبالغ سنوية ثابتة";
@@ -154,9 +155,6 @@
 "Any role" = "أي دور";
 "Any work arrangement" = "أي نمط عمل";
 "Appearance" = "المظهر";
-"Apple Intelligence doesn’t support this Chat language. Quick prompts still work." = "لا تدعم Apple Intelligence لغة المحادثة الحالية. يمكنك استخدام الطلبات الجاهزة.";
-"Apple Intelligence is unavailable right now. Quick prompts still work." = "‏Apple Intelligence غير متاحة الآن. يمكنك استخدام الطلبات الجاهزة.";
-"Apple Intelligence isn’t ready yet. Check Apple Intelligence & Siri in iPhone Settings." = "‏Apple Intelligence ليست جاهزة بعد. تحقّق من قسم «Apple Intelligence وSiri» في إعدادات iPhone.";
 "Apple privacy policy" = "سياسة خصوصية Apple";
 "Application" = "طلب توظيف";
 "Application checklist" = "قائمة الاستعداد للتقديم";
@@ -277,6 +275,7 @@
 "Check employer status" = "التحقق من الحالة لدى جهة العمل";
 "Check file fingerprint" = "التحقق من بصمة الملف";
 "Check for new jobs with \\(.applicationName)" = "تحقق من وظائف جديدة باستخدام \\(.applicationName)";
+"Check iPhone Settings for more Chat features. Quick prompts still work." = "تحقّق من إعدادات iPhone لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة.";
 "Check my watched search with \\(.applicationName)" = "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)";
 "Check original employer posting" = "تحقق من إعلان جهة العمل الأصلي";
 "Check review status" = "تحقّق من حالة المراجعة";
@@ -918,6 +917,7 @@
 "Monthly" = "شهري";
 "Monthly equivalent (annual ÷ 12)" = "المعادل الشهري (السنوي ÷ 12)";
 "Monthly fixed amounts" = "مبالغ شهرية ثابتة";
+"More Chat features aren’t ready yet. Quick prompts still work." = "بعض ميزات المحادثة غير جاهزة بعد. الطلبات الجاهزة متاحة.";
 "Name" = "الاسم";
 "Name added" = "أُضيف الاسم";
 "Name needed" = "الاسم مطلوب";
@@ -1612,6 +1612,8 @@
 "Skills, separated by commas" = "المهارات، مفصولة بفواصل";
 "Skipped · {0}" = "تم تخطيها · {0}";
 "Some CV details differ from your profile. Review them to choose which values to use." = "تختلف بعض بيانات السيرة الذاتية عن بيانات ملفك. راجعها واختر البيانات التي تريد استخدامها.";
+"Some Chat replies aren’t available in this language. Quick prompts still work." = "بعض ردود المحادثة غير متاحة بهذه اللغة. الطلبات الجاهزة متاحة.";
+"Some Chat replies aren’t supported on this iPhone. Quick prompts still work." = "بعض ردود المحادثة غير مدعومة على هذا الجهاز. الطلبات الجاهزة متاحة.";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية.";
 "Some employer checks were incomplete: " = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: ";
 "Some employer checks were incomplete: {0}" = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}";
@@ -1637,6 +1639,7 @@
 "Start a job search" = "ابدأ البحث عن وظائف";
 "Start a separate phone workspace" = "بدء مساحة عمل منفصلة على الهاتف";
 "Start listening" = "ابدأ الاستماع";
+"Start with a quick prompt to find jobs or check your applications." = "استخدم طلبًا جاهزًا للعثور على وظائف أو لمراجعة طلبات التقديم.";
 "Start with an opportunity" = "ابدأ بفرصة";
 "Start with the essentials. Everything else is optional, and you can save an unfinished draft." = "ابدأ بالأساسيات. كل ما عداها اختياري، ويمكنك حفظ مسودة غير مكتملة.";
 "Startup · employer posting" = "شركة ناشئة · وفق إعلان جهة العمل";
@@ -1989,7 +1992,6 @@
 "This historical workspace needs a recovery export before it can be opened on this phone. Your earlier phone data is intact." = "تحتاج مساحة العمل السابقة هذه إلى تصدير نسخة استرداد قبل فتحها على هذا الهاتف. بيانات هاتفك السابقة سليمة.";
 "This historical workspace needs its complete recovery file. Your previous phone data is kept." = "تحتاج مساحة العمل القديمة هذه إلى ملف الاسترداد الكامل. تم الاحتفاظ ببيانات الهاتف السابقة.";
 "This hosted workspace is being deleted. New submissions are stopped. Open account management for its current status; your phone draft is kept." = "يجري حذف مساحة العمل المستضافة. أُوقفت الطلبات الجديدة. افتح إدارة الحساب لمعرفة الحالة الحالية؛ احتُفظ بمسودة هاتفك.";
-"This iPhone doesn’t support Apple Intelligence. Quick prompts still work." = "لا يدعم هذا الـ iPhone ميزة Apple Intelligence. يمكنك استخدام الطلبات الجاهزة.";
 "This is a public lead, not a verified personal fit score. A listing may change or close after it was checked." = "هذه فرصة منشورة للعامة، وليست تقييمًا متحققًا منه لمدى ملاءمتك. قد يتغير الإعلان أو يُغلق بعد التحقق منه.";
 "This is a test service. Any generated receipt is simulated and does not count as a real application." = "هذه خدمة اختبار. أي إيصال إرسال يُنشأ هو محاكاة ولا يُحتسب طلب تقديم فعليًا.";
 "This is not a supported Career Finder phone workspace backup. Existing files are unchanged." = "هذا الملف ليس نسخة احتياطية مدعومة لمساحة عمل Career Finder على الهاتف. لم تتغير الملفات الحالية.";
@@ -2098,7 +2100,6 @@
 "Try asking me to find jobs, open Saved, or check your CV." = "اطلب البحث عن وظائف، أو فتح المحفوظات، أو التحقق من سيرتك الذاتية.";
 "Try fewer keywords, another location or a different employer board. Results cover the selected boards, not every employer or country. Your saved opportunities are unchanged." = "جرّب كلمات أقل، أو موقعًا آخر، أو صفحة وظائف أخرى لجهة عمل. تغطي النتائج الصفحات المختارة، ولا تشمل جميع جهات العمل أو البلدان. تبقى فرصك المحفوظة كما هي.";
 "Try storage again" = "إعادة محاولة الوصول إلى التخزين";
-"Turn on Apple Intelligence in iPhone Settings to use it in Chat." = "فعّل Apple Intelligence من إعدادات iPhone لاستخدامها في المحادثة.";
 "Turn on follow-up reminders with \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
 "Turn on job follow-up reminders" = "تفعيل تذكيرات متابعة الوظائف";
 "Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted." = "يُحتفظ بسجلين خاصين لهذه الفرصة. قارنهما واختر السجل الذي تريد استخدامه. لم تُحذف أي نسخة.";
@@ -2133,7 +2134,7 @@
 "Up to 5 MiB. The exact file and fingerprint appear in the application review." = "حتى 5 MiB. يظهر الملف المحدد وبصمته في مراجعة التقديم.";
 "Update application record" = "تحديث سجل التقديم";
 "Update review with my choices" = "تحديث المراجعة باختياراتي";
-"Update to iOS 26 or later to use Apple Intelligence in Chat." = "حدّث إلى iOS 26 أو أحدث لاستخدام Apple Intelligence في المحادثة.";
+"Update to iOS 26 or later for more Chat features. Quick prompts still work." = "حدّث إلى iOS 26 أو أحدث لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة.";
 "Use 0 to 1,000,000 with at most two decimal places." = "استخدم مبلغًا من 0 إلى 1,000,000 بمنزلتين عشريتين كحد أقصى.";
 "Use 0 to 10,000,000 with at most two decimal places." = "استخدم مبلغًا من 0 إلى 10,000,000 بمنزلتين عشريتين كحد أقصى.";
 "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it." = "استخدم «إلغاء» لحفظ مسودة على الهاتف، أو متابعة التحرير، أو تجاهل التغييرات. الانتقال إلى تطبيق آخر يحتفظ بمسودة محلية من دون رفعها.";
@@ -2178,7 +2179,6 @@
 "Use your device language, or choose English or Arabic." = "استخدم لغة جهازك، أو اختر الإنجليزية أو العربية.";
 "Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application." = "استخدم خبرتك الفعلية والسيرة الذاتية التي تريد إرسالها إلى جهات العمل. حفظ هذا الملف الشخصي لا يرسل طلب توظيف.";
 "Use {0} from CV: {1}" = "استخدام {0} من السيرة الذاتية: {1}";
-"Used Apple Intelligence" = "استُخدمت Apple Intelligence";
 "Useful posting excerpts: {0}" = "مقتطفات مفيدة من الإعلان: {0}";
 "Using earlier details keeps your current applied or not-applied choice. To change it, choose a stage and save." = "يحافظ استخدام التفاصيل السابقة على اختيارك الحالي «تم التقديم» أو «لم يتم التقديم». لتغييره، اختر مرحلة ثم احفظ.";
 "Verified" = "متحقق منه";
