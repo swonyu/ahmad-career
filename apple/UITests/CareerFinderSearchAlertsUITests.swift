@@ -119,48 +119,6 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         waitFor("discovery.alerts.status", containing: "Search alerts are off", in: app)
     }
 
-    func testChatChecksWatchedSearchWithoutRepeatingNewMatches() {
-        let start: TimeInterval = 1_800_000_000
-        for language in ["en", "ar"] {
-            let fixture = UUID().uuidString
-            print("CHAT_WATCH_FIXTURE=\(fixture) language=\(language)")
-            let arabic = language == "ar"
-            let chat = arabic ? "المحادثة" : "Chat"
-            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language)
-            tap("discovery.search", in: app)
-            tap("discovery.alerts.enable", in: app)
-            let summary = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
-            XCTAssertTrue(summary.waitForExistence(timeout: 8))
-            app.terminate()
-
-            app = launch(fixture: fixture, sequence: "unavailable", time: start + 60, language: language)
-            app.tabBars.buttons[chat].tap()
-            tap("chat.prompt.checkWatch", in: app)
-            waitFor("voice.reply", containing: arabic ? "لم نحدّث خط الأساس" : "Its baseline was not changed", in: app)
-            app.terminate()
-
-            app = launch(fixture: fixture, sequence: "bc", time: start + 120, language: language)
-            app.tabBars.buttons[chat].tap()
-            tap("chat.prompt.checkWatch", in: app)
-            waitFor("voice.reply", containing: "Senior Service Designer", in: app)
-            let oneMatch = arabic ? "عُثر على وظيفة مطابقة جديدة في آخر فحص مكتمل."
-                                 : "One new match found in the latest complete check."
-            XCTAssertTrue(app.staticTexts["voice.reply"].label.contains(oneMatch))
-            XCTAssertTrue(app.tabBars.buttons[chat].isSelected, "Checking a watch reports back in Chat")
-            XCTAssertTrue(app.buttons["chat.openWatchedSearch"].exists)
-            let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = "chat-watch-new-" + language
-            attachment.lifetime = .keepAlways
-            add(attachment)
-
-            tap("chat.prompt.checkWatch", in: app)
-            let empty = arabic ? "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل." : "No new matches in the latest complete check."
-            waitFor("voice.reply", containing: empty, in: app)
-            XCTAssertFalse(app.staticTexts["voice.reply"].label.contains("Senior Service Designer"))
-            app.terminate()
-        }
-    }
-
     func testWatchedSearchIdentifiesItsEmployerInEnglishAndArabic() {
         for language in ["en", "ar"] {
             let app = launch(fixture: UUID().uuidString, sequence: "ab", time: 1_800_000_000, language: language)
@@ -171,41 +129,6 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(summary.label.contains("Synthetic Harbor Research Studio"), summary.label)
             XCTAssertTrue(summary.label.contains(language == "ar" ? "تتم مراقبة هذا البحث" : "Watching this search"), summary.label)
             XCTAssertTrue(app.buttons["discovery.alerts.view"].exists)
-            app.terminate()
-        }
-    }
-
-    func testChatAndSearchShowTheSameAlertCooldownInBothLanguages() {
-        let start: TimeInterval = 1_800_510_000
-        for language in ["en", "ar"] {
-            let fixture = UUID().uuidString
-            let arabic = language == "ar"
-            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language)
-            tap("discovery.search", in: app)
-            tap("discovery.alerts.enable", in: app)
-            let saved = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
-            XCTAssertTrue(saved.waitForExistence(timeout: 8))
-            app.terminate()
-
-            app = launch(fixture: fixture, sequence: "quotaLimited", time: start + 1, language: language)
-            let chat = app.tabBars.buttons[arabic ? "المحادثة" : "Chat"]
-            XCTAssertTrue(chat.waitForExistence(timeout: 5) && chat.isHittable)
-            chat.tap()
-            let expected = arabic ? "حاول مجددًا بعد" : "Try again after"
-            tap("chat.prompt.checkWatch", in: app)
-            waitFor("voice.reply", containing: expected, in: app)
-            let deadline = app.staticTexts["voice.reply"].label
-            tap("chat.openWatchedSearch", in: app)
-            tap("discovery.alerts.check", in: app)
-            waitFor("discovery.alerts.manualStatus", containing: expected, in: app)
-            XCTAssertEqual(app.staticTexts["discovery.alerts.manualStatus"].label, deadline,
-                           "Both controls report the same service deadline")
-            #if targetEnvironment(simulator)
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "alert-cooldown-" + language
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
-            #endif
             app.terminate()
         }
     }

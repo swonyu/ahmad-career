@@ -221,7 +221,7 @@ class SavedComparisonUITestCase: XCTestCase {
         app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = comparisonMode
         app.launch()
         try wait("The launched app identifies isolated offline acceptance", app: app) { item("acceptance.offline", app: app).exists }
-        try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains intact", app: app)
+        try require(app.tabBars.buttons.count == 4, "The real four-tab navigation remains intact", app: app)
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
         try wait("Saved opens its actual shortlist", app: app) { bars(localized("Saved opportunities", "الفرص المحفوظة"), app: app).count == 1 }
         return app

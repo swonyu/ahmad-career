@@ -116,6 +116,12 @@ struct DiscoveryQuery: Codable, Equatable {
          remoteOnly ? "Remote evidence" : "Any work arrangement"].joined(separator: " · ")
     }
 
+    static func fromCV(_ profile: PhoneApplicationProfile, sources: [String]) -> Self {
+        let location = profile.searchCity ?? ""
+        let base = Self(sources: sources, location: location.count <= 100 ? location : "")
+        return base.fillingFromProfile(profile) ?? base
+    }
+
     func fillingFromProfile(_ profile: PhoneApplicationProfile) -> Self? {
         var draft = self
         if draft.keywords.isEmpty {
@@ -1132,7 +1138,7 @@ final class CareerDiscoveryStore: ObservableObject {
               let page, page.status != "unavailable", let lastQuery, lastQuery == query else { return nil }
         return lastQuery
     }
-    private var hasCompleteCurrentZero: Bool {
+    var hasCompleteCurrentZero: Bool {
         guard lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
               !submittedSearchFailed, storageReadable, error == nil,
               let page, page.status == "complete", !page.sources.isEmpty,

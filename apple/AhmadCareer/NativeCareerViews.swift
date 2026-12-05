@@ -98,7 +98,7 @@ struct NativeForm<Content: View>: View {
 
 @MainActor
 final class NativeCareerNavigation: ObservableObject {
-    struct ChatSearchReveal: Equatable {
+    struct SearchReveal: Equatable {
         enum Destination: Equatable {
             case results(UUID), firstJob(String), applicationReview(UUID), jobAlerts(UUID), savedJobAlerts(UUID)
         }
@@ -112,7 +112,7 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var siriResultsScrollRequest: UUID?
     @Published var savedNavigationID: UUID?
     @Published var savedOpportunityPath: [PhoneSavedComparisonKey] = []
-    @Published var chatSearchRevealRequest: ChatSearchReveal?
+    @Published var searchRevealRequest: SearchReveal?
     @Published var applicationActivityRequest: UUID?
     func openSettings() { showingSettings = true }
     func openTab(_ tab: Int) {
@@ -135,10 +135,10 @@ final class NativeCareerNavigation: ObservableObject {
         applicationActivityRequest = UUID()
         openTab(2)
     }
-    func openChatSearchResults(_ destination: ChatSearchReveal.Destination) {
-        let request = ChatSearchReveal(destination: destination)
+    func openSearchResults(_ destination: SearchReveal.Destination) {
+        let request = SearchReveal(destination: destination)
         searchNavigationID = request.id
-        chatSearchRevealRequest = request
+        searchRevealRequest = request
         openTab(1)
     }
 }
@@ -319,10 +319,6 @@ struct NativeCareerRoot: View {
                 .id(navigation.savedNavigationID)
                 .tabItem { Label(l10n("Saved"), systemImage: "heart") }.tag(3)
                 .badge(savedCount)
-            NativeVoiceAssistant()
-                .id(applications.workspaceScope)
-                .tabItem { Label(l10n("Chat"), systemImage: "bubble.left.and.bubble.right") }
-                .tag(NativeCareerNavigation.chatTab)
         }
         .sheet(isPresented: $navigation.showingSettings) {
             NavigationStack {
@@ -415,7 +411,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, resume, opportunity, boards, connection
+    case profile, opportunity, boards, connection
     var id: String { rawValue }
 }
 
@@ -427,14 +423,10 @@ private struct NativeShortlistScreen: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var sheet: NativeStartSheet?
+    @State private var choosingCV = false
+    @State private var readingCV = false
+    @State private var cvSearchIssue: String?
     @EnvironmentObject private var discovery: CareerDiscoveryStore
-
-    private func cvSearchDraft(hasCV: Bool) -> DiscoveryQuery? {
-        guard hasCV, discovery.currentScope == applications.workspaceScope,
-              discovery.query == DiscoveryQuery(), discovery.lastQuery == nil,
-              !discovery.isSearching, discovery.error == nil, !discovery.savedSearchRestoreBlocked else { return nil }
-        return DiscoveryQuery().fillingFromProfile(applications.profile)
-    }
 
     @ViewBuilder private var signIn: some View {
         if !applications.connected && applications.offersHostedLinkedInSignIn {
@@ -446,23 +438,14 @@ private struct NativeShortlistScreen: View {
         let readiness = applications.profileReadiness
         let hasCV = readiness.resumeReady
         let isReady = readiness.nameReady && readiness.emailReady && hasCV
-        let suggestedSearch = cvSearchDraft(hasCV: hasCV)
         NativeList {
-            if !isReady { signIn }
             Section {
-                Button {
-                    if let draft = cvSearchDraft(hasCV: applications.profileReadiness.resumeReady) {
-                        discovery.query = draft
-                        navigation.openSearchForm()
-                    } else {
-                        navigation.openTab(1)
-                    }
-                } label: {
+                Button { choosingCV = true } label: {
                     HStack(spacing: 14) {
                         if !dynamicTypeSize.isAccessibilitySize {
                             Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
                         }
-                        Text(l10n(suggestedSearch == nil ? "Search jobs" : "Find jobs from my CV")).font(.title2.weight(.semibold))
+                        Text(l10n("Find jobs from my CV")).font(.title2.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -473,16 +456,22 @@ private struct NativeShortlistScreen: View {
                     .foregroundStyle(NativeDesign.actionText)
                     .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("home.discover")
+                }.buttonStyle(.plain).disabled(readingCV).accessibilityIdentifier("home.addCV")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                if !hasCV {
-                    Button { sheet = .resume } label: {
-                        Label(l10n("Choose your PDF CV"), systemImage: "doc.badge.plus")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }.accessibilityIdentifier("home.addCV")
+                if readingCV {
+                    ProgressView(l10n("Reading your selected PDF")).accessibilityIdentifier("home.readingCV")
                 }
+                if let cvSearchIssue {
+                    Text(l10n.message(cvSearchIssue))
+                        .foregroundStyle(NativeDesign.danger)
+                        .accessibilityIdentifier("home.cvSearchIssue")
+                }
+                Button { navigation.openSearchForm() } label: {
+                    Label(l10n("Search jobs"), systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.accessibilityIdentifier("home.discover")
             }
+            if !isReady { signIn }
             Section(l10n("Profile and résumé")) {
                 Button { sheet = .profile } label: {
                     Label(l10n(applications.profile.hasContent ? applications.profileReadiness.nextAction : "Set up my profile"),
@@ -516,13 +505,64 @@ private struct NativeShortlistScreen: View {
         .nativeList()
         .navigationTitle(l10n("Career Finder"))
         .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $choosingCV, allowedContentTypes: [.pdf], onCompletion: findJobs)
         .sheet(item: $sheet) { destination in
             switch destination {
             case .profile: NativeApplicationProfileEditor(model: applications)
-            case .resume: NativeApplicationProfileEditor(model: applications, openPickerOnAppear: true)
             case .opportunity: NativeOpportunityEditor(model: applications)
             case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
             case .boards: NativeDiscoveryBoards()
+            }
+        }
+    }
+
+    private func findJobs(_ selection: Result<URL, Error>) {
+        guard !readingCV else { return }
+        cvSearchIssue = nil
+        readingCV = true
+        let scope = applications.workspaceScope
+        let sources = discovery.query.sources
+        let locale = l10n.locale
+        let useApple = !CareerAppEnvironment.isUIAcceptance
+        Task {
+            defer { readingCV = false }
+            do {
+                let url = try selection.get()
+                let profile = try await Task.detached(priority: .userInitiated) {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    let bytes = try MobileApplicationPolicy.readResume(at: url)
+                    return await CVProfileReader.jobSearchProfile(bytes, locale: locale, useAppleIntelligence: useApple)
+                }.value
+                guard navigation.selectedTab == 0, applications.workspaceScope == scope,
+                      discovery.currentScope == scope else { return }
+                if discovery.isSearching {
+                    cvSearchIssue = "A search is already running. Try again when it finishes."
+                    return
+                }
+                if discovery.savedSearchRestoreBlocked {
+                    cvSearchIssue = "Open Search to recover your saved search."
+                    return
+                }
+                var query = DiscoveryQuery.fromCV(profile, sources: sources)
+                CareerSearchAlerts.shared.clearOpenedAlert()
+                discovery.query = query
+                navigation.openSearchForm()
+                let navigationID = navigation.searchNavigationID
+                await discovery.search()
+                guard navigation.selectedTab == 1, navigation.searchNavigationID == navigationID,
+                      discovery.currentScope == scope, discovery.currentSearchQuery == query else { return }
+                if !query.location.isEmpty, discovery.hasCompleteCurrentZero {
+                    query.location = ""
+                    discovery.query = query
+                    await discovery.search()
+                }
+                if navigation.selectedTab == 1, navigation.searchNavigationID == navigationID,
+                   discovery.currentScope == scope, discovery.currentSearchQuery == query {
+                    navigation.openSearchResults(.results(discovery.searchRevision))
+                }
+            } catch {
+                if !MobileApplicationPolicy.isFileSelectionCancelled(error) { cvSearchIssue = error.localizedDescription }
             }
         }
     }

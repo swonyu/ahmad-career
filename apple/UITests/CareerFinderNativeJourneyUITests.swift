@@ -341,15 +341,17 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
             navigationBars(modalNavigationTitle!, app: app).count == 1 && item("application.firstName", app: app).exists
         }
     }
-    private func openMissingCVFromHome(_ app: XCUIApplication) throws {
+    private func openProfileCVFromHome(_ app: XCUIApplication) throws {
         try tab("Start", "البداية", app: app)
-        let missing = identifiedButton("home.addCV", app: app)
-        try require(missing.label == localized("Choose your PDF CV", "اختيار سيرتك الذاتية بصيغة PDF")
-            && missing.isEnabled, "Start exposes the direct PDF CV action", app: app)
-        try tap(missing, app: app)
+        try tap(identifiedButton("home.applicationProfile", app: app), app: app)
+        modalNavigationTitle = localized("Application profile", "ملف التقديم")
+        try wait("Start opens the profile editor", app: app) {
+            navigationBars(modalNavigationTitle!, app: app).count == 1
+        }
+        try tap(choosePDFButton(app), app: app)
         modalNavigationTitle = nil
         let picker = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")
-        try waitForOS("One Home CV tap presents the normal system Files importer", app: app) {
+        try waitForOS("The profile opens the normal system Files importer", app: app) {
             picker.count == 1
         }
     }
@@ -477,7 +479,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     }
     private func cancelPicker(_ app: XCUIApplication, retaining currentName: String? = nil,
                               fromHome: Bool = false) throws {
-        if fromHome { try openMissingCVFromHome(app) }
+        if fromHome { try openProfileCVFromHome(app) }
         else {
             try openProfile(app)
             try reveal(choosePDFButton(app), app: app)
@@ -530,7 +532,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         }
     }
     private func importPDF(_ name: String, app: XCUIApplication, fromHome: Bool = false) throws {
-        if fromHome { try openMissingCVFromHome(app) }
+        if fromHome { try openProfileCVFromHome(app) }
         else {
             try openProfile(app)
             try reveal(choosePDFButton(app), app: app)

@@ -606,9 +606,9 @@ struct NativeDiscoveryScreen: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { searchKeyboardActions }
         .navigationTitle(searchTitle).navigationBarTitleDisplayMode(.inline)
         .task { await discovery.loadCatalog() }
-        .task(id: navigation.selectedTab == 1 ? navigation.chatSearchRevealRequest : nil) {
+        .task(id: navigation.selectedTab == 1 ? navigation.searchRevealRequest : nil) {
             await Task.yield()
-            guard !Task.isCancelled, navigation.selectedTab == 1, let request = navigation.chatSearchRevealRequest,
+            guard !Task.isCancelled, navigation.selectedTab == 1, let request = navigation.searchRevealRequest,
                   request.id == navigationID else { return }
             switch request.destination {
             case .results(let revision):
@@ -630,7 +630,7 @@ struct NativeDiscoveryScreen: View {
                     openJobAlerts(in: scroll)
                 }
             }
-            navigation.chatSearchRevealRequest = nil
+            navigation.searchRevealRequest = nil
         }
         .sheet(isPresented: $choosingBoards) { NativeDiscoveryBoards() }
         .navigationDestination(isPresented: $showingCurrentSearchApply) {

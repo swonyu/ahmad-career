@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import PDFKit
 import Vision
@@ -116,6 +117,15 @@ enum CVProfileReader {
         return enriched.values == source.values ? nil : enriched
     }
     #endif
+
+    static func jobSearchProfile(_ bytes: Data, locale: Locale, useAppleIntelligence: Bool) async -> PhoneApplicationProfile {
+        let fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let result = await inspectForAutofill(bytes, fingerprint: fingerprint, locale: locale,
+                                             useAppleIntelligence: useAppleIntelligence)
+        let emptyProfile = PhoneApplicationProfile()
+        guard case .suggestions(let details, _) = result.outcome else { return emptyProfile }
+        return details.applying([.headline, .targetRoles, .city, .country], to: emptyProfile)
+    }
 
     static func inspect(_ bytes: Data, fingerprint: String) -> ReadResult {
         guard bytes.count <= maximumPDFBytes else {

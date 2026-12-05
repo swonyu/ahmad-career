@@ -214,7 +214,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
         try require(frame.width.isFinite && frame.height.isFinite && frame.width > 0 && frame.height > frame.width,
             "The actual application-history screen is portrait", app: app)
         try wait("The launch identifies offline synthetic acceptance", app: app) { item("acceptance.offline", app: app).exists }
-        try require(app.tabBars.buttons.count == 5, "The real five-tab navigation remains present", app: app)
+        try require(app.tabBars.buttons.count == 4, "The real four-tab navigation remains present", app: app)
         try tab("Apply", "التقديم", app: app)
         try wait("The actual workspace read supplies its recoverable review", app: app) { reviewButton(app).exists }
         return app

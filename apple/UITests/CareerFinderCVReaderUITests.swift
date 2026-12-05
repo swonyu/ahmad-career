@@ -250,79 +250,35 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    func testChatImportsPDFAndFillsProfileBeforeSaving() throws {
-        try configure("en")
-        let app = try launchIsolatedGuest()
-        try tab("Chat", "المحادثة", app: app)
-        try tap(item("chat.chooseCV", app: app), app: app)
-        modalNavigationTitle = "Application profile"
-        try selectPDF("CV-Reader-Realistic.pdf", app: app, pickerAlreadyOpen: true)
-        let undo = item("profile.cvImport.undo", app: app)
-        try reveal(undo, app: app)
-        try require(undo.isHittable, "The imported details can still be undone", app: app)
-        captureCV("chat-import-review-before-save", app: app)
-        let fileDetails = app.buttons["PDF details"]
-        try reveal(fileDetails, app: app)
-        let fingerprint = item("profile.cvFingerprint", app: app)
-        try require(!fingerprint.exists, "Technical PDF details start out of the way", app: app)
-        try tap(fileDetails, app: app)
-        try reveal(fingerprint, app: app)
-        try require(fingerprint.label == "CV fingerprint" && (fingerprint.value as? String)?.count == 64,
-                    "The exact file fingerprint is available on request", app: app)
-        try tap(fileDetails, app: app, forward: false)
-        try require(try profileValue("application.firstName", app: app, forward: true) == "Ada",
-                    "Chat’s Files import fills the name locally before saving", app: app)
-        try require(try profileValue("application.lastName", app: app, forward: true) == "Example",
-                    "The profile shows the imported family name before Save", app: app)
-        try require(try profileValue("application.phone", app: app, forward: true) == "+966 501234567",
-                    "The profile shows the imported phone before Save", app: app)
-        captureCV("chat-import-filled-before-save", app: app)
-        try nav("Save", app: app)
-        try wait("Saving the reviewed profile returns to Chat", app: app, timeout: 15) {
-            modalIsClosed("Application profile", app: app) && item("voice.question", app: app).exists
-                && !item("chat.chooseCV", app: app).exists
+    func testHomeCVFindsJobsWithoutAnotherAction() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(currentSearch: true)
+            try tab("Start", "البداية", app: app)
+            let choose = app.buttons["home.addCV"]
+            try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية"),
+                        "Start advertises the result of choosing a CV", app: app)
+            try tap(choose, app: app)
+            try choosePDFInFiles("CV-Reader-Realistic.pdf", app: app)
+            let searchTab = app.tabBars.buttons[localized("Search", "البحث")]
+            let outcome = app.buttons["discovery.searchOutcome"]
+            try wait("Choosing the PDF directly runs the search and opens its results", app: app, timeout: 35) {
+                searchTab.isSelected && outcome.exists
+            }
+            try require(app.tabBars.buttons.count == 4
+                        && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
+                        "The CV opens results through the four-tab app", app: app)
+            let filters = app.buttons["discovery.editFilters"]
+            try tap(filters, app: app, forward: false)
+            let role = app.textFields["discovery.keywords"]
+            let location = app.textFields["discovery.location"]
+            try wait("Results can be traced to the role and city in the CV", app: app) {
+                role.exists && role.value as? String == "Software Engineer"
+                    && location.value as? String == "Riyadh"
+            }
+            captureCV("home-cv-results-" + language, app: app)
+            app.terminate()
         }
-        try tab("Apply", "التقديم", app: app)
-        try openProfile(app)
-        let filename = item("application.resume.currentFilename", app: app)
-        try reveal(filename, app: app)
-        try require(filename.label == "CV-Reader-Realistic.pdf", "The chosen file is stored in the same profile", app: app)
-    }
-
-    func testChatResumesCVSearchAfterSavingImportedPDF() throws {
-        try configure("en")
-        let app = try launchIsolatedGuest()
-        try tab("Chat", "المحادثة", app: app)
-        let question = item("voice.question", app: app)
-        try tap(question, app: app)
-        let command = "Find jobs using my CV in Jeddah"
-        question.typeText(command)
-        let ask = app.buttons["voice.ask"]
-        try wait("The complete CV search request enables Ask", app: app, timeout: 15) {
-            question.value as? String == command && ask.isEnabled
-        }
-        try tap(ask, app: app)
-        try wait("Chat requests a PDF for this search", app: app, timeout: 12) {
-            item("voice.reply", app: app).label == "PDF CV needed" && item("chat.chooseCV", app: app).exists
-        }
-        try tap(item("chat.chooseCV", app: app), app: app)
-        modalNavigationTitle = "Application profile"
-        try selectPDF("CV-Reader-Realistic.pdf", app: app, pickerAlreadyOpen: true)
-        try require(try profileValue("application.firstName", app: app, forward: true) == "Ada",
-                    "The CV fills the profile before the user saves it", app: app)
-        captureCV("chat-resume-cv-profile", app: app)
-
-        try nav("Save", app: app)
-        modalNavigationTitle = nil
-        let role = item("discovery.keywords", app: app)
-        let city = item("discovery.location", app: app)
-        try wait("Saving the CV opens the pending Search without typing the request again", app: app, timeout: 15) {
-            modalIsClosed("Application profile", app: app) && app.tabBars.buttons["Search"].isSelected && role.exists
-        }
-        try require(role.value as? String == "Software Engineer" && city.value as? String == "Jeddah",
-                    "The imported role and the originally requested city fill the Search form", app: app)
-        try require(!app.buttons["discovery.searchOutcome"].exists, "Search waits for a deliberate tap", app: app)
-        captureCV("chat-resume-cv-search", app: app)
     }
 
     private func cancelPicker(_ app: XCUIApplication) throws {

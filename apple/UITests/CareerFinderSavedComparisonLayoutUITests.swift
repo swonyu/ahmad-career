@@ -22,7 +22,7 @@ final class CareerFinderSavedComparisonLayoutUITests: SavedComparisonUITestCase 
         try wait("The layout check opens the actual isolated Saved fixture", app: app) {
             item("acceptance.offline", app: app).exists
         }
-        try require(app.tabBars.buttons.count == 5, "The actual five-tab app is present", app: app)
+        try require(app.tabBars.buttons.count == 4, "The actual four-tab app is present", app: app)
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
         let title = contentSize.hasPrefix("UICTContentSizeCategoryAccessibility")
             ? localized("Saved", "المحفوظات") : localized("Saved opportunities", "الفرص المحفوظة")

@@ -653,7 +653,7 @@ struct NativeVoiceAssistant: View {
                    !discovery.criteriaChanged, !discovery.restoredResults, discovery.error == nil {
                     let currentRevision = discovery.searchRevision
                     Button(l10n("View search results")) {
-                        navigation.openChatSearchResults(.results(currentRevision))
+                        navigation.openSearchResults(.results(currentRevision))
                     }.frame(minHeight: 44).accessibilityIdentifier("voice.results")
                     if (discovery.reviewMatchCount(at: currentRevision) ?? 0) > 0 {
                         Button {
@@ -674,7 +674,7 @@ struct NativeVoiceAssistant: View {
                 if let employerResult, employerResult.searchID == discovery.searchSessionID,
                    firstResult(at: discovery.searchRevision)?.id == employerResult.jobID {
                     Button(l10n("View job details")) {
-                        navigation.openChatSearchResults(.firstJob(employerResult.jobID))
+                        navigation.openSearchResults(.firstJob(employerResult.jobID))
                     }.frame(minHeight: 44).accessibilityIdentifier("chat.employerPosting")
                 }
                 if replyDestination == .profile {
@@ -989,16 +989,16 @@ struct NativeVoiceAssistant: View {
         case .profile: profileRoute = .profile
         case .cvPicker: profileRoute = .chooseCV
         case .firstResult:
-            if let job = firstResult(at: searchRevision) { navigation.openChatSearchResults(.firstJob(job.id)) }
+            if let job = firstResult(at: searchRevision) { navigation.openSearchResults(.firstJob(job.id)) }
         case .searchReview:
             if let searchRevision, (discovery.reviewMatchCount(at: searchRevision) ?? 0) > 0 {
-                navigation.openChatSearchResults(.applicationReview(searchRevision))
+                navigation.openSearchResults(.applicationReview(searchRevision))
             }
         case .jobAlerts, .manageJobAlerts:
             if destination == .manageJobAlerts, let watchID = savedJobAlertID {
-                navigation.openChatSearchResults(.savedJobAlerts(watchID))
+                navigation.openSearchResults(.savedJobAlerts(watchID))
             } else if let searchRevision, discovery.canOpenSearchAlerts(at: searchRevision) {
-                navigation.openChatSearchResults(.jobAlerts(searchRevision))
+                navigation.openSearchResults(.jobAlerts(searchRevision))
             }
         }
     }

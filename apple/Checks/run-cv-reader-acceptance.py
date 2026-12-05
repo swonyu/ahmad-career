@@ -14,8 +14,7 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVLocationChoiceKeepsCityAndCountryTogether",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
             "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV",
-            "testChatImportsPDFAndFillsProfileBeforeSaving",
-            "testChatResumesCVSearchAfterSavingImportedPDF",
+            "testHomeCVFindsJobsWithoutAnotherAction",
             "testCurrentSearchVerifiesTheExactSavedCVFromFiles")
 
 
