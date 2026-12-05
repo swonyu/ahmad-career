@@ -62,7 +62,6 @@
 "A saved record version could not be read. It is preserved." = "A saved record version could not be read. It is preserved.";
 "A search is already running. Try again when it finishes." = "A search is already running. Try again when it finishes.";
 "A selected opening is no longer in Saved. Choose the two openings again." = "A selected opening is no longer in Saved. Choose the two openings again.";
-"A sign-in method is currently unavailable." = "A sign-in method is currently unavailable.";
 "A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent." = "A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent.";
 "A supported employer board or individual posting URL can be used. Other job links can still be added in Saved." = "A supported employer board or individual posting URL can be used. Other job links can still be added in Saved.";
 "A temporary device or storage problem may recover. Retrying does not resend an application." = "A temporary device or storage problem may recover. Retrying does not resend an application.";
@@ -283,6 +282,7 @@
 "Check original employer posting" = "Check original employer posting";
 "Check review status" = "Check review status";
 "Check selected deadlines" = "Check selected deadlines";
+"Check sign-in again" = "Check sign-in again";
 "Check that the position is open and compare all mandatory requirements." = "Check that the position is open and compare all mandatory requirements.";
 "Check the address under Use another service before connecting." = "Check the address under Use another service before connecting.";
 "Check the characters in this private note before saving." = "Check the characters in this private note before saving.";
@@ -306,6 +306,7 @@
 "Checked {0}" = "Checked {0}";
 "Checking LinkedIn sign-in availability" = "Checking LinkedIn sign-in availability";
 "Checking employer boards…" = "Checking employer boards…";
+"Checking sign-in availability…" = "Checking sign-in availability…";
 "Checking the result before any further submission. " = "Checking the result before any further submission. ";
 "Checking the result before any further submission. {0}" = "Checking the result before any further submission. {0}";
 "Checking watched search for new matches…" = "Checking watched search for new matches…";
@@ -493,6 +494,7 @@
 "Copying never applies to an employer. Your application review and approval are still required." = "Copying never applies to an employer. Your application review and approval are still required.";
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "Correct incomplete characters before sending this information. Your historical records are preserved.";
 "Could not be reached" = "Could not be reached";
+"Couldn’t check sign-in availability." = "Couldn’t check sign-in availability.";
 "Count due follow-ups with \\(.applicationName)" = "Count due follow-ups with \\(.applicationName)";
 "Count due job follow-ups" = "Count due job follow-ups";
 "Country" = "Country";
@@ -2080,7 +2082,6 @@
 "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location." = "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location.";
 "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." = "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt.";
 "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." = "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service.";
-"This sign-in method is currently unavailable." = "This sign-in method is currently unavailable.";
 "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only." = "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only.";
 "This storage provider cannot open earlier recovery areas." = "This storage provider cannot open earlier recovery areas.";
 "This storage provider cannot remove earlier recovery areas." = "This storage provider cannot remove earlier recovery areas.";
@@ -2382,6 +2383,7 @@
 "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted." = "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted.";
 "{0} saved jobs · {1} private application records · {2} unfinished record edits" = "{0} saved jobs · {1} private application records · {2} unfinished record edits";
 "{0} saved links" = "{0} saved links";
+"{0} sign-in is currently unavailable." = "{0} sign-in is currently unavailable.";
 "{0} with verified Auto Apply support" = "{0} with verified Auto Apply support";
 "{0} without PDF bytes" = "{0} without PDF bytes";
 "{0} · PDF" = "{0} · PDF";

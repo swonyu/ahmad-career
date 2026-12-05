@@ -621,6 +621,14 @@
     "arguments": 1
   },
   {
+    "key": "{0} sign-in is currently unavailable.",
+    "parts": [
+      "",
+      " sign-in is currently unavailable."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Select {0} at {1} for Auto Apply review",
     "parts": [
       "Select ",

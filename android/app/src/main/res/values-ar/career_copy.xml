@@ -64,7 +64,6 @@
     <string name="c_98a433b8a112" formatted="false">"تعذّرت قراءة نسخة محفوظة من السجل. تم الاحتفاظ بها."</string>
     <string name="c_2dd9b5ba311a" formatted="false">"هناك بحث جارٍ بالفعل. حاول مجددًا بعد انتهائه."</string>
     <string name="c_1c8d260c1683" formatted="false">"إحدى الفرص المحددة لم تعد ضمن المحفوظات. اختر الفرصتين مجددًا."</string>
-    <string name="c_56df9c985fca" formatted="false">"إحدى طرق تسجيل الدخول غير متاحة حاليًا."</string>
     <string name="c_f9ab8a5542ae" formatted="false">"يلغي طلب الإيقاف الطلبات التي لم تُرسل بعد. تعرض إيصالات الإرسال النتيجة الفعلية لأي طلب أُرسل بالفعل."</string>
     <string name="c_2af956e60498" formatted="false">"يمكن استخدام رابط صفحة وظائف مدعومة لجهة عمل أو رابط إعلان وظيفة منفرد. ويمكن إضافة روابط الوظائف الأخرى في «المحفوظات»."</string>
     <string name="c_e3846d0f7c86" formatted="false">"قد تُحل مشكلة مؤقتة في الجهاز أو التخزين. إعادة المحاولة لا تعيد إرسال طلب تقديم."</string>
@@ -285,6 +284,7 @@
     <string name="c_e17f8127b606" formatted="false">"تحقق من إعلان جهة العمل الأصلي"</string>
     <string name="c_9d5c1db5282f" formatted="false">"تحقّق من حالة المراجعة"</string>
     <string name="c_feee917a8150" formatted="false">"التحقق من المواعيد النهائية المختارة"</string>
+    <string name="c_f9a271de3c28" formatted="false">"إعادة التحقق من تسجيل الدخول"</string>
     <string name="c_0344e68a3e84" formatted="false">"تحقق من أن الوظيفة لا تزال مفتوحة وقارن جميع المتطلبات الإلزامية."</string>
     <string name="c_ce896a46888b" formatted="false">"تحقق من العنوان ضمن «استخدام خدمة أخرى» قبل الاتصال."</string>
     <string name="c_2382832d04ba" formatted="false">"تحقق من الأحرف في هذه الملاحظة الخاصة قبل الحفظ."</string>
@@ -308,6 +308,7 @@
     <string name="c_2d5f61dd0708" formatted="false">"تم التحقق {0}"</string>
     <string name="c_1619b6d5fd2a" formatted="false">"جارٍ التحقق من توفر تسجيل الدخول عبر LinkedIn"</string>
     <string name="c_9b9010c87a0c" formatted="false">"جارٍ التحقق من صفحات وظائف جهات العمل…"</string>
+    <string name="c_2ed1f33d4119" formatted="false">"جارٍ التحقق من توفر تسجيل الدخول…"</string>
     <string name="c_90ce426fb395" formatted="false">"يجري التحقق من النتيجة قبل أي إرسال آخر. "</string>
     <string name="c_354a4d1c7bef" formatted="false">"يجري التحقق من النتيجة قبل أي إرسال آخر. {0}"</string>
     <string name="c_8714bf788bbc" formatted="false">"جارٍ فحص البحث الذي تراقبه بحثاً عن وظائف مطابقة جديدة…"</string>
@@ -495,6 +496,7 @@
     <string name="c_3462476741de" formatted="false">"النسخ لا يقدّم طلبًا إلى جهة عمل. ما تزال مراجعتك للطلب وموافقتك عليه مطلوبة."</string>
     <string name="c_262150f42fe7" formatted="false">"صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة."</string>
     <string name="c_45233e05791b" formatted="false">"تعذّر الوصول"</string>
+    <string name="c_be17207abfc8" formatted="false">"تعذّر التحقق من توفر تسجيل الدخول."</string>
     <string name="c_d40e0c77e2ce" formatted="false">"احسب المتابعات المستحقة باستخدام \\(.applicationName)"</string>
     <string name="c_0532de66cb68" formatted="false">"عدّ الوظائف المستحقة للمتابعة"</string>
     <string name="c_701d021d08c5" formatted="false">"الدولة"</string>
@@ -2082,7 +2084,6 @@
     <string name="c_cd2498ce1cca" formatted="false">"يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط."</string>
     <string name="c_37e47dc2547e" formatted="false">"يحفظ هذا الملف المنفصل البيانات القديمة الأصلية. وهو دليل فقط، ولا يمكن استيراده كملف شخصي أو موافقة أو إيصال تقديم."</string>
     <string name="c_56e8fa8ab8dd" formatted="false">"لم تؤكد هذه الخدمة دعم روابط ملفات LinkedIn. احتُفظ بتعديلاتك على هذا الهاتف. حدّث الاتصال أو اطلب من مشغّل الخدمة تحديثها."</string>
-    <string name="c_b76a7287d90d" formatted="false">"طريقة تسجيل الدخول هذه غير متاحة حاليًا."</string>
     <string name="c_053a34ebb1a4" formatted="false">"تحتاج هذه النسخة إلى تنزيل ملف استرداد كامل. تبقى بيانات الهاتف الحالية محفوظة، وملف الاسترداد دليل فقط."</string>
     <string name="c_4d54a5a162e5" formatted="false">"لا يستطيع مزوّد التخزين هذا فتح مناطق الاسترجاع السابقة."</string>
     <string name="c_797911055dc9" formatted="false">"لا يستطيع مزوّد التخزين هذا إزالة مناطق الاسترجاع السابقة."</string>
@@ -2384,6 +2385,7 @@
     <string name="c_b7db51a6bf1c" formatted="false">"الوظائف المحفوظة: {0} · سجلات التقديم: {1} · تعديلات السجلات غير المكتملة: {2}. لن يُقدَّم أي طلب إلى جهة عمل."</string>
     <string name="c_0f65d8b990e8" formatted="false">"الوظائف المحفوظة: {0} · سجلات التقديم الخاصة: {1} · تعديلات السجلات غير المكتملة: {2}"</string>
     <string name="c_fa312e6443ff" formatted="false">"{0} رابط محفوظ"</string>
+    <string name="c_5559ea344fac" formatted="false">"تسجيل الدخول باستخدام {0} غير متاح حاليًا."</string>
     <string name="c_3cdf28a07f8d" formatted="false">"تدعم التقديم التلقائي عبر جهة التوظيف · {0}"</string>
     <string name="c_3e4abd1e090b" formatted="false">"{0} دون بيانات ملفات PDF"</string>
     <string name="c_311f47543514" formatted="false">"{0} · PDF"</string>

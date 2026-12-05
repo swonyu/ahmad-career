@@ -53,6 +53,7 @@ enum LinkedInSignInStatus {
 enum PhoneLoginProvider: String, CaseIterable {
     case google, linkedin
 
+    var name: String { self == .google ? "Google" : "LinkedIn" }
     var title: String { self == .google ? "Sign in with Google" : "Sign in with LinkedIn" }
 
     func isAvailable(in status: [String: ApplicationValue]?) -> Bool? {

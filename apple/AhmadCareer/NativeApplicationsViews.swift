@@ -2435,12 +2435,16 @@ struct NativeStartLogin: View {
     @NativeLocalization private var l10n
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let enterCode: () -> Void
-    @State private var status: [String: ApplicationValue]?
+    @State private var availability: [PhoneLoginProvider: Bool] = [:]
+    @State private var checkFailed = false
+    @State private var checking = false
+    @State private var checkAttempt = 0
 
     var body: some View {
+        let unavailable = PhoneLoginProvider.allCases.filter { availability[$0] == false }
         Section {
             ForEach(PhoneLoginProvider.allCases, id: \.self) { provider in
-                let available = provider.isAvailable(in: status)
+                let disabled = availability[provider] == false
                 let google = provider == .google
                 NativeHostedServiceLink(url: provider.loginURL) {
                     HStack(spacing: 12) {
@@ -2450,7 +2454,7 @@ struct NativeStartLogin: View {
                             .frame(width: 24)
                             .accessibilityHidden(true)
                         Text(dynamicTypeSize.isAccessibilitySize
-                             ? (google ? "Google" : "LinkedIn")
+                             ? provider.name
                              : l10n(provider.title))
                             .font(.body.weight(.medium))
                             .multilineTextAlignment(.leading)
@@ -2474,24 +2478,79 @@ struct NativeStartLogin: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .disabled(available == false)
-                .accessibilityHint(available == false ? l10n("This sign-in method is currently unavailable.") : "")
+                .disabled(disabled)
+                .accessibilityHint(disabled ? unavailableMessage(for: provider) : "")
                 .accessibilityIdentifier("home.login." + provider.rawValue)
             }
             Button(l10n("Enter a connection code"), action: enterCode)
                 .accessibilityIdentifier("home.login.code")
-        } footer: {
-            if PhoneLoginProvider.allCases.contains(where: { $0.isAvailable(in: status) == false }) {
-                Text(l10n("A sign-in method is currently unavailable."))
+            if checkFailed || !unavailable.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(unavailable, id: \.self) { provider in
+                        Text(unavailableMessage(for: provider))
+                            .accessibilityIdentifier("home.login.unavailable." + provider.rawValue)
+                    }
+                    if checkFailed {
+                        Text(l10n("Couldn’t check sign-in availability."))
+                            .accessibilityIdentifier("home.login.checkFailed")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Button {
+                    checking = true
+                    checkAttempt += 1
+                } label: {
+                    Text(l10n(checking ? "Checking sign-in availability…" : "Check sign-in again"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .disabled(checking)
+                .accessibilityIdentifier("home.login.retry")
             }
+        } footer: {
             Text(l10n("After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account."))
         }
-        .task {
-            #if DEBUG
-            if CareerAppEnvironment.isUIAcceptance { return }
-            #endif
-            status = await LinkedInSignInStatus.fetchStatus()
+        .task(id: checkAttempt) {
+            await checkAvailability(attempt: checkAttempt)
         }
+    }
+
+    private func unavailableMessage(for provider: PhoneLoginProvider) -> String {
+        l10n.format("{0} sign-in is currently unavailable.", [provider.name])
+    }
+
+    private func checkAvailability(attempt: Int) async {
+        checking = true
+        let status = await signInStatus(attempt: attempt)
+        guard !Task.isCancelled, attempt == checkAttempt else { return }
+        var incomplete = false
+        for provider in PhoneLoginProvider.allCases {
+            if let available = provider.isAvailable(in: status) {
+                availability[provider] = available
+            } else {
+                // A failed retry leaves the last confirmed provider state in place.
+                incomplete = true
+            }
+        }
+        checkFailed = incomplete
+        checking = false
+    }
+
+    private func signInStatus(attempt: Int) async -> [String: ApplicationValue]? {
+        #if DEBUG
+        if CareerAppEnvironment.isUIAcceptance {
+            let fixtures = (ProcessInfo.processInfo.environment["CAREER_UI_HOME_SIGN_IN_STATUS"] ?? "").split(separator: ",")
+            let fixture = fixtures.indices.contains(attempt) ? fixtures[attempt] : "available"
+            guard fixture != "failed" else { return nil }
+            return ["ok": .bool(true), "providers": .object([
+                "google": .object(["configured": .bool(fixture != "google")]),
+                "linkedin": .object(["configured": .bool(fixture != "linkedin"), "signInSupported": .bool(true)])
+            ])]
+        }
+        #endif
+        return await LinkedInSignInStatus.fetchStatus()
     }
 }
 

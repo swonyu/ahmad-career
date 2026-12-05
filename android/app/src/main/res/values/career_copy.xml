@@ -64,7 +64,6 @@
     <string name="c_98a433b8a112" formatted="false">"A saved record version could not be read. It is preserved."</string>
     <string name="c_2dd9b5ba311a" formatted="false">"A search is already running. Try again when it finishes."</string>
     <string name="c_1c8d260c1683" formatted="false">"A selected opening is no longer in Saved. Choose the two openings again."</string>
-    <string name="c_56df9c985fca" formatted="false">"A sign-in method is currently unavailable."</string>
     <string name="c_f9ab8a5542ae" formatted="false">"A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent."</string>
     <string name="c_2af956e60498" formatted="false">"A supported employer board or individual posting URL can be used. Other job links can still be added in Saved."</string>
     <string name="c_e3846d0f7c86" formatted="false">"A temporary device or storage problem may recover. Retrying does not resend an application."</string>
@@ -285,6 +284,7 @@
     <string name="c_e17f8127b606" formatted="false">"Check original employer posting"</string>
     <string name="c_9d5c1db5282f" formatted="false">"Check review status"</string>
     <string name="c_feee917a8150" formatted="false">"Check selected deadlines"</string>
+    <string name="c_f9a271de3c28" formatted="false">"Check sign-in again"</string>
     <string name="c_0344e68a3e84" formatted="false">"Check that the position is open and compare all mandatory requirements."</string>
     <string name="c_ce896a46888b" formatted="false">"Check the address under Use another service before connecting."</string>
     <string name="c_2382832d04ba" formatted="false">"Check the characters in this private note before saving."</string>
@@ -308,6 +308,7 @@
     <string name="c_2d5f61dd0708" formatted="false">"Checked {0}"</string>
     <string name="c_1619b6d5fd2a" formatted="false">"Checking LinkedIn sign-in availability"</string>
     <string name="c_9b9010c87a0c" formatted="false">"Checking employer boards…"</string>
+    <string name="c_2ed1f33d4119" formatted="false">"Checking sign-in availability…"</string>
     <string name="c_90ce426fb395" formatted="false">"Checking the result before any further submission. "</string>
     <string name="c_354a4d1c7bef" formatted="false">"Checking the result before any further submission. {0}"</string>
     <string name="c_8714bf788bbc" formatted="false">"Checking watched search for new matches…"</string>
@@ -495,6 +496,7 @@
     <string name="c_3462476741de" formatted="false">"Copying never applies to an employer. Your application review and approval are still required."</string>
     <string name="c_262150f42fe7" formatted="false">"Correct incomplete characters before sending this information. Your historical records are preserved."</string>
     <string name="c_45233e05791b" formatted="false">"Could not be reached"</string>
+    <string name="c_be17207abfc8" formatted="false">"Couldn’t check sign-in availability."</string>
     <string name="c_d40e0c77e2ce" formatted="false">"Count due follow-ups with \\(.applicationName)"</string>
     <string name="c_0532de66cb68" formatted="false">"Count due job follow-ups"</string>
     <string name="c_701d021d08c5" formatted="false">"Country"</string>
@@ -2082,7 +2084,6 @@
     <string name="c_cd2498ce1cca" formatted="false">"This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location."</string>
     <string name="c_37e47dc2547e" formatted="false">"This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt."</string>
     <string name="c_56e8fa8ab8dd" formatted="false">"This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service."</string>
-    <string name="c_b76a7287d90d" formatted="false">"This sign-in method is currently unavailable."</string>
     <string name="c_053a34ebb1a4" formatted="false">"This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only."</string>
     <string name="c_4d54a5a162e5" formatted="false">"This storage provider cannot open earlier recovery areas."</string>
     <string name="c_797911055dc9" formatted="false">"This storage provider cannot remove earlier recovery areas."</string>
@@ -2384,6 +2385,7 @@
     <string name="c_b7db51a6bf1c" formatted="false">"{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted."</string>
     <string name="c_0f65d8b990e8" formatted="false">"{0} saved jobs · {1} private application records · {2} unfinished record edits"</string>
     <string name="c_fa312e6443ff" formatted="false">"{0} saved links"</string>
+    <string name="c_5559ea344fac" formatted="false">"{0} sign-in is currently unavailable."</string>
     <string name="c_3cdf28a07f8d" formatted="false">"{0} with verified Auto Apply support"</string>
     <string name="c_3e4abd1e090b" formatted="false">"{0} without PDF bytes"</string>
     <string name="c_311f47543514" formatted="false">"{0} · PDF"</string>

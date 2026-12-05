@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil, adMobDemo: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, homeSignInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil, adMobDemo: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -18,6 +18,7 @@ final class CareerFinderUITests: XCTestCase {
         }
         if linkedInSuggestion { app.launchEnvironment["CAREER_UI_LINKEDIN_SUGGESTION"] = "1" }
         if let linkedInStatus { app.launchEnvironment["CAREER_UI_LINKEDIN_STATUS"] = linkedInStatus }
+        if let homeSignInStatus { app.launchEnvironment["CAREER_UI_HOME_SIGN_IN_STATUS"] = homeSignInStatus }
         if discoverySupport { app.launchEnvironment["CAREER_UI_DISCOVERY_SUPPORT_FIXTURE"] = "1" }
         if discoveryDates { app.launchEnvironment["CAREER_UI_DISCOVERY_DATES"] = "1" }
         if employerLabels { app.launchEnvironment["CAREER_UI_DISCOVERY_EMPLOYER_LABELS"] = "1" }
@@ -1498,6 +1499,48 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningScreenRecoversIndividualSignInMethods() {
+        let cases = [
+            ("(en)", "google", "Google sign-in is currently unavailable.", "Couldn’t check sign-in availability.", "Done"),
+            ("(ar)", "linkedin", "تسجيل الدخول باستخدام \u{2068}LinkedIn\u{2069} غير متاح حاليًا.", "تعذّر التحقق من توفر تسجيل الدخول.", "تم")
+        ]
+        for (language, provider, message, failureMessage, done) in cases {
+            let app = launch(languages: language, homeSignInStatus: "failed,\(provider),failed,available")
+            let failed = app.staticTexts["home.login.checkFailed"]
+            let retry = app.buttons["home.login.retry"]
+            let unavailable = app.buttons["home.login." + provider]
+            let alternative = app.buttons["home.login." + (provider == "google" ? "linkedin" : "google")]
+            let outage = app.staticTexts["home.login.unavailable." + provider]
+            XCTAssertTrue(failed.waitForExistence(timeout: 5))
+            XCTAssertEqual(failed.label, failureMessage)
+            XCTAssertTrue(unavailable.isEnabled && alternative.isEnabled, "An unknown result keeps the sign-in choices usable")
+
+            reveal(retry, in: app); retry.tap()
+            XCTAssertTrue(outage.waitForExistence(timeout: 5))
+            XCTAssertEqual(outage.label, message)
+            XCTAssertFalse(failed.exists)
+            XCTAssertFalse(unavailable.isEnabled)
+            XCTAssertTrue(alternative.isEnabled)
+            capture("sign-in-outage-" + provider, app: app)
+
+            let code = app.buttons["home.login.code"]
+            reveal(code, in: app); code.tap()
+            XCTAssertTrue(app.secureTextFields["connection.code"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons[done].tap()
+
+            reveal(retry, in: app); retry.tap()
+            XCTAssertTrue(failed.waitForExistence(timeout: 5))
+            XCTAssertTrue(outage.exists && !unavailable.isEnabled, "A failed retry keeps the last confirmed outage")
+            XCTAssertTrue(alternative.isEnabled)
+
+            reveal(retry, in: app); retry.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { !retry.exists && unavailable.isEnabled && alternative.isEnabled },
+                           .completed)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testHomeProviderButtonsOpenSafariAndReturnToStart() {
         for (language, provider) in [("(en)", "google"), ("(ar)", "linkedin")] {
             let app = launch(languages: language)
@@ -1521,7 +1564,8 @@ final class CareerFinderUITests: XCTestCase {
         var app = launch(linkedInStatus: "available")
         var profile = app.buttons["home.applicationProfile"]
         reveal(profile, in: app); profile.tap()
-        XCTAssertTrue(app.buttons["profile.linkedinSuggestion.signIn"].waitForExistence(timeout: 5))
+        let signIn = app.buttons["profile.linkedinSuggestion.signIn"]
+        reveal(signIn, in: app)
         let connect = app.buttons["profile.linkedinSuggestion.connect"]
         XCTAssertTrue(connect.exists)
         reveal(connect, in: app); connect.tap()

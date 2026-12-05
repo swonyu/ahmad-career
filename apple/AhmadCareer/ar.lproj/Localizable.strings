@@ -62,7 +62,6 @@
 "A saved record version could not be read. It is preserved." = "تعذّرت قراءة نسخة محفوظة من السجل. تم الاحتفاظ بها.";
 "A search is already running. Try again when it finishes." = "هناك بحث جارٍ بالفعل. حاول مجددًا بعد انتهائه.";
 "A selected opening is no longer in Saved. Choose the two openings again." = "إحدى الفرص المحددة لم تعد ضمن المحفوظات. اختر الفرصتين مجددًا.";
-"A sign-in method is currently unavailable." = "إحدى طرق تسجيل الدخول غير متاحة حاليًا.";
 "A stop request cancels jobs that have not been dispatched. Receipts show the actual outcome for anything already sent." = "يلغي طلب الإيقاف الطلبات التي لم تُرسل بعد. تعرض إيصالات الإرسال النتيجة الفعلية لأي طلب أُرسل بالفعل.";
 "A supported employer board or individual posting URL can be used. Other job links can still be added in Saved." = "يمكن استخدام رابط صفحة وظائف مدعومة لجهة عمل أو رابط إعلان وظيفة منفرد. ويمكن إضافة روابط الوظائف الأخرى في «المحفوظات».";
 "A temporary device or storage problem may recover. Retrying does not resend an application." = "قد تُحل مشكلة مؤقتة في الجهاز أو التخزين. إعادة المحاولة لا تعيد إرسال طلب تقديم.";
@@ -283,6 +282,7 @@
 "Check original employer posting" = "تحقق من إعلان جهة العمل الأصلي";
 "Check review status" = "تحقّق من حالة المراجعة";
 "Check selected deadlines" = "التحقق من المواعيد النهائية المختارة";
+"Check sign-in again" = "إعادة التحقق من تسجيل الدخول";
 "Check that the position is open and compare all mandatory requirements." = "تحقق من أن الوظيفة لا تزال مفتوحة وقارن جميع المتطلبات الإلزامية.";
 "Check the address under Use another service before connecting." = "تحقق من العنوان ضمن «استخدام خدمة أخرى» قبل الاتصال.";
 "Check the characters in this private note before saving." = "تحقق من الأحرف في هذه الملاحظة الخاصة قبل الحفظ.";
@@ -306,6 +306,7 @@
 "Checked {0}" = "تم التحقق {0}";
 "Checking LinkedIn sign-in availability" = "جارٍ التحقق من توفر تسجيل الدخول عبر LinkedIn";
 "Checking employer boards…" = "جارٍ التحقق من صفحات وظائف جهات العمل…";
+"Checking sign-in availability…" = "جارٍ التحقق من توفر تسجيل الدخول…";
 "Checking the result before any further submission. " = "يجري التحقق من النتيجة قبل أي إرسال آخر. ";
 "Checking the result before any further submission. {0}" = "يجري التحقق من النتيجة قبل أي إرسال آخر. {0}";
 "Checking watched search for new matches…" = "جارٍ فحص البحث الذي تراقبه بحثاً عن وظائف مطابقة جديدة…";
@@ -493,6 +494,7 @@
 "Copying never applies to an employer. Your application review and approval are still required." = "النسخ لا يقدّم طلبًا إلى جهة عمل. ما تزال مراجعتك للطلب وموافقتك عليه مطلوبة.";
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة.";
 "Could not be reached" = "تعذّر الوصول";
+"Couldn’t check sign-in availability." = "تعذّر التحقق من توفر تسجيل الدخول.";
 "Count due follow-ups with \\(.applicationName)" = "احسب المتابعات المستحقة باستخدام \\(.applicationName)";
 "Count due job follow-ups" = "عدّ الوظائف المستحقة للمتابعة";
 "Country" = "الدولة";
@@ -2080,7 +2082,6 @@
 "This search sends the remote filter, location, words, and chosen boards. The LinkedIn link contains only the keyword and location." = "يرسل هذا البحث مرشح العمل عن بُعد والموقع والكلمات والصفحات المختارة. ويتضمن رابط LinkedIn الكلمة المفتاحية والموقع فقط.";
 "This separate file preserves the original historical data. It is evidence only and cannot be imported as a profile, approval or application receipt." = "يحفظ هذا الملف المنفصل البيانات القديمة الأصلية. وهو دليل فقط، ولا يمكن استيراده كملف شخصي أو موافقة أو إيصال تقديم.";
 "This service has not confirmed support for LinkedIn profile links. Your edits are kept on this phone. Refresh the connection or ask its operator to update the service." = "لم تؤكد هذه الخدمة دعم روابط ملفات LinkedIn. احتُفظ بتعديلاتك على هذا الهاتف. حدّث الاتصال أو اطلب من مشغّل الخدمة تحديثها.";
-"This sign-in method is currently unavailable." = "طريقة تسجيل الدخول هذه غير متاحة حاليًا.";
 "This snapshot needs a complete recovery download. Existing phone data is kept; the recovery file is evidence only." = "تحتاج هذه النسخة إلى تنزيل ملف استرداد كامل. تبقى بيانات الهاتف الحالية محفوظة، وملف الاسترداد دليل فقط.";
 "This storage provider cannot open earlier recovery areas." = "لا يستطيع مزوّد التخزين هذا فتح مناطق الاسترجاع السابقة.";
 "This storage provider cannot remove earlier recovery areas." = "لا يستطيع مزوّد التخزين هذا إزالة مناطق الاسترجاع السابقة.";
@@ -2382,6 +2383,7 @@
 "{0} saved jobs · {1} application records · {2} unfinished record edits. No employer application will be submitted." = "الوظائف المحفوظة: {0} · سجلات التقديم: {1} · تعديلات السجلات غير المكتملة: {2}. لن يُقدَّم أي طلب إلى جهة عمل.";
 "{0} saved jobs · {1} private application records · {2} unfinished record edits" = "الوظائف المحفوظة: {0} · سجلات التقديم الخاصة: {1} · تعديلات السجلات غير المكتملة: {2}";
 "{0} saved links" = "{0} رابط محفوظ";
+"{0} sign-in is currently unavailable." = "تسجيل الدخول باستخدام {0} غير متاح حاليًا.";
 "{0} with verified Auto Apply support" = "تدعم التقديم التلقائي عبر جهة التوظيف · {0}";
 "{0} without PDF bytes" = "{0} دون بيانات ملفات PDF";
 "{0} · PDF" = "{0} · PDF";
