@@ -123,7 +123,9 @@ struct NativeCVJobResults: View {
             }
         }
         .listStyle(.plain)
-        .contentMargins(.bottom, 12, for: .scrollContent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: 12).accessibilityHidden(true).allowsHitTesting(false)
+        }
         .scrollContentBackground(.hidden)
         .background(NativeDesign.canvas)
         .navigationTitle(l10n("Recent Saudi jobs"))
