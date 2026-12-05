@@ -825,6 +825,8 @@ struct NativeDiscoveryScreen: View {
             copy = alertMatchText(count)
         case .incomplete:
             copy = CareerAutomationFailure.incompleteWatch.localizedMessage(locale: l10n.locale)
+        case .rateLimited(let deadline):
+            copy = CareerAutomationFailure.watchedSearchRateLimited(deadline).localizedMessage(locale: l10n.locale)
         case .unreadable:
             copy = CareerAutomationFailure.unreadableWatch.localizedMessage(locale: l10n.locale)
         case .busy:

@@ -467,6 +467,47 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: file)), failed)
     }
 
+    func testSharedRequestLimitDefersBothWatchesAndKeepsTheirBaselines() async throws {
+        let fixture = try await startedWatch()
+        fixture.discovery.query.location = "Toronto"
+        await fixture.discovery.search()
+        await fixture.alerts.startWatching(fixture.discovery)
+        var due = fixture.alerts.watches
+        XCTAssertEqual(due.count, 2)
+        for index in due.indices { due[index].nextEligibleAt = due[index].lastCheckedAt }
+        let file = fixture.root.appendingPathComponent("shared-cooldown.json")
+        let rows = try JSONSerialization.jsonObject(with: JSONEncoder().encode(due))
+        try JSONSerialization.data(withJSONObject: ["schemaVersion": 2, "watches": rows]).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .quotaLimited),
+                                 acceptanceRoot: fixture.root)
+
+        let check = await fixture.alerts.checkIfDue()
+        XCTAssertFalse(check)
+        XCTAssertEqual(fixture.alerts.statusKey, DiscoveryFailure.searchBusyMessage)
+        let paused = fixture.alerts.watches
+        XCTAssertEqual(paused.map(\.history), due.map(\.history))
+        XCTAssertEqual(paused.map(\.lastCheckedAt), due.map(\.lastCheckedAt))
+        let deadline = try XCTUnwrap(paused.first?.nextEligibleAt)
+        XCTAssertEqual(paused.map(\.nextEligibleAt), [deadline, deadline])
+        XCTAssertGreaterThan(deadline, Date())
+        let second = try XCTUnwrap(paused.last?.id)
+        guard case .rateLimited(let manualDeadline) = await fixture.alerts.checkNow(watchID: second) else {
+            return XCTFail("Checking the other search should return the same public-search cooldown")
+        }
+        XCTAssertEqual(manualDeadline, deadline)
+        _ = await fixture.alerts.checkIfDue()
+        let eventsFile = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let receipt = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: eventsFile)) as? [String: Any])
+        let events = try XCTUnwrap(receipt["events"] as? [[String: Any]])
+        XCTAssertEqual(events.filter { $0["kind"] as? String == "rateLimited" }.count, 1)
+        XCTAssertEqual(sinkPosts(fixture.root), 0)
+        let restoredFile = fixture.root.appendingPathComponent("shared-cooldown-restored.json")
+        try Data(contentsOf: file).write(to: restoredFile)
+        fixture.alerts.configure(file: restoredFile, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc),
+                                 acceptanceRoot: fixture.root)
+        XCTAssertEqual(fixture.alerts.watches, paused, "Both deferred schedules must survive being loaded again")
+    }
+
     func testStopCleanupCannotRemoveReplacementWatchNotification() async throws {
         let fixture = try await startedWatch()
         let delivery = DelayedDelivery()

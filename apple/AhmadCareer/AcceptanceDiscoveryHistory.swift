@@ -5,7 +5,7 @@ import Foundation
 /// journeys. It never constructs an HTTP client or reads production storage.
 @MainActor
 final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
-    enum Sequence: String, Codable { case ab, bc, cb, bd, unavailable, torontoUnavailable }
+    enum Sequence: String, Codable { case ab, bc, cb, bd, unavailable, torontoUnavailable, quotaLimited }
     private struct Event: Codable {
         let kind: String
         let sequence: Sequence
@@ -77,6 +77,12 @@ final class AcceptanceDiscoveryHistory: CareerDiscoveryServing {
         case .cb: matches = [all[1], all[2]]
         case .bd: matches = [all[1], all[3]]
         case .unavailable: matches = []
+        case .quotaLimited:
+            try record("rateLimited")
+            let raw = ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_NOW"] ?? ""
+            let clock = TimeInterval(raw).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+            let stamp = clock.map(Date.init(timeIntervalSince1970:)) ?? Date()
+            throw DiscoveryFailure(message: DiscoveryFailure.searchBusyMessage, statusCode: 429, retryAfter: stamp.addingTimeInterval(120))
         }
         let unavailable = sequence == .unavailable || (sequence == .torontoUnavailable && query.location == "Toronto")
         let jobs = unavailable ? [] : matches.filter { query.location.isEmpty || query.location == $0.location }

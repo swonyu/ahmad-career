@@ -130,10 +130,17 @@ struct DiscoveryQuery: Codable, Equatable {
     }
 }
 struct DiscoveryFailure: LocalizedError {
+    static let searchBusyMessage = "Search is temporarily busy. Wait before trying again."
+
     let message: String
     var statusCode: Int? = nil
     var retryAfter: Date? = nil
     var errorDescription: String? { message }
+
+    func searchCooldownDeadline(at stamp: Date) -> Date? {
+        guard statusCode == 429 else { return nil }
+        return retryAfter ?? stamp.addingTimeInterval(60)
+    }
 }
 
 /// A result set from one completed search. It never includes later alerts or searches.
@@ -661,15 +668,21 @@ private final class DiscoveryNoRedirect: NSObject, URLSessionTaskDelegate {
 }
 @MainActor
 final class CareerDiscoveryClient: CareerDiscoveryServing {
+    private static let searchCooldownKey = "career.discovery.search.retryAfter"
     private let session: URLSession
+    private let cooldownDefaults: UserDefaults?
+    private var searchRetryAfter: Date?
     #if DEBUG
     private var nativeJourneyTransport: NativeJourneyTransport?
     convenience init(nativeJourneyTransport: NativeJourneyTransport) {
-        self.init()
+        self.init(protocolClasses: nil)
         self.nativeJourneyTransport = nativeJourneyTransport
     }
     #endif
-    init(protocolClasses: [AnyClass]? = nil) {
+    convenience init() { self.init(protocolClasses: nil, cooldownDefaults: .standard) }
+
+    init(protocolClasses: [AnyClass]?, cooldownDefaults: UserDefaults? = nil) {
+        self.cooldownDefaults = cooldownDefaults
         let config = URLSessionConfiguration.ephemeral
         if let protocolClasses { config.protocolClasses = protocolClasses }
         config.httpCookieStorage = nil; config.httpShouldSetCookies = false; config.urlCredentialStorage = nil
@@ -688,7 +701,7 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
         }
         guard (200...299).contains(http.statusCode) else {
             let retry = DiscoveryPolicy.retryAfterDeadline(http.value(forHTTPHeaderField: "Retry-After"))
-            let message = http.statusCode == 429 ? "Search is temporarily busy. Wait before trying again."
+            let message = http.statusCode == 429 ? DiscoveryFailure.searchBusyMessage
                 : http.statusCode == 400 ? "Check your board URLs and search fields. Only supported public employer boards can be searched."
                 : "The discovery service is unavailable. Your saved opportunities are still on this phone."
             throw DiscoveryFailure(message: message, statusCode: http.statusCode, retryAfter: retry)
@@ -704,8 +717,31 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
         try DiscoveryPolicy.validate(result); return result
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        let result = try await fetch(DiscoveryPolicy.request(route: "search", query: query, cursor: cursor), as: DiscoveryPage.self)
-        try DiscoveryPolicy.validate(result); return result
+        if let deadline = activeSearchCooldown(at: Date()) {
+            throw DiscoveryFailure(message: DiscoveryFailure.searchBusyMessage, statusCode: 429, retryAfter: deadline)
+        }
+        do {
+            let result = try await fetch(DiscoveryPolicy.request(route: "search", query: query, cursor: cursor), as: DiscoveryPage.self)
+            try DiscoveryPolicy.validate(result)
+            return result
+        } catch let failure as DiscoveryFailure {
+            let stamp = Date()
+            guard let retry = failure.searchCooldownDeadline(at: stamp) else { throw failure }
+            let deadline = max(retry, activeSearchCooldown(at: stamp) ?? .distantPast)
+            if deadline > stamp {
+                searchRetryAfter = deadline
+                cooldownDefaults?.set(deadline, forKey: Self.searchCooldownKey)
+            }
+            throw DiscoveryFailure(message: failure.message, statusCode: failure.statusCode, retryAfter: deadline)
+        }
+    }
+
+    private func activeSearchCooldown(at stamp: Date) -> Date? {
+        // The search endpoint shares request budgets across queries. Keep the
+        // longest server deadline when overlapping requests return out of order.
+        let saved = cooldownDefaults?.object(forKey: Self.searchCooldownKey) as? Date
+        let deadline = max(searchRetryAfter ?? .distantPast, saved ?? .distantPast)
+        return deadline > stamp ? deadline : nil
     }
 }
 

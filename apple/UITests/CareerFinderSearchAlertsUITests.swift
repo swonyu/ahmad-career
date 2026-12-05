@@ -171,6 +171,39 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         }
     }
 
+    func testChatAndSearchShowTheSameAlertCooldownInBothLanguages() {
+        let start: TimeInterval = 1_800_510_000
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let arabic = language == "ar"
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language)
+            tap("discovery.search", in: app)
+            tap("discovery.alerts.enable", in: app)
+            let saved = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            XCTAssertTrue(saved.waitForExistence(timeout: 8))
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "quotaLimited", time: start + 1, language: language)
+            let chat = app.tabBars.buttons[arabic ? "المحادثة" : "Chat"]
+            XCTAssertTrue(chat.waitForExistence(timeout: 5) && chat.isHittable)
+            chat.tap()
+            let expected = arabic ? "حاول مجددًا بعد" : "Try again after"
+            tap("chat.prompt.checkWatch", in: app)
+            waitFor("voice.reply", containing: expected, in: app)
+            let deadline = app.staticTexts["voice.reply"].label
+            tap("chat.openWatchedSearch", in: app)
+            tap("discovery.alerts.check", in: app)
+            waitFor("discovery.alerts.manualStatus", containing: expected, in: app)
+            XCTAssertEqual(app.staticTexts["discovery.alerts.manualStatus"].label, deadline,
+                           "Both controls report the same service deadline")
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "alert-cooldown-" + language
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+
     func testTwoWatchedSearchesStaySeparateAndCanBeManagedInBothLanguages() {
         for language in ["en", "ar"] {
             let fixture = UUID().uuidString

@@ -8,6 +8,7 @@ struct CareerAutomationResult: Equatable {
 
 enum CareerAutomationFailure: LocalizedError {
     case emptyRole, invalidQuery(String), incompleteSearch(Int), noSavedSearch, chooseWatch, checkInProgress, unreadableWatch, incompleteWatch
+    case watchedSearchRateLimited(Date)
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +20,7 @@ enum CareerAutomationFailure: LocalizedError {
         case .checkInProgress: return "A watched-search check is already running. Try again when it finishes."
         case .unreadableWatch: return "The saved watched search cannot be read. Its data was preserved."
         case .incompleteWatch: return "The watched search could not be checked completely. Its baseline was not changed."
+        case .watchedSearchRateLimited: return DiscoveryFailure.searchBusyMessage
         }
     }
 
@@ -26,6 +28,10 @@ enum CareerAutomationFailure: LocalizedError {
         let copy = NativeCopy(locale: locale)
         if case .incompleteSearch(let count) = self {
             return copy.format("Search incomplete. {0} jobs matched so far, but a complete total is unavailable.", [String(count)])
+        }
+        if case .watchedSearchRateLimited(let deadline) = self {
+            let when = Calendar.current.isDateInToday(deadline) ? copy.time(deadline) : copy.date(deadline, includeTime: true)
+            return copy.format("Try again after {0}.", [when])
         }
         return copy(localizedDescription)
     }
@@ -134,6 +140,10 @@ struct CheckWatchedSearchIntent: AppIntent {
         case .incomplete:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.incompleteWatch.localizedMessage(locale: CareerAutomationSearch.locale),
                                                 locale: CareerAutomationSearch.locale)
+        case .rateLimited(let deadline):
+            let locale = CareerAutomationSearch.locale
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.watchedSearchRateLimited(deadline).localizedMessage(locale: locale),
+                                                locale: locale)
         case .complete(let count, let titles, let earlierPendingCount):
             let copy = NativeCopy(locale: CareerAutomationSearch.locale)
             let message: String

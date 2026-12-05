@@ -306,6 +306,7 @@ private struct SearchAlertSnapshot {
 
 enum SearchAlertManualCheckOutcome {
     case noSavedSearch, chooseWatch, busy, unreadable, incomplete
+    case rateLimited(Date)
     case complete(count: Int, titles: [String], earlierPendingCount: Int)
 }
 
@@ -334,6 +335,7 @@ final class CareerSearchAlerts: ObservableObject {
     private var now: () -> Date = Date.init
     private var generation = 0
     private var openedAlertRequest = 0
+    private var serviceRetryAfter: Date?
     // Notification settings callbacks can arrive in a different order than the reads began.
     private var permissionRead = 0
     private var acceptedPermissionRead = 0
@@ -402,6 +404,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     private func reload() {
         watches = []; storageProblem = false; writeRecoveryPending = false; statusKey = nil; newCount = nil; openedAlert = nil
+        serviceRetryAfter = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         do {
             watches = try readWatches().filter { activeScopeMatches($0) }
@@ -501,6 +504,10 @@ final class CareerSearchAlerts: ObservableObject {
             statusKey = "Stop watching one search to add another."
             return
         }
+        if let serviceRetryAfter, serviceRetryAfter > now() {
+            statusKey = DiscoveryFailure.searchBusyMessage
+            return
+        }
         await readPermission(requestIfUnknown: true)
         guard !Task.isCancelled, ticket == generation, discovery.currentScope == scope,
               discovery.searchRevision == revision, discovery.watchableQuery == captured else { return }
@@ -526,6 +533,10 @@ final class CareerSearchAlerts: ObservableObject {
             try save(added)
             generation += 1
             statusKey = "Watching this search. Earlier matches will not trigger an alert."
+            scheduleBackgroundRefresh()
+        } catch let failure as DiscoveryFailure where failure.statusCode == 429 {
+            guard ticket == generation, !Task.isCancelled else { return }
+            _ = rememberServiceCooldown(failure, at: now())
             scheduleBackgroundRefresh()
         } catch {
             statusKey = error is SearchAlertCheckFailure
@@ -627,18 +638,26 @@ final class CareerSearchAlerts: ObservableObject {
             return true
         }
         let stamp = now()
-        let due = watches.filter { $0.nextEligibleAt <= stamp }.sorted { lhs, rhs in
+        let due = watches.filter { nextCheck(for: $0) <= stamp }.sorted { lhs, rhs in
             if lhs.nextEligibleAt == rhs.nextEligibleAt { return lhs.id.uuidString < rhs.id.uuidString }
             return lhs.nextEligibleAt < rhs.nextEligibleAt
         }
         var allSucceeded = true
         for saved in due {
-            guard !Task.isCancelled, permission == .allowed, isCurrent(saved, ticket: ticket) else { return false }
-            if !(await checkDueWatch(saved, at: now(), ticket: ticket)) { allSucceeded = false }
+            guard !Task.isCancelled, permission == .allowed, ticket == generation,
+                  let current = watch(id: saved.id) else { return false }
+            let stamp = now()
+            if nextCheck(for: current) <= stamp, !(await checkDueWatch(current, at: stamp, ticket: ticket)) {
+                allSucceeded = false
+            }
         }
         if !due.isEmpty, watches.count > 1, ticket == generation, !Task.isCancelled {
             newCount = nil
-            statusKey = allSucceeded ? nil : "Some job alerts could not finish. Their saved results are kept."
+            if let serviceRetryAfter, serviceRetryAfter > now() {
+                statusKey = DiscoveryFailure.searchBusyMessage
+            } else {
+                statusKey = allSucceeded ? nil : "Some job alerts could not finish. Their saved results are kept."
+            }
         }
         return allSucceeded && !Task.isCancelled && ticket == generation
     }
@@ -657,7 +676,7 @@ final class CareerSearchAlerts: ObservableObject {
                 delayPendingDelivery(saved, at: stamp)
                 return false
             }
-            guard stamp >= saved.nextEligibleAt else { return true }
+            guard stamp >= nextCheck(for: saved) else { return true }
         }
         statusKey = "Checking watched search for new matches…"; newCount = nil
         do {
@@ -685,6 +704,7 @@ final class CareerSearchAlerts: ObservableObject {
             return true
         } catch {
             guard isCurrent(saved, ticket: ticket) else { return false }
+            if let failure = error as? DiscoveryFailure, rememberServiceCooldown(failure, at: stamp) != nil { return false }
             // If one search runs out of background time, other due searches
             // should get a turn before the same boards are retried.
             if Task.isCancelled && watches.count == 1 { return false }
@@ -707,13 +727,14 @@ final class CareerSearchAlerts: ObservableObject {
         let selected: SearchAlertWatch?
         if let watchID { selected = watch(id: watchID) } else { selected = watch }
         guard let saved = selected, activeScopeMatches(saved) else { return .noSavedSearch }
+        let stamp = now()
+        if let serviceRetryAfter, serviceRetryAfter > stamp { return .rateLimited(serviceRetryAfter) }
         // Keep a retryable notification summary intact; it may already have
         // been delivered, so replacing its timestamp could send it twice.
         guard saved.pendingSummary == nil else { return .incomplete }
         busy = true
         let ticket = generation
         defer { busy = false }
-        let stamp = now()
         do {
             let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
             guard !Task.isCancelled, isCurrent(saved, ticket: ticket) else { return .incomplete }
@@ -724,8 +745,39 @@ final class CareerSearchAlerts: ObservableObject {
             scheduleBackgroundRefresh()
             return .complete(count: roles.count, titles: roles.map(\.title), earlierPendingCount: 0)
         } catch {
+            if !Task.isCancelled, isCurrent(saved, ticket: ticket),
+               let failure = error as? DiscoveryFailure, let retry = rememberServiceCooldown(failure, at: now()) {
+                scheduleBackgroundRefresh()
+                return .rateLimited(retry)
+            }
             return .incomplete
         }
+    }
+
+    private func rememberServiceCooldown(_ failure: DiscoveryFailure, at stamp: Date) -> Date? {
+        guard let reported = failure.searchCooldownDeadline(at: stamp) else { return nil }
+        let deadline = max(reported, serviceRetryAfter ?? .distantPast)
+        statusKey = DiscoveryFailure.searchBusyMessage
+        newCount = nil
+        guard deadline > stamp else { return deadline }
+        serviceRetryAfter = deadline
+        let delayed = watches.map { watch in
+            // A notification already backed by saved results needs no network.
+            guard watch.pendingSummary == nil, watch.nextEligibleAt < deadline else { return watch }
+            var deferred = watch
+            deferred.nextEligibleAt = deadline
+            return deferred
+        }
+        if delayed != watches {
+            do { try save(delayed) }
+            catch { storageProblem = true }
+        }
+        return deadline
+    }
+
+    private func nextCheck(for watch: SearchAlertWatch) -> Date {
+        guard watch.pendingSummary == nil, let serviceRetryAfter else { return watch.nextEligibleAt }
+        return max(watch.nextEligibleAt, serviceRetryAfter)
     }
 
     private func updatedWatch(_ saved: SearchAlertWatch, snapshot: SearchAlertSnapshot, checkedAt stamp: Date) throws
@@ -766,7 +818,7 @@ final class CareerSearchAlerts: ObservableObject {
     func scheduleBackgroundRefresh() {
         SearchAlertSchedule.cancel()
         guard permission == .allowed,
-              let next = watches.filter({ activeScopeMatches($0) }).map(\.nextEligibleAt).min() else { return }
+              let next = watches.filter({ activeScopeMatches($0) }).map(nextCheck).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: SearchAlertSchedule.identifier)
         request.earliestBeginDate = max(next, now().addingTimeInterval(15 * 60))
         try? BGTaskScheduler.shared.submit(request)

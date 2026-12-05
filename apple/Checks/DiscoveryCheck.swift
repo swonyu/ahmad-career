@@ -14,6 +14,7 @@ private final class DiscoveryStatusProtocol: URLProtocol {
             return
         }
         let status: Int, body: Data
+        var headers: [String: String] = [:]
         switch query {
         case "Conflict empty":
             status = 409; body = Data()
@@ -25,11 +26,17 @@ private final class DiscoveryStatusProtocol: URLProtocol {
             status = 409; body = Data(repeating: 32, count: 4 * 1_024 * 1_024 + 1)
         case "Temporary service failure":
             status = 503; body = Data(#"{"error":{"code":"discovery_changed"}}"#.utf8)
+        case "Server search quota":
+            status = 429; body = Data(); headers["Retry-After"] = "120"
+        case "Server search quota with no header":
+            status = 429; body = Data()
+        case "Server search quota with no wait":
+            status = 429; body = Data(); headers["Retry-After"] = "0"
         default:
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if !body.isEmpty { client?.urlProtocol(self, didLoad: body) }
         client?.urlProtocolDidFinishLoading(self)
@@ -177,6 +184,46 @@ private final class DiscoverySuite {
                 "Recovery uses a fresh request and compares with the last persisted observation")
             scenarios += 1
         }
+    }
+
+    private func runSharedSearchCooldownCheck() async throws {
+        let name = "career.discovery.check." + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: name) else {
+            throw DiscoveryFailure(message: "The isolated cooldown preferences could not be created.")
+        }
+        defer { defaults.removePersistentDomain(forName: name) }
+        func failure(_ words: String, using wire: CareerDiscoveryClient) async throws -> DiscoveryFailure {
+            do { _ = try await wire.search(DiscoveryQuery(keywords: words), cursor: nil) }
+            catch let issue as DiscoveryFailure { return issue }
+            throw DiscoveryFailure(message: "The HTTP cooldown fixture should not return a page.")
+        }
+        let wire = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        let started = Date()
+        let first = try await failure("Server search quota", using: wire)
+        guard let deadline = first.retryAfter else { throw DiscoveryFailure(message: "HTTP 429 did not keep its deadline.") }
+        try check(first.statusCode == 429 && deadline >= started.addingTimeInterval(120),
+                  "The public request budget captures the full provider deadline")
+        let relaunched = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        let blocked = try await failure("Temporary service failure", using: relaunched)
+        try check(blocked.statusCode == 429 && blocked.retryAfter == deadline,
+                  "Another query still gets the same deadline after reopening instead of reaching its synthetic HTTP 503")
+        do {
+            _ = try await relaunched.catalog()
+            throw DiscoveryFailure(message: "The transport fixture has no source-catalog response.")
+        } catch let error as URLError {
+            try check(error.code == .unsupportedURL, "The source directory can still reach its transport during the search cooldown")
+        }
+
+        let separate = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self])
+        let zero = try await failure("Server search quota with no wait", using: separate)
+        let unblocked = try await failure("Temporary service failure", using: separate)
+        try check(zero.statusCode == 429 && unblocked.statusCode == 503,
+                  "An explicit zero-second delay permits another search")
+        let fallbackStarted = Date()
+        let fallback = try await failure("Server search quota with no header", using: separate)
+        try check(fallback.statusCode == 429 && (fallback.retryAfter ?? .distantPast) >= fallbackStarted.addingTimeInterval(60),
+                  "An HTTP 429 without a Retry-After value falls back to one service window")
+        scenarios += 1
     }
     private func runHistoryChecks() async throws {
         let query = DiscoveryQuery(keywords: "Designer", location: "Toronto")
@@ -1453,6 +1500,7 @@ private final class DiscoverySuite {
         try await runCurrentSearchApplicationChecks()
         try await runHistoryChecks()
         try await runPagingFailureChecks()
+        try await runSharedSearchCooldownCheck()
         do {
             let now = Date(timeIntervalSince1970: 1_795_262_400) // 21 Nov 2026, noon UTC
             for seconds in [0, 60, 3_601, 7_200, 86_400, 20_000_000_000] as [Int64] {

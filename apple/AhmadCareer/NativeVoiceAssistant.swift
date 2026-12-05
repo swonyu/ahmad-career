@@ -1197,6 +1197,9 @@ struct NativeVoiceAssistant: View {
             return CareerAutomationFailure.unreadableWatch.localizedMessage(locale: l10n.locale)
         case .incomplete:
             return CareerAutomationFailure.incompleteWatch.localizedMessage(locale: l10n.locale)
+        case .rateLimited(let deadline):
+            replyDestination = .manageJobAlerts
+            return CareerAutomationFailure.watchedSearchRateLimited(deadline).localizedMessage(locale: l10n.locale)
         case .complete(let count, let titles, let earlierPendingCount):
             guard !Task.isCancelled else { return "" }
             if searchAlerts.watch(id: matchingWatchID ?? firstWatchID) != nil { replyDestination = .manageJobAlerts }
