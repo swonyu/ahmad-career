@@ -221,6 +221,7 @@
     <string name="c_ad25501d12d8" formatted="false">"Archived research"</string>
     <string name="c_8a8284bf3f13" formatted="false">"Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places."</string>
     <string name="c_b8c209cdead6" formatted="false">"Ask"</string>
+    <string name="c_281428aba1d8" formatted="false">"Ask a follow-up"</string>
     <string name="c_3a533d7ef80f" formatted="false">"Ask a question"</string>
     <string name="c_75a0187c1f67" formatted="false">"Ask for the budgeted pay range, its currency and payment frequency."</string>
     <string name="c_d5f01adfadc9" formatted="false">"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result."</string>
@@ -1054,6 +1055,7 @@
     <string name="c_77a37847d7bf" formatted="false">"Open employer page for {0} at {1}"</string>
     <string name="c_8c400b36e215" formatted="false">"Open employer posting"</string>
     <string name="c_f94be240dbaa" formatted="false">"Open iPhone Settings"</string>
+    <string name="c_f12452359352" formatted="false">"Open job alerts"</string>
     <string name="c_0ba141dfc200" formatted="false">"Open job: {0} in {1}"</string>
     <string name="c_30eb75ef2add" formatted="false">"Open official application"</string>
     <string name="c_f290c20c44be" formatted="false">"Open original employer board"</string>
@@ -1586,6 +1588,7 @@
     <string name="c_096b35807a17" formatted="false">"Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically."</string>
     <string name="c_3fa5895e4d2e" formatted="false">"Separate unpaired draft"</string>
     <string name="c_ef36f8c99826" formatted="false">"Service address"</string>
+    <string name="c_3dbb247b22a5" formatted="false">"Set up job alerts"</string>
     <string name="c_a24eb58bed7c" formatted="false">"Set up my profile"</string>
     <string name="c_06923b7479a6" formatted="false">"Set up or recover workspace access"</string>
     <string name="c_74a883a037bc" formatted="false">"Settings"</string>

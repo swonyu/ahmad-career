@@ -4804,7 +4804,7 @@ final class CareerFinderUITests: XCTestCase {
                 arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
             XCTAssertTrue(prepared.waitForExistence(timeout: 10), "A current review must be available before asking Chat to open it")
             tab(arabic ? "المحادثة" : "Chat", in: app)
-            sendChatCommand(arabic ? "أكمل مراجعة طلباتي" : "Continue my application review", in: app)
+            tapChatPrompt("continueReview", in: app)
             XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 15))
             XCTAssertTrue(app.staticTexts["Synthetic role 01"].waitForExistence(timeout: 5))
             let message = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
@@ -4979,7 +4979,9 @@ final class CareerFinderUITests: XCTestCase {
             let app = launch(languages: arabic ? "(ar)" : "(en)")
             let chat = arabic ? "المحادثة" : "Chat"
             tab(chat, in: app)
-            tapChatPrompt("findFromCV", in: app)
+            XCTAssertFalse(app.buttons["chat.prompt.findFromCV"].exists)
+            XCTAssertTrue(app.buttons["chat.chooseCV"].exists)
+            sendChatCommand(arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs from my CV", in: app)
 
             let reply = app.staticTexts["voice.reply"]
             let explanation = arabic ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed"
@@ -5213,16 +5215,24 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.buttons[chatTab].isSelected)
             XCTAssertFalse(app.buttons["chat.jobAlerts"].exists)
 
-            sendChatCommand(arabic ? "ابحث عن وظائف nonexistent" : "Find nonexistent jobs", in: app)
-            let empty = arabic ? "لا توجد وظائف مطابقة في لوحات التوظيف هذه." : "No matching jobs in these boards."
-            XCTAssertEqual(waitForObservation(timeout: 15) { reply.exists && reply.label == empty }, .completed)
             if arabic {
+                sendChatCommand("ابحث عن وظائف nonexistent", in: app)
+                let empty = "لا توجد وظائف مطابقة في لوحات التوظيف هذه."
+                XCTAssertEqual(waitForObservation(timeout: 15) { reply.exists && reply.label == empty }, .completed)
                 let jobAlerts = app.buttons["chat.jobAlerts"]
                 reveal(jobAlerts, in: app)
                 XCTAssertEqual(jobAlerts.label, "تنبيهات الوظائف الجديدة")
                 jobAlerts.tap()
             } else {
-                sendChatCommand(watchCommand, in: app)
+                tab(searchTab, in: app)
+                replace(element("discovery.keywords", app: app), with: "nonexistent", in: app)
+                finishTyping(in: app)
+                let search = app.buttons["discovery.search"]
+                reveal(search, in: app); search.tap()
+                let outcome = app.buttons["discovery.searchOutcome"]
+                XCTAssertTrue(outcome.waitForExistence(timeout: 12))
+                tab(chatTab, in: app)
+                tapChatPrompt("watchSearch", in: app)
             }
 
             let enable = app.buttons["discovery.alerts.enable"]
@@ -5301,7 +5311,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == guidance }, .completed)
             XCTAssertTrue(reopened.tabBars.buttons[chatTab].isSelected)
 
-            sendChatCommand(arabic ? "افتح تنبيهات الوظائف" : "Open job alerts", in: reopened)
+            tapChatPrompt("manageAlerts", in: reopened)
             let restored = element("discovery.alerts.watchedSummary", app: reopened)
             let prior = arabic ? "تتم مراقبة بحث سابق" : "Watching a previous search"
             let opened = waitForObservation(timeout: 10) {
@@ -5381,7 +5391,6 @@ final class CareerFinderUITests: XCTestCase {
             let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "full")
             let chat = arabic ? "المحادثة" : "Chat"
             let searchTab = arabic ? "البحث" : "Search"
-            let command = arabic ? "راجع طلبات هذا البحث" : "Apply to all results in this search"
 
             tab(searchTab, in: app)
             let search = app.buttons["discovery.search"]
@@ -5391,7 +5400,7 @@ final class CareerFinderUITests: XCTestCase {
             reveal(current, in: app)
             tab(chat, in: app)
             XCTAssertFalse(app.buttons["voice.ask"].isEnabled, "Ask stays visible and awaits text")
-            sendChatCommand(command, in: app)
+            tapChatPrompt("reviewSearch", in: app)
             let total = app.staticTexts["discovery.currentSearchApply.results"]
             let opened = total.waitForExistence(timeout: 15)
             if !opened { captureObservation("chat-current-search-review-missing", app: app, details: app.debugDescription) }
@@ -6003,6 +6012,36 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(hasVisibleHittableFrame(profile, in: app), "Open profile should follow the CV answer on screen")
             profile.tap()
             XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testChatFollowUpReopensTheComposerAfterALongReply() {
+        for (language, tabTitle, help, next, actionTitle, expected) in [
+            ("(en)", "Chat", "What can you do?", "How many follow-ups are due?", "Ask a follow-up", "No follow-ups due."),
+            ("(ar)", "المحادثة", "ماذا يمكنك أن تفعل؟", "كم متابعة مستحقة اليوم؟", "اطرح سؤال متابعة", "لا توجد متابعات مستحقة.")
+        ] {
+            let app = launch(largeText: true, languages: language)
+            tab(tabTitle, in: app)
+            sendChatCommand(help, in: app)
+            let reply = app.staticTexts["voice.reply"]
+            XCTAssertEqual(waitForObservation(timeout: 12) {
+                reply.exists && reply.label.count > 80 && !app.keyboards.firstMatch.exists
+            }, .completed)
+            let followUp = app.buttons["chat.followUpComposer"]
+            XCTAssertTrue(followUp.waitForExistence(timeout: 5) && followUp.isHittable)
+            XCTAssertEqual(followUp.label, actionTitle)
+            capture("chat-long-reply-" + (language == "(ar)" ? "ar" : "en"), app: app)
+            followUp.tap()
+            XCTAssertEqual(waitForTypingKey(in: app), .completed, "One tap should reopen the composer and keyboard")
+            let input = element("voice.question", app: app)
+            XCTAssertTrue(hasVisibleHittableFrame(input, in: app))
+            input.typeText(next)
+            let ask = app.buttons["voice.ask"]
+            XCTAssertTrue(hasVisibleHittableFrame(ask, in: app) && ask.isEnabled)
+            ask.tap()
+            XCTAssertEqual(waitForObservation(timeout: 10) { reply.exists && reply.label == expected }, .completed)
             app.terminate()
         }
     }

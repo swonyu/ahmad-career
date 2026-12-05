@@ -221,6 +221,7 @@
     <string name="c_ad25501d12d8" formatted="false">"بحث مؤرشف"</string>
     <string name="c_8a8284bf3f13" formatted="false">"حسابات تستند إلى مدخلاتك فقط. لا تُحفظ هذه المبالغ المؤقتة. المكافأة المستهدفة غير مضمونة. تُحسب الحقول الفارغة بصفر. استخدم الفاصلة للآلاف والنقطة للكسور العشرية؛ وتُقبل الأرقام والفواصل العربية أيضًا. تُرفض المبالغ التي تتجاوز منزلتين عشريتين. يُعرض المعادل الشهري بمنزلتين عشريتين."</string>
     <string name="c_b8c209cdead6" formatted="false">"اسأل"</string>
+    <string name="c_281428aba1d8" formatted="false">"اطرح سؤال متابعة"</string>
     <string name="c_3a533d7ef80f" formatted="false">"اطرح سؤالًا"</string>
     <string name="c_75a0187c1f67" formatted="false">"اسأل عن نطاق الأجر المعتمد، وعملته، ودورية دفعه."</string>
     <string name="c_d5f01adfadc9" formatted="false">"اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى."</string>
@@ -1054,6 +1055,7 @@
     <string name="c_77a37847d7bf" formatted="false">"فتح صفحة جهة العمل لوظيفة {0} لدى {1}"</string>
     <string name="c_8c400b36e215" formatted="false">"فتح إعلان جهة العمل"</string>
     <string name="c_f94be240dbaa" formatted="false">"فتح إعدادات iPhone"</string>
+    <string name="c_f12452359352" formatted="false">"افتح تنبيهات الوظائف"</string>
     <string name="c_0ba141dfc200" formatted="false">"افتح وظيفة {0} في {1}"</string>
     <string name="c_30eb75ef2add" formatted="false">"فتح صفحة التقديم الرسمية"</string>
     <string name="c_f290c20c44be" formatted="false">"فتح صفحة وظائف جهة العمل الأصلية"</string>
@@ -1586,6 +1588,7 @@
     <string name="c_096b35807a17" formatted="false">"تبقى ملاحظات التخطيط المنفصلة وملفات النسخ الاحتياطية السابقة محلية. ولا تُضاف إلى حساب متصل تلقائيًا."</string>
     <string name="c_3fa5895e4d2e" formatted="false">"مسودة منفصلة غير مرتبطة"</string>
     <string name="c_ef36f8c99826" formatted="false">"عنوان الخدمة"</string>
+    <string name="c_3dbb247b22a5" formatted="false">"إعداد تنبيهات الوظائف"</string>
     <string name="c_a24eb58bed7c" formatted="false">"إعداد ملفي الشخصي"</string>
     <string name="c_06923b7479a6" formatted="false">"إعداد الوصول إلى مساحة العمل أو استرجاعه"</string>
     <string name="c_74a883a037bc" formatted="false">"الإعدادات"</string>

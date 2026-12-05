@@ -219,6 +219,7 @@
 "Archived research" = "بحث مؤرشف";
 "Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places." = "حسابات تستند إلى مدخلاتك فقط. لا تُحفظ هذه المبالغ المؤقتة. المكافأة المستهدفة غير مضمونة. تُحسب الحقول الفارغة بصفر. استخدم الفاصلة للآلاف والنقطة للكسور العشرية؛ وتُقبل الأرقام والفواصل العربية أيضًا. تُرفض المبالغ التي تتجاوز منزلتين عشريتين. يُعرض المعادل الشهري بمنزلتين عشريتين.";
 "Ask" = "اسأل";
+"Ask a follow-up" = "اطرح سؤال متابعة";
 "Ask a question" = "اطرح سؤالًا";
 "Ask for the budgeted pay range, its currency and payment frequency." = "اسأل عن نطاق الأجر المعتمد، وعملته، ودورية دفعه.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
@@ -1052,6 +1053,7 @@
 "Open employer page for {0} at {1}" = "فتح صفحة جهة العمل لوظيفة {0} لدى {1}";
 "Open employer posting" = "فتح إعلان جهة العمل";
 "Open iPhone Settings" = "فتح إعدادات iPhone";
+"Open job alerts" = "افتح تنبيهات الوظائف";
 "Open job: {0} in {1}" = "افتح وظيفة {0} في {1}";
 "Open official application" = "فتح صفحة التقديم الرسمية";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
@@ -1584,6 +1586,7 @@
 "Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically." = "تبقى ملاحظات التخطيط المنفصلة وملفات النسخ الاحتياطية السابقة محلية. ولا تُضاف إلى حساب متصل تلقائيًا.";
 "Separate unpaired draft" = "مسودة منفصلة غير مرتبطة";
 "Service address" = "عنوان الخدمة";
+"Set up job alerts" = "إعداد تنبيهات الوظائف";
 "Set up my profile" = "إعداد ملفي الشخصي";
 "Set up or recover workspace access" = "إعداد الوصول إلى مساحة العمل أو استرجاعه";
 "Settings" = "الإعدادات";

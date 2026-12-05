@@ -50,7 +50,7 @@ private enum CareerChatHelpTopic: Equatable {
 @MainActor
 private enum CareerVoiceAction: Equatable {
     case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, firstEmployerType, cv, applicationStatus
-    case searchFromCV(DiscoveryQuery), saveFirstResult
+    case searchFromCV(DiscoveryQuery), saveFirstResult, checkWatchedSearch
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let englishJob = #"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))"#
@@ -120,7 +120,8 @@ private enum CareerVoiceAction: Equatable {
         switch direct {
         case .search(let query) where query.keywords.isEmpty:
             return (direct, false)
-        case .searchFromCV, .saveFirstResult, .followUps, .applicationStatus, .open(.followUps), .open(.continueReview), .open(.searchReview),
+        case .searchFromCV, .saveFirstResult, .followUps, .applicationStatus, .checkWatchedSearch,
+             .open(.followUps), .open(.continueReview), .open(.searchReview),
              .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult, .firstEmployerType:
             return (direct, false)
         default: break
@@ -219,6 +220,8 @@ private enum CareerVoiceAction: Equatable {
         case "watch this search", "watch my search", "set up job alerts", "notify me about new matches",
              "راقب هذا البحث", "راقب بحثي", "نبّهني بالوظائف المطابقة الجديدة":
             return .open(.jobAlerts)
+        case "check watched search now", "check my watched search", "تحقق من البحث المحفوظ الآن", "افحص بحثي المحفوظ":
+            return .checkWatchedSearch
         case "open job alerts", "show my job alerts", "manage job alerts", "manage my job alerts",
              "افتح تنبيهات الوظائف", "اعرض تنبيهات الوظائف", "إدارة تنبيهات الوظائف":
             return .open(.manageJobAlerts)
@@ -514,7 +517,9 @@ struct NativeVoiceAssistant: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
     @StateObject private var audio = CareerVoiceAudio()
+    @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @FocusState private var composing: Bool
+    @State private var focusFollowUp = false
     @State private var question = ""
     @State private var reply: String?
     @State private var turns: [CareerChatTurn] = []
@@ -544,6 +549,14 @@ struct NativeVoiceAssistant: View {
                             .focused($composing)
                             .disabled(audio.phase != .idle || working != nil)
                             .accessibilityIdentifier("voice.question")
+                            .id("voice.question")
+                            .task(id: focusFollowUp) {
+                                guard focusFollowUp else { return }
+                                await Task.yield()
+                                guard !Task.isCancelled, focusFollowUp else { return }
+                                composing = true
+                                focusFollowUp = false
+                            }
                         if !composing { composerActions }
                         if reply == nil, !composing, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
                            !applications.profileReadiness.resumeReady {
@@ -554,84 +567,7 @@ struct NativeVoiceAssistant: View {
                         }
                     }
                     if working != nil { ProgressView(l10n("Working…")) }
-                    if let reply {
-                        Section {
-                            Text(reply).textSelection(.enabled).accessibilityIdentifier("voice.reply").id("voice.reply")
-                            if appleReply {
-                                Text(l10n("Analyzed on this iPhone"))
-                                    .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
-                            }
-                            if let job = currentJobToSave {
-                                let bookmark = applications.savedBookmark(for: job.url)
-                                let saved = bookmark != nil
-                                let key = bookmark.flatMap { applications.savedComparisonKey(for: $0) }
-                                let title = key != nil ? "Open saved job" : saved ? "Open saved jobs" : "Save opportunity"
-                                Button {
-                                    if saved { openSavedJob(job) }
-                                    else { saveReviewedJob(job) }
-                                } label: {
-                                    Label(l10n(title),
-                                          systemImage: saved ? "heart" : "bookmark").frame(minHeight: 44)
-                                }
-                                .disabled(working != nil || (!saved && applications.busy))
-                                .accessibilityLabel(saved ? l10n(title)
-                                                    : l10n(title) + " · " + job.title + " · " + job.company)
-                                .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
-                                if let saveFeedback, saveFeedback.saved == saved {
-                                    Text(l10n.message(saveFeedback.message))
-                                        .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
-                                        .accessibilityIdentifier("chat.saveFeedback")
-                                } else if saved {
-                                    Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
-                                }
-                            }
-                            if resultSearchSessionID == discovery.searchSessionID, !discovery.isSearching,
-                               !discovery.criteriaChanged, !discovery.restoredResults, discovery.error == nil {
-                                let currentRevision = discovery.searchRevision
-                                Button(l10n("View search results")) {
-                                    navigation.openChatSearchResults(.results(currentRevision))
-                                }.frame(minHeight: 44).accessibilityIdentifier("voice.results")
-                                if (discovery.reviewMatchCount(at: currentRevision) ?? 0) > 0 {
-                                    Button {
-                                        open(.searchReview, searchRevision: currentRevision)
-                                    } label: {
-                                        Label(l10n("Review this search"), systemImage: "list.bullet.rectangle")
-                                            .frame(minHeight: 44)
-                                    }.accessibilityIdentifier("chat.reviewSearch")
-                                }
-                                if discovery.canOpenSearchAlerts(at: currentRevision) {
-                                    Button {
-                                        open(.jobAlerts, searchRevision: currentRevision)
-                                    } label: {
-                                        Label(l10n("New job alerts"), systemImage: "bell.badge").frame(minHeight: 44)
-                                    }.accessibilityIdentifier("chat.jobAlerts")
-                                }
-                            }
-                            if let employerResult, employerResult.searchID == discovery.searchSessionID,
-                               firstResult(at: discovery.searchRevision)?.id == employerResult.jobID {
-                                Button(l10n("View job details")) {
-                                    navigation.openChatSearchResults(.firstJob(employerResult.jobID))
-                                }.frame(minHeight: 44).accessibilityIdentifier("chat.employerPosting")
-                            }
-                            if replyDestination == .profile {
-                                Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
-                                    .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
-                            } else if replyDestination == .cvPicker, !applications.profileReadiness.resumeReady {
-                                chooseCVButton
-                            } else if replyDestination == .followUps {
-                                Button { open(.followUps, searchRevision: nil) } label: {
-                                    Label(l10n("View follow-ups"), systemImage: "calendar").frame(minHeight: 44)
-                                }.accessibilityIdentifier("chat.followUps")
-                            } else if replyDestination == .applicationActivity {
-                                Button { open(.applicationActivity, searchRevision: nil) } label: {
-                                    Label(l10n("View receipts"), systemImage: "list.bullet.rectangle").frame(minHeight: 44)
-                                }.accessibilityIdentifier("chat.applicationActivity")
-                            }
-                            Button { audio.read(reply, locale: speechLocale) } label: {
-                                Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
-                            }
-                        }
-                    }
+                    replySection
                     if !composing, trimmedQuestion.isEmpty, readyToSend {
                         quickPrompts
                     }
@@ -661,6 +597,19 @@ struct NativeVoiceAssistant: View {
                     await Task.yield()
                     guard !Task.isCancelled, !composing, trimmedQuestion.isEmpty else { return }
                     scroll.scrollTo("voice.reply", anchor: .top)
+                }
+                .toolbar {
+                    if reply != nil, readyToSend, !composing {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                scroll.scrollTo("voice.question", anchor: .top)
+                                focusFollowUp = true
+                            } label: {
+                                Label(l10n("Ask a follow-up"), systemImage: "square.and.pencil")
+                                    .labelStyle(.iconOnly)
+                            }.accessibilityIdentifier("chat.followUpComposer")
+                        }
+                    }
                 }
             }
             .navigationTitle(l10n("Chat"))
@@ -692,6 +641,91 @@ struct NativeVoiceAssistant: View {
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
                 audio.cancel()
+            }
+        }
+    }
+
+    @ViewBuilder private var replySection: some View {
+        if let reply {
+            Section {
+                Text(reply).textSelection(.enabled).accessibilityIdentifier("voice.reply").id("voice.reply")
+                if appleReply {
+                    Text(l10n("Analyzed on this iPhone"))
+                        .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("voice.engine")
+                }
+                if let job = currentJobToSave {
+                    let bookmark = applications.savedBookmark(for: job.url)
+                    let saved = bookmark != nil
+                    let key = bookmark.flatMap { applications.savedComparisonKey(for: $0) }
+                    let title = key != nil ? "Open saved job" : saved ? "Open saved jobs" : "Save opportunity"
+                    Button {
+                        if saved { openSavedJob(job) }
+                        else { saveReviewedJob(job) }
+                    } label: {
+                        Label(l10n(title),
+                              systemImage: saved ? "heart" : "bookmark").frame(minHeight: 44)
+                    }
+                    .disabled(working != nil || (!saved && applications.busy))
+                    .accessibilityLabel(saved ? l10n(title)
+                                        : l10n(title) + " · " + job.title + " · " + job.company)
+                    .accessibilityIdentifier(saved ? "chat.openSavedJobs" : "chat.saveOpportunity")
+                    if let saveFeedback, saveFeedback.saved == saved {
+                        Text(l10n.message(saveFeedback.message))
+                            .font(.footnote).foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
+                            .accessibilityIdentifier("chat.saveFeedback")
+                    } else if saved {
+                        Text(l10n("Saved for application review")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                if resultSearchSessionID == discovery.searchSessionID, !discovery.isSearching,
+                   !discovery.criteriaChanged, !discovery.restoredResults, discovery.error == nil {
+                    let currentRevision = discovery.searchRevision
+                    Button(l10n("View search results")) {
+                        navigation.openChatSearchResults(.results(currentRevision))
+                    }.frame(minHeight: 44).accessibilityIdentifier("voice.results")
+                    if (discovery.reviewMatchCount(at: currentRevision) ?? 0) > 0 {
+                        Button {
+                            open(.searchReview, searchRevision: currentRevision)
+                        } label: {
+                            Label(l10n("Review this search"), systemImage: "list.bullet.rectangle")
+                                .frame(minHeight: 44)
+                        }.accessibilityIdentifier("chat.reviewSearch")
+                    }
+                    if discovery.canOpenSearchAlerts(at: currentRevision) {
+                        Button {
+                            open(.jobAlerts, searchRevision: currentRevision)
+                        } label: {
+                            Label(l10n("New job alerts"), systemImage: "bell.badge").frame(minHeight: 44)
+                        }.accessibilityIdentifier("chat.jobAlerts")
+                    }
+                }
+                if let employerResult, employerResult.searchID == discovery.searchSessionID,
+                   firstResult(at: discovery.searchRevision)?.id == employerResult.jobID {
+                    Button(l10n("View job details")) {
+                        navigation.openChatSearchResults(.firstJob(employerResult.jobID))
+                    }.frame(minHeight: 44).accessibilityIdentifier("chat.employerPosting")
+                }
+                if replyDestination == .profile {
+                    Button(l10n("Open profile")) { open(.profile, searchRevision: nil) }
+                        .frame(minHeight: 44).accessibilityIdentifier("voice.profile")
+                } else if replyDestination == .cvPicker, !applications.profileReadiness.resumeReady {
+                    chooseCVButton
+                } else if replyDestination == .followUps {
+                    Button { open(.followUps, searchRevision: nil) } label: {
+                        Label(l10n("View follow-ups"), systemImage: "calendar").frame(minHeight: 44)
+                    }.accessibilityIdentifier("chat.followUps")
+                } else if replyDestination == .manageJobAlerts, savedJobAlertID != nil {
+                    Button { open(.manageJobAlerts, searchRevision: nil) } label: {
+                        Label(l10n("Open job alerts"), systemImage: "bell").frame(minHeight: 44)
+                    }.accessibilityIdentifier("chat.openWatchedSearch")
+                } else if replyDestination == .applicationActivity {
+                    Button { open(.applicationActivity, searchRevision: nil) } label: {
+                        Label(l10n("View receipts"), systemImage: "list.bullet.rectangle").frame(minHeight: 44)
+                    }.accessibilityIdentifier("chat.applicationActivity")
+                }
+                Button { audio.read(reply, locale: speechLocale) } label: {
+                    Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
+                }
             }
         }
     }
@@ -741,16 +775,39 @@ struct NativeVoiceAssistant: View {
     private var canAsk: Bool { readyToSend && !trimmedQuestion.isEmpty }
 
     private var quickPrompts: some View {
-        Section(l10n("Quick prompts")) {
-            if ignoredSearchSessionID != discovery.searchSessionID, let job = firstResult(at: discovery.searchRevision) {
-                if currentJobToSave != job, !applications.containsOpportunity(url: job.url) {
-                    quickPrompt("Save the first job", id: "saveFirst", icon: "bookmark")
-                }
-                quickPrompt("Compare the first result with my CV", id: "compareFirst", icon: "checklist")
+        let searchID = discovery.searchSessionID
+        let revision = discovery.searchRevision
+        let needsSearchActions = ignoredSearchSessionID != searchID && resultSearchSessionID != searchID
+        return Section(l10n("Quick prompts")) {
+            if !applications.availableReviews.isEmpty {
+                quickPrompt("Continue application review", action: .open(.continueReview), id: "continueReview", icon: "doc.text")
+            } else if needsSearchActions, (discovery.reviewMatchCount(at: revision) ?? 0) > 0 {
+                quickPrompt("Review this search", action: .open(.searchReview), id: "reviewSearch", icon: "list.clipboard")
             }
-            quickPrompt("Find jobs from my CV", id: "findFromCV", icon: "magnifyingglass")
-            quickPrompt("How many follow-ups are due?", id: "followUps", icon: "calendar")
-            quickPrompt("What is my application status?", id: "applicationStatus", icon: "list.bullet.rectangle")
+            if ignoredSearchSessionID != searchID, let job = firstResult(at: revision) {
+                if currentJobToSave != job, !applications.containsOpportunity(url: job.url) {
+                    quickPrompt("Save the first job", action: .saveFirstResult, id: "saveFirst", icon: "bookmark")
+                }
+                quickPrompt("Compare the first result with my CV", action: .compareFirstResult, id: "compareFirst", icon: "checklist")
+            }
+            if savedJobAlertID != nil {
+                if !searchAlerts.busy && !searchAlerts.storageProblem {
+                    quickPrompt("Check watched search now", action: .checkWatchedSearch, id: "checkWatch", icon: "arrow.clockwise")
+                }
+                if replyDestination != .manageJobAlerts {
+                    quickPrompt("Open job alerts", action: .open(.manageJobAlerts), id: "manageAlerts", icon: "bell")
+                }
+            } else if needsSearchActions, discovery.canOpenSearchAlerts(at: revision) {
+                quickPrompt("Set up job alerts", action: .open(.jobAlerts), id: "watchSearch", icon: "bell.badge")
+            }
+            if applications.profileReadiness.resumeReady {
+                quickPrompt("Find jobs from my CV", action: .searchFromCV(DiscoveryQuery(sources: discovery.query.sources)),
+                            id: "findFromCV", icon: "magnifyingglass")
+            } else if reply != nil, replyDestination != .cvPicker {
+                chooseCVButton
+            }
+            quickPrompt("How many follow-ups are due?", action: .followUps, id: "followUps", icon: "calendar")
+            quickPrompt("What is my application status?", action: .applicationStatus, id: "applicationStatus", icon: "list.bullet.rectangle")
             if reply == nil, let notice = CareerVoiceAction.appleAvailability(locale: speechLocale).notice {
                 Text(l10n(notice))
                     .font(.footnote).foregroundStyle(.secondary)
@@ -760,28 +817,44 @@ struct NativeVoiceAssistant: View {
         }
     }
 
-    private func quickPrompt(_ command: String, id: String, icon: String) -> some View {
-        let prompt = l10n(command)
-        return Button {
+    private func quickPrompt(_ command: String, action: CareerVoiceAction, id: String, icon: String) -> some View {
+        Button {
             guard !composing, trimmedQuestion.isEmpty else { return }
-            ask(prompt, revealReply: true)
+            ask(l10n(command), quickAction: action, revealReply: true)
         } label: {
-            Label(prompt, systemImage: icon)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+            promptLabel(command, icon: icon)
         }
         .accessibilityHint(l10n("Sends this prompt to Chat"))
         .accessibilityIdentifier("chat.prompt." + id)
     }
 
+    private func promptLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(NativeDesign.accent)
+                    .frame(width: 36, height: 36)
+                    .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+            }
+            Text(l10n(title))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     private var chooseCVButton: some View {
         Button { profileRoute = .chooseCV } label: {
-            Label(l10n("Choose a PDF CV"), systemImage: "doc.badge.plus").frame(minHeight: 44)
+            promptLabel("Choose a PDF CV", icon: "doc.badge.plus")
+                .foregroundStyle(NativeDesign.accent)
         }.accessibilityIdentifier("chat.chooseCV")
     }
 
     private func cancel() {
+        focusFollowUp = false
         startingVoice?.cancel()
         working?.cancel()
         if let pendingDraft, pendingDraft.scope == applications.workspaceScope,
@@ -809,7 +882,7 @@ struct NativeVoiceAssistant: View {
         ignoredSearchSessionID = discovery.searchSessionID
     }
 
-    private func ask(_ input: String, speak: Bool = false, revealReply: Bool = false) {
+    private func ask(_ input: String, quickAction: CareerVoiceAction? = nil, speak: Bool = false, revealReply: Bool = false) {
         let scope = applications.workspaceScope
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard readyToSend, !text.isEmpty, discovery.currentScope == scope else { return }
@@ -836,8 +909,13 @@ struct NativeVoiceAssistant: View {
                 pendingDraft = nil
                 working = nil
             }
-            let interpreted = await CareerVoiceAction.interpret(text, previous: previous, sources: sources,
+            let interpreted: (action: CareerVoiceAction?, usedApple: Bool)
+            if let quickAction {
+                interpreted = (quickAction, false)
+            } else {
+                interpreted = await CareerVoiceAction.interpret(text, previous: previous, sources: sources,
                                                                 locale: speechLocale, previousHelp: previousHelp)
+            }
             guard !Task.isCancelled, applications.workspaceScope == scope, discovery.currentScope == scope else { return }
             appleReply = interpreted.usedApple
             let answer = await respond(to: interpreted.action, question: text, searchRevision: searchRevision)
@@ -894,7 +972,7 @@ struct NativeVoiceAssistant: View {
     }
 
     private var savedJobAlertID: UUID? {
-        guard let watch = CareerSearchAlerts.shared.watch, watch.scope == discovery.currentScope else { return nil }
+        guard let watch = searchAlerts.watch, watch.scope == discovery.currentScope else { return nil }
         return watch.id
     }
 
@@ -960,7 +1038,7 @@ struct NativeVoiceAssistant: View {
             return l10n("Add a target role or headline to your profile first.")
         }
         if let issue = filled.validationError { return l10n.message(issue) }
-        CareerSearchAlerts.shared.clearOpenedAlert()
+        searchAlerts.clearOpenedAlert()
         discovery.query = filled
         replyDestination = .search
         return l10n("Check the suggested filters, then tap Search jobs.")
@@ -974,7 +1052,7 @@ struct NativeVoiceAssistant: View {
                 return l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))])
             }
             discovery.query = query
-            CareerSearchAlerts.shared.clearOpenedAlert()
+            searchAlerts.clearOpenedAlert()
             await discovery.search()
             guard !Task.isCancelled else { return "" }
             if let issue = discovery.error { return l10n.message(issue) }
@@ -1004,6 +1082,8 @@ struct NativeVoiceAssistant: View {
             return l10n.format("Due follow-ups · {0}", [count.formatted(.number.locale(l10n.locale))])
         case .applicationStatus:
             return await describeApplicationStatus()
+        case .checkWatchedSearch:
+            return await checkWatchedSearch()
         case .cv:
             replyDestination = .profile
             let readiness = applications.profileReadiness
@@ -1053,6 +1133,35 @@ struct NativeVoiceAssistant: View {
             return lines.joined(separator: "\n")
         case nil:
             return l10n("Try asking me to find jobs, open Saved, or check your CV.")
+        }
+    }
+
+    private func checkWatchedSearch() async -> String {
+        guard let watchID = savedJobAlertID, applications.workspaceScope == discovery.currentScope else {
+            return CareerAutomationFailure.noSavedSearch.localizedMessage(locale: l10n.locale)
+        }
+        switch await searchAlerts.checkNow() {
+        case .noSavedSearch:
+            return CareerAutomationFailure.noSavedSearch.localizedMessage(locale: l10n.locale)
+        case .busy:
+            return CareerAutomationFailure.checkInProgress.localizedMessage(locale: l10n.locale)
+        case .unreadable:
+            return CareerAutomationFailure.unreadableWatch.localizedMessage(locale: l10n.locale)
+        case .incomplete:
+            return CareerAutomationFailure.incompleteWatch.localizedMessage(locale: l10n.locale)
+        case .complete(let count, let titles, let earlierPendingCount):
+            guard !Task.isCancelled else { return "" }
+            if savedJobAlertID == watchID { replyDestination = .manageJobAlerts }
+            if earlierPendingCount > 0 {
+                return l10n.format("{0} new jobs found. {1} earlier jobs are still awaiting their scheduled notification.",
+                                   [count.formatted(.number.locale(l10n.locale)),
+                                    earlierPendingCount.formatted(.number.locale(l10n.locale))])
+            }
+            guard count > 0 else { return l10n("No new matches in the latest complete check.") }
+            let heading = count == 1 ? l10n("One new match found in the latest complete check.")
+                : l10n.format("{0} new matches found in the latest complete check.",
+                              [count.formatted(.number.locale(l10n.locale))])
+            return ([heading] + titles.prefix(3)).joined(separator: "\n")
         }
     }
 

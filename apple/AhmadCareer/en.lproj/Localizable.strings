@@ -219,6 +219,7 @@
 "Archived research" = "Archived research";
 "Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places." = "Arithmetic from your entries only. These temporary amounts are not saved. Target bonus is not guaranteed. Blank fields count as zero. Use a comma for thousands and a dot for decimals; Arabic digits and separators are accepted. Input with more than two decimal places is rejected. Monthly equivalents are displayed to two decimal places.";
 "Ask" = "Ask";
+"Ask a follow-up" = "Ask a follow-up";
 "Ask a question" = "Ask a question";
 "Ask for the budgeted pay range, its currency and payment frequency." = "Ask for the budgeted pay range, its currency and payment frequency.";
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";
@@ -1052,6 +1053,7 @@
 "Open employer page for {0} at {1}" = "Open employer page for {0} at {1}";
 "Open employer posting" = "Open employer posting";
 "Open iPhone Settings" = "Open iPhone Settings";
+"Open job alerts" = "Open job alerts";
 "Open job: {0} in {1}" = "Open job: {0} in {1}";
 "Open official application" = "Open official application";
 "Open original employer board" = "Open original employer board";
@@ -1584,6 +1586,7 @@
 "Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically." = "Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically.";
 "Separate unpaired draft" = "Separate unpaired draft";
 "Service address" = "Service address";
+"Set up job alerts" = "Set up job alerts";
 "Set up my profile" = "Set up my profile";
 "Set up or recover workspace access" = "Set up or recover workspace access";
 "Settings" = "Settings";
