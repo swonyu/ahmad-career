@@ -113,6 +113,10 @@ try{
       assert.equal(url.searchParams.get('country'), 'SA');
       assert.equal(url.searchParams.get('title_advanced'), '"Software Engineer" OR "Backend Engineer"');
       assert.equal(url.searchParams.get('currentness'), 'current');
+      assert.equal(url.searchParams.get('stale'), 'false');
+      assert.equal(url.searchParams.get('posting_status'), 'listed');
+      assert.deepEqual(url.searchParams.get('fields').split(','),
+        ['job_id', 'currentness', 'stale', 'employer_name', 'title', 'postings']);
       assert.equal(url.searchParams.get('limit'), '60');
       const saudiDate = new Date(base + 3 * 3_600_000).toISOString().slice(0, 10);
       const firstDay = new Date(Date.parse(saudiDate + 'T00:00:00+03:00') - 29 * 86_400_000);
@@ -150,6 +154,55 @@ try{
     const needsCredit = await call({path, requestHandler, environment});
     assert.deepEqual(needsCredit.data.jobs, []);
     assert.equal(needsCredit.data.limited, true);
+  });
+  await check('Slow bilingual CV feed recovers with one primary title and reports partial coverage', async () => {
+    const date = new Date(base - 86_400_000).toISOString();
+    const queries = [];
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (address, options) => {
+      const query = new URL(address).searchParams;
+      queries.push(query);
+      if (query.has('title_advanced')) {
+        return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+          time += DISCOVERY_LIMITS.requestMilliseconds;
+          reject(options.signal.reason);
+        }, {once: true}));
+      }
+      return Response.json({
+        data: [{
+          job_id: '00000000-0000-4000-8000-000000000903', currentness: 'current', stale: false,
+          title: {state: 'known', value: 'Hospital Operations Manager'},
+          employer_name: {state: 'known', value: 'Example Hospital'},
+          postings: [{
+            posting_status: 'listed', source: 'workable', source_posted_at: date,
+            posting_url: {state: 'known', value: 'https://careers.example.com/jobs/903'},
+            location: {state: 'known', value: {country: 'SA', city: 'Riyadh'}}
+          }]
+        }],
+        next_cursor: null
+      }, {headers: {'Cache-Control': 'private, no-store'}});
+    }});
+    const path = '/api/discovery/saudi-cv?title=Hospital+Operations&title=' + encodeURIComponent('إدارة المستشفى');
+    const result = await call({path, requestHandler, environment});
+    assert.equal(result.status, 200);
+    assert.equal(result.data.limited, true);
+    assert.equal(result.data.jobs[0]?.title, 'Hospital Operations Manager');
+    assert.equal(result.headers.get('Cache-Control'), 'no-store');
+    assert.equal(queries.length, 2);
+    assert.equal(queries[0].get('title_advanced'), '"Hospital Operations" OR "إدارة المستشفى"');
+    assert.equal(queries[1].get('title'), 'Hospital Operations');
+    assert.equal(queries[1].has('title_advanced'), false);
+    assert.equal(await cached('headcount:sa'), null);
+
+    const primary = 'Hospital Operations ' + 'a'.repeat(100);
+    const alternative = 'Clinical Administration ' + 'b'.repeat(92);
+    const longPath = '/api/discovery/saudi-cv?' + new URLSearchParams([['title', primary], ['title', alternative]]);
+    const longResult = await call({path: longPath, requestHandler, environment});
+    assert.equal(longResult.status, 200);
+    assert.equal(longResult.data.limited, true);
+    assert.equal(queries.length, 3);
+    assert.equal(queries[2].get('title'), primary);
+    assert.equal(queries[2].has('title_advanced'), false);
   });
   await check('Licensed CV feed stops at the provider quota and keeps the employer discovery route available', async () => {
     let requests = 0;

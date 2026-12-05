@@ -24,6 +24,9 @@ const SAUDI_CV_SOURCE = 'headcount:sa';
 const HEADCOUNT_JOB_URL = 'https://api.headcountlabs.com/v1/jobs';
 const HEADCOUNT_PAGE_SIZE = 60;
 const HEADCOUNT_RETRY_KEY = 'headcount_retry_until';
+const HEADCOUNT_TITLE_LIMIT = 200;
+// Leave time for transport before the iPhone's 12-second request timeout.
+const HEADCOUNT_SEARCH_MILLISECONDS = 10_000;
 class DiscoveryError extends Error {constructor(code,message,status=400,retrySeconds=0){super(message);this.code=code;this.status=status;this.retrySeconds=retrySeconds}}
 const invalid=(message='Use a supported employer board and valid search filters.')=>{throw new DiscoveryError('invalid_query',message)};
 const json=(status,data,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...headers}});
@@ -125,13 +128,21 @@ function saudiPostingWindowStart(now) {
 }
 
 function headcountRequest(titles, now) {
-  const address = new URL(HEADCOUNT_JOB_URL);
-  address.search = new URLSearchParams({
-    country: 'SA', currentness: 'current', posted_since: new Date(saudiPostingWindowStart(now)).toISOString(),
+  const url = new URL(HEADCOUNT_JOB_URL);
+  url.search = new URLSearchParams({
+    country: 'SA', currentness: 'current', stale: 'false', posting_status: 'listed',
+    posted_since: new Date(saudiPostingWindowStart(now)).toISOString(),
+    fields: 'job_id,currentness,stale,employer_name,title,postings',
     limit: String(HEADCOUNT_PAGE_SIZE)
   });
-  if (titles.length) address.searchParams.set('title_advanced', titles.map(title => '"' + title + '"').join(' OR '));
-  return address.href;
+  const selected = [];
+  for (const title of titles) {
+    const expression = [...selected, title].map(term => '"' + term + '"').join(' OR ');
+    if (expression.length <= HEADCOUNT_TITLE_LIMIT) selected.push(title);
+  }
+  if (selected.length === 1) url.searchParams.set('title', selected[0]);
+  if (selected.length > 1) url.searchParams.set('title_advanced', selected.map(title => '"' + title + '"').join(' OR '));
+  return {url, limited: selected.length < titles.length};
 }
 
 function headcountPostingURL(raw) {
@@ -243,6 +254,7 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       }
       const cvFeed = url.pathname === '/api/discovery/saudi-cv';
       if (!cvFeed && url.pathname !== '/api/discovery/search') return json(404,{ok:false,error:{code:'not_found',message:'This discovery route does not exist.'}});
+      const cvDeadline = cvFeed ? clock() + HEADCOUNT_SEARCH_MILLISECONDS : null;
       const titles = cvFeed ? cvFeedTitles(url) : [];
       const query = cvFeed ? null : parseQuery(url);
       if (cvFeed && !env.CAREER_HEADCOUNT_API_KEY) return json(200, {ok: true, version: 1, status: 'unconfigured', jobs: [], limited: false});
@@ -287,12 +299,26 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         const remaining = Math.ceil((Number(pause?.value ?? 0) - now()) / 1_000);
         const paused = seconds => new DiscoveryError('headcount_rate_limited', 'The licensed Saudi feed requested a pause.', 429, seconds);
         if (remaining > 0) throw paused(remaining);
-        await budget('headcount:global', 8);
-        await budget('headcount:' + client, 3);
         const stamp = now();
+        const search = headcountRequest(titles, stamp);
+        const fetchPage = async address => {
+          await budget('headcount:global', 8);
+          await budget('headcount:' + client, 3);
+          const {data} = await getJSON(address.href, cvDeadline, {id: SAUDI_CV_SOURCE});
+          return headcountJobs(data, now());
+        };
         try {
-          const {data} = await getJSON(headcountRequest(titles, stamp), stamp + DISCOVERY_LIMITS.requestMilliseconds, {id: SAUDI_CV_SOURCE});
-          return json(200, headcountJobs(data, now()), {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
+          let page;
+          try {
+            page = await fetchPage(search.url);
+            page.limited ||= search.limited;
+          } catch (error) {
+            if (error?.code !== 'source_timeout' || !search.url.searchParams.has('title_advanced') ||
+                request.signal.aborted || cvDeadline - now() < 1_000) throw error;
+            page = await fetchPage(headcountRequest(titles.slice(0, 1), stamp).url);
+            page.limited = true;
+          }
+          return json(200, page, {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
         } catch (error) {
           if (error?.code !== 'source_rate_limited') throw error;
           const until = Math.min(8_640_000_000_000_000, now() + error.retrySeconds * 1_000);
