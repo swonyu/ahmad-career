@@ -1023,6 +1023,8 @@ struct NativeSavedApplicationDetail: View {
     @State private var rememberedRecordScope: PhoneRecordScope?
     @State private var editingRecord = false
     @State private var reviewingVersions = false
+    @State private var draftingFollowUp = false
+    @State private var copiedFollowUp = false
     @State private var removing: PhoneLocalRemovalContext?
     @State private var addingLink = false
     @State private var adoption: PhoneRecordAdoptionContext?
@@ -1038,6 +1040,18 @@ struct NativeSavedApplicationDetail: View {
         applications.savedDetailOpportunity(id: id, rememberedIdentity: rememberedIdentity, rememberedOwner: rememberedOwner,
                                             rememberedRecordScope: rememberedRecordScope)
     }
+
+    private var followUpDraft: String? {
+        guard let job, applications.canDraftFollowUp(for: job) else { return nil }
+        let title = job["title"]?.string?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        guard !title.isEmpty else { return nil }
+        let company = job["company"]?.string?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        if company.isEmpty {
+            return l10n.format("Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.", [title])
+        }
+        return l10n.format("Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.", [title, company])
+    }
+
     var body: some View {
         NativeList {
             if let job {
@@ -1045,6 +1059,19 @@ struct NativeSavedApplicationDetail: View {
                     Text(job["title"]?.string ?? l10n("Opportunity")).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                     Text(job["company"]?.string ?? "").font(.headline)
                     if let location = job["location"]?.string, !location.isEmpty { Label(spokenListingLocation(location, l10n), systemImage: "mappin") }
+                    if job["recordOnly"]?.bool != true {
+                        Button(l10n("Open application workspace")) { navigation.openTab(2) }
+                            .frame(minHeight: 44).accessibilityIdentifier("saved.openApply")
+                    }
+                    if followUpDraft != nil {
+                        Button {
+                            copiedFollowUp = false
+                            draftingFollowUp = true
+                        } label: {
+                            Label(l10n("Draft a follow-up"), systemImage: "envelope.badge")
+                                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                        }.accessibilityIdentifier("saved.followUp.draft")
+                    }
                 }
                 let posting = PhoneSavedPosting(job: job)
                 if let posting {
@@ -1081,8 +1108,6 @@ struct NativeSavedApplicationDetail: View {
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }.accessibilityIdentifier("record.addSavedLink")
                         }
-                    } else {
-                        Button(l10n("Open application workspace")) { navigation.selectedTab = 2 }
                     }
                 } footer: {
                     Text(l10n("Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."))
@@ -1132,6 +1157,8 @@ struct NativeSavedApplicationDetail: View {
             }
             .sheet(isPresented: $editingRecord) { if let job { NativeModernRecordEditor(model: applications, job: job) } }
             .sheet(isPresented: $reviewingVersions) { if let job { NativeModernRecordVersions(model: applications, job: job) } }
+            .sheet(isPresented: $draftingFollowUp) { followUpDraftSheet }
+            .onChange(of: followUpDraft) { _ in draftingFollowUp = false }
             .sheet(item: $removing) { NativeSavedLinkRemoval(model: applications, context: $0) }
             .sheet(isPresented: $addingLink) {
                 if let job {
@@ -1153,6 +1180,36 @@ struct NativeSavedApplicationDetail: View {
             } message: {
                 Text(l10n("The record will belong to the workspace currently connected on this phone. Notes and earlier versions stay private, and any other version is kept for comparison. This does not restore a removed bookmark, upload notes, or contact an employer."))
             }
+    }
+}
+
+private extension NativeSavedApplicationDetail {
+    var followUpDraftSheet: some View {
+        NavigationStack {
+            NativeList {
+                if let draft = followUpDraft {
+                    Section {
+                        Text(verbatim: draft).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.followUp.text")
+                        Button {
+                            guard followUpDraft == draft else { return }
+                            UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: draft]],
+                                options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
+                            copiedFollowUp = true
+                            UIAccessibility.post(notification: .announcement, argument: l10n("Follow-up copied."))
+                        } label: {
+                            Label(l10n(copiedFollowUp ? "Follow-up copied." : "Copy follow-up"), systemImage: copiedFollowUp ? "checkmark" : "doc.on.doc")
+                                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                        }.accessibilityIdentifier("saved.followUp.copy")
+                    } footer: {
+                        Text(l10n("Review the draft and add the recipient before sending it yourself."))
+                    }
+                }
+            }
+            .navigationTitle(l10n("Follow-up draft")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(l10n("Done")) { draftingFollowUp = false } } }
+        }.tint(.careerAccent)
     }
 }
 

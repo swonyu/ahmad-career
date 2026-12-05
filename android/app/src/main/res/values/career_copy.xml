@@ -130,6 +130,7 @@
     <string name="c_86da4b5fd4a5" formatted="false">"Allow notifications in iPhone Settings"</string>
     <string name="c_b681cd8da93f" formatted="false">"Allow this employer to store and process my application"</string>
     <string name="c_4a888abfb62c" formatted="false">"Already reviewed · {0}"</string>
+    <string name="c_615dd12b757d" formatted="false">"An application review is waiting for you."</string>
     <string name="c_471bd6c7ef77" formatted="false">"An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available."</string>
     <string name="c_26a65fa8cb52" formatted="false">"An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available."</string>
     <string name="c_077d176eeec2" formatted="false">"An earlier dispatch did not record a durable result. Reconcile it before applying again."</string>
@@ -279,6 +280,7 @@
     <string name="c_b0135bb45037" formatted="false">"Check LinkedIn availability again"</string>
     <string name="c_cb100b205339" formatted="false">"Check all current search results again."</string>
     <string name="c_f0750058f390" formatted="false">"Check application options"</string>
+    <string name="c_257e45860d5b" formatted="false">"Check applications with an uncertain outcome before trying again."</string>
     <string name="c_8efb2035a282" formatted="false">"Check employer status"</string>
     <string name="c_5eae821ef729" formatted="false">"Check file fingerprint"</string>
     <string name="c_409eea869cae" formatted="false">"Check for new jobs with \\(.applicationName)"</string>
@@ -490,6 +492,7 @@
     <string name="c_9e3506fd9f0a" formatted="false">"Copies this public job link and role details. Your original notes and status stay here. Saving does not apply."</string>
     <string name="c_dc1487913c9c" formatted="false">"Copy could not be confirmed. Copy the value from its profile field instead."</string>
     <string name="c_524a10cd6465" formatted="false">"Copy draft and merge records"</string>
+    <string name="c_e56820c143ad" formatted="false">"Copy follow-up"</string>
     <string name="c_55463e516a11" formatted="false">"Copy saved links and private records"</string>
     <string name="c_5e2049d55795" formatted="false">"Copy selected drafts"</string>
     <string name="c_0706d86db439" formatted="false">"Copy this profile into the workspace draft"</string>
@@ -577,6 +580,7 @@
     <string name="c_0049612de69f" formatted="false">"Done typing"</string>
     <string name="c_30f62f19fc52" formatted="false">"Download the complete recovery file to keep these older records. Your saved phone data is unchanged. The file is an archive and cannot be imported or used to apply."</string>
     <string name="c_ebf12ef47cf5" formatted="false">"Draft"</string>
+    <string name="c_0275b56e93d4" formatted="false">"Draft a follow-up"</string>
     <string name="c_419ccdb50a81" formatted="false">"Draft details"</string>
     <string name="c_1cc01f2ac3ca" formatted="false">"Due follow-ups · {0}"</string>
     <string name="c_27c13a170b61" formatted="false">"Duplicate postings in this search · {0}"</string>
@@ -642,6 +646,7 @@
     <string name="c_326f70c7285f" formatted="false">"Enter a number from 0 to 60, or leave blank."</string>
     <string name="c_d00d10df7eee" formatted="false">"Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank."</string>
     <string name="c_3c5168de1403" formatted="false">"Enter an email address employers can reply to."</string>
+    <string name="c_d78d9211f945" formatted="false">"Enter contact details"</string>
     <string name="c_be30c0fbb1f3" formatted="false">"Enter relevant experience between 0 and 60 years."</string>
     <string name="c_ff8328b287c8" formatted="false">"Enter the HTTPS address from your application-service invitation."</string>
     <string name="c_f9fe872384b1" formatted="false">"Enter the code you just created. Connecting alone does not upload your profile or apply for a job."</string>
@@ -687,6 +692,7 @@
     <string name="c_4f5af4200fcb" formatted="false">"Find an employer in the catalog"</string>
     <string name="c_389c1684fa63" formatted="false">"Find jobs from my CV"</string>
     <string name="c_ac5a69decea2" formatted="false">"Find jobs with \\(.applicationName)"</string>
+    <string name="c_43a54e4ffc7d" formatted="false">"Find my next step"</string>
     <string name="c_4622feb5d8e0" formatted="false">"Find opportunities"</string>
     <string name="c_a39024eeb019" formatted="false">"Finish or stop this opportunity\'s application review before removing the saved link."</string>
     <string name="c_551d6bdb4270" formatted="false">"First or single name"</string>
@@ -704,10 +710,12 @@
     <string name="c_ee9fdf2a4db5" formatted="false">"Follow up · "</string>
     <string name="c_f7d5e473bdb6" formatted="false">"Follow up · {0}"</string>
     <string name="c_c97be9731957" formatted="false">"Follow up:"</string>
+    <string name="c_d94c59cd6626" formatted="false">"Follow-up copied."</string>
     <string name="c_a0d385abbe56" formatted="false">"Follow-up date"</string>
     <string name="c_9f37a280bd1b" formatted="false">"Follow-up date (optional)"</string>
     <string name="c_fd4f977bf247" formatted="false">"Follow-up date · "</string>
     <string name="c_8f595167565b" formatted="false">"Follow-up date · {0}"</string>
+    <string name="c_273147228204" formatted="false">"Follow-up draft"</string>
     <string name="c_0a8163f2829e" formatted="false">"Follow-up due:"</string>
     <string name="c_ead46b281c81" formatted="false">"Follow-up reminders"</string>
     <string name="c_66965a0c616a" formatted="false">"Follow-up reminders are off."</string>
@@ -736,6 +744,8 @@
     <string name="c_c400cce4dc9a" formatted="false">"Hays 2025 guide · page 38"</string>
     <string name="c_097154a5f88a" formatted="false">"Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges."</string>
     <string name="c_c5f5a4c81575" formatted="false">"Headline"</string>
+    <string name="c_6667db0e01f5" formatted="false">"Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you."</string>
+    <string name="c_2c0dc819b191" formatted="false">"Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you."</string>
     <string name="c_3e382536ad47" formatted="false">"Help and support"</string>
     <string name="c_54dcc61154fa" formatted="false">"Hide advanced setup"</string>
     <string name="c_fdd187ed013c" formatted="false">"Hide comparison"</string>
@@ -1047,6 +1057,7 @@
     <string name="c_3be8c0d20d74" formatted="false">"Open Apply to confirm and prepare your selected applications."</string>
     <string name="c_d3c2659c1d9f" formatted="false">"Open Apply to review drafts and application status."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
+    <string name="c_9c3451e933c5" formatted="false">"Open Search"</string>
     <string name="c_7a4db1295369" formatted="false">"Open Search and enter a role or city."</string>
     <string name="c_6870441ad36f" formatted="false">"Open Search to recover your saved search."</string>
     <string name="c_b511dc3e12ac" formatted="false">"Open a closed job to change its stage."</string>
@@ -1407,6 +1418,7 @@
     <string name="c_718a99836d9f" formatted="false">"Review status checked. You can update with your answers."</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted."</string>
     <string name="c_c6c85f025ebb" formatted="false">"Review the details found in your PDF before saving your profile."</string>
+    <string name="c_678de6da0bec" formatted="false">"Review the draft and add the recipient before sending it yourself."</string>
     <string name="c_686cbf9182ae" formatted="false">"Review the eligible jobs before approving."</string>
     <string name="c_a67aca1bebfd" formatted="false">"Review the employer\'s current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission."</string>
     <string name="c_1e177e6c4a02" formatted="false">"Review the exact details below. Only eligible applications in this review will be sent."</string>
@@ -1427,6 +1439,7 @@
     <string name="c_a0de7bb16481" formatted="false">"Review what will be shared."</string>
     <string name="c_7bef09af94a5" formatted="false">"Review your application profile"</string>
     <string name="c_8ac37b6e6411" formatted="false">"Review your preparation steps and record what you have completed."</string>
+    <string name="c_97919a184221" formatted="false">"Review your watched search for new jobs."</string>
     <string name="c_dc719d269b13" formatted="false">"Reviewed CV"</string>
     <string name="c_b79b3a411c29" formatted="false">"Riyadh"</string>
     <string name="c_730e4a0fc92b" formatted="false">"Role keywords"</string>
@@ -1656,6 +1669,7 @@
     <string name="c_6c40a98bf2f2" formatted="false">"Start a fresh search"</string>
     <string name="c_c964acc33ae2" formatted="false">"Start a fresh search to continue."</string>
     <string name="c_a54b70bf12de" formatted="false">"Start a job search"</string>
+    <string name="c_032f754b7411" formatted="false">"Start a search for the jobs you want."</string>
     <string name="c_07595e0d7d72" formatted="false">"Start a separate phone workspace"</string>
     <string name="c_4c15103c8011" formatted="false">"Start listening"</string>
     <string name="c_21a1e4711767" formatted="false">"Start with a quick prompt to find jobs or check your applications."</string>

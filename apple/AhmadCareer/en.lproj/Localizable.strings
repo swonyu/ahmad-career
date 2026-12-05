@@ -128,6 +128,7 @@
 "Allow notifications in iPhone Settings" = "Allow notifications in iPhone Settings";
 "Allow this employer to store and process my application" = "Allow this employer to store and process my application";
 "Already reviewed · {0}" = "Already reviewed · {0}";
+"An application review is waiting for you." = "An application review is waiting for you.";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available.";
 "An earlier dispatch did not record a durable result. Reconcile it before applying again." = "An earlier dispatch did not record a durable result. Reconcile it before applying again.";
@@ -277,6 +278,7 @@
 "Check LinkedIn availability again" = "Check LinkedIn availability again";
 "Check all current search results again." = "Check all current search results again.";
 "Check application options" = "Check application options";
+"Check applications with an uncertain outcome before trying again." = "Check applications with an uncertain outcome before trying again.";
 "Check employer status" = "Check employer status";
 "Check file fingerprint" = "Check file fingerprint";
 "Check for new jobs with \\(.applicationName)" = "Check for new jobs with \\(.applicationName)";
@@ -488,6 +490,7 @@
 "Copies this public job link and role details. Your original notes and status stay here. Saving does not apply." = "Copies this public job link and role details. Your original notes and status stay here. Saving does not apply.";
 "Copy could not be confirmed. Copy the value from its profile field instead." = "Copy could not be confirmed. Copy the value from its profile field instead.";
 "Copy draft and merge records" = "Copy draft and merge records";
+"Copy follow-up" = "Copy follow-up";
 "Copy saved links and private records" = "Copy saved links and private records";
 "Copy selected drafts" = "Copy selected drafts";
 "Copy this profile into the workspace draft" = "Copy this profile into the workspace draft";
@@ -575,6 +578,7 @@
 "Done typing" = "Done typing";
 "Download the complete recovery file to keep these older records. Your saved phone data is unchanged. The file is an archive and cannot be imported or used to apply." = "Download the complete recovery file to keep these older records. Your saved phone data is unchanged. The file is an archive and cannot be imported or used to apply.";
 "Draft" = "Draft";
+"Draft a follow-up" = "Draft a follow-up";
 "Draft details" = "Draft details";
 "Due follow-ups · {0}" = "Due follow-ups · {0}";
 "Duplicate postings in this search · {0}" = "Duplicate postings in this search · {0}";
@@ -640,6 +644,7 @@
 "Enter a number from 0 to 60, or leave blank." = "Enter a number from 0 to 60, or leave blank.";
 "Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank." = "Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank.";
 "Enter an email address employers can reply to." = "Enter an email address employers can reply to.";
+"Enter contact details" = "Enter contact details";
 "Enter relevant experience between 0 and 60 years." = "Enter relevant experience between 0 and 60 years.";
 "Enter the HTTPS address from your application-service invitation." = "Enter the HTTPS address from your application-service invitation.";
 "Enter the code you just created. Connecting alone does not upload your profile or apply for a job." = "Enter the code you just created. Connecting alone does not upload your profile or apply for a job.";
@@ -685,6 +690,7 @@
 "Find an employer in the catalog" = "Find an employer in the catalog";
 "Find jobs from my CV" = "Find jobs from my CV";
 "Find jobs with \\(.applicationName)" = "Find jobs with \\(.applicationName)";
+"Find my next step" = "Find my next step";
 "Find opportunities" = "Find opportunities";
 "Finish or stop this opportunity's application review before removing the saved link." = "Finish or stop this opportunity's application review before removing the saved link.";
 "First or single name" = "First or single name";
@@ -702,10 +708,12 @@
 "Follow up · " = "Follow up · ";
 "Follow up · {0}" = "Follow up · {0}";
 "Follow up:" = "Follow up:";
+"Follow-up copied." = "Follow-up copied.";
 "Follow-up date" = "Follow-up date";
 "Follow-up date (optional)" = "Follow-up date (optional)";
 "Follow-up date · " = "Follow-up date · ";
 "Follow-up date · {0}" = "Follow-up date · {0}";
+"Follow-up draft" = "Follow-up draft";
 "Follow-up due:" = "Follow-up due:";
 "Follow-up reminders" = "Follow-up reminders";
 "Follow-up reminders are off." = "Follow-up reminders are off.";
@@ -734,6 +742,8 @@
 "Hays 2025 guide · page 38" = "Hays 2025 guide · page 38";
 "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges." = "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges.";
 "Headline" = "Headline";
+"Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you." = "Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.";
+"Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you." = "Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.";
 "Help and support" = "Help and support";
 "Hide advanced setup" = "Hide advanced setup";
 "Hide comparison" = "Hide comparison";
@@ -1045,6 +1055,7 @@
 "Open Apply to confirm and prepare your selected applications." = "Open Apply to confirm and prepare your selected applications.";
 "Open Apply to review drafts and application status." = "Open Apply to review drafts and application status.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
+"Open Search" = "Open Search";
 "Open Search and enter a role or city." = "Open Search and enter a role or city.";
 "Open Search to recover your saved search." = "Open Search to recover your saved search.";
 "Open a closed job to change its stage." = "Open a closed job to change its stage.";
@@ -1405,6 +1416,7 @@
 "Review status checked. You can update with your answers." = "Review status checked. You can update with your answers.";
 "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted." = "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted.";
 "Review the details found in your PDF before saving your profile." = "Review the details found in your PDF before saving your profile.";
+"Review the draft and add the recipient before sending it yourself." = "Review the draft and add the recipient before sending it yourself.";
 "Review the eligible jobs before approving." = "Review the eligible jobs before approving.";
 "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission." = "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission.";
 "Review the exact details below. Only eligible applications in this review will be sent." = "Review the exact details below. Only eligible applications in this review will be sent.";
@@ -1425,6 +1437,7 @@
 "Review what will be shared." = "Review what will be shared.";
 "Review your application profile" = "Review your application profile";
 "Review your preparation steps and record what you have completed." = "Review your preparation steps and record what you have completed.";
+"Review your watched search for new jobs." = "Review your watched search for new jobs.";
 "Reviewed CV" = "Reviewed CV";
 "Riyadh" = "Riyadh";
 "Role keywords" = "Role keywords";
@@ -1654,6 +1667,7 @@
 "Start a fresh search" = "Start a fresh search";
 "Start a fresh search to continue." = "Start a fresh search to continue.";
 "Start a job search" = "Start a job search";
+"Start a search for the jobs you want." = "Start a search for the jobs you want.";
 "Start a separate phone workspace" = "Start a separate phone workspace";
 "Start listening" = "Start listening";
 "Start with a quick prompt to find jobs or check your applications." = "Start with a quick prompt to find jobs or check your applications.";

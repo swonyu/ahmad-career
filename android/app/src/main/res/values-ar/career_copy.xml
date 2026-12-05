@@ -130,6 +130,7 @@
     <string name="c_86da4b5fd4a5" formatted="false">"السماح بالإشعارات في إعدادات iPhone"</string>
     <string name="c_b681cd8da93f" formatted="false">"أسمح لجهة العمل هذه بتخزين طلبي ومعالجته"</string>
     <string name="c_4a888abfb62c" formatted="false">"سبقت مراجعتها · {0}"</string>
+    <string name="c_615dd12b757d" formatted="false">"لديك طلب تقديم ينتظر المراجعة."</string>
     <string name="c_471bd6c7ef77" formatted="false">"ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا."</string>
     <string name="c_26a65fa8cb52" formatted="false">"ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا."</string>
     <string name="c_077d176eeec2" formatted="false">"لم يُسجَّل لإرسال سابق نتيجة ثابتة. تحقّق من نتيجته قبل التقديم مجددًا."</string>
@@ -279,6 +280,7 @@
     <string name="c_b0135bb45037" formatted="false">"إعادة التحقق من توفر تسجيل الدخول عبر LinkedIn"</string>
     <string name="c_cb100b205339" formatted="false">"تحقّق مجددًا من جميع نتائج البحث الحالي."</string>
     <string name="c_f0750058f390" formatted="false">"التحقق من خيارات التقديم"</string>
+    <string name="c_257e45860d5b" formatted="false">"تحقّق من الطلبات التي لم تتأكد نتيجتها قبل إعادة المحاولة."</string>
     <string name="c_8efb2035a282" formatted="false">"التحقق من الحالة لدى جهة العمل"</string>
     <string name="c_5eae821ef729" formatted="false">"التحقق من بصمة الملف"</string>
     <string name="c_409eea869cae" formatted="false">"تحقق من وظائف جديدة باستخدام \\(.applicationName)"</string>
@@ -490,6 +492,7 @@
     <string name="c_9e3506fd9f0a" formatted="false">"ينسخ رابط الوظيفة العام وتفاصيلها. وتبقى ملاحظاتك وحالتك الأصليتان هنا. الحفظ لا يقدّم طلب توظيف."</string>
     <string name="c_dc1487913c9c" formatted="false">"تعذّر تأكيد النسخ. انسخ القيمة من حقلها في الملف الشخصي."</string>
     <string name="c_524a10cd6465" formatted="false">"نسخ المسودة ودمج السجلات"</string>
+    <string name="c_e56820c143ad" formatted="false">"انسخ رسالة المتابعة"</string>
     <string name="c_55463e516a11" formatted="false">"نسخ الروابط المحفوظة والسجلات الخاصة"</string>
     <string name="c_5e2049d55795" formatted="false">"نسخ المسودات المختارة"</string>
     <string name="c_0706d86db439" formatted="false">"نسخ هذا الملف الشخصي إلى مسودة مساحة العمل"</string>
@@ -577,6 +580,7 @@
     <string name="c_0049612de69f" formatted="false">"انتهيت من الكتابة"</string>
     <string name="c_30f62f19fc52" formatted="false">"نزّل ملف الاسترداد الكامل للاحتفاظ بهذه السجلات القديمة. بياناتك المحفوظة على الهاتف لم تتغير. الملف للأرشفة ولا يمكن استيراده أو استخدامه للتقديم."</string>
     <string name="c_ebf12ef47cf5" formatted="false">"مسودة"</string>
+    <string name="c_0275b56e93d4" formatted="false">"جهّز رسالة متابعة"</string>
     <string name="c_419ccdb50a81" formatted="false">"تفاصيل المسودة"</string>
     <string name="c_1cc01f2ac3ca" formatted="false">"المتابعات المستحقة · {0}"</string>
     <string name="c_27c13a170b61" formatted="false">"إعلانات مكررة في هذا البحث · {0}"</string>
@@ -642,6 +646,7 @@
     <string name="c_326f70c7285f" formatted="false">"أدخل عددًا من 0 إلى 60، أو اترك الحقل فارغًا."</string>
     <string name="c_d00d10df7eee" formatted="false">"أدخل مبلغًا شهريًا صحيحًا بالريال السعودي من 0 إلى 1,000,000، أو اتركه فارغًا."</string>
     <string name="c_3c5168de1403" formatted="false">"أدخل بريدًا إلكترونيًا يمكن لجهات العمل الرد عليه."</string>
+    <string name="c_d78d9211f945" formatted="false">"أدخل بيانات التواصل"</string>
     <string name="c_be30c0fbb1f3" formatted="false">"أدخل خبرة ذات صلة من 0 إلى 60 سنة."</string>
     <string name="c_ff8328b287c8" formatted="false">"أدخل عنوان HTTPS الوارد في دعوتك إلى خدمة التقديم."</string>
     <string name="c_f9fe872384b1" formatted="false">"أدخل الرمز الذي أنشأته للتو. الاتصال وحده لا يرفع ملفك الشخصي ولا يقدّم طلب توظيف."</string>
@@ -687,6 +692,7 @@
     <string name="c_4f5af4200fcb" formatted="false">"البحث عن جهة عمل في الدليل"</string>
     <string name="c_389c1684fa63" formatted="false">"ابحث عن وظائف بسيرتي الذاتية"</string>
     <string name="c_ac5a69decea2" formatted="false">"اعثر على وظائف باستخدام \\(.applicationName)"</string>
+    <string name="c_43a54e4ffc7d" formatted="false">"حدّد خطوتي التالية"</string>
     <string name="c_4622feb5d8e0" formatted="false">"البحث عن فرص"</string>
     <string name="c_a39024eeb019" formatted="false">"أكمل مراجعة التقديم لهذه الفرصة أو أوقفها قبل إزالة الرابط المحفوظ."</string>
     <string name="c_551d6bdb4270" formatted="false">"الاسم الأول أو الاسم الوحيد"</string>
@@ -704,10 +710,12 @@
     <string name="c_ee9fdf2a4db5" formatted="false">"متابعة · "</string>
     <string name="c_f7d5e473bdb6" formatted="false">"متابعة · {0}"</string>
     <string name="c_c97be9731957" formatted="false">"المتابعة:"</string>
+    <string name="c_d94c59cd6626" formatted="false">"تم نسخ رسالة المتابعة."</string>
     <string name="c_a0d385abbe56" formatted="false">"تاريخ المتابعة"</string>
     <string name="c_9f37a280bd1b" formatted="false">"تاريخ المتابعة (اختياري)"</string>
     <string name="c_fd4f977bf247" formatted="false">"تاريخ المتابعة · "</string>
     <string name="c_8f595167565b" formatted="false">"تاريخ المتابعة · {0}"</string>
+    <string name="c_273147228204" formatted="false">"مسودة رسالة متابعة"</string>
     <string name="c_0a8163f2829e" formatted="false">"حان موعد المتابعة:"</string>
     <string name="c_ead46b281c81" formatted="false">"تذكيرات المتابعة"</string>
     <string name="c_66965a0c616a" formatted="false">"تذكيرات المتابعة متوقفة."</string>
@@ -736,6 +744,8 @@
     <string name="c_c400cce4dc9a" formatted="false">"دليل Hays 2025 · الصفحة 38"</string>
     <string name="c_097154a5f88a" formatted="false">"Hays 2025: إجمالي الأجر الثابت الشهري، بما فيه البدلات الثابتة، استنادًا إلى بيانات الربع الرابع من 2024 للسوق السعودية عمومًا. هذه ليست نطاقات للراتب الأساسي."</string>
     <string name="c_c5f5a4c81575" formatted="false">"العنوان المهني"</string>
+    <string name="c_6667db0e01f5" formatted="false">"مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0} لدى {1}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم."</string>
+    <string name="c_2c0dc819b191" formatted="false">"مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم."</string>
     <string name="c_3e382536ad47" formatted="false">"المساعدة والدعم"</string>
     <string name="c_54dcc61154fa" formatted="false">"إخفاء الإعداد المتقدم"</string>
     <string name="c_fdd187ed013c" formatted="false">"إخفاء المقارنة"</string>
@@ -1047,6 +1057,7 @@
     <string name="c_3be8c0d20d74" formatted="false">"افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة."</string>
     <string name="c_d3c2659c1d9f" formatted="false">"افتح التقديم لمراجعة المسودات وحالة طلبات التقديم."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
+    <string name="c_9c3451e933c5" formatted="false">"افتح البحث"</string>
     <string name="c_7a4db1295369" formatted="false">"افتح البحث وأدخل المسمى الوظيفي أو المدينة."</string>
     <string name="c_6870441ad36f" formatted="false">"افتح البحث لاستعادة بحثك المحفوظ."</string>
     <string name="c_b511dc3e12ac" formatted="false">"افتح وظيفة مغلقة لتغيير مرحلتها."</string>
@@ -1407,6 +1418,7 @@
     <string name="c_718a99836d9f" formatted="false">"تم التحقق من حالة المراجعة. يمكنك تحديثها بإجاباتك."</string>
     <string name="c_7f8c9a0f95ad" formatted="false">"راجع الإضافات قبل الاستعادة. تُحفظ السجلات والملف وقائمة التحقق الحالية كما هي. لا يُنسخ شيء إلى حساب ولا يُرفَع أو يُقدَّم."</string>
     <string name="c_c6c85f025ebb" formatted="false">"راجع البيانات المستخرجة من ملف PDF قبل حفظ ملف التقديم."</string>
+    <string name="c_678de6da0bec" formatted="false">"راجع المسودة وأضف المستلم قبل إرسالها."</string>
     <string name="c_686cbf9182ae" formatted="false">"راجع الوظائف المتاحة للتقديم قبل الموافقة."</string>
     <string name="c_a67aca1bebfd" formatted="false">"راجع متطلبات جهة العمل الحالية. يُتحقق من إمكانية التقديم التلقائي في مساحة عمل التقديم؛ فتح هذا الرابط أو مشاركته لا يُحتسب إرسال طلب."</string>
     <string name="c_1e177e6c4a02" formatted="false">"راجع التفاصيل الدقيقة أدناه. ستُرسل فقط الطلبات المؤهلة ضمن هذه المراجعة."</string>
@@ -1427,6 +1439,7 @@
     <string name="c_a0de7bb16481" formatted="false">"راجع ما ستتم مشاركته."</string>
     <string name="c_7bef09af94a5" formatted="false">"راجع ملف التقديم"</string>
     <string name="c_8ac37b6e6411" formatted="false">"راجع خطوات الاستعداد للتقديم وسجّل ما أنجزته."</string>
+    <string name="c_97919a184221" formatted="false">"راجع البحث الذي تتابعه للاطّلاع على الوظائف الجديدة."</string>
     <string name="c_dc719d269b13" formatted="false">"السيرة الذاتية التي تمت مراجعتها"</string>
     <string name="c_b79b3a411c29" formatted="false">"الرياض"</string>
     <string name="c_730e4a0fc92b" formatted="false">"الكلمات المفتاحية للوظيفة"</string>
@@ -1656,6 +1669,7 @@
     <string name="c_6c40a98bf2f2" formatted="false">"بدء بحث جديد"</string>
     <string name="c_c964acc33ae2" formatted="false">"ابدأ بحثًا جديدًا للمتابعة."</string>
     <string name="c_a54b70bf12de" formatted="false">"ابدأ البحث عن وظائف"</string>
+    <string name="c_032f754b7411" formatted="false">"ابدأ البحث عن الوظائف التي تريدها."</string>
     <string name="c_07595e0d7d72" formatted="false">"بدء مساحة عمل منفصلة على الهاتف"</string>
     <string name="c_4c15103c8011" formatted="false">"ابدأ الاستماع"</string>
     <string name="c_21a1e4711767" formatted="false">"استخدم طلبًا جاهزًا للعثور على وظائف أو لمراجعة طلبات التقديم."</string>

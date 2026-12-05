@@ -50,7 +50,7 @@ private enum CareerChatHelpTopic: Equatable {
 @MainActor
 private enum CareerVoiceAction: Equatable {
     case search(DiscoveryQuery), followUps, analyzeFirstResult, compareFirstResult, firstEmployerType, cv, applicationStatus
-    case searchFromCV(DiscoveryQuery), saveFirstResult, checkWatchedSearch
+    case searchFromCV(DiscoveryQuery), saveFirstResult, checkWatchedSearch, nextStep
     case open(CareerChatDestination), help(CareerChatHelpTopic)
     private static let followUpCity = #"^(in |and in |في |وفي )"#
     private static let englishJob = #"(?:jobs?|roles?|openings?|positions?|vacanc(?:y|ies))"#
@@ -120,7 +120,7 @@ private enum CareerVoiceAction: Equatable {
         switch direct {
         case .search(let query) where query.keywords.isEmpty:
             return (direct, false)
-        case .searchFromCV, .saveFirstResult, .followUps, .applicationStatus, .checkWatchedSearch,
+        case .searchFromCV, .saveFirstResult, .followUps, .applicationStatus, .checkWatchedSearch, .nextStep,
              .open(.followUps), .open(.continueReview), .open(.searchReview),
              .open(.jobAlerts), .open(.manageJobAlerts), .open(.cvPicker), .compareFirstResult, .firstEmployerType:
             return (direct, false)
@@ -199,6 +199,7 @@ private enum CareerVoiceAction: Equatable {
              "view follow-ups", "افتح متابعاتي", "اعرض متابعاتي", "اعرض المتابعات": return .open(.followUps)
         case "continue application review", "continue my application review", "resume my application review",
              "تابع مراجعة طلباتي", "أكمل مراجعة طلباتي", "اكمل مراجعة طلباتي": return .open(.continueReview)
+        case "find my next step", "show my next step", "ما خطوتي التالية", "حدّد خطوتي التالية": return .nextStep
         case "application status", "my application status", "what is my application status", "check my application status",
              "how can i check my application status", "what's the status of my applications", "what’s the status of my applications",
              "how many applications did i send", "how many applications have i sent", "how many jobs have i applied to",
@@ -714,6 +715,10 @@ struct NativeVoiceAssistant: View {
                     Button { open(.followUps, searchRevision: nil) } label: {
                         Label(l10n("View follow-ups"), systemImage: "calendar").frame(minHeight: 44)
                     }.accessibilityIdentifier("chat.followUps")
+                } else if replyDestination == .continueReview, !applications.availableReviews.isEmpty {
+                    Button { open(.continueReview, searchRevision: nil) } label: {
+                        Label(l10n("Continue application review"), systemImage: "doc.text").frame(minHeight: 44)
+                    }.accessibilityIdentifier("chat.continueReview")
                 } else if replyDestination == .manageJobAlerts, savedJobAlertID != nil {
                     Button { open(.manageJobAlerts, searchRevision: nil) } label: {
                         Label(l10n("Open job alerts"), systemImage: "bell").frame(minHeight: 44)
@@ -722,6 +727,10 @@ struct NativeVoiceAssistant: View {
                     Button { open(.applicationActivity, searchRevision: nil) } label: {
                         Label(l10n("View receipts"), systemImage: "list.bullet.rectangle").frame(minHeight: 44)
                     }.accessibilityIdentifier("chat.applicationActivity")
+                } else if replyDestination == .search {
+                    Button { navigation.openSearchForm() } label: {
+                        Label(l10n("Open Search"), systemImage: "magnifyingglass").frame(minHeight: 44)
+                    }.accessibilityIdentifier("chat.openSearch")
                 }
                 Button { audio.read(reply, locale: speechLocale) } label: {
                     Label(l10n("Read reply aloud"), systemImage: "speaker.wave.2").frame(minHeight: 44)
@@ -779,8 +788,11 @@ struct NativeVoiceAssistant: View {
         let revision = discovery.searchRevision
         let needsSearchActions = ignoredSearchSessionID != searchID && resultSearchSessionID != searchID
         return Section(l10n("Quick prompts")) {
+            quickPrompt("Find my next step", action: .nextStep, id: "nextStep", icon: "checklist")
             if !applications.availableReviews.isEmpty {
-                quickPrompt("Continue application review", action: .open(.continueReview), id: "continueReview", icon: "doc.text")
+                if replyDestination != .continueReview {
+                    quickPrompt("Continue application review", action: .open(.continueReview), id: "continueReview", icon: "doc.text")
+                }
             } else if needsSearchActions, (discovery.reviewMatchCount(at: revision) ?? 0) > 0 {
                 quickPrompt("Review this search", action: .open(.searchReview), id: "reviewSearch", icon: "list.clipboard")
             }
@@ -1084,6 +1096,8 @@ struct NativeVoiceAssistant: View {
             return await describeApplicationStatus()
         case .checkWatchedSearch:
             return await checkWatchedSearch()
+        case .nextStep:
+            return describeNextStep()
         case .cv:
             replyDestination = .profile
             let readiness = applications.profileReadiness
@@ -1134,6 +1148,31 @@ struct NativeVoiceAssistant: View {
         case nil:
             return l10n("Try asking me to find jobs, open Saved, or check your CV.")
         }
+    }
+
+    private func describeNextStep() -> String {
+        if applications.displayUncertainApplicationCount > 0 {
+            replyDestination = .applicationActivity
+            return l10n("Check applications with an uncertain outcome before trying again.")
+        }
+        if let due = applications.dueFollowUpCount(on: PhoneRecordDay.string(Date())), due > 0 {
+            replyDestination = .followUps
+            return l10n.format("Due follow-ups · {0}", [due.formatted(.number.locale(l10n.locale))])
+        }
+        if !applications.availableReviews.isEmpty {
+            replyDestination = .continueReview
+            return l10n("An application review is waiting for you.")
+        }
+        if let setup = applications.preparationProfileSetup {
+            replyDestination = setup.choosePDF ? .cvPicker : .profile
+            return l10n(setup.title)
+        }
+        if savedJobAlertID != nil {
+            replyDestination = .manageJobAlerts
+            return l10n("Review your watched search for new jobs.")
+        }
+        replyDestination = .search
+        return l10n("Start a search for the jobs you want.")
     }
 
     private func checkWatchedSearch() async -> String {

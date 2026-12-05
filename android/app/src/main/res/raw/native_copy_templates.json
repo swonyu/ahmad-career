@@ -48,6 +48,15 @@
     "arguments": 1
   },
   {
+    "key": "Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.",
+    "parts": [
+      "Hello,\n\nI’m following up on my application for ",
+      " at ",
+      ". I’m still interested and would appreciate any update on next steps.\n\nThank you."
+    ],
+    "arguments": 2
+  },
+  {
     "key": "SELF-ENTERED PROFILE — verify before using\nRelevant years: {0}\nDegree and certifications: {1}\nTools and responsibilities: {2}\nAchievements: {3}",
     "parts": [
       "SELF-ENTERED PROFILE — verify before using\nRelevant years: ",
@@ -57,6 +66,14 @@
       ""
     ],
     "arguments": 4
+  },
+  {
+    "key": "Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.",
+    "parts": [
+      "Hello,\n\nI’m following up on my application for ",
+      ". I’m still interested and would appreciate any update on next steps.\n\nThank you."
+    ],
+    "arguments": 1
   },
   {
     "key": "Prepare {0} selected applications using your connected application service? You can choose what to approve in Career Finder.",

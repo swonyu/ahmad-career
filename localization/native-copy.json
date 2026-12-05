@@ -2415,6 +2415,20 @@
     "Apple may process TestFlight testing, crash and feedback information under its own privacy practices.": "قد تعالج Apple معلومات اختبارات TestFlight والأعطال والملاحظات وفق ممارسات الخصوصية الخاصة بها.",
     "Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier.": "قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وإعداد التقارير. يحسب Career Finder حد ظهور خمسة إعلانات في بيانات محلية على هذا الجهاز. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات.",
     "Google privacy policy": "سياسة خصوصية Google",
-    "Ad privacy choices": "خيارات خصوصية الإعلانات"
+    "Ad privacy choices": "خيارات خصوصية الإعلانات",
+    "Enter contact details": "أدخل بيانات التواصل",
+    "Find my next step": "حدّد خطوتي التالية",
+    "An application review is waiting for you.": "لديك طلب تقديم ينتظر المراجعة.",
+    "Check applications with an uncertain outcome before trying again.": "تحقّق من الطلبات التي لم تتأكد نتيجتها قبل إعادة المحاولة.",
+    "Review your watched search for new jobs.": "راجع البحث الذي تتابعه للاطّلاع على الوظائف الجديدة.",
+    "Start a search for the jobs you want.": "ابدأ البحث عن الوظائف التي تريدها.",
+    "Open Search": "افتح البحث",
+    "Draft a follow-up": "جهّز رسالة متابعة",
+    "Follow-up draft": "مسودة رسالة متابعة",
+    "Copy follow-up": "انسخ رسالة المتابعة",
+    "Follow-up copied.": "تم نسخ رسالة المتابعة.",
+    "Review the draft and add the recipient before sending it yourself.": "راجع المسودة وأضف المستلم قبل إرسالها.",
+    "Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.": "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم.",
+    "Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.": "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0} لدى {1}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم."
   }
 }

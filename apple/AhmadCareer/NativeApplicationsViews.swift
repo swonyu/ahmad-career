@@ -882,341 +882,353 @@ struct NativeApplicationProfileEditor: View {
     }
     var body: some View {
         NavigationStack {
-            NativeForm {
-                if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).accessibilityAddTraits(.updatesFrequently) } }
-                if model.hasHistoricalRecovery {
-                    Section {
-                        NativeHistoricalRecovery(model: model)
-                        if model.profileNeedsHistoricalRepair {
-                            Text(l10n("Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected."))
-                                .font(.footnote).fixedSize(horizontal: false, vertical: true)
-                            Button(l10n("Repair displayed text in this draft")) {
-                                draft = model.repairedHistoricalProfileDraft(draft)
-                            }.disabled(occupied).accessibilityIdentifier("profile.repairHistoricalText")
-                        }
-                    }
-                }
-                if conflicts {
-                    Section {
-                        Text(l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
-                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                        if let remote = model.latestServerProfile, let version = model.latestServerRevision {
-                            DisclosureGroup(l10n("Compare the service profile")) { serverProfile(remote) }
-                            Button(l10n("Keep my phone draft against this version")) {
-                                if model.keepDraftAfterReview(draft, context: context, serverRevision: version) { resetFromModel() }
-                                else { issue = model.message }
+            ScrollViewReader { scroll in
+                NativeForm {
+                    if let issue { Section { Text(l10n.message(issue)).foregroundStyle(NativeDesign.danger).accessibilityAddTraits(.updatesFrequently) } }
+                    if model.hasHistoricalRecovery {
+                        Section {
+                            NativeHistoricalRecovery(model: model)
+                            if model.profileNeedsHistoricalRepair {
+                                Text(l10n("Repair replaces unreadable characters with � in this draft. Review every field before saving. Choose a new PDF or remove the current one if its filename is affected."))
+                                    .font(.footnote).fixedSize(horizontal: false, vertical: true)
+                                Button(l10n("Repair displayed text in this draft")) {
+                                    draft = model.repairedHistoricalProfileDraft(draft)
+                                }.disabled(occupied).accessibilityIdentifier("profile.repairHistoricalText")
                             }
-                            Button(l10n("Replace phone draft with service version"), role: .destructive) { replaceChoice = true }
-                        } else {
-                            Button(l10n("Refresh service profile")) { Task { await model.refresh() } }
                         }
-                    } header: {
-                        Text(l10n("Resolve profile changes")).accessibilityIdentifier("application.profile.conflict")
-                    } footer: {
-                        Text(l10n("Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file."))
                     }
-                }
-                let identitySections = Group {
-                    let hasLinkedInSuggestion = model.currentLinkedInSuggestion(for: context) != nil
-                    if hasLinkedInSuggestion { linkedInAssistSection }
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(l10n("First or single name"))
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("application.firstName.label")
-                            TextField(l10n("First or single name"), text: $draft.firstName).textContentType(.givenName)
-                                .accessibilityLabel(l10n("First or single name"))
-                                .accessibilityIdentifier("application.firstName").focused($focusedField, equals: "firstName")
-                        }
-                        NativeLabeledInput(l10n("Last name (optional)"), fieldID: "application.lastName") {
-                            TextField(l10n("Last name (optional)"), text: $draft.lastName).textContentType(.familyName)
-                                .focused($focusedField, equals: "lastName").accessibilityIdentifier("application.lastName")
-                        }
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(l10n("Email"))
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("application.email.label")
-                            TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                                .environment(\.layoutDirection, .leftToRight)
-                                .accessibilityLabel(l10n("Email"))
-                                .accessibilityIdentifier("application.email").focused($focusedField, equals: "email")
-                        }
-                        if ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
-                            Text(l10n("Enter an email address employers can reply to."))
-                                .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("application.email.issue")
-                        }
-                        NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
-                            TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
-                                .environment(\.layoutDirection, .leftToRight)
-                                .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
-                        }
-                        NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
-                            TextField(l10n("City (optional)"), text: $draft.city).textContentType(.addressCity)
-                                .focused($focusedField, equals: "city").accessibilityIdentifier("application.city")
-                        }
-                        Picker(l10n("Country or region"), selection: $draft.country) {
-                            Text(l10n("Choose (optional)")).tag("")
-                            ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
-                                Text(l10n(countryName(code))).tag(code)
+                    if conflicts {
+                        Section {
+                            Text(l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
+                                .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                            if let remote = model.latestServerProfile, let version = model.latestServerRevision {
+                                DisclosureGroup(l10n("Compare the service profile")) { serverProfile(remote) }
+                                Button(l10n("Keep my phone draft against this version")) {
+                                    if model.keepDraftAfterReview(draft, context: context, serverRevision: version) { resetFromModel() }
+                                    else { issue = model.message }
+                                }
+                                Button(l10n("Replace phone draft with service version"), role: .destructive) { replaceChoice = true }
+                            } else {
+                                Button(l10n("Refresh service profile")) { Task { await model.refresh() } }
                             }
-                        }.accessibilityIdentifier("application.country")
-                    } header: {
-                        Text(l10n("About you"))
-                    } footer: {
-                        Text(l10n("Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."))
+                        } header: {
+                            Text(l10n("Resolve profile changes")).accessibilityIdentifier("application.profile.conflict")
+                        } footer: {
+                            Text(l10n("Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file."))
+                        }
                     }
-                    if !hasLinkedInSuggestion { linkedInAssistSection }
-                    if !contactReuseFields.isEmpty { contactReuseSection }
-                }
-                if !original.resumeName.isEmpty { identitySections }
-                Section {
-                    if !draft.resumeName.isEmpty {
-                        // Isolate the filename so Arabic and English names keep their own order inside either layout.
-                        Text(verbatim: "\u{2068}" + draft.resumeName + "\u{2069}")
-                            .font(.body)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(nil)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityLabel(draft.resumeName)
-                            .accessibilityIdentifier("application.resume.currentFilename")
+                    let identitySections = Group {
+                        let hasLinkedInSuggestion = model.currentLinkedInSuggestion(for: context) != nil
+                        if hasLinkedInSuggestion { linkedInAssistSection }
+                        Section {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(l10n("First or single name"))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("application.firstName.label")
+                                TextField(l10n("First or single name"), text: $draft.firstName).textContentType(.givenName)
+                                    .accessibilityLabel(l10n("First or single name"))
+                                    .accessibilityIdentifier("application.firstName").focused($focusedField, equals: "firstName")
+                            }
+                            .id("profile.contactDetails")
+                            NativeLabeledInput(l10n("Last name (optional)"), fieldID: "application.lastName") {
+                                TextField(l10n("Last name (optional)"), text: $draft.lastName).textContentType(.familyName)
+                                    .focused($focusedField, equals: "lastName").accessibilityIdentifier("application.lastName")
+                            }
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(l10n("Email"))
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("application.email.label")
+                                TextField(l10n("Email"), text: $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .accessibilityLabel(l10n("Email"))
+                                    .accessibilityIdentifier("application.email").focused($focusedField, equals: "email")
+                            }
+                            if ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
+                                Text(l10n("Enter an email address employers can reply to."))
+                                    .font(.footnote).foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("application.email.issue")
+                            }
+                            NativeLabeledInput(l10n("Phone (optional)"), fieldID: "application.phone") {
+                                TextField(l10n("Phone (optional)"), text: $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .focused($focusedField, equals: "phone").accessibilityIdentifier("application.phone")
+                            }
+                            NativeLabeledInput(l10n("City (optional)"), fieldID: "application.city") {
+                                TextField(l10n("City (optional)"), text: $draft.city).textContentType(.addressCity)
+                                    .focused($focusedField, equals: "city").accessibilityIdentifier("application.city")
+                            }
+                            Picker(l10n("Country or region"), selection: $draft.country) {
+                                Text(l10n("Choose (optional)")).tag("")
+                                ForEach(Locale.Region.isoRegions.map(\.identifier).sorted { countryName($0) < countryName($1) }, id: \.self) { code in
+                                    Text(l10n(countryName(code))).tag(code)
+                                }
+                            }.accessibilityIdentifier("application.country")
+                        } header: {
+                            Text(l10n("About you"))
+                        } footer: {
+                            Text(l10n("Use your own experience and the CV you want employers to receive. Saving this profile does not submit an application."))
+                        }
+                        if !hasLinkedInSuggestion { linkedInAssistSection }
+                        if !contactReuseFields.isEmpty { contactReuseSection }
                     }
-                    Button { pickingLinkedInPDF = false; pickingPDF = true } label: {
-                        Label {
-                            Text(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"))
+                    if !original.resumeName.isEmpty { identitySections }
+                    Section {
+                        if !draft.resumeName.isEmpty {
+                            // Isolate the filename so Arabic and English names keep their own order inside either layout.
+                            Text(verbatim: "\u{2068}" + draft.resumeName + "\u{2069}")
+                                .font(.body)
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(nil)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                        } icon: {
-                            Image(systemName: "doc.badge.plus")
+                                .accessibilityLabel(draft.resumeName)
+                                .accessibilityIdentifier("application.resume.currentFilename")
                         }
-                        .labelStyle(ProfilePDFChoiceLabelStyle(stacksIcon: dynamicTypeSize.isAccessibilitySize))
-                        .padding(.vertical, 8)
-                    }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
-                    if readingPDF {
-                        ProgressView {
-                            Text(l10n("Reading your selected PDF"))
-                                .multilineTextAlignment(.leading)
-                                .lineLimit(nil)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        Button { pickingLinkedInPDF = false; pickingPDF = true } label: {
+                            Label {
+                                Text(draft.resumeName.isEmpty ? l10n("Choose your PDF CV") : l10n("Replace PDF CV"))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(nil)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } icon: {
+                                Image(systemName: "doc.badge.plus")
+                            }
+                            .labelStyle(ProfilePDFChoiceLabelStyle(stacksIcon: dynamicTypeSize.isAccessibilitySize))
+                            .padding(.vertical, 8)
+                        }.disabled(occupied).accessibilityIdentifier("application.resume.picker")
+                        if original.resumeName.isEmpty && draft.resumeName.isEmpty {
+                            Button {
+                                scroll.scrollTo("profile.contactDetails", anchor: .top)
+                            } label: {
+                                Text(l10n("Enter contact details"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }.accessibilityIdentifier("profile.enterContactDetails")
                         }
-                    }
-                    if !draft.resumeName.isEmpty {
-                        if let cvReadMessage {
-                            Text(l10n(cvReadMessage)).font(.footnote).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("profile.cvReview.message")
-                            if cvUsedApple {
-                                Text(l10n("Analyzed on this iPhone")).font(.caption).foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("profile.cvReview.engine")
+                        if readingPDF {
+                            ProgressView {
+                                Text(l10n("Reading your selected PDF"))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(nil)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        if let coverage = cvReadCoverage, coverage.isPartial {
-                            Text(l10n("Only part of this CV could be read on this device. Check details against the PDF yourself."))
-                                .font(.footnote).foregroundStyle(NativeDesign.danger)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("profile.cvReview.partial")
-                            if coverage.limitations.contains(.pageLimit), let total = coverage.totalPages {
-                                Text(l10n.format("Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.", [
-                                    coverage.pagesInspected.formatted(.number.locale(l10n.locale)),
-                                    total.formatted(.number.locale(l10n.locale))
-                                ]))
+                        if !draft.resumeName.isEmpty {
+                            if let cvReadMessage {
+                                Text(l10n(cvReadMessage)).font(.footnote).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("profile.cvReview.message")
+                                if cvUsedApple {
+                                    Text(l10n("Analyzed on this iPhone")).font(.caption).foregroundStyle(.secondary)
+                                        .accessibilityIdentifier("profile.cvReview.engine")
+                                }
+                            }
+                            if let coverage = cvReadCoverage, coverage.isPartial {
+                                Text(l10n("Only part of this CV could be read on this device. Check details against the PDF yourself."))
+                                    .font(.footnote).foregroundStyle(NativeDesign.danger)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("profile.cvReview.partial")
+                                if coverage.limitations.contains(.pageLimit), let total = coverage.totalPages {
+                                    Text(l10n.format("Read {0} of {1} PDF pages on this device. Check the remaining pages yourself.", [
+                                        coverage.pagesInspected.formatted(.number.locale(l10n.locale)),
+                                        total.formatted(.number.locale(l10n.locale))
+                                    ]))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("profile.cvReview.partialPages")
+                                }
+                            }
+                            if let bytes = draft.resumeData, let fingerprint = draft.resumeSHA256 {
+                                if cvReview == nil && !readingPDF {
+                                    Button(l10n("Review details from this CV")) {
+                                        Task {
+                                            readingPDF = true
+                                            defer { readingPDF = false; checkpointBackgroundDraftIfReady() }
+                                            await readCVDetails(bytes, fingerprint: fingerprint)
+                                        }
+                                    }.disabled(occupied || conflicts)
+                                        .accessibilityIdentifier("profile.cvReview.read")
+                                }
+                                if let review = cvReview, review.fingerprint == fingerprint {
+                                    Button(l10n("Review details found in CV")) {
+                                        focusedField = nil
+                                        cvReviewExpanded.toggle()
+                                    }.disabled(occupied || conflicts)
+                                        .accessibilityIdentifier("profile.cvReview.expand")
+                                    if cvReviewExpanded {
+                                        Text(l10n(cvWasScanned
+                                            ? "Scanned PDF details were read on this device. Check the profile fields before saving."
+                                            : "PDF text was read on this device. Check the profile fields before saving."))
+                                            .font(.footnote).foregroundStyle(.secondary)
+                                        ForEach(CVProfileSuggestions.Field.allCases, id: \.self) { field in
+                                            if let value = review.values[field], field != .country || review.values[.city] == nil {
+                                                cvReviewChoice(field, value: value, fingerprint: fingerprint,
+                                                               country: field == .city ? review.values[.country] : nil)
+                                            }
+                                        }
+                                    }
+                                }
+                                if let patch = cvImportPatch, patch.fingerprint == fingerprint, patch.hasChanges {
+                                    Button(l10n("Undo CV-filled details")) {
+                                        guard !conflicts, patch.fingerprint == draft.resumeSHA256 else { return }
+                                        draft = patch.revertingUntouched(in: draft)
+                                        cvImportPatch = nil; cvReview = nil; cvReviewExpanded = false
+                                        cvUsedApple = false
+                                        cvReadMessage = "CV-filled details were removed. Your other edits were kept."
+                                        persistReadMarkerIfOnlyChange()
+                                    }.disabled(occupied || conflicts)
+                                        .accessibilityIdentifier("profile.cvImport.undo")
+                                }
+                            } else {
+                                Text(l10n("Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details."))
                                     .font(.footnote).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier("profile.cvReview.partialPages")
+                                    .accessibilityIdentifier("profile.cvReview.reselect")
                             }
-                        }
-                        if let bytes = draft.resumeData, let fingerprint = draft.resumeSHA256 {
-                            if cvReview == nil && !readingPDF {
-                                Button(l10n("Review details from this CV")) {
-                                    Task {
-                                        readingPDF = true
-                                        defer { readingPDF = false; checkpointBackgroundDraftIfReady() }
-                                        await readCVDetails(bytes, fingerprint: fingerprint)
-                                    }
-                                }.disabled(occupied || conflicts)
-                                    .accessibilityIdentifier("profile.cvReview.read")
-                            }
-                            if let review = cvReview, review.fingerprint == fingerprint {
-                                Button(l10n("Review details found in CV")) {
-                                    focusedField = nil
-                                    cvReviewExpanded.toggle()
-                                }.disabled(occupied || conflicts)
-                                    .accessibilityIdentifier("profile.cvReview.expand")
-                                if cvReviewExpanded {
-                                    Text(l10n(cvWasScanned
-                                        ? "Scanned PDF details were read on this device. Check the profile fields before saving."
-                                        : "PDF text was read on this device. Check the profile fields before saving."))
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                    ForEach(CVProfileSuggestions.Field.allCases, id: \.self) { field in
-                                        if let value = review.values[field], field != .country || review.values[.city] == nil {
-                                            cvReviewChoice(field, value: value, fingerprint: fingerprint,
-                                                           country: field == .city ? review.values[.country] : nil)
+                            if !draft.cvSections.isEmpty {
+                                NavigationLink {
+                                    cvSectionsEditor
+                                } label: {
+                                    Label {
+                                        VStack(alignment: .leading) {
+                                            Text(l10n("CV sections"))
+                                            Text(l10n("On this phone")).font(.caption).foregroundStyle(.secondary)
                                         }
+                                    } icon: {
+                                        Image(systemName: "text.alignleading")
                                     }
+                                }.accessibilityIdentifier("profile.cvSections")
+                            }
+                            DisclosureGroup(l10n("PDF details")) {
+                                if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
+                                    Text(text).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let hash = draft.resumeSHA256 {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(l10n("CV fingerprint")).font(.caption)
+                                        Text(verbatim: hash).environment(\.layoutDirection, .leftToRight)
+                                            .font(.caption.monospaced()).textSelection(.enabled)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel(l10n("CV fingerprint"))
+                                    .accessibilityValue(Text(verbatim: hash))
+                                    .accessibilityIdentifier("profile.cvFingerprint")
                                 }
                             }
-                            if let patch = cvImportPatch, patch.fingerprint == fingerprint, patch.hasChanges {
-                                Button(l10n("Undo CV-filled details")) {
-                                    guard !conflicts, patch.fingerprint == draft.resumeSHA256 else { return }
+                        }
+                        linkedInPDFImport
+                        if !draft.resumeName.isEmpty {
+                            Button(l10n("Remove CV"), role: .destructive) {
+                                _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
+                                if let patch = cvImportPatch, patch.fingerprint == draft.resumeSHA256 {
                                     draft = patch.revertingUntouched(in: draft)
-                                    cvImportPatch = nil; cvReview = nil; cvReviewExpanded = false
-                                    cvUsedApple = false
-                                    cvReadMessage = "CV-filled details were removed. Your other edits were kept."
-                                    persistReadMarkerIfOnlyChange()
-                                }.disabled(occupied || conflicts)
-                                    .accessibilityIdentifier("profile.cvImport.undo")
+                                }
+                                cvImportPatch = nil
+                                draft.removeResume()
+                            }.disabled(occupied)
+                        }
+                    } header: { Text(l10n("Your CV")) } footer: {
+                        Text(l10n("PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection."))
+                    }
+                    if original.resumeName.isEmpty { identitySections }
+                    Section(l10n("Your experience")) {
+                        NativeLabeledInput(l10n("Professional headline (optional)"), fieldID: "application.headline") {
+                            TextField(l10n("Professional headline (optional)"), text: $draft.headline, axis: .vertical)
+                                .focused($focusedField, equals: "headline").accessibilityIdentifier("application.headline")
+                        }
+                        NativeLabeledInput(l10n("Skills, separated by commas"), fieldID: "application.skills") {
+                            TextField(l10n("Add skills"), text: $draft.skills, axis: .vertical)
+                                .focused($focusedField, equals: "skills").accessibilityIdentifier("application.skills")
+                        }
+                        NativeLabeledInput(l10n("Portfolio HTTPS link (optional)"), fieldID: "application.website") {
+                            TextField("https://", text: $draft.website)
+                                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .environment(\.layoutDirection, .leftToRight)
+                                .focused($focusedField, equals: "website").accessibilityIdentifier("application.website")
+                        }
+                        if dynamicTypeSize.isAccessibilitySize {
+                            NativeLabeledInput(l10n("Career stage"), fieldID: "application.experienceLevel") {
+                                Menu {
+                                    ForEach(["any", "entry", "mid", "senior"], id: \.self) { level in
+                                        Button { draft.experienceLevel = level } label: {
+                                            if level == draft.experienceLevel {
+                                                Label(careerStageTitle(level), systemImage: "checkmark")
+                                            } else {
+                                                Text(careerStageTitle(level))
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Text(careerStageTitle(draft.experienceLevel))
+                                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        Image(systemName: "chevron.up.chevron.down").font(.body.weight(.semibold))
+                                    }
+                                    .foregroundStyle(ApplyDesign.accent)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .accessibilityValue(careerStageTitle(draft.experienceLevel))
+                                .accessibilityIdentifier("application.experienceLevel")
                             }
                         } else {
-                            Text(l10n("Only this saved CV's name and fingerprint are available on this phone. Choose the PDF again to review its details."))
-                                .font(.footnote).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("profile.cvReview.reselect")
-                        }
-                        if !draft.cvSections.isEmpty {
-                            NavigationLink {
-                                cvSectionsEditor
-                            } label: {
-                                Label {
-                                    VStack(alignment: .leading) {
-                                        Text(l10n("CV sections"))
-                                        Text(l10n("On this phone")).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                } icon: {
-                                    Image(systemName: "text.alignleading")
-                                }
-                            }.accessibilityIdentifier("profile.cvSections")
-                        }
-                        DisclosureGroup(l10n("PDF details")) {
-                            if let size = draft.resumeSize, let text = ApplicationCVDetails.sizeText(size, locale: l10n.locale) {
-                                Text(text).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Text(l10n(draft.resumeData == nil ? "CV stored in this application workspace." : "Exact file bytes saved with your phone draft."))
-                                .font(.caption).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if let hash = draft.resumeSHA256 {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(l10n("CV fingerprint")).font(.caption)
-                                    Text(verbatim: hash).environment(\.layoutDirection, .leftToRight)
-                                        .font(.caption.monospaced()).textSelection(.enabled)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .accessibilityElement(children: .combine)
-                                .accessibilityLabel(l10n("CV fingerprint"))
-                                .accessibilityValue(Text(verbatim: hash))
-                                .accessibilityIdentifier("profile.cvFingerprint")
+                            Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
+                                Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
+                                Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
                             }
                         }
                     }
-                    linkedInPDFImport
-                    if !draft.resumeName.isEmpty {
-                        Button(l10n("Remove CV"), role: .destructive) {
-                            _ = cvReadGate.next(); cvReview = nil; cvReadMessage = nil; cvReadCoverage = nil
-                            if let patch = cvImportPatch, patch.fingerprint == draft.resumeSHA256 {
-                                draft = patch.revertingUntouched(in: draft)
+                    Section {
+                        NativeLabeledInput(l10n("LinkedIn profile (optional)"), fieldID: "application.linkedin") {
+                            TextField(l10n("LinkedIn profile (optional)"), text: $draft.linkedin)
+                                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .environment(\.layoutDirection, .leftToRight)
+                                .focused($focusedField, equals: "linkedin").accessibilityIdentifier("application.linkedin")
+                        }
+                        if let url = MobileApplicationPolicy.linkedInProfileURL(draft.linkedin) {
+                            Link(destination: url) {
+                                Label { linkedInActionLabel("Open LinkedIn profile") } icon: { Image(systemName: "arrow.up.right.square") }
                             }
-                            cvImportPatch = nil
-                            draft.removeResume()
-                        }.disabled(occupied)
-                    }
-                } header: { Text(l10n("Your CV")) } footer: {
-                    Text(l10n("PDF · up to 5 MB. A copied snapshot of the selected file is retained; changes to the original file do not change your saved selection."))
-                }
-                if original.resumeName.isEmpty { identitySections }
-                Section(l10n("Your experience")) {
-                    NativeLabeledInput(l10n("Professional headline (optional)"), fieldID: "application.headline") {
-                        TextField(l10n("Professional headline (optional)"), text: $draft.headline, axis: .vertical)
-                            .focused($focusedField, equals: "headline").accessibilityIdentifier("application.headline")
-                    }
-                    NativeLabeledInput(l10n("Skills, separated by commas"), fieldID: "application.skills") {
-                        TextField(l10n("Add skills"), text: $draft.skills, axis: .vertical)
-                            .focused($focusedField, equals: "skills").accessibilityIdentifier("application.skills")
-                    }
-                    NativeLabeledInput(l10n("Portfolio HTTPS link (optional)"), fieldID: "application.website") {
-                        TextField("https://", text: $draft.website)
-                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .environment(\.layoutDirection, .leftToRight)
-                            .focused($focusedField, equals: "website").accessibilityIdentifier("application.website")
-                    }
-                    if dynamicTypeSize.isAccessibilitySize {
-                        NativeLabeledInput(l10n("Career stage"), fieldID: "application.experienceLevel") {
-                            Menu {
-                                ForEach(["any", "entry", "mid", "senior"], id: \.self) { level in
-                                    Button { draft.experienceLevel = level } label: {
-                                        if level == draft.experienceLevel {
-                                            Label(careerStageTitle(level), systemImage: "checkmark")
-                                        } else {
-                                            Text(careerStageTitle(level))
-                                        }
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(careerStageTitle(draft.experienceLevel))
-                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    Image(systemName: "chevron.up.chevron.down").font(.body.weight(.semibold))
-                                }
-                                .foregroundStyle(ApplyDesign.accent)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                            }
-                            .accessibilityValue(careerStageTitle(draft.experienceLevel))
-                            .accessibilityIdentifier("application.experienceLevel")
+                                .accessibilityIdentifier("application.openLinkedIn")
                         }
-                    } else {
-                        Picker(l10n("Career stage"), selection: $draft.experienceLevel) {
-                            Text(l10n("Any / not specified")).tag("any"); Text(l10n("Entry level")).tag("entry")
-                            Text(l10n("Mid level")).tag("mid"); Text(l10n("Senior")).tag("senior")
+                    } header: { Text(l10n("LinkedIn")) } footer: {
+                        Text(l10n("Save your public profile link and review it before sharing it with an employer. This does not connect or verify your LinkedIn account. Opening LinkedIn uses its website or app."))
+                            .foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("application.linkedinExplanation")
+                    }
+                    Section {
+                        NativeLabeledInput(l10n("Target roles, separated by commas"), fieldID: "application.targetRoles") {
+                            TextField(l10n("Target roles, separated by commas"), text: $draft.targetRoles, axis: .vertical)
+                                .focused($focusedField, equals: "roles").accessibilityIdentifier("application.targetRoles")
                         }
-                    }
-                }
-                Section {
-                    NativeLabeledInput(l10n("LinkedIn profile (optional)"), fieldID: "application.linkedin") {
-                        TextField(l10n("LinkedIn profile (optional)"), text: $draft.linkedin)
-                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .environment(\.layoutDirection, .leftToRight)
-                            .focused($focusedField, equals: "linkedin").accessibilityIdentifier("application.linkedin")
-                    }
-                    if let url = MobileApplicationPolicy.linkedInProfileURL(draft.linkedin) {
-                        Link(destination: url) {
-                            Label { linkedInActionLabel("Open LinkedIn profile") } icon: { Image(systemName: "arrow.up.right.square") }
+                        NativeLabeledInput(l10n("Target country codes (optional)"), fieldID: "application.targetCountries") {
+                            TextField(l10n("Target country codes (optional)"), text: $draft.targetCountries)
+                                .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                .environment(\.layoutDirection, .leftToRight)
+                                .focused($focusedField, equals: "countries").accessibilityIdentifier("application.targetCountries")
                         }
-                            .accessibilityIdentifier("application.openLinkedIn")
+                        Toggle(l10n("Remote"), isOn: $draft.remote); Toggle(l10n("Hybrid"), isOn: $draft.hybrid); Toggle(l10n("On site"), isOn: $draft.onsite)
+                    } header: { Text(l10n("Job preferences")) } footer: {
+                        Text(l10n("Enter two-letter country codes separated by commas, or leave them blank. Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."))
                     }
-                } header: { Text(l10n("LinkedIn")) } footer: {
-                    Text(l10n("Save your public profile link and review it before sharing it with an employer. This does not connect or verify your LinkedIn account. Opening LinkedIn uses its website or app."))
-                        .foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("application.linkedinExplanation")
-                }
-                Section {
-                    NativeLabeledInput(l10n("Target roles, separated by commas"), fieldID: "application.targetRoles") {
-                        TextField(l10n("Target roles, separated by commas"), text: $draft.targetRoles, axis: .vertical)
-                            .focused($focusedField, equals: "roles").accessibilityIdentifier("application.targetRoles")
-                    }
-                    NativeLabeledInput(l10n("Target country codes (optional)"), fieldID: "application.targetCountries") {
-                        TextField(l10n("Target country codes (optional)"), text: $draft.targetCountries)
-                            .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                            .environment(\.layoutDirection, .leftToRight)
-                            .focused($focusedField, equals: "countries").accessibilityIdentifier("application.targetCountries")
-                    }
-                    Toggle(l10n("Remote"), isOn: $draft.remote); Toggle(l10n("Hybrid"), isOn: $draft.hybrid); Toggle(l10n("On site"), isOn: $draft.onsite)
-                } header: { Text(l10n("Job preferences")) } footer: {
-                    Text(l10n("Enter two-letter country codes separated by commas, or leave them blank. Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."))
-                }
-                Section {
-                    Text(l10n(model.connected ? "Save synchronizes these details with your connected application service." :
-                            "Your draft is stored privately on this phone. You can copy these details when applying on an employer’s website."))
-                        .font(.caption).foregroundStyle(.secondary)
-                    if changed {
-                        Text(l10n("Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it."))
+                    Section {
+                        Text(l10n(model.connected ? "Save synchronizes these details with your connected application service." :
+                                "Your draft is stored privately on this phone. You can copy these details when applying on an employer’s website."))
                             .font(.caption).foregroundStyle(.secondary)
+                        if changed {
+                            Text(l10n("Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it."))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

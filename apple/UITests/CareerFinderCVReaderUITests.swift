@@ -381,9 +381,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let app = try launchIsolatedGuest()
         try openProfile(app)
         let choose = item("application.resume.picker", app: app)
+        let contact = item("profile.enterContactDetails", app: app)
         let name = item("application.firstName", app: app)
-        try require(choose.isHittable && name.exists && choose.frame.maxY <= name.frame.minY,
-                    "A fresh profile offers the PDF picker above the first manual field without scrolling", app: app)
+        try require(choose.isHittable && contact.isHittable && choose.frame.maxY <= contact.frame.minY,
+                    "A fresh profile offers the PDF picker before the manual shortcut", app: app)
+        contact.tap()
+        try wait("The manual shortcut reveals the first field", app: app, timeout: 5) {
+            name.exists && name.isHittable
+        }
     }
 
     func testTextPDFAutoFillReplaceCancelAndSavedMetadata() throws {

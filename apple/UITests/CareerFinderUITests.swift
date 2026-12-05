@@ -2794,8 +2794,11 @@ final class CareerFinderUITests: XCTestCase {
         tab("Saved", in: app)
         let saved = app.staticTexts["Interface designer"]
         XCTAssertTrue(saved.waitForExistence(timeout: 5)); saved.tap()
-        XCTAssertTrue(app.buttons["Open application workspace"].waitForExistence(timeout: 5))
-        app.buttons["Open application workspace"].tap()
+        let openApply = app.buttons["saved.openApply"]
+        XCTAssertTrue(openApply.waitForExistence(timeout: 5) && openApply.isHittable,
+                      "Open the workspace from the top of the saved posting without scrolling past the excerpt")
+        XCTAssertFalse(app.buttons["saved.followUp.draft"].exists, "A bookmark alone is not evidence of an application")
+        openApply.tap()
         XCTAssertTrue(app.tabBars.buttons["Apply"].isSelected)
         let selectors = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "applications.select.local-"))
         XCTAssertEqual(selectors.count, 1, "The discovered role must have one selectable row in the application workspace")
@@ -4593,6 +4596,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(waitForObservation(timeout: 10) {
                 guard let composer = chatComposerSnapshot(in: app), composer.text == draft, composer.canAsk else { return false }
                 return !followUps.exists && !app.buttons["chat.prompt.findFromCV"].exists
+                    && !app.buttons["chat.prompt.nextStep"].exists
                     && !app.buttons["chat.prompt.applicationStatus"].exists
             }, .completed, "An unsent draft stays in the composer with ready prompts out of the way")
             app.terminate()
@@ -4817,7 +4821,7 @@ final class CareerFinderUITests: XCTestCase {
             tab(savedTab, in: app)
             reveal(ordinaryBookmark, in: app)
             tab(chatTab, in: app)
-            sendChatCommand(arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?", in: app)
+            tapChatPrompt("nextStep", in: app)
             let reply = app.staticTexts["voice.reply"]
             XCTAssertTrue(reply.waitForExistence(timeout: 10))
             let count = arabic ? "١" : "1"
@@ -4835,6 +4839,23 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(contentViewport(in: app).contains(dueRole.frame), "The first follow-up title must be readable without a swipe")
             XCTAssertFalse(ordinaryBookmark.exists, "The same posting in a different scope has no follow-up")
             capture("chat-followup-saved-\(arabic ? "ar" : "en")", app: app)
+
+            dueRole.tap()
+            let draftAction = app.buttons["saved.followUp.draft"]
+            reveal(draftAction, in: app)
+            draftAction.tap()
+            let draft = app.staticTexts["saved.followUp.text"]
+            XCTAssertTrue(draft.waitForExistence(timeout: 5))
+            XCTAssertTrue(draft.label.contains(arabic ? "أود متابعة طلب التقديم" : "I’m following up on my application"))
+            XCTAssertTrue(draft.label.contains("Record without a bookmark") && draft.label.contains("Synthetic employer"))
+            XCTAssertFalse(draft.label.contains("My private retained note"))
+            let copy = app.buttons["saved.followUp.copy"]
+            reveal(copy, in: app)
+            copy.tap()
+            XCTAssertEqual(copy.label, arabic ? "تم نسخ رسالة المتابعة." : "Follow-up copied.")
+            capture("saved-follow-up-draft-\(arabic ? "ar" : "en")", app: app)
+            app.navigationBars.buttons[arabic ? "تم" : "Done"].tap()
+
             tab(chatTab, in: app)
             sendChatCommand(arabic ? "افتح متابعاتي" : "Open my follow-ups", in: app)
             XCTAssertTrue(filter.waitForExistence(timeout: 5))
@@ -4854,7 +4875,10 @@ final class CareerFinderUITests: XCTestCase {
                 arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
             XCTAssertTrue(prepared.waitForExistence(timeout: 10), "A current review must be available before asking Chat to open it")
             tab(arabic ? "المحادثة" : "Chat", in: app)
-            tapChatPrompt("continueReview", in: app)
+            tapChatPrompt("nextStep", in: app)
+            let continueReview = app.buttons["chat.continueReview"]
+            reveal(continueReview, in: app)
+            continueReview.tap()
             XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 15))
             XCTAssertTrue(app.staticTexts["Synthetic role 01"].waitForExistence(timeout: 5))
             let message = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Shown message")).firstMatch
@@ -4881,6 +4905,11 @@ final class CareerFinderUITests: XCTestCase {
             let expectedCounts = arabic ? ["١", "٢"] : ["1", "2"]
             let app = launch(id: id, languages: arabic ? "(ar)" : "(en)", applicationHistory: "cv-details")
             tab(chat, in: app)
+            tapChatPrompt("nextStep", in: app)
+            let next = app.staticTexts["voice.reply"]
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+            XCTAssertTrue(next.label.contains(arabic ? "قبل إعادة المحاولة" : "before trying again"))
+            reveal(app.buttons["chat.applicationActivity"], in: app)
             tapChatPrompt("applicationStatus", in: app)
             let reply = app.staticTexts["voice.reply"]
             XCTAssertTrue(reply.waitForExistence(timeout: 20))
@@ -6495,7 +6524,15 @@ final class CareerFinderUITests: XCTestCase {
         let id = UUID().uuidString
         var app = launch(id: id, largeText: true, availability: "disabled")
         let profile = app.buttons["home.applicationProfile"]; reveal(profile, in: app); profile.tap()
+        let contact = app.buttons["profile.enterContactDetails"]
+        reveal(contact, in: app)
+        contact.tap()
+        let firstName = app.textFields["application.firstName"]
+        XCTAssertEqual(waitForObservation(timeout: 5) { firstName.exists && firstName.isHittable }, .completed,
+                       "The shortcut reveals the first manual field")
         replace(app.textFields["application.firstName"], with: "Saved", in: app)
+        finishTyping(in: app)
+        reveal(app.textFields["application.email"], in: app)
         replace(app.textFields["application.email"], with: "saved@example.invalid", in: app)
         finishTyping(in: app)
         let city = app.textFields["application.city"]; reveal(city, in: app)
@@ -6519,6 +6556,10 @@ final class CareerFinderUITests: XCTestCase {
         app = launch(id: id, largeText: true, availability: "disabled")
         XCTAssertTrue(app.tabBars.buttons["المحادثة"].waitForExistence(timeout: 5), "Explicit Arabic survives a relaunch on an English device")
         let reopen = app.buttons["home.applicationProfile"]; reveal(reopen, in: app); reopen.tap()
+        let arabicContact = app.buttons["profile.enterContactDetails"]
+        reveal(arabicContact, in: app)
+        XCTAssertEqual(arabicContact.label, "أدخل بيانات التواصل")
+        arabicContact.tap()
         XCTAssertTrue(app.textFields["application.firstName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["application.firstName"].value as? String, "Saved", "User text equal to an English label stays verbatim")
         reveal(app.textFields["application.email"], in: app)
@@ -6557,6 +6598,9 @@ final class CareerFinderUITests: XCTestCase {
         app.terminate()
         app = launch(id: id, availability: "disabled")
         let normalArabicProfile = app.buttons["home.applicationProfile"]; reveal(normalArabicProfile, in: app); normalArabicProfile.tap()
+        let normalContact = app.buttons["profile.enterContactDetails"]
+        reveal(normalContact, in: app)
+        normalContact.tap()
         assertProfileLabel(app, fieldID: "application.firstName", title: "الاسم الأول أو الاسم الوحيد",
                            value: "Saved", screenshot: "28c-arabic-first-name-label-normal")
         assertProfileReadingDirection(app, fieldID: "application.firstName", rightToLeft: true)

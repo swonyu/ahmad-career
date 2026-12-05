@@ -128,6 +128,7 @@
 "Allow notifications in iPhone Settings" = "السماح بالإشعارات في إعدادات iPhone";
 "Allow this employer to store and process my application" = "أسمح لجهة العمل هذه بتخزين طلبي ومعالجته";
 "Already reviewed · {0}" = "سبقت مراجعتها · {0}";
+"An application review is waiting for you." = "لديك طلب تقديم ينتظر المراجعة.";
 "An earlier action still needs checking. Refresh the workspace before starting another one. Stop remains available." = "ما زال إجراء سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل بدء إجراء آخر. يظل الإيقاف متاحًا.";
 "An earlier change still needs checking. Refresh this workspace before making another change. Stop remains available." = "ما زال تغيير سابق بحاجة إلى التحقق. حدّث مساحة العمل قبل إجراء تغيير آخر. يظل الإيقاف متاحًا.";
 "An earlier dispatch did not record a durable result. Reconcile it before applying again." = "لم يُسجَّل لإرسال سابق نتيجة ثابتة. تحقّق من نتيجته قبل التقديم مجددًا.";
@@ -277,6 +278,7 @@
 "Check LinkedIn availability again" = "إعادة التحقق من توفر تسجيل الدخول عبر LinkedIn";
 "Check all current search results again." = "تحقّق مجددًا من جميع نتائج البحث الحالي.";
 "Check application options" = "التحقق من خيارات التقديم";
+"Check applications with an uncertain outcome before trying again." = "تحقّق من الطلبات التي لم تتأكد نتيجتها قبل إعادة المحاولة.";
 "Check employer status" = "التحقق من الحالة لدى جهة العمل";
 "Check file fingerprint" = "التحقق من بصمة الملف";
 "Check for new jobs with \\(.applicationName)" = "تحقق من وظائف جديدة باستخدام \\(.applicationName)";
@@ -488,6 +490,7 @@
 "Copies this public job link and role details. Your original notes and status stay here. Saving does not apply." = "ينسخ رابط الوظيفة العام وتفاصيلها. وتبقى ملاحظاتك وحالتك الأصليتان هنا. الحفظ لا يقدّم طلب توظيف.";
 "Copy could not be confirmed. Copy the value from its profile field instead." = "تعذّر تأكيد النسخ. انسخ القيمة من حقلها في الملف الشخصي.";
 "Copy draft and merge records" = "نسخ المسودة ودمج السجلات";
+"Copy follow-up" = "انسخ رسالة المتابعة";
 "Copy saved links and private records" = "نسخ الروابط المحفوظة والسجلات الخاصة";
 "Copy selected drafts" = "نسخ المسودات المختارة";
 "Copy this profile into the workspace draft" = "نسخ هذا الملف الشخصي إلى مسودة مساحة العمل";
@@ -575,6 +578,7 @@
 "Done typing" = "انتهيت من الكتابة";
 "Download the complete recovery file to keep these older records. Your saved phone data is unchanged. The file is an archive and cannot be imported or used to apply." = "نزّل ملف الاسترداد الكامل للاحتفاظ بهذه السجلات القديمة. بياناتك المحفوظة على الهاتف لم تتغير. الملف للأرشفة ولا يمكن استيراده أو استخدامه للتقديم.";
 "Draft" = "مسودة";
+"Draft a follow-up" = "جهّز رسالة متابعة";
 "Draft details" = "تفاصيل المسودة";
 "Due follow-ups · {0}" = "المتابعات المستحقة · {0}";
 "Duplicate postings in this search · {0}" = "إعلانات مكررة في هذا البحث · {0}";
@@ -640,6 +644,7 @@
 "Enter a number from 0 to 60, or leave blank." = "أدخل عددًا من 0 إلى 60، أو اترك الحقل فارغًا.";
 "Enter a whole monthly SAR amount from 0 to 1,000,000, or leave blank." = "أدخل مبلغًا شهريًا صحيحًا بالريال السعودي من 0 إلى 1,000,000، أو اتركه فارغًا.";
 "Enter an email address employers can reply to." = "أدخل بريدًا إلكترونيًا يمكن لجهات العمل الرد عليه.";
+"Enter contact details" = "أدخل بيانات التواصل";
 "Enter relevant experience between 0 and 60 years." = "أدخل خبرة ذات صلة من 0 إلى 60 سنة.";
 "Enter the HTTPS address from your application-service invitation." = "أدخل عنوان HTTPS الوارد في دعوتك إلى خدمة التقديم.";
 "Enter the code you just created. Connecting alone does not upload your profile or apply for a job." = "أدخل الرمز الذي أنشأته للتو. الاتصال وحده لا يرفع ملفك الشخصي ولا يقدّم طلب توظيف.";
@@ -685,6 +690,7 @@
 "Find an employer in the catalog" = "البحث عن جهة عمل في الدليل";
 "Find jobs from my CV" = "ابحث عن وظائف بسيرتي الذاتية";
 "Find jobs with \\(.applicationName)" = "اعثر على وظائف باستخدام \\(.applicationName)";
+"Find my next step" = "حدّد خطوتي التالية";
 "Find opportunities" = "البحث عن فرص";
 "Finish or stop this opportunity's application review before removing the saved link." = "أكمل مراجعة التقديم لهذه الفرصة أو أوقفها قبل إزالة الرابط المحفوظ.";
 "First or single name" = "الاسم الأول أو الاسم الوحيد";
@@ -702,10 +708,12 @@
 "Follow up · " = "متابعة · ";
 "Follow up · {0}" = "متابعة · {0}";
 "Follow up:" = "المتابعة:";
+"Follow-up copied." = "تم نسخ رسالة المتابعة.";
 "Follow-up date" = "تاريخ المتابعة";
 "Follow-up date (optional)" = "تاريخ المتابعة (اختياري)";
 "Follow-up date · " = "تاريخ المتابعة · ";
 "Follow-up date · {0}" = "تاريخ المتابعة · {0}";
+"Follow-up draft" = "مسودة رسالة متابعة";
 "Follow-up due:" = "حان موعد المتابعة:";
 "Follow-up reminders" = "تذكيرات المتابعة";
 "Follow-up reminders are off." = "تذكيرات المتابعة متوقفة.";
@@ -734,6 +742,8 @@
 "Hays 2025 guide · page 38" = "دليل Hays 2025 · الصفحة 38";
 "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges." = "Hays 2025: إجمالي الأجر الثابت الشهري، بما فيه البدلات الثابتة، استنادًا إلى بيانات الربع الرابع من 2024 للسوق السعودية عمومًا. هذه ليست نطاقات للراتب الأساسي.";
 "Headline" = "العنوان المهني";
+"Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you." = "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0} لدى {1}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم.";
+"Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you." = "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم.";
 "Help and support" = "المساعدة والدعم";
 "Hide advanced setup" = "إخفاء الإعداد المتقدم";
 "Hide comparison" = "إخفاء المقارنة";
@@ -1045,6 +1055,7 @@
 "Open Apply to confirm and prepare your selected applications." = "افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة.";
 "Open Apply to review drafts and application status." = "افتح التقديم لمراجعة المسودات وحالة طلبات التقديم.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
+"Open Search" = "افتح البحث";
 "Open Search and enter a role or city." = "افتح البحث وأدخل المسمى الوظيفي أو المدينة.";
 "Open Search to recover your saved search." = "افتح البحث لاستعادة بحثك المحفوظ.";
 "Open a closed job to change its stage." = "افتح وظيفة مغلقة لتغيير مرحلتها.";
@@ -1405,6 +1416,7 @@
 "Review status checked. You can update with your answers." = "تم التحقق من حالة المراجعة. يمكنك تحديثها بإجاباتك.";
 "Review the additions before restoring. Existing records, profile and checklist are preserved. Nothing is copied into an account, uploaded or submitted." = "راجع الإضافات قبل الاستعادة. تُحفظ السجلات والملف وقائمة التحقق الحالية كما هي. لا يُنسخ شيء إلى حساب ولا يُرفَع أو يُقدَّم.";
 "Review the details found in your PDF before saving your profile." = "راجع البيانات المستخرجة من ملف PDF قبل حفظ ملف التقديم.";
+"Review the draft and add the recipient before sending it yourself." = "راجع المسودة وأضف المستلم قبل إرسالها.";
 "Review the eligible jobs before approving." = "راجع الوظائف المتاحة للتقديم قبل الموافقة.";
 "Review the employer's current requirements. Auto Apply eligibility is checked in the application workspace; opening or sharing this link never counts as a submission." = "راجع متطلبات جهة العمل الحالية. يُتحقق من إمكانية التقديم التلقائي في مساحة عمل التقديم؛ فتح هذا الرابط أو مشاركته لا يُحتسب إرسال طلب.";
 "Review the exact details below. Only eligible applications in this review will be sent." = "راجع التفاصيل الدقيقة أدناه. ستُرسل فقط الطلبات المؤهلة ضمن هذه المراجعة.";
@@ -1425,6 +1437,7 @@
 "Review what will be shared." = "راجع ما ستتم مشاركته.";
 "Review your application profile" = "راجع ملف التقديم";
 "Review your preparation steps and record what you have completed." = "راجع خطوات الاستعداد للتقديم وسجّل ما أنجزته.";
+"Review your watched search for new jobs." = "راجع البحث الذي تتابعه للاطّلاع على الوظائف الجديدة.";
 "Reviewed CV" = "السيرة الذاتية التي تمت مراجعتها";
 "Riyadh" = "الرياض";
 "Role keywords" = "الكلمات المفتاحية للوظيفة";
@@ -1654,6 +1667,7 @@
 "Start a fresh search" = "بدء بحث جديد";
 "Start a fresh search to continue." = "ابدأ بحثًا جديدًا للمتابعة.";
 "Start a job search" = "ابدأ البحث عن وظائف";
+"Start a search for the jobs you want." = "ابدأ البحث عن الوظائف التي تريدها.";
 "Start a separate phone workspace" = "بدء مساحة عمل منفصلة على الهاتف";
 "Start listening" = "ابدأ الاستماع";
 "Start with a quick prompt to find jobs or check your applications." = "استخدم طلبًا جاهزًا للعثور على وظائف أو لمراجعة طلبات التقديم.";

@@ -212,6 +212,21 @@ final class NativeApplicationsStore: ObservableObject {
             $0.scope == scope && !$0.archived && $0.appliedElsewhere && MobileApplicationPolicy.jobIdentity($0.job.url) == strict
         }
     }
+    func canDraftFollowUp(for job: [String: ApplicationValue]) -> Bool {
+        let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
+        guard storageReadable, !identity.isEmpty else { return false }
+        let active = recordVersions(for: job).filter { !$0.archived }
+        guard active.count <= 1 else { return false }
+        if let record = active.first {
+            guard record.stage != .closed, record.stage != .offer,
+                  MobileApplicationPolicy.jobIdentity(record.job.url) == identity else { return false }
+            if record.appliedElsewhere && record.stage.marksApplied { return true }
+        }
+        return displayAttempts.contains { attempt in
+            attempt["evidenceMode"]?.string == "live" && MobileApplicationPolicy.isVerified(attempt)
+                && ApplicationPostingIdentity.agreedIdentity(attempt, jobs: jobs) == identity
+        }
+    }
     /// The Saved Applied filter follows the private record shown on the row.
     /// A second link that differs only by query order stays unmarked for application duplicate protection.
     func hasVisibleAppliedRecord(_ job: [String: ApplicationValue]) -> Bool {
