@@ -807,8 +807,14 @@ struct CVProfileSuggestions {
 
     private static func jobFieldFromDegree(_ line: String) -> String? {
         let degree = #"(?i)(?:^|\s)(?:bachelor(?:[’']s)?|master(?:[’']s)?|ph\.?\s*d|b\.?\s*[as]|m\.?\s*[as]|bsc|msc|بكالوريوس|ماجستير|دكتوراه)\b\.?\s*(?:of\s+(?:arts(?:\s+and\s+sciences)?|sciences?)\b\s*|of\s+)?(?:in\s+|في\s+|[,،:\.]\s*)?"#
-        guard let prefix = line.range(of: degree, options: .regularExpression) else { return nil }
-        let field = searchLinePieces(String(line[prefix.upperBound...])).first ?? ""
+        let major = #"(?i)^(?:intended major|major|field of study|التخصص)\s*[:：]\s*"#
+        guard let prefix = line.range(of: major, options: .regularExpression)
+            ?? line.range(of: degree, options: .regularExpression) else { return nil }
+        let rawField = line[prefix.upperBound...]
+            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ":,.—–")))
+            .replacingOccurrences(of: #"(?i)^(?:engineering|fine arts|business administration|education)\s+in\s+"#,
+                                  with: "", options: .regularExpression)
+        let field = searchLinePieces(rawField).first ?? ""
         return validSearchPhrase(field) && !["science", "arts", "degree", "program"].contains(field.lowercased()) ? field : nil
     }
 
@@ -825,7 +831,7 @@ struct CVProfileSuggestions {
 
     private static func searchLinePieces(_ line: String) -> [String] {
         let separated = line.replacingOccurrences(
-            of: #"(?i)(?:\t+|\s{2,}|\s+[|—–·]\s*|[,،:]\s*|\s+(?:with|at|for|seeking|focused on|specializing in|minor|expected|double major|university|college)\b\s*|\s+(?:19|20)\d{2}\b)"#,
+            of: #"(?i)(?:\t+|\s{2,}|\s+[|—–·]\s*|[,،:]\s*|\s+(?:with|at|for|seeking|focused on|specializing in|minor|expected|double major|university|college)\b\s*|\s+(?:19|20)(?:\d{2}|[Xx]{2})\b|\s+GPA\b)"#,
             with: "|", options: .regularExpression)
         return separated.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
