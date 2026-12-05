@@ -1987,6 +1987,7 @@
     "Use up to 120 characters for role words and 100 for location.": "استخدم ما يصل إلى 120 حرفًا للكلمات الوظيفية و100 حرف للموقع.",
     "Use up to 200 characters for role keywords.": "استخدم ما يصل إلى 200 حرف للكلمات الوظيفية.",
     "Use up to 500 characters. A date or a completed action needs a note. No reminder, message or application is sent.": "استخدم حتى 500 حرف. يتطلب تحديد تاريخ أو اكتمال الخطوة وجود ملاحظة. لا يُرسَل تذكير أو رسالة أو طلب تقديم.",
+    "Use city and country from CV": "استخدم المدينة والدولة من السيرة الذاتية",
     "Use value from CV": "استخدام القيمة من السيرة الذاتية",
     "Use verified achievements when negotiating. Compare commute, hours, probation and progression before committing.": "استند إلى إنجازات يمكن إثباتها عند التفاوض. قارن مدة التنقل وساعات العمل وفترة التجربة ومسار التطور قبل الالتزام.",
     "Use {0} from CV: {1}": "استخدام {0} من السيرة الذاتية: {1}",

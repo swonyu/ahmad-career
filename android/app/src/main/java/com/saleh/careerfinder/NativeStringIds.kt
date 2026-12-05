@@ -2224,6 +2224,7 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "Use a supported employer board or its public board URL." to R.string.c_804f86bb43a3,
     "Use an HTTPS LinkedIn personal profile link, such as https://www.linkedin.com/in/your-name. Your edits are kept in this editor." to R.string.c_b84aa5573341,
     "Use another service" to R.string.c_d31ff3ece3b1,
+    "Use city and country from CV" to R.string.c_7aadfb6b7e87,
     "Use copied details" to R.string.c_e94248aecc2f,
     "Use date" to R.string.c_020529f036bf,
     "Use on-device AI when available to select useful verbatim excerpts from pasted job-posting text." to R.string.c_164c0c5ef501,
@@ -2315,10 +2316,10 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
     "You stay in control" to R.string.c_faa171843999,
     "You will need a new code to reconnect. Your saved records stay available, and applications already sent to employers are unchanged." to R.string.c_2f2aa7452ed4,
     "Your CV" to R.string.c_b061569a8258,
-    "Your Stop request is kept, including after reopening or reconnecting. Retry Stop to confirm it with the service. A request already sent may still finish." to R.string.c_e8b2bea2d23e,
 )
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
+    "Your Stop request is kept, including after reopening or reconnecting. Retry Stop to confirm it with the service. A request already sent may still finish." to R.string.c_e8b2bea2d23e,
     "Your System, Light or Dark appearance choice is saved on this phone. It is separate from your application profile and is never sent to employers." to R.string.c_a43371c98cca,
     "Your added boards" to R.string.c_52fc48884d46,
     "Your application draft is saved on this phone." to R.string.c_67a778bfc61c,
@@ -2468,10 +2469,10 @@ private fun nativeCopyIds15(): Map<String, Int> = mapOf(
     "احسب المتابعات المستحقة باستخدام \\(.applicationName)" to R.string.c_70d83d52f265,
     "العربية" to R.string.c_d27415986305,
     "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)" to R.string.c_aae6b827c5ec,
-    "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" to R.string.c_f311e67d37f9,
 )
 
 private fun nativeCopyIds16(): Map<String, Int> = mapOf(
+    "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" to R.string.c_f311e67d37f9,
     "حلل إعلان وظيفة باستخدام \\(.applicationName)" to R.string.c_d4867b2c895b,
     "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" to R.string.c_1164340e9445,
 )

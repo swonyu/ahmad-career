@@ -30,7 +30,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     private func launchIsolatedGuest(currentSearch: Bool = false) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
-        let locale = currentSearch && language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
+        let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
@@ -761,6 +761,59 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "The selected email survives Save and reopening", app: app)
         try require(try profileValue("application.firstName", app: app, forward: false) == "Synthetic",
                     "The restored name is still saved", app: app)
+    }
+
+    func testCVLocationChoiceKeepsCityAndCountryTogether() throws {
+        for selectedLanguage in ["en", "ar"] {
+            try configure(selectedLanguage)
+            let app = try launchIsolatedGuest()
+            try openProfile(app)
+            try selectPDF("CV-Reader-Paris.pdf", app: app)
+            try tap(item("profile.cvReview.expand", app: app), app: app)
+            try require(try profileValue("application.city", app: app, forward: true) == "Paris",
+                        "The original CV fills the Paris city", app: app)
+            let france = localized("France", "فرنسا")
+            let saudiArabia = localized("Saudi Arabia", "السعودية")
+            try require(try profileValue("application.country", app: app, forward: true).contains(france),
+                        "The original CV fills the France country", app: app)
+            try nav(localized("Save", "حفظ"), app: app)
+            try wait("The original profile saves before a new CV is selected", app: app) {
+                modalIsClosed(localized("Application profile", "ملف التقديم"), app: app)
+            }
+
+            try openProfile(app)
+            try selectPDF("CV-Reader-Realistic.pdf", app: app)
+            try tap(item("profile.cvReview.expand", app: app), app: app)
+            let choice = item("profile.cvReview.use.location", app: app)
+            try reveal(choice, app: app)
+            try require(choice.label.contains("Riyadh") && choice.label.contains(saudiArabia),
+                        "The single location choice tells VoiceOver both imported values", app: app)
+            try require(!item("profile.cvReview.use.city", app: app).exists
+                        && !item("profile.cvReview.use.country", app: app).exists,
+                        "The complete CV location has one apply action", app: app)
+            captureCV("cv-location-choice", app: app)
+            try tap(choice, app: app)
+            try require(try profileValue("application.city", app: app, forward: false) == "Riyadh",
+                        "The selected city is applied from the new CV", app: app)
+            try require(try profileValue("application.country", app: app, forward: true).contains(saudiArabia),
+                        "The selected location applies the matching country in the same choice", app: app)
+            try tap(item("profile.cvImport.undo", app: app), app: app)
+            try require(try profileValue("application.city", app: app, forward: false) == "Paris",
+                        "Undo restores the previous city", app: app)
+            try require(try profileValue("application.country", app: app, forward: true).contains(france),
+                        "Undo restores the previous country", app: app)
+
+            try tap(item("profile.cvReview.read", app: app), app: app)
+            try tap(item("profile.cvReview.expand", app: app), app: app)
+            try tap(item("profile.cvReview.use.location", app: app), app: app)
+            let editedCity = try appendTo("application.city", value: " East", app: app)
+            try selectPDF("CV-Reader-B.pdf", app: app)
+            try require(try profileValue("application.city", app: app, forward: false) == editedCity,
+                        "Replacing the CV preserves the manually edited city", app: app)
+            try require(try profileValue("application.country", app: app, forward: true).contains(saudiArabia),
+                        "Replacing the CV keeps the country paired with the manually edited city", app: app)
+            app.terminate()
+        }
     }
 
     func testCVSectionWordingAndEditingSurviveReopening() throws {

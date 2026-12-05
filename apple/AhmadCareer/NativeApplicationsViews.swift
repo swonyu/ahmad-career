@@ -757,6 +757,7 @@ private struct CVImportPatch {
     let fingerprint: String
     private var entries: [CVProfileSuggestions.Field: Entry]
     private var importedSections: [CVProfileSection]
+    private var appliedLocation: (city: String, country: String)?
 
     init(fingerprint: String, before: PhoneApplicationProfile, after: PhoneApplicationProfile,
          fields: Set<CVProfileSuggestions.Field>) {
@@ -777,18 +778,32 @@ private struct CVImportPatch {
         entries[field] = Entry(previous: previous, imported: field.current(in: profile))
     }
 
+    mutating func useLocation(city: String, country: String, in profile: inout PhoneApplicationProfile) {
+        use(city, for: .city, in: &profile)
+        use(country, for: .country, in: &profile)
+        appliedLocation = (profile.city, profile.country)
+    }
+
     /// Once a person edits an imported value, later undo/replacement leaves that field alone.
     mutating func forgetEditedFields(in profile: PhoneApplicationProfile) -> Bool {
         let count = entries.count + importedSections.count
+        if let appliedLocation, profile.city != appliedLocation.city || profile.country != appliedLocation.country {
+            // An edit to either field makes the entire location a manual choice.
+            entries[.city] = nil
+            entries[.country] = nil
+            self.appliedLocation = nil
+        }
         entries = entries.filter { field, entry in field.current(in: profile) == entry.imported }
         importedSections.removeAll { !profile.cvSections.contains($0) }
         return entries.count + importedSections.count != count
     }
 
     func revertingUntouched(in profile: PhoneApplicationProfile) -> PhoneApplicationProfile {
+        var patch = self
+        _ = patch.forgetEditedFields(in: profile)
         var result = profile
-        result.cvSections.removeAll { importedSections.contains($0) }
-        for (field, entry) in entries where field.current(in: result) == entry.imported {
+        result.cvSections.removeAll { patch.importedSections.contains($0) }
+        for (field, entry) in patch.entries {
             field.assign(entry.previous, to: &result)
         }
         return result
@@ -1040,36 +1055,9 @@ struct NativeApplicationProfileEditor: View {
                                         : "PDF text was read on this device. Check the profile fields before saving."))
                                         .font(.footnote).foregroundStyle(.secondary)
                                     ForEach(CVProfileSuggestions.Field.allCases, id: \.self) { field in
-                                        if let value = review.values[field] {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(l10n(field.label)).font(.subheadline.weight(.semibold))
-                                                Text(cvDisplayValue(value, for: field))
-                                                    .fixedSize(horizontal: false, vertical: true)
-                                                    .accessibilityIdentifier("profile.cvReview.\(field.rawValue)")
-                                                let current = field.current(in: draft)
-                                                if current != value {
-                                                    if !current.isEmpty {
-                                                        Text(l10n.format("Current draft: {0}", [cvDisplayValue(current, for: field)]))
-                                                            .font(.caption).foregroundStyle(.secondary)
-                                                            .fixedSize(horizontal: false, vertical: true)
-                                                    }
-                                                    Button {
-                                                        guard !occupied, !conflicts, fingerprint == draft.resumeSHA256 else { return }
-                                                        var patch = cvImportPatch ?? CVImportPatch(fingerprint: fingerprint,
-                                                            before: draft, after: draft, fields: [])
-                                                        patch.use(value, for: field, in: &draft)
-                                                        cvImportPatch = patch
-                                                    } label: {
-                                                        Text(l10n("Use value from CV"))
-                                                            .frame(minHeight: 44).contentShape(Rectangle())
-                                                    }
-                                                    .buttonStyle(.borderless)
-                                                    .disabled(occupied || conflicts)
-                                                    .accessibilityLabel(l10n.format("Use {0} from CV: {1}",
-                                                        [l10n(field.label), cvDisplayValue(value, for: field)]))
-                                                    .accessibilityIdentifier("profile.cvReview.use.\(field.rawValue)")
-                                                }
-                                            }
+                                        if let value = review.values[field], field != .country || review.values[.city] == nil {
+                                            cvReviewChoice(field, value: value, fingerprint: fingerprint,
+                                                           country: field == .city ? review.values[.country] : nil)
                                         }
                                     }
                                 }
@@ -1816,6 +1804,57 @@ struct NativeApplicationProfileEditor: View {
         PhoneProfileDisplay.workPreferenceLabels(remote: profile.remote, hybrid: profile.hybrid, onsite: profile.onsite)
             .map { l10n($0) }.joined(separator: ", ")
     }
+    private func cvReviewChoice(_ field: CVProfileSuggestions.Field, value: String, fingerprint: String,
+                                country: String?) -> some View {
+        let label = l10n(country == nil ? field.label : "Location")
+        let displayed = cvDisplayValue(value, for: field)
+        let current = field.current(in: draft)
+        let currentValues = [current.isEmpty ? nil : cvDisplayValue(current, for: field),
+                             country != nil && !draft.country.isEmpty ? countryName(draft.country) : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+        let countryDisplay = country.map(countryName)
+        let suggestion = [displayed, countryDisplay].compactMap { $0 }.joined(separator: " · ")
+
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline.weight(.semibold))
+            Text(displayed)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("profile.cvReview.\(field.rawValue)")
+            if let countryDisplay {
+                Text(countryDisplay)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("profile.cvReview.country")
+            }
+            if current != value || country.map({ $0 != draft.country }) == true {
+                if !currentValues.isEmpty {
+                    Text(l10n.format("Current draft: {0}", [currentValues]))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button {
+                    guard !occupied, !conflicts, fingerprint == draft.resumeSHA256 else { return }
+                    var patch = cvImportPatch ?? CVImportPatch(fingerprint: fingerprint, before: draft, after: draft, fields: [])
+                    var updated = draft
+                    if let country {
+                        patch.useLocation(city: value, country: country, in: &updated)
+                    } else {
+                        patch.use(value, for: field, in: &updated)
+                    }
+                    draft = updated
+                    cvImportPatch = patch
+                } label: {
+                    Text(l10n(country == nil ? "Use value from CV" : "Use city and country from CV"))
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(occupied || conflicts)
+                .accessibilityLabel(l10n.format("Use {0} from CV: {1}", [label, suggestion]))
+                .accessibilityIdentifier(country == nil ? "profile.cvReview.use.\(field.rawValue)" : "profile.cvReview.use.location")
+            }
+        }
+    }
+
     private func countryName(_ code: String) -> String { l10n.locale.localizedString(forRegionCode: code) ?? code }
     private func cvDisplayValue(_ value: String, for field: CVProfileSuggestions.Field) -> String {
         switch field {

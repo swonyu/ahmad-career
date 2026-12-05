@@ -275,6 +275,8 @@ struct CVProfileReaderCheck {
             try submitted.write(to: folder.appendingPathComponent("CV-Reader-Review-copy.pdf"), options: .withoutOverwriting)
             try alternate.write(to: folder.appendingPathComponent("CV-Reader-Review-alternate.pdf"), options: .withoutOverwriting)
             try realistic.write(to: folder.appendingPathComponent("CV-Reader-Realistic.pdf"), options: .withoutOverwriting)
+            try textPDF("Full name: Luc Example\nEmail: luc@example.test\nLocation: Paris, France")
+                .write(to: folder.appendingPathComponent("CV-Reader-Paris.pdf"), options: .withoutOverwriting)
             try textPDF(laterContactNativeText).write(to: folder.appendingPathComponent("CV-Reader-Later-Contact.pdf"), options: .withoutOverwriting)
             try textPDF(wrappedExpertiseText).write(to: folder.appendingPathComponent("CV-Reader-Expertise.pdf"), options: .withoutOverwriting)
             try textPDF(physicalToolLinesText).write(to: folder.appendingPathComponent("CV-Reader-Tools-Lines.pdf"), options: .withoutOverwriting)

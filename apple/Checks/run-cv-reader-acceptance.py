@@ -10,6 +10,7 @@ import uuid
 
 TEST_SUITE = "CareerFinderCVReaderUITests"
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
+            "testCVLocationChoiceKeepsCityAndCountryTogether",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
             "testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV",
             "testChatImportsPDFAndFillsProfileBeforeSaving",
@@ -35,7 +36,8 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="A new evidence directory")
     parser.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     parser.add_argument("--case", choices=CV_CASES + ("testCVSectionWordingAndEditingSurviveReopening",
-                                                     "testApplyFillsProfileBeforeReviewingTheSameSavedJob"),
+                                                     "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
+                                                     "testChooseCVValueForAnExistingFieldAndUndo"),
                         action="append", help="Run a specific journey; repeat for additional cases")
     args = parser.parse_args()
     cases = tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
@@ -47,14 +49,21 @@ def main():
     source = subprocess.check_output([*git, "diff", "HEAD", "--", "apple"])
     derived = args.derived_data.resolve() if args.derived_data else output / "DerivedData"
     destination = "platform=iOS Simulator,id=" + args.device
+    products = derived / "Build/Products"
+    spec_pattern = "CareerFinderAcceptance_iphonesimulator*.xctestrun"
+    previous_specs = {path: path.stat().st_mtime_ns for path in products.glob(spec_pattern)}
     with (output / "build.log").open("w") as log:
         subprocess.run(["xcodebuild", "-project", "apple/AhmadCareer.xcodeproj", "-scheme",
                         "CareerFinderAcceptance", "-destination", destination, "-derivedDataPath", str(derived),
                         "-jobs", "2", "build-for-testing"], cwd=root, stdout=log, stderr=subprocess.STDOUT, check=True)
-    run_files = list((derived / "Build/Products").glob("CareerFinderAcceptance_iphonesimulator*.xctestrun"))
-    if len(run_files) != 1:
-        raise SystemExit("Use a test build cache for a single iOS Simulator runtime.")
-    run_file = run_files[0]
+    run_files = list(products.glob(spec_pattern))
+    updated_specs = [path for path in run_files if previous_specs.get(path) != path.stat().st_mtime_ns]
+    if len(updated_specs) == 1:
+        run_file = updated_specs[0]
+    elif len(run_files) == 1:
+        run_file = run_files[0]
+    else:
+        raise SystemExit("The test build did not identify one current simulator specification. Use a separate build cache.")
     settings = plistlib.loads(run_file.read_bytes())
     target = settings.get("CareerFinderUITests")
     if not isinstance(target, dict):
@@ -110,7 +119,8 @@ def main():
         stable = (head == subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
                   and source == subprocess.check_output([*git, "diff", "HEAD", "--", "apple"]))
         receipt = {"sourceCommit": head, "appleDiffSHA256": hashlib.sha256(source).hexdigest() if source else None,
-                   "sourceStable": stable, "passed": summary.get("passedTests", 0), "failed": summary.get("failedTests", 0),
+                   "sourceStable": stable, "testRunSpecification": run_file.name,
+                   "passed": summary.get("passedTests", 0), "failed": summary.get("failedTests", 0),
                    "skipped": summary.get("skippedTests", 0), "cases": results, "appleIntelligenceExit": apple_exit}
         with (output / "receipt.json").open("x") as file:
             json.dump(receipt, file, indent=2)
