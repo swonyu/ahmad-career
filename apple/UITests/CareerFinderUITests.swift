@@ -1165,9 +1165,10 @@ final class CareerFinderUITests: XCTestCase {
             let suffix = language == "(ar)" ? "ar" : "en"
             capture("home-dark-before-" + suffix, app: app)
             XCTAssertTrue(app.staticTexts[profileSection].exists, "The first-run section names both the profile and CV")
-            let missingCV = app.buttons["profile.essential.resume"]
-            XCTAssertEqual(missingCV.label, language == "(ar)" ? "السيرة الذاتية بصيغة PDF مطلوبة" : "PDF CV needed")
-            XCTAssertTrue(missingCV.isHittable, "The missing-CV checklist row is a reachable Home action")
+            let missingCV = app.buttons["home.addCV"]
+            XCTAssertEqual(missingCV.label, language == "(ar)" ? "اختيار سيرتك الذاتية بصيغة PDF" : "Choose your PDF CV")
+            XCTAssertTrue(missingCV.isHittable && contentViewport(in: app, navigationPadding: 0).contains(missingCV.frame),
+                          "The full CV action must be visible on Start without scrolling")
             missingCV.tap()
             let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
             XCTAssertTrue(files.waitForExistence(timeout: 20), "One Home tap opens the existing system PDF picker")
@@ -1184,11 +1185,11 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars[profileTitle].waitForExistence(timeout: 5),
                           "Cancelling Files returns to the same profile editor")
             app.navigationBars[profileTitle].buttons[language == "(ar)" ? "إلغاء" : "Cancel"].tap()
-            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+            XCTAssertTrue(app.buttons["home.addCV"].isHittable,
                           "Cancelling selection leaves the Home CV need unchanged")
             app.terminate()
             app = launch(id: id, languages: language)
-            XCTAssertTrue(app.buttons["profile.essential.resume"].isHittable,
+            XCTAssertTrue(app.buttons["home.addCV"].isHittable,
                           "The unsatisfied CV row remains actionable after relaunch")
             let profile = app.buttons["home.applicationProfile"]
             XCTAssertEqual(profile.label, setupTitle, "The first-run action describes the full editor rather than only one field")
@@ -1353,7 +1354,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(action.label, arabic ? "ابحث عن وظائف بسيرتي الذاتية" : "Find jobs from my CV")
             XCTAssertTrue(action.isHittable)
             XCTAssertEqual(app.tabBars.buttons.count, 5)
-            XCTAssertFalse(element("profile.essential.resume", app: app).exists)
+            XCTAssertFalse(app.buttons["home.addCV"].exists)
             capture(arabic ? "simple-home-ar" : "simple-home-en", app: app)
             action.tap()
             let role = element("discovery.keywords", app: app), city = app.textFields["discovery.location"]
@@ -4590,6 +4591,12 @@ final class CareerFinderUITests: XCTestCase {
             let language = arabic ? "ar" : "en"
             tab(arabic ? "المحادثة" : "Chat", in: app)
             XCTAssertFalse(app.staticTexts["chat.appleIntelligenceStatus"].exists, "An offline test session leaves the system status unreported")
+            let introduction = app.staticTexts["chat.firstUse"]
+            XCTAssertTrue(introduction.waitForExistence(timeout: 5))
+            XCTAssertEqual(introduction.label, arabic ? "ابحث عن وظائف، أضف سيرتك الذاتية، أو تحقّق من المتابعات."
+                                                     : "Find jobs, add your CV, or check follow-ups.")
+            XCTAssertTrue(contentViewport(in: app, navigationPadding: 0).contains(introduction.frame),
+                          "The first-use guidance must be visible at the largest text size")
             XCTAssertFalse(app.buttons["chat.prompt.saveFirst"].exists)
             XCTAssertFalse(app.buttons["chat.prompt.compareFirst"].exists)
             let followUps = app.buttons["chat.prompt.followUps"]
@@ -4599,7 +4606,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertLessThanOrEqual(strip.frame.maxY, message.frame.minY,
                                      "Prompt chips sit immediately above the pinned message field")
             XCTAssertTrue(message.isHittable, "Chat input stays reachable with the bottom prompts")
-            XCTAssertEqual(followUps.label, arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?")
+            XCTAssertEqual(followUps.label, arabic ? "المتابعات" : "Follow-ups",
+                           "The accessible button name matches the visible prompt")
             capture("chat-quick-prompts-\(language)", app: app)
 
             tapChatPrompt("followUps", in: app)
@@ -4610,6 +4618,7 @@ final class CareerFinderUITests: XCTestCase {
                 return contentViewport(in: app, navigationPadding: 0).contains(reply.frame)
             }, .completed, "One tap sends the prompt and reveals the reply")
             XCTAssertFalse(app.keyboards.firstMatch.exists)
+            XCTAssertFalse(introduction.exists)
             let ask = app.buttons["voice.ask"]
             XCTAssertFalse(ask.exists && ask.isEnabled)
             capture("chat-quick-prompt-reply-\(language)", app: app)

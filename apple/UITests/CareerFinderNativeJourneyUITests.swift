@@ -343,9 +343,9 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
     }
     private func openMissingCVFromHome(_ app: XCUIApplication) throws {
         try tab("Start", "البداية", app: app)
-        let missing = identifiedButton("profile.essential.resume", app: app)
-        try require(missing.label == localized("PDF CV needed", "السيرة الذاتية بصيغة PDF مطلوبة")
-            && missing.isEnabled, "The Home checklist exposes its one missing-CV action", app: app)
+        let missing = identifiedButton("home.addCV", app: app)
+        try require(missing.label == localized("Choose your PDF CV", "اختيار سيرتك الذاتية بصيغة PDF")
+            && missing.isEnabled, "Start exposes the direct PDF CV action", app: app)
         try tap(missing, app: app)
         modalNavigationTitle = nil
         let picker = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar")

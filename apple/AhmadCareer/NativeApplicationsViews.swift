@@ -29,33 +29,12 @@ struct NativeApplicationRow: Identifiable {
 struct NativeProfileEssentials: View {
     @NativeLocalization private var l10n
     let profile: PhoneApplicationProfile
-    let onMissingResume: (() -> Void)?
     private var readiness: ApplicationProfileReadiness { ApplicationProfileReadiness(profile: profile) }
-    init(profile: PhoneApplicationProfile, onMissingResume: (() -> Void)? = nil) {
-        self.profile = profile; self.onMissingResume = onMissingResume
-    }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             essential(readiness.nameReady ? "Name added" : "Name needed", ready: readiness.nameReady, id: "name")
             essential(readiness.emailEssentialLabel, ready: readiness.emailReady, id: "email")
-            if !readiness.resumeReady, let onMissingResume {
-                Button(action: onMissingResume) {
-                    HStack {
-                        Label(l10n("PDF CV needed"), systemImage: "circle")
-                            .font(.subheadline).foregroundStyle(NativeDesign.muted)
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(l10n("PDF CV needed"))
-                .accessibilityHint(l10n("Choose your PDF CV"))
-                .accessibilityIdentifier("profile.essential.resume")
-            } else {
-                essential(readiness.resumeReady ? "PDF CV added" : "PDF CV needed", ready: readiness.resumeReady, id: "resume")
-            }
+            essential(readiness.resumeReady ? "PDF CV added" : "PDF CV needed", ready: readiness.resumeReady, id: "resume")
         }
     }
     private func essential(_ label: String, ready: Bool, id: String) -> some View {
