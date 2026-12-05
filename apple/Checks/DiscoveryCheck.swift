@@ -1529,28 +1529,34 @@ private final class DiscoverySuite {
         let arabic = job("arabic", "مدير العمليات الصحية", hospital)
         let procurement = job("procurement", "Procurement Manager", hospital)
         let trainee = job("trainee", "Medical Procurement Intern", hospital)
+        let coOp = job("co-op", "Healthcare Operations Co-op", hospital)
+        let genericOperations = job("generic", "Operations Manager", hospital)
         let retail = job("retail", "Retail Logistics Manager", "Example Retail")
-        let sales = job("sales", "Clinical Sales Operations Manager", hospital)
-        service.licensedCVJobs = [director, arabic, procurement, trainee, retail, sales]
+        let sales = job("sales", "Healthcare Sales Operations Manager", hospital)
+        let loyalty = job("loyalty", "Loyalty Product Operations Senior Specialist", hospital)
+        service.licensedCVJobs = [director, arabic, procurement, trainee, coOp, genericOperations, retail, sales, loyalty]
 
         var profile = PhoneApplicationProfile()
         profile.targetRoles = "Healthcare Operations"
         let operations = CVJobSearch(profile: profile, service: service)
         await operations.start()
         let direct = Set(operations.matchingJobs.map { $0.id })
-        try check(direct.contains(director.id) && direct.contains(arabic.id) && !direct.contains(sales.id),
-                  "Clinical operations synonyms match in both languages without promoting sales operations")
+        try check(direct == Set([director.id, arabic.id]) && operations.otherJobs == [genericOperations],
+                  "Clinical role equivalents match in both languages, while generic hospital operations stays related")
 
         profile.targetRoles = "Healthcare Supply Operations"
         let supply = CVJobSearch(profile: profile, service: service)
         await supply.start()
-        try check(supply.matchingJobs.contains(procurement) && !supply.matchingJobs.contains(trainee),
-                  "Hospital procurement is a direct equivalent and an internship is not promoted")
-        try check(!supply.matchingJobs.contains(retail) && !supply.otherJobs.contains(retail),
-                  "A healthcare supply CV does not fill its shortlist with generic retail logistics")
+        try check(supply.matchingJobs == [procurement] && supply.otherJobs.isEmpty,
+                  "Healthcare supply matching excludes unrelated operations, sales, retail and training")
         try check(service.latestLicensedTitles.contains("hospital supply chain")
                     && !service.latestLicensedTitles.contains("logistics"),
                   "The licensed feed receives healthcare-focused supply terms")
+
+        profile.targetRoles = "Healthcare Operations Co-op"
+        let training = CVJobSearch(profile: profile, service: service)
+        await training.start()
+        try check(training.matchingJobs == [coOp], "An explicit training search finds the co-op without promoting full-time roles")
         scenarios += 1
     }
 

@@ -1078,9 +1078,12 @@ final class CVJobSearch: ObservableObject {
         "امداد", "الامداد", "توريد", "مشتريات", "المشتريات", "لوجستيات", "مخزون", "مستودعات"
     ]
     private static let trainingWords: Set<String> = [
-        "intern", "internship", "trainee", "apprentice", "متدرب", "متدربة", "تدريب"
+        "intern", "internship", "trainee", "apprentice", "coop", "tamheer", "متدرب", "متدربة", "تدريب", "تمهير"
     ]
-    private static let nonOperationalWords: Set<String> = ["sales", "marketing", "مبيعات", "المبيعات", "تسويق", "التسويق"]
+    private static let nonOperationalWords: Set<String> = [
+        "sales", "marketing", "loyalty", "retail", "brand", "product", "ecommerce",
+        "مبيعات", "المبيعات", "تسويق", "التسويق", "تجزئة", "التجزئة"
+    ]
 
     @Published private(set) var isLoading = false
     @Published private(set) var incomplete = false
@@ -1106,10 +1109,10 @@ final class CVJobSearch: ObservableObject {
         alternativeRole = profile.targetRoleShortcuts.dropFirst().first
         roleTerms = Self.words(role)
         alternateTerms = Self.words(alternativeRole ?? "")
-        let healthcareTracks = [Set(roleTerms), Set(alternateTerms)].filter { terms in
-            !terms.isDisjoint(with: Self.healthcareWords) || (terms.contains("health") && terms.contains("care"))
+        let healthcareTracks = [Set(roleTerms), Set(alternateTerms)].filter(Self.hasHealthcareContext)
+        healthcareOperationsTarget = healthcareTracks.contains {
+            !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords)
         }
-        healthcareOperationsTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.operationWords) }
         healthcareSupplyTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.supplyWords) }
         preferredCity = profile.searchCity ?? ""
         self.service = service
@@ -1240,13 +1243,22 @@ final class CVJobSearch: ObservableObject {
 
     private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
         let now = Date()
+        let healthcareTarget = healthcareOperationsTarget || healthcareSupplyTarget
+        let targetTerms = Set(roleTerms + alternateTerms)
+        let seeksTraining = Self.isTrainingRole(targetTerms)
+        let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
         for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country)
             && Self.recentlyPosted(job, now: now) {
             let title = Self.words(job.title)
-            let healthcare = (healthcareOperationsTarget || healthcareSupplyTarget) && isHealthcareJob(job, title: title)
+            let terms = Set(title)
+            let healthcare = healthcareTarget && isHealthcareJob(job, title: terms)
+            let training = healthcare && Self.isTrainingRole(terms)
+            if training && !seeksTraining { continue }
+            if healthcare && !seeksCommercialRole && !terms.isDisjoint(with: Self.nonOperationalWords) { continue }
             let matchesRole = Self.contains(roleTerms, in: title) || Self.contains(alternateTerms, in: title)
-                || (healthcare && matchesHealthcareFunction(Set(title)))
-            let related = (!healthcareSupplyTarget || healthcare) && relatedRole(title, sourceID: job.sourceId)
+                || (healthcare && (!seeksTraining || training) && matchesHealthcareFunction(terms))
+            let related = (!healthcareSupplyTarget || healthcare)
+                && relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare)
             guard matchesRole || !hasCVRole || related,
                   seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted else { continue }
             if matchesRole { matches.append(job) }
@@ -1254,18 +1266,23 @@ final class CVJobSearch: ObservableObject {
         }
     }
 
-    private func isHealthcareJob(_ job: DiscoveryJob, title: [String]) -> Bool {
+    private static func hasHealthcareContext(_ terms: Set<String>) -> Bool {
+        !terms.isDisjoint(with: healthcareWords) || (terms.contains("health") && terms.contains("care"))
+    }
+
+    private static func isTrainingRole(_ terms: Set<String>) -> Bool {
+        !terms.isDisjoint(with: trainingWords) || (terms.contains("co") && terms.contains("op"))
+    }
+
+    private func isHealthcareJob(_ job: DiscoveryJob, title: Set<String>) -> Bool {
         if SaudiCVEmployerBoards.healthcareSources.contains(job.sourceId) { return true }
-        let employer = Self.words(job.company)
-        return !Set(title + employer).isDisjoint(with: Self.healthcareWords)
-            || Self.contains(["health", "care"], in: title) || Self.contains(["health", "care"], in: employer)
+        return Self.hasHealthcareContext(title) || Self.hasHealthcareContext(Set(Self.words(job.company)))
     }
 
     private func matchesHealthcareFunction(_ title: Set<String>) -> Bool {
-        guard title.isDisjoint(with: Self.trainingWords) else { return false }
         if healthcareSupplyTarget && !title.isDisjoint(with: Self.supplyWords) { return true }
         return healthcareOperationsTarget && !title.isDisjoint(with: Self.operationWords)
-            && title.isDisjoint(with: Self.nonOperationalWords)
+            && Self.hasHealthcareContext(title)
     }
 
     private var roleFamily: RoleFamily? {
@@ -1292,7 +1309,7 @@ final class CVJobSearch: ObservableObject {
         }.prefix(6))
     }
 
-    private func relatedRole(_ title: [String], sourceID: String) -> Bool {
+    private func relatedRole(_ title: [String], sourceID: String, healthcareEmployer: Bool) -> Bool {
         func matchesAny(_ phrases: [String]) -> Bool {
             phrases.contains { Self.contains(Self.words($0), in: title) }
         }
@@ -1313,7 +1330,7 @@ final class CVJobSearch: ObservableObject {
                 || matchesAny(["supply chain", "supply planner", "procurement", "logistics", "medical warehouse",
                                "medical inventory", "سلاسل الامداد", "توريد", "مشتريات", "لوجستيات"])
         case .healthcare:
-            let healthcare = SaudiCVEmployerBoards.healthcareSources.contains(sourceID)
+            let healthcare = healthcareEmployer || SaudiCVEmployerBoards.healthcareSources.contains(sourceID)
                 || matchesAny(["healthcare", "health care", "hospital", "medical", "patient", "رعاية صحية", "مستشفى", "طبية"])
             return healthcare && matchesAny(["operations", "operation center", "operational excellence", "administration",
                                              "support services", "healthcare services", "healthcare planning",

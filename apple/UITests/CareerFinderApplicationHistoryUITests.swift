@@ -63,7 +63,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
             if app.navigationBars.count == 1 { top = max(top, app.navigationBars.element.frame.maxY + 4) }
             if app.tabBars.count == 1 { bottom = min(bottom, app.tabBars.element.frame.minY - 8) }
         }
-        return CGRect(x: frame.minX + 8, y: top, width: frame.width - 16, height: bottom - top)
+        return CGRect(x: frame.minX, y: top, width: frame.width, height: bottom - top)
     }
     func whole(_ element: XCUIElement, app: XCUIApplication, chrome: Bool = false) -> Bool {
         guard element.exists else { return false }
