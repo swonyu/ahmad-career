@@ -669,11 +669,147 @@ protocol CareerDiscoveryServing: AnyObject {
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage
 }
 
+enum SaudiJobLocation {
+    static func containsSaudiWorksite(_ location: String, country: String?) -> Bool {
+        let text = location.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let places = #"(?<![\p{L}\p{N}])(?:saudi arabia|ksa|sau|riyadh|jeddah|jiddah|dammam|(?:al )?khobar|dhahran|makkah|mecca|madinah|taif|tabuk|abha|jubail|yanbu|qassim|buraidah|hail|jaz[ai]n|najran|hofuf|al[ -]?ahsa|al[ -]?ula|al[ -]?kharj|neom|khafji|hafar al batin|العلا|الخرج|نيوم|الخفجي|حفر الباطن|السعودية|الرياض|جدة|الدمام|الخبر|الظهران|مكة|المدينة المنورة|الطائف|تبوك|ابها|الجبيل|ينبع|القصيم|بريدة|حائل|حايل|جازان|نجران|الهفوف|الاحساء)(?![\p{L}\p{N}])"#
+        let exclusions = #"(?:outside|except|excluding)\s+(?:of\s+)?(?:saudi arabia|ksa|riyadh)|(?:خارج|باستثناء)\s+(?:السعودية|الرياض|المملكة)"#
+        guard text.range(of: exclusions, options: .regularExpression) == nil else { return false }
+        if let country, !country.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return isSaudiCountry(country)
+        }
+        return text.range(of: places, options: .regularExpression) != nil
+    }
+
+    static func isSaudiCountry(_ country: String) -> Bool {
+        ["sa", "sau", "ksa", "saudi arabia", "kingdom of saudi arabia", "السعودية", "المملكة العربية السعودية"]
+            .contains(country.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+}
+
+enum SaudiCVEmployerBoards {
+    struct Snapshot {
+        var jobs: [DiscoveryJob] = []
+        var incomplete = false
+    }
+
+    private static let workableBoards = [
+        (account: "lucidya", employer: "Lucidya"), (account: "foodics", employer: "Foodics"),
+        (account: "mozn-ai", employer: "Mozn"), (account: "qiddiya-investment-company-1", employer: "Qiddiya")
+    ]
+    private static let tamerOrigin = "https://eenp.fa.em3.oraclecloud.com"
+
+    // These fixed public board requests do not include a CV, role, account or device location.
+    static func load() async -> Snapshot {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 10
+        configuration.timeoutIntervalForResource = 15
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        let session = URLSession(configuration: configuration, delegate: DiscoveryNoRedirect(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let now = Date()
+        return await withTaskGroup(of: Snapshot.self, returning: Snapshot.self) { group in
+            for (account, employer) in workableBoards {
+                group.addTask { await workable(account: account, employer: employer, session: session, now: now) }
+            }
+            group.addTask { await tamer(session: session, now: now) }
+            var combined = Snapshot()
+            for await snapshot in group {
+                combined.jobs.append(contentsOf: snapshot.jobs)
+                combined.incomplete = combined.incomplete || snapshot.incomplete
+            }
+            combined.jobs.sort { ($0.publishedAt ?? "", $0.id) > ($1.publishedAt ?? "", $1.id) }
+            return combined
+        }
+    }
+
+    private static func workable(account: String, employer: String, session: URLSession, now: Date) async -> Snapshot {
+        let url = URL(string: "https://apply.workable.com/api/v1/widget/accounts/\(account)")!
+        do {
+            let response = try await CareerFeed.json(publicRequest(url), session: session)
+            guard let rows = response["jobs"] as? [[String: Any]] else { return Snapshot(incomplete: true) }
+            let jobs = rows.prefix(500).compactMap { row -> DiscoveryJob? in
+                guard let code = row["shortcode"] as? String,
+                      code.range(of: #"^[A-Za-z0-9]{1,64}\z"#, options: .regularExpression) != nil else { return nil }
+                let locations = row["locations"] as? [[String: Any]] ?? []
+                let sites = locations.isEmpty ? [row] : locations
+                let cityNames = sites.compactMap { site -> String? in
+                    guard site["hidden"] as? Bool != true,
+                          let country = (site["countryCode"] ?? site["country"]) as? String,
+                          SaudiJobLocation.isSaudiCountry(country) else { return nil }
+                    return (site["city"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                }
+                guard !cityNames.isEmpty else { return nil }
+                let location = Array(Set(cityNames.filter { !$0.isEmpty })).sorted() + ["Saudi Arabia"]
+                return posting(id: code, source: "workable:\(account)", employer: employer, provider: "workable",
+                               title: row["title"], location: location.joined(separator: ", "),
+                               published: row["published_on"], url: "https://apply.workable.com/\(account)/j/\(code)/", now: now)
+            }
+            return Snapshot(jobs: jobs, incomplete: rows.count > 500)
+        } catch { return Snapshot(incomplete: true) }
+    }
+
+    private static func tamer(session: URLSession, now: Date) async -> Snapshot {
+        var snapshot = Snapshot()
+        let limit = 100
+        for offset in stride(from: 0, to: 300, by: limit) {
+            var url = URLComponents(string: tamerOrigin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
+            url.queryItems = [
+                URLQueryItem(name: "onlyData", value: "true"),
+                URLQueryItem(name: "expand", value: "requisitionList"),
+                URLQueryItem(name: "finder", value: "findReqs;siteNumber=CX_1,limit=\(limit),offset=\(offset),sortBy=POSTING_DATES_DESC")
+            ]
+            do {
+                let response = try await CareerFeed.json(publicRequest(url.url!), session: session)
+                guard let list = (response["items"] as? [[String: Any]])?.first,
+                      let total = list["TotalJobsCount"] as? Int, total >= 0,
+                      let rows = list["requisitionList"] as? [[String: Any]], rows.count <= limit else {
+                    snapshot.incomplete = true
+                    break
+                }
+                snapshot.jobs += rows.compactMap { row in
+                    let location = row["PrimaryLocation"] as? String ?? ""
+                    let closing = row["PostingEndDate"] as? String ?? ""
+                    guard let id = row["Id"] as? String, id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil,
+                          SaudiJobLocation.containsSaudiWorksite(location, country: row["PrimaryLocationCountry"] as? String),
+                          CareerFeed.dateIsEligible(closing, now: now, closing: true) else { return nil }
+                    return posting(id: id, source: "oracle:tamer", employer: "Tamer Group", provider: "oracle",
+                                   title: row["Title"], location: location.isEmpty ? "Saudi Arabia" : location,
+                                   published: row["PostedDate"], url: tamerOrigin + "/hcmUI/CandidateExperience/en/sites/CX_1/job/\(id)", now: now)
+                }
+                if offset + rows.count >= total { return snapshot }
+                if rows.count < limit { break }
+            } catch { break }
+        }
+        snapshot.incomplete = true
+        return snapshot
+    }
+
+    private static func publicRequest(_ url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    private static func posting(id: String, source: String, employer: String, provider: String, title: Any?,
+                                location: String, published: Any?, url: String, now: Date) -> DiscoveryJob? {
+        guard let title = (title as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+              title.count <= 250, location.count <= 500 else { return nil }
+        let posted = published as? String ?? ""
+        guard CareerFeed.dateIsEligible(posted, now: now, closing: false) else { return nil }
+        let formatter = ISO8601DateFormatter()
+        return DiscoveryJob(id: source + ":" + id, sourceId: source, sourceName: employer, provider: provider,
+                            title: title, company: employer, url: url, location: location, country: "SA", remote: nil,
+                            summary: "", publishedAt: CareerFeed.parsedDate(posted).map(formatter.string(from:)),
+                            updatedAt: nil, checkedAt: formatter.string(from: now), stale: false)
+    }
+}
+
 @MainActor
 final class CVJobSearch: ObservableObject {
     private struct Request {
         let query: DiscoveryQuery
-        let matching: Bool
         var cursor: String? = nil
     }
 
@@ -683,25 +819,30 @@ final class CVJobSearch: ObservableObject {
     @Published private var matches: [DiscoveryJob] = []
     @Published private var otherOpenings: [DiscoveryJob] = []
     private let preferredCity: String
-    private let preferredCountry: String
     private let role: String
     private let alternativeRole: String?
+    private let roleTerms: [String]
+    private let alternateTerms: [String]
     private let service: any CareerDiscoveryServing
+    private let includeSaudiBoards: Bool
     private var started = false
     private var seen = Set<String>()
     private var nextPages: [Request] = []
 
-    init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing) {
+    init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false) {
         role = DiscoveryQuery.fromCV(profile, sources: []).keywords
         alternativeRole = profile.targetRoleShortcuts.dropFirst().first
+        roleTerms = Self.words(role)
+        alternateTerms = Self.words(alternativeRole ?? "")
         preferredCity = profile.searchCity ?? ""
-        preferredCountry = profile.country.uppercased()
         self.service = service
+        self.includeSaudiBoards = includeSaudiBoards
     }
 
     var matchingJobs: [DiscoveryJob] { prioritized(matches) }
     var otherJobs: [DiscoveryJob] { prioritized(otherOpenings) }
     var canLoadMore: Bool { !nextPages.isEmpty }
+    var hasCVRole: Bool { !roleTerms.isEmpty }
 
     func start() async {
         guard !started, !isLoading else { return }
@@ -713,20 +854,31 @@ final class CVJobSearch: ObservableObject {
             paginationRevision += 1
         }
         nextPages = []
-        let catalog = try? await service.catalog()
+        async let catalogRequest = try? service.catalog()
+        let local = includeSaudiBoards ? await SaudiCVEmployerBoards.load() : SaudiCVEmployerBoards.Snapshot()
         guard !Task.isCancelled else { return }
-        incomplete = catalog == nil
+        incomplete = local.incomplete
+        appendSaudiJobs(local.jobs)
+        let catalog = await catalogRequest
+        guard !Task.isCancelled else { return }
+        incomplete = incomplete || catalog == nil
         let ids = catalog?.sources.map(\.id) ?? []
         let size = max(1, min(DiscoveryPolicy.maximumSources, catalog?.limits.maxSources ?? DiscoveryPolicy.maximumSources))
-        let boards = ids.isEmpty ? [[]] : stride(from: 0, to: ids.count, by: size).map { Array(ids[$0..<min($0 + size, ids.count)]) }
-        if !role.isEmpty {
-            guard await fetch(boards.map { Request(query: DiscoveryQuery(sources: $0, keywords: role), matching: true) }) else { return }
+        func requests(_ sources: [String], keywords: String) -> [Request] {
+            let groups = sources.isEmpty ? [[]] : stride(from: 0, to: sources.count, by: size)
+                .map { Array(sources[$0..<min($0 + size, sources.count)]) }
+            return groups.map { Request(query: DiscoveryQuery(sources: $0, keywords: keywords)) }
         }
-        if let alternativeRole, alternativeRole.caseInsensitiveCompare(role) != .orderedSame, matches.count < 20 {
-            guard await fetch(boards.map { Request(query: DiscoveryQuery(sources: $0, keywords: alternativeRole), matching: true) }) else { return }
+        if hasCVRole {
+            guard await fetch(requests(ids, keywords: role)) else { return }
+        }
+        let saudiIDs = catalog?.sources.filter { $0.employerCountry == "SA" }.map(\.id) ?? []
+        let fallbackIDs = saudiIDs.isEmpty ? ids : saudiIDs
+        if let alternativeRole, alternateTerms != roleTerms, !alternateTerms.isEmpty, matches.count < 20 {
+            guard await fetch(requests(fallbackIDs, keywords: alternativeRole)) else { return }
         }
         if matches.count < 20 {
-            _ = await fetch(boards.map { Request(query: DiscoveryQuery(sources: $0), matching: false) })
+            _ = await fetch(requests(fallbackIDs, keywords: ""))
         }
     }
 
@@ -765,11 +917,9 @@ final class CVJobSearch: ObservableObject {
                 }
                 guard !Task.isCancelled else { return false }
                 incomplete = incomplete || page.status != "complete" || page.limited
-                let jobs = page.jobs.filter { seen.insert(MobileApplicationPolicy.jobIdentity($0.url)).inserted }
-                if request.matching { matches.append(contentsOf: jobs) }
-                else { otherOpenings.append(contentsOf: jobs) }
+                appendSaudiJobs(page.jobs)
                 if let cursor = page.nextCursor, cursor != request.cursor {
-                    nextPages.append(Request(query: request.query, matching: request.matching, cursor: cursor))
+                    nextPages.append(Request(query: request.query, cursor: cursor))
                 }
             } catch {
                 guard !Task.isCancelled else { return false }
@@ -780,12 +930,55 @@ final class CVJobSearch: ObservableObject {
         return true
     }
 
-    private func prioritized(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
-        guard !preferredCity.isEmpty || !preferredCountry.isEmpty else { return jobs }
-        let nearby = jobs.filter { job in
-            (!preferredCity.isEmpty && job.location.localizedCaseInsensitiveContains(preferredCity))
-                || (!preferredCountry.isEmpty && job.country == preferredCountry)
+    private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
+        for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country) {
+            let title = Self.words(job.title)
+            let matchesRole = Self.contains(roleTerms, in: title) || Self.contains(alternateTerms, in: title)
+            guard matchesRole || !hasCVRole || relatedRole(title),
+                  seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted else { continue }
+            if matchesRole { matches.append(job) }
+            else { otherOpenings.append(job) }
         }
+    }
+
+    private func relatedRole(_ title: [String]) -> Bool {
+        let intent = Set(roleTerms + alternateTerms)
+        func matchesAny(_ phrases: [String]) -> Bool {
+            phrases.contains { Self.contains(Self.words($0), in: title) }
+        }
+        if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) {
+            return matchesAny(["software developer", "frontend engineer", "frontend developer", "backend engineer",
+                               "backend developer", "full stack", "fullstack", "mobile engineer", "application developer",
+                               "ai engineer", "devops engineer", "qa engineer", "مبرمج", "مطور تطبيقات", "مهندس برمجيات"])
+        }
+        if !intent.isDisjoint(with: ["supply", "procurement", "logistics", "امداد", "توريد", "مشتريات", "لوجستيات"]) {
+            return matchesAny(["supply chain", "supply planner", "procurement", "logistics", "medical warehouse",
+                               "medical inventory", "سلاسل الامداد", "توريد", "مشتريات", "لوجستيات"])
+        }
+        if !intent.isDisjoint(with: ["healthcare", "health", "hospital", "medical", "صحية", "صحي", "طبية"]) {
+            return matchesAny(["healthcare", "health care", "hospital", "medical", "رعاية صحية", "مستشفى", "طبية"])
+                && matchesAny(["operations", "administration", "support services", "healthcare services",
+                               "تشغيل", "عمليات", "خدمات مساندة", "ادارة صحية"])
+        }
+        return false
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+            .filter { !["and", "the", "for", "of", "in", "و", "في"].contains($0) }
+    }
+
+    private static func contains(_ phrase: [String], in title: [String]) -> Bool {
+        !phrase.isEmpty && phrase.allSatisfy { term in
+            title.contains { $0 == term || (term.count >= 4 && $0.hasPrefix(term)) }
+        }
+    }
+
+    private func prioritized(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
+        guard !preferredCity.isEmpty else { return jobs }
+        let nearby = jobs.filter { $0.location.localizedCaseInsensitiveContains(preferredCity) }
         let nearbyIDs = Set(nearby.map(\.id))
         return nearby + jobs.filter { !nearbyIDs.contains($0.id) }
     }
@@ -1401,8 +1594,8 @@ final class CareerDiscoveryStore: ObservableObject {
             catalogError = "Employer boards could not be loaded. You can retry or search the recommended boards."
         }
     }
-    func cvJobSearch(for profile: PhoneApplicationProfile) -> CVJobSearch {
-        CVJobSearch(profile: profile, service: service)
+    func cvJobSearch(for profile: PhoneApplicationProfile, includeSaudiBoards: Bool = false) -> CVJobSearch {
+        CVJobSearch(profile: profile, service: service, includeSaudiBoards: includeSaudiBoards)
     }
     func boardSelected(_ raw: String) -> Bool {
         if let id = DiscoveryPolicy.canonicalBoard(raw)?.id {

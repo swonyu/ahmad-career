@@ -665,25 +665,34 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         let checked = ISO8601DateFormatter().string(from: Date())
         let boards = secondBatch ? [retainedA] : defaultRiyadhSources
         let board = boards[0]
-        func job(_ id: String, _ title: String, _ suffix: Int) -> DiscoveryJob {
+        func job(_ id: String, _ title: String, _ suffix: Int,
+                 location: String? = nil, country: String? = "SA") -> DiscoveryJob {
             DiscoveryJob(id: id, sourceId: board.id, sourceName: board.name, provider: board.provider,
                 title: title, company: board.name, url: board.boardUrl + "/31111111-1111-4111-8111-11111111111\(suffix)",
-                location: secondBatch ? "Riyadh" : "Toronto", country: secondBatch ? "SA" : "CA", remote: nil,
+                location: location ?? (secondBatch ? "Riyadh" : "Jeddah"), country: country, remote: nil,
                 summary: "", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
         }
         let exact = secondBatch ? job("fixture-engineer-wide", "Software Engineer, Platform", 2)
-            : job("fixture-engineer", "Software Engineer", 1)
+            : job("fixture-engineer", "Software Engineer", 1, country: nil)
         let broad = query.keywords.isEmpty
         let roleMatches = broad || exact.title.localizedCaseInsensitiveContains(query.keywords)
         var jobs = roleMatches ? [exact] : []
-        if cursor != nil { jobs = [job("fixture-cv-paged", "Software Engineer, Product", 3)] }
-        else if broad && !secondBatch { jobs.append(job("fixture-cv-other", "Interface Designer", 4)) }
+        if cursor != nil {
+            jobs = [job("fixture-cv-paged", "Software Engineer, Product", 3),
+                    job("fixture-cv-foreign-page", "Software Engineer, Product", 5, location: "Cairo", country: "EG")]
+        } else if broad && !secondBatch {
+            jobs.append(job("fixture-cv-other", "Backend Developer", 4))
+            jobs.append(job("fixture-cv-unrelated", "Interface Designer", 6))
+        } else if !secondBatch && roleMatches {
+            jobs.append(job("fixture-cv-foreign", "Software Engineer", 7, location: "Toronto", country: "CA"))
+            jobs.append(job("fixture-cv-remote", "Software Engineer", 8, location: "Remote EMEA", country: nil))
+        }
         let unavailable = cvUnavailableOnce && secondBatch && !broad && roleMatches && cursor == nil
         if unavailable { cvUnavailableOnce = false; jobs = [] }
         let next = secondBatch && !broad && roleMatches && cursor == nil && !unavailable ? "cv-next" : nil
         return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: unavailable ? "unavailable" : "complete", jobs: jobs,
             sources: boards.map { DiscoverySourceStatus(id: $0.id, name: $0.name, provider: $0.provider, boardUrl: $0.boardUrl,
-                status: unavailable ? "unavailable" : "fresh", checkedAt: checked, availableCount: $0.id == board.id && !unavailable ? 2 : 0,
+                status: unavailable ? "unavailable" : "fresh", checkedAt: checked, availableCount: $0.id == board.id && !unavailable ? 8 : 0,
                 matchedCount: $0.id == board.id ? jobs.count : 0, limited: false, error: nil) },
             nextCursor: next, totalMatches: jobs.count + (next == nil ? 0 : 1), limited: false,
             notice: "Offline synthetic fixture; no employer requests.")

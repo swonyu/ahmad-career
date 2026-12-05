@@ -822,6 +822,7 @@
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"Job title or skill"</string>
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
+    <string name="c_5670d8f5e35e" formatted="false">"Jobs in Saudi Arabia"</string>
     <string name="c_0fc92cd36304" formatted="false">"Jobs matching your CV"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"Jobs needing answers · {0}"</string>
     <string name="c_33186308849d" formatted="false">"Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below."</string>
@@ -990,6 +991,7 @@
     <string name="c_0e29117dbc58" formatted="false">"No follow-ups to show."</string>
     <string name="c_b04e9a1f8968" formatted="false">"No matches in the results we could check."</string>
     <string name="c_c6f48939003f" formatted="false">"No matches · View search options"</string>
+    <string name="c_b9817ac970db" formatted="false">"No matching jobs in Saudi Arabia."</string>
     <string name="c_20686db7f8fa" formatted="false">"No matching jobs in these boards."</string>
     <string name="c_3634c7282fa4" formatted="false">"No more recovery files can be saved on this phone. Your existing recovery files are kept."</string>
     <string name="c_05f27908afdb" formatted="false">"No new matches in the latest complete check."</string>
@@ -1085,6 +1087,7 @@
     <string name="c_597fcee69335" formatted="false">"Open job alerts and choose a search to check."</string>
     <string name="c_0ba141dfc200" formatted="false">"Open job: {0} in {1}"</string>
     <string name="c_c07b65a7ed7e" formatted="false">"Open jobs"</string>
+    <string name="c_b7549babe3fa" formatted="false">"Open jobs in Saudi Arabia"</string>
     <string name="c_30eb75ef2add" formatted="false">"Open official application"</string>
     <string name="c_f290c20c44be" formatted="false">"Open original employer board"</string>
     <string name="c_7234213a42c2" formatted="false">"Open profile"</string>
@@ -1325,6 +1328,7 @@
     <string name="c_306960dcad4c" formatted="false">"Refresh workspace"</string>
     <string name="c_aea4a04a8042" formatted="false">"Rejected"</string>
     <string name="c_d9e359f7ae89" formatted="false">"Rejected by provider"</string>
+    <string name="c_a70b5865ce70" formatted="false">"Related jobs in Saudi Arabia"</string>
     <string name="c_aab1cc8a8ed0" formatted="false">"Relevant years"</string>
     <string name="c_a50356a7149a" formatted="false">"Relevant years of experience"</string>
     <string name="c_bdc090ec61e3" formatted="false">"Reload"</string>

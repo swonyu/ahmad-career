@@ -267,8 +267,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let matchingJob = app.buttons["discovery.job.fixture-engineer"]
             let widerJob = app.buttons["discovery.job.fixture-engineer-wide"]
             let otherJob = app.buttons["discovery.job.fixture-cv-other"]
-            try wait("Choosing the PDF recovers the unavailable board and shows other openings", app: app, timeout: 35) {
-                searchTab.isSelected && matchingJob.exists && widerJob.exists && otherJob.exists
+            let saudiResults = app.navigationBars[localized("Jobs in Saudi Arabia", "وظائف في السعودية")]
+            try wait("Choosing the PDF recovers the unavailable board and shows Saudi jobs", app: app, timeout: 35) {
+                searchTab.isSelected && saudiResults.exists && matchingJob.exists && widerJob.exists && otherJob.exists
             }
             let more = app.buttons["discovery.job.fixture-cv-paged"]
             try wait("More matching jobs load without a search or paging button", app: app, timeout: 20) {
@@ -279,8 +280,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "The CV opens results through the four-tab app", app: app)
             try require(matchingJob.label.localizedCaseInsensitiveContains("Software Engineer")
                         && app.buttons.matching(identifier: "discovery.job.fixture-engineer").count == 1
-                        && app.staticTexts[localized("More openings", "فرص أخرى")].exists,
-                        "Each match appears once and broader openings are labeled", app: app)
+                        && app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
+                        "Each match appears once and related Saudi jobs are labeled", app: app)
+            try require(["fixture-cv-foreign", "fixture-cv-foreign-page", "fixture-cv-remote", "fixture-cv-unrelated"]
+                        .allSatisfy { !app.buttons["discovery.job." + $0].exists },
+                        "Foreign, location-unknown and unrelated jobs are excluded", app: app)
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }

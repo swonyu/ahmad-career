@@ -820,6 +820,7 @@
 "Job title or keyword" = "المسمى الوظيفي أو كلمة مفتاحية";
 "Job title or skill" = "المسمى الوظيفي أو المهارة";
 "Jobs" = "الوظائف";
+"Jobs in Saudi Arabia" = "وظائف في السعودية";
 "Jobs matching your CV" = "وظائف تناسب سيرتك الذاتية";
 "Jobs needing answers · {0}" = "وظائف تحتاج إلى إجابات · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه.";
@@ -988,6 +989,7 @@
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
 "No matches in the results we could check." = "لا توجد مطابقات في النتائج التي أمكن التحقق منها.";
 "No matches · View search options" = "لا توجد نتائج مطابقة · عرض خيارات البحث";
+"No matching jobs in Saudi Arabia." = "لا توجد وظائف مطابقة في السعودية.";
 "No matching jobs in these boards." = "لا توجد وظائف مطابقة في لوحات التوظيف هذه.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة.";
 "No new matches in the latest complete check." = "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل.";
@@ -1083,6 +1085,7 @@
 "Open job alerts and choose a search to check." = "افتح تنبيهات الوظائف واختر بحثًا للتحقّق منه.";
 "Open job: {0} in {1}" = "افتح وظيفة {0} في {1}";
 "Open jobs" = "الوظائف المتاحة";
+"Open jobs in Saudi Arabia" = "الوظائف المتاحة في السعودية";
 "Open official application" = "فتح صفحة التقديم الرسمية";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
 "Open profile" = "افتح الملف الشخصي";
@@ -1323,6 +1326,7 @@
 "Refresh workspace" = "تحديث مساحة العمل";
 "Rejected" = "مرفوض";
 "Rejected by provider" = "مرفوض من مزوّد الخدمة";
+"Related jobs in Saudi Arabia" = "وظائف ذات صلة في السعودية";
 "Relevant years" = "سنوات الخبرة ذات الصلة";
 "Relevant years of experience" = "سنوات الخبرة ذات الصلة";
 "Reload" = "إعادة التحميل";

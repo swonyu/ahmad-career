@@ -91,15 +91,17 @@ struct NativeCVJobResults: View {
         let otherJobs = search.otherJobs
         NativeList {
             if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
-            if !otherJobs.isEmpty { jobs(otherJobs, title: matches.isEmpty ? "Open jobs" : "More openings") }
-            if search.isLoading {
+            if !otherJobs.isEmpty {
+                jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
+            }
+            if search.isLoading || (matches.isEmpty && otherJobs.isEmpty && search.canLoadMore) {
                 ProgressView(l10n("Searching employer boards…"))
             } else if search.incomplete {
                 Label(l10n("Some employer boards could not be checked."), systemImage: "exclamationmark.circle")
                     .foregroundStyle(.secondary)
                 Button(l10n("Retry this search")) { Task { await search.retry() } }
             } else if matches.isEmpty && otherJobs.isEmpty {
-                Text(l10n("No roles match this search."))
+                Text(l10n("No matching jobs in Saudi Arabia."))
                     .foregroundStyle(.secondary)
             }
             Color.clear.frame(height: 1)
@@ -108,7 +110,7 @@ struct NativeCVJobResults: View {
                 .task(id: search.paginationRevision) { await search.loadMore() }
         }
         .nativeList()
-        .navigationTitle(l10n("Results"))
+        .navigationTitle(l10n("Jobs in Saudi Arabia"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -1248,7 +1250,8 @@ private struct NativeDiscoveryJobDetail: View {
             }
             Section(l10n("Source and freshness")) {
                 LabeledContent(l10n("Employer board"), value: DiscoveryPresentation.directoryBoardLine(name: job.sourceName, boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar"))
-                LabeledContent(l10n("Provider"), value: job.provider == "greenhouse" ? "Greenhouse" : "Lever")
+                let providers = ["greenhouse": "Greenhouse", "lever": "Lever", "workable": "Workable", "oracle": "Oracle"]
+                LabeledContent(l10n("Provider"), value: providers[job.provider] ?? job.sourceName)
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
                     LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
                 }

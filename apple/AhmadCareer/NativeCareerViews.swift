@@ -552,7 +552,8 @@ private struct NativeShortlistScreen: View {
                 guard navigation.selectedTab == 0, applications.workspaceScope == scope,
                       discovery.currentScope == scope else { return }
                 CareerSearchAlerts.shared.clearOpenedAlert()
-                navigation.openCVResults(discovery.cvJobSearch(for: profile))
+                navigation.openCVResults(discovery.cvJobSearch(for: profile,
+                    includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance))
             } catch {
                 if !MobileApplicationPolicy.isFileSelectionCancelled(error) { cvSearchIssue = error.localizedDescription }
             }
