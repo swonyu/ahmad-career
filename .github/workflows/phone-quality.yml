@@ -444,6 +444,7 @@ jobs:
         timeout-minutes: 46
         run: python3 apple/Checks/run-ci-document-journey.py "${CAREER_UI_ACCEPTANCE_SCOPE##*-}"
       - name: Exercise native phone flows with isolated synthetic data
+        id: native-ui-run
         if: ${{ !startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') }}
         shell: bash
         timeout-minutes: 110
@@ -530,11 +531,20 @@ jobs:
       - name: Export native interface evidence
         if: always()
         shell: bash
+        env:
+          CAREER_NATIVE_UI_OUTCOME: ${{ steps.native-ui-run.outcome }}
         run: |
-          if [ -d "$RUNNER_TEMP/CareerFinderUI.xcresult" ] && [ ! -f "$RUNNER_TEMP/career-ui-screenshots/manifest.json" ]; then
-            xcrun xcresulttool export attachments \
-              --path "$RUNNER_TEMP/CareerFinderUI.xcresult" \
-              --output-path "$RUNNER_TEMP/career-ui-screenshots"
+          result_bundle="$RUNNER_TEMP/CareerFinderUI.xcresult"
+          screenshots="$RUNNER_TEMP/career-ui-screenshots"
+          if [ -f "$result_bundle/Info.plist" ]; then
+            if [ ! -f "$screenshots/manifest.json" ]; then
+              xcrun xcresulttool export attachments --path "$result_bundle" --output-path "$screenshots"
+            fi
+          elif [ "$CAREER_NATIVE_UI_OUTCOME" = success ]; then
+            echo "::error::The iPhone UI test returned success without a finalized result bundle."
+            exit 1
+          elif [ -d "$result_bundle" ]; then
+            echo "::warning::Xcode did not finalize the iPhone UI result bundle. See the native test log and partial bundle."
           fi
       - name: Keep the native UI results and screenshots
         if: always()
