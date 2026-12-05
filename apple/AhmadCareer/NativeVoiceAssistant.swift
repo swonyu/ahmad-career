@@ -542,13 +542,17 @@ struct NativeVoiceAssistant: View {
         NavigationStack {
             ScrollViewReader { scroll in
                 NativeForm {
-                    if showQuickPrompts, reply == nil,
-                       let notice = CareerVoiceAction.appleAvailability(locale: speechLocale).notice {
+                    if showQuickPrompts, reply == nil {
                         Section {
-                            Text(l10n(notice))
-                                .font(.footnote).foregroundStyle(.secondary)
+                            Text(l10n("Find jobs, add your CV, or check follow-ups."))
                                 .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("chat.appleIntelligenceStatus")
+                                .accessibilityIdentifier("chat.firstUse")
+                            if let notice = CareerVoiceAction.appleAvailability(locale: speechLocale).notice {
+                                Text(l10n(notice))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("chat.appleIntelligenceStatus")
+                            }
                         }
                     }
                     if working != nil { ProgressView(l10n("Working…")) }

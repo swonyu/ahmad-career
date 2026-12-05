@@ -475,6 +475,13 @@ private struct NativeShortlistScreen: View {
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("home.discover")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                if !hasCV {
+                    Button { sheet = .resume } label: {
+                        Label(l10n("Choose your PDF CV"), systemImage: "doc.badge.plus")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }.accessibilityIdentifier("home.addCV")
+                }
             }
             Section(l10n("Profile and résumé")) {
                 Button { sheet = .profile } label: {
@@ -482,9 +489,6 @@ private struct NativeShortlistScreen: View {
                           systemImage: "person.crop.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
-                if !isReady {
-                    NativeProfileEssentials(profile: applications.profile) { sheet = .resume }
-                }
             }
             if isReady { signIn }
             Section(l10n("Opportunities")) {
