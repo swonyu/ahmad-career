@@ -766,6 +766,44 @@ try {
     checkpoint('Same posting and same PDF hash in distinct owners keep reviewed filenames, revisions and plan authorization isolated');
   }
 
+  {
+    const applicant=await account('waiting-for-employer-answers'),other=await account('unrelated-employer-review');
+    await save(applicant);
+    const saved=await addJob(applicant),ready=await review(applicant,[await addJob(applicant)]);
+    const beforePosts=postCount;
+    const prepared=await call('/api/apply/prepare',{method:'POST',token:applicant.token,body:{jobIds:[saved.id]}});
+    assert.equal(prepared.status,201);
+    const original=prepared.data.plan;
+    assert.equal(original.items[0].state,'blocked');
+    assert.match(original.items[0].reason,/consentStore, consentMarketing/);
+    const optIn={'X-Career-Review-Inputs':'1'},v2={...optIn,'X-Career-Read-Version':'2'};
+    async function reopen(token,headers={}){
+      const reply=await call('/api/apply/workspace',{token,headers});
+      assert.equal(reply.status,200,JSON.stringify(reply.data));
+      return reply.data.read?JSON.parse(Buffer.from(reply.data.payloadBase64,'base64').toString()).data:reply.data;
+    }
+    assert.deepEqual((await reopen(applicant.token)).recoverablePlans.map(plan=>plan.id),[ready.id]);
+    for(const headers of [optIn,v2]){
+      const view=await reopen(applicant.token,headers);
+      assert.deepEqual(view.recoverablePlans.map(plan=>plan.id),[ready.id,original.id]);
+      assert.deepEqual(view.recoverablePlans[1],original);
+      assert.ok(view.attempts.every(attempt=>attempt.planId!==original.id));
+      assert.deepEqual(view.activePlanIds,[]);
+    }
+    assert.deepEqual((await reopen(other.token,v2)).recoverablePlans,[]);
+    const stopped=await call('/api/apply/stop',{token:applicant.token,headers:v2,method:'POST',
+      body:{planId:original.id,onlyIfUnapproved:true}});
+    assert.equal(stopped.status,200);
+    assert.equal(stopped.data.operation.acknowledged,true);
+    assert.deepEqual((await reopen(applicant.token,v2)).recoverablePlans.map(plan=>plan.id),[ready.id]);
+    const replacement=await review(applicant,[saved]);
+    assert.equal(replacement.items[0].jobId,saved.id);
+    assert.equal(replacement.items[0].payloadSummary.consentMarketing,false);
+    assert.equal(replacement.items[0].state,'ready');
+    assert.equal(replacement.approvedAt,null);
+    assert.equal(postCount,beforePosts);
+    checkpoint('iPhone reopens an unanswered review, safely replaces it with answers and leaves the replacement unapproved');
+  }
 
   const currentAccounts=(await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,accountSeed=[];for(let i=currentAccounts;i<LIMITS.maxAccounts-1;i++)accountSeed.push(db.prepare('INSERT INTO workspaces(id,owner_id,owner_email,created_at,profile_json) VALUES(?,?,?,?,?)').bind(randomUUID(),'seeded-account-'+i,'synthetic@example.com',new Date(time).toISOString(),'{}'));await db.batch(accountSeed);
   const accountRace=await Promise.all(['cap-a','cap-b'].map(id=>call('/api/account/pairing',{method:'POST',body:{expectedAccountId:owner(id)['oai-authenticated-user-id']},user:owner(id)})));assert.deepEqual(accountRace.map(r=>r.status).sort(),[201,503]);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,LIMITS.maxAccounts);checkpoint('Global free-service account cap is atomic rather than count-then-create');

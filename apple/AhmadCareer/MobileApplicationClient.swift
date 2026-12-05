@@ -1146,6 +1146,9 @@ final class MobileApplicationClient: MobileApplicationServing {
         var request = URLRequest(url: url); request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("2", forHTTPHeaderField: "X-Career-Read-Version")
+        if route == "workspace" && method == "GET" {
+            request.setValue("1", forHTTPHeaderField: "X-Career-Review-Inputs")
+        }
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         if let body { request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.httpBody = try JSONEncoder().encode(body) }
         #if DEBUG

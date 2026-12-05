@@ -8,6 +8,7 @@ export const MAX_METADATA_BYTES=16*1024;
 export const MAX_CURSOR_BYTES=2048;
 export const SNAPSHOT_LIFETIME_MS=5*60*1000;
 export const READ_HEADERS=Object.freeze({'X-Career-Read-Version':'2'});
+export const WORKSPACE_REVIEW_INPUTS='review-inputs';
 const HEX64=/^[a-f0-9]{64}$/;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const KINDS=new Set(['workspace','profile','job','plan','plan-state','receipts']);
@@ -172,7 +173,8 @@ export function assertReadScope(scope) {
 }
 function validSpec(spec) {
   return KINDS.has(spec.kind)&&(['job','plan','plan-state'].includes(spec.kind)?UUID.test(spec.resourceId):spec.resourceId===null)
-    &&(spec.kind==='plan-state'?['','stop'].includes(spec.variant):spec.variant==='');
+    &&(spec.variant===''||(spec.kind==='plan-state'&&spec.variant==='stop')
+      ||(spec.kind==='workspace'&&spec.variant===WORKSPACE_REVIEW_INPUTS));
 }
 export function signReadCursor(claims,salt) {
   const body=Buffer.from(JSON.stringify(claims)).toString('base64url');

@@ -3376,6 +3376,63 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testReviewNeedingAnswersReopensAfterRelaunchWithoutApproval() {
+        for arabic in [false, true] {
+            let app = launch(languages: arabic ? "(ar)" : "(en)", currentSearchApply: "reopen-required-review")
+            let language = arabic ? "ar" : "en"
+            let no = arabic ? "لا" : "No"
+            let number = arabic ? "١" : "1"
+            let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
+            let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                arabic ? "متابعة مراجعة" : "Continue review", "Synthetic role 01")).firstMatch
+            tab(arabic ? "التقديم" : "Apply", in: app)
+            reveal(saved, in: app)
+            guard saved.exists && saved.label.contains(arabic ? "وظائف تحتاج إلى إجابات" : "Jobs needing answers") else {
+                return XCTFail("The exact review must be listed with its unanswered job")
+            }
+            capture("answers-needed-in-apply-\(language)", app: app)
+            saved.tap()
+            XCTAssertTrue(review.waitForExistence(timeout: 15))
+            let choice = app.buttons["application.review.consentMarketing.synthetic-job-1"]
+            reveal(choice, in: app)
+            XCTAssertTrue(choice.staticTexts[arabic ? "لم تُحدَّد إجابة" : "Not answered"].exists)
+            choice.tap()
+            let noChoice = app.buttons.matching(NSPredicate(format: "label == %@", no)).element
+            XCTAssertTrue(noChoice.waitForExistence(timeout: 5))
+            noChoice.tap()
+            XCTAssertTrue(choice.staticTexts[no].exists)
+            let update = app.buttons["application.review.updateChoices"]
+            XCTAssertTrue(update.waitForExistence(timeout: 5) && update.isHittable)
+
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+            app.terminate()
+            app.launch()
+            tab(arabic ? "المحادثة" : "Chat", in: app)
+            sendChatCommand(arabic ? "أكمل مراجعة طلباتي" : "Continue my application review", in: app)
+            XCTAssertTrue(review.waitForExistence(timeout: 15), "Chat should reopen the same review with zero ready jobs")
+            reveal(choice, in: app)
+            XCTAssertTrue(choice.staticTexts[no].exists, "The exact employer answer must survive relaunch")
+            XCTAssertTrue(update.exists && update.isHittable)
+            let approval = app.switches["application.review.approval"]
+            reveal(approval, in: app)
+            XCTAssertFalse(approval.isEnabled)
+            capture("answers-needed-restored-\(language)", app: app)
+            update.tap()
+
+            XCTAssertEqual(waitForObservation(timeout: 20) { !update.exists }, .completed)
+            let submit = app.buttons["application.review.submit"]
+            reveal(submit, in: app)
+            XCTAssertTrue(submit.exists && submit.label.contains(number), "Updating the answer prepares exactly one job")
+            XCTAssertFalse(submit.isEnabled)
+            reveal(approval, in: app)
+            XCTAssertEqual(approval.value as? String, "0")
+            capture("answers-needed-ready-\(language)", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testCurrentSearchCVRereviewClearsChoicesAndKeepsTheSameJob() {
         for arabic in [false, true] {
             let app = openSyntheticCurrentSearchApply("cv-rereview", arabic: arabic, expectedCount: 1)

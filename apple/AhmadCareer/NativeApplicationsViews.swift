@@ -323,15 +323,23 @@ struct NativeApplicationsScreen: View {
                     }.padding().background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                 }
                 ForEach(model.availableReviews) { review in
+                    let title = review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")
+                    let count = CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)
+                    let blocked = review.items.filter { $0["state"]?.string == "blocked" }
+                    let needsAnswers = blocked.filter { !OfficialReceiptCopy.requiredApplicationChoices($0["reason"]?.string).isEmpty }.count
+                    let needsProfile = blocked.contains { !OfficialReceiptCopy.requiredProfileFields($0["reason"]?.string).isEmpty }
+                    let nextAction = needsAnswers > 0
+                        ? l10n.format("Jobs needing answers · {0}", [CurrentSearchApplicationPolicy.countText(needsAnswers, locale: l10n.locale)])
+                        : (needsProfile ? l10n("Add required profile details") : nil)
                     Button {
                         reviewSheet = model.resumeReview(review.value)
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "arrow.clockwise.circle").font(.title2)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")).font(.subheadline.weight(.semibold))
+                                Text(title).font(.subheadline.weight(.semibold))
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text(l10n.format("Continue review · applications: {0}", [CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
+                                Text(nextAction ?? l10n.format("Continue review · applications: {0}", [count]))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 if let created = ApplicationReviewPolicy.date(review.value["createdAt"]?.string) {
                                     Text(l10n(l10n.date(created, includeTime: true))).font(.caption2).foregroundStyle(.secondary)
@@ -341,7 +349,8 @@ struct NativeApplicationsScreen: View {
                             Image(systemName: "chevron.forward").font(.caption)
                         }.padding(16).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain).disabled(model.busy)
-                        .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [String(describing: review.items.first?["job"]?.object["title"]?.string ?? l10n("Application review")), CurrentSearchApplicationPolicy.countText(review.items.count, locale: l10n.locale)]))
+                        .accessibilityLabel(l10n.format("Continue review for {0}, {1} applications", [title, count])
+                            + (nextAction.map { ". " + $0 } ?? ""))
                 }
                 Group {
                     if dynamicTypeSize.isAccessibilitySize {

@@ -686,7 +686,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
 
     init(mode: String) {
         self.mode = mode
-        if mode == "prefilled-review" {
+        if mode == "prefilled-review" || testsReopeningRequiredReview {
             // Open the actual Apply review without depending on Search consent
             // geometry. This uses only a UUID-scoped offline test workspace.
             let job: [String: ApplicationValue] = [
@@ -694,14 +694,20 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "company": .string("Synthetic employer"),
                 "url": .string("https://jobs.lever.co/career-fixture/00000001-0000-4000-8000-000000000000")
             ]
-            let item: [String: ApplicationValue] = [
+            var item: [String: ApplicationValue] = [
                 "jobId": .string("synthetic-job-1"), "state": .string("ready"), "job": .object(job),
                 "payloadSummary": .object(["name": .string("Synthetic candidate"),
                     "comments": .string("Shown message"), "consentStore": .bool(true), "consentMarketing": .bool(false)])
             ]
+            if testsReopeningRequiredReview {
+                item["state"] = .string("blocked")
+                item["reason"] = .string("This employer requires: consentMarketing. Review those fields before submitting.")
+                item["payloadSummary"] = .object(["name": .string("Synthetic candidate"), "consentStore": .bool(true)])
+            } else {
+                attempts = [["id": .string("synthetic-attempt-1-0"), "state": .string("ready"),
+                    "url": job["url"] ?? .null, "planId": .string("synthetic-plan-1")]]
+            }
             savedJobs = [job]
-            attempts = [["id": .string("synthetic-attempt-1-0"), "state": .string("ready"),
-                "url": job["url"] ?? .null, "planId": .string("synthetic-plan-1")]]
             plans = [["id": .string("synthetic-plan-1"), "digest": .string("synthetic-digest-1"),
                 "profileRevision": .number(0),
                 "expiresAt": .string(ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))),
@@ -713,8 +719,9 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
         ["cv-rereview", "cv-refresh-before-preparation", "cv-file-verification", "required-profile"].contains(mode)
     }
     private var testsBlockedReviews: Bool {
-        testsReviewUpdate || ["required-choices", "required-profile", "batch-required-answers"].contains(mode)
+        testsReopeningRequiredReview || testsReviewUpdate || ["required-choices", "required-profile", "batch-required-answers"].contains(mode)
     }
+    private var testsReopeningRequiredReview: Bool { mode == "reopen-required-review" }
     private var testsReviewUpdate: Bool {
         testsStopUpdate || mode == "review-update-retry" || mode == "review-update-committed"
     }
@@ -827,7 +834,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                 "profile": .object(profile), "jobs": .array(savedJobs.map(ApplicationValue.object)),
                 "attempts": .array(attempts.map(ApplicationValue.object)),
                 "recoverablePlans": .array(plans.filter { plan in
-                    if testsBlockedReviews {
+                    if testsBlockedReviews && !testsReopeningRequiredReview {
                         return plan["profileRevision"]?.integer == profileRevision &&
                             plan["items"]?.array.contains { $0.object["state"]?.string == "ready" } == true
                     }
@@ -960,7 +967,7 @@ private final class AcceptanceCurrentSearchApply: CareerDiscoveryServing, Mobile
                         item["reason"] = .string("This employer has not connected an authorized application integration.")
                     }
                 }
-                if (mode == "batch-required-answers" && ["synthetic-job-18", "synthetic-job-20"].contains(jobID))
+                if testsReopeningRequiredReview || (mode == "batch-required-answers" && ["synthetic-job-18", "synthetic-job-20"].contains(jobID))
                     || (testsReviewUpdate && jobID == "synthetic-job-1") {
                     let answer = body?["answers"]?.object[jobID]?.object ?? [:]
                     item["payloadSummary"] = .object(summary.merging(answer) { _, value in value })

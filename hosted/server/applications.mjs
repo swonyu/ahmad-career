@@ -1,9 +1,9 @@
 import {randomBytes,randomUUID,createHmac,timingSafeEqual} from 'node:crypto';
 import {ApplicationError,fail,object,text,canonical,sha256,publicURL,leverTarget,profile as validateProfile,answers as validateAnswers,requiredProfile,country,applicantName} from './validation.mjs';
-import {loadConfiguration,connectorFor,requirementsError,makeAdapter} from './provider.mjs';
+import {loadConfiguration,connectorFor,requirementsError,makeAdapter,EMPLOYER_INPUT_PREFIX,EMPLOYER_INPUT_SUFFIX} from './provider.mjs';
 import {assertReadablePDF} from './pdf-readability.mjs';
 import {resolveBrowserIdentity,exportBrowserIdentity,identityDeletionStatements,clearBrowserSessionCookie,cookieValue,BROWSER_SESSION_COOKIE,captureOwnerLifecycle} from './identity.mjs';
-import {READ_HEADERS,readV2Requested,assertReadScope,createReadFrame,createReadExport,readCursorFromURL,verifyReadCursor,hasMalformedText} from './read-transport.mjs';
+import {READ_HEADERS,WORKSPACE_REVIEW_INPUTS,readV2Requested,assertReadScope,createReadFrame,createReadExport,readCursorFromURL,verifyReadCursor,hasMalformedText} from './read-transport.mjs';
 
 export const SERVICE_ORIGIN='https://career-finder-service.jazzy-drake-8323.chatgpt.site';
 export const LIMITS=Object.freeze({maxResumeBytes:5*1024*1024,maxStoredResumeBytes:25*1024*1024,maxResumes:5,maxUploadClaimsPerResume:20,maxJobs:200,maxPlans:100,maxAttempts:500,maxSessions:10,maxSelectedJobs:20,maxAccounts:250,maxGlobalResumeBytes:4*1024*1024*1024,maxGlobalAttempts:10000});
@@ -96,8 +96,27 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
         MIN(?, MAX(0, ? - (SELECT COUNT(*) FROM attempts))) AS remainingServiceAttempts`;
       const usageArgs=id=>[id,id,id,LIMITS.maxAttempts,LIMITS.maxGlobalAttempts];
       const workspaceUsage=id=>first(workspaceUsageSQL,...usageArgs(id));
-      async function workspaceView(ws){
-        const plans=await all("SELECT p.* FROM plans p WHERE p.workspace_id=? AND p.stopped=0 AND p.expires_at>? AND p.profile_revision=? AND EXISTS(SELECT 1 FROM attempts a WHERE a.plan_id=p.id AND a.state IN ('ready','rate_limited')) ORDER BY p.created_at DESC,p.id LIMIT 20",ws.id,iso(),ws.revision);
+      // A prepare blocked only on reviewed employer fields has no attempt yet.
+      // Native clients that can edit these fields can reopen it in the remaining list space.
+      const recoverablePlansSQL=`SELECT candidate.* FROM (
+        SELECT p.*, EXISTS(SELECT 1 FROM attempts a WHERE a.plan_id=p.id AND a.state IN ('ready','rate_limited')) AS has_pending_attempt
+        FROM plans p WHERE p.workspace_id=? AND p.stopped=0 AND p.expires_at>?
+          AND p.profile_revision=COALESCE(?, (SELECT revision FROM workspaces WHERE id=p.workspace_id))
+      ) candidate
+      WHERE candidate.has_pending_attempt OR (
+        ?=1 AND candidate.approved_at IS NULL AND candidate.approval_generation=0
+        AND NOT EXISTS(SELECT 1 FROM attempts a WHERE a.plan_id=candidate.id)
+        AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(candidate.items_json) THEN candidate.items_json ELSE '[]' END) item
+          WHERE CASE WHEN item.type='object' AND typeof(item.key)='integer' THEN
+            json_extract(item.value, '$.state')='blocked'
+            AND json_type(item.value, '$.requirementsRevision')='text'
+            AND instr(json_extract(item.value, '$.reason'), '${EMPLOYER_INPUT_PREFIX}')=1
+            AND substr(json_extract(item.value, '$.reason'), -${EMPLOYER_INPUT_SUFFIX.length})='${EMPLOYER_INPUT_SUFFIX}'
+          ELSE 0 END)
+      )
+      ORDER BY candidate.has_pending_attempt DESC,candidate.created_at DESC,candidate.id LIMIT 20`;
+      async function workspaceView(ws,includeReviewInputs=false){
+        const plans=await all(recoverablePlansSQL,ws.id,iso(),ws.revision,includeReviewInputs?1:0);
         const attemptRows=await all('SELECT * FROM attempts WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 500',ws.id);
         return{ok:true,mode,workspaceId:ws.id,workspaceUsage:await workspaceUsage(ws.id),profile:publicProfile(JSON.parse(ws.profile_json),ws.revision),profileSuggestion:await linkedInSuggestion(ws.owner_id,ws.owner_email),jobs:(await all('SELECT * FROM jobs WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 200',ws.id)).map(r=>jobView({...JSON.parse(r.data_json),id:r.id})),attempts:attemptRows.map(attemptView),capabilities:capabilities(),recoverablePlans:await Promise.all(plans.map(p=>planView(p,attemptRows))),activePlanIds:await activeIDs(ws.id)};
       }
@@ -256,7 +275,7 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
         if(ws) {
           if(spec.kind==='workspace') {
             add('jobs','SELECT * FROM jobs WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 200',ws.id);
-            add('plans',"SELECT p.* FROM plans p WHERE p.workspace_id=? AND p.stopped=0 AND p.expires_at>? AND p.profile_revision=(SELECT revision FROM workspaces WHERE id=?) AND EXISTS(SELECT 1 FROM attempts a WHERE a.plan_id=p.id AND a.state IN ('ready','rate_limited')) ORDER BY p.created_at DESC,p.id LIMIT 20",ws.id,asOf,ws.id);
+            add('plans',recoverablePlansSQL,ws.id,asOf,null,!browserPhone&&spec.variant===WORKSPACE_REVIEW_INPUTS?1:0);
           }
           if(['workspace','receipts'].includes(spec.kind))add('attempts','SELECT * FROM attempts WHERE workspace_id=? ORDER BY created_at DESC,id LIMIT 500',ws.id);
           if(spec.kind==='job')add('jobs','SELECT * FROM jobs WHERE workspace_id=? AND id=?',ws.id,spec.resourceId);
@@ -370,7 +389,11 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
       const applicationBody=(max=32768)=>browserPhone?browserBody:bodyJSON(request,max);
       if(!['GET','HEAD'].includes(request.method))await throttle('workspace:'+ws.id,120);
       if(route==='session/revoke'&&request.method==='POST'){object(await bodyJSON(request),[]);await run('DELETE FROM native_sessions WHERE token_hash=? AND workspace_id=?',sha256(request.headers.get('authorization').slice(7)),ws.id);return readV2?response(200,{ok:true,read:null,operation:operationAck('session/revoke')},READ_HEADERS):response(200,{ok:true,message:'This phone session has been revoked. Saved records remain in your account.'})}
-      if(route==='workspace'&&request.method==='GET')return readV2?await readReply(200,readSpec('workspace')):response(200,await workspaceView(ws));
+      if(route==='workspace'&&request.method==='GET'){
+        const includeReviewInputs=request.headers.get('X-Career-Review-Inputs')==='1';
+        return readV2?await readReply(200,readSpec('workspace',null,includeReviewInputs?WORKSPACE_REVIEW_INPUTS:''))
+          :response(200,await workspaceView(ws,includeReviewInputs));
+      }
       if(route==='receipts'&&request.method==='GET')return readV2?await readReply(200,readSpec('receipts')):response(200,{ok:true,schemaVersion:1,exportedAt:iso(),mode,meaning:'Confirmed means the provider returned an application ID; it does not mean recruiter review or selection.',receipts:(await attemptsFor(ws.id)).filter(a=>a.state!=='ready')});
 
       if(route==='profile'&&request.method==='PUT'){

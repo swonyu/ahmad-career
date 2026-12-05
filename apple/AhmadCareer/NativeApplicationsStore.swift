@@ -345,7 +345,7 @@ final class NativeApplicationsStore: ObservableObject {
                 || row["dispatchedAt"]?.string != nil
         }
     }
-    /// A fully blocked prepare response has no attempts and is absent from the workspace review list.
+    /// Older services omit a fully blocked prepare response from the workspace review list.
     /// It can display its reasons and collect edits, but only a new prepare can create ready items.
     private func blockedReviewMissingFromWorkspace(_ review: [String: ApplicationValue],
                                                    checkingHeldUpdate: Bool = false) -> [String: ApplicationValue]? {
