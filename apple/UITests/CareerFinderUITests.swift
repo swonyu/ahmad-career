@@ -499,97 +499,6 @@ final class CareerFinderUITests: XCTestCase {
         return nil
     }
     @MainActor
-    private func restoredSettingsPoseIsVisible(in app: XCUIApplication, deadline: TimeInterval,
-                                               traces: inout [UIObservationTrace]) -> Bool {
-        guard ProcessInfo.processInfo.systemUptime < deadline else { return false }
-        let snapshotStartedAt = ProcessInfo.processInfo.systemUptime
-        guard snapshotStartedAt < deadline else { return false }
-        let currentSnapshot = try? app.snapshot()
-        let snapshotCompletedAt = ProcessInfo.processInfo.systemUptime
-        traces.append(UIObservationTrace(stage: "Settings app snapshot", startedAt: snapshotStartedAt,
-                                         completedAt: snapshotCompletedAt, matched: currentSnapshot != nil))
-        guard snapshotCompletedAt <= deadline, let snapshot = currentSnapshot else { return false }
-
-        let viewportStartedAt = ProcessInfo.processInfo.systemUptime
-        guard viewportStartedAt < deadline else { return false }
-        let viewport = snapshot.frame
-        let validViewport = viewport.origin.x.isFinite && viewport.origin.y.isFinite &&
-            viewport.width.isFinite && viewport.height.isFinite &&
-            viewport.width > 0 && viewport.height > 0
-        let viewportCompletedAt = ProcessInfo.processInfo.systemUptime
-        traces.append(UIObservationTrace(stage: "Settings viewport", startedAt: viewportStartedAt,
-                                         completedAt: viewportCompletedAt, matched: validViewport))
-        guard viewportCompletedAt <= deadline, validViewport else { return false }
-
-        @MainActor
-        func snapshotTree(_ root: any XCUIElementSnapshot) -> [any XCUIElementSnapshot]? {
-            var elements = [root], index = 0
-            while index < elements.count {
-                guard ProcessInfo.processInfo.systemUptime < deadline else { return nil }
-                elements.append(contentsOf: elements[index].children)
-                index += 1
-            }
-            return elements
-        }
-        let identityStartedAt = ProcessInfo.processInfo.systemUptime
-        guard identityStartedAt < deadline else { return false }
-        let elements = snapshotTree(snapshot) ?? []
-        let tabBars = elements.filter { $0.elementType == .tabBar }
-        let darkChoices = elements.filter {
-            $0.elementType == .button && $0.identifier == "settings.appearance.dark"
-        }
-        let expectedNames = ["Start", "Search", "Apply", "Saved", "Settings"]
-        var currentTabs: [any XCUIElementSnapshot] = []
-        if tabBars.count == 1, let descendants = snapshotTree(tabBars[0]) {
-            currentTabs = descendants.filter { $0.elementType == .button }
-        }
-        let validIdentity = tabBars.count == 1 && darkChoices.count == 1 &&
-            darkChoices[0].isSelected && currentTabs.count == expectedNames.count &&
-            Set(currentTabs.map { $0.label }) == Set(expectedNames) &&
-            currentTabs.first(where: { $0.label == "Settings" })?.isSelected == true
-        let identityCompletedAt = ProcessInfo.processInfo.systemUptime
-        traces.append(UIObservationTrace(stage: "Settings identity and selection", startedAt: identityStartedAt,
-                                         completedAt: identityCompletedAt, matched: validIdentity))
-        guard identityCompletedAt <= deadline, validIdentity else { return false }
-
-        let geometryStartedAt = ProcessInfo.processInfo.systemUptime
-        guard geometryStartedAt < deadline else { return false }
-        let validGeometry = currentTabs.allSatisfy { tab in
-            let frame = tab.frame
-            return frame.origin.x.isFinite && frame.origin.y.isFinite &&
-                frame.width.isFinite && frame.height.isFinite &&
-                frame.width > 0 && frame.height > 0 && viewport.contains(frame)
-        }
-        let geometryCompletedAt = ProcessInfo.processInfo.systemUptime
-        traces.append(UIObservationTrace(stage: "Settings tab geometry", startedAt: geometryStartedAt,
-                                         completedAt: geometryCompletedAt, matched: validGeometry))
-        guard geometryCompletedAt <= deadline, validGeometry else { return false }
-
-        for name in expectedNames {
-            guard ProcessInfo.processInfo.systemUptime < deadline,
-                  let tab = currentTabs.first(where: { $0.label == name }) else { return false }
-            let bindingStartedAt = ProcessInfo.processInfo.systemUptime
-            guard bindingStartedAt < deadline else { return false }
-            // element requires exactly one match when the live query resolves.
-            // Avoid a separate enumeration followed by an index-bound requery.
-            let liveTab = app.tabBars.buttons.matching(NSPredicate(
-                format: "label == %@ AND identifier == %@", name, tab.identifier
-            )).element
-            let bindingCompletedAt = ProcessInfo.processInfo.systemUptime
-            traces.append(UIObservationTrace(stage: "Settings \(name) live binding", startedAt: bindingStartedAt,
-                                             completedAt: bindingCompletedAt, matched: nil))
-            guard bindingCompletedAt <= deadline, ProcessInfo.processInfo.systemUptime < deadline else { return false }
-            let hitStartedAt = ProcessInfo.processInfo.systemUptime
-            guard hitStartedAt < deadline else { return false }
-            let hittable = liveTab.isHittable
-            let hitCompletedAt = ProcessInfo.processInfo.systemUptime
-            traces.append(UIObservationTrace(stage: "Settings \(name) hittability", startedAt: hitStartedAt,
-                                             completedAt: hitCompletedAt, matched: hittable))
-            guard hitCompletedAt <= deadline, hittable else { return false }
-        }
-        return true
-    }
-    @MainActor
     private func waitForTypingKey(in app: XCUIApplication,
                                   observationName: String = "keyboard readiness") -> XCTWaiter.Result {
         // XCUI reads wait for their own accessibility replies. An outer XCTest
@@ -5367,15 +5276,20 @@ final class CareerFinderUITests: XCTestCase {
                 let jobAlerts = app.buttons["chat.jobAlerts"]
                 reveal(jobAlerts, in: app)
                 jobAlerts.tap()
-                let replaceWatch = app.buttons["discovery.alerts.replace"]
-                reveal(replaceWatch, in: app)
+                let addWatch = app.buttons["discovery.alerts.add"]
+                reveal(addWatch, in: app)
                 XCTAssertTrue(preview.exists && preview.label.contains("unprecedented"))
                 XCTAssertTrue(watch.exists && watch.label.contains("nonexistent"),
                               "Opening another alert setup preserves the current watch")
-                replaceWatch.tap()
-                XCTAssertEqual(waitForObservation(timeout: 12) {
-                    watch.exists && watch.label.contains("unprecedented")
-                }, .completed, "Replacing a watch requires its own deliberate tap")
+                addWatch.tap()
+                let summaries = app.descendants(matching: .any).matching(
+                    NSPredicate(format: "identifier BEGINSWITH %@", "discovery.alerts.watchedSummary."))
+                let second = summaries.matching(NSPredicate(format: "label CONTAINS %@", "unprecedented")).firstMatch
+                reveal(second, in: app)
+                XCTAssertTrue(second.exists, "A deliberate tap creates the second watch")
+                let original = summaries.matching(NSPredicate(format: "label CONTAINS %@", "nonexistent")).firstMatch
+                reveal(original, in: app)
+                XCTAssertTrue(original.exists, "The original watch stays available")
             }
             app.terminate()
         }
@@ -6522,13 +6436,14 @@ final class CareerFinderUITests: XCTestCase {
         let restored = app.buttons["settings.appearance.dark"]
         reveal(restored, in: app)
         XCTAssertTrue(restored.isSelected, "Appearance must survive an app relaunch")
-        let restoredTabs = ["Start", "Search", "Apply", "Saved", "Settings"].map { app.tabBars.buttons[$0] }
-        let settled = waitForObservation(timeout: 5, name: "Settings restored pose") { deadline, traces in
-            self.restoredSettingsPoseIsVisible(in: app, deadline: deadline, traces: &traces)
+        capture("24a-settings-dark-restored-large-text", app: app)
+        app.buttons["settings.close"].tap()
+        for title in ["Start", "Search", "Apply", "Saved", "Chat"] {
+            let button = app.tabBars.buttons[title]
+            XCTAssertTrue(button.waitForExistence(timeout: 5) && button.isHittable,
+                          "Closing Settings must reveal the \(title) tab")
         }
-        captureObservation("24a-settings-dark-restored-large-text", app: app,
-                           details: "post-relaunch=true\nselectedDark=\(restored.isSelected)\nwindow=\(app.frame)\ntabs=\(restoredTabs.map { "\($0.label):\($0.frame)" })")
-        XCTAssertEqual(settled, .completed, "Retain a post-relaunch dark pose with every actual tab visible before changing appearance")
+        tab("Settings", in: app)
         let light = app.buttons["settings.appearance.light"]
         reveal(light, in: app); light.tap()
         XCTAssertTrue(light.isSelected)
