@@ -45,10 +45,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func selectPDF(_ filename: String, app: XCUIApplication, existingCV: String? = nil,
-                           pickerAlreadyOpen: Bool = false) throws {
+                           pickerAlreadyOpen: Bool = false, forward: Bool = true) throws {
         if !pickerAlreadyOpen {
             let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
-            try tap(choose, app: app)
+            try tap(choose, app: app, forward: forward)
         }
         try choosePDFInFiles(filename, app: app)
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
@@ -498,7 +498,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let app = try launchIsolatedGuest()
         try openProfile(app)
         try enter("application.city", value: "Tabuk", app: app)
-        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app, forward: false)
         try wait("The normal new Files import fills a fictional name", app: app, timeout: 15) {
             (item("application.firstName", app: app).value as? String) == "Ada"
         }
@@ -737,7 +737,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try openProfile(app)
         try enter("application.firstName", value: "Synthetic", app: app)
         try enter("application.email", value: "synthetic@example.invalid", app: app)
-        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app, forward: false)
         try tap(item("profile.cvReview.expand", app: app), app: app)
         let useName = item("profile.cvReview.use.firstName", app: app)
         try reveal(useName, app: app)
