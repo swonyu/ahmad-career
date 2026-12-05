@@ -5,7 +5,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -35,6 +35,7 @@ final class CareerFinderUITests: XCTestCase {
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if let applicationHistory { app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = applicationHistory }
         if let appleIntelligenceReason { app.launchEnvironment["CAREER_UI_APPLE_INTELLIGENCE_REASON"] = appleIntelligenceReason }
+        if let siriSearch { app.launchEnvironment["CAREER_UI_OPEN_SIRI_SEARCH"] = siriSearch }
         if syntheticSearchAd { app.launchEnvironment["CAREER_UI_SYNTHETIC_SEARCH_AD"] = "1" }
         if recoverableRetry { app.launchEnvironment["CAREER_UI_DISCOVERY_RETRY_ONCE"] = "1" }
         if let rateLimitDelay { app.launchEnvironment["CAREER_UI_DISCOVERY_RATE_LIMIT_ONCE"] = rateLimitDelay }
@@ -5995,6 +5996,21 @@ final class CareerFinderUITests: XCTestCase {
         alerts.tap()
         reveal(watch, in: app)
         XCTAssertTrue(watch.isEnabled)
+    }
+
+    @MainActor
+    func testSiriSearchShowsFirstResultInEnglishAndArabic() {
+        for language in ["(en)", "(ar)"] {
+            let app = launch(languages: language, currentSearchApply: "full", siriSearch: "Synthetic role")
+            let first = element("discovery.job.fixture-bulk-1", app: app)
+            XCTAssertTrue(first.waitForExistence(timeout: 10))
+            let visible = first.frame.intersection(contentViewport(in: app))
+            XCTAssertGreaterThanOrEqual(visible.height, 44, "The first Siri result must be visible above the floating tabs")
+            XCTAssertTrue(first.isHittable)
+            top(app)
+            XCTAssertEqual(app.textFields["discovery.keywords"].value as? String, "Synthetic role")
+            app.terminate()
+        }
     }
 
     @MainActor
