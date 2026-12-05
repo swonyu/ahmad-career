@@ -672,7 +672,7 @@ protocol CareerDiscoveryServing: AnyObject {
 enum SaudiJobLocation {
     static func containsSaudiWorksite(_ location: String, country: String?) -> Bool {
         let text = location.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let places = #"(?<![\p{L}\p{N}])(?:saudi arabia|ksa|sau|riyadh|jeddah|jiddah|dammam|(?:al )?khobar|dhahran|makkah|mecca|madinah|taif|tabuk|abha|jubail|yanbu|qassim|buraidah|hail|jaz[ai]n|najran|hofuf|al[ -]?ahsa|al[ -]?ula|al[ -]?kharj|neom|khafji|hafar al batin|العلا|الخرج|نيوم|الخفجي|حفر الباطن|السعودية|الرياض|جدة|الدمام|الخبر|الظهران|مكة|المدينة المنورة|الطائف|تبوك|ابها|الجبيل|ينبع|القصيم|بريدة|حائل|حايل|جازان|نجران|الهفوف|الاحساء)(?![\p{L}\p{N}])"#
+        let places = #"(?<![\p{L}\p{N}])(?:saudi arabia|ksa|sau|riyadh|jeddah|jiddah|dammam|(?:al )?khobar|dhahran|makkah|mecca|madinah|taif|tabuk|abha|jubail|yanbu|qassim|buraidah|hail|j[ai]zan|najran|hofuf|al[ -]?ahsa|al[ -]?ula|al[ -]?kharj|neom|khafji|hafar al batin|العلا|الخرج|نيوم|الخفجي|حفر الباطن|السعودية|الرياض|جدة|الدمام|الخبر|الظهران|مكة|المدينة المنورة|الطائف|تبوك|ابها|الجبيل|ينبع|القصيم|بريدة|حائل|حايل|جازان|نجران|الهفوف|الاحساء)(?![\p{L}\p{N}])"#
         let exclusions = #"(?:outside|except|excluding)\s+(?:of\s+)?(?:saudi arabia|ksa|riyadh)|(?:خارج|باستثناء)\s+(?:السعودية|الرياض|المملكة)"#
         guard text.range(of: exclusions, options: .regularExpression) == nil else { return false }
         if let country, !country.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
