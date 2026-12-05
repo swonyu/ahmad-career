@@ -40,9 +40,17 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             let top = app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY : app.frame.minY
             let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
             if element.isHittable && frame.minY >= top + 4 && frame.maxY <= bottom - 4 { return }
-            frame.minY < top + 4 ? app.swipeDown() : app.swipeUp()
+            let height = bottom - top
+            guard height > 120, frame.midY.isFinite else { app.swipeUp(); continue }
+            let middle = top + height / 2
+            let down = frame.midY < middle
+            let distance = min(160, height * 0.36, max(38, abs(frame.midY - middle)))
+            let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            let from = origin.withOffset(CGVector(dx: app.frame.midX, dy: middle + (down ? -distance / 2 : distance / 2)))
+            let to = origin.withOffset(CGVector(dx: app.frame.midX, dy: middle + (down ? distance / 2 : -distance / 2)))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        XCTFail("Expected \(element.identifier) fully inside visible content")
+        XCTFail("Expected \(element) fully inside visible content")
     }
 
     private func tap(_ identifier: String, in app: XCUIApplication) {
