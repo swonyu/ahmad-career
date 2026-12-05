@@ -3590,7 +3590,11 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(continueReview.isEnabled, "The old preparation consent cannot carry across CV replacement")
             let newMessage = element("discovery.currentSearchApply.rereview.message.synthetic-job-1", app: app)
             reveal(newMessage, in: app)
-            XCTAssertEqual(newMessage.value as? String, "", "The old answer must be cleared")
+            let placeholder = arabic ? "رسالة إلى جهة العمل هذه (اختياري)" : "Message to this employer (optional)"
+            XCTAssertTrue(newMessage.isHittable && newMessage.placeholderValue == placeholder)
+            let value = newMessage.value
+            XCTAssertTrue(value == nil || value as? String == "" || value as? String == placeholder,
+                          "The old answer must be cleared")
             let storePermission = app.buttons["discovery.currentSearchApply.rereview.consentStore.synthetic-job-1"]
             reveal(storePermission, in: app)
             XCTAssertTrue(storePermission.staticTexts[arabic ? "لم تُحدَّد إجابة" : "Not answered"].exists)
