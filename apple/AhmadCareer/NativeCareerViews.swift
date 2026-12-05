@@ -2093,9 +2093,6 @@ private struct NativeProfileScreen: View {
     @State private var applicationEditing = false
     var body: some View {
         NativeList {
-            Section {
-                NativeIntro(eyebrow: "YOUR PROFILE", title: "Profile", message: "Add your experience and job preferences.")
-            }.listRowBackground(Color.clear)
             Section(l10n("Application profile")) {
                 Button { applicationEditing = true } label: {
                     Label(l10n(applications.profileReadiness.nextAction), systemImage: "person.crop.rectangle")

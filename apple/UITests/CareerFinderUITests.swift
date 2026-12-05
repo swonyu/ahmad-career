@@ -6487,8 +6487,13 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(automatic.isSelected)
         let profile = app.buttons["settings.profile"]
         reveal(profile, in: app); profile.tap()
-        XCTAssertTrue(app.buttons["profile.applicationProfile"].waitForExistence(timeout: 5), "Settings must retain access to the existing profile editor")
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
+        let openProfile = app.buttons["profile.applicationProfile"]
+        XCTAssertTrue(openProfile.waitForExistence(timeout: 5) && openProfile.isHittable,
+                      "Open the profile editor without scrolling at the largest text size")
         capture("26-settings-profile-reachable", app: app)
+        openProfile.tap()
+        XCTAssertTrue(app.navigationBars["Application profile"].waitForExistence(timeout: 5))
     }
 
     @MainActor
