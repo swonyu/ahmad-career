@@ -69,7 +69,6 @@
 "APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n" = "APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n";
 "APPLICATIONS" = "APPLICATIONS";
 "About you" = "About you";
-"Absher Jobs" = "Absher Jobs";
 "Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked." = "Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked.";
 "Account actions open in your browser. Disconnecting does not delete cloud records or employer applications." = "Account actions open in your browser. Disconnecting does not delete cloud records or employer applications.";
 "Account actions open in your browser. Your appearance choice stays on this phone and is never sent to employers." = "Account actions open in your browser. Your appearance choice stays on this phone and is never sent to employers.";
@@ -249,7 +248,6 @@
 "Basic pay for chosen period, " = "Basic pay for chosen period, ";
 "Basic pay for chosen period, {0}" = "Basic pay for chosen period, {0}";
 "Batch activity" = "Batch activity";
-"Bayt" = "Bayt";
 "Before each application, check that role's deadline and current vacancy status directly with the employer." = "Before each application, check that role's deadline and current vacancy status directly with the employer.";
 "Before each application, check that role's experience and other requirements." = "Before each application, check that role's experience and other requirements.";
 "Before your application review" = "Before your application review";
@@ -664,7 +662,6 @@
 "Every selected board needs a complete check before alerts can start. Try the search again later." = "Every selected board needs a complete check before alerts can start. Try the search again later.";
 "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility." = "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility.";
 "Evidence and freshness" = "Evidence and freshness";
-"Ewdifh" = "Ewdifh";
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "Exact degree, work dates, responsibilities, relevant years and certifications.";
 "Exact file bytes saved with your phone draft." = "Exact file bytes saved with your phone draft.";
 "Excerpts from the posting" = "Excerpts from the posting";
@@ -814,7 +811,7 @@
 "Invalid historical text path." = "Invalid historical text path.";
 "Invalid private record name." = "Invalid private record name.";
 "Invalid recovery area." = "Invalid recovery area.";
-"Jadarat" = "Jadarat";
+"Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0" = "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0";
 "Job follow-up" = "Job follow-up";
 "Job link" = "Job link";
 "Job links and applications" = "Job links and applications";
@@ -946,7 +943,6 @@
 "Message to this employer (optional)" = "Message to this employer (optional)";
 "Mid" = "Mid";
 "Mid level" = "Mid level";
-"Mihnati" = "Mihnati";
 "Minimum SAR {0}/month" = "Minimum SAR {0}/month";
 "Minimum monthly pay in SAR" = "Minimum monthly pay in SAR";
 "Minimum monthly pay, SAR" = "Minimum monthly pay, SAR";
@@ -1091,7 +1087,6 @@
 "Open job: {0} in {1}" = "Open job: {0} in {1}";
 "Open jobs" = "Open jobs";
 "Open jobs in Saudi Arabia" = "Open jobs in Saudi Arabia";
-"Open more Saudi job boards" = "Open more Saudi job boards";
 "Open official application" = "Open official application";
 "Open original employer board" = "Open original employer board";
 "Open profile" = "Open profile";
@@ -1474,7 +1469,6 @@
 "Roles" = "Roles";
 "Roles from this alert" = "Roles from this alert";
 "Roles you want (separate with commas)" = "Roles you want (separate with commas)";
-"Royal Commission for Jubail and Yanbu" = "Royal Commission for Jubail and Yanbu";
 "Run Search again with your current filters." = "Run Search again with your current filters.";
 "Run a complete current search before reviewing all results." = "Run a complete current search before reviewing all results.";
 "Run a current search before comparing the first job." = "Run a current search before comparing the first job.";
@@ -1490,7 +1484,6 @@
 "SAR 30,000–45,000" = "SAR 30,000–45,000";
 "SAR 30,000–50,000" = "SAR 30,000–50,000";
 "SELF-ENTERED PROFILE — verify before using\nRelevant years: {0}\nDegree and certifications: {1}\nTools and responsibilities: {2}\nAchievements: {3}" = "SELF-ENTERED PROFILE — verify before using\nRelevant years: {0}\nDegree and certifications: {1}\nTools and responsibilities: {2}\nAchievements: {3}";
-"Sabbar" = "Sabbar";
 "Salary" = "Salary";
 "Salary & negotiation" = "Salary & negotiation";
 "Salary unverified — confirm your minimum" = "Salary unverified — confirm your minimum";
@@ -1673,12 +1666,12 @@
 "Some Chat replies aren’t available in this language. Quick prompts still work." = "Some Chat replies aren’t available in this language. Quick prompts still work.";
 "Some Chat replies aren’t supported on this iPhone. Quick prompts still work." = "Some Chat replies aren’t supported on this iPhone. Quick prompts still work.";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "Some boards have more openings than this search can include. Narrow your search or open the original board.";
-"Some employer boards could not be checked." = "Some employer boards could not be checked.";
 "Some employer checks were incomplete: " = "Some employer checks were incomplete: ";
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
 "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued.";
 "Some job alerts could not finish. Their saved results are kept." = "Some job alerts could not finish. Their saved results are kept.";
+"Some job sources returned partial results." = "Some job sources returned partial results.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first.";
@@ -1746,7 +1739,6 @@
 "System follows your device appearance. This choice is saved only on this phone." = "System follows your device appearance. This choice is saved only on this phone.";
 "TEST WORKSPACE" = "TEST WORKSPACE";
 "Tailor your evidence" = "Tailor your evidence";
-"Tanqeeb" = "Tanqeeb";
 "Tap the gear to open Settings." = "Tap the gear to open Settings.";
 "Target annual bonus, not guaranteed" = "Target annual bonus, not guaranteed";
 "Target annual bonus, not guaranteed, " = "Target annual bonus, not guaranteed, ";
@@ -2266,7 +2258,6 @@
 "View search results" = "View search results";
 "View watched search" = "View watched search";
 "Voice assistant" = "Voice assistant";
-"Wadhefa.com" = "Wadhefa.com";
 "Wait for current application receipts before preparing another batch." = "Wait for current application receipts before preparing another batch.";
 "Waiting for provider" = "Waiting for provider";
 "Waiting to retry" = "Waiting to retry";
@@ -2275,7 +2266,6 @@
 "Watching a previous search" = "Watching a previous search";
 "Watching this search" = "Watching this search";
 "Watching this search. Earlier matches will not trigger an alert." = "Watching this search. Earlier matches will not trigger an alert.";
-"Wdeftksa" = "Wdeftksa";
 "Website" = "Website";
 "Website or portfolio" = "Website or portfolio";
 "Website or portfolio (optional)" = "Website or portfolio (optional)";

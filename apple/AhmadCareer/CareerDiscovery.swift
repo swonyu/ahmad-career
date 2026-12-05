@@ -98,6 +98,14 @@ struct DiscoveryPage: Codable {
     let limited: Bool
     let notice: String
 }
+
+struct SaudiCVFeedPage: Decodable {
+    let ok: Bool
+    let version: Int
+    let status: String
+    let jobs: [DiscoveryJob]
+    let limited: Bool
+}
 struct DiscoveryQuery: Codable, Equatable {
     var sources: [String] = []
     var keywords = ""
@@ -665,6 +673,11 @@ enum DiscoveryPolicy {
 protocol CareerDiscoveryServing: AnyObject {
     func catalog() async throws -> DiscoveryCatalog
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage?
+}
+
+extension CareerDiscoveryServing {
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? { nil }
 }
 
 enum SaudiJobLocation {
@@ -696,7 +709,10 @@ enum SaudiCVEmployerBoards {
         (account: "mozn-ai", employer: "Mozn"), (account: "qiddiya-investment-company-1", employer: "Qiddiya"),
         (account: "moyasar-financial-company-1", employer: "Moyasar"),
         (account: "tawantech", employer: "TAWANTECH"), (account: "innovationteam", employer: "InnovationTeam"),
-        (account: "alborg-diagnostics", employer: "AlBorg Diagnostics"), (account: "salla", employer: "Salla")
+        (account: "alborg-diagnostics", employer: "AlBorg Diagnostics"), (account: "salla", employer: "Salla"),
+        (account: "eramtalent-1", employer: "Eram Talent"), (account: "jasarapmc", employer: "JASARA PMC"),
+        (account: "abis", employer: "ABIS"), (account: "al-jomaih-energy-and-water", employer: "Al Jomaih Energy and Water"),
+        (account: "tajhr", employer: "Taj HR"), (account: "masterworksco", employer: "Master Works")
     ]
     private static let smartBoards = [
         ("DeliveryHero", "Delivery Hero"), ("Devoteam", "Devoteam"), ("TurnerTownsend", "Turner & Townsend")
@@ -716,8 +732,9 @@ enum SaudiCVEmployerBoards {
     private static let governmentBoards = ["sap:zatca": "careers.zatca.gov.sa", "sap:sama": "careers.sama.gov.sa"]
 
     static func isGovernmentPosting(_ job: DiscoveryJob) -> Bool {
-        guard let host = governmentBoards[job.sourceId],
-              let url = URLComponents(string: job.url), url.scheme == "https", url.host == host else { return false }
+        guard let url = URLComponents(string: job.url), url.scheme == "https", let host = url.host,
+              governmentBoards[job.sourceId] == host ||
+              (job.sourceId == "headcount:sa" && governmentBoards.values.contains(host)) else { return false }
         return url.port == nil && url.user == nil && url.password == nil && url.path.hasPrefix("/job/")
     }
     private static let oracleBoards = [
@@ -961,7 +978,9 @@ enum SaudiCVEmployerBoards {
         do {
             let response = try await CareerFeed.json(publicRequest(url), session: session)
             guard let rows = response["jobs"] as? [[String: Any]] else { return Snapshot(incomplete: true) }
-            let jobs = rows.prefix(500).compactMap { row -> DiscoveryJob? in
+            // Workable sends large boards alphabetically, so inspect the full bounded list before matching.
+            let maximumRows = 2_000
+            let jobs = rows.prefix(maximumRows).compactMap { row -> DiscoveryJob? in
                 guard let code = row["shortcode"] as? String,
                       code.range(of: #"^[A-Za-z0-9]{1,64}\z"#, options: .regularExpression) != nil else { return nil }
                 let locations = row["locations"] as? [[String: Any]] ?? []
@@ -978,7 +997,7 @@ enum SaudiCVEmployerBoards {
                                title: row["title"], location: location.joined(separator: ", "),
                                published: row["published_on"], url: "https://apply.workable.com/\(account)/j/\(code)/", now: now)
             }
-            return Snapshot(jobs: jobs, incomplete: rows.count > 500)
+            return Snapshot(jobs: jobs, incomplete: rows.count > maximumRows)
         } catch { return Snapshot(incomplete: true) }
     }
 
@@ -1045,6 +1064,7 @@ final class CVJobSearch: ObservableObject {
         let query: DiscoveryQuery
         var cursor: String? = nil
     }
+    private enum RoleFamily { case software, supply, healthcare }
 
     @Published private(set) var isLoading = false
     @Published private(set) var incomplete = false
@@ -1077,12 +1097,6 @@ final class CVJobSearch: ObservableObject {
     var otherJobs: [DiscoveryJob] { prioritized(otherOpenings) }
     var canLoadMore: Bool { !nextPages.isEmpty }
     var hasCVRole: Bool { !roleTerms.isEmpty }
-    var linkedInJobsURL: URL? {
-        MobileApplicationPolicy.linkedInJobSearchURL(
-            keywords: role.utf16.count <= 120 ? role : "", location: "Saudi Arabia", recentDays: Self.postingWindowDays
-        )
-    }
-
     func start() async {
         guard !started, !isLoading else { return }
         started = true
@@ -1097,12 +1111,34 @@ final class CVJobSearch: ObservableObject {
             paginationRevision += 1
         }
         nextPages = []
-        async let catalogRequest = try? service.catalog()
-        let local = includeSaudiBoards ? await SaudiCVEmployerBoards.load() : SaudiCVEmployerBoards.Snapshot()
+        incomplete = false
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.loadDirectBoards() }
+            group.addTask { await self.loadHostedBoards() }
+            group.addTask { await self.loadLicensedFeed() }
+        }
+    }
+
+    private func loadDirectBoards() async {
+        guard includeSaudiBoards else { return }
+        let local = await SaudiCVEmployerBoards.load()
         guard !Task.isCancelled else { return }
-        incomplete = local.incomplete
+        incomplete = incomplete || local.incomplete
         appendSaudiJobs(local.jobs)
-        let catalog = await catalogRequest
+    }
+
+    private func loadLicensedFeed() async {
+        do {
+            guard let page = try await service.saudiCVFeed(titles: licensedSearchTitles), !Task.isCancelled else { return }
+            incomplete = incomplete || page.limited
+            appendSaudiJobs(page.jobs)
+        } catch {
+            if !Task.isCancelled { incomplete = true }
+        }
+    }
+
+    private func loadHostedBoards() async {
+        let catalog = try? await service.catalog()
         guard !Task.isCancelled else { return }
         incomplete = incomplete || catalog == nil
         let ids = catalog?.sources.map(\.id) ?? []
@@ -1186,12 +1222,34 @@ final class CVJobSearch: ObservableObject {
         }
     }
 
-    private func relatedRole(_ title: [String], sourceID: String) -> Bool {
+    private var roleFamily: RoleFamily? {
         let intent = Set(roleTerms + alternateTerms)
+        if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) { return .software }
+        if !intent.isDisjoint(with: ["supply", "procurement", "logistics", "امداد", "توريد", "مشتريات", "لوجستيات"]) { return .supply }
+        if !intent.isDisjoint(with: ["healthcare", "health", "hospital", "medical", "صحية", "صحي", "طبية"]) { return .healthcare }
+        return nil
+    }
+
+    private var licensedSearchTitles: [String] {
+        let related: [String]
+        switch roleFamily {
+        case .software: related = ["software developer", "backend engineer", "full stack developer", "مهندس برمجيات"]
+        case .supply: related = ["supply chain", "procurement", "logistics", "سلاسل الإمداد"]
+        case .healthcare: related = ["hospital operations", "patient experience", "healthcare services", "إدارة صحية"]
+        case nil: related = []
+        }
+        var seen = Set<String>()
+        return Array(([role, alternativeRole ?? ""] + related).filter {
+            !$0.isEmpty && $0.utf16.count <= 120 && seen.insert($0.lowercased()).inserted
+        }.prefix(6))
+    }
+
+    private func relatedRole(_ title: [String], sourceID: String) -> Bool {
         func matchesAny(_ phrases: [String]) -> Bool {
             phrases.contains { Self.contains(Self.words($0), in: title) }
         }
-        if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) {
+        switch roleFamily {
+        case .software:
             let label = title.joined(separator: " ")
             let nonEngineering = ["business developer", "property developer", "real estate developer", "sales developer",
                                   "مطور اعمال"].contains { label.contains($0) }
@@ -1202,13 +1260,11 @@ final class CVJobSearch: ObservableObject {
                                "ai engineer", "ai expert", "machine learning engineer", "data engineer", "platform engineer",
                                "devops engineer", "site reliability engineer", "test automation", "qa engineer",
                                "quality assurance engineer", "مبرمج", "مطور تطبيقات", "مهندس برمجيات"])
-        }
-        if !intent.isDisjoint(with: ["supply", "procurement", "logistics", "امداد", "توريد", "مشتريات", "لوجستيات"]) {
+        case .supply:
             return (SaudiCVEmployerBoards.healthcareSources.contains(sourceID) && matchesAny(["contracting", "warehouse", "inventory"]))
                 || matchesAny(["supply chain", "supply planner", "procurement", "logistics", "medical warehouse",
                                "medical inventory", "سلاسل الامداد", "توريد", "مشتريات", "لوجستيات"])
-        }
-        if !intent.isDisjoint(with: ["healthcare", "health", "hospital", "medical", "صحية", "صحي", "طبية"]) {
+        case .healthcare:
             let healthcare = SaudiCVEmployerBoards.healthcareSources.contains(sourceID)
                 || matchesAny(["healthcare", "health care", "hospital", "medical", "patient", "رعاية صحية", "مستشفى", "طبية"])
             return healthcare && matchesAny(["operations", "operation center", "operational excellence", "administration",
@@ -1216,8 +1272,9 @@ final class CVJobSearch: ObservableObject {
                                              "patient experience", "patient services", "patient safety", "care coordination",
                                              "business improvement", "business analytics", "process improvement", "service delivery", "contracting",
                                              "تشغيل", "عمليات", "خدمات مساندة", "خدمات المرضى", "ادارة صحية"])
+        case nil:
+            return false
         }
-        return false
     }
 
     private static func words(_ text: String) -> [String] {
@@ -1308,6 +1365,29 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
     func catalog() async throws -> DiscoveryCatalog {
         let result = try await fetch(DiscoveryPolicy.request(route: "sources"), as: DiscoveryCatalog.self)
         try DiscoveryPolicy.validate(result); return result
+    }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        var parts = URLComponents(string: MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/saudi-cv")!
+        if !titles.isEmpty { parts.queryItems = titles.map { URLQueryItem(name: "title", value: $0) } }
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let page = try await fetch(request, as: SaudiCVFeedPage.self)
+            guard page.ok, page.version == 1, ["unconfigured", "complete"].contains(page.status),
+                  page.jobs.count <= 60, Set(page.jobs.map(\.id)).count == page.jobs.count,
+                  page.jobs.allSatisfy({
+                      $0.sourceId == "headcount:sa" && $0.provider == "headcount" && $0.country == "SA" &&
+                      $0.id.hasPrefix("headcount:sa:") && !$0.title.isEmpty && !$0.company.isEmpty &&
+                      $0.autoApplySupported == false && MobileApplicationPolicy.jobURL($0.url) != nil
+                  }) else {
+                throw DiscoveryFailure(message: "The Saudi listings response could not be read.")
+            }
+            return page.status == "unconfigured" ? nil : page
+        } catch let failure as DiscoveryFailure where failure.statusCode == 404 {
+            return nil
+        }
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         if let deadline = activeSearchCooldown(at: Date()) {

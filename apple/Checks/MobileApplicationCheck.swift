@@ -132,10 +132,6 @@ struct MobileApplicationCheck {
               "LinkedIn handoff carries only exact user-entered keyword and location values")
         check(MobileApplicationPolicy.linkedInJobSearchURL(keywords: "", location: "")?.absoluteString == "https://www.linkedin.com/jobs/search/",
               "Empty LinkedIn search does not add profile or tracking fields")
-        let recentSaudiLink = MobileApplicationPolicy.linkedInJobSearchURL(keywords: "C++ & design", location: "Saudi Arabia", recentDays: 30)!
-        let filters = URLComponents(url: recentSaudiLink, resolvingAgainstBaseURL: false)?.queryItems
-        check(filters == [URLQueryItem(name: "keywords", value: "C++ & design"), URLQueryItem(name: "location", value: "Saudi Arabia"),
-                          URLQueryItem(name: "f_TPR", value: "r2592000")], "The CV handoff opens only the Saudi role and recent-posting filter")
         check(MobileApplicationPolicy.linkedInJobSearchURL(keywords: String(repeating: "x", count: 121), location: "") == nil,
               "External search keeps the same bounded keyword field")
         let pdf = SyntheticPDF.onePage

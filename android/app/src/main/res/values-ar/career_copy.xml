@@ -71,7 +71,6 @@
     <string name="c_5e4f8ed97214" formatted="false">"إعداد طلب التقديم — {0}\n{1} · {2}\n{3}{4}\n\nتاريخ التحقق لدى جهة العمل: {5}\nالموعد النهائي المنشور: {6}\nتستخدم المواعيد النهائية التي تتضمن التاريخ فقط أيام التقويم حسب توقيت الرياض. لا تثبت عمليات التحقق السابقة أو المواعيد النهائية المنشورة التوفر الحالي؛ تحقق مجددًا لدى جهة العمل.\n\nالملاءمة: {7}\n{8}\n\nتأكد أولًا من:\n"</string>
     <string name="c_fa3dec2685d7" formatted="false">"الطلبات"</string>
     <string name="c_428f4d00b7ff" formatted="false">"نبذة عنك"</string>
-    <string name="c_803e1f950a9f" formatted="false">"أبشر توظيف"</string>
     <string name="c_8ceac6b80b18" formatted="false">"تعذّر تأكيد قبول الطلب. تحقق من سجلات جهة العمل قبل التفكير في تقديم طلب آخر. إعادة الإرسال التلقائية محظورة."</string>
     <string name="c_6a1be2f52fb5" formatted="false">"تُفتح إجراءات الحساب في متصفحك. فصل الاتصال لا يحذف السجلات السحابية أو طلباتك لدى جهات العمل."</string>
     <string name="c_924fdf5c2f59" formatted="false">"تُفتح إجراءات الحساب في متصفحك. يبقى اختيار المظهر على هذا الهاتف ولا يُرسل إلى جهات العمل."</string>
@@ -251,7 +250,6 @@
     <string name="c_4583faeacd89" formatted="false">"الأجر الأساسي للفترة المختارة، "</string>
     <string name="c_b5ad2d68ac52" formatted="false">"الأجر الأساسي للفترة المختارة، {0}"</string>
     <string name="c_104ccbde220f" formatted="false">"نشاط الدفعة"</string>
-    <string name="c_60f23c4d4d05" formatted="false">"بيت.كوم"</string>
     <string name="c_902879e9d488" formatted="false">"قبل كل تقديم، تحقّق مباشرةً لدى جهة العمل من آخر موعد للتقديم وما إذا كانت الوظيفة لا تزال شاغرة."</string>
     <string name="c_c51ed8212359" formatted="false">"قبل كل تقديم، تحقّق من متطلبات الخبرة والمتطلبات الأخرى للوظيفة."</string>
     <string name="c_6a2a48b9350b" formatted="false">"قبل مراجعة طلبك"</string>
@@ -666,7 +664,6 @@
     <string name="c_bf6fa1e8b2d7" formatted="false">"يلزم فحص جميع لوحات الوظائف المختارة بالكامل قبل بدء التنبيهات. أعد المحاولة لاحقاً."</string>
     <string name="c_eecefc8fd209" formatted="false">"يجب أن تظهر كل كلمة مفصولة بمسافة في عنوان وظيفة أو عنوان فرعي تعيده النتائج. وهذا لا يُثبت استيفاء شروط الأهلية."</string>
     <string name="c_bd0b1f1eed33" formatted="false">"المصادر وحداثة المعلومات"</string>
-    <string name="c_621eebfb2b72" formatted="false">"أي وظيفة"</string>
     <string name="c_92a45144a40d" formatted="false">"المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات."</string>
     <string name="c_5675fc37971c" formatted="false">"حُفظت نسخة مطابقة من الملف مع مسودة هاتفك."</string>
     <string name="c_79f1b6cf630c" formatted="false">"مقتطفات من الإعلان"</string>
@@ -816,7 +813,7 @@
     <string name="c_680f9193dc3c" formatted="false">"موضع النص السابق غير صالح."</string>
     <string name="c_d998f8291ca7" formatted="false">"اسم السجل الخاص غير صالح."</string>
     <string name="c_e61136029d34" formatted="false">"منطقة الاسترجاع غير صالحة."</string>
-    <string name="c_46a8d32c3517" formatted="false">"جدارات"</string>
+    <string name="c_ea32d37eb8c6" formatted="false">"بيانات الوظائف من Headcount Labs ‏(headcountlabs.com) · ‏ODbL 1.0"</string>
     <string name="c_3d1c53ed238d" formatted="false">"متابعة طلب توظيف"</string>
     <string name="c_cdcf2e42a160" formatted="false">"رابط الوظيفة"</string>
     <string name="c_0566beae4451" formatted="false">"روابط الوظائف وطلبات التوظيف"</string>
@@ -948,7 +945,6 @@
     <string name="c_5f5201ca86b1" formatted="false">"رسالة إلى جهة العمل هذه (اختياري)"</string>
     <string name="c_76df0c6db32d" formatted="false">"متوسط"</string>
     <string name="c_d90d18d54cfb" formatted="false">"مستوى متوسط"</string>
-    <string name="c_f2b3cd0940e8" formatted="false">"مهنتي"</string>
     <string name="c_6f94dfc99701" formatted="false">"الحد الأدنى بالريال السعودي شهريًا: {0}"</string>
     <string name="c_9bbe461d64af" formatted="false">"الحد الأدنى للأجر الشهري بعملة SAR"</string>
     <string name="c_a245a3a52bcb" formatted="false">"الحد الأدنى للأجر الشهري، SAR"</string>
@@ -1093,7 +1089,6 @@
     <string name="c_0ba141dfc200" formatted="false">"افتح وظيفة {0} في {1}"</string>
     <string name="c_c07b65a7ed7e" formatted="false">"الوظائف المتاحة"</string>
     <string name="c_b7549babe3fa" formatted="false">"الوظائف المتاحة في السعودية"</string>
-    <string name="c_631c72a9828f" formatted="false">"افتح مواقع توظيف سعودية أخرى"</string>
     <string name="c_30eb75ef2add" formatted="false">"فتح صفحة التقديم الرسمية"</string>
     <string name="c_f290c20c44be" formatted="false">"فتح صفحة وظائف جهة العمل الأصلية"</string>
     <string name="c_7234213a42c2" formatted="false">"افتح الملف الشخصي"</string>
@@ -1476,7 +1471,6 @@
     <string name="c_c25337055464" formatted="false">"الأدوار"</string>
     <string name="c_ab590571d44d" formatted="false">"الوظائف المذكورة في هذا التنبيه"</string>
     <string name="c_6c0eb53c884f" formatted="false">"الأدوار التي ترغب بها (افصل بينها بفواصل)"</string>
-    <string name="c_cdd4611b19b7" formatted="false">"الهيئة الملكية للجبيل وينبع"</string>
     <string name="c_e8a9b94a9c91" formatted="false">"أعد البحث باستخدام عوامل التصفية الحالية."</string>
     <string name="c_6143d6e156cd" formatted="false">"أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج."</string>
     <string name="c_0c94c721f1e5" formatted="false">"أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك."</string>
@@ -1492,7 +1486,6 @@
     <string name="c_48c507ef731b" formatted="false">"SAR 30,000–45,000"</string>
     <string name="c_1811179577b7" formatted="false">"SAR 30,000–50,000"</string>
     <string name="c_8966e7b96fa8" formatted="false">"ملف شخصي أدخلته بنفسك — تحقق منه قبل الاستخدام\nسنوات الخبرة ذات الصلة: {0}\nالمؤهل الدراسي والشهادات: {1}\nالأدوات والمسؤوليات: {2}\nالإنجازات: {3}"</string>
-    <string name="c_363d058a1e31" formatted="false">"صبّار"</string>
     <string name="c_888b94f3307d" formatted="false">"الراتب"</string>
     <string name="c_83d95c87f92c" formatted="false">"الراتب والتفاوض"</string>
     <string name="c_331c6e2ca7a1" formatted="false">"الراتب غير متحقق منه — تأكد من الحد الأدنى الذي تقبله"</string>
@@ -1675,12 +1668,12 @@
     <string name="c_ae635bf2b954" formatted="false">"بعض ردود المحادثة غير متاحة بهذه اللغة. الطلبات الجاهزة متاحة."</string>
     <string name="c_d2242ca9774a" formatted="false">"بعض ردود المحادثة غير مدعومة على هذا الجهاز. الطلبات الجاهزة متاحة."</string>
     <string name="c_fc01531d66ba" formatted="false">"تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية."</string>
-    <string name="c_49c9f0510b19" formatted="false">"تعذّر التحقق من بعض صفحات وظائف جهات العمل."</string>
     <string name="c_84b2cc451e6c" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: "</string>
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
     <string name="c_29da179406b7" formatted="false">"تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها."</string>
     <string name="c_eba1135885ce" formatted="false">"تعذّر إكمال فحص بعض تنبيهات الوظائف. بقيت نتائجها المحفوظة."</string>
+    <string name="c_afc10cea196b" formatted="false">"عرضت بعض مصادر الوظائف نتائج جزئية."</string>
     <string name="c_4aaaf8f21651" formatted="false">"تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد."</string>
     <string name="c_f32e7c519b0f" formatted="false">"تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم."</string>
     <string name="c_35df970ec547" formatted="false">"تحتاج بعض النصوص القديمة إلى إصلاح قبل تضمينها في نسخة احتياطية قابلة للاستخدام. احتفظ بأرشيف استرداد كامل أو أصلح التفاصيل المتأثرة أولًا."</string>
@@ -1748,7 +1741,6 @@
     <string name="c_7af2247c09f2" formatted="false">"يتّبع خيار «النظام» مظهر جهازك. يُحفَظ هذا الاختيار على هذا الهاتف فقط."</string>
     <string name="c_9c8e89d107de" formatted="false">"مساحة عمل اختبارية"</string>
     <string name="c_e0a5b4f08974" formatted="false">"خصّص أمثلة خبرتك"</string>
-    <string name="c_29e26848ca18" formatted="false">"تنقيب"</string>
     <string name="c_206029874383" formatted="false">"اضغط على رمز الترس لفتح الإعدادات."</string>
     <string name="c_d85239bf0660" formatted="false">"المكافأة السنوية المستهدفة، غير مضمونة"</string>
     <string name="c_5a73e2e49dc6" formatted="false">"المكافأة السنوية المستهدفة، غير مضمونة، "</string>
@@ -2268,7 +2260,6 @@
     <string name="c_0f3bdb8fec58" formatted="false">"عرض نتائج البحث"</string>
     <string name="c_d895c99ca14a" formatted="false">"عرض البحث الذي تراقبه"</string>
     <string name="c_290b79b6acea" formatted="false">"المساعد الصوتي"</string>
-    <string name="c_4f10eea6ef64" formatted="false">"وظيفة.كوم"</string>
     <string name="c_f81b5d2fd6fa" formatted="false">"انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى."</string>
     <string name="c_d18eb49c1ba0" formatted="false">"بانتظار مزوّد الخدمة"</string>
     <string name="c_e8d51f7276c8" formatted="false">"بانتظار إعادة المحاولة"</string>
@@ -2277,7 +2268,6 @@
     <string name="c_b7008f80e3be" formatted="false">"تتم مراقبة بحث سابق"</string>
     <string name="c_78ba40534ea8" formatted="false">"تتم مراقبة هذا البحث"</string>
     <string name="c_880a3a50e868" formatted="false">"تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً."</string>
-    <string name="c_9d8a91285293" formatted="false">"وظيفتك علينا"</string>
     <string name="c_b5a229ac8bec" formatted="false">"الموقع الإلكتروني"</string>
     <string name="c_9d648adf2d6a" formatted="false">"الموقع الإلكتروني أو ملف الأعمال"</string>
     <string name="c_b19832280f3d" formatted="false">"الموقع الإلكتروني أو ملف الأعمال (اختياري)"</string>

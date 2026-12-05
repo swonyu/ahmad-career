@@ -286,16 +286,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                          "fixture-cv-old", "fixture-cv-undated", "fixture-cv-stale"]
                         .allSatisfy { !app.buttons["discovery.job." + $0].exists },
                         "Out-of-scope, older, undated and stale jobs stay out of the results", app: app)
-            captureCV("home-cv-results-" + language, app: app)
-            let externalBoards = item("cvResults.externalBoards", app: app)
-            let linkedIn = item("cvResults.linkedin", app: app)
-            try reveal(linkedIn, app: app)
-            try require(linkedIn.label.contains("LinkedIn"), "LinkedIn is offered directly on the CV results screen", app: app)
-            try tap(externalBoards, app: app)
-            let jadarat = item("cvResults.board.Jadarat", app: app)
-            try wait("The Saudi board directory opens with the national job portal", app: app, timeout: 5) {
-                jadarat.exists
+            let government = app.buttons["discovery.job.headcount:sa:fixture-government"]
+            let privateSector = app.buttons["discovery.job.headcount:sa:fixture-private"]
+            try wait("Recent government and private feed jobs appear without opening a job board", app: app) {
+                government.exists && privateSector.exists
             }
+            try require(government.label.contains(localized("Government role", "وظيفة حكومية")),
+                "A verified government posting has its bilingual sector label", app: app)
+            try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
+                "The CV results do not send jobseekers to external search screens", app: app)
+            captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
     }

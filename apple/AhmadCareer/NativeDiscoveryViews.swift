@@ -86,25 +86,6 @@ struct NativeCVJobResults: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
 
-    private static let externalBoards = [
-        ("Jadarat", "https://jadarat.sa/"),
-        ("Absher Jobs", "https://jobs.sa/wps/portal/departments/jobs?uri=nm:oid:Z6_C00E9B1A0O7970I3VTGP0P3007"),
-        ("Royal Commission for Jubail and Yanbu", "https://careers.rcjy.gov.sa/en/"),
-        ("Bayt", "https://www.bayt.com/en/saudi-arabia/jobs/"),
-        ("Sabbar", "https://sabbar.com/ar/jobs"),
-        ("GulfTalent", "https://www.gulftalent.com/saudi-arabia/jobs"),
-        ("Naukrigulf", "https://www.naukrigulf.com/jobs-in-saudi-arabia"),
-        ("Indeed", "https://sa.indeed.com/jobs?fromage=30"),
-        ("Mihnati", "https://www.mihnati.com/"),
-        ("Tanqeeb", "https://saudi.tanqeeb.com/ar"),
-        ("Careers.sa", "https://www.careers.sa/en"),
-        ("Careerjet", "https://www.careerjet.com.sa/"),
-        ("Wadhefa.com", "https://www.wadhefa.com/"),
-        ("Wdeftksa", "https://www.wdeftksa.com/"),
-        ("Ewdifh", "https://www.ewdifh.com/"),
-        ("JobzKSA", "https://www.jobzksa.com/")
-    ]
-
     var body: some View {
         let matches = search.matchingJobs
         let otherJobs = search.otherJobs
@@ -116,7 +97,7 @@ struct NativeCVJobResults: View {
             if search.isLoading || (matches.isEmpty && otherJobs.isEmpty && search.canLoadMore) {
                 ProgressView(l10n("Searching employer boards…"))
             } else if search.incomplete {
-                Label(l10n("Some employer boards could not be checked."), systemImage: "exclamationmark.circle")
+                Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
                     .foregroundStyle(.secondary)
                 Button(l10n("Retry this search")) { Task { await search.retry() } }
             } else if matches.isEmpty && otherJobs.isEmpty {
@@ -127,26 +108,10 @@ struct NativeCVJobResults: View {
                 .accessibilityHidden(true)
                 .listRowSeparator(.hidden)
                 .task(id: search.paginationRevision) { await search.loadMore() }
-            if let url = search.linkedInJobsURL {
-                Link(destination: url) { Label(l10n("Search LinkedIn"), systemImage: "arrow.up.right.square") }
-                    .accessibilityIdentifier("cvResults.linkedin")
+            if (matches + otherJobs).contains(where: { $0.provider == "headcount" }) {
+                Text(l10n("Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"))
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            NavigationLink {
-                NativeList {
-                    ForEach(Self.externalBoards, id: \.0) { name, address in
-                        if let url = URL(string: address) {
-                            Link(destination: url) { Label(l10n(name), systemImage: "arrow.up.right.square") }
-                                .accessibilityIdentifier("cvResults.board.\(name)")
-                        }
-                    }
-                }
-                .nativeList()
-                .navigationTitle(l10n("Open more Saudi job boards"))
-                .navigationBarTitleDisplayMode(.inline)
-            } label: {
-                Label(l10n("Open more Saudi job boards"), systemImage: "square.grid.2x2")
-            }
-            .accessibilityIdentifier("cvResults.externalBoards")
         }
         .nativeList()
         .navigationTitle(l10n("Recent Saudi jobs"))

@@ -74,6 +74,90 @@ try{
   await build({entryPoints:['app/phone/model.ts'],outfile:join(directory,'model.mjs'),bundle:true,platform:'node',format:'esm'});
   phoneModel=await import(pathToFileURL(join(directory,'model.mjs')).href);
   db=await mf.getD1Database('DB');await migrate(db);
+  await check('CV feed checks recent Saudi employer postings without caching or forwarding private data', async () => {
+    const goodDate = new Date(base - 86_400_000).toISOString();
+    const posting = {
+      posting_status: 'listed', source: 'workable', source_posted_at: goodDate,
+      posting_url: {state: 'known', value: 'https://careers.example.com/jobs/1'},
+      location: {state: 'known', value: {country: 'SA', city: 'Riyadh'}}
+    };
+    const job = (suffix, overrides = {}) => ({
+      job_id: '00000000-0000-4000-8000-' + String(suffix).padStart(12, '0'),
+      currentness: 'current', stale: false, title: {value: 'Software Engineer'},
+      employer_name: {value: 'Synthetic company'}, description: {value: 'Do not return the description'},
+      postings: [{...posting, ...overrides}]
+    });
+    const rows = [
+      job(1), job(1),
+      job(2, {source_posted_at: new Date(base - 30 * 86_400_000).toISOString()}),
+      job(3, {source_posted_at: null, first_seen_at: goodDate}),
+      job(4, {location: {state: 'known', value: {country: 'AE', city: 'Dubai'}}}),
+      job(5, {location: {state: 'derived', value: {country: 'SA'}}}),
+      job(6, {posting_status: 'expired'}),
+      job(7, {posting_url: {value: 'https://www.linkedin.com/jobs/view/100'}}),
+      job(8, {posting_url: {value: 'https://127.0.0.1/jobs/8'}}),
+      job(9, {source_posted_at: new Date(base + 1).toISOString()}),
+      {...job(10), stale: true},
+      job(11, {attribution: {required: true}})
+    ];
+    let providerCalls = 0;
+    const key = 'synthetic-headcount-key-for-fixture';
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (address, options) => {
+      providerCalls++;
+      const url = new URL(address);
+      assert.equal(url.origin + url.pathname, 'https://api.headcountlabs.com/v1/jobs');
+      assert.equal(url.searchParams.get('country'), 'SA');
+      assert.equal(url.searchParams.get('title_advanced'), '"Software Engineer" OR "Backend Engineer"');
+      assert.equal(url.searchParams.get('currentness'), 'current');
+      assert.equal(url.searchParams.get('limit'), '60');
+      const saudiDate = new Date(base + 3 * 3_600_000).toISOString().slice(0, 10);
+      const firstDay = new Date(Date.parse(saudiDate + 'T00:00:00+03:00') - 29 * 86_400_000);
+      assert.equal(url.searchParams.get('posted_since'), firstDay.toISOString());
+      assert.equal(options.redirect, 'manual');
+      assert.equal(options.headers.Authorization, 'Bearer ' + key);
+      assert.equal(options.headers.Cookie, undefined);
+      return Response.json({data: rows, next_cursor: 'provider-only-cursor'},
+        {headers: {'Cache-Control': 'private, no-store'}});
+    }});
+    const path = '/api/discovery/saudi-cv?title=Software+Engineer&title=Backend+Engineer';
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: key};
+    const off = await call({path, requestHandler, environment: {DB: db}});
+    assert.equal(off.data.status, 'unconfigured');
+    assert.equal(providerCalls, 0);
+    const rejected = await call({path: path + '&resume=private', requestHandler, environment});
+    assert.equal(rejected.status, 400);
+    const active = await call({path, requestHandler, environment, headers: {Cookie: 'private=1', Authorization: 'Bearer app-token'}});
+    assert.equal(active.status, 200);
+    assert.equal(active.headers.get('Cache-Control'), 'no-store');
+    assert.match(active.headers.get('Link'), /rel="license"/);
+    assert.equal(active.data.status, 'complete');
+    assert.equal(active.data.limited, true);
+    assert.equal(active.data.jobs.length, 1);
+    assert.equal(active.data.jobs[0].publishedAt, goodDate);
+    assert.equal(active.data.jobs[0].autoApplySupported, false);
+    assert.equal(active.data.jobs[0].summary, '');
+    assert(!JSON.stringify(active.data).includes(key));
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM discovery_cache').first()).count, 0);
+    const again = await call({path, requestHandler, environment});
+    assert.equal(again.status, 200);
+    assert.equal(providerCalls, 2);
+  });
+  await check('Licensed CV feed stops at the provider quota and keeps the employer discovery route available', async () => {
+    let requests = 0;
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (url, options) => {
+      if (new URL(url).hostname === 'api.headcountlabs.com') {
+        requests++;
+        return Response.json({error: 'limit'}, {status: 429});
+      }
+      return fixture(url, options);
+    }});
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const result = await call({path: '/api/discovery/saudi-cv?title=Analyst', requestHandler, environment});
+    assert.equal(result.status, 503);
+    assert.equal(requests, 1);
+    const fallback = await call({sources: ['greenhouse:synthetic'], requestHandler, environment});
+    assert.equal(fallback.data.status, 'complete');
+  });
   await check('Public catalog includes Tamara and four default boards and works without an account',async()=>{
     const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);
     assert(result.data.defaultSources.includes('greenhouse:freenome'));assert(result.data.defaultSources.includes('lever:global:spotify'));assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);

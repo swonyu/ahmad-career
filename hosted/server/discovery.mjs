@@ -20,6 +20,9 @@ const CATALOG_INPUT=[
   ['lever','global','soum','Soum','SA'],
 ];
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const SAUDI_CV_SOURCE = 'headcount:sa';
+const HEADCOUNT_JOB_URL = 'https://api.headcountlabs.com/v1/jobs';
+const HEADCOUNT_PAGE_SIZE = 60;
 class DiscoveryError extends Error {constructor(code,message,status=400,retrySeconds=0){super(message);this.code=code;this.status=status;this.retrySeconds=retrySeconds}}
 const invalid=(message='Use a supported employer board and valid search filters.')=>{throw new DiscoveryError('invalid_query',message)};
 const json=(status,data,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...headers}});
@@ -106,6 +109,77 @@ export function normalizeDiscoveryJob(raw,source,now=Date.now()){
   return {id:source.id+':'+id,sourceId:source.id,sourceName:source.name,provider:source.provider,title,company:source.name,url,location,country,remote:remoteValue(raw,source.provider,location),summary,publishedAt,updatedAt};
 }
 
+function cvFeedTitles(url) {
+  const values = url.searchParams.getAll('title');
+  if (url.search.length > 9_000 || [...url.searchParams.keys()].some(key => key !== 'title') ||
+      values.length > 6 || values.some(value => value.length > 120 || /[\x00-\x1f\x7f]/.test(value))) {
+    invalid('Use up to six role titles of 120 characters each.');
+  }
+  return [...new Set(values.map(value => value.replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean))];
+}
+
+function saudiPostingWindowStart(now) {
+  const day = 86_400_000, saudiOffset = 3 * 3_600_000;
+  return Math.floor((now + saudiOffset) / day) * day - saudiOffset - 29 * day;
+}
+
+function headcountRequest(titles, now) {
+  const address = new URL(HEADCOUNT_JOB_URL);
+  address.search = new URLSearchParams({
+    country: 'SA', currentness: 'current', posted_since: new Date(saudiPostingWindowStart(now)).toISOString(),
+    limit: String(HEADCOUNT_PAGE_SIZE)
+  });
+  if (titles.length) address.searchParams.set('title_advanced', titles.map(title => '"' + title + '"').join(' OR '));
+  return address.href;
+}
+
+function headcountPostingURL(raw) {
+  if (typeof raw !== 'string' || raw.length > 2048 || /[\s\\\x00-\x1f\x7f]/.test(raw)) return null;
+  try {
+    const url = new URL(raw), host = url.hostname;
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !/^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/.test(host) ||
+        host === 'linkedin.com' || host.endsWith('.linkedin.com') || /\.(?:local|internal|localhost)$/.test(host)) return null;
+    url.hash = '';
+    return url.href;
+  } catch { return null; }
+}
+
+function headcountJobs(data, now) {
+  if (!Array.isArray(data?.data) || data.data.length > HEADCOUNT_PAGE_SIZE ||
+      (data.next_cursor != null && (typeof data.next_cursor !== 'string' || data.next_cursor.length > 8192))) {
+    throw sourceError('source_response_invalid', 'The Saudi listings feed returned unexpected data.');
+  }
+  const jobs = new Map();
+  const since = saudiPostingWindowStart(now), checkedAt = new Date(now).toISOString();
+  for (const row of data.data) {
+    if (typeof row?.job_id !== 'string' || !UUID.test(row.job_id) ||
+        row.currentness !== 'current' || row.stale !== false || !Array.isArray(row.postings)) continue;
+    const title = plain(row.title?.value, 250), company = plain(row.employer_name?.value, 200);
+    if (!title || !company) continue;
+    let candidate;
+    for (const posting of row.postings.slice(0, 40)) {
+      const location = posting?.location?.value;
+      if (posting?.posting_status !== 'listed' || posting.location?.state !== 'known' ||
+          location?.country !== 'SA' || posting.source === 'linkedin' ||
+          posting.attribution?.required === true) continue;
+      const publishedAt = timestamp(posting.source_posted_at, now);
+      if (!publishedAt || Date.parse(publishedAt) < since || Date.parse(publishedAt) > now) continue;
+      const url = headcountPostingURL(posting.posting_url?.value);
+      if (!url || (candidate && candidate.publishedAt >= publishedAt)) continue;
+      const city = plain(location.city, 150);
+      candidate = {id: SAUDI_CV_SOURCE + ':' + row.job_id.toLowerCase(), sourceId: SAUDI_CV_SOURCE,
+        sourceName: 'Headcount Labs', provider: 'headcount', title, company, url,
+        location: city ? city + ', Saudi Arabia' : 'Saudi Arabia', country: 'SA',
+        remote: typeof location.remote === 'boolean' ? location.remote : null, summary: '',
+        publishedAt, updatedAt: null, checkedAt, stale: false, autoApplySupported: false};
+    }
+    if (candidate && (!jobs.has(candidate.id) || jobs.get(candidate.id).publishedAt < candidate.publishedAt)) {
+      jobs.set(candidate.id, candidate);
+    }
+  }
+  return {ok: true, version: 1, status: 'complete', jobs: [...jobs.values()], limited: Boolean(data.next_cursor)};
+}
+
 // Capability is evaluated when a page is read, outside the shared board cache.
 // A single boolean is public. Application preparation revalidates the posting
 // and the member's private profile before it can create a dispatchable attempt.
@@ -161,8 +235,12 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         if(url.search)invalid('The source catalog does not accept search parameters.');
         return json(200,{ok:true,version:1,defaultSources:DEFAULT_DISCOVERY_SOURCES,sources:DISCOVERY_SOURCES,limits:{maxSources:DISCOVERY_LIMITS.maxSources,pageSize:DISCOVERY_LIMITS.pageSize,maxJobsPerSource:DISCOVERY_LIMITS.maxJobsPerSource},notice:DISCOVERY_NOTICE});
       }
-      if(url.pathname!=='/api/discovery/search')return json(404,{ok:false,error:{code:'not_found',message:'This discovery route does not exist.'}});
-      const query=parseQuery(url);if(!env.DB)throw new DiscoveryError('discovery_unavailable','Public job discovery is temporarily unavailable.',503);
+      const cvFeed = url.pathname === '/api/discovery/saudi-cv';
+      if (!cvFeed && url.pathname !== '/api/discovery/search') return json(404,{ok:false,error:{code:'not_found',message:'This discovery route does not exist.'}});
+      const titles = cvFeed ? cvFeedTitles(url) : [];
+      const query = cvFeed ? null : parseQuery(url);
+      if (cvFeed && !env.CAREER_HEADCOUNT_API_KEY) return json(200, {ok: true, version: 1, status: 'unconfigured', jobs: [], limited: false});
+      if(!env.DB)throw new DiscoveryError('discovery_unavailable','Public job discovery is temporarily unavailable.',503);
       const db=env.DB,now=()=>clock(),statement=(sql,...args)=>db.prepare(sql).bind(...args),first=(sql,...args)=>statement(sql,...args).first(),run=(sql,...args)=>statement(sql,...args).run();
       const minute=()=>Math.floor(now()/60000);
       async function budget(key,limit){
@@ -170,14 +248,14 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         if(row.count>limit)throw new DiscoveryError('discovery_rate_limited','Job discovery is busy. Wait briefly before searching again.',429,Math.max(1,Math.ceil((60000-now()%60000)/1000)));
       }
       await run('DELETE FROM discovery_rates WHERE window<?',minute()-10);
-      const catalogIds=DISCOVERY_SOURCES.map(s=>s.id),customQuery=query.sources.some(s=>!catalogIds.includes(s.id));
+      const catalogIds=DISCOVERY_SOURCES.map(s=>s.id),customQuery=query?.sources.some(s=>!catalogIds.includes(s.id));
       if(customQuery)await budget('requests:custom',DISCOVERY_LIMITS.customRequestsPerMinute);
       await budget('requests:global',DISCOVERY_LIMITS.requestsPerMinute);
       await run("INSERT OR IGNORE INTO meta(key,value) VALUES('discovery_rate_salt',?)",randomBytes(32).toString('hex'));
       const salt=(await first("SELECT value FROM meta WHERE key='discovery_rate_salt'")).value;
       const clientIP=request.headers.get('cf-connecting-ip'),client=createHmac('sha256',salt).update(Math.floor(now()/86400000)+'|'+(clientIP??'unidentified-client')).digest('hex');
       await budget('requests:'+client,clientIP?DISCOVERY_LIMITS.requestsPerClientMinute:DISCOVERY_LIMITS.unknownClientRequestsPerMinute);
-      await run('DELETE FROM discovery_cache WHERE stale_until<=? AND lease_until<=? AND retry_at<=?',now(),now(),now());
+      if (!cvFeed) await run('DELETE FROM discovery_cache WHERE stale_until<=? AND lease_until<=? AND retry_at<=?',now(),now(),now());
 
       async function getJSON(address,deadline,source){
         // address is built below from a validated token and a fixed documented API host.
@@ -187,11 +265,23 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         const controller=new AbortController();let timer;
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(sourceError('source_timeout','The employer board did not respond in time.'))},remaining)});
         const work=(async()=>{
-          let response;try{response=await fetchImpl(address,{method:'GET',headers:{Accept:'application/json','User-Agent':'CareerFinder/0.4 (+https://career-finder-service.jazzy-drake-8323.chatgpt.site/support)'},redirect:'manual',signal:controller.signal})}catch{throw sourceError('source_unavailable','The employer board could not be reached.')}
+          const headers = {Accept:'application/json','User-Agent':'CareerFinder/0.4 (+https://career-finder-service.jazzy-drake-8323.chatgpt.site/support)'};
+          if (source.id === SAUDI_CV_SOURCE && address.startsWith(HEADCOUNT_JOB_URL + '?')) {
+            headers.Authorization = 'Bearer ' + env.CAREER_HEADCOUNT_API_KEY;
+          }
+          let response;try{response=await fetchImpl(address,{method:'GET',headers,redirect:'manual',signal:controller.signal})}catch{throw sourceError('source_unavailable','The employer board could not be reached.')}
           if(response.status!==200){void response.body?.cancel().catch(()=>{});if([404,410].includes(response.status))throw sourceError('board_missing','This employer board is unavailable or has moved.',600);if(response.status===429)throw sourceError('source_rate_limited','The employer board requested a pause. Try again later.',retrySeconds(response.headers.get('retry-after'),now()));if(response.status>=300&&response.status<400)throw sourceError('source_redirected','This employer board moved. Choose its current supported board URL.',600);throw sourceError('source_unavailable','The employer board could not be refreshed.')}
           return {data:await readJSON(response,controller.signal),cacheable:!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get('cache-control')??'')};
         })();
         try{return await Promise.race([work,timeout])}finally{clearTimeout(timer)}
+      }
+      if (cvFeed) {
+        // The vendor returns private, no-store. Keep each result transient and cap free quota consumption.
+        await budget('headcount:global', 8);
+        await budget('headcount:' + client, 3);
+        const stamp = now();
+        const {data} = await getJSON(headcountRequest(titles, stamp), stamp + DISCOVERY_LIMITS.requestMilliseconds, {id: SAUDI_CV_SOURCE});
+        return json(200, headcountJobs(data, now()), {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
       }
       async function retrieve(source){
         const deadline=now()+DISCOVERY_LIMITS.sourceMilliseconds,items=[];let limited=false,invalidRows=0,bytes=2,interruption=null,retryAt=0,cacheable=true;

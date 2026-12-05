@@ -517,6 +517,25 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 region: "global", board: board, boardUrl: "https://job-boards.greenhouse.io/\(board)")
         }
     }
+    func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        guard cvCoverage else { return nil }
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
+        let postings = [
+            ("fixture-government", "Software Engineer, Public Services", "Example Public Agency",
+             "https://careers.zatca.gov.sa/job/Fictional-role/123/"),
+            ("fixture-private", "Software Engineer, Enterprise", "Example Private Employer",
+             "https://example.org/jobs/fixture-enterprise")
+        ]
+        let matching = titles.contains { $0.localizedCaseInsensitiveContains("Software Engineer") }
+        let jobs = matching ? postings.map { id, title, company, url in
+            DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: company, url: url, location: "Riyadh, Saudi Arabia",
+                country: "SA", remote: nil, summary: "", publishedAt: published, updatedAt: nil, checkedAt: stamp,
+                stale: false, autoApplySupported: false)
+        } : []
+        return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
+    }
     func catalog() async throws -> DiscoveryCatalog {
         if cvCoverage {
             return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaultRiyadhSources.map(\.id),
