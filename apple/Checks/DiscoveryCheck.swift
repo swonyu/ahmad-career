@@ -1455,8 +1455,36 @@ private final class DiscoverySuite {
             "An older result without employer-type evidence remains readable and unlabeled")
         scenarios += 1
     }
+    private func runSaudiPostingChecks() throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T12:00:00Z")!
+        let origin = "https://careers.zatca.gov.sa"
+        func posting(_ address: String, posted: String = "Fri Dec 04 02:00:00 UTC 2026",
+                     deadline: String = "Thu Dec 10 21:00:00 UTC 2026", host: String? = nil) -> SaudiCVEmployerBoards.Snapshot {
+            let markup = """
+            <meta itemprop="streetAddress" content="\(address)">
+            <meta itemprop="datePosted" content="\(posted)">
+            <meta itemprop="validThrough" content="\(deadline)">
+            """
+            return SaudiCVEmployerBoards.sapTileResult(html: markup, postingID: "1",
+                url: (host ?? origin) + "/job/Example/1/", title: "Operations supervisor", source: "zatca",
+                employer: "Example", now: now)
+        }
+        let current = posting("Riyadh, SA")
+        try check(current.jobs.count == 1 && !current.incomplete &&
+            current.jobs.first.map { DiscoveryPresentation.employerType($0) == .government && CVJobSearch.recentlyPosted($0, now: now) } == true,
+            "A current Saudi job on the official government feed is recognized and dated")
+        try check(posting("Dubai, AE").jobs.isEmpty &&
+            posting("Riyadh, SA", deadline: "Sat Dec 05 21:00:00 UTC 2026").jobs.isEmpty &&
+            posting("Riyadh, SA", posted: "unknown").jobs.isEmpty,
+            "Other countries and closed or undated roles do not enter the Saudi results")
+        try check(posting("Riyadh, SA", host: "https://careers.zatca.gov.sa.example.org").jobs.first
+            .map(SaudiCVEmployerBoards.isGovernmentPosting) == false,
+            "A matching source label cannot confer government status on a different host")
+        scenarios += 1
+    }
     func run() async throws {
         try runEmployerTypeChecks()
+        try runSaudiPostingChecks()
         var profile = PhoneApplicationProfile()
         try check(DiscoveryQuery().fillingFromProfile(profile) == nil,
                   "A saved-profile search needs a role instead of silently searching every job")

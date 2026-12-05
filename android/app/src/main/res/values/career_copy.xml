@@ -71,6 +71,7 @@
     <string name="c_5e4f8ed97214" formatted="false">"APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n"</string>
     <string name="c_fa3dec2685d7" formatted="false">"APPLICATIONS"</string>
     <string name="c_428f4d00b7ff" formatted="false">"About you"</string>
+    <string name="c_803e1f950a9f" formatted="false">"Absher Jobs"</string>
     <string name="c_8ceac6b80b18" formatted="false">"Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked."</string>
     <string name="c_6a1be2f52fb5" formatted="false">"Account actions open in your browser. Disconnecting does not delete cloud records or employer applications."</string>
     <string name="c_924fdf5c2f59" formatted="false">"Account actions open in your browser. Your appearance choice stays on this phone and is never sent to employers."</string>
@@ -250,6 +251,7 @@
     <string name="c_4583faeacd89" formatted="false">"Basic pay for chosen period, "</string>
     <string name="c_b5ad2d68ac52" formatted="false">"Basic pay for chosen period, {0}"</string>
     <string name="c_104ccbde220f" formatted="false">"Batch activity"</string>
+    <string name="c_60f23c4d4d05" formatted="false">"Bayt"</string>
     <string name="c_902879e9d488" formatted="false">"Before each application, check that role\'s deadline and current vacancy status directly with the employer."</string>
     <string name="c_c51ed8212359" formatted="false">"Before each application, check that role\'s experience and other requirements."</string>
     <string name="c_6a2a48b9350b" formatted="false">"Before your application review"</string>
@@ -664,6 +666,7 @@
     <string name="c_bf6fa1e8b2d7" formatted="false">"Every selected board needs a complete check before alerts can start. Try the search again later."</string>
     <string name="c_eecefc8fd209" formatted="false">"Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility."</string>
     <string name="c_bd0b1f1eed33" formatted="false">"Evidence and freshness"</string>
+    <string name="c_621eebfb2b72" formatted="false">"Ewdifh"</string>
     <string name="c_92a45144a40d" formatted="false">"Exact degree, work dates, responsibilities, relevant years and certifications."</string>
     <string name="c_5675fc37971c" formatted="false">"Exact file bytes saved with your phone draft."</string>
     <string name="c_79f1b6cf630c" formatted="false">"Excerpts from the posting"</string>
@@ -743,6 +746,7 @@
     <string name="c_c1845296aafa" formatted="false">"Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier."</string>
     <string name="c_b62e83b01cbf" formatted="false">"Google privacy policy"</string>
     <string name="c_98797ae75385" formatted="false">"Government employer · employer posting"</string>
+    <string name="c_4cdfa20b64d2" formatted="false">"Government role"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>
     <string name="c_443e8d0d3236" formatted="false">"HTTPS service address"</string>
@@ -812,6 +816,7 @@
     <string name="c_680f9193dc3c" formatted="false">"Invalid historical text path."</string>
     <string name="c_d998f8291ca7" formatted="false">"Invalid private record name."</string>
     <string name="c_e61136029d34" formatted="false">"Invalid recovery area."</string>
+    <string name="c_46a8d32c3517" formatted="false">"Jadarat"</string>
     <string name="c_3d1c53ed238d" formatted="false">"Job follow-up"</string>
     <string name="c_cdcf2e42a160" formatted="false">"Job link"</string>
     <string name="c_0566beae4451" formatted="false">"Job links and applications"</string>
@@ -943,6 +948,7 @@
     <string name="c_5f5201ca86b1" formatted="false">"Message to this employer (optional)"</string>
     <string name="c_76df0c6db32d" formatted="false">"Mid"</string>
     <string name="c_d90d18d54cfb" formatted="false">"Mid level"</string>
+    <string name="c_f2b3cd0940e8" formatted="false">"Mihnati"</string>
     <string name="c_6f94dfc99701" formatted="false">"Minimum SAR {0}/month"</string>
     <string name="c_9bbe461d64af" formatted="false">"Minimum monthly pay in SAR"</string>
     <string name="c_a245a3a52bcb" formatted="false">"Minimum monthly pay, SAR"</string>
@@ -1087,6 +1093,7 @@
     <string name="c_0ba141dfc200" formatted="false">"Open job: {0} in {1}"</string>
     <string name="c_c07b65a7ed7e" formatted="false">"Open jobs"</string>
     <string name="c_b7549babe3fa" formatted="false">"Open jobs in Saudi Arabia"</string>
+    <string name="c_631c72a9828f" formatted="false">"Open more Saudi job boards"</string>
     <string name="c_30eb75ef2add" formatted="false">"Open official application"</string>
     <string name="c_f290c20c44be" formatted="false">"Open original employer board"</string>
     <string name="c_7234213a42c2" formatted="false">"Open profile"</string>
@@ -1469,6 +1476,7 @@
     <string name="c_c25337055464" formatted="false">"Roles"</string>
     <string name="c_ab590571d44d" formatted="false">"Roles from this alert"</string>
     <string name="c_6c0eb53c884f" formatted="false">"Roles you want (separate with commas)"</string>
+    <string name="c_cdd4611b19b7" formatted="false">"Royal Commission for Jubail and Yanbu"</string>
     <string name="c_e8a9b94a9c91" formatted="false">"Run Search again with your current filters."</string>
     <string name="c_6143d6e156cd" formatted="false">"Run a complete current search before reviewing all results."</string>
     <string name="c_0c94c721f1e5" formatted="false">"Run a current search before comparing the first job."</string>
@@ -1484,6 +1492,7 @@
     <string name="c_48c507ef731b" formatted="false">"SAR 30,000–45,000"</string>
     <string name="c_1811179577b7" formatted="false">"SAR 30,000–50,000"</string>
     <string name="c_8966e7b96fa8" formatted="false">"SELF-ENTERED PROFILE — verify before using\nRelevant years: {0}\nDegree and certifications: {1}\nTools and responsibilities: {2}\nAchievements: {3}"</string>
+    <string name="c_363d058a1e31" formatted="false">"Sabbar"</string>
     <string name="c_888b94f3307d" formatted="false">"Salary"</string>
     <string name="c_83d95c87f92c" formatted="false">"Salary &amp; negotiation"</string>
     <string name="c_331c6e2ca7a1" formatted="false">"Salary unverified — confirm your minimum"</string>
@@ -1739,6 +1748,7 @@
     <string name="c_7af2247c09f2" formatted="false">"System follows your device appearance. This choice is saved only on this phone."</string>
     <string name="c_9c8e89d107de" formatted="false">"TEST WORKSPACE"</string>
     <string name="c_e0a5b4f08974" formatted="false">"Tailor your evidence"</string>
+    <string name="c_29e26848ca18" formatted="false">"Tanqeeb"</string>
     <string name="c_206029874383" formatted="false">"Tap the gear to open Settings."</string>
     <string name="c_d85239bf0660" formatted="false">"Target annual bonus, not guaranteed"</string>
     <string name="c_5a73e2e49dc6" formatted="false">"Target annual bonus, not guaranteed, "</string>
@@ -2258,6 +2268,7 @@
     <string name="c_0f3bdb8fec58" formatted="false">"View search results"</string>
     <string name="c_d895c99ca14a" formatted="false">"View watched search"</string>
     <string name="c_290b79b6acea" formatted="false">"Voice assistant"</string>
+    <string name="c_4f10eea6ef64" formatted="false">"Wadhefa.com"</string>
     <string name="c_f81b5d2fd6fa" formatted="false">"Wait for current application receipts before preparing another batch."</string>
     <string name="c_d18eb49c1ba0" formatted="false">"Waiting for provider"</string>
     <string name="c_e8d51f7276c8" formatted="false">"Waiting to retry"</string>
@@ -2266,6 +2277,7 @@
     <string name="c_b7008f80e3be" formatted="false">"Watching a previous search"</string>
     <string name="c_78ba40534ea8" formatted="false">"Watching this search"</string>
     <string name="c_880a3a50e868" formatted="false">"Watching this search. Earlier matches will not trigger an alert."</string>
+    <string name="c_9d8a91285293" formatted="false">"Wdeftksa"</string>
     <string name="c_b5a229ac8bec" formatted="false">"Website"</string>
     <string name="c_9d648adf2d6a" formatted="false">"Website or portfolio"</string>
     <string name="c_b19832280f3d" formatted="false">"Website or portfolio (optional)"</string>

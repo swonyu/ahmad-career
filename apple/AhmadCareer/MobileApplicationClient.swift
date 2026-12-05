@@ -218,8 +218,8 @@ enum MobileApplicationPolicy {
         guard canonical.utf8.count <= 2_048 else { return nil }
         return URL(string: canonical)
     }
-    /// The external LinkedIn link contains only the keyword and location the user entered.
-    static func linkedInJobSearchURL(keywords: String, location: String) -> URL? {
+    /// A public job-search link with only role, location and an optional posting window.
+    static func linkedInJobSearchURL(keywords: String, location: String, recentDays: Int? = nil) -> URL? {
         let words = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
         let place = location.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.utf16.count <= 120, place.utf16.count <= 100 else { return nil }
@@ -228,6 +228,9 @@ enum MobileApplicationPolicy {
         var query: [String] = []
         if !words.isEmpty { query.append("keywords=" + (words.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "")) }
         if !place.isEmpty { query.append("location=" + (place.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "")) }
+        if let recentDays, (1...30).contains(recentDays) {
+            query.append("f_TPR=r" + String(recentDays * 86_400))
+        }
         if !query.isEmpty { parts.percentEncodedQuery = query.joined(separator: "&") }
         return parts.url
     }

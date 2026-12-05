@@ -223,11 +223,9 @@ struct DiscoveryBoardIdentity: Identifiable, Equatable {
 }
 
 enum DiscoveryPresentation {
-    /// The board directory has no employer-type metadata. The available Lever
-    /// summary is employer posting text; Greenhouse currently supplies none.
-    /// Require the employer to describe itself, rather than interpreting its
-    /// name, role, clients, funding, or company size as a classification.
+    /// Use an official public-sector board or the employer’s description of itself.
     static func employerType(_ job: DiscoveryJob) -> DiscoveryEmployerType? {
+        if SaudiCVEmployerBoards.isGovernmentPosting(job) { return .government }
         let text = String(job.summary.prefix(1_000))
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         guard !text.isEmpty else { return nil }
@@ -704,9 +702,24 @@ enum SaudiCVEmployerBoards {
         ("DeliveryHero", "Delivery Hero"), ("Devoteam", "Devoteam"), ("TurnerTownsend", "Turner & Townsend")
     ]
     private static let sapBoards = [
-        (id: "jhah", origin: "https://careers.jhah.com", employer: "Johns Hopkins Aramco Healthcare", keyword: ""),
-        (id: "al-futtaim", origin: "https://www.afuturewithus.com", employer: "Al-Futtaim", keyword: "Saudi Arabia")
+        (id: "jhah", origin: "https://careers.jhah.com", employer: "Johns Hopkins Aramco Healthcare", keyword: "",
+         dateFormat: "MMM d, yyyy"),
+        (id: "al-futtaim", origin: "https://www.afuturewithus.com", employer: "Al-Futtaim", keyword: "Saudi Arabia",
+         dateFormat: "d MMM yyyy"),
+        (id: "sama", origin: "https://careers.sama.gov.sa", employer: "Saudi Central Bank", keyword: "",
+         dateFormat: "d MMM yyyy")
     ]
+    private static let sapTileBoards = [
+        (id: "zatca", origin: "https://careers.zatca.gov.sa", employer: "Zakat, Tax and Customs Authority"),
+        (id: "saudia", origin: "https://careers.saudia.com", employer: "Saudia")
+    ]
+    private static let governmentBoards = ["sap:zatca": "careers.zatca.gov.sa", "sap:sama": "careers.sama.gov.sa"]
+
+    static func isGovernmentPosting(_ job: DiscoveryJob) -> Bool {
+        guard let host = governmentBoards[job.sourceId],
+              let url = URLComponents(string: job.url), url.scheme == "https", url.host == host else { return false }
+        return url.port == nil && url.user == nil && url.password == nil && url.path.hasPrefix("/job/")
+    }
     private static let oracleBoards = [
         (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
         (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
@@ -734,7 +747,12 @@ enum SaudiCVEmployerBoards {
             for board in sapBoards {
                 group.addTask {
                     await sap(id: board.id, origin: board.origin, employer: board.employer,
-                              keyword: board.keyword, session: session, now: now)
+                              keyword: board.keyword, dateFormat: board.dateFormat, session: session, now: now)
+                }
+            }
+            for board in sapTileBoards {
+                group.addTask {
+                    await sapTiles(id: board.id, origin: board.origin, employer: board.employer, session: session, now: now)
                 }
             }
             for board in oracleBoards {
@@ -775,18 +793,17 @@ enum SaudiCVEmployerBoards {
         } catch { return Snapshot(incomplete: true) }
     }
 
-    private static func sap(id: String, origin: String, employer: String, keyword: String,
+    private static func sap(id: String, origin: String, employer: String, keyword: String, dateFormat: String,
                             session: URLSession, now: Date) async -> Snapshot {
         let rowPattern = try! NSRegularExpression(pattern: #"(?is)<tr\b[^>]*>.*?</tr>"#)
         let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
         let locationPattern = #"(?is)<span\b[^>]*\bclass="jobLocation"[^>]*>\s*([^<]+?)\s*</span>"#
         let datePattern = #"(?is)<span\b[^>]*\bclass="jobDate"[^>]*>\s*([^<]+?)\s*</span>"#
-        let pathPattern = #"^/job/[A-Za-z0-9_~.()%&+,@'!-]{1,210}/([0-9]{1,20})/?\z"#
         let locale = Locale(identifier: "en_US_POSIX")
-        let dateFormat = DateFormatter()
-        dateFormat.locale = locale
-        dateFormat.timeZone = TimeZone(identifier: "Asia/Riyadh")
-        dateFormat.dateFormat = "MMM d, yyyy"
+        let dateParser = DateFormatter()
+        dateParser.locale = locale
+        dateParser.timeZone = TimeZone(identifier: "Asia/Riyadh")
+        dateParser.dateFormat = dateFormat
         var snapshot = Snapshot()
         let pageSize = 25
         // ponytail: scan up to three public pages per board and report any remaining coverage.
@@ -803,6 +820,7 @@ enum SaudiCVEmployerBoards {
                 let contents = html as NSString
                 let rows = rowPattern.matches(in: html, range: NSRange(location: 0, length: contents.length))
                     .map { contents.substring(with: $0.range) }.filter { $0.contains("jobTitle-link") }
+                if rows.isEmpty, html.contains("id=\"noresults\"") { return snapshot }
                 if rows.isEmpty, !html.localizedCaseInsensitiveContains("searchResultsShell") { break }
                 for row in rows {
                     guard let anchor = captures(titlePattern, in: row),
@@ -811,11 +829,7 @@ enum SaudiCVEmployerBoards {
                         continue
                     }
                     let path = decodeHTML(anchor[0])
-                    guard let postingID = captures(pathPattern, in: path)?.first,
-                          let decoded = path.removingPercentEncoding,
-                          decoded.split(separator: "/").count == 3,
-                          !decoded.contains("\\"), !decoded.contains("?"), !decoded.contains("#"),
-                          !decoded.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+                    guard let postingID = sapPostingID(path) else {
                         snapshot.incomplete = true
                         continue
                     }
@@ -824,7 +838,7 @@ enum SaudiCVEmployerBoards {
                     let country = last.range(of: #"^[A-Z]{2}\z"#, options: .regularExpression) != nil ? last : nil
                     guard SaudiJobLocation.containsSaudiWorksite(label, country: country) else { continue }
                     let location = country == "SA" ? label.replacingOccurrences(of: #"\bSA\z"#, with: "Saudi Arabia", options: .regularExpression) : label
-                    let date = captures(datePattern, in: row)?.first.flatMap(dateFormat.date(from:))
+                    let date = captures(datePattern, in: row)?.first.flatMap(dateParser.date(from:))
                     if let result = posting(id: postingID, source: "sap:\(id)", employer: employer, provider: "sap",
                                             title: decodeHTML(anchor[1]), location: location, published: date.map(CareerFeed.saudiDay),
                                             url: origin + path, now: now) {
@@ -836,6 +850,97 @@ enum SaudiCVEmployerBoards {
         }
         snapshot.incomplete = true
         return snapshot
+    }
+
+    private static func sapPostingID(_ path: String) -> String? {
+        let pattern = #"^/job/[A-Za-z0-9_~.()%&+,@'!-]{1,210}/([0-9]{1,20})/?\z"#
+        guard let id = captures(pattern, in: path)?.first, let decoded = path.removingPercentEncoding,
+              decoded.split(separator: "/").count == 3, !decoded.contains("\\"),
+              !decoded.contains("?"), !decoded.contains("#"), !decoded.contains("%"),
+              !decoded.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }),
+              !decoded.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return nil }
+        return id
+    }
+
+    // The newer public SAP results list omits dates. Read each official
+    // posting's structured metadata instead of treating the crawl time as its date.
+    private static func sapTiles(id: String, origin: String, employer: String,
+                                 session: URLSession, now: Date) async -> Snapshot {
+        let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
+        let anchors = try! NSRegularExpression(pattern: titlePattern)
+        let pageSize = 5
+        var paths: [String: (path: String, title: String)] = [:]
+        var complete = false
+        // ponytail: only scan the four newest public pages per source; surface a partial check beyond that.
+        for offset in stride(from: 0, to: 20, by: pageSize) {
+            let url = URL(string: origin + "/search/?q=&startrow=\(offset)&sortColumn=referencedate&sortDirection=desc&locale=en_GB")!
+            guard let data = try? await CareerFeed.responseData(publicRequest(url, accept: "text/html"), session: session, limit: 1_000_000),
+                  let html = String(data: data, encoding: .utf8) else { break }
+            if html.contains("id=\"noresults\"") && paths.isEmpty {
+                complete = true
+                break
+            }
+            let contents = html as NSString
+            let totalPattern = #"id="tile-search-results-label">\s*Showing\s+[0-9]+\s+to\s+[0-9]+\s+of\s+([0-9]+)\s+Jobs?"#
+            guard let count = captures(totalPattern, in: html)?.first.flatMap(Int.init) else { break }
+            let previousCount = paths.count
+            for match in anchors.matches(in: html, range: NSRange(location: 0, length: contents.length)) {
+                let path = decodeHTML(contents.substring(with: match.range(at: 1)))
+                guard let postingID = sapPostingID(path) else { continue }
+                paths[postingID] = (path, decodeHTML(contents.substring(with: match.range(at: 2))))
+            }
+            if paths.count == count {
+                complete = true
+                break
+            }
+            if paths.count == previousCount { break }
+        }
+        return await withTaskGroup(of: Snapshot.self, returning: Snapshot.self) { group in
+            for (postingID, fields) in paths {
+                group.addTask {
+                    await sapTile(postingID: postingID, url: origin + fields.path, title: fields.title,
+                                  source: id, employer: employer, session: session, now: now)
+                }
+            }
+            var snapshot = Snapshot(incomplete: !complete)
+            for await result in group {
+                snapshot.jobs += result.jobs
+                snapshot.incomplete = snapshot.incomplete || result.incomplete
+            }
+            return snapshot
+        }
+    }
+
+    private static func sapTile(postingID: String, url: String, title: String, source: String, employer: String,
+                                session: URLSession, now: Date) async -> Snapshot {
+        let request = publicRequest(URL(string: url + "?locale=en_GB")!, accept: "text/html")
+        guard let data = try? await CareerFeed.responseData(request, session: session, limit: 1_000_000),
+              let html = String(data: data, encoding: .utf8) else { return Snapshot(incomplete: true) }
+        return sapTileResult(html: html, postingID: postingID, url: url, title: title, source: source, employer: employer, now: now)
+    }
+
+    static func sapTileResult(html: String, postingID: String, url: String, title: String, source: String,
+                              employer: String, now: Date) -> Snapshot {
+        func property(_ name: String) -> String? {
+            captures(#"(?i)<meta\s+itemprop=""# + name + #""\s+content="([^"]+)""#, in: html)?.first.map(decodeHTML)
+        }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.timeZone = TimeZone(secondsFromGMT: 0)
+        parser.dateFormat = "EEE MMM dd HH:mm:ss 'UTC' yyyy"
+        guard let location = property("streetAddress"), let posted = property("datePosted").flatMap(parser.date(from:)) else {
+            return Snapshot(incomplete: true)
+        }
+        let country = location.components(separatedBy: ",").last?.trimmingCharacters(in: .whitespaces) ?? ""
+        guard SaudiJobLocation.isSaudiCountry(country) else { return Snapshot() }
+        if let deadline = property("validThrough") {
+            guard let end = parser.date(from: deadline) else { return Snapshot(incomplete: true) }
+            guard end >= now else { return Snapshot() }
+        }
+        let label = country == "SA" ? location.replacingOccurrences(of: #"\bSA\z"#, with: "Saudi Arabia", options: .regularExpression) : location
+        let job = posting(id: postingID, source: "sap:" + source, employer: employer, provider: "sap",
+                          title: title, location: label, published: ISO8601DateFormatter().string(from: posted), url: url, now: now)
+        return Snapshot(jobs: job.map { [$0] } ?? [])
     }
 
     private static func captures(_ pattern: String, in value: String) -> [String]? {
@@ -972,6 +1077,11 @@ final class CVJobSearch: ObservableObject {
     var otherJobs: [DiscoveryJob] { prioritized(otherOpenings) }
     var canLoadMore: Bool { !nextPages.isEmpty }
     var hasCVRole: Bool { !roleTerms.isEmpty }
+    var linkedInJobsURL: URL? {
+        MobileApplicationPolicy.linkedInJobSearchURL(
+            keywords: role.utf16.count <= 120 ? role : "", location: "Saudi Arabia", recentDays: Self.postingWindowDays
+        )
+    }
 
     func start() async {
         guard !started, !isLoading else { return }

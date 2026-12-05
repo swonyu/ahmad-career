@@ -69,6 +69,7 @@
 "APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n" = "إعداد طلب التقديم — {0}\n{1} · {2}\n{3}{4}\n\nتاريخ التحقق لدى جهة العمل: {5}\nالموعد النهائي المنشور: {6}\nتستخدم المواعيد النهائية التي تتضمن التاريخ فقط أيام التقويم حسب توقيت الرياض. لا تثبت عمليات التحقق السابقة أو المواعيد النهائية المنشورة التوفر الحالي؛ تحقق مجددًا لدى جهة العمل.\n\nالملاءمة: {7}\n{8}\n\nتأكد أولًا من:\n";
 "APPLICATIONS" = "الطلبات";
 "About you" = "نبذة عنك";
+"Absher Jobs" = "أبشر توظيف";
 "Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked." = "تعذّر تأكيد قبول الطلب. تحقق من سجلات جهة العمل قبل التفكير في تقديم طلب آخر. إعادة الإرسال التلقائية محظورة.";
 "Account actions open in your browser. Disconnecting does not delete cloud records or employer applications." = "تُفتح إجراءات الحساب في متصفحك. فصل الاتصال لا يحذف السجلات السحابية أو طلباتك لدى جهات العمل.";
 "Account actions open in your browser. Your appearance choice stays on this phone and is never sent to employers." = "تُفتح إجراءات الحساب في متصفحك. يبقى اختيار المظهر على هذا الهاتف ولا يُرسل إلى جهات العمل.";
@@ -248,6 +249,7 @@
 "Basic pay for chosen period, " = "الأجر الأساسي للفترة المختارة، ";
 "Basic pay for chosen period, {0}" = "الأجر الأساسي للفترة المختارة، {0}";
 "Batch activity" = "نشاط الدفعة";
+"Bayt" = "بيت.كوم";
 "Before each application, check that role's deadline and current vacancy status directly with the employer." = "قبل كل تقديم، تحقّق مباشرةً لدى جهة العمل من آخر موعد للتقديم وما إذا كانت الوظيفة لا تزال شاغرة.";
 "Before each application, check that role's experience and other requirements." = "قبل كل تقديم، تحقّق من متطلبات الخبرة والمتطلبات الأخرى للوظيفة.";
 "Before your application review" = "قبل مراجعة طلبك";
@@ -662,6 +664,7 @@
 "Every selected board needs a complete check before alerts can start. Try the search again later." = "يلزم فحص جميع لوحات الوظائف المختارة بالكامل قبل بدء التنبيهات. أعد المحاولة لاحقاً.";
 "Every space-separated word must occur in a returned role title or subtitle. This does not establish eligibility." = "يجب أن تظهر كل كلمة مفصولة بمسافة في عنوان وظيفة أو عنوان فرعي تعيده النتائج. وهذا لا يُثبت استيفاء شروط الأهلية.";
 "Evidence and freshness" = "المصادر وحداثة المعلومات";
+"Ewdifh" = "أي وظيفة";
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات.";
 "Exact file bytes saved with your phone draft." = "حُفظت نسخة مطابقة من الملف مع مسودة هاتفك.";
 "Excerpts from the posting" = "مقتطفات من الإعلان";
@@ -741,6 +744,7 @@
 "Google Mobile Ads and User Messaging Platform may process device identifiers, ad interactions and consent choices for ad serving and reporting. Career Finder counts its five-ad limit in local device storage. Career Finder does not add Search words, location, CV, profile, account token or application details to ad requests. Requests use non-personalized treatment, which does not remove every identifier." = "قد تعالج حزم Google Mobile Ads وUser Messaging Platform معرّفات الجهاز والتفاعلات مع الإعلانات وخيارات الموافقة لعرض الإعلانات وإعداد التقارير. يحسب Career Finder حد ظهور خمسة إعلانات في بيانات محلية على هذا الجهاز. لا يضيف Career Finder كلمات البحث أو الموقع أو السيرة الذاتية أو الملف الشخصي أو رمز الحساب أو تفاصيل طلبات التوظيف إلى طلبات الإعلانات. تستخدم الطلبات معالجة إعلانية غير مخصّصة، وهذا لا يلغي جميع المعرّفات.";
 "Google privacy policy" = "سياسة خصوصية Google";
 "Government employer · employer posting" = "جهة عمل حكومية · وفق إعلان جهة العمل";
+"Government role" = "وظيفة حكومية";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "صفحة وظائف Greenhouse";
 "HTTPS service address" = "عنوان الخدمة ببروتوكول HTTPS";
@@ -810,6 +814,7 @@
 "Invalid historical text path." = "موضع النص السابق غير صالح.";
 "Invalid private record name." = "اسم السجل الخاص غير صالح.";
 "Invalid recovery area." = "منطقة الاسترجاع غير صالحة.";
+"Jadarat" = "جدارات";
 "Job follow-up" = "متابعة طلب توظيف";
 "Job link" = "رابط الوظيفة";
 "Job links and applications" = "روابط الوظائف وطلبات التوظيف";
@@ -941,6 +946,7 @@
 "Message to this employer (optional)" = "رسالة إلى جهة العمل هذه (اختياري)";
 "Mid" = "متوسط";
 "Mid level" = "مستوى متوسط";
+"Mihnati" = "مهنتي";
 "Minimum SAR {0}/month" = "الحد الأدنى بالريال السعودي شهريًا: {0}";
 "Minimum monthly pay in SAR" = "الحد الأدنى للأجر الشهري بعملة SAR";
 "Minimum monthly pay, SAR" = "الحد الأدنى للأجر الشهري، SAR";
@@ -1085,6 +1091,7 @@
 "Open job: {0} in {1}" = "افتح وظيفة {0} في {1}";
 "Open jobs" = "الوظائف المتاحة";
 "Open jobs in Saudi Arabia" = "الوظائف المتاحة في السعودية";
+"Open more Saudi job boards" = "افتح مواقع توظيف سعودية أخرى";
 "Open official application" = "فتح صفحة التقديم الرسمية";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
 "Open profile" = "افتح الملف الشخصي";
@@ -1467,6 +1474,7 @@
 "Roles" = "الأدوار";
 "Roles from this alert" = "الوظائف المذكورة في هذا التنبيه";
 "Roles you want (separate with commas)" = "الأدوار التي ترغب بها (افصل بينها بفواصل)";
+"Royal Commission for Jubail and Yanbu" = "الهيئة الملكية للجبيل وينبع";
 "Run Search again with your current filters." = "أعد البحث باستخدام عوامل التصفية الحالية.";
 "Run a complete current search before reviewing all results." = "أجرِ بحثًا حاليًا مكتملًا قبل مراجعة جميع النتائج.";
 "Run a current search before comparing the first job." = "أجرِ بحثًا أولًا لمقارنة أول وظيفة بمهاراتك.";
@@ -1482,6 +1490,7 @@
 "SAR 30,000–45,000" = "SAR 30,000–45,000";
 "SAR 30,000–50,000" = "SAR 30,000–50,000";
 "SELF-ENTERED PROFILE — verify before using\nRelevant years: {0}\nDegree and certifications: {1}\nTools and responsibilities: {2}\nAchievements: {3}" = "ملف شخصي أدخلته بنفسك — تحقق منه قبل الاستخدام\nسنوات الخبرة ذات الصلة: {0}\nالمؤهل الدراسي والشهادات: {1}\nالأدوات والمسؤوليات: {2}\nالإنجازات: {3}";
+"Sabbar" = "صبّار";
 "Salary" = "الراتب";
 "Salary & negotiation" = "الراتب والتفاوض";
 "Salary unverified — confirm your minimum" = "الراتب غير متحقق منه — تأكد من الحد الأدنى الذي تقبله";
@@ -1737,6 +1746,7 @@
 "System follows your device appearance. This choice is saved only on this phone." = "يتّبع خيار «النظام» مظهر جهازك. يُحفَظ هذا الاختيار على هذا الهاتف فقط.";
 "TEST WORKSPACE" = "مساحة عمل اختبارية";
 "Tailor your evidence" = "خصّص أمثلة خبرتك";
+"Tanqeeb" = "تنقيب";
 "Tap the gear to open Settings." = "اضغط على رمز الترس لفتح الإعدادات.";
 "Target annual bonus, not guaranteed" = "المكافأة السنوية المستهدفة، غير مضمونة";
 "Target annual bonus, not guaranteed, " = "المكافأة السنوية المستهدفة، غير مضمونة، ";
@@ -2256,6 +2266,7 @@
 "View search results" = "عرض نتائج البحث";
 "View watched search" = "عرض البحث الذي تراقبه";
 "Voice assistant" = "المساعد الصوتي";
+"Wadhefa.com" = "وظيفة.كوم";
 "Wait for current application receipts before preparing another batch." = "انتظر إيصالات الطلبات الحالية قبل تجهيز دفعة أخرى.";
 "Waiting for provider" = "بانتظار مزوّد الخدمة";
 "Waiting to retry" = "بانتظار إعادة المحاولة";
@@ -2264,6 +2275,7 @@
 "Watching a previous search" = "تتم مراقبة بحث سابق";
 "Watching this search" = "تتم مراقبة هذا البحث";
 "Watching this search. Earlier matches will not trigger an alert." = "تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً.";
+"Wdeftksa" = "وظيفتك علينا";
 "Website" = "الموقع الإلكتروني";
 "Website or portfolio" = "الموقع الإلكتروني أو ملف الأعمال";
 "Website or portfolio (optional)" = "الموقع الإلكتروني أو ملف الأعمال (اختياري)";
