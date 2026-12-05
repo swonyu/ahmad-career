@@ -754,9 +754,16 @@ final class CVJobSearch: ObservableObject {
             }
             guard !Task.isCancelled else { return false }
             do {
-                let page = try await service.search(DiscoveryPolicy.serviceQuery(request.query), cursor: request.cursor)
-                guard !Task.isCancelled else { return false }
+                let query = DiscoveryPolicy.serviceQuery(request.query)
+                var page = try await service.search(query, cursor: request.cursor)
                 try DiscoveryPolicy.validate(page)
+                if request.cursor == nil, page.status != "complete", !page.limited, !Task.isCancelled,
+                   let recovered = try? await service.search(query, cursor: nil),
+                   (try? DiscoveryPolicy.validate(recovered)) != nil,
+                   recovered.status == "complete" || recovered.jobs.count > page.jobs.count {
+                    page = recovered
+                }
+                guard !Task.isCancelled else { return false }
                 incomplete = incomplete || page.status != "complete" || page.limited
                 let jobs = page.jobs.filter { seen.insert(MobileApplicationPolicy.jobIdentity($0.url)).inserted }
                 if request.matching { matches.append(contentsOf: jobs) }

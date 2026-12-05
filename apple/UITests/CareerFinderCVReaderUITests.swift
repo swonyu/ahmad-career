@@ -114,7 +114,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     private func revealFilesItem(_ item: XCUIElement, target: XCUIElement? = nil,
                                  below bar: XCUIElement, above tabs: XCUIElement, app: XCUIApplication) throws {
         let target = target ?? item
-        for _ in 0..<12 {
+        for attempt in 0..<12 {
             let window = app.frame
             let top = max(window.minY, bar.frame.maxY) + 8
             let bottom = min(window.maxY, tabs.frame.minY) - 8
@@ -122,7 +122,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let viewport = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
             let frame = target.exists ? target.frame : .null
             if !frame.isNull, viewport.contains(frame), item.isHittable { return }
-            let offset = frame.isNull ? viewport.height : frame.midY - viewport.midY
+            let fallbackOffset = attempt < 3 ? -viewport.height : viewport.height
+            let offset = frame.isNull ? fallbackOffset : frame.midY - viewport.midY
             let distance = min(viewport.height * 0.45, max(28, abs(offset)))
             let half = (offset < 0 ? -distance : distance) / 2
             let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -266,7 +267,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let matchingJob = app.buttons["discovery.job.fixture-engineer"]
             let widerJob = app.buttons["discovery.job.fixture-engineer-wide"]
             let otherJob = app.buttons["discovery.job.fixture-cv-other"]
-            try wait("Choosing the PDF finds jobs on both board groups and adds other openings", app: app, timeout: 35) {
+            try wait("Choosing the PDF recovers the unavailable board and shows other openings", app: app, timeout: 35) {
                 searchTab.isSelected && matchingJob.exists && widerJob.exists && otherJob.exists
             }
             let more = app.buttons["discovery.job.fixture-cv-paged"]

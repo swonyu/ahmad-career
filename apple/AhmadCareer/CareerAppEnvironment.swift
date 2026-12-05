@@ -486,6 +486,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let cvCoverage = ProcessInfo.processInfo.environment["CAREER_UI_CV_COVERAGE"] == "1"
+    private var cvUnavailableOnce = true
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
@@ -677,10 +678,12 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         var jobs = roleMatches ? [exact] : []
         if cursor != nil { jobs = [job("fixture-cv-paged", "Software Engineer, Product", 3)] }
         else if broad && !secondBatch { jobs.append(job("fixture-cv-other", "Interface Designer", 4)) }
-        let next = secondBatch && !broad && roleMatches && cursor == nil ? "cv-next" : nil
-        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+        let unavailable = cvUnavailableOnce && secondBatch && !broad && roleMatches && cursor == nil
+        if unavailable { cvUnavailableOnce = false; jobs = [] }
+        let next = secondBatch && !broad && roleMatches && cursor == nil && !unavailable ? "cv-next" : nil
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: unavailable ? "unavailable" : "complete", jobs: jobs,
             sources: boards.map { DiscoverySourceStatus(id: $0.id, name: $0.name, provider: $0.provider, boardUrl: $0.boardUrl,
-                status: "fresh", checkedAt: checked, availableCount: $0.id == board.id ? 2 : 0,
+                status: unavailable ? "unavailable" : "fresh", checkedAt: checked, availableCount: $0.id == board.id && !unavailable ? 2 : 0,
                 matchedCount: $0.id == board.id ? jobs.count : 0, limited: false, error: nil) },
             nextCursor: next, totalMatches: jobs.count + (next == nil ? 0 : 1), limited: false,
             notice: "Offline synthetic fixture; no employer requests.")
