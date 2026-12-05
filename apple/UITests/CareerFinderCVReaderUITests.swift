@@ -253,7 +253,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeCVFindsJobsWithoutAnotherAction() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(currentSearch: true)
+            let app = try launchIsolatedGuest()
             try tab("Start", "البداية", app: app)
             let choose = app.buttons["home.addCV"]
             try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية"),
@@ -261,9 +261,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try tap(choose, app: app)
             try choosePDFInFiles("CV-Reader-Realistic.pdf", app: app)
             let searchTab = app.tabBars.buttons[localized("Search", "البحث")]
-            let outcome = app.buttons["discovery.searchOutcome"]
+            let matchingJob = app.buttons["discovery.job.fixture-engineer"]
             try wait("Choosing the PDF directly runs the search and opens its results", app: app, timeout: 35) {
-                searchTab.isSelected && outcome.exists
+                searchTab.isSelected && matchingJob.exists
             }
             try require(app.tabBars.buttons.count == 4
                         && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
@@ -271,10 +271,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let filters = app.buttons["discovery.editFilters"]
             try tap(filters, app: app, forward: false)
             let role = app.textFields["discovery.keywords"]
-            let location = app.textFields["discovery.location"]
-            try wait("Results can be traced to the role and city in the CV", app: app) {
+            try wait("The job role stays in the search when the city has zero matches", app: app) {
                 role.exists && role.value as? String == "Software Engineer"
-                    && location.value as? String == "Riyadh"
             }
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
