@@ -596,8 +596,9 @@ final class CareerFinderUITests: XCTestCase {
         let placeholder = field.placeholderValue
         let isSecure = field.elementType == .secureTextField
         let observed = field.value
-        // A blank text field can expose its placeholder with a nil value on iPhone.
-        let nilMeansBlank = field.elementType == .textField && placeholder?.isEmpty == false
+        // iPhone can report a nil value for a focused empty text control.
+        let nilMeansBlank = field.elementType == .textView
+            || (field.elementType == .textField && placeholder?.isEmpty == false)
         let canStartTyping = observed == nil && nilMeansBlank && !text.isEmpty
         guard let value = (observed as? String) ?? (canStartTyping ? "" : nil) else {
             capture("replacement-value-unavailable", app: app)
@@ -6487,7 +6488,7 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(automatic.isSelected)
         let profile = app.buttons["settings.profile"]
         reveal(profile, in: app); profile.tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Your profile"].waitForExistence(timeout: 5))
         let openProfile = app.buttons["profile.applicationProfile"]
         XCTAssertTrue(openProfile.waitForExistence(timeout: 5) && openProfile.isHittable,
                       "Open the profile editor without scrolling at the largest text size")
