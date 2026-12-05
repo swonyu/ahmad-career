@@ -1197,7 +1197,13 @@ final class CareerFinderUITests: XCTestCase {
         reveal(profile, in: app); profile.tap()
         let name = app.textFields["application.firstName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        replace(name, with: "My name", in: app)
+        guard revealForTyping(name, in: app) else { return }
+        name.tap()
+        let keyboardReady = waitForTypingKey(in: app)
+        XCTAssertEqual(keyboardReady, .completed, "The keyboard must be visible before entering the name")
+        guard keyboardReady == .completed else { return }
+        name.typeText("My name")
+        XCTAssertEqual(waitForObservation(timeout: 5) { name.value as? String == "My name" }, .completed)
         finishTyping(in: app)
         let review = app.buttons["profile.linkedinSuggestion.review"]
         XCTAssertTrue(review.waitForExistence(timeout: 5))
