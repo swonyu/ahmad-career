@@ -119,6 +119,7 @@
     <string name="c_36da29e0c14f" formatted="false">"بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة."</string>
     <string name="c_db5ee5931bfc" formatted="false">"بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم."</string>
     <string name="c_efa2fa18c655" formatted="false">"بعد تسجيل الدخول، أدخل رمز الربط لمرة واحدة لربط هذا الآيفون. يمكنك أيضًا استخدام التطبيق دون حساب."</string>
+    <string name="c_f62e9267d196" formatted="false">"التنبيهات"</string>
     <string name="c_a52ace420f21" formatted="false">"الكل"</string>
     <string name="c_e5a88af43d86" formatted="false">"عولجت جميع النتائج المؤهلة ضمن دفعات راجعتها. تحقّق من الإيصالات لمعرفة النتائج الفعلية."</string>
     <string name="c_78f133afd3ec" formatted="false">"جميع الوظائف"</string>
@@ -476,6 +477,7 @@
     <string name="c_de692afb9db6" formatted="false">"تُستثنى رموز الاتصال وكلمات مرور الحسابات وصلاحية الموافقة على الطلبات. لا يمكن تضمين سوى بيانات ملفات PDF الموجودة بالفعل على هذا الهاتف."</string>
     <string name="c_3470f8edb26a" formatted="false">"تواصلوا معي بشأن وظائف مستقبلية"</string>
     <string name="c_4e3a73d09dcf" formatted="false">"المتابعة متوقفة مؤقتًا على هذا الهاتف بسبب طلب إيقاف. حدّث إيصالات الإرسال للتحقق من نتيجة الخدمة، أو اطلب الإيقاف مجددًا إن لزم."</string>
+    <string name="c_31fbef162594" formatted="false">"استئناف"</string>
     <string name="c_482e08ecc080" formatted="false">"المتابعة بعد الدفعة غير الجاهزة"</string>
     <string name="c_d103383a6037" formatted="false">"متابعة مراجعة سابقة"</string>
     <string name="c_fb7ffde3e3d0" formatted="false">"متابعة مراجعة التقديم"</string>
@@ -928,6 +930,7 @@
     <string name="c_0bc07dccc443" formatted="false">"إلغاء علامة التقديم"</string>
     <string name="c_ec68113a7b23" formatted="false">"هل تريد إلغاء علامة التقديم؟"</string>
     <string name="c_08c1cca2e44c" formatted="false">"إلغاء علامة التقديم"</string>
+    <string name="c_98abff28a940" formatted="false">"المطابقات"</string>
     <string name="c_1353de508aa5" formatted="false">"يطابق نص الموقع الذي تعيده النتائج فقط. تأكّد من مقر العمل وطريقة كتابة اسمه لدى جهة العمل."</string>
     <string name="c_f5f50e058667" formatted="false">"يُحتفظ بالروابط المتطابقة مرة واحدة. تبقى تفاصيل السجلات المختلفة متاحة للمراجعة. الروابط التي أُزيلت تبقى مُزالة."</string>
     <string name="c_91b006996252" formatted="false">"هل تريد الدمج في مساحة العمل هذه؟"</string>
@@ -960,6 +963,7 @@
     <string name="c_096ced4bd35d" formatted="false">"الجديد فقط"</string>
     <string name="c_42dd7dd0ccfd" formatted="false">"الجديد منذ بحثي السابق"</string>
     <string name="c_5b7f0bfa9a4f" formatted="false">"جديدة في هذا البحث"</string>
+    <string name="c_1ff57a29d7c9" formatted="false">"التالي"</string>
     <string name="c_47e062aefb36" formatted="false">"تاريخ الخطوة التالية بصيغة سنة-شهر-يوم"</string>
     <string name="c_28e775e77fc6" formatted="false">"حُفظت الخطوة التالية على هذا الهاتف."</string>
     <string name="c_1ea442a134b2" formatted="false">"لا"</string>
@@ -1390,6 +1394,7 @@
     <string name="c_de68d74c28a1" formatted="false">"إعادة هذا البحث"</string>
     <string name="c_4551cb19614f" formatted="false">"ارجع إلى «المحفوظات» لرؤية فرصك الحالية."</string>
     <string name="c_8d783b004b32" formatted="false">"إعادة استخدام بيانات التواصل"</string>
+    <string name="c_aff0766a5290" formatted="false">"مراجعة"</string>
     <string name="c_dfe6018d2c7f" formatted="false">"مراجعة اقتراحات LinkedIn"</string>
     <string name="c_2b259c4de0d2" formatted="false">"راجع نسخة Career Finder الاحتياطية من iPhone أو Android قبل دمجها هنا. أنت تختار ما إذا كنت ستستبدل حقول الملف الشخصي أو البحث الأخير. الملاحظات الحالية ونسخ سجل التغييرات المتعارضة محفوظة."</string>
     <string name="c_ecdc48ba1b69" formatted="false">"مراجعة جميع التفاصيل الواردة"</string>
@@ -1463,6 +1468,7 @@
     <string name="c_4872d28b3f4b" formatted="false">"ابدأ البحث أولًا ثم افتح الوظيفة."</string>
     <string name="c_72117b1f7378" formatted="false">"ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى."</string>
     <string name="c_caa413ba667e" formatted="false">"تشغيل طلبات الاختبار الموافق عليها"</string>
+    <string name="c_9d750fae7486" formatted="false">"السيرة"</string>
     <string name="c_5f5bad2bdca1" formatted="false">"السيرة الذاتية: "</string>
     <string name="c_631afde3167c" formatted="false">"السيرة الذاتية: {0}"</string>
     <string name="c_c00b2014ab00" formatted="false">"SAR"</string>

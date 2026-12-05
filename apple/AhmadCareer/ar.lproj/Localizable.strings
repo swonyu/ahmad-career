@@ -117,6 +117,7 @@
 "After a successful search, ask “Watch this search” in Chat." = "بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم.";
 "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "بعد تسجيل الدخول، أدخل رمز الربط لمرة واحدة لربط هذا الآيفون. يمكنك أيضًا استخدام التطبيق دون حساب.";
+"Alerts" = "التنبيهات";
 "All" = "الكل";
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "عولجت جميع النتائج المؤهلة ضمن دفعات راجعتها. تحقّق من الإيصالات لمعرفة النتائج الفعلية.";
 "All roles" = "جميع الوظائف";
@@ -474,6 +475,7 @@
 "Connection tokens, account passwords and application approval authority are excluded. Only PDF bytes already held by this phone can be included." = "تُستثنى رموز الاتصال وكلمات مرور الحسابات وصلاحية الموافقة على الطلبات. لا يمكن تضمين سوى بيانات ملفات PDF الموجودة بالفعل على هذا الهاتف.";
 "Contact me about future roles" = "تواصلوا معي بشأن وظائف مستقبلية";
 "Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed." = "المتابعة متوقفة مؤقتًا على هذا الهاتف بسبب طلب إيقاف. حدّث إيصالات الإرسال للتحقق من نتيجة الخدمة، أو اطلب الإيقاف مجددًا إن لزم.";
+"Continue" = "استئناف";
 "Continue after blocked batch" = "المتابعة بعد الدفعة غير الجاهزة";
 "Continue an earlier review" = "متابعة مراجعة سابقة";
 "Continue application review" = "متابعة مراجعة التقديم";
@@ -926,6 +928,7 @@
 "Mark as not applied" = "إلغاء علامة التقديم";
 "Mark as not applied?" = "هل تريد إلغاء علامة التقديم؟";
 "Mark not applied" = "إلغاء علامة التقديم";
+"Matches" = "المطابقات";
 "Matches returned location text only. Confirm the worksite and spelling with the employer." = "يطابق نص الموقع الذي تعيده النتائج فقط. تأكّد من مقر العمل وطريقة كتابة اسمه لدى جهة العمل.";
 "Matching links are kept once. Different record details stay available for review. Removed links stay removed." = "يُحتفظ بالروابط المتطابقة مرة واحدة. تبقى تفاصيل السجلات المختلفة متاحة للمراجعة. الروابط التي أُزيلت تبقى مُزالة.";
 "Merge into this workspace?" = "هل تريد الدمج في مساحة العمل هذه؟";
@@ -958,6 +961,7 @@
 "New only" = "الجديد فقط";
 "New since my last search" = "الجديد منذ بحثي السابق";
 "New to this search" = "جديدة في هذا البحث";
+"Next" = "التالي";
 "Next action due date, YYYY-MM-DD" = "تاريخ الخطوة التالية بصيغة سنة-شهر-يوم";
 "Next action saved on this phone." = "حُفظت الخطوة التالية على هذا الهاتف.";
 "No" = "لا";
@@ -1388,6 +1392,7 @@
 "Retry this search" = "إعادة هذا البحث";
 "Return to Saved to see your current opportunities." = "ارجع إلى «المحفوظات» لرؤية فرصك الحالية.";
 "Reuse your contact details" = "إعادة استخدام بيانات التواصل";
+"Review" = "مراجعة";
 "Review LinkedIn suggestions" = "مراجعة اقتراحات LinkedIn";
 "Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept." = "راجع نسخة Career Finder الاحتياطية من iPhone أو Android قبل دمجها هنا. أنت تختار ما إذا كنت ستستبدل حقول الملف الشخصي أو البحث الأخير. الملاحظات الحالية ونسخ سجل التغييرات المتعارضة محفوظة.";
 "Review all incoming details" = "مراجعة جميع التفاصيل الواردة";
@@ -1461,6 +1466,7 @@
 "Run a search first to open a job." = "ابدأ البحث أولًا ثم افتح الوظيفة.";
 "Run a search first, then ask me to analyze the first result." = "ابدأ بحثًا أولًا، ثم اطلب تحليل النتيجة الأولى.";
 "Run approved test applications" = "تشغيل طلبات الاختبار الموافق عليها";
+"Résumé" = "السيرة";
 "Résumé: " = "السيرة الذاتية: ";
 "Résumé: {0}" = "السيرة الذاتية: {0}";
 "SAR" = "SAR";

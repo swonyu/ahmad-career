@@ -1,6 +1,24 @@
 import XCTest
 import Vision
 
+@MainActor
+func revealChatPromptChip(_ chip: XCUIElement, in app: XCUIApplication) {
+    let strip = app.scrollViews["chat.quickPrompts"]
+    XCTAssertTrue(strip.waitForExistence(timeout: 5), "Chat prompts must have a horizontal strip")
+    for _ in 0..<12 {
+        guard chip.exists else { break }
+        let viewport = strip.frame
+        let frame = chip.frame
+        if viewport.contains(frame) && chip.isHittable { return }
+        if frame.midX < viewport.midX {
+            strip.swipeRight(velocity: .slow)
+        } else {
+            strip.swipeLeft(velocity: .slow)
+        }
+    }
+    XCTFail("The Chat prompt must be fully visible and tappable: \(chip.identifier)")
+}
+
 final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
@@ -4558,7 +4576,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func tapChatPrompt(_ id: String, in app: XCUIApplication) {
         let prompt = app.buttons["chat.prompt." + id]
-        reveal(prompt, in: app, swipes: 24)
+        revealChatPromptChip(prompt, in: app)
         XCTAssertTrue(prompt.isEnabled)
         XCTAssertGreaterThanOrEqual(prompt.frame.height, 44)
         XCTAssertFalse(app.keyboards.firstMatch.exists, "Tapping a ready prompt starts with the keyboard closed")
@@ -4575,7 +4593,12 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertFalse(app.buttons["chat.prompt.saveFirst"].exists)
             XCTAssertFalse(app.buttons["chat.prompt.compareFirst"].exists)
             let followUps = app.buttons["chat.prompt.followUps"]
-            reveal(followUps, in: app, swipes: 24)
+            revealChatPromptChip(followUps, in: app)
+            let strip = app.scrollViews["chat.quickPrompts"]
+            let message = element("voice.question", app: app)
+            XCTAssertLessThanOrEqual(strip.frame.maxY, message.frame.minY,
+                                     "Prompt chips sit immediately above the pinned message field")
+            XCTAssertTrue(message.isHittable, "Chat input stays reachable with the bottom prompts")
             XCTAssertEqual(followUps.label, arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?")
             capture("chat-quick-prompts-\(language)", app: app)
 
