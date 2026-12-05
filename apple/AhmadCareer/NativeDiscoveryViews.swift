@@ -88,7 +88,7 @@ struct NativeCVJobResults: View {
 
     private static let externalBoards = [
         ("Jadarat", "https://jadarat.sa/"),
-        ("Absher Jobs", "https://jobs.sa/"),
+        ("Absher Jobs", "https://jobs.sa/wps/portal/departments/jobs?uri=nm:oid:Z6_C00E9B1A0O7970I3VTGP0P3007"),
         ("Royal Commission for Jubail and Yanbu", "https://careers.rcjy.gov.sa/en/"),
         ("Bayt", "https://www.bayt.com/en/saudi-arabia/jobs/"),
         ("Sabbar", "https://sabbar.com/ar/jobs"),
@@ -127,7 +127,26 @@ struct NativeCVJobResults: View {
                 .accessibilityHidden(true)
                 .listRowSeparator(.hidden)
                 .task(id: search.paginationRevision) { await search.loadMore() }
-            additionalBoards
+            if let url = search.linkedInJobsURL {
+                Link(destination: url) { Label(l10n("Search LinkedIn"), systemImage: "arrow.up.right.square") }
+                    .accessibilityIdentifier("cvResults.linkedin")
+            }
+            NavigationLink {
+                NativeList {
+                    ForEach(Self.externalBoards, id: \.0) { name, address in
+                        if let url = URL(string: address) {
+                            Link(destination: url) { Label(l10n(name), systemImage: "arrow.up.right.square") }
+                                .accessibilityIdentifier("cvResults.board.\(name)")
+                        }
+                    }
+                }
+                .nativeList()
+                .navigationTitle(l10n("Open more Saudi job boards"))
+                .navigationBarTitleDisplayMode(.inline)
+            } label: {
+                Label(l10n("Open more Saudi job boards"), systemImage: "square.grid.2x2")
+            }
+            .accessibilityIdentifier("cvResults.externalBoards")
         }
         .nativeList()
         .navigationTitle(l10n("Recent Saudi jobs"))
@@ -140,25 +159,6 @@ struct NativeCVJobResults: View {
             }
         }
         .task { await search.start() }
-    }
-
-    private var additionalBoards: some View {
-        DisclosureGroup {
-            if let url = search.linkedInJobsURL {
-                Link(destination: url) { Label(l10n("Search LinkedIn"), systemImage: "arrow.up.right.square") }
-                    .accessibilityIdentifier("cvResults.linkedin")
-            }
-            ForEach(Self.externalBoards, id: \.0) { name, address in
-                if let url = URL(string: address) {
-                    Link(destination: url) { Label(l10n(name), systemImage: "arrow.up.right.square") }
-                        .accessibilityIdentifier("cvResults.board.\(name)")
-                }
-            }
-        } label: {
-            Text(l10n("Open more Saudi job boards"))
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        }
-        .accessibilityIdentifier("cvResults.externalBoards")
     }
 
     private func jobs(_ results: [DiscoveryJob], title: String) -> some View {

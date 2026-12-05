@@ -288,11 +288,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "Out-of-scope, older, undated and stale jobs stay out of the results", app: app)
             captureCV("home-cv-results-" + language, app: app)
             let externalBoards = item("cvResults.externalBoards", app: app)
-            try tap(externalBoards, app: app)
             let linkedIn = item("cvResults.linkedin", app: app)
+            try reveal(linkedIn, app: app)
+            try require(linkedIn.label.contains("LinkedIn"), "LinkedIn is offered directly on the CV results screen", app: app)
+            try tap(externalBoards, app: app)
             let jadarat = item("cvResults.board.Jadarat", app: app)
-            try wait("LinkedIn and Jadarat are available directly from the CV results", app: app, timeout: 5) {
-                linkedIn.exists && jadarat.exists
+            try wait("The Saudi board directory opens with the national job portal", app: app, timeout: 5) {
+                jadarat.exists
             }
             app.terminate()
         }
