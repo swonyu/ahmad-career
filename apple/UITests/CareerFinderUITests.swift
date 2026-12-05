@@ -6759,7 +6759,9 @@ final class CareerFinderUITests: XCTestCase {
         let save = app.buttons["record.save"]
         XCTAssertTrue(save.isHittable, "The editor Save action stays reachable in its navigation bar")
         save.tap()
-        XCTAssertTrue(app.buttons["record.edit"].waitForExistence(timeout: 5))
+        let editRecord = app.buttons["record.edit"]
+        XCTAssertEqual(waitForObservation(timeout: 5) { !save.exists && editRecord.exists }, .completed,
+                       "Saving the dates returns to the details with the record action still available")
         let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", applicationDate)).firstMatch
         reveal(date, in: app, swipes: 16)
         XCTAssertTrue(date.exists && date.isHittable,

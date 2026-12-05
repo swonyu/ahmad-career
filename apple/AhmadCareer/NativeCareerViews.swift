@@ -1121,10 +1121,11 @@ struct NativeSavedApplicationDetail: View {
                         Text(l10n("Two private records are kept for this opportunity. Compare them and choose the one to use. Neither version has been deleted."))
                         Button(l10n("Compare records")) { reviewingVersions = true }
                     } else {
-                        if let record = applications.currentRecord(for: job) { NativeModernRecordSummary(record: record) }
-                        else { Text(l10n("Keep track of applications you complete on an employer website or LinkedIn.")).font(.subheadline).foregroundStyle(.secondary) }
-                        Button(l10n(applications.currentRecord(for: job) == nil ? "Add your application record" : "Edit your application record")) { editingRecord = true }
+                        let record = applications.currentRecord(for: job)
+                        Button(l10n(record == nil ? "Add your application record" : "Edit your application record")) { editingRecord = true }
                             .disabled(applications.busy).accessibilityIdentifier("record.edit")
+                        if let record { NativeModernRecordSummary(record: record) }
+                        else { Text(l10n("Keep track of applications you complete on an employer website or LinkedIn.")).font(.subheadline).foregroundStyle(.secondary) }
                     }
                     if applications.recordVersions(for: job).contains(where: \.archived) {
                         Button(l10n("Earlier record versions")) { reviewingVersions = true }
