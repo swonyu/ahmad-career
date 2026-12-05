@@ -667,7 +667,8 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         let board = boards[0]
         func job(_ id: String, _ title: String, _ suffix: Int, location: String? = nil,
                  country: String? = "SA", dated: Bool = true, old: Bool = false, stale: Bool = false) -> DiscoveryJob {
-            let published = old ? ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60 * 86_400)) : checked
+            let age = old ? 60 : 1
+            let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-Double(age) * 86_400))
             return DiscoveryJob(id: id, sourceId: board.id, sourceName: board.name, provider: board.provider,
                 title: title, company: board.name, url: board.boardUrl + "/31111111-1111-4111-8111-11111111111\(suffix)",
                 location: location ?? (secondBatch ? "Riyadh" : "Jeddah"), country: country, remote: nil,

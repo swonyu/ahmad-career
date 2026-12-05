@@ -695,7 +695,10 @@ enum SaudiCVEmployerBoards {
 
     private static let workableBoards = [
         (account: "lucidya", employer: "Lucidya"), (account: "foodics", employer: "Foodics"),
-        (account: "mozn-ai", employer: "Mozn"), (account: "qiddiya-investment-company-1", employer: "Qiddiya")
+        (account: "mozn-ai", employer: "Mozn"), (account: "qiddiya-investment-company-1", employer: "Qiddiya"),
+        (account: "moyasar-financial-company-1", employer: "Moyasar"),
+        (account: "tawantech", employer: "TAWANTECH"), (account: "innovationteam", employer: "InnovationTeam"),
+        (account: "alborg-diagnostics", employer: "AlBorg Diagnostics"), (account: "salla", employer: "Salla")
     ]
     private static let smartBoards = [
         ("DeliveryHero", "Delivery Hero"), ("Devoteam", "Devoteam"), ("TurnerTownsend", "Turner & Townsend")
@@ -704,8 +707,12 @@ enum SaudiCVEmployerBoards {
         (id: "jhah", origin: "https://careers.jhah.com", employer: "Johns Hopkins Aramco Healthcare", keyword: ""),
         (id: "al-futtaim", origin: "https://www.afuturewithus.com", employer: "Al-Futtaim", keyword: "Saudi Arabia")
     ]
-    static let healthcareSources: Set<String> = ["sap:jhah"]
-    private static let tamerOrigin = "https://eenp.fa.em3.oraclecloud.com"
+    private static let oracleBoards = [
+        (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
+        (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
+        (id: "nahdi", origin: "https://efan.fa.em3.oraclecloud.com", site: "CX_1", employer: "Nahdi Medical Company")
+    ]
+    static let healthcareSources: Set<String> = ["sap:jhah", "workable:alborg-diagnostics", "oracle:nahdi"]
 
     // These fixed public board requests do not include a CV, role, account or device location.
     static func load() async -> Snapshot {
@@ -730,7 +737,12 @@ enum SaudiCVEmployerBoards {
                               keyword: board.keyword, session: session, now: now)
                 }
             }
-            group.addTask { await tamer(session: session, now: now) }
+            for board in oracleBoards {
+                group.addTask {
+                    await oracle(boardID: board.id, origin: board.origin, site: board.site,
+                                 employer: board.employer, session: session, now: now)
+                }
+            }
             var combined = Snapshot()
             for await snapshot in group {
                 combined.jobs.append(contentsOf: snapshot.jobs)
@@ -865,15 +877,16 @@ enum SaudiCVEmployerBoards {
         } catch { return Snapshot(incomplete: true) }
     }
 
-    private static func tamer(session: URLSession, now: Date) async -> Snapshot {
+    private static func oracle(boardID: String, origin: String, site: String, employer: String,
+                               session: URLSession, now: Date) async -> Snapshot {
         var snapshot = Snapshot()
         let limit = 100
         for offset in stride(from: 0, to: 300, by: limit) {
-            var url = URLComponents(string: tamerOrigin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
+            var url = URLComponents(string: origin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
             url.queryItems = [
                 URLQueryItem(name: "onlyData", value: "true"),
                 URLQueryItem(name: "expand", value: "requisitionList"),
-                URLQueryItem(name: "finder", value: "findReqs;siteNumber=CX_1,limit=\(limit),offset=\(offset),sortBy=POSTING_DATES_DESC")
+                URLQueryItem(name: "finder", value: "findReqs;siteNumber=\(site),limit=\(limit),offset=\(offset),sortBy=POSTING_DATES_DESC")
             ]
             do {
                 let response = try await CareerFeed.json(publicRequest(url.url!), session: session)
@@ -889,9 +902,9 @@ enum SaudiCVEmployerBoards {
                     guard let id = row["Id"] as? String, id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil,
                           SaudiJobLocation.containsSaudiWorksite(location, country: row["PrimaryLocationCountry"] as? String),
                           CareerFeed.dateIsEligible(closing, now: now, closing: true) else { return nil }
-                    return posting(id: id, source: "oracle:tamer", employer: "Tamer Group", provider: "oracle",
+                    return posting(id: id, source: "oracle:" + boardID, employer: employer, provider: "oracle",
                                    title: row["Title"], location: location.isEmpty ? "Saudi Arabia" : location,
-                                   published: row["PostedDate"], url: tamerOrigin + "/hcmUI/CandidateExperience/en/sites/CX_1/job/\(id)", now: now)
+                                   published: row["PostedDate"], url: origin + "/hcmUI/CandidateExperience/en/sites/\(site)/job/\(id)", now: now)
                 }
                 if offset + rows.count >= total { return snapshot }
                 if rows.count < limit { break }
@@ -943,7 +956,6 @@ final class CVJobSearch: ObservableObject {
     private var started = false
     private var seen = Set<String>()
     private var nextPages: [Request] = []
-    private var searchDate = Date()
     static let postingWindowDays = 30
 
     init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false) {
@@ -965,9 +977,9 @@ final class CVJobSearch: ObservableObject {
         guard !started, !isLoading else { return }
         started = true
         isLoading = true
-        searchDate = Date()
-        matches.removeAll { !Self.recentlyPosted($0, now: searchDate) }
-        otherOpenings.removeAll { !Self.recentlyPosted($0, now: searchDate) }
+        let now = Date()
+        matches.removeAll { !Self.recentlyPosted($0, now: now) }
+        otherOpenings.removeAll { !Self.recentlyPosted($0, now: now) }
         seen = Set((matches + otherOpenings).map { MobileApplicationPolicy.jobIdentity($0.url) })
         defer {
             if Task.isCancelled { started = false }
@@ -1052,8 +1064,9 @@ final class CVJobSearch: ObservableObject {
     }
 
     private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
+        let now = Date()
         for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country)
-            && Self.recentlyPosted(job, now: searchDate) {
+            && Self.recentlyPosted(job, now: now) {
             let title = Self.words(job.title)
             let matchesRole = Self.contains(roleTerms, in: title) || Self.contains(alternateTerms, in: title)
             guard matchesRole || !hasCVRole || relatedRole(title, sourceID: job.sourceId),
@@ -1069,10 +1082,14 @@ final class CVJobSearch: ObservableObject {
             phrases.contains { Self.contains(Self.words($0), in: title) }
         }
         if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) {
+            let label = title.joined(separator: " ")
+            let nonEngineering = ["business developer", "property developer", "real estate developer", "sales developer",
+                                  "مطور اعمال"].contains { label.contains($0) }
+            if !nonEngineering, !Set(title).isDisjoint(with: ["developer", "programmer", "مطور", "مبرمج"]) { return true }
             return matchesAny(["software developer", "frontend engineer", "frontend developer", "front end",
                                "backend engineer", "backend developer", "back end", "full stack", "fullstack",
                                "mobile engineer", "android engineer", "ios developer", "application developer",
-                               "ai engineer", "machine learning engineer", "data engineer", "platform engineer",
+                               "ai engineer", "ai expert", "machine learning engineer", "data engineer", "platform engineer",
                                "devops engineer", "site reliability engineer", "test automation", "qa engineer",
                                "quality assurance engineer", "مبرمج", "مطور تطبيقات", "مهندس برمجيات"])
         }
@@ -1087,7 +1104,7 @@ final class CVJobSearch: ObservableObject {
             return healthcare && matchesAny(["operations", "operation center", "operational excellence", "administration",
                                              "support services", "healthcare services", "healthcare planning",
                                              "patient experience", "patient services", "patient safety", "care coordination",
-                                             "business improvement", "process improvement", "service delivery", "contracting",
+                                             "business improvement", "business analytics", "process improvement", "service delivery", "contracting",
                                              "تشغيل", "عمليات", "خدمات مساندة", "خدمات المرضى", "ادارة صحية"])
         }
         return false
