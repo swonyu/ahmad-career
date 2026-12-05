@@ -739,15 +739,15 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(useName.label.contains("First or single name") && useName.label.contains("Ada"),
                     "The choice identifies the field and CV value to VoiceOver", app: app)
         try tap(useName, app: app)
-        try require(try profileValue("application.firstName", app: app, forward: false) == "Ada",
+        try require(try profileValue("application.firstName", app: app, forward: true) == "Ada",
                     "The chosen CV name replaces the current draft name", app: app)
         try require(try profileValue("application.email", app: app, forward: true) == "synthetic@example.invalid",
                     "The untouched account email stays in the draft", app: app)
 
-        try tap(item("profile.cvImport.undo", app: app), app: app)
-        try require(try profileValue("application.firstName", app: app, forward: false) == "Synthetic",
+        try tap(item("profile.cvImport.undo", app: app), app: app, forward: false)
+        try require(try profileValue("application.firstName", app: app, forward: true) == "Synthetic",
                     "Undo restores the value present before the choice", app: app)
-        try tap(item("profile.cvReview.read", app: app), app: app)
+        try tap(item("profile.cvReview.read", app: app), app: app, forward: false)
         try tap(item("profile.cvReview.expand", app: app), app: app)
         try tap(item("profile.cvReview.use.email", app: app), app: app)
         try nav("Save", app: app)
