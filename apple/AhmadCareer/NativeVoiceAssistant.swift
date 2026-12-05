@@ -714,15 +714,17 @@ struct NativeVoiceAssistant: View {
         VStack(spacing: 6) {
             if showQuickPrompts { quickPrompts }
             VStack(alignment: .leading, spacing: 6) {
-                TextField(l10n("Ask a question"), text: $question,
-                          prompt: Text(l10n("Ask a question")).foregroundColor(NativeDesign.muted), axis: .vertical)
-                    .lineLimit(1...5)
-                    .focused($composing)
-                    .disabled(audio.phase != .idle || working != nil)
-                    .accessibilityIdentifier("voice.question")
-                    .padding(12)
-                    .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: 14))
-                composerActions
+                HStack(alignment: .bottom, spacing: 8) {
+                    TextField(l10n("Ask a question"), text: $question,
+                              prompt: Text(l10n("Ask a question")).foregroundColor(NativeDesign.muted), axis: .vertical)
+                        .lineLimit(1...5)
+                        .focused($composing)
+                        .disabled(audio.phase != .idle || working != nil)
+                        .accessibilityIdentifier("voice.question")
+                        .padding(12)
+                        .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: 14))
+                    composerActions
+                }
                 if let issue = audio.issue {
                     Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -734,16 +736,7 @@ struct NativeVoiceAssistant: View {
     }
 
     private var composerActions: some View {
-        HStack(spacing: 12) {
-            Button { ask(question, speak: fromMicrophone) } label: {
-                Text(l10n("Ask"))
-                    .foregroundStyle(NativeDesign.actionText)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!canAsk)
-            .accessibilityIdentifier("voice.ask")
-            Spacer()
+        HStack(spacing: 4) {
             if composing {
                 Button { composing = false } label: {
                     Label(l10n("Done typing"), systemImage: "keyboard.chevron.compact.down")
@@ -766,7 +759,19 @@ struct NativeVoiceAssistant: View {
                 }.buttonStyle(.borderless).disabled(working != nil)
                     .accessibilityIdentifier("voice.listen")
             }
+            Button { ask(question, speak: fromMicrophone) } label: {
+                Image(systemName: "arrow.up")
+                    .foregroundStyle(canAsk ? NativeDesign.actionText : NativeDesign.muted)
+                    .frame(width: 44, height: 44)
+                    .background(canAsk ? NativeDesign.actionFill : NativeDesign.surface, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAsk)
+            .accessibilityLabel(l10n("Ask"))
+            .accessibilityIdentifier("voice.ask")
         }
+        .font(.system(size: 19, weight: .semibold))
+        .tint(NativeDesign.accent)
     }
 
     private var speechLocale: Locale {
@@ -866,7 +871,8 @@ struct NativeVoiceAssistant: View {
         .foregroundStyle(NativeDesign.accent)
         .padding(.horizontal, 12)
         .frame(minWidth: 44, minHeight: 44)
-        .background(NativeDesign.accentSurface, in: Capsule())
+        .background(NativeDesign.surface, in: Capsule())
+        .overlay { Capsule().strokeBorder(NativeDesign.border, lineWidth: 1) }
         .contentShape(Capsule())
     }
 
