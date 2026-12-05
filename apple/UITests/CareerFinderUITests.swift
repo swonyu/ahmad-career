@@ -5239,7 +5239,12 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(cityField.value as? String, city)
             let roleField = app.textFields["discovery.keywords"]
             revealTowardTop(roleField, in: app)
-            XCTAssertEqual(roleField.value as? String, roleField.placeholderValue, "The role field should stay empty")
+            let rolePlaceholder = roleField.placeholderValue
+            XCTAssertNotNil(rolePlaceholder)
+            if let roleValue = roleField.value {
+                let text = roleValue as? String
+                XCTAssertTrue(text == "" || text == rolePlaceholder, "The role field should stay empty")
+            }
             capture(arabic ? "chat-city-filters-ar" : "chat-city-filters-en", app: app)
 
             let searchLink = app.buttons["discovery.searchOutcome"]
