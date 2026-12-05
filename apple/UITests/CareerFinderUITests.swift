@@ -4599,7 +4599,8 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertLessThanOrEqual(strip.frame.maxY, message.frame.minY,
                                      "Prompt chips sit immediately above the pinned message field")
             XCTAssertTrue(message.isHittable, "Chat input stays reachable with the bottom prompts")
-            XCTAssertEqual(followUps.label, arabic ? "كم متابعة مستحقة اليوم؟" : "How many follow-ups are due?")
+            XCTAssertEqual(followUps.label, arabic ? "المتابعات" : "Follow-ups",
+                           "The accessible button name matches the visible prompt")
             capture("chat-quick-prompts-\(language)", app: app)
 
             tapChatPrompt("followUps", in: app)

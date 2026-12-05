@@ -833,7 +833,8 @@ struct NativeVoiceAssistant: View {
                         promptChip(cvPromptTitle, icon: "doc.badge.plus")
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(l10n("Choose a PDF CV"))
+                    .accessibilityLabel(l10n(cvPromptTitle))
+                    .accessibilityHint(l10n("Choose a PDF CV"))
                     .accessibilityIdentifier("chat.chooseCV")
                 }
                 quickPrompt("Follow-ups", command: "How many follow-ups are due?", action: .followUps,
@@ -855,8 +856,8 @@ struct NativeVoiceAssistant: View {
             promptChip(title, icon: icon)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(l10n(command))
-        .accessibilityHint(l10n("Sends this prompt to Chat"))
+        .accessibilityLabel(l10n(title))
+        .accessibilityHint(l10n(command))
         .accessibilityIdentifier("chat.prompt." + id)
     }
 
