@@ -4603,6 +4603,8 @@ final class CareerFinderUITests: XCTestCase {
             revealChatPromptChip(followUps, in: app)
             let strip = app.scrollViews["chat.quickPrompts"]
             let message = element("voice.question", app: app)
+            XCTAssertLessThanOrEqual(introduction.frame.maxY, strip.frame.minY,
+                                     "The complete guide stays above the pinned prompts at the largest text size")
             XCTAssertLessThanOrEqual(strip.frame.maxY, message.frame.minY,
                                      "Prompt chips sit immediately above the pinned message field")
             XCTAssertTrue(message.isHittable, "Chat input stays reachable with the bottom prompts")
