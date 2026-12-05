@@ -822,6 +822,7 @@
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"Job title or skill"</string>
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
+    <string name="c_0fc92cd36304" formatted="false">"Jobs matching your CV"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"Jobs needing answers · {0}"</string>
     <string name="c_33186308849d" formatted="false">"Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below."</string>
     <string name="c_81903f7d8382" formatted="false">"Jobs you mark Closed appear here."</string>
@@ -949,6 +950,7 @@
     <string name="c_48a5f3816138" formatted="false">"Monthly equivalent (annual ÷ 12)"</string>
     <string name="c_ebf91204e066" formatted="false">"Monthly fixed amounts"</string>
     <string name="c_d01e41512664" formatted="false">"More Chat features aren’t ready yet. Quick prompts still work."</string>
+    <string name="c_6993a7b0766d" formatted="false">"More openings"</string>
     <string name="c_dcd1d5223f73" formatted="false">"Name"</string>
     <string name="c_289033f22eac" formatted="false">"Name added"</string>
     <string name="c_2e0b02b73c36" formatted="false">"Name needed"</string>
@@ -1082,6 +1084,7 @@
     <string name="c_f12452359352" formatted="false">"Open job alerts"</string>
     <string name="c_597fcee69335" formatted="false">"Open job alerts and choose a search to check."</string>
     <string name="c_0ba141dfc200" formatted="false">"Open job: {0} in {1}"</string>
+    <string name="c_c07b65a7ed7e" formatted="false">"Open jobs"</string>
     <string name="c_30eb75ef2add" formatted="false">"Open official application"</string>
     <string name="c_f290c20c44be" formatted="false">"Open original employer board"</string>
     <string name="c_7234213a42c2" formatted="false">"Open profile"</string>
@@ -1658,6 +1661,7 @@
     <string name="c_ae635bf2b954" formatted="false">"Some Chat replies aren’t available in this language. Quick prompts still work."</string>
     <string name="c_d2242ca9774a" formatted="false">"Some Chat replies aren’t supported on this iPhone. Quick prompts still work."</string>
     <string name="c_fc01531d66ba" formatted="false">"Some boards have more openings than this search can include. Narrow your search or open the original board."</string>
+    <string name="c_49c9f0510b19" formatted="false">"Some employer boards could not be checked."</string>
     <string name="c_84b2cc451e6c" formatted="false">"Some employer checks were incomplete: "</string>
     <string name="c_b2a61242bb56" formatted="false">"Some employer checks were incomplete: {0}"</string>
     <string name="c_29da179406b7" formatted="false">"Some follow-up reminders could not be scheduled. Check notification settings in Career Finder."</string>

@@ -81,6 +81,66 @@ private struct NativeSearchInlineAdCard: View {
     }
 }
 
+struct NativeCVJobResults: View {
+    @ObservedObject var search: CVJobSearch
+    @EnvironmentObject private var navigation: NativeCareerNavigation
+    @NativeLocalization private var l10n
+
+    var body: some View {
+        let matches = search.matchingJobs
+        let otherJobs = search.otherJobs
+        NativeList {
+            if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
+            if !otherJobs.isEmpty { jobs(otherJobs, title: matches.isEmpty ? "Open jobs" : "More openings") }
+            if search.isLoading {
+                ProgressView(l10n("Searching employer boards…"))
+            } else if search.incomplete {
+                Label(l10n("Some employer boards could not be checked."), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.secondary)
+                Button(l10n("Retry this search")) { Task { await search.retry() } }
+            } else if matches.isEmpty && otherJobs.isEmpty {
+                Text(l10n("No roles match this search."))
+                    .foregroundStyle(.secondary)
+            }
+            Color.clear.frame(height: 1)
+                .accessibilityHidden(true)
+                .listRowSeparator(.hidden)
+                .task(id: search.paginationRevision) { await search.loadMore() }
+        }
+        .nativeList()
+        .navigationTitle(l10n("Results"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { navigation.openSearchForm() } label: {
+                    Image(systemName: "magnifyingglass")
+                }.accessibilityLabel(l10n("Search jobs"))
+            }
+        }
+        .task { await search.start() }
+    }
+
+    private func jobs(_ results: [DiscoveryJob], title: String) -> some View {
+        Section(l10n(title)) {
+            ForEach(results) { job in
+                NavigationLink { NativeDiscoveryJobDetail(job: job, restored: false) } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        Text(job.company).font(.subheadline).foregroundStyle(.secondary)
+                        if !job.location.isEmpty {
+                            Text(job.location).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if job.stale {
+                            Label(l10n("Previous result · check employer"), systemImage: "clock")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.padding(.vertical, 6)
+                }.accessibilityIdentifier("discovery.job.\(job.id)")
+            }
+        }
+    }
+}
+
 struct NativeDiscoveryScreen: View {
     let navigationID: UUID
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

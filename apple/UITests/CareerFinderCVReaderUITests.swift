@@ -27,7 +27,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func launchIsolatedGuest(currentSearch: Bool = false) throws -> XCUIApplication {
+    private func launchIsolatedGuest(currentSearch: Bool = false, cvCoverage: Bool = false) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
@@ -35,6 +35,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         if currentSearch { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
+        if cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = "1" }
         app.launch()
         try wait("The fresh guest uses isolated offline acceptance", app: app, timeout: 15) {
             item("acceptance.offline", app: app).exists
@@ -253,7 +254,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeCVFindsJobsWithoutAnotherAction() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest()
+            let app = try launchIsolatedGuest(cvCoverage: true)
             try tab("Start", "البداية", app: app)
             let choose = app.buttons["home.addCV"]
             try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية"),
@@ -262,14 +263,22 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try choosePDFInFiles("CV-Reader-Realistic.pdf", app: app)
             let searchTab = app.tabBars.buttons[localized("Search", "البحث")]
             let matchingJob = app.buttons["discovery.job.fixture-engineer"]
-            try wait("Choosing the PDF directly runs the search and opens its results", app: app, timeout: 35) {
-                searchTab.isSelected && matchingJob.exists
+            let widerJob = app.buttons["discovery.job.fixture-engineer-wide"]
+            let otherJob = app.buttons["discovery.job.fixture-cv-other"]
+            try wait("Choosing the PDF finds jobs on both board groups and adds other openings", app: app, timeout: 35) {
+                searchTab.isSelected && matchingJob.exists && widerJob.exists && otherJob.exists
+            }
+            let more = app.buttons["discovery.job.fixture-cv-paged"]
+            try wait("More matching jobs load without a search or paging button", app: app, timeout: 20) {
+                more.exists
             }
             try require(app.tabBars.buttons.count == 4
                         && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
                         "The CV opens results through the four-tab app", app: app)
-            try require(matchingJob.label.localizedCaseInsensitiveContains("Software Engineer"),
-                        "The app finds the matching role even when it has to widen the location", app: app)
+            try require(matchingJob.label.localizedCaseInsensitiveContains("Software Engineer")
+                        && app.buttons.matching(identifier: "discovery.job.fixture-engineer").count == 1
+                        && app.staticTexts[localized("More openings", "فرص أخرى")].exists,
+                        "Each match appears once and broader openings are labeled", app: app)
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }

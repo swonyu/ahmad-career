@@ -124,10 +124,11 @@ enum CVProfileReader {
                                              useAppleIntelligence: useAppleIntelligence)
         let emptyProfile = PhoneApplicationProfile()
         guard case .suggestions(let details, _) = result.outcome else { return emptyProfile }
-        var profile = details.applying([.headline, .targetRoles, .city, .country], to: emptyProfile)
-        if profile.headline.isEmpty && profile.targetRoles.isEmpty {
-            profile.headline = details.suggestedJobSearchTerms ?? ""
-        }
+        var profile = details.applying([.targetRoles, .city, .country], to: emptyProfile)
+        profile.targetRoles = profile.targetRoleShortcuts.compactMap(CVProfileSuggestions.cleanSearchPhrase)
+            .joined(separator: ", ")
+        profile.headline = details.values[.headline].flatMap(CVProfileSuggestions.cleanSearchPhrase)
+            ?? details.suggestedJobSearchTerms ?? ""
         return profile
     }
 
@@ -786,12 +787,10 @@ struct CVProfileSuggestions {
         return result
     }
 
-    /// Keep every bounded source line in reading order, including contact lines and references
-    /// that are deliberately excluded from the structured profile-field inference above.
     // Search can use work and education evidence without treating past jobs as stated preferences.
     fileprivate var suggestedJobSearchTerms: String? {
         let applicantSections = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
-        let lines = applicantSections.flatMap { $0.text.components(separatedBy: .newlines) }
+        let lines = applicantSections.flatMap { [$0.title] + $0.text.components(separatedBy: .newlines) }
         let professional = applicantSections.filter {
             Self.intentHistoryHeadings.contains(Self.heading($0.title))
                 || Self.heading($0.title).hasSuffix(" experience")
@@ -806,43 +805,53 @@ struct CVProfileSuggestions {
     }
 
     private static func jobFieldFromDegree(_ line: String) -> String? {
-        let degree = #"(?i)(?:^|\s)(?:bachelor(?:[’']s)?|master(?:[’']s)?|ph\.?\s*d|b\.?\s*[as]|m\.?\s*[as]|bsc|msc|بكالوريوس|ماجستير|دكتوراه)\b\.?\s*(?:of\s+(?:arts(?:\s+and\s+sciences)?|sciences?)\b\s*|of\s+)?(?:in\s+|في\s+|[,،:\.]\s*)?"#
+        let degree = #"(?i)(?:^|\s)(?:bachelor(?:[’']s)?|master(?:[’']s)?|ph\.?\s*d|b\.?\s*[as]|m\.?\s*[as]|bsc|msc|بكالوريوس|ماجستير|دكتوراه)\b\.?\s*(?:of\s+(?:arts(?:\s+and\s+sciences)?|sciences?)\b\s*|of\s+)?"#
         let major = #"(?i)^(?:intended major|major|field of study|التخصص)\s*[:：]\s*"#
         guard let prefix = line.range(of: major, options: .regularExpression)
             ?? line.range(of: degree, options: .regularExpression) else { return nil }
         let rawField = line[prefix.upperBound...]
             .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ":,.—–")))
-            .replacingOccurrences(of: #"(?i)^(?:engineering|fine arts|business administration|education)\s+in\s+"#,
+            .replacingOccurrences(of: #"(?i)^(?:(?:candidate|degree|engineering|fine arts|business administration|education)\s+)?(?:in|في)\s+"#,
                                   with: "", options: .regularExpression)
-        let field = searchLinePieces(rawField).first ?? ""
-        return validSearchPhrase(field) && !["science", "arts", "degree", "program"].contains(field.lowercased()) ? field : nil
+        guard let field = cleanSearchPhrase(rawField),
+              !["science", "arts", "degree", "program"].contains(field.lowercased()) else { return nil }
+        return field
     }
 
     private static func jobTitleFromExperience(_ line: String) -> String? {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.hasPrefix("•"), !trimmed.hasPrefix("●"), !trimmed.hasPrefix("▪") else { return nil }
+        guard let initial = trimmed.first, initial.isLetter || initial.isNumber else { return nil }
         let commonTitle = #"(?i)(?:^|\s)(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|intern(?:ship)?|assistant|associate|professor|tutor|editor|biologist|facilitator|cashier|mentor|advisor|adviser|librarian|instructor|fellow|supervisor|administrator|representative|volunteer|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?|مساعد[ة]?|متدرب[ة]?|معلم[ة]?|مشرف[ة]?|منسق[ة]?)$"#
         let undated = trimmed.replacingOccurrences(of: #"^(?:19|20)\d{2}(?:\s*[-–—]\s*(?:19|20)\d{2})?\s+"#,
                                                   with: "", options: .regularExpression)
-        return searchLinePieces(undated).first {
-            validSearchPhrase($0) && $0.range(of: commonTitle, options: .regularExpression) != nil
+        return searchLinePieces(undated).lazy.compactMap(Self.cleanSearchPhrase).first {
+            $0.range(of: commonTitle, options: .regularExpression) != nil
+                || ($0.range(of: #"^[\p{Script=Arabic}]"#, options: .regularExpression) != nil && isProfessionalTitle($0))
         }
     }
 
     private static func searchLinePieces(_ line: String) -> [String] {
         let separated = line.replacingOccurrences(
-            of: #"(?i)(?:\t+|\s{2,}|\s+[|—–·]\s*|[,،:]\s*|\s+(?:with|at|for|seeking|focused on|specializing in|minor|expected|double major|university|college)\b\s*|\s+(?:19|20)(?:\d{2}|[Xx]{2})\b|\s+GPA\b)"#,
+            of: #"(?i)(?:\t+|\s{2,}|\s*[|•—–·;,،:]\s*|\s+(?:with|at|for|seeking|focused on|specializing in|minor|expected|double major|university|college|class of|gpa)\b|\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember|t)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?(?=\s*(?:[-–—/]|(?:19|20)(?:\d{2}|xx)|$))|\s+(?:19|20)(?:\d{2}|xx)\b)"#,
             with: "|", options: .regularExpression)
         return separated.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
-    private static func validSearchPhrase(_ phrase: String) -> Bool {
-        (3...64).contains(phrase.count) && (1...7).contains(phrase.split(whereSeparator: \.isWhitespace).count)
-            && phrase.range(of: #"^[\p{L}\p{M}][\p{L}\p{M}\s+&#/'’-]*$"#, options: .regularExpression) != nil
-            && phrase.range(of: #"(?i)\b(?:university|college|high school|inc|llc|ltd|assisted|worked|managed|helped|developed|organised|organized|trained|volunteered|supported|responsible|team of)\b"#,
-                            options: .regularExpression) == nil
+    fileprivate static func cleanSearchPhrase(_ value: String) -> String? {
+        let phrase = (searchLinePieces(value).first ?? "")
+            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".()")))
+            .replacingOccurrences(of: #"(?i)\s+(?:and|or|major)$"#, with: "", options: .regularExpression)
+        guard (3...64).contains(phrase.count), (1...7).contains(phrase.split(whereSeparator: \.isWhitespace).count),
+              phrase.range(of: #"(?i)^(?:the|a|an|interested|coordinating|provided)\b"#, options: .regularExpression) == nil,
+              phrase.range(of: #"(?i)\b(?:university|college|high school|inc|llc|ltd|assisted|worked|managed|helped|developed|organised|organized|trained|volunteered|supported|responsible|team of|thesis|dissertation|resume)\b"#,
+                           options: .regularExpression) == nil,
+              phrase.range(of: #"^[\p{L}\p{M}][\p{L}\p{M}\s+&#/'’-]*$"#, options: .regularExpression) != nil
+        else { return nil }
+        return phrase
     }
 
+    /// Keep every bounded source line in reading order, including contact lines and references
+    /// that are deliberately excluded from the structured profile-field inference above.
     private static func sections(from lines: [String]) -> [CVProfileSection] {
         var result: [CVProfileSection] = []
         var title = ""

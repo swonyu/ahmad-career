@@ -822,6 +822,7 @@
     <string name="c_d9833dd3a833" formatted="false">"المسمى الوظيفي أو كلمة مفتاحية"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"المسمى الوظيفي أو المهارة"</string>
     <string name="c_2f17a0f8d518" formatted="false">"الوظائف"</string>
+    <string name="c_0fc92cd36304" formatted="false">"وظائف تناسب سيرتك الذاتية"</string>
     <string name="c_fc0151e8f4ff" formatted="false">"وظائف تحتاج إلى إجابات · {0}"</string>
     <string name="c_33186308849d" formatted="false">"الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه."</string>
     <string name="c_81903f7d8382" formatted="false">"تظهر هنا الوظائف التي تحددها على أنها مغلقة."</string>
@@ -949,6 +950,7 @@
     <string name="c_48a5f3816138" formatted="false">"المعادل الشهري (السنوي ÷ 12)"</string>
     <string name="c_ebf91204e066" formatted="false">"مبالغ شهرية ثابتة"</string>
     <string name="c_d01e41512664" formatted="false">"بعض ميزات المحادثة غير جاهزة بعد. الطلبات الجاهزة متاحة."</string>
+    <string name="c_6993a7b0766d" formatted="false">"فرص أخرى"</string>
     <string name="c_dcd1d5223f73" formatted="false">"الاسم"</string>
     <string name="c_289033f22eac" formatted="false">"أُضيف الاسم"</string>
     <string name="c_2e0b02b73c36" formatted="false">"الاسم مطلوب"</string>
@@ -1082,6 +1084,7 @@
     <string name="c_f12452359352" formatted="false">"افتح تنبيهات الوظائف"</string>
     <string name="c_597fcee69335" formatted="false">"افتح تنبيهات الوظائف واختر بحثًا للتحقّق منه."</string>
     <string name="c_0ba141dfc200" formatted="false">"افتح وظيفة {0} في {1}"</string>
+    <string name="c_c07b65a7ed7e" formatted="false">"الوظائف المتاحة"</string>
     <string name="c_30eb75ef2add" formatted="false">"فتح صفحة التقديم الرسمية"</string>
     <string name="c_f290c20c44be" formatted="false">"فتح صفحة وظائف جهة العمل الأصلية"</string>
     <string name="c_7234213a42c2" formatted="false">"افتح الملف الشخصي"</string>
@@ -1658,6 +1661,7 @@
     <string name="c_ae635bf2b954" formatted="false">"بعض ردود المحادثة غير متاحة بهذه اللغة. الطلبات الجاهزة متاحة."</string>
     <string name="c_d2242ca9774a" formatted="false">"بعض ردود المحادثة غير مدعومة على هذا الجهاز. الطلبات الجاهزة متاحة."</string>
     <string name="c_fc01531d66ba" formatted="false">"تتضمن بعض الصفحات وظائف أكثر مما يمكن أن يشمله هذا البحث. ضيّق بحثك أو افتح الصفحة الأصلية."</string>
+    <string name="c_49c9f0510b19" formatted="false">"تعذّر التحقق من بعض صفحات وظائف جهات العمل."</string>
     <string name="c_84b2cc451e6c" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: "</string>
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
     <string name="c_29da179406b7" formatted="false">"تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder."</string>

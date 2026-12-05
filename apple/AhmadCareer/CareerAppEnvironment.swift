@@ -485,6 +485,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
+    private let cvCoverage = ProcessInfo.processInfo.environment["CAREER_UI_CV_COVERAGE"] == "1"
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
@@ -516,6 +517,12 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
     }
     func catalog() async throws -> DiscoveryCatalog {
+        if cvCoverage {
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaultRiyadhSources.map(\.id),
+                sources: defaultRiyadhSources + [retainedA],
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
+                notice: "Offline synthetic UI acceptance. No employer requests.")
+        }
         if retainedStaleRows {
             return DiscoveryCatalog(ok: true, version: 1, defaultSources: [retainedA.id, retainedB.id],
                 sources: [retainedA, retainedB], limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500),
@@ -543,6 +550,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cvCoverage { return try cvCoveragePage(query, cursor: cursor) }
         if retainedStaleRows {
             guard cursor == nil || cursor == "retained-next" else { throw DiscoveryFailure(message: "Unexpected synthetic cursor") }
             let first = cursor == nil
@@ -645,6 +653,37 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: all.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvCoveragePage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
+        let secondBatch = query.sources == [retainedA.id]
+        guard (secondBatch || query.sources == defaultRiyadhSources.map(\.id)), query.location.isEmpty,
+              cursor == nil || (secondBatch && cursor == "cv-next") else {
+            throw DiscoveryFailure(message: "Unexpected CV search criteria")
+        }
+        let checked = ISO8601DateFormatter().string(from: Date())
+        let boards = secondBatch ? [retainedA] : defaultRiyadhSources
+        let board = boards[0]
+        func job(_ id: String, _ title: String, _ suffix: Int) -> DiscoveryJob {
+            DiscoveryJob(id: id, sourceId: board.id, sourceName: board.name, provider: board.provider,
+                title: title, company: board.name, url: board.boardUrl + "/31111111-1111-4111-8111-11111111111\(suffix)",
+                location: secondBatch ? "Riyadh" : "Toronto", country: secondBatch ? "SA" : "CA", remote: nil,
+                summary: "", publishedAt: nil, updatedAt: nil, checkedAt: checked, stale: false)
+        }
+        let exact = secondBatch ? job("fixture-engineer-wide", "Software Engineer, Platform", 2)
+            : job("fixture-engineer", "Software Engineer", 1)
+        let broad = query.keywords.isEmpty
+        let roleMatches = broad || exact.title.localizedCaseInsensitiveContains(query.keywords)
+        var jobs = roleMatches ? [exact] : []
+        if cursor != nil { jobs = [job("fixture-cv-paged", "Software Engineer, Product", 3)] }
+        else if broad && !secondBatch { jobs.append(job("fixture-cv-other", "Interface Designer", 4)) }
+        let next = secondBatch && !broad && roleMatches && cursor == nil ? "cv-next" : nil
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+            sources: boards.map { DiscoverySourceStatus(id: $0.id, name: $0.name, provider: $0.provider, boardUrl: $0.boardUrl,
+                status: "fresh", checkedAt: checked, availableCount: $0.id == board.id ? 2 : 0,
+                matchedCount: $0.id == board.id ? jobs.count : 0, limited: false, error: nil) },
+            nextCursor: next, totalMatches: jobs.count + (next == nil ? 0 : 1), limited: false,
+            notice: "Offline synthetic fixture; no employer requests.")
     }
 }
 

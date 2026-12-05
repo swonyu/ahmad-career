@@ -820,6 +820,7 @@
 "Job title or keyword" = "Job title or keyword";
 "Job title or skill" = "Job title or skill";
 "Jobs" = "Jobs";
+"Jobs matching your CV" = "Jobs matching your CV";
 "Jobs needing answers · {0}" = "Jobs needing answers · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below.";
 "Jobs you mark Closed appear here." = "Jobs you mark Closed appear here.";
@@ -947,6 +948,7 @@
 "Monthly equivalent (annual ÷ 12)" = "Monthly equivalent (annual ÷ 12)";
 "Monthly fixed amounts" = "Monthly fixed amounts";
 "More Chat features aren’t ready yet. Quick prompts still work." = "More Chat features aren’t ready yet. Quick prompts still work.";
+"More openings" = "More openings";
 "Name" = "Name";
 "Name added" = "Name added";
 "Name needed" = "Name needed";
@@ -1080,6 +1082,7 @@
 "Open job alerts" = "Open job alerts";
 "Open job alerts and choose a search to check." = "Open job alerts and choose a search to check.";
 "Open job: {0} in {1}" = "Open job: {0} in {1}";
+"Open jobs" = "Open jobs";
 "Open official application" = "Open official application";
 "Open original employer board" = "Open original employer board";
 "Open profile" = "Open profile";
@@ -1656,6 +1659,7 @@
 "Some Chat replies aren’t available in this language. Quick prompts still work." = "Some Chat replies aren’t available in this language. Quick prompts still work.";
 "Some Chat replies aren’t supported on this iPhone. Quick prompts still work." = "Some Chat replies aren’t supported on this iPhone. Quick prompts still work.";
 "Some boards have more openings than this search can include. Narrow your search or open the original board." = "Some boards have more openings than this search can include. Narrow your search or open the original board.";
+"Some employer boards could not be checked." = "Some employer boards could not be checked.";
 "Some employer checks were incomplete: " = "Some employer checks were incomplete: ";
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
 "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder.";

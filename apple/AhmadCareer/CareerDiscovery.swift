@@ -668,6 +668,122 @@ protocol CareerDiscoveryServing: AnyObject {
     func catalog() async throws -> DiscoveryCatalog
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage
 }
+
+@MainActor
+final class CVJobSearch: ObservableObject {
+    private struct Request {
+        let query: DiscoveryQuery
+        let matching: Bool
+        var cursor: String? = nil
+    }
+
+    @Published private(set) var isLoading = false
+    @Published private(set) var incomplete = false
+    @Published private(set) var paginationRevision = 0
+    @Published private var matches: [DiscoveryJob] = []
+    @Published private var otherOpenings: [DiscoveryJob] = []
+    private let preferredCity: String
+    private let preferredCountry: String
+    private let role: String
+    private let alternativeRole: String?
+    private let service: any CareerDiscoveryServing
+    private var started = false
+    private var seen = Set<String>()
+    private var nextPages: [Request] = []
+
+    init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing) {
+        role = DiscoveryQuery.fromCV(profile, sources: []).keywords
+        alternativeRole = profile.targetRoleShortcuts.dropFirst().first
+        preferredCity = profile.searchCity ?? ""
+        preferredCountry = profile.country.uppercased()
+        self.service = service
+    }
+
+    var matchingJobs: [DiscoveryJob] { prioritized(matches) }
+    var otherJobs: [DiscoveryJob] { prioritized(otherOpenings) }
+    var canLoadMore: Bool { !nextPages.isEmpty }
+
+    func start() async {
+        guard !started, !isLoading else { return }
+        started = true
+        isLoading = true
+        defer {
+            if Task.isCancelled { started = false }
+            isLoading = false
+            paginationRevision += 1
+        }
+        nextPages = []
+        let catalog = try? await service.catalog()
+        guard !Task.isCancelled else { return }
+        incomplete = catalog == nil
+        let ids = catalog?.sources.map(\.id) ?? []
+        let size = max(1, min(DiscoveryPolicy.maximumSources, catalog?.limits.maxSources ?? DiscoveryPolicy.maximumSources))
+        let boards = ids.isEmpty ? [[]] : stride(from: 0, to: ids.count, by: size).map { Array(ids[$0..<min($0 + size, ids.count)]) }
+        if !role.isEmpty {
+            guard await fetch(boards.map { Request(query: DiscoveryQuery(sources: $0, keywords: role), matching: true) }) else { return }
+        }
+        if let alternativeRole, alternativeRole.caseInsensitiveCompare(role) != .orderedSame, matches.count < 20 {
+            guard await fetch(boards.map { Request(query: DiscoveryQuery(sources: $0, keywords: alternativeRole), matching: true) }) else { return }
+        }
+        if matches.count < 20 {
+            _ = await fetch(boards.map { Request(query: DiscoveryQuery(sources: $0), matching: false) })
+        }
+    }
+
+    func loadMore() async {
+        guard !isLoading, canLoadMore else { return }
+        isLoading = true
+        defer { isLoading = false; paginationRevision += 1 }
+        let requests = nextPages
+        nextPages = []
+        _ = await fetch(requests)
+    }
+
+    func retry() async {
+        guard !isLoading else { return }
+        started = false
+        await start()
+    }
+
+    private func fetch(_ requests: [Request]) async -> Bool {
+        for (index, request) in requests.enumerated() {
+            defer {
+                if Task.isCancelled, request.cursor != nil {
+                    nextPages.insert(contentsOf: requests[index...], at: 0)
+                }
+            }
+            guard !Task.isCancelled else { return false }
+            do {
+                let page = try await service.search(DiscoveryPolicy.serviceQuery(request.query), cursor: request.cursor)
+                guard !Task.isCancelled else { return false }
+                try DiscoveryPolicy.validate(page)
+                incomplete = incomplete || page.status != "complete" || page.limited
+                let jobs = page.jobs.filter { seen.insert(MobileApplicationPolicy.jobIdentity($0.url)).inserted }
+                if request.matching { matches.append(contentsOf: jobs) }
+                else { otherOpenings.append(contentsOf: jobs) }
+                if let cursor = page.nextCursor, cursor != request.cursor {
+                    nextPages.append(Request(query: request.query, matching: request.matching, cursor: cursor))
+                }
+            } catch {
+                guard !Task.isCancelled else { return false }
+                incomplete = true
+                if (error as? DiscoveryFailure)?.statusCode == 429 { return false }
+            }
+        }
+        return true
+    }
+
+    private func prioritized(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
+        guard !preferredCity.isEmpty || !preferredCountry.isEmpty else { return jobs }
+        let nearby = jobs.filter { job in
+            (!preferredCity.isEmpty && job.location.localizedCaseInsensitiveContains(preferredCity))
+                || (!preferredCountry.isEmpty && job.country == preferredCountry)
+        }
+        let nearbyIDs = Set(nearby.map(\.id))
+        return nearby + jobs.filter { !nearbyIDs.contains($0.id) }
+    }
+}
+
 private final class DiscoveryNoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
@@ -1138,7 +1254,7 @@ final class CareerDiscoveryStore: ObservableObject {
               let page, page.status != "unavailable", let lastQuery, lastQuery == query else { return nil }
         return lastQuery
     }
-    var hasCompleteCurrentZero: Bool {
+    private var hasCompleteCurrentZero: Bool {
         guard lastQuery == query, !isSearching, !restoredResults, !needsNewSearch,
               !submittedSearchFailed, storageReadable, error == nil,
               let page, page.status == "complete", !page.sources.isEmpty,
@@ -1277,6 +1393,9 @@ final class CareerDiscoveryStore: ObservableObject {
         } catch {
             catalogError = "Employer boards could not be loaded. You can retry or search the recommended boards."
         }
+    }
+    func cvJobSearch(for profile: PhoneApplicationProfile) -> CVJobSearch {
+        CVJobSearch(profile: profile, service: service)
     }
     func boardSelected(_ raw: String) -> Bool {
         if let id = DiscoveryPolicy.canonicalBoard(raw)?.id {

@@ -114,15 +114,24 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var savedOpportunityPath: [PhoneSavedComparisonKey] = []
     @Published var searchRevealRequest: SearchReveal?
     @Published var applicationActivityRequest: UUID?
+    @Published private(set) var cvJobSearch: CVJobSearch?
     func openSettings() { showingSettings = true }
     func openTab(_ tab: Int) {
         showingSettings = false
         selectedTab = tab
     }
     func openSearchForm() {
+        clearCVResults()
         searchNavigationID = UUID()
         openTab(1)
     }
+    func openCVResults(_ search: CVJobSearch) {
+        cvJobSearch = search
+        searchRevealRequest = nil
+        searchNavigationID = UUID()
+        openTab(1)
+    }
+    func clearCVResults() { cvJobSearch = nil }
     func openSaved(_ key: PhoneSavedComparisonKey? = nil) {
         savedOpportunityPath = key.map { [$0] } ?? []
         openTab(3)
@@ -136,6 +145,7 @@ final class NativeCareerNavigation: ObservableObject {
         openTab(2)
     }
     func openSearchResults(_ destination: SearchReveal.Destination) {
+        clearCVResults()
         let request = SearchReveal(destination: destination)
         searchNavigationID = request.id
         searchRevealRequest = request
@@ -245,8 +255,7 @@ struct NativeCareerRoot: View {
             navigation.openFollowUps()
         case .watchedSearch:
             notificationRoutes.identifier = nil
-            navigation.searchNavigationID = UUID()
-            navigation.openTab(1)
+            navigation.openSearchForm()
             Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
         case .waitingForWatch:
             break
@@ -258,9 +267,8 @@ struct NativeCareerRoot: View {
     private func openSiriSearch(_ query: DiscoveryQuery) {
         discovery.attach(to: applications.workspaceScope)
         discovery.query = query
-        let navigationID = UUID()
-        navigation.searchNavigationID = navigationID
-        navigation.selectedTab = 1
+        navigation.openSearchForm()
+        let navigationID = navigation.searchNavigationID
         Task {
             let previousRevision = discovery.searchRevision
             await discovery.search()
@@ -304,7 +312,13 @@ struct NativeCareerRoot: View {
         TabView(selection: $navigation.selectedTab) {
             NavigationStack { NativeShortlistScreen().settingsShortcut() }
                 .tabItem { Label(l10n("Start"), systemImage: "square.stack") }.tag(0)
-            NavigationStack { NativeDiscoveryScreen(navigationID: searchNavigationID).settingsShortcut() }
+            NavigationStack {
+                if let search = navigation.cvJobSearch {
+                    NativeCVJobResults(search: search).settingsShortcut()
+                } else {
+                    NativeDiscoveryScreen(navigationID: searchNavigationID).settingsShortcut()
+                }
+            }
                 .id(searchNavigationID)
                 .tabItem { Label(l10n("Search"), systemImage: "magnifyingglass") }.tag(1)
             NavigationStack { NativeApplicationsScreen().settingsShortcut() }
@@ -385,7 +399,10 @@ struct NativeCareerRoot: View {
             openSavedSearchAlertForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }
-        .onChange(of: applications.workspaceScope) { discovery.attach(to: $0) }
+        .onChange(of: applications.workspaceScope) {
+            navigation.clearCVResults()
+            discovery.attach(to: $0)
+        }
         .onChange(of: scenePhase) { phase in if phase != .active { discovery.saveDraft() } }
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
@@ -521,7 +538,6 @@ private struct NativeShortlistScreen: View {
         cvSearchIssue = nil
         readingCV = true
         let scope = applications.workspaceScope
-        let sources = discovery.query.sources
         let locale = l10n.locale
         let useApple = !CareerAppEnvironment.isUIAcceptance
         Task {
@@ -536,31 +552,8 @@ private struct NativeShortlistScreen: View {
                 }.value
                 guard navigation.selectedTab == 0, applications.workspaceScope == scope,
                       discovery.currentScope == scope else { return }
-                if discovery.isSearching {
-                    cvSearchIssue = "A search is already running. Try again when it finishes."
-                    return
-                }
-                if discovery.savedSearchRestoreBlocked {
-                    cvSearchIssue = "Open Search to recover your saved search."
-                    return
-                }
-                var query = DiscoveryQuery.fromCV(profile, sources: sources)
                 CareerSearchAlerts.shared.clearOpenedAlert()
-                discovery.query = query
-                navigation.openSearchForm()
-                let navigationID = navigation.searchNavigationID
-                await discovery.search()
-                guard navigation.selectedTab == 1, navigation.searchNavigationID == navigationID,
-                      discovery.currentScope == scope, discovery.currentSearchQuery == query else { return }
-                if !query.location.isEmpty, discovery.hasCompleteCurrentZero {
-                    query.location = ""
-                    discovery.query = query
-                    await discovery.search()
-                }
-                if navigation.selectedTab == 1, navigation.searchNavigationID == navigationID,
-                   discovery.currentScope == scope, discovery.currentSearchQuery == query {
-                    navigation.openSearchResults(.results(discovery.searchRevision))
-                }
+                navigation.openCVResults(discovery.cvJobSearch(for: profile))
             } catch {
                 if !MobileApplicationPolicy.isFileSelectionCancelled(error) { cvSearchIssue = error.localizedDescription }
             }
