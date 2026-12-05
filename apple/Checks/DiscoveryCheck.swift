@@ -51,6 +51,7 @@ private final class DiscoveryStub: CareerDiscoveryServing {
     var catalogFailure = false
     var calls: [(DiscoveryQuery, String?)] = []
     var licensedCVJobs: [DiscoveryJob]?
+    var latestLicensedTitles: [String] = []
     var handle: (DiscoveryQuery, String?) async throws -> DiscoveryPage
     init(_ fixture: DiscoveryPage) {
         directory = DiscoveryCatalog(ok: true, version: 1, defaultSources: [fixture.sources[0].id],
@@ -68,7 +69,8 @@ private final class DiscoveryStub: CareerDiscoveryServing {
         calls.append((query, cursor)); return try await handle(query, cursor)
     }
     func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
-        licensedCVJobs.map { SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: $0, limited: false) }
+        latestLicensedTitles = titles
+        return licensedCVJobs.map { SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: $0, limited: false) }
     }
 }
 @MainActor
@@ -1513,8 +1515,48 @@ private final class DiscoverySuite {
                   "A closed listing disappears when the licensed source returns a fresh empty page")
         scenarios += 1
     }
+    private func runHealthcareCVChecks() async throws {
+        let service = DiscoveryStub(fixture)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        func job(_ id: String, _ title: String, _ employer: String) -> DiscoveryJob {
+            DiscoveryJob(id: id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: employer, url: "https://example.org/jobs/" + id,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+        let hospital = "Example Hospital"
+        let director = job("director", "Director of Hospital Operations", hospital)
+        let arabic = job("arabic", "مدير العمليات الصحية", hospital)
+        let procurement = job("procurement", "Procurement Manager", hospital)
+        let trainee = job("trainee", "Medical Procurement Intern", hospital)
+        let retail = job("retail", "Retail Logistics Manager", "Example Retail")
+        let sales = job("sales", "Clinical Sales Operations Manager", hospital)
+        service.licensedCVJobs = [director, arabic, procurement, trainee, retail, sales]
+
+        var profile = PhoneApplicationProfile()
+        profile.targetRoles = "Healthcare Operations"
+        let operations = CVJobSearch(profile: profile, service: service)
+        await operations.start()
+        let direct = Set(operations.matchingJobs.map { $0.id })
+        try check(direct.contains(director.id) && direct.contains(arabic.id) && !direct.contains(sales.id),
+                  "Clinical operations synonyms match in both languages without promoting sales operations")
+
+        profile.targetRoles = "Healthcare Supply Operations"
+        let supply = CVJobSearch(profile: profile, service: service)
+        await supply.start()
+        try check(supply.matchingJobs.contains(procurement) && !supply.matchingJobs.contains(trainee),
+                  "Hospital procurement is a direct equivalent and an internship is not promoted")
+        try check(!supply.matchingJobs.contains(retail) && !supply.otherJobs.contains(retail),
+                  "A healthcare supply CV does not fill its shortlist with generic retail logistics")
+        try check(service.latestLicensedTitles.contains("hospital supply chain")
+                    && !service.latestLicensedTitles.contains("logistics"),
+                  "The licensed feed receives healthcare-focused supply terms")
+        scenarios += 1
+    }
+
     func run() async throws {
         try runEmployerTypeChecks()
+        try await runHealthcareCVChecks()
         try runSaudiPostingChecks()
         try await runLicensedRefreshCheck()
         var profile = PhoneApplicationProfile()

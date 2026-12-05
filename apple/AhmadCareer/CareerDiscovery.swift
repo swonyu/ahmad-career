@@ -1066,6 +1066,22 @@ final class CVJobSearch: ObservableObject {
     }
     private enum RoleFamily { case software, supply, healthcare }
 
+    private static let healthcareWords: Set<String> = [
+        "healthcare", "hospital", "hospitals", "medical", "clinic", "clinics", "clinical",
+        "مستشفى", "المستشفى", "مستشفيات", "الصحة", "صحي", "الصحي", "صحية", "الصحية", "طبي", "طبية"
+    ]
+    private static let operationWords: Set<String> = [
+        "operation", "operations", "administration", "تشغيل", "التشغيل", "عمليات", "العمليات", "ادارة"
+    ]
+    private static let supplyWords: Set<String> = [
+        "supply", "procurement", "logistics", "purchasing", "warehouse", "inventory",
+        "امداد", "الامداد", "توريد", "مشتريات", "المشتريات", "لوجستيات", "مخزون", "مستودعات"
+    ]
+    private static let trainingWords: Set<String> = [
+        "intern", "internship", "trainee", "apprentice", "متدرب", "متدربة", "تدريب"
+    ]
+    private static let nonOperationalWords: Set<String> = ["sales", "marketing", "مبيعات", "المبيعات", "تسويق", "التسويق"]
+
     @Published private(set) var isLoading = false
     @Published private(set) var incomplete = false
     @Published private(set) var paginationRevision = 0
@@ -1076,6 +1092,8 @@ final class CVJobSearch: ObservableObject {
     private let alternativeRole: String?
     private let roleTerms: [String]
     private let alternateTerms: [String]
+    private let healthcareOperationsTarget: Bool
+    private let healthcareSupplyTarget: Bool
     private let service: any CareerDiscoveryServing
     private let includeSaudiBoards: Bool
     private var started = false
@@ -1088,6 +1106,11 @@ final class CVJobSearch: ObservableObject {
         alternativeRole = profile.targetRoleShortcuts.dropFirst().first
         roleTerms = Self.words(role)
         alternateTerms = Self.words(alternativeRole ?? "")
+        let healthcareTracks = [Set(roleTerms), Set(alternateTerms)].filter { terms in
+            !terms.isDisjoint(with: Self.healthcareWords) || (terms.contains("health") && terms.contains("care"))
+        }
+        healthcareOperationsTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.operationWords) }
+        healthcareSupplyTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.supplyWords) }
         preferredCity = profile.searchCity ?? ""
         self.service = service
         self.includeSaudiBoards = includeSaudiBoards
@@ -1220,19 +1243,36 @@ final class CVJobSearch: ObservableObject {
         for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country)
             && Self.recentlyPosted(job, now: now) {
             let title = Self.words(job.title)
+            let healthcare = (healthcareOperationsTarget || healthcareSupplyTarget) && isHealthcareJob(job, title: title)
             let matchesRole = Self.contains(roleTerms, in: title) || Self.contains(alternateTerms, in: title)
-            guard matchesRole || !hasCVRole || relatedRole(title, sourceID: job.sourceId),
+                || (healthcare && matchesHealthcareFunction(Set(title)))
+            let related = (!healthcareSupplyTarget || healthcare) && relatedRole(title, sourceID: job.sourceId)
+            guard matchesRole || !hasCVRole || related,
                   seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted else { continue }
             if matchesRole { matches.append(job) }
             else { otherOpenings.append(job) }
         }
     }
 
+    private func isHealthcareJob(_ job: DiscoveryJob, title: [String]) -> Bool {
+        if SaudiCVEmployerBoards.healthcareSources.contains(job.sourceId) { return true }
+        let employer = Self.words(job.company)
+        return !Set(title + employer).isDisjoint(with: Self.healthcareWords)
+            || Self.contains(["health", "care"], in: title) || Self.contains(["health", "care"], in: employer)
+    }
+
+    private func matchesHealthcareFunction(_ title: Set<String>) -> Bool {
+        guard title.isDisjoint(with: Self.trainingWords) else { return false }
+        if healthcareSupplyTarget && !title.isDisjoint(with: Self.supplyWords) { return true }
+        return healthcareOperationsTarget && !title.isDisjoint(with: Self.operationWords)
+            && title.isDisjoint(with: Self.nonOperationalWords)
+    }
+
     private var roleFamily: RoleFamily? {
         let intent = Set(roleTerms + alternateTerms)
         if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) { return .software }
-        if !intent.isDisjoint(with: ["supply", "procurement", "logistics", "امداد", "توريد", "مشتريات", "لوجستيات"]) { return .supply }
-        if !intent.isDisjoint(with: ["healthcare", "health", "hospital", "medical", "صحية", "صحي", "طبية"]) { return .healthcare }
+        if !intent.isDisjoint(with: Self.supplyWords) { return .supply }
+        if !intent.isDisjoint(with: Self.healthcareWords) || intent.contains("health") { return .healthcare }
         return nil
     }
 
@@ -1240,7 +1280,9 @@ final class CVJobSearch: ObservableObject {
         let related: [String]
         switch roleFamily {
         case .software: related = ["software developer", "backend engineer", "full stack developer", "مهندس برمجيات"]
-        case .supply: related = ["supply chain", "procurement", "logistics", "سلاسل الإمداد"]
+        case .supply:
+            related = healthcareSupplyTarget ? ["healthcare procurement", "hospital supply chain", "medical inventory", "مشتريات طبية"]
+                : ["supply chain", "procurement", "logistics", "سلاسل الإمداد"]
         case .healthcare: related = ["hospital operations", "patient journey", "patient experience", "إدارة صحية"]
         case nil: related = []
         }
