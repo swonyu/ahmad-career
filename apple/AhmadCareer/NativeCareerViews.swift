@@ -238,7 +238,7 @@ struct NativeCareerRoot: View {
 
     private func openStoredNotification(_ id: String) {
         guard notificationRoutes.identifier == id else { return }
-        switch CareerNotificationRoute.destination(for: id, activeWatchID: searchAlerts.activeNotificationWatchID,
+        switch CareerNotificationRoute.destination(for: id, activeWatchID: searchAlerts.watch(forNotification: id)?.id,
             watchFileCanRestore: searchAlerts.canStillRestoreWatch) {
         case .savedFollowUp:
             notificationRoutes.identifier = nil
@@ -292,7 +292,7 @@ struct NativeCareerRoot: View {
         #if DEBUG
         guard CareerAppEnvironment.isUIAcceptance,
               ProcessInfo.processInfo.environment["CAREER_UI_OPEN_SAVED_SEARCH_ALERT"] == "1",
-              let id = searchAlerts.watch?.alertRecords?.last?.id,
+              let id = searchAlerts.watches.compactMap({ $0.alertRecords?.last }).max(by: { $0.checkedAt < $1.checkedAt })?.id,
               acceptanceOpenedSearchAlertID != id else { return }
         acceptanceOpenedSearchAlertID = id
         notificationRoutes.identifier = id
@@ -384,8 +384,8 @@ struct NativeCareerRoot: View {
         .sheet(item: $searchAds.reportDestination) { destination in
             SearchAdReportBrowser(url: destination.url)
         }
-        // Reload and discard publish even when the watch stays nil; retry after that file decision.
-        .onReceive(searchAlerts.$watch.receive(on: RunLoop.main)) { _ in
+        // Reload and discard publish even when no watches are restored.
+        .onReceive(searchAlerts.$watches.receive(on: RunLoop.main)) { _ in
             openSavedSearchAlertForAcceptance()
             if let id = notificationRoutes.identifier { openStoredNotification(id) }
         }

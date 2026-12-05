@@ -284,6 +284,7 @@
 "Check for new jobs with \\(.applicationName)" = "Check for new jobs with \\(.applicationName)";
 "Check iPhone Settings for more Chat features. Quick prompts still work." = "Check iPhone Settings for more Chat features. Quick prompts still work.";
 "Check my watched search with \\(.applicationName)" = "Check my watched search with \\(.applicationName)";
+"Check now" = "Check now";
 "Check original employer posting" = "Check original employer posting";
 "Check review status" = "Check review status";
 "Check selected deadlines" = "Check selected deadlines";
@@ -398,6 +399,7 @@
 "Clear this chat?" = "Clear this chat?";
 "Clear this phone workspace?" = "Clear this phone workspace?";
 "Clear this workspace from this phone" = "Clear this workspace from this phone";
+"Clear unreadable alerts" = "Clear unreadable alerts";
 "Clear unreadable watch" = "Clear unreadable watch";
 "Clear {0}" = "Clear {0}";
 "Close" = "Close";
@@ -1019,6 +1021,7 @@
 "Not stated" = "Not stated";
 "Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet." = "Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet.";
 "Nothing is sent until you choose a destination and finish sharing. Edits here change only this export." = "Nothing is sent until you choose a destination and finish sharing. Edits here change only this export.";
+"Notifications are off in iPhone Settings. Scheduled alerts are paused." = "Notifications are off in iPhone Settings. Scheduled alerts are paused.";
 "Notifications are off in iPhone Settings. This watch is paused." = "Notifications are off in iPhone Settings. This watch is paused.";
 "Notifications are off. Enable them in iPhone Settings to watch a search." = "Notifications are off. Enable them in iPhone Settings to watch a search.";
 "Notify me about new matches" = "Notify me about new matches";
@@ -1070,6 +1073,7 @@
 "Open employer posting" = "Open employer posting";
 "Open iPhone Settings" = "Open iPhone Settings";
 "Open job alerts" = "Open job alerts";
+"Open job alerts and choose a search to check." = "Open job alerts and choose a search to check.";
 "Open job: {0} in {1}" = "Open job: {0} in {1}";
 "Open official application" = "Open official application";
 "Open original employer board" = "Open original employer board";
@@ -1649,6 +1653,7 @@
 "Some employer checks were incomplete: {0}" = "Some employer checks were incomplete: {0}";
 "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued.";
+"Some job alerts could not finish. Their saved results are kept." = "Some job alerts could not finish. Their saved results are kept.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first.";
@@ -1695,9 +1700,11 @@
 "Stop this run" = "Stop this run";
 "Stop was requested while preparing to send. Review receipts before approving again." = "Stop was requested while preparing to send. Review receipts before approving again.";
 "Stop watching" = "Stop watching";
+"Stop watching one search to add another." = "Stop watching one search to add another.";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept.";
 "Stopped" = "Stopped";
 "Stopped before this application was sent." = "Stopped before this application was sent.";
+"Stopped watching that search." = "Stopped watching that search.";
 "Stopping this search prevents future batches. Previously approved applications may still finish." = "Stopping this search prevents future batches. Previously approved applications may still finish.";
 "Storage problem. {0}" = "Storage problem. {0}";
 "Store and process this application" = "Store and process this application";
@@ -2092,6 +2099,7 @@
 "This search changed. Search again before reviewing applications." = "This search changed. Search again before reviewing applications.";
 "This search could not be completed safely. Search again before reviewing applications." = "This search could not be completed safely. Search again before reviewing applications.";
 "This search exceeds the results that can be verified. Narrow it and search again." = "This search exceeds the results that can be verified. Narrow it and search again.";
+"This search is already watched." = "This search is already watched.";
 "This search is available in this session but could not be saved. The earlier saved search is preserved. Retry saving when private storage is available." = "This search is available in this session but could not be saved. The earlier saved search is preserved. Retry saving when private storage is available.";
 "This search is incomplete. Retry it before reviewing applications." = "This search is incomplete. Retry it before reviewing applications.";
 "This search is incomplete. Review the source details, or retry the same search." = "This search is incomplete. Review the source details, or retry the same search.";
@@ -2234,6 +2242,7 @@
 "Waiting for provider" = "Waiting for provider";
 "Waiting to retry" = "Waiting to retry";
 "Watch these results instead" = "Watch these results instead";
+"Watch this search too" = "Watch this search too";
 "Watching a previous search" = "Watching a previous search";
 "Watching this search" = "Watching this search";
 "Watching this search. Earlier matches will not trigger an alert." = "Watching this search. Earlier matches will not trigger an alert.";

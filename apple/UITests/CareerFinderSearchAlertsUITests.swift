@@ -17,6 +17,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
         app.launchEnvironment["CAREER_UI_DISCOVERY_SEQUENCE"] = sequence
         app.launchEnvironment["CAREER_UI_SEARCH_ALERT_NOW"] = String(Int(time))
+        app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1"
         if connected { app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = "disabled" }
         if denied { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PERMISSION"] = "denied" }
         if partial { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARTIAL"] = "1" }
@@ -50,6 +51,12 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         element.tap()
     }
 
+    private func openAlerts(in app: XCUIApplication) {
+        let shortcut = app.buttons["discovery.alerts.shortcut"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 5) && shortcut.isHittable, "Job alerts must be reachable in the toolbar")
+        shortcut.tap()
+    }
+
     private func waitFor(_ identifier: String, containing expected: String, in app: XCUIApplication) {
         let element = app.staticTexts[identifier]
         let deadline = Date().addingTimeInterval(18)
@@ -71,7 +78,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             .matching(identifier: "discovery.job.lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000101").firstMatch
         reveal(firstRole, in: app)
         XCTAssertTrue(firstRole.isHittable, "The first result remains reachable before alert controls")
-        tap("discovery.alerts.shortcut", in: app)
+        openAlerts(in: app)
         tap("discovery.alerts.enable", in: app)
         waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
         app.terminate()
@@ -156,6 +163,64 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         }
     }
 
+    func testTwoWatchedSearchesStaySeparateAndCanBeManagedInBothLanguages() {
+        for language in ["en", "ar"] {
+            let fixture = UUID().uuidString
+            let start: TimeInterval = 1_800_350_000
+            let arabic = language == "ar"
+            var app = launch(fixture: fixture, sequence: "ab", time: start, language: language)
+            tap("discovery.search", in: app)
+            openAlerts(in: app)
+            tap("discovery.alerts.enable", in: app)
+            let initial = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            XCTAssertTrue(initial.waitForExistence(timeout: 8), "The original alert must be saved before adding another")
+
+            let filters = app.buttons["discovery.editFilters"]
+            XCTAssertTrue(filters.waitForExistence(timeout: 5) && filters.isHittable)
+            filters.tap()
+            let location = app.textFields["discovery.location"]
+            reveal(location, in: app)
+            location.tap()
+            location.typeText("Toronto")
+            let search = app.buttons["discovery.keyboardSearch"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5) && search.isHittable)
+            search.tap()
+            openAlerts(in: app)
+            let addAlert = app.buttons["discovery.alerts.add"]
+            reveal(addAlert, in: app)
+            XCTAssertEqual(addAlert.label, arabic ? "تابع هذا البحث أيضًا" : "Watch this search too")
+            addAlert.tap()
+
+            let prefix = "discovery.alerts.watchedSummary."
+            let toronto = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", prefix, "Toronto")
+            let city = app.descendants(matching: .any).matching(toronto).firstMatch
+            reveal(city, in: app)
+            let suffix = String(city.identifier.dropFirst(prefix.count))
+            XCTAssertNotNil(UUID(uuidString: suffix))
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "independent-job-alerts-" + language
+            attachment.lifetime = .keepAlways
+            add(attachment)
+
+            tap("discovery.alerts.check." + suffix, in: app)
+            waitFor("discovery.alerts.manualStatus." + suffix,
+                    containing: arabic ? "لا توجد وظائف مطابقة جديدة" : "No new matches", in: app)
+            app.terminate()
+
+            app = launch(fixture: fixture, sequence: "ab", time: start + 1, language: language)
+            openAlerts(in: app)
+            let restoredCity = app.descendants(matching: .any).matching(toronto).firstMatch
+            reveal(restoredCity, in: app)
+            XCTAssertEqual(restoredCity.identifier, prefix + suffix)
+            tap("discovery.alerts.disable." + suffix, in: app)
+            let remaining = app.descendants(matching: .any).matching(identifier: "discovery.alerts.watchedSummary").firstMatch
+            reveal(remaining, in: app)
+            XCTAssertFalse(remaining.label.contains("Toronto"))
+            XCTAssertFalse(restoredCity.exists)
+            app.terminate()
+        }
+    }
+
     func testSavedAlertOpensNativeOpportunityDetailsInEnglishAndArabic() {
         let roleID = "lever:global:synthetic-harbor-research:10000000-0000-4000-8000-000000000103"
         for language in ["en", "ar"] {
@@ -176,10 +241,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
             XCTAssertTrue(original.waitForExistence(timeout: 15), "The saved alert must name its original role")
             let details = app.descendants(matching: .any).matching(identifier: "discovery.alert.detail.\(roleID)").firstMatch
             XCTAssertTrue(details.waitForExistence(timeout: 15), "A live advertised role must offer native details")
-            for _ in 0..<12 {
-                if details.isHittable { break }
-                app.swipeDown()
-            }
+            reveal(details, in: app)
             XCTAssertTrue(details.isHittable, details.label)
             XCTAssertTrue(details.label.contains(language == "ar" ? "تفاصيل الفرصة" : "Opportunity details"), details.label)
             let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -316,7 +378,7 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         app.terminate()
 
         app = launch(fixture: fixture, sequence: "bc", time: start + 8 * 3600)
-        tap("discovery.alerts.shortcut", in: app)
+        openAlerts(in: app)
         reveal(app.buttons["discovery.alerts.disable"], in: app)
         XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists, "A paused alert must not replay")
         app.terminate()

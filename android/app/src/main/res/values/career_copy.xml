@@ -286,6 +286,7 @@
     <string name="c_409eea869cae" formatted="false">"Check for new jobs with \\(.applicationName)"</string>
     <string name="c_78221dec5dd2" formatted="false">"Check iPhone Settings for more Chat features. Quick prompts still work."</string>
     <string name="c_00cbb728c0ba" formatted="false">"Check my watched search with \\(.applicationName)"</string>
+    <string name="c_2937cffb37ab" formatted="false">"Check now"</string>
     <string name="c_e17f8127b606" formatted="false">"Check original employer posting"</string>
     <string name="c_9d5c1db5282f" formatted="false">"Check review status"</string>
     <string name="c_feee917a8150" formatted="false">"Check selected deadlines"</string>
@@ -400,6 +401,7 @@
     <string name="c_1b52d32f0bf0" formatted="false">"Clear this chat?"</string>
     <string name="c_a23bd2387655" formatted="false">"Clear this phone workspace?"</string>
     <string name="c_23aee864f931" formatted="false">"Clear this workspace from this phone"</string>
+    <string name="c_4f563321393f" formatted="false">"Clear unreadable alerts"</string>
     <string name="c_cd4bb74f104d" formatted="false">"Clear unreadable watch"</string>
     <string name="c_ea222b9c80b9" formatted="false">"Clear {0}"</string>
     <string name="c_7d9eb7acb13e" formatted="false">"Close"</string>
@@ -1021,6 +1023,7 @@
     <string name="c_068109fd3f73" formatted="false">"Not stated"</string>
     <string name="c_e6dbc5a00c57" formatted="false">"Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet."</string>
     <string name="c_f670080f24bd" formatted="false">"Nothing is sent until you choose a destination and finish sharing. Edits here change only this export."</string>
+    <string name="c_0bc07caa73bb" formatted="false">"Notifications are off in iPhone Settings. Scheduled alerts are paused."</string>
     <string name="c_e08af38d4930" formatted="false">"Notifications are off in iPhone Settings. This watch is paused."</string>
     <string name="c_779bb5e185fc" formatted="false">"Notifications are off. Enable them in iPhone Settings to watch a search."</string>
     <string name="c_bd45b83f6e1c" formatted="false">"Notify me about new matches"</string>
@@ -1072,6 +1075,7 @@
     <string name="c_8c400b36e215" formatted="false">"Open employer posting"</string>
     <string name="c_f94be240dbaa" formatted="false">"Open iPhone Settings"</string>
     <string name="c_f12452359352" formatted="false">"Open job alerts"</string>
+    <string name="c_597fcee69335" formatted="false">"Open job alerts and choose a search to check."</string>
     <string name="c_0ba141dfc200" formatted="false">"Open job: {0} in {1}"</string>
     <string name="c_30eb75ef2add" formatted="false">"Open official application"</string>
     <string name="c_f290c20c44be" formatted="false">"Open original employer board"</string>
@@ -1651,6 +1655,7 @@
     <string name="c_b2a61242bb56" formatted="false">"Some employer checks were incomplete: {0}"</string>
     <string name="c_29da179406b7" formatted="false">"Some follow-up reminders could not be scheduled. Check notification settings in Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued."</string>
+    <string name="c_eba1135885ce" formatted="false">"Some job alerts could not finish. Their saved results are kept."</string>
     <string name="c_4aaaf8f21651" formatted="false">"Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application."</string>
     <string name="c_f32e7c519b0f" formatted="false">"Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying."</string>
     <string name="c_35df970ec547" formatted="false">"Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first."</string>
@@ -1697,9 +1702,11 @@
     <string name="c_7647f8995bd5" formatted="false">"Stop this run"</string>
     <string name="c_fb27d0aa3ef3" formatted="false">"Stop was requested while preparing to send. Review receipts before approving again."</string>
     <string name="c_84833b727bd3" formatted="false">"Stop watching"</string>
+    <string name="c_006ace48ccb4" formatted="false">"Stop watching one search to add another."</string>
     <string name="c_326dbf3e6756" formatted="false">"Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept."</string>
     <string name="c_1a4f630ac1b6" formatted="false">"Stopped"</string>
     <string name="c_31d99cdedadd" formatted="false">"Stopped before this application was sent."</string>
+    <string name="c_5c9030ab07c1" formatted="false">"Stopped watching that search."</string>
     <string name="c_dd31815d797a" formatted="false">"Stopping this search prevents future batches. Previously approved applications may still finish."</string>
     <string name="c_24bd3ce20295" formatted="false">"Storage problem. {0}"</string>
     <string name="c_e3c8d8691c70" formatted="false">"Store and process this application"</string>
@@ -2094,6 +2101,7 @@
     <string name="c_b5103b656f9e" formatted="false">"This search changed. Search again before reviewing applications."</string>
     <string name="c_e716e5feb66a" formatted="false">"This search could not be completed safely. Search again before reviewing applications."</string>
     <string name="c_305e58748739" formatted="false">"This search exceeds the results that can be verified. Narrow it and search again."</string>
+    <string name="c_7cfc52c6d503" formatted="false">"This search is already watched."</string>
     <string name="c_cd668f65d854" formatted="false">"This search is available in this session but could not be saved. The earlier saved search is preserved. Retry saving when private storage is available."</string>
     <string name="c_c231e521a0eb" formatted="false">"This search is incomplete. Retry it before reviewing applications."</string>
     <string name="c_218d03bc832a" formatted="false">"This search is incomplete. Review the source details, or retry the same search."</string>
@@ -2236,6 +2244,7 @@
     <string name="c_d18eb49c1ba0" formatted="false">"Waiting for provider"</string>
     <string name="c_e8d51f7276c8" formatted="false">"Waiting to retry"</string>
     <string name="c_f6fe4cf944f4" formatted="false">"Watch these results instead"</string>
+    <string name="c_466c587c5c0f" formatted="false">"Watch this search too"</string>
     <string name="c_b7008f80e3be" formatted="false">"Watching a previous search"</string>
     <string name="c_78ba40534ea8" formatted="false">"Watching this search"</string>
     <string name="c_880a3a50e868" formatted="false">"Watching this search. Earlier matches will not trigger an alert."</string>

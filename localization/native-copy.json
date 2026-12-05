@@ -2429,6 +2429,15 @@
     "Follow-up copied.": "تم نسخ رسالة المتابعة.",
     "Review the draft and add the recipient before sending it yourself.": "راجع المسودة وأضف المستلم قبل إرسالها.",
     "Hello,\n\nI’m following up on my application for {0}. I’m still interested and would appreciate any update on next steps.\n\nThank you.": "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم.",
-    "Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.": "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0} لدى {1}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم."
+    "Hello,\n\nI’m following up on my application for {0} at {1}. I’m still interested and would appreciate any update on next steps.\n\nThank you.": "مرحبًا،\n\nأود متابعة طلب التقديم لوظيفة {0} لدى {1}. ما زلت مهتمًا بالفرصة، وأقدّر إبلاغي بأي مستجدات بشأن الخطوات التالية.\n\nشكرًا لكم.",
+    "This search is already watched.": "هذا البحث قيد المتابعة بالفعل.",
+    "Stop watching one search to add another.": "أوقف متابعة أحد الأبحاث لإضافة بحث آخر.",
+    "Stopped watching that search.": "توقفت متابعة هذا البحث.",
+    "Some job alerts could not finish. Their saved results are kept.": "تعذّر إكمال فحص بعض تنبيهات الوظائف. بقيت نتائجها المحفوظة.",
+    "Open job alerts and choose a search to check.": "افتح تنبيهات الوظائف واختر بحثًا للتحقّق منه.",
+    "Watch this search too": "تابع هذا البحث أيضًا",
+    "Check now": "تحقّق الآن",
+    "Clear unreadable alerts": "امسح التنبيهات التي تعذّرت قراءتها",
+    "Notifications are off in iPhone Settings. Scheduled alerts are paused.": "الإشعارات متوقفة في إعدادات iPhone. توقفت التنبيهات المجدولة مؤقتًا."
   }
 }

@@ -101,6 +101,7 @@ struct NativeDiscoveryScreen: View {
     @State private var coverageExpanded = false
     @State private var openedCoverageToken: String?
     @State private var searchPrivacyExpanded = false
+    @State private var manualAlertStatus: (watchID: UUID, checkedAt: Date, copy: String)?
     @State private var searchAdReservation: UUID?
     @State private var presentedSearchAd: SearchAdCandidate?
     @State private var searchAdImpressed = false
@@ -110,7 +111,7 @@ struct NativeDiscoveryScreen: View {
     var body: some View {
       ScrollViewReader { scroll in
         NativeList {
-            if let opened = searchAlerts.openedAlert {
+            if let opened = searchAlerts.openedAlert, let openedWatch = searchAlerts.watch(forNotification: opened.id) {
                 Section {
                     if let roles = opened.roles {
                         Text(l10n("These roles matched when this alert was sent. The employer may have changed or closed a posting."))
@@ -122,8 +123,8 @@ struct NativeDiscoveryScreen: View {
                                 Text(role.company).font(.subheadline).foregroundStyle(.secondary)
                                 if let job = discovery.jobs.first(where: { $0.id == role.id }),
                                    !discovery.restoredResults,
-                                   discovery.lastQuery == searchAlerts.watch?.query,
-                                   discovery.query == searchAlerts.watch?.query {
+                                   discovery.lastQuery == openedWatch.query,
+                                   discovery.query == openedWatch.query {
                                     NavigationLink {
                                         NativeDiscoveryJobDetail(job: job, restored: false)
                                     } label: {
@@ -535,29 +536,11 @@ struct NativeDiscoveryScreen: View {
             }
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 Section {
-                    if let watch = searchAlerts.watch {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(l10n(watchingCurrentSearch ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
-                                .font(.subheadline.weight(.semibold))
-                            Text(nativeDiscoveryFilterSummary(watch.query, appCopy: { l10n($0) }))
-                            Text(searchAlertEmployerNames(watch.sources))
-                        }
-                        .font(.footnote).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("discovery.alerts.watchedSummary")
-                        Button(l10n(dynamicTypeSize.isAccessibilitySize ? "View search" : "View watched search")) {
-                            Task { await searchAlerts.openWatchedSearch(in: discovery) }
-                        }
-                        .accessibilityLabel(l10n("View watched search"))
-                        .accessibilityIdentifier("discovery.alerts.view")
-                        Button(l10n("Stop watching"), role: .destructive) {
-                            Task { await searchAlerts.stopWatching() }
-                        }
-                        .disabled(searchAlerts.busy)
-                        .accessibilityIdentifier("discovery.alerts.disable")
+                    ForEach(searchAlerts.watches) { watch in
+                        watchedSearchRows(watch)
                     }
                     if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
-                       !watchingCurrentSearch, !searchAlerts.storageProblem {
+                       currentWatchID == nil, !searchAlerts.storageProblem {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(nativeDiscoveryFilterSummary(query, appCopy: { l10n($0) }))
                             Text(searchAlertEmployerNames(sources))
@@ -565,17 +548,22 @@ struct NativeDiscoveryScreen: View {
                         .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("discovery.alerts.searchPreview")
-                        let replacing = searchAlerts.watch != nil
-                        let action = replacing ? "Watch these results instead" : "Notify me about new matches"
-                        let title = dynamicTypeSize.isAccessibilitySize ? (replacing ? "Replace alert" : "Enable alerts") : action
-                        Button {
-                            Task { await searchAlerts.startWatching(discovery) }
-                        } label: {
-                            Label(l10n(title), systemImage: "bell.badge").frame(minHeight: 44)
+                        if searchAlerts.canAddWatch {
+                            let adding = !searchAlerts.watches.isEmpty
+                            let action = adding ? "Watch this search too" : "Notify me about new matches"
+                            let title = dynamicTypeSize.isAccessibilitySize && !adding ? "Enable alerts" : action
+                            Button {
+                                Task { await searchAlerts.startWatching(discovery) }
+                            } label: {
+                                Label(l10n(title), systemImage: "bell.badge").frame(minHeight: 44)
+                            }
+                            .disabled(searchAlerts.busy)
+                            .accessibilityLabel(l10n(action))
+                            .accessibilityIdentifier(adding ? "discovery.alerts.add" : "discovery.alerts.enable")
+                        } else {
+                            Text(l10n("Stop watching one search to add another."))
+                                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
-                        .disabled(searchAlerts.busy)
-                        .accessibilityLabel(l10n(action))
-                        .accessibilityIdentifier(replacing ? "discovery.alerts.replace" : "discovery.alerts.enable")
                     } else if searchAlerts.watch == nil && !searchAlerts.storageProblem {
                         Text(l10n("Complete a successful search before turning on job alerts."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -583,24 +571,25 @@ struct NativeDiscoveryScreen: View {
                     if searchAlerts.busy {
                         ProgressView(l10n("Checking watched search for new matches…"))
                     }
-                    if let count = searchAlerts.newCount, count > 0 {
-                        Text(count == 1 ? l10n("One new match found in the latest complete check.")
-                            : l10n.format("{0} new matches found in the latest complete check.", [String(count)]))
+                    let hasCurrentManualStatus = searchAlerts.watch.map { manualAlertCopy(for: $0) != nil } ?? false
+                    if searchAlerts.watches.count == 1, !hasCurrentManualStatus, let count = searchAlerts.newCount, count > 0 {
+                        Text(alertMatchText(count))
                             .font(.footnote).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("discovery.alerts.newCount")
                     }
-                    if let status = searchAlerts.statusKey {
+                    if let status = searchAlerts.statusKey,
+                       !hasCurrentManualStatus || status != "No new matches in the latest complete check." {
                         Text(l10n(status)).font(.footnote).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("discovery.alerts.status")
                     }
                     if searchAlerts.storageProblem {
-                        Button(l10n("Clear unreadable watch"), role: .destructive) {
+                        Button(l10n("Clear unreadable alerts"), role: .destructive) {
                             Task { await searchAlerts.stopWatching() }
                         }.accessibilityIdentifier("discovery.alerts.clear")
                     }
                     if searchAlerts.permission == .denied {
-                        Text(l10n("Notifications are off in iPhone Settings. This watch is paused."))
+                        Text(l10n("Notifications are off in iPhone Settings. Scheduled alerts are paused."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Button(l10n("Open iPhone Settings")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -637,7 +626,7 @@ struct NativeDiscoveryScreen: View {
             case .jobAlerts(let revision):
                 if discovery.canOpenSearchAlerts(at: revision) { openJobAlerts(in: scroll) }
             case .savedJobAlerts(let id):
-                if let watch = searchAlerts.watch, watch.id == id, watch.scope == discovery.currentScope {
+                if let watch = searchAlerts.watch(id: id), watch.scope == discovery.currentScope {
                     openJobAlerts(in: scroll)
                 }
             }
@@ -766,12 +755,84 @@ struct NativeDiscoveryScreen: View {
         }
         return names.formatted(.list(type: .and).locale(l10n.locale))
     }
-    private var watchingCurrentSearch: Bool {
-        guard let watch = searchAlerts.watch, watch.scope == discovery.currentScope,
-              let lastQuery = discovery.watchableQuery, let sources = discovery.lastSearchSources,
-              sources == watch.sources else { return false }
-        return DiscoveryHistoryPolicy.key(for: lastQuery, sourceIDs: sources)
-            == DiscoveryHistoryPolicy.key(for: watch.query, sourceIDs: watch.sources)
+    private var currentWatchID: UUID? {
+        guard let query = discovery.watchableQuery, let sources = discovery.lastSearchSources else { return nil }
+        return searchAlerts.watch(matching: query, sources: sources)?.id
+    }
+
+    @ViewBuilder
+    private func watchedSearchRows(_ watch: SearchAlertWatch) -> some View {
+        let summary = nativeDiscoveryFilterSummary(watch.query, appCopy: { l10n($0) })
+        let multiple = searchAlerts.watches.count > 1
+        let suffix = multiple ? "." + watch.id.uuidString : ""
+        VStack(alignment: .leading, spacing: 4) {
+            Label(l10n(currentWatchID == watch.id ? "Watching this search" : "Watching a previous search"), systemImage: "bell.badge")
+                .font(.subheadline.weight(.semibold))
+            Text(summary)
+            Text(searchAlertEmployerNames(watch.sources))
+        }
+        .font(.footnote).fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("discovery.alerts.watchedSummary" + suffix)
+        Button(l10n(dynamicTypeSize.isAccessibilitySize ? "View search" : "View watched search")) {
+            Task { await searchAlerts.openWatchedSearch(in: discovery, watchID: watch.id) }
+        }
+        .accessibilityLabel(l10n("View watched search"))
+        .accessibilityHint(multiple ? summary : "")
+        .accessibilityIdentifier("discovery.alerts.view" + suffix)
+        Button(l10n("Check now")) {
+            Task { await checkAlert(watch) }
+        }
+        .disabled(searchAlerts.busy || searchAlerts.storageProblem)
+        .accessibilityHint(multiple ? summary : "")
+        .accessibilityIdentifier("discovery.alerts.check" + suffix)
+        if let copy = manualAlertCopy(for: watch) {
+            Text(copy).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("discovery.alerts.manualStatus" + suffix)
+        } else if multiple, let latest = watch.alertRecords?.last, latest.checkedAt == watch.lastCheckedAt {
+            Text(alertMatchText(latest.roles.count)).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("discovery.alerts.newCount" + suffix)
+        }
+        Button(l10n("Stop watching"), role: .destructive) {
+            if manualAlertStatus?.watchID == watch.id { manualAlertStatus = nil }
+            Task { await searchAlerts.stopWatching(id: watch.id) }
+        }
+        .disabled(searchAlerts.busy)
+        .accessibilityHint(multiple ? summary : "")
+        .accessibilityIdentifier("discovery.alerts.disable" + suffix)
+    }
+
+    private func manualAlertCopy(for watch: SearchAlertWatch) -> String? {
+        guard let status = manualAlertStatus, status.watchID == watch.id, status.checkedAt == watch.lastCheckedAt else { return nil }
+        return status.copy
+    }
+
+    private func alertMatchText(_ count: Int) -> String {
+        if count == 0 { return l10n("No new matches in the latest complete check.") }
+        if count == 1 { return l10n("One new match found in the latest complete check.") }
+        return l10n.format("{0} new matches found in the latest complete check.", [count.formatted(.number.locale(l10n.locale))])
+    }
+
+    private func checkAlert(_ watch: SearchAlertWatch) async {
+        manualAlertStatus = nil
+        let result = await searchAlerts.checkNow(watchID: watch.id)
+        guard let current = searchAlerts.watch(id: watch.id), !Task.isCancelled else { return }
+        let copy: String
+        switch result {
+        case .complete(let count, _, _):
+            copy = alertMatchText(count)
+        case .incomplete:
+            copy = CareerAutomationFailure.incompleteWatch.localizedMessage(locale: l10n.locale)
+        case .unreadable:
+            copy = CareerAutomationFailure.unreadableWatch.localizedMessage(locale: l10n.locale)
+        case .busy:
+            copy = CareerAutomationFailure.checkInProgress.localizedMessage(locale: l10n.locale)
+        case .noSavedSearch, .chooseWatch:
+            return
+        }
+        manualAlertStatus = (current.id, current.lastCheckedAt, copy)
     }
     private var profileRoleShortcuts: [String] {
         applications.profile.targetRoleShortcuts

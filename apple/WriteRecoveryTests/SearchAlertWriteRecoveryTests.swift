@@ -402,6 +402,8 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     func testForegroundRefreshWhilePermissionPromptIsOpenPreservesExplicitWatch() async throws {
         let fixture = try await startedWatch()
         let previous = try XCTUnwrap(fixture.alerts.watch?.id)
+        fixture.discovery.query.location = "Toronto"
+        await fixture.discovery.search()
         let delivery = DelayedDelivery()
         fixture.alerts.useTestDelivery(delivery)
         let gate = Gate()
@@ -414,7 +416,55 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         gate.release()
         await start.value
         XCTAssertEqual(fixture.alerts.permission, .allowed)
-        XCTAssertNotEqual(try XCTUnwrap(fixture.alerts.watch?.id), previous)
+        XCTAssertEqual(fixture.alerts.watches.map(\.query.location), ["", "Toronto"])
+        XCTAssertEqual(fixture.alerts.watch?.id, previous)
+    }
+
+    func testSeparateWatchesRestoreAndPreserveOnlyTheFailedBaseline() async throws {
+        let fixture = try await startedWatch()
+        let first = try XCTUnwrap(fixture.alerts.watch)
+        XCTAssertEqual(try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: fixture.alertsFile)), first)
+        fixture.discovery.query.location = "Toronto"
+        await fixture.discovery.search()
+        await fixture.alerts.startWatching(fixture.discovery)
+        XCTAssertEqual(fixture.alerts.watches.map(\.query.location), ["", "Toronto"])
+        let second = try XCTUnwrap(fixture.alerts.watches.last)
+        let two = try Data(contentsOf: fixture.alertsFile)
+        await fixture.alerts.startWatching(fixture.discovery)
+        XCTAssertEqual(try Data(contentsOf: fixture.alertsFile), two, "Watching the same search again keeps both baselines and IDs")
+
+        var due = fixture.alerts.watches
+        for index in due.indices { due[index].nextEligibleAt = due[index].lastCheckedAt }
+        let file = fixture.root.appendingPathComponent("dual-watch-relaunch.json")
+        let rows = try JSONSerialization.jsonObject(with: JSONEncoder().encode(due))
+        try JSONSerialization.data(withJSONObject: ["schemaVersion": 2, "watches": rows]).write(to: file)
+        fixture.alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .torontoUnavailable),
+                                 acceptanceRoot: fixture.root)
+        XCTAssertEqual(fixture.alerts.watches.map(\.id), [first.id, second.id])
+        guard case .chooseWatch = await fixture.alerts.checkNow() else {
+            return XCTFail("A manual check without a selection must not choose a different saved query")
+        }
+
+        let allSucceeded = await fixture.alerts.checkIfDue()
+        XCTAssertFalse(allSucceeded)
+        let updated = try XCTUnwrap(fixture.alerts.watch(id: first.id))
+        let failed = try XCTUnwrap(fixture.alerts.watch(id: second.id))
+        XCTAssertEqual(failed.history, second.history)
+        XCTAssertEqual(failed.lastCheckedAt, second.lastCheckedAt)
+        XCTAssertGreaterThan(failed.nextEligibleAt, failed.lastCheckedAt)
+        let card = try XCTUnwrap(updated.alertRecords?.last)
+        XCTAssertEqual(card.roles.map(\.title), ["Senior Service Designer"])
+        XCTAssertEqual(sinkPosts(fixture.root), 1)
+        XCTAssertEqual(fixture.alerts.watch(forNotification: card.id)?.id, first.id)
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, watchID: second.id)
+        XCTAssertEqual(fixture.discovery.query.location, "Toronto")
+        await fixture.alerts.openWatchedSearch(in: fixture.discovery, notificationID: card.id)
+        XCTAssertEqual(fixture.discovery.query.location, "")
+
+        await fixture.alerts.stopWatching(id: first.id)
+        XCTAssertNil(fixture.alerts.watch(forNotification: card.id))
+        XCTAssertEqual(fixture.alerts.watches.map(\.id), [second.id])
+        XCTAssertEqual(try JSONDecoder().decode(SearchAlertWatch.self, from: Data(contentsOf: file)), failed)
     }
 
     func testStopCleanupCannotRemoveReplacementWatchNotification() async throws {

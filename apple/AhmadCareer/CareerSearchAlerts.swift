@@ -15,6 +15,7 @@ private enum SearchAlertSchedule {
     static let maximumSavedAlerts = 10
     static let maximumSavedRoles = DiscoveryPolicy.maximumStoredJobs
     static let maximumWatchBytes = 12 * 1_024 * 1_024
+    static let maximumWatches = 4
 
     static func notificationID(watchID: UUID, checkedAt: Date) -> String {
         notificationPrefix + watchID.uuidString + "."
@@ -240,7 +241,7 @@ struct SearchAlertOpenedNotification: Equatable {
     let roles: [SearchAlertAdvertisedRole]?
 }
 
-struct SearchAlertWatch: Codable, Equatable {
+struct SearchAlertWatch: Codable, Equatable, Identifiable {
     var schemaVersion = 1
     var id: UUID
     var scope: PhoneRecordScope
@@ -285,6 +286,18 @@ struct SearchAlertWatch: Codable, Equatable {
     }
 }
 
+private struct StoredSearchAlerts: Codable {
+    var schemaVersion = 2
+    let watches: [SearchAlertWatch]
+
+    var valid: Bool {
+        guard schemaVersion == 2, !watches.isEmpty, watches.count <= SearchAlertSchedule.maximumWatches,
+              Set(watches.map(\.id)).count == watches.count,
+              let scope = watches.first?.scope, watches.allSatisfy({ $0.scope == scope && $0.valid }) else { return false }
+        return Set(watches.compactMap { $0.history.searches.first?.key }).count == watches.count
+    }
+}
+
 private struct SearchAlertSnapshot {
     let page: DiscoveryPage
     let jobs: [DiscoveryJob]
@@ -292,7 +305,7 @@ private struct SearchAlertSnapshot {
 }
 
 enum SearchAlertManualCheckOutcome {
-    case noSavedSearch, busy, unreadable, incomplete
+    case noSavedSearch, chooseWatch, busy, unreadable, incomplete
     case complete(count: Int, titles: [String], earlierPendingCount: Int)
 }
 
@@ -302,13 +315,16 @@ private enum SearchAlertCheckFailure: Error { case incomplete }
 final class CareerSearchAlerts: ObservableObject {
     static let shared = CareerSearchAlerts()
 
-    @Published private(set) var watch: SearchAlertWatch?
+    @Published private(set) var watches: [SearchAlertWatch] = []
     @Published private(set) var permission: SearchAlertPermission = .unknown
     @Published private(set) var busy = false
     @Published private(set) var statusKey: String?
     @Published private(set) var newCount: Int?
     @Published private(set) var storageProblem = false
     @Published private(set) var openedAlert: SearchAlertOpenedNotification?
+
+    var watch: SearchAlertWatch? { watches.first }
+    var canAddWatch: Bool { watches.count < SearchAlertSchedule.maximumWatches }
 
     private var file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CareerFinder/search-watch-v1.json")
@@ -368,15 +384,27 @@ final class CareerSearchAlerts: ObservableObject {
     private func activeScopeMatches(_ state: SearchAlertWatch) -> Bool {
         UserDefaults.standard.string(forKey: scopePreferenceKey) == scopeTag(state.scope)
     }
+
+    func watch(id: UUID) -> SearchAlertWatch? { watches.first { $0.id == id && activeScopeMatches($0) } }
+
+    func watch(forNotification id: String) -> SearchAlertWatch? {
+        watches.first { activeScopeMatches($0) && CareerNotificationRoute.matchesWatchedSearch(id, watchID: $0.id) }
+    }
+
+    func watch(matching query: DiscoveryQuery, sources: [String]) -> SearchAlertWatch? {
+        guard let key = DiscoveryHistoryPolicy.key(for: query, sourceIDs: sources) else { return nil }
+        return watches.first { activeScopeMatches($0) && $0.history.searches.first?.key == key }
+    }
+
+    private func isCurrent(_ saved: SearchAlertWatch, ticket: Int) -> Bool {
+        ticket == generation && watch(id: saved.id) != nil
+    }
+
     private func reload() {
-        watch = nil; storageProblem = false; writeRecoveryPending = false; statusKey = nil; newCount = nil; openedAlert = nil
+        watches = []; storageProblem = false; writeRecoveryPending = false; statusKey = nil; newCount = nil; openedAlert = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         do {
-            let bytes = try Data(contentsOf: file)
-            guard bytes.count <= SearchAlertSchedule.maximumWatchBytes else { throw CocoaError(.coderInvalidValue) }
-            let saved = try JSONDecoder().decode(SearchAlertWatch.self, from: bytes)
-            guard saved.valid else { throw CocoaError(.coderInvalidValue) }
-            if activeScopeMatches(saved) { watch = saved }
+            watches = try readWatches().filter { activeScopeMatches($0) }
         } catch {
             storageProblem = true
             statusKey = "The saved search alert watch could not be read. It was preserved."
@@ -411,7 +439,7 @@ final class CareerSearchAlerts: ObservableObject {
         generation += 1
         let ticket = generation
         invalidatePermissionReads()
-        self.watch = nil
+        watches = []
         openedAlert = nil
         writeRecoveryPending = false
         statusKey = reason
@@ -465,6 +493,14 @@ final class CareerSearchAlerts: ObservableObject {
         let scope = discovery.currentScope
         let revision = discovery.searchRevision
         let ticket = generation
+        if let sources = discovery.lastSearchSources, watch(matching: captured, sources: sources) != nil {
+            statusKey = "This search is already watched."
+            return
+        }
+        guard canAddWatch else {
+            statusKey = "Stop watching one search to add another."
+            return
+        }
         await readPermission(requestIfUnknown: true)
         guard !Task.isCancelled, ticket == generation, discovery.currentScope == scope,
               discovery.searchRevision == revision, discovery.watchableQuery == captured else { return }
@@ -485,14 +521,11 @@ final class CareerSearchAlerts: ObservableObject {
                   result.newIds.isEmpty, result.comparedSourceIds.isEmpty,
                   Set(result.baselinedSourceIds) == Set(snapshot.sources), result.pendingSourceIds.isEmpty,
                   !result.coverageLimited, !result.baselineReset else { throw SearchAlertCheckFailure.incomplete }
-            let replacement = SearchAlertWatch(id: UUID(), scope: scope, query: fixed, sources: snapshot.sources,
+            let added = SearchAlertWatch(id: UUID(), scope: scope, query: fixed, sources: snapshot.sources,
                 history: baseline.history, lastCheckedAt: stamp, nextEligibleAt: stamp.addingTimeInterval(SearchAlertSchedule.interval))
-            guard replacement.valid else { throw SearchAlertCheckFailure.incomplete }
-            try save(replacement)
-            generation += 1; watch = replacement; storageProblem = false
-            openedAlert = nil
+            try save(added)
+            generation += 1
             statusKey = "Watching this search. Earlier matches will not trigger an alert."
-            await clearOwnNotifications(ifCurrentGeneration: generation)
             scheduleBackgroundRefresh()
         } catch {
             statusKey = error is SearchAlertCheckFailure
@@ -501,21 +534,28 @@ final class CareerSearchAlerts: ObservableObject {
         }
     }
 
-    func stopWatching() async {
+    func stopWatching(id: UUID? = nil) async {
+        if let id, watch(id: id) == nil { return }
         generation += 1
         invalidatePermissionReads()
-        writeRecoveryPending = false
         do {
-            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            if let id, watches.count > 1 {
+                try save(watches.filter { $0.id != id })
+            } else {
+                if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+                watches = []; storageProblem = false; writeRecoveryPending = false
+            }
         } catch {
             storageProblem = true
+            writeRecoveryPending = false
             statusKey = "The search alert watch could not be cleared from this phone. Try again."
             return
         }
-        watch = nil; storageProblem = false; newCount = nil; openedAlert = nil
-        statusKey = "Search alerts are off."
-        SearchAlertSchedule.cancel()
-        await clearOwnNotifications(ifCurrentGeneration: generation)
+        newCount = nil
+        if id == nil || openedAlert.map({ watch(forNotification: $0.id) == nil }) == true { clearOpenedAlert() }
+        statusKey = watches.isEmpty ? "Search alerts are off." : "Stopped watching that search."
+        scheduleBackgroundRefresh()
+        await clearOwnNotifications(ifCurrentGeneration: generation, watchID: id)
     }
 
     var activeNotificationWatchID: UUID? {
@@ -530,9 +570,12 @@ final class CareerSearchAlerts: ObservableObject {
 
     /// The notification route and the visible Search action both use the
     /// ordinary public search path, with the exact board IDs frozen in the watch.
-    func openWatchedSearch(in discovery: CareerDiscoveryStore, notificationID: String? = nil) async {
-        guard let saved = watch, activeScopeMatches(saved),
-              notificationID.map({ CareerNotificationRoute.matchesWatchedSearch($0, watchID: saved.id) }) ?? true else { return }
+    func openWatchedSearch(in discovery: CareerDiscoveryStore, watchID: UUID? = nil, notificationID: String? = nil) async {
+        let chosen: SearchAlertWatch?
+        if let notificationID { chosen = watch(forNotification: notificationID) }
+        else if let watchID { chosen = watch(id: watchID) }
+        else { chosen = watch }
+        guard let saved = chosen, activeScopeMatches(saved) else { return }
         openedAlertRequest += 1
         let request = openedAlertRequest
         let ticket = generation
@@ -541,18 +584,17 @@ final class CareerSearchAlerts: ObservableObject {
         for _ in 0..<20 {
             if discovery.currentScope == saved.scope { break }
             try? await Task.sleep(nanoseconds: 100_000_000)
-            guard ticket == generation, watch?.id == saved.id else { return }
+            guard isCurrent(saved, ticket: ticket) else { return }
         }
-        guard ticket == generation, request == openedAlertRequest, watch?.id == saved.id,
-              discovery.currentScope == saved.scope, activeScopeMatches(saved) else { return }
+        guard isCurrent(saved, ticket: ticket), request == openedAlertRequest,
+              discovery.currentScope == saved.scope else { return }
         discovery.query = saved.query
         openedAlert = notificationID.map { id in
             SearchAlertOpenedNotification(id: id, roles: saved.alertRecords?.first(where: { $0.id == id })?.roles)
         }
         let advertisedIDs = Set(openedAlert?.roles?.map(\.id) ?? [])
         await discovery.search()
-        guard ticket == generation, request == openedAlertRequest, watch?.id == saved.id,
-              discovery.currentScope == saved.scope, activeScopeMatches(saved),
+        guard isCurrent(saved, ticket: ticket), request == openedAlertRequest, discovery.currentScope == saved.scope,
               discovery.query == saved.query, discovery.lastQuery == saved.query,
               discovery.error == nil, !Task.isCancelled else { return }
         // The original card stays visible even when the role has moved off the
@@ -563,8 +605,7 @@ final class CareerSearchAlerts: ObservableObject {
               !advertisedIDs.isSubset(of: Set(discovery.jobs.map(\.id))) {
             pages += 1
             await discovery.search(more: true)
-            guard ticket == generation, request == openedAlertRequest, watch?.id == saved.id,
-                  discovery.currentScope == saved.scope, activeScopeMatches(saved),
+            guard isCurrent(saved, ticket: ticket), request == openedAlertRequest, discovery.currentScope == saved.scope,
                   discovery.query == saved.query, discovery.lastQuery == saved.query,
                   discovery.error == nil, !Task.isCancelled else { return }
         }
@@ -572,101 +613,100 @@ final class CareerSearchAlerts: ObservableObject {
 
     @discardableResult
     func checkIfDue() async -> Bool {
-        guard !busy, var saved = watch, activeScopeMatches(saved) else { return true }
+        guard !busy, let first = watch, activeScopeMatches(first) else { return true }
         busy = true
         let ticket = generation
-        defer { busy = false }
+        defer {
+            busy = false
+            scheduleBackgroundRefresh()
+        }
         await readPermission()
-        guard !Task.isCancelled, ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+        guard !Task.isCancelled, isCurrent(first, ticket: ticket) else { return false }
         guard permission == .allowed else {
             if permission == .denied { return await pauseForDeniedPermission() }
-            SearchAlertSchedule.cancel()
             return true
         }
         let stamp = now()
-        guard stamp >= saved.nextEligibleAt else { scheduleBackgroundRefresh(); return true }
+        let due = watches.filter { $0.nextEligibleAt <= stamp }.sorted { lhs, rhs in
+            if lhs.nextEligibleAt == rhs.nextEligibleAt { return lhs.id.uuidString < rhs.id.uuidString }
+            return lhs.nextEligibleAt < rhs.nextEligibleAt
+        }
+        var allSucceeded = true
+        for saved in due {
+            guard !Task.isCancelled, permission == .allowed, isCurrent(saved, ticket: ticket) else { return false }
+            if !(await checkDueWatch(saved, at: now(), ticket: ticket)) { allSucceeded = false }
+        }
+        if !due.isEmpty, watches.count > 1, ticket == generation, !Task.isCancelled {
+            newCount = nil
+            statusKey = allSucceeded ? nil : "Some job alerts could not finish. Their saved results are kept."
+        }
+        return allSucceeded && !Task.isCancelled && ticket == generation
+    }
+
+    private func checkDueWatch(_ watch: SearchAlertWatch, at stamp: Date, ticket: Int) async -> Bool {
+        var saved = watch
         if let pending = saved.pendingSummary {
             do {
-                guard try await postPendingSummary(saved, ticket: ticket), let current = watch,
-                      current.id == saved.id else { return false }
+                guard try await postPendingSummary(saved, ticket: ticket),
+                      let current = self.watch(id: saved.id) else { return false }
                 saved = current
                 newCount = pending.count
                 statusKey = nil
             } catch {
-                guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+                guard isCurrent(saved, ticket: ticket) else { return false }
                 delayPendingDelivery(saved, at: stamp)
                 return false
             }
-            guard stamp >= saved.nextEligibleAt else { scheduleBackgroundRefresh(); return true }
+            guard stamp >= saved.nextEligibleAt else { return true }
         }
         statusKey = "Checking watched search for new matches…"; newCount = nil
         do {
             let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
-            guard !Task.isCancelled, ticket == generation, watch?.id == saved.id,
-                  activeScopeMatches(saved) else { return false }
-            let comparison = DiscoveryHistoryPolicy.evaluate(history: saved.history, query: saved.query,
-                page: snapshot.page, jobs: snapshot.jobs, now: Int64(stamp.timeIntervalSince1970 * 1_000))
-            guard let result = comparison.result, comparison.sources == saved.sources,
-                  !result.coverageLimited, !result.baselineReset, result.pendingSourceIds.isEmpty,
-                  Set(result.comparedSourceIds) == Set(saved.sources) else { throw SearchAlertCheckFailure.incomplete }
-            var updated = saved
-            updated.history = comparison.history
-            updated.lastCheckedAt = stamp
-            updated.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.interval)
-            if !result.newIds.isEmpty {
-                updated.pendingSummary = SearchAlertPendingSummary(count: result.newIds.count, checkedAt: stamp)
-                let jobsByID = Dictionary(uniqueKeysWithValues: snapshot.jobs.map { ($0.id, $0) })
-                let roles = result.newIds.compactMap { id in
-                    jobsByID[id].flatMap { SearchAlertAdvertisedRole(job: $0) }
-                }
-                guard roles.count == result.newIds.count else { throw SearchAlertCheckFailure.incomplete }
-                var records = updated.alertRecords ?? []
-                records.append(SearchAlertNotificationRecord(
-                    id: SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: stamp),
-                    checkedAt: stamp, roles: roles))
-                while records.count > SearchAlertSchedule.maximumSavedAlerts
-                    || records.reduce(0, { $0 + $1.roles.count }) > SearchAlertSchedule.maximumSavedRoles {
-                    records.removeFirst()
-                }
-                updated.alertRecords = records
+            try Task.checkCancellation()
+            guard isCurrent(saved, ticket: ticket) else { return false }
+            let (checked, roles) = try updatedWatch(saved, snapshot: snapshot, checkedAt: stamp)
+            var updated = checked
+            if !roles.isEmpty {
+                updated.pendingSummary = SearchAlertPendingSummary(count: roles.count, checkedAt: stamp)
             }
-            guard updated.valid else { throw SearchAlertCheckFailure.incomplete }
             // Commit seen IDs and the retryable summary together before scheduling.
             try save(updated)
-            watch = updated; storageProblem = false
-            newCount = result.newIds.count
-            statusKey = result.newIds.isEmpty ? "No new matches in the latest complete check." : nil
+            newCount = roles.count
+            statusKey = roles.isEmpty ? "No new matches in the latest complete check." : nil
             if updated.pendingSummary != nil {
                 do {
                     guard try await postPendingSummary(updated, ticket: ticket) else { return false }
                 } catch {
-                    guard ticket == generation, watch?.id == updated.id, activeScopeMatches(updated) else { return false }
+                    guard isCurrent(updated, ticket: ticket) else { return false }
                     delayPendingDelivery(updated, at: stamp)
                     return false
                 }
             }
-            scheduleBackgroundRefresh()
             return true
         } catch {
-            guard ticket == generation, watch?.id == saved.id else { return false }
-            if Task.isCancelled { return false }
+            guard isCurrent(saved, ticket: ticket) else { return false }
+            // If one search runs out of background time, other due searches
+            // should get a turn before the same boards are retried.
+            if Task.isCancelled && watches.count == 1 { return false }
             var delayed = saved
             let retry = (error as? DiscoveryFailure)?.retryAfter ?? stamp.addingTimeInterval(SearchAlertSchedule.failedRetry)
             delayed.nextEligibleAt = max(stamp.addingTimeInterval(SearchAlertSchedule.failedRetry), retry)
-            do { try save(delayed); watch = delayed }
+            do { try save(delayed) }
             catch { storageProblem = true }
             statusKey = "The watched boards could not be checked completely. No alert was sent."
-            scheduleBackgroundRefresh()
             return false
         }
     }
 
-    /// Explicit Siri/Shortcuts check. It always scans the saved query, does not
+    /// An explicit check scans only the selected saved query, does not
     /// request notification permission, and commits only a complete comparison.
-    func checkNow() async -> SearchAlertManualCheckOutcome {
+    func checkNow(watchID: UUID? = nil) async -> SearchAlertManualCheckOutcome {
         guard !busy else { return .busy }
         guard !storageProblem else { return .unreadable }
-        guard let saved = watch, activeScopeMatches(saved) else { return .noSavedSearch }
+        if watchID == nil, watches.count > 1 { return .chooseWatch }
+        let selected: SearchAlertWatch?
+        if let watchID { selected = watch(id: watchID) } else { selected = watch }
+        guard let saved = selected, activeScopeMatches(saved) else { return .noSavedSearch }
         // Keep a retryable notification summary intact; it may already have
         // been delivered, so replacing its timestamp could send it twice.
         guard saved.pendingSummary == nil else { return .incomplete }
@@ -676,84 +716,104 @@ final class CareerSearchAlerts: ObservableObject {
         let stamp = now()
         do {
             let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
-            guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return .incomplete }
-            let comparison = DiscoveryHistoryPolicy.evaluate(history: saved.history, query: saved.query,
-                page: snapshot.page, jobs: snapshot.jobs, now: Int64(stamp.timeIntervalSince1970 * 1_000))
-            guard let result = comparison.result, comparison.sources == saved.sources,
-                  !result.coverageLimited, !result.baselineReset, result.pendingSourceIds.isEmpty,
-                  Set(result.comparedSourceIds) == Set(saved.sources) else { return .incomplete }
-            let jobsByID = Dictionary(uniqueKeysWithValues: snapshot.jobs.map { ($0.id, $0) })
-            let roles = result.newIds.compactMap { id in jobsByID[id].flatMap { SearchAlertAdvertisedRole(job: $0) } }
-            guard roles.count == result.newIds.count else { return .incomplete }
-            var updated = saved
-            updated.history = comparison.history
-            updated.lastCheckedAt = stamp
-            updated.nextEligibleAt = max(saved.nextEligibleAt, stamp.addingTimeInterval(SearchAlertSchedule.interval))
-            if !roles.isEmpty {
-                var records = updated.alertRecords ?? []
-                records.append(SearchAlertNotificationRecord(
-                    id: SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: stamp), checkedAt: stamp, roles: roles))
-                while records.count > SearchAlertSchedule.maximumSavedAlerts
-                    || records.reduce(0, { $0 + $1.roles.count }) > SearchAlertSchedule.maximumSavedRoles {
-                    records.removeFirst()
-                }
-                updated.alertRecords = records
-            }
-            guard updated.valid else { return .incomplete }
+            guard !Task.isCancelled, isCurrent(saved, ticket: ticket) else { return .incomplete }
+            let (updated, roles) = try updatedWatch(saved, snapshot: snapshot, checkedAt: stamp)
             try save(updated)
-            guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return .incomplete }
-            watch = updated
-            newCount = result.newIds.count
-            statusKey = result.newIds.isEmpty ? "No new matches in the latest complete check." : nil
-            return .complete(count: result.newIds.count, titles: roles.map(\.title), earlierPendingCount: 0)
+            newCount = roles.count
+            statusKey = roles.isEmpty && watches.count == 1 ? "No new matches in the latest complete check." : nil
+            scheduleBackgroundRefresh()
+            return .complete(count: roles.count, titles: roles.map(\.title), earlierPendingCount: 0)
         } catch {
             return .incomplete
         }
     }
 
+    private func updatedWatch(_ saved: SearchAlertWatch, snapshot: SearchAlertSnapshot, checkedAt stamp: Date) throws
+        -> (SearchAlertWatch, [SearchAlertAdvertisedRole]) {
+        let comparison = DiscoveryHistoryPolicy.evaluate(history: saved.history, query: saved.query,
+            page: snapshot.page, jobs: snapshot.jobs, now: Int64(stamp.timeIntervalSince1970 * 1_000))
+        guard let result = comparison.result, comparison.sources == saved.sources,
+              !result.coverageLimited, !result.baselineReset, result.pendingSourceIds.isEmpty,
+              Set(result.comparedSourceIds) == Set(saved.sources) else { throw SearchAlertCheckFailure.incomplete }
+        let jobsByID = Dictionary(uniqueKeysWithValues: snapshot.jobs.map { ($0.id, $0) })
+        let roles = result.newIds.compactMap { jobsByID[$0].flatMap { SearchAlertAdvertisedRole(job: $0) } }
+        guard roles.count == result.newIds.count else { throw SearchAlertCheckFailure.incomplete }
+        var updated = saved
+        updated.history = comparison.history
+        updated.lastCheckedAt = stamp
+        updated.nextEligibleAt = max(saved.nextEligibleAt, stamp.addingTimeInterval(SearchAlertSchedule.interval))
+        if !roles.isEmpty {
+            var records = updated.alertRecords ?? []
+            records.append(SearchAlertNotificationRecord(
+                id: SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: stamp), checkedAt: stamp, roles: roles))
+            while records.count > SearchAlertSchedule.maximumSavedAlerts
+                || records.reduce(0, { $0 + $1.roles.count }) > SearchAlertSchedule.maximumSavedRoles {
+                records.removeFirst()
+            }
+            updated.alertRecords = records
+        }
+        return (updated, roles)
+    }
+
     private func delayPendingDelivery(_ saved: SearchAlertWatch, at stamp: Date) {
         var retry = saved
         retry.nextEligibleAt = stamp.addingTimeInterval(SearchAlertSchedule.failedRetry)
-        do { try save(retry); watch = retry }
+        do { try save(retry) }
         catch { storageProblem = true }
         statusKey = "New matches were found, but iPhone could not schedule the alert."
-        scheduleBackgroundRefresh()
     }
 
     func scheduleBackgroundRefresh() {
         SearchAlertSchedule.cancel()
-        guard let watch, permission == .allowed, activeScopeMatches(watch) else { return }
+        guard permission == .allowed,
+              let next = watches.filter({ activeScopeMatches($0) }).map(\.nextEligibleAt).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: SearchAlertSchedule.identifier)
-        request.earliestBeginDate = max(watch.nextEligibleAt, now().addingTimeInterval(15 * 60))
+        request.earliestBeginDate = max(next, now().addingTimeInterval(15 * 60))
         try? BGTaskScheduler.shared.submit(request)
     }
 
+    private func readWatches() throws -> [SearchAlertWatch] {
+        let bytes = try Data(contentsOf: file)
+        guard bytes.count <= SearchAlertSchedule.maximumWatchBytes else { throw CocoaError(.coderInvalidValue) }
+        let decoder = JSONDecoder()
+        if let legacy = try? decoder.decode(SearchAlertWatch.self, from: bytes), legacy.valid {
+            return [legacy]
+        }
+        let stored = try decoder.decode(StoredSearchAlerts.self, from: bytes)
+        guard stored.valid else { throw CocoaError(.coderInvalidValue) }
+        return stored.watches
+    }
+
     private func save(_ value: SearchAlertWatch) throws {
-        guard value.valid else { throw CocoaError(.coderInvalidValue) }
-        if storageProblem, !recoverableStoredWatch(for: value) { throw CocoaError(.coderInvalidValue) }
-        let bytes = try JSONEncoder().encode(value)
+        var next = watches
+        if let index = next.firstIndex(where: { $0.id == value.id }) { next[index] = value }
+        else { next.append(value) }
+        try save(next)
+    }
+
+    private func save(_ next: [SearchAlertWatch]) throws {
+        let stored = StoredSearchAlerts(watches: next)
+        guard stored.valid, let first = next.first, activeScopeMatches(first) else { throw CocoaError(.coderInvalidValue) }
+        // Retry only a failed write against the very same on-disk snapshot.
+        // Never overwrite a damaged file, a newer snapshot or another account.
+        if storageProblem {
+            guard writeRecoveryPending, (try? readWatches()) == watches else { throw CocoaError(.coderInvalidValue) }
+        }
+        let encoder = JSONEncoder()
+        let bytes: Data
+        if next.count == 1 { bytes = try encoder.encode(first) }
+        else { bytes = try encoder.encode(stored) }
         guard bytes.count <= SearchAlertSchedule.maximumWatchBytes else { throw CocoaError(.coderInvalidValue) }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
-            if watch != nil { writeRecoveryPending = true }
+            if !watches.isEmpty { writeRecoveryPending = true }
             throw error
         }
         storageProblem = false
         writeRecoveryPending = false
-    }
-
-    /// Retry only a failed write of this in-memory watch. A newer disk snapshot,
-    /// another workspace, or a failed removal must never be overwritten.
-    private func recoverableStoredWatch(for value: SearchAlertWatch) -> Bool {
-        guard writeRecoveryPending, let current = watch, current.valid,
-              current.id == value.id, current.scope == value.scope,
-              activeScopeMatches(current),
-              let bytes = try? Data(contentsOf: file), bytes.count <= SearchAlertSchedule.maximumWatchBytes,
-              let saved = try? JSONDecoder().decode(SearchAlertWatch.self, from: bytes),
-              saved.valid, saved == current else { return false }
-        return true
+        watches = next
     }
 
     private func fetchComplete(query: DiscoveryQuery, expectedSources: [String]?) async throws -> SearchAlertSnapshot {
@@ -799,43 +859,48 @@ final class CareerSearchAlerts: ObservableObject {
         guard let summary = saved.pendingSummary else { return true }
         let identifier = SearchAlertSchedule.notificationID(watchID: saved.id, checkedAt: summary.checkedAt)
         let pending = await delivery.pendingIDs()
-            .filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }.sorted()
-        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+            .filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
+        guard isCurrent(saved, ticket: ticket) else { return false }
         let delivered = await delivery.deliveredIDs()
-        guard ticket == generation, watch?.id == saved.id, activeScopeMatches(saved) else { return false }
+        guard isCurrent(saved, ticket: ticket) else { return false }
         if !pending.contains(identifier) && !delivered.contains(identifier) {
             if pending.count >= SearchAlertSchedule.maximumPending {
-                delivery.removePending(Array(pending.prefix(pending.count - SearchAlertSchedule.maximumPending + 1)))
+                let ordered = pending.sorted { lhs, rhs in
+                    let left = Int64(lhs.split(separator: ".").last ?? "") ?? 0
+                    let right = Int64(rhs.split(separator: ".").last ?? "") ?? 0
+                    return left == right ? lhs < rhs : left < right
+                }
+                delivery.removePending(Array(ordered.prefix(pending.count - SearchAlertSchedule.maximumPending + 1)))
             }
             let locale = (NativeLanguage(rawValue: UserDefaults.standard.string(forKey: NativeLanguage.storageKey) ?? "system") ?? .system).locale
             let copy = NativeCopy(locale: locale)
             let body = summary.count == 1 ? copy("One new role matches your watched search. Open Search to review.")
                 : copy.format("{0} new roles match your watched search. Open Search to review.", [String(summary.count)])
             try await delivery.post(id: identifier, title: copy("New matching jobs"), body: body)
-            if ticket != generation || watch?.id != saved.id || !activeScopeMatches(saved) {
+            if !isCurrent(saved, ticket: ticket) {
                 delivery.removePending([identifier])
                 delivery.removeDelivered([identifier])
                 return false
             }
         }
-        try clearPendingSummary(saved)
+        try save(retiringPendingSummary(saved))
         return true
     }
 
-    private func clearPendingSummary(_ saved: SearchAlertWatch) throws {
+    private func retiringPendingSummary(_ saved: SearchAlertWatch) -> SearchAlertWatch {
         var cleared = saved
         cleared.pendingSummary = nil
         cleared.nextEligibleAt = max(cleared.nextEligibleAt, cleared.lastCheckedAt.addingTimeInterval(SearchAlertSchedule.interval))
-        try save(cleared)
-        watch = cleared
+        return cleared
     }
 
     private func pauseForDeniedPermission() async -> Bool {
         generation += 1
         SearchAlertSchedule.cancel()
-        if let watch, watch.pendingSummary != nil {
+        if watches.contains(where: { $0.pendingSummary != nil }) {
             // Retire the retry before removing iOS's evidence that it may have already been delivered.
-            do { try clearPendingSummary(watch) }
+            let cleared = watches.map { $0.pendingSummary == nil ? $0 : retiringPendingSummary($0) }
+            do { try save(cleared) }
             catch { return false }
         }
         newCount = nil
@@ -843,12 +908,19 @@ final class CareerSearchAlerts: ObservableObject {
         return permission == .denied
     }
 
-    private func clearOwnNotifications(ifCurrentGeneration ticket: Int, whileDenied: Bool = false) async {
-        let pending = await delivery.pendingIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        let delivered = await delivery.deliveredIDs().filter { $0.hasPrefix(SearchAlertSchedule.notificationPrefix) }
-        guard ticket == generation, !whileDenied || permission == .denied else { return }
-        if !pending.isEmpty { delivery.removePending(pending) }
-        if !delivered.isEmpty { delivery.removeDelivered(delivered) }
+    private func clearOwnNotifications(ifCurrentGeneration ticket: Int, whileDenied: Bool = false, watchID: UUID? = nil) async {
+        let prefix = SearchAlertSchedule.notificationPrefix + (watchID.map { $0.uuidString + "." } ?? "")
+        let sink = delivery
+        let pending = await sink.pendingIDs().filter { $0.hasPrefix(prefix) }
+        let delivered = await sink.deliveredIDs().filter { $0.hasPrefix(prefix) }
+        guard sink === delivery, !whileDenied || permission == .denied else { return }
+        if let watchID {
+            guard watch(id: watchID) == nil else { return }
+        } else {
+            guard ticket == generation else { return }
+        }
+        if !pending.isEmpty { sink.removePending(pending) }
+        if !delivered.isEmpty { sink.removeDelivered(delivered) }
     }
 }
 #endif

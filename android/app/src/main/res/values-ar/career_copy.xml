@@ -286,6 +286,7 @@
     <string name="c_409eea869cae" formatted="false">"تحقق من وظائف جديدة باستخدام \\(.applicationName)"</string>
     <string name="c_78221dec5dd2" formatted="false">"تحقّق من إعدادات iPhone لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة."</string>
     <string name="c_00cbb728c0ba" formatted="false">"تحقق من بحثي المحفوظ باستخدام \\(.applicationName)"</string>
+    <string name="c_2937cffb37ab" formatted="false">"تحقّق الآن"</string>
     <string name="c_e17f8127b606" formatted="false">"تحقق من إعلان جهة العمل الأصلي"</string>
     <string name="c_9d5c1db5282f" formatted="false">"تحقّق من حالة المراجعة"</string>
     <string name="c_feee917a8150" formatted="false">"التحقق من المواعيد النهائية المختارة"</string>
@@ -400,6 +401,7 @@
     <string name="c_1b52d32f0bf0" formatted="false">"هل تريد مسح هذه المحادثة؟"</string>
     <string name="c_a23bd2387655" formatted="false">"هل تريد مسح مساحة الهاتف هذه؟"</string>
     <string name="c_23aee864f931" formatted="false">"مسح مساحة العمل هذه من الهاتف"</string>
+    <string name="c_4f563321393f" formatted="false">"امسح التنبيهات التي تعذّرت قراءتها"</string>
     <string name="c_cd4bb74f104d" formatted="false">"مسح المراقبة غير المقروءة"</string>
     <string name="c_ea222b9c80b9" formatted="false">"مسح {0}"</string>
     <string name="c_7d9eb7acb13e" formatted="false">"إغلاق"</string>
@@ -1021,6 +1023,7 @@
     <string name="c_068109fd3f73" formatted="false">"غير مذكور"</string>
     <string name="c_e6dbc5a00c57" formatted="false">"تتضمن الملاحظات ملفك الشخصي الذي أدخلته بنفسك وسجلات التقديم وملاحظات الإيصالات وأي مسودات سجلات غير محفوظة. راجعها قبل اختيار وجهة في قائمة المشاركة."</string>
     <string name="c_f670080f24bd" formatted="false">"لا يُرسَل شيء حتى تختار وجهة وتُكمل المشاركة. تغيّر التعديلات هنا هذا التصدير فقط."</string>
+    <string name="c_0bc07caa73bb" formatted="false">"الإشعارات متوقفة في إعدادات iPhone. توقفت التنبيهات المجدولة مؤقتًا."</string>
     <string name="c_e08af38d4930" formatted="false">"الإشعارات متوقفة في إعدادات iPhone. توقفت مراقبة هذا البحث مؤقتاً."</string>
     <string name="c_779bb5e185fc" formatted="false">"الإشعارات متوقفة. فعّلها في إعدادات iPhone لمراقبة بحث."</string>
     <string name="c_bd45b83f6e1c" formatted="false">"نبّهني بالوظائف المطابقة الجديدة"</string>
@@ -1072,6 +1075,7 @@
     <string name="c_8c400b36e215" formatted="false">"فتح إعلان جهة العمل"</string>
     <string name="c_f94be240dbaa" formatted="false">"فتح إعدادات iPhone"</string>
     <string name="c_f12452359352" formatted="false">"افتح تنبيهات الوظائف"</string>
+    <string name="c_597fcee69335" formatted="false">"افتح تنبيهات الوظائف واختر بحثًا للتحقّق منه."</string>
     <string name="c_0ba141dfc200" formatted="false">"افتح وظيفة {0} في {1}"</string>
     <string name="c_30eb75ef2add" formatted="false">"فتح صفحة التقديم الرسمية"</string>
     <string name="c_f290c20c44be" formatted="false">"فتح صفحة وظائف جهة العمل الأصلية"</string>
@@ -1651,6 +1655,7 @@
     <string name="c_b2a61242bb56" formatted="false">"لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}"</string>
     <string name="c_29da179406b7" formatted="false">"تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها."</string>
+    <string name="c_eba1135885ce" formatted="false">"تعذّر إكمال فحص بعض تنبيهات الوظائف. بقيت نتائجها المحفوظة."</string>
     <string name="c_4aaaf8f21651" formatted="false">"تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد."</string>
     <string name="c_f32e7c519b0f" formatted="false">"تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم."</string>
     <string name="c_35df970ec547" formatted="false">"تحتاج بعض النصوص القديمة إلى إصلاح قبل تضمينها في نسخة احتياطية قابلة للاستخدام. احتفظ بأرشيف استرداد كامل أو أصلح التفاصيل المتأثرة أولًا."</string>
@@ -1697,9 +1702,11 @@
     <string name="c_7647f8995bd5" formatted="false">"إيقاف التقديم"</string>
     <string name="c_fb27d0aa3ef3" formatted="false">"طُلب الإيقاف أثناء التحضير للإرسال. راجع إيصالات الإرسال قبل الموافقة مجددًا."</string>
     <string name="c_84833b727bd3" formatted="false">"إيقاف المراقبة"</string>
+    <string name="c_006ace48ccb4" formatted="false">"أوقف متابعة أحد الأبحاث لإضافة بحث آخر."</string>
     <string name="c_326dbf3e6756" formatted="false">"أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك."</string>
     <string name="c_1a4f630ac1b6" formatted="false">"متوقف"</string>
     <string name="c_31d99cdedadd" formatted="false">"توقف قبل إرسال طلب التقديم هذا."</string>
+    <string name="c_5c9030ab07c1" formatted="false">"توقفت متابعة هذا البحث."</string>
     <string name="c_dd31815d797a" formatted="false">"يمنع إيقاف هذا البحث تجهيز دفعات جديدة. وقد تكتمل الطلبات التي وافقت عليها سابقًا."</string>
     <string name="c_24bd3ce20295" formatted="false">"مشكلة في التخزين. {0}"</string>
     <string name="c_e3c8d8691c70" formatted="false">"تخزين هذا الطلب ومعالجته"</string>
@@ -2094,6 +2101,7 @@
     <string name="c_b5103b656f9e" formatted="false">"تغيّر هذا البحث. ابحث مجددًا قبل مراجعة الطلبات."</string>
     <string name="c_e716e5feb66a" formatted="false">"تعذّر إكمال البحث بأمان. ابحث مجددًا قبل مراجعة الطلبات."</string>
     <string name="c_305e58748739" formatted="false">"يتجاوز هذا البحث عدد النتائج التي يمكن التحقق منها. ضيّقه ثم ابحث مجددًا."</string>
+    <string name="c_7cfc52c6d503" formatted="false">"هذا البحث قيد المتابعة بالفعل."</string>
     <string name="c_cd668f65d854" formatted="false">"هذا البحث متاح في هذه الجلسة لكن تعذّر حفظه. البحث المحفوظ السابق محفوظ دون تغيير. أعد محاولة الحفظ عندما يصبح التخزين الخاص متاحًا."</string>
     <string name="c_c231e521a0eb" formatted="false">"نتائج هذا البحث غير مكتملة. أعد البحث قبل مراجعة الطلبات."</string>
     <string name="c_218d03bc832a" formatted="false">"هذا البحث غير مكتمل. راجع تفاصيل المصدر، أو أعد البحث نفسه."</string>
@@ -2236,6 +2244,7 @@
     <string name="c_d18eb49c1ba0" formatted="false">"بانتظار مزوّد الخدمة"</string>
     <string name="c_e8d51f7276c8" formatted="false">"بانتظار إعادة المحاولة"</string>
     <string name="c_f6fe4cf944f4" formatted="false">"راقب هذه النتائج بدلاً منها"</string>
+    <string name="c_466c587c5c0f" formatted="false">"تابع هذا البحث أيضًا"</string>
     <string name="c_b7008f80e3be" formatted="false">"تتم مراقبة بحث سابق"</string>
     <string name="c_78ba40534ea8" formatted="false">"تتم مراقبة هذا البحث"</string>
     <string name="c_880a3a50e868" formatted="false">"تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً."</string>

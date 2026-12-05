@@ -7,7 +7,7 @@ struct CareerAutomationResult: Equatable {
 }
 
 enum CareerAutomationFailure: LocalizedError {
-    case emptyRole, invalidQuery(String), incompleteSearch(Int), noSavedSearch, checkInProgress, unreadableWatch, incompleteWatch
+    case emptyRole, invalidQuery(String), incompleteSearch(Int), noSavedSearch, chooseWatch, checkInProgress, unreadableWatch, incompleteWatch
 
     var errorDescription: String? {
         switch self {
@@ -15,6 +15,7 @@ enum CareerAutomationFailure: LocalizedError {
         case .invalidQuery(let issue): return issue
         case .incompleteSearch: return "Search incomplete. A complete total is unavailable."
         case .noSavedSearch: return "No watched search is saved for the current workspace."
+        case .chooseWatch: return "Open job alerts and choose a search to check."
         case .checkInProgress: return "A watched-search check is already running. Try again when it finishes."
         case .unreadableWatch: return "The saved watched search cannot be read. Its data was preserved."
         case .incompleteWatch: return "The watched search could not be checked completely. Its baseline was not changed."
@@ -120,6 +121,9 @@ struct CheckWatchedSearchIntent: AppIntent {
         switch await CareerSearchAlerts.shared.checkNow() {
         case .noSavedSearch:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.noSavedSearch.localizedMessage(locale: CareerAutomationSearch.locale),
+                                                locale: CareerAutomationSearch.locale)
+        case .chooseWatch:
+            throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.chooseWatch.localizedMessage(locale: CareerAutomationSearch.locale),
                                                 locale: CareerAutomationSearch.locale)
         case .busy:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.checkInProgress.localizedMessage(locale: CareerAutomationSearch.locale),

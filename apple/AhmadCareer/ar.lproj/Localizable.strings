@@ -284,6 +284,7 @@
 "Check for new jobs with \\(.applicationName)" = "تحقق من وظائف جديدة باستخدام \\(.applicationName)";
 "Check iPhone Settings for more Chat features. Quick prompts still work." = "تحقّق من إعدادات iPhone لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة.";
 "Check my watched search with \\(.applicationName)" = "تحقق من بحثي المحفوظ باستخدام \\(.applicationName)";
+"Check now" = "تحقّق الآن";
 "Check original employer posting" = "تحقق من إعلان جهة العمل الأصلي";
 "Check review status" = "تحقّق من حالة المراجعة";
 "Check selected deadlines" = "التحقق من المواعيد النهائية المختارة";
@@ -398,6 +399,7 @@
 "Clear this chat?" = "هل تريد مسح هذه المحادثة؟";
 "Clear this phone workspace?" = "هل تريد مسح مساحة الهاتف هذه؟";
 "Clear this workspace from this phone" = "مسح مساحة العمل هذه من الهاتف";
+"Clear unreadable alerts" = "امسح التنبيهات التي تعذّرت قراءتها";
 "Clear unreadable watch" = "مسح المراقبة غير المقروءة";
 "Clear {0}" = "مسح {0}";
 "Close" = "إغلاق";
@@ -1019,6 +1021,7 @@
 "Not stated" = "غير مذكور";
 "Notes include your self-entered profile, application records, receipt notes and any unsaved record drafts. Review them before choosing a destination in the share sheet." = "تتضمن الملاحظات ملفك الشخصي الذي أدخلته بنفسك وسجلات التقديم وملاحظات الإيصالات وأي مسودات سجلات غير محفوظة. راجعها قبل اختيار وجهة في قائمة المشاركة.";
 "Nothing is sent until you choose a destination and finish sharing. Edits here change only this export." = "لا يُرسَل شيء حتى تختار وجهة وتُكمل المشاركة. تغيّر التعديلات هنا هذا التصدير فقط.";
+"Notifications are off in iPhone Settings. Scheduled alerts are paused." = "الإشعارات متوقفة في إعدادات iPhone. توقفت التنبيهات المجدولة مؤقتًا.";
 "Notifications are off in iPhone Settings. This watch is paused." = "الإشعارات متوقفة في إعدادات iPhone. توقفت مراقبة هذا البحث مؤقتاً.";
 "Notifications are off. Enable them in iPhone Settings to watch a search." = "الإشعارات متوقفة. فعّلها في إعدادات iPhone لمراقبة بحث.";
 "Notify me about new matches" = "نبّهني بالوظائف المطابقة الجديدة";
@@ -1070,6 +1073,7 @@
 "Open employer posting" = "فتح إعلان جهة العمل";
 "Open iPhone Settings" = "فتح إعدادات iPhone";
 "Open job alerts" = "افتح تنبيهات الوظائف";
+"Open job alerts and choose a search to check." = "افتح تنبيهات الوظائف واختر بحثًا للتحقّق منه.";
 "Open job: {0} in {1}" = "افتح وظيفة {0} في {1}";
 "Open official application" = "فتح صفحة التقديم الرسمية";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
@@ -1649,6 +1653,7 @@
 "Some employer checks were incomplete: {0}" = "لم تكتمل بعض عمليات التحقق لدى جهات العمل: {0}";
 "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها.";
+"Some job alerts could not finish. Their saved results are kept." = "تعذّر إكمال فحص بعض تنبيهات الوظائف. بقيت نتائجها المحفوظة.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "تحتاج بعض النصوص القديمة إلى إصلاح قبل تضمينها في نسخة احتياطية قابلة للاستخدام. احتفظ بأرشيف استرداد كامل أو أصلح التفاصيل المتأثرة أولًا.";
@@ -1695,9 +1700,11 @@
 "Stop this run" = "إيقاف التقديم";
 "Stop was requested while preparing to send. Review receipts before approving again." = "طُلب الإيقاف أثناء التحضير للإرسال. راجع إيصالات الإرسال قبل الموافقة مجددًا.";
 "Stop watching" = "إيقاف المراقبة";
+"Stop watching one search to add another." = "أوقف متابعة أحد الأبحاث لإضافة بحث آخر.";
 "Stop your queued applications in Apply before changing the applied mark. Your notes draft is kept." = "أوقف الطلبات المنتظرة في قسم التقديم قبل تغيير علامة التقديم. احتُفظ بمسودة ملاحظاتك.";
 "Stopped" = "متوقف";
 "Stopped before this application was sent." = "توقف قبل إرسال طلب التقديم هذا.";
+"Stopped watching that search." = "توقفت متابعة هذا البحث.";
 "Stopping this search prevents future batches. Previously approved applications may still finish." = "يمنع إيقاف هذا البحث تجهيز دفعات جديدة. وقد تكتمل الطلبات التي وافقت عليها سابقًا.";
 "Storage problem. {0}" = "مشكلة في التخزين. {0}";
 "Store and process this application" = "تخزين هذا الطلب ومعالجته";
@@ -2092,6 +2099,7 @@
 "This search changed. Search again before reviewing applications." = "تغيّر هذا البحث. ابحث مجددًا قبل مراجعة الطلبات.";
 "This search could not be completed safely. Search again before reviewing applications." = "تعذّر إكمال البحث بأمان. ابحث مجددًا قبل مراجعة الطلبات.";
 "This search exceeds the results that can be verified. Narrow it and search again." = "يتجاوز هذا البحث عدد النتائج التي يمكن التحقق منها. ضيّقه ثم ابحث مجددًا.";
+"This search is already watched." = "هذا البحث قيد المتابعة بالفعل.";
 "This search is available in this session but could not be saved. The earlier saved search is preserved. Retry saving when private storage is available." = "هذا البحث متاح في هذه الجلسة لكن تعذّر حفظه. البحث المحفوظ السابق محفوظ دون تغيير. أعد محاولة الحفظ عندما يصبح التخزين الخاص متاحًا.";
 "This search is incomplete. Retry it before reviewing applications." = "نتائج هذا البحث غير مكتملة. أعد البحث قبل مراجعة الطلبات.";
 "This search is incomplete. Review the source details, or retry the same search." = "هذا البحث غير مكتمل. راجع تفاصيل المصدر، أو أعد البحث نفسه.";
@@ -2234,6 +2242,7 @@
 "Waiting for provider" = "بانتظار مزوّد الخدمة";
 "Waiting to retry" = "بانتظار إعادة المحاولة";
 "Watch these results instead" = "راقب هذه النتائج بدلاً منها";
+"Watch this search too" = "تابع هذا البحث أيضًا";
 "Watching a previous search" = "تتم مراقبة بحث سابق";
 "Watching this search" = "تتم مراقبة هذا البحث";
 "Watching this search. Earlier matches will not trigger an alert." = "تتم مراقبة هذا البحث. لن تُرسل تنبيهات للوظائف التي ظهرت سابقاً.";

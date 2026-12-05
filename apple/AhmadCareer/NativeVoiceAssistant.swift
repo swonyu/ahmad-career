@@ -1176,12 +1176,21 @@ struct NativeVoiceAssistant: View {
     }
 
     private func checkWatchedSearch() async -> String {
-        guard let watchID = savedJobAlertID, applications.workspaceScope == discovery.currentScope else {
+        guard let firstWatchID = savedJobAlertID, applications.workspaceScope == discovery.currentScope else {
             return CareerAutomationFailure.noSavedSearch.localizedMessage(locale: l10n.locale)
         }
-        switch await searchAlerts.checkNow() {
+        let matchingWatchID: UUID?
+        if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources {
+            matchingWatchID = searchAlerts.watch(matching: query, sources: sources)?.id
+        } else {
+            matchingWatchID = nil
+        }
+        switch await searchAlerts.checkNow(watchID: matchingWatchID) {
         case .noSavedSearch:
             return CareerAutomationFailure.noSavedSearch.localizedMessage(locale: l10n.locale)
+        case .chooseWatch:
+            replyDestination = .manageJobAlerts
+            return CareerAutomationFailure.chooseWatch.localizedMessage(locale: l10n.locale)
         case .busy:
             return CareerAutomationFailure.checkInProgress.localizedMessage(locale: l10n.locale)
         case .unreadable:
@@ -1190,7 +1199,7 @@ struct NativeVoiceAssistant: View {
             return CareerAutomationFailure.incompleteWatch.localizedMessage(locale: l10n.locale)
         case .complete(let count, let titles, let earlierPendingCount):
             guard !Task.isCancelled else { return "" }
-            if savedJobAlertID == watchID { replyDestination = .manageJobAlerts }
+            if searchAlerts.watch(id: matchingWatchID ?? firstWatchID) != nil { replyDestination = .manageJobAlerts }
             if earlierPendingCount > 0 {
                 return l10n.format("{0} new jobs found. {1} earlier jobs are still awaiting their scheduled notification.",
                                    [count.formatted(.number.locale(l10n.locale)),
