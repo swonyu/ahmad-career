@@ -668,7 +668,11 @@ final class CareerFinderUITests: XCTestCase {
         guard readiness == .completed else { return }
         let placeholder = field.placeholderValue
         let isSecure = field.elementType == .secureTextField
-        guard let value = field.value as? String else {
+        let observed = field.value
+        // A blank text field can expose its placeholder with a nil value on iPhone.
+        let canTypeIntoBlankField = observed == nil && field.elementType == .textField
+            && placeholder?.isEmpty == false && !text.isEmpty
+        guard let value = (observed as? String) ?? (canTypeIntoBlankField ? "" : nil) else {
             capture("replacement-value-unavailable", app: app)
             print(app.debugDescription)
             XCTFail("The actual field value must be readable before editing"); return
@@ -6700,7 +6704,7 @@ final class CareerFinderUITests: XCTestCase {
         let title = "Synthetic follow-up layout role"
         let app = launch(largeText: true, languages: language)
         addLocalOpportunity(in: app, title: title)
-        tab("heart", in: app)
+        tab(language == "(ar)" ? "المحفوظات" : "Saved", in: app)
         let filter = element("saved.filter", app: app)
         reveal(filter, in: app); filter.tap(); chooseMenu(followUps, in: app)
         let showAll = element("saved.empty.showAll", app: app)
@@ -6733,7 +6737,7 @@ final class CareerFinderUITests: XCTestCase {
         captureObservation("followup-large-\(language)-record", app: app,
                            details: "Application date: \(date.frame); label: \(date.label)")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        tab("gearshape", in: app)
+        tab(language == "(ar)" ? "الإعدادات" : "Settings", in: app)
         let reminder = element("settings.followUpReminders", app: app)
         reveal(reminder, in: app)
         let before = reminder.value as? String ?? ""
@@ -6774,7 +6778,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func reminderPermissionLargeType(language: String, actionLabel: String) {
         let app = launch(largeText: true, languages: language)
-        tab("gearshape", in: app)
+        tab(language == "(ar)" ? "الإعدادات" : "Settings", in: app)
         let reminder = element("settings.followUpReminders", app: app)
         reveal(reminder, in: app)
         let before = reminder.value as? String ?? ""
@@ -6808,7 +6812,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func savedRecordDateLargeType(language: String, applicationDate: String) {
         let app = launch(largeText: true, languages: language, savedComparison: true)
-        tab("heart", in: app)
+        tab(language == "(ar)" ? "المحفوظات" : "Saved", in: app)
         let role = app.staticTexts["Service Designer"].firstMatch
         reveal(role, in: app); role.tap()
         let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", applicationDate)).firstMatch
