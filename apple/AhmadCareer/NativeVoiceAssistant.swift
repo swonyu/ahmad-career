@@ -520,7 +520,6 @@ struct NativeVoiceAssistant: View {
     @StateObject private var audio = CareerVoiceAudio()
     @ObservedObject private var searchAlerts = CareerSearchAlerts.shared
     @FocusState private var composing: Bool
-    @State private var focusFollowUp = false
     @State private var question = ""
     @State private var reply: String?
     @State private var turns: [CareerChatTurn] = []
@@ -543,35 +542,17 @@ struct NativeVoiceAssistant: View {
         NavigationStack {
             ScrollViewReader { scroll in
                 NativeForm {
-                    Section {
-                        TextField(l10n("Ask a question"), text: $question,
-                                  prompt: Text(l10n("Ask a question")).foregroundColor(NativeDesign.muted), axis: .vertical)
-                            .lineLimit(2...5)
-                            .focused($composing)
-                            .disabled(audio.phase != .idle || working != nil)
-                            .accessibilityIdentifier("voice.question")
-                            .id("voice.question")
-                            .task(id: focusFollowUp) {
-                                guard focusFollowUp else { return }
-                                await Task.yield()
-                                guard !Task.isCancelled, focusFollowUp else { return }
-                                composing = true
-                                focusFollowUp = false
-                            }
-                        if !composing { composerActions }
-                        if reply == nil, !composing, trimmedQuestion.isEmpty, working == nil, audio.phase == .idle,
-                           !applications.profileReadiness.resumeReady {
-                            chooseCVButton
-                        }
-                        if let issue = audio.issue {
-                            Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
+                    if showQuickPrompts, reply == nil,
+                       let notice = CareerVoiceAction.appleAvailability(locale: speechLocale).notice {
+                        Section {
+                            Text(l10n(notice))
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("chat.appleIntelligenceStatus")
                         }
                     }
                     if working != nil { ProgressView(l10n("Working…")) }
                     replySection
-                    if !composing, trimmedQuestion.isEmpty, readyToSend {
-                        quickPrompts
-                    }
                     if !turns.isEmpty {
                         Section {
                             DisclosureGroup(l10n("Conversation")) {
@@ -585,14 +566,7 @@ struct NativeVoiceAssistant: View {
                         }
                     }
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if composing {
-                        composerActions
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 6)
-                            .background(.bar)
-                    }
-                }
+                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
                 .task(id: turns.last?.id) {
                     guard reply != nil, dynamicTypeSize.isAccessibilitySize || turns.last?.revealReply == true else { return }
                     await Task.yield()
@@ -602,10 +576,7 @@ struct NativeVoiceAssistant: View {
                 .toolbar {
                     if reply != nil, readyToSend, !composing {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                scroll.scrollTo("voice.question", anchor: .top)
-                                focusFollowUp = true
-                            } label: {
+                            Button { composing = true } label: {
                                 Label(l10n("Ask a follow-up"), systemImage: "square.and.pencil")
                                     .labelStyle(.iconOnly)
                             }.accessibilityIdentifier("chat.followUpComposer")
@@ -739,17 +710,33 @@ struct NativeVoiceAssistant: View {
         }
     }
 
-    private var composerActions: some View {
-        HStack(spacing: 12) {
-            Button { ask(question, speak: fromMicrophone) } label: {
-                Text(l10n("Ask"))
-                    .foregroundStyle(NativeDesign.actionText)
-                    .frame(minWidth: 44, minHeight: 44)
+    private var composer: some View {
+        VStack(spacing: 6) {
+            if showQuickPrompts { quickPrompts }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    TextField(l10n("Ask a question"), text: $question,
+                              prompt: Text(l10n("Ask a question")).foregroundColor(NativeDesign.muted), axis: .vertical)
+                        .lineLimit(1...5)
+                        .focused($composing)
+                        .disabled(audio.phase != .idle || working != nil)
+                        .accessibilityIdentifier("voice.question")
+                        .padding(12)
+                        .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: 14))
+                    composerActions
+                }
+                if let issue = audio.issue {
+                    Text(l10n(issue)).font(.footnote).foregroundStyle(.secondary)
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!canAsk)
-            .accessibilityIdentifier("voice.ask")
-            Spacer()
+            .padding(.horizontal, 16)
+        }
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private var composerActions: some View {
+        HStack(spacing: 4) {
             if composing {
                 Button { composing = false } label: {
                     Label(l10n("Done typing"), systemImage: "keyboard.chevron.compact.down")
@@ -772,7 +759,19 @@ struct NativeVoiceAssistant: View {
                 }.buttonStyle(.borderless).disabled(working != nil)
                     .accessibilityIdentifier("voice.listen")
             }
+            Button { ask(question, speak: fromMicrophone) } label: {
+                Image(systemName: "arrow.up")
+                    .foregroundStyle(canAsk ? NativeDesign.actionText : NativeDesign.muted)
+                    .frame(width: 44, height: 44)
+                    .background(canAsk ? NativeDesign.actionFill : NativeDesign.surface, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAsk)
+            .accessibilityLabel(l10n("Ask"))
+            .accessibilityIdentifier("voice.ask")
         }
+        .font(.system(size: 19, weight: .semibold))
+        .tint(NativeDesign.accent)
     }
 
     private var speechLocale: Locale {
@@ -783,90 +782,110 @@ struct NativeVoiceAssistant: View {
     private var readyToSend: Bool { audio.phase == .idle && working == nil }
     private var canAsk: Bool { readyToSend && !trimmedQuestion.isEmpty }
 
+    private var showQuickPrompts: Bool { !composing && trimmedQuestion.isEmpty && readyToSend }
+    private var cvPromptTitle: String {
+        l10n.locale.language.languageCode?.identifier == "ar" ? "Résumé" : "CV"
+    }
+
     private var quickPrompts: some View {
         let searchID = discovery.searchSessionID
         let revision = discovery.searchRevision
         let needsSearchActions = ignoredSearchSessionID != searchID && resultSearchSessionID != searchID
-        return Section(l10n("Quick prompts")) {
-            quickPrompt("Find my next step", action: .nextStep, id: "nextStep", icon: "checklist")
-            if !applications.availableReviews.isEmpty {
-                if replyDestination != .continueReview {
-                    quickPrompt("Continue application review", action: .open(.continueReview), id: "continueReview", icon: "doc.text")
+        return ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                quickPrompt("Next", command: "Find my next step", action: .nextStep, id: "nextStep", icon: "checklist")
+                if !applications.availableReviews.isEmpty {
+                    if replyDestination != .continueReview {
+                        quickPrompt("Continue", command: "Continue application review", action: .open(.continueReview),
+                                    id: "continueReview", icon: "doc.text")
+                    }
+                } else if needsSearchActions, (discovery.reviewMatchCount(at: revision) ?? 0) > 0 {
+                    quickPrompt("Review", command: "Review this search", action: .open(.searchReview),
+                                id: "reviewSearch", icon: "list.clipboard")
                 }
-            } else if needsSearchActions, (discovery.reviewMatchCount(at: revision) ?? 0) > 0 {
-                quickPrompt("Review this search", action: .open(.searchReview), id: "reviewSearch", icon: "list.clipboard")
-            }
-            if ignoredSearchSessionID != searchID, let job = firstResult(at: revision) {
-                if currentJobToSave != job, !applications.containsOpportunity(url: job.url) {
-                    quickPrompt("Save the first job", action: .saveFirstResult, id: "saveFirst", icon: "bookmark")
+                if ignoredSearchSessionID != searchID, let job = firstResult(at: revision) {
+                    if currentJobToSave != job, !applications.containsOpportunity(url: job.url) {
+                        quickPrompt("Save", command: "Save the first job", action: .saveFirstResult,
+                                    id: "saveFirst", icon: "bookmark")
+                    }
+                    quickPrompt("Compare", command: "Compare the first result with my CV", action: .compareFirstResult,
+                                id: "compareFirst", icon: "checklist")
                 }
-                quickPrompt("Compare the first result with my CV", action: .compareFirstResult, id: "compareFirst", icon: "checklist")
-            }
-            if savedJobAlertID != nil {
-                if !searchAlerts.busy && !searchAlerts.storageProblem {
-                    quickPrompt("Check watched search now", action: .checkWatchedSearch, id: "checkWatch", icon: "arrow.clockwise")
+                if savedJobAlertID != nil {
+                    if !searchAlerts.busy && !searchAlerts.storageProblem {
+                        quickPrompt("Matches", command: "Check watched search now", action: .checkWatchedSearch,
+                                    id: "checkWatch", icon: "arrow.clockwise")
+                    }
+                    if replyDestination != .manageJobAlerts {
+                        quickPrompt("Alerts", command: "Open job alerts", action: .open(.manageJobAlerts),
+                                    id: "manageAlerts", icon: "bell")
+                    }
+                } else if needsSearchActions, discovery.canOpenSearchAlerts(at: revision) {
+                    quickPrompt("Alerts", command: "Set up job alerts", action: .open(.jobAlerts),
+                                id: "watchSearch", icon: "bell.badge")
                 }
-                if replyDestination != .manageJobAlerts {
-                    quickPrompt("Open job alerts", action: .open(.manageJobAlerts), id: "manageAlerts", icon: "bell")
+                if applications.profileReadiness.resumeReady {
+                    quickPrompt(cvPromptTitle, command: "Find jobs from my CV",
+                                action: .searchFromCV(DiscoveryQuery(sources: discovery.query.sources)),
+                                id: "findFromCV", icon: "doc.text.magnifyingglass")
+                } else if replyDestination != .cvPicker {
+                    Button { profileRoute = .chooseCV } label: {
+                        promptChip(cvPromptTitle, icon: "doc.badge.plus")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(l10n("Choose a PDF CV"))
+                    .accessibilityIdentifier("chat.chooseCV")
                 }
-            } else if needsSearchActions, discovery.canOpenSearchAlerts(at: revision) {
-                quickPrompt("Set up job alerts", action: .open(.jobAlerts), id: "watchSearch", icon: "bell.badge")
+                quickPrompt("Follow-ups", command: "How many follow-ups are due?", action: .followUps,
+                            id: "followUps", icon: "calendar")
+                quickPrompt("Status", command: "What is my application status?", action: .applicationStatus,
+                            id: "applicationStatus", icon: "list.bullet.rectangle")
             }
-            if applications.profileReadiness.resumeReady {
-                quickPrompt("Find jobs from my CV", action: .searchFromCV(DiscoveryQuery(sources: discovery.query.sources)),
-                            id: "findFromCV", icon: "magnifyingglass")
-            } else if reply != nil, replyDestination != .cvPicker {
-                chooseCVButton
-            }
-            quickPrompt("How many follow-ups are due?", action: .followUps, id: "followUps", icon: "calendar")
-            quickPrompt("What is my application status?", action: .applicationStatus, id: "applicationStatus", icon: "list.bullet.rectangle")
-            if reply == nil, let notice = CareerVoiceAction.appleAvailability(locale: speechLocale).notice {
-                Text(l10n(notice))
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("chat.appleIntelligenceStatus")
-            }
+            .padding(.horizontal, 16)
         }
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("chat.quickPrompts")
     }
 
-    private func quickPrompt(_ command: String, action: CareerVoiceAction, id: String, icon: String) -> some View {
+    private func quickPrompt(_ title: String, command: String, action: CareerVoiceAction, id: String, icon: String) -> some View {
         Button {
-            guard !composing, trimmedQuestion.isEmpty else { return }
+            guard showQuickPrompts else { return }
             ask(l10n(command), quickAction: action, revealReply: true)
         } label: {
-            promptLabel(command, icon: icon)
+            promptChip(title, icon: icon)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(l10n(command))
         .accessibilityHint(l10n("Sends this prompt to Chat"))
         .accessibilityIdentifier("chat.prompt." + id)
     }
 
-    private func promptLabel(_ title: String, icon: String) -> some View {
-        HStack(spacing: 12) {
+    private func promptChip(_ title: String, icon: String) -> some View {
+        HStack(spacing: 6) {
             if !dynamicTypeSize.isAccessibilitySize {
-                Image(systemName: icon)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(NativeDesign.accent)
-                    .frame(width: 36, height: 36)
-                    .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
+                Image(systemName: icon).accessibilityHidden(true)
             }
-            Text(l10n(title))
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(l10n(title)).fixedSize()
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(NativeDesign.accent)
+        .padding(.horizontal, 12)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(NativeDesign.surface, in: Capsule())
+        .overlay { Capsule().strokeBorder(NativeDesign.border, lineWidth: 1) }
+        .contentShape(Capsule())
     }
 
     private var chooseCVButton: some View {
         Button { profileRoute = .chooseCV } label: {
-            promptLabel("Choose a PDF CV", icon: "doc.badge.plus")
+            Label(l10n("Choose a PDF CV"), systemImage: "doc.badge.plus")
                 .foregroundStyle(NativeDesign.accent)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 44)
         }.accessibilityIdentifier("chat.chooseCV")
     }
 
     private func cancel() {
-        focusFollowUp = false
         startingVoice?.cancel()
         working?.cancel()
         if let pendingDraft, pendingDraft.scope == applications.workspaceScope,

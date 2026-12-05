@@ -117,6 +117,7 @@
 "After a successful search, ask “Watch this search” in Chat." = "After a successful search, ask “Watch this search” in Chat.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application.";
 "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account.";
+"Alerts" = "Alerts";
 "All" = "All";
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "All eligible results were handled in reviewed batches. Check receipts for actual outcomes.";
 "All roles" = "All roles";
@@ -474,6 +475,7 @@
 "Connection tokens, account passwords and application approval authority are excluded. Only PDF bytes already held by this phone can be included." = "Connection tokens, account passwords and application approval authority are excluded. Only PDF bytes already held by this phone can be included.";
 "Contact me about future roles" = "Contact me about future roles";
 "Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed." = "Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed.";
+"Continue" = "Continue";
 "Continue after blocked batch" = "Continue after blocked batch";
 "Continue an earlier review" = "Continue an earlier review";
 "Continue application review" = "Continue application review";
@@ -926,6 +928,7 @@
 "Mark as not applied" = "Mark as not applied";
 "Mark as not applied?" = "Mark as not applied?";
 "Mark not applied" = "Mark not applied";
+"Matches" = "Matches";
 "Matches returned location text only. Confirm the worksite and spelling with the employer." = "Matches returned location text only. Confirm the worksite and spelling with the employer.";
 "Matching links are kept once. Different record details stay available for review. Removed links stay removed." = "Matching links are kept once. Different record details stay available for review. Removed links stay removed.";
 "Merge into this workspace?" = "Merge into this workspace?";
@@ -958,6 +961,7 @@
 "New only" = "New only";
 "New since my last search" = "New since my last search";
 "New to this search" = "New to this search";
+"Next" = "Next";
 "Next action due date, YYYY-MM-DD" = "Next action due date, YYYY-MM-DD";
 "Next action saved on this phone." = "Next action saved on this phone.";
 "No" = "No";
@@ -1388,6 +1392,7 @@
 "Retry this search" = "Retry this search";
 "Return to Saved to see your current opportunities." = "Return to Saved to see your current opportunities.";
 "Reuse your contact details" = "Reuse your contact details";
+"Review" = "Review";
 "Review LinkedIn suggestions" = "Review LinkedIn suggestions";
 "Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept." = "Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept.";
 "Review all incoming details" = "Review all incoming details";
@@ -1461,6 +1466,7 @@
 "Run a search first to open a job." = "Run a search first to open a job.";
 "Run a search first, then ask me to analyze the first result." = "Run a search first, then ask me to analyze the first result.";
 "Run approved test applications" = "Run approved test applications";
+"Résumé" = "Résumé";
 "Résumé: " = "Résumé: ";
 "Résumé: {0}" = "Résumé: {0}";
 "SAR" = "SAR";

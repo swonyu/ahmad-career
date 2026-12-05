@@ -55,7 +55,11 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func tap(_ identifier: String, in app: XCUIApplication) {
         let element = app.buttons[identifier]
-        reveal(element, in: app)
+        if identifier.hasPrefix("chat.prompt.") {
+            revealChatPromptChip(element, in: app)
+        } else {
+            reveal(element, in: app)
+        }
         element.tap()
     }
 

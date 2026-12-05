@@ -119,6 +119,7 @@
     <string name="c_36da29e0c14f" formatted="false">"After a successful search, ask “Watch this search” in Chat."</string>
     <string name="c_db5ee5931bfc" formatted="false">"After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application."</string>
     <string name="c_efa2fa18c655" formatted="false">"After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account."</string>
+    <string name="c_f62e9267d196" formatted="false">"Alerts"</string>
     <string name="c_a52ace420f21" formatted="false">"All"</string>
     <string name="c_e5a88af43d86" formatted="false">"All eligible results were handled in reviewed batches. Check receipts for actual outcomes."</string>
     <string name="c_78f133afd3ec" formatted="false">"All roles"</string>
@@ -476,6 +477,7 @@
     <string name="c_de692afb9db6" formatted="false">"Connection tokens, account passwords and application approval authority are excluded. Only PDF bytes already held by this phone can be included."</string>
     <string name="c_3470f8edb26a" formatted="false">"Contact me about future roles"</string>
     <string name="c_4e3a73d09dcf" formatted="false">"Continuation is paused on this phone for a stop request. Refresh receipts to check the service outcome, or request Stop again if needed."</string>
+    <string name="c_31fbef162594" formatted="false">"Continue"</string>
     <string name="c_482e08ecc080" formatted="false">"Continue after blocked batch"</string>
     <string name="c_d103383a6037" formatted="false">"Continue an earlier review"</string>
     <string name="c_fb7ffde3e3d0" formatted="false">"Continue application review"</string>
@@ -928,6 +930,7 @@
     <string name="c_0bc07dccc443" formatted="false">"Mark as not applied"</string>
     <string name="c_ec68113a7b23" formatted="false">"Mark as not applied?"</string>
     <string name="c_08c1cca2e44c" formatted="false">"Mark not applied"</string>
+    <string name="c_98abff28a940" formatted="false">"Matches"</string>
     <string name="c_1353de508aa5" formatted="false">"Matches returned location text only. Confirm the worksite and spelling with the employer."</string>
     <string name="c_f5f50e058667" formatted="false">"Matching links are kept once. Different record details stay available for review. Removed links stay removed."</string>
     <string name="c_91b006996252" formatted="false">"Merge into this workspace?"</string>
@@ -960,6 +963,7 @@
     <string name="c_096ced4bd35d" formatted="false">"New only"</string>
     <string name="c_42dd7dd0ccfd" formatted="false">"New since my last search"</string>
     <string name="c_5b7f0bfa9a4f" formatted="false">"New to this search"</string>
+    <string name="c_1ff57a29d7c9" formatted="false">"Next"</string>
     <string name="c_47e062aefb36" formatted="false">"Next action due date, YYYY-MM-DD"</string>
     <string name="c_28e775e77fc6" formatted="false">"Next action saved on this phone."</string>
     <string name="c_1ea442a134b2" formatted="false">"No"</string>
@@ -1390,6 +1394,7 @@
     <string name="c_de68d74c28a1" formatted="false">"Retry this search"</string>
     <string name="c_4551cb19614f" formatted="false">"Return to Saved to see your current opportunities."</string>
     <string name="c_8d783b004b32" formatted="false">"Reuse your contact details"</string>
+    <string name="c_aff0766a5290" formatted="false">"Review"</string>
     <string name="c_dfe6018d2c7f" formatted="false">"Review LinkedIn suggestions"</string>
     <string name="c_2b259c4de0d2" formatted="false">"Review a Career Finder iPhone or Android backup before merging it here. You choose whether to replace profile fields or the last search. Existing notes and conflicting history versions are kept."</string>
     <string name="c_ecdc48ba1b69" formatted="false">"Review all incoming details"</string>
@@ -1463,6 +1468,7 @@
     <string name="c_4872d28b3f4b" formatted="false">"Run a search first to open a job."</string>
     <string name="c_72117b1f7378" formatted="false">"Run a search first, then ask me to analyze the first result."</string>
     <string name="c_caa413ba667e" formatted="false">"Run approved test applications"</string>
+    <string name="c_9d750fae7486" formatted="false">"Résumé"</string>
     <string name="c_5f5bad2bdca1" formatted="false">"Résumé: "</string>
     <string name="c_631afde3167c" formatted="false">"Résumé: {0}"</string>
     <string name="c_c00b2014ab00" formatted="false">"SAR"</string>
