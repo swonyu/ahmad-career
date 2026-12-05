@@ -237,6 +237,7 @@
 "Automatic submission is unavailable for this connection. Refresh availability or apply on the employer's website." = "الإرسال التلقائي غير متاح لهذا الاتصال. حدّث حالة الإتاحة أو قدّم من موقع جهة العمل.";
 "Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website." = "الإرسال التلقائي غير متاح لهذا الاتصال. عُد إلى مساحة التقديم لتحديث حالة الإتاحة، أو استخدم موقع جهة العمل.";
 "Available" = "متاح";
+"Awaiting a status · {0}" = "بانتظار حالة التقديم · {0}";
 "Awaiting outcome" = "بانتظار النتيجة";
 "Back" = "رجوع";
 "Back to Saved" = "العودة إلى المحفوظات";
@@ -244,6 +245,7 @@
 "Basic pay for chosen period" = "الأجر الأساسي للفترة المختارة";
 "Basic pay for chosen period, " = "الأجر الأساسي للفترة المختارة، ";
 "Basic pay for chosen period, {0}" = "الأجر الأساسي للفترة المختارة، {0}";
+"Batch activity" = "نشاط الدفعة";
 "Before each application, check that role's deadline and current vacancy status directly with the employer." = "قبل كل تقديم، تحقّق مباشرةً لدى جهة العمل من آخر موعد للتقديم وما إذا كانت الوظيفة لا تزال شاغرة.";
 "Before each application, check that role's experience and other requirements." = "قبل كل تقديم، تحقّق من متطلبات الخبرة والمتطلبات الأخرى للوظيفة.";
 "Before your application review" = "قبل مراجعة طلبك";
@@ -306,6 +308,7 @@
 "Checked now" = "تم التحقق الآن";
 "Checked {0}" = "تم التحقق {0}";
 "Checking LinkedIn sign-in availability" = "جارٍ التحقق من توفر تسجيل الدخول عبر LinkedIn";
+"Checking application status…" = "جارٍ التحقق من حالة التقديم…";
 "Checking employer boards…" = "جارٍ التحقق من صفحات وظائف جهات العمل…";
 "Checking sign-in availability…" = "جارٍ التحقق من توفر تسجيل الدخول…";
 "Checking the result before any further submission. " = "يجري التحقق من النتيجة قبل أي إرسال آخر. ";
@@ -496,6 +499,7 @@
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "صحّح الأحرف غير المكتملة قبل إرسال هذه المعلومات. سجلاتك السابقة محفوظة.";
 "Could not be reached" = "تعذّر الوصول";
 "Couldn’t check sign-in availability." = "تعذّر التحقق من توفر تسجيل الدخول.";
+"Couldn’t refresh application status." = "تعذّر تحديث حالة التقديم.";
 "Count due follow-ups with \\(.applicationName)" = "احسب المتابعات المستحقة باستخدام \\(.applicationName)";
 "Count due job follow-ups" = "عدّ الوظائف المستحقة للمتابعة";
 "Country" = "الدولة";
@@ -864,6 +868,7 @@
 "Latest saved profile" = "أحدث ملف شخصي محفوظ";
 "Leave countries blank for any country, or enter two-letter country codes separated by commas. These preferences describe your goals; they do not establish work authorization or qualify you for a role." = "اترك البلدان فارغة إذا لم تكن لديك تفضيلات، أو أدخل رموزًا من حرفين مفصولة بفواصل. تصف هذه التفضيلات أهدافك؛ ولا تثبت تصريح العمل أو أهليتك لوظيفة.";
 "Leave the application date blank if you do not know it. Dates keep the day you selected when your time zone changes. Follow-ups appear in Saved; no notification or message is sent." = "اترك تاريخ التقديم فارغًا إذا لم تكن تعرفه. تحتفظ التواريخ باليوم الذي اخترته عند تغيير منطقتك الزمنية. تظهر المتابعات في «المحفوظات»؛ ولا يُرسل أي إشعار أو رسالة.";
+"Left to review · {0}" = "المتبقي للمراجعة · {0}";
 "Lever" = "Lever";
 "Lever board" = "صفحة وظائف Lever";
 "Lever · eligibility checked at review" = "Lever · تُفحص أهلية التقديم عند المراجعة";
@@ -2199,6 +2204,7 @@
 "Version" = "الإصدار";
 "Version saved" = "تاريخ حفظ النسخة";
 "View" = "عرض";
+"View batch activity" = "عرض نشاط الدفعة";
 "View employer / existing application" = "عرض جهة العمل / الطلب الحالي";
 "View employer board status" = "عرض حالة صفحات التوظيف";
 "View follow-ups" = "عرض المتابعات";

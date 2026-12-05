@@ -1598,6 +1598,15 @@ enum ApplicationPostingIdentity {
         return ReviewSplit(ready: ready, blocked: blocked, unidentifiedEligible: unidentifiedEligible)
     }
 
+    /// Only a receipt tied to the posting and plan approved in this run belongs in its activity view.
+    static func approvedReceiptIdentity(_ receipt: [String: ApplicationValue], jobs: [[String: ApplicationValue]],
+                                        submittedBatches: [String: Set<String>]) -> String? {
+        guard let planID = nonempty(receipt["planId"]?.string), let approved = submittedBatches[planID] else { return nil }
+        let linked = postingIdentities(receipt, jobs: jobs)
+        guard linked.count == 1, let identity = linked.first, approved.contains(identity) else { return nil }
+        return identity
+    }
+
     /// A later batch opens only when every accepted posting has a settled receipt from one of these submitted plans
     /// and none of those plans still has an open receipt for it. Settlement uses `receiptIsSettled`: verified confirmation,
     /// rejection, or cancellation. Another plan, an extra row, a missing link, or links that disagree do not settle a posting.

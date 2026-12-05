@@ -1344,10 +1344,11 @@ private struct NativeCurrentSearchApply: View {
     @State private var completedIdentities = Set<String>()
     @State private var skippedIdentities = Set<String>()
     @State private var blockedReasons: [String: String] = [:]
-    @State private var submittedIdentities = Set<String>()
-    @State private var submittedPlanIDs = Set<String>()
+    @State private var submittedBatches: [String: Set<String>] = [:]
+    @State private var latestSubmittedPlanID: String?
     @State private var activeBatch: [DiscoveryJob] = []
     @State private var reviewSheet = false
+    @State private var showingBatchActivity = false
     @State private var rereviewChoices = false
     @State private var continueRereviewOnDismiss = false
     @State private var rereviewPreparationConsent = false
@@ -1579,12 +1580,13 @@ private struct NativeCurrentSearchApply: View {
                     && applications.answers[id]?["consentMarketing"]?.bool != nil
             })
     }
+    private var submittedIdentities: Set<String> { Set(submittedBatches.values.flatMap { $0 }) }
     private var unresolvedSubmission: Bool {
         if !applications.activePlanIDs.isEmpty || applications.approvalResultUnconfirmed { return true }
         guard !submittedIdentities.isEmpty else { return false }
         return !ApplicationPostingIdentity.everyAcceptedPostingSettled(
             accepted: submittedIdentities, receipts: applications.attempts, jobs: applications.jobs,
-            planIDs: submittedPlanIDs)
+            planIDs: Set(submittedBatches.keys))
     }
     private var canPrepare: Bool {
         consent && !stopped && !preparing && !applications.busy && frozenContextCurrent
@@ -1714,7 +1716,7 @@ private struct NativeCurrentSearchApply: View {
                                 }
                             }
                             if !frozenTargets.isEmpty {
-                                Text(l10n.format("{0} remain", [countText(pending.count)]))
+                                Text(l10n.format("Left to review · {0}", [countText(pending.count)]))
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.remaining")
                                 Text(l10n.format("Approved for processing · {0}", [countText(submittedIdentities.count)]))
@@ -1722,6 +1724,13 @@ private struct NativeCurrentSearchApply: View {
                                     .accessibilityIdentifier("discovery.currentSearchApply.approved")
                                 Text(l10n.format("Skipped · {0}", [countText(skippedIdentities.count)]))
                                     .fixedSize(horizontal: false, vertical: true)
+                                if !submittedIdentities.isEmpty, capturedContext?.scope == applications.workspaceScope {
+                                    Button { showingBatchActivity = true } label: {
+                                        Label(l10n("View batch activity"), systemImage: "list.bullet.rectangle")
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(minHeight: 44)
+                                    }.accessibilityIdentifier("discovery.currentSearchApply.batchActivity")
+                                }
                             }
                             if !preflightTargets.isEmpty && applications.currentSearchWorkspaceUsage == nil {
                                 Text(l10n("Workspace capacity is unavailable. Refresh before preparing this complete search."))
@@ -1829,7 +1838,7 @@ private struct NativeCurrentSearchApply: View {
                                     .foregroundStyle(NativeDesign.danger).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.currentSearchApply.issue")
                             }
-                            if !frozenTargets.isEmpty && !stopped {
+                            if !frozenTargets.isEmpty && !stopped && (!pending.isEmpty || unresolvedSubmission) {
                                 Button(l10n("Stop this run"), role: .destructive) { Task { await stopRun() } }
                                     .disabled(preparing || applications.busy)
                                     .accessibilityIdentifier("discovery.currentSearchApply.stop")
@@ -1888,6 +1897,12 @@ private struct NativeCurrentSearchApply: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingBatchActivity) {
+                if let scope = capturedContext?.scope, let latestSubmittedPlanID {
+                    NativeSearchBatchActivity(model: applications, scope: scope, submittedBatches: submittedBatches,
+                                              latestPlanID: latestSubmittedPlanID, postings: frozenTargets)
+                }
+            }
             .sheet(isPresented: $reviewSheet, onDismiss: {
                 let profileDiffers = capturedProfile.map { applications.profile != $0 || applications.revision != capturedRevision } ?? false
                 let keepOpen = CurrentSearchApplicationPolicy.keepsRunAfterReviewDismiss(
@@ -1896,12 +1911,12 @@ private struct NativeCurrentSearchApply: View {
                 if !activeBatch.isEmpty && applications.plan == nil && !keepOpen && !canRetryInterruptedUpdate { stopped = true }
             }) {
                 NativeApplicationReview(model: applications, manualAppliedURLs: [], onSubmitted: { planID, reviewedReady, reviewedBlocked in
-                    submittedPlanIDs.insert(planID)
                     // The reviewed plan can disappear after the acknowledged POST; the
                     // prepared batch remains available independently.
                     let preparedIdentities = Set(activeBatch.map(identity))
                     let acceptedReady = reviewedReady.intersection(preparedIdentities)
-                    submittedIdentities.formUnion(acceptedReady)
+                    submittedBatches[planID, default: []].formUnion(acceptedReady)
+                    if !acceptedReady.isEmpty { latestSubmittedPlanID = planID }
                     completedIdentities.formUnion(activeBatch.map(identity))
                     skippedIdentities.formUnion(activeBatch.filter { !acceptedReady.contains(identity($0)) }.map(identity))
                     blockedReasons.merge(reviewedBlocked) { _, new in new }
@@ -1961,7 +1976,7 @@ private struct NativeCurrentSearchApply: View {
             .onDisappear {
                 collectionTask?.cancel()
                 cvCheckTask?.cancel()
-                if !reviewSheet {
+                if !reviewSheet && !showingBatchActivity {
                     reviewOwner.invalidate()
                     Task { await applications.retireLostSearchReview() }
                 }
@@ -2247,7 +2262,7 @@ private struct NativeCurrentSearchApply: View {
               applications.workspaceScope == capturedContext.scope,
               applications.workspaceActionContext.connection == capturedContext.connection else { return }
         if let id = applications.plan?["id"]?.string, !activeBatch.isEmpty { await applications.stopReview(id) }
-        for id in submittedPlanIDs where applications.activePlanIDs.contains(id) {
+        for id in submittedBatches.keys where applications.activePlanIDs.contains(id) {
             await applications.stopReview(id)
         }
     }

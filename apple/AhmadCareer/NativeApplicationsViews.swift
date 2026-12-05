@@ -3351,6 +3351,7 @@ private struct NativeApplicationReceipt: View {
     @NativeLocalization private var l10n
     let attempt: [String: ApplicationValue]
     var onStop: ((_ planID: String, _ attemptID: String) -> Void)? = nil
+    var posting: DiscoveryJob? = nil
     private var test: Bool { attempt["evidenceMode"]?.string == "test" }
     private var verified: Bool { MobileApplicationPolicy.isVerified(attempt) }
     private var contextID: String { "attempt." + (attempt["id"]?.string ?? attempt["attemptId"]?.string ?? "") }
@@ -3363,9 +3364,9 @@ private struct NativeApplicationReceipt: View {
                 .background(verified && !test ? ApplyDesign.accentSurface : Color.secondary.opacity(0.09), in: Capsule())
                 .accessibilityIdentifier("application.state." + contextID)
             VStack(alignment: .leading, spacing: 5) {
-                Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? l10n("Application"))
+                Text(attempt["title"]?.string ?? attempt["job"]?.object["title"]?.string ?? posting?.title ?? l10n("Application"))
                     .font(.headline).fixedSize(horizontal: false, vertical: true)
-                Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? "")
+                Text(attempt["company"]?.string ?? attempt["job"]?.object["company"]?.string ?? posting?.company ?? "")
                     .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if state == "uncertain" {
@@ -3430,6 +3431,112 @@ private struct NativeApplicationReceipt: View {
             }.font(.caption)
         }.frame(maxWidth: .infinity, alignment: .leading)
             .padding(17).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+struct NativeSearchBatchActivity: View {
+    private struct Row: Identifiable {
+        let receipt: NativeApplicationRow
+        let posting: DiscoveryJob
+        var id: String { receipt.id }
+    }
+
+    @NativeLocalization private var l10n
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var model: NativeApplicationsStore
+    let scope: PhoneRecordScope
+    let submittedBatches: [String: Set<String>]
+    let latestPlanID: String
+    let postings: [DiscoveryJob]
+    @State private var checking = false
+    @State private var checkFailed = false
+
+    private var inScope: Bool { model.workspaceScope == scope }
+    private func identity(_ posting: DiscoveryJob) -> String { MobileApplicationPolicy.jobIdentity(posting.url) }
+
+    private var rows: [Row] {
+        guard inScope else { return [] }
+        let byIdentity = Dictionary(postings.map { (identity($0), $0) }, uniquingKeysWith: { first, _ in first })
+        let batchAttempts = model.displayAttempts.filter { attempt in
+            attempt["planId"]?.string.map { submittedBatches[$0] != nil } ?? false
+        }
+        let latest = batchAttempts.filter { $0["planId"]?.string == latestPlanID }
+        let earlier = batchAttempts.filter { $0["planId"]?.string != latestPlanID }
+        let ordered = MobileApplicationPolicy.receiptDisplayOrder(latest) + MobileApplicationPolicy.receiptDisplayOrder(earlier)
+        return ordered.compactMap { attempt in
+            guard let identity = ApplicationPostingIdentity.approvedReceiptIdentity(attempt, jobs: model.jobs,
+                    submittedBatches: submittedBatches),
+                  let posting = byIdentity[identity], let receipt = NativeApplicationRow(attempt) else { return nil }
+            return Row(receipt: receipt, posting: posting)
+        }
+    }
+
+    var body: some View {
+        let visible = rows
+        let awaiting = Set(submittedBatches.values.flatMap { $0 }).subtracting(visible.map { identity($0.posting) }).count
+        let savedAt = ApplicationReviewPolicy.date(model.applicationHistorySavedAt)
+        NavigationStack {
+            NativeList {
+                if inScope {
+                    if awaiting > 0 || savedAt != nil || checkFailed {
+                        Section {
+                            if awaiting > 0 {
+                                Text(l10n.format("Awaiting a status · {0}", [awaiting.formatted(.number.locale(l10n.locale))]))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            if let savedAt {
+                                Text(l10n.format("Saved history from {0}. Connect and refresh to check the latest status.",
+                                                 [l10n.date(savedAt, includeTime: true)]))
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                            if checkFailed {
+                                Text(l10n("Couldn’t refresh application status."))
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    ForEach(visible) { row in
+                        NativeApplicationReceipt(attempt: row.receipt.value, posting: row.posting)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
+                } else {
+                    Text(l10n("Application receipts are unavailable. Open Apply to check your workspace."))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .navigationTitle(l10n("Batch activity"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if inScope && model.connected {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button(action: refreshStatus) {
+                            if checking { ProgressView() }
+                            else { Image(systemName: "arrow.clockwise") }
+                        }
+                        .accessibilityLabel(l10n(checking ? "Checking application status…" : "Refresh application status"))
+                        .accessibilityIdentifier("applications.batchActivity.refresh")
+                        .disabled(checking || model.busy)
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(l10n("Done")) { dismiss() }
+                        .accessibilityIdentifier("applications.batchActivity.done")
+                }
+            }
+        }
+    }
+
+    private func refreshStatus() {
+        checking = true
+        checkFailed = false
+        Task {
+            defer { checking = false }
+            guard inScope else { return }
+            let refreshed = await model.refresh()
+            if inScope { checkFailed = !refreshed }
+        }
     }
 }
 

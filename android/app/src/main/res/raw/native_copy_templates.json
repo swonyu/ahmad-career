@@ -971,6 +971,14 @@
     "arguments": 1
   },
   {
+    "key": "Awaiting a status · {0}",
+    "parts": [
+      "Awaiting a status · ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Duplicate results · {0}",
     "parts": [
       "Duplicate results · ",
@@ -1191,6 +1199,14 @@
     "key": "Hide details for {0}",
     "parts": [
       "Hide details for ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Left to review · {0}",
+    "parts": [
+      "Left to review · ",
       ""
     ],
     "arguments": 1

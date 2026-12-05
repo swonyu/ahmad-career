@@ -237,6 +237,7 @@
 "Automatic submission is unavailable for this connection. Refresh availability or apply on the employer's website." = "Automatic submission is unavailable for this connection. Refresh availability or apply on the employer's website.";
 "Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website." = "Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website.";
 "Available" = "Available";
+"Awaiting a status · {0}" = "Awaiting a status · {0}";
 "Awaiting outcome" = "Awaiting outcome";
 "Back" = "Back";
 "Back to Saved" = "Back to Saved";
@@ -244,6 +245,7 @@
 "Basic pay for chosen period" = "Basic pay for chosen period";
 "Basic pay for chosen period, " = "Basic pay for chosen period, ";
 "Basic pay for chosen period, {0}" = "Basic pay for chosen period, {0}";
+"Batch activity" = "Batch activity";
 "Before each application, check that role's deadline and current vacancy status directly with the employer." = "Before each application, check that role's deadline and current vacancy status directly with the employer.";
 "Before each application, check that role's experience and other requirements." = "Before each application, check that role's experience and other requirements.";
 "Before your application review" = "Before your application review";
@@ -306,6 +308,7 @@
 "Checked now" = "Checked now";
 "Checked {0}" = "Checked {0}";
 "Checking LinkedIn sign-in availability" = "Checking LinkedIn sign-in availability";
+"Checking application status…" = "Checking application status…";
 "Checking employer boards…" = "Checking employer boards…";
 "Checking sign-in availability…" = "Checking sign-in availability…";
 "Checking the result before any further submission. " = "Checking the result before any further submission. ";
@@ -496,6 +499,7 @@
 "Correct incomplete characters before sending this information. Your historical records are preserved." = "Correct incomplete characters before sending this information. Your historical records are preserved.";
 "Could not be reached" = "Could not be reached";
 "Couldn’t check sign-in availability." = "Couldn’t check sign-in availability.";
+"Couldn’t refresh application status." = "Couldn’t refresh application status.";
 "Count due follow-ups with \\(.applicationName)" = "Count due follow-ups with \\(.applicationName)";
 "Count due job follow-ups" = "Count due job follow-ups";
 "Country" = "Country";
@@ -864,6 +868,7 @@
 "Latest saved profile" = "Latest saved profile";
 "Leave countries blank for any country, or enter two-letter country codes separated by commas. These preferences describe your goals; they do not establish work authorization or qualify you for a role." = "Leave countries blank for any country, or enter two-letter country codes separated by commas. These preferences describe your goals; they do not establish work authorization or qualify you for a role.";
 "Leave the application date blank if you do not know it. Dates keep the day you selected when your time zone changes. Follow-ups appear in Saved; no notification or message is sent." = "Leave the application date blank if you do not know it. Dates keep the day you selected when your time zone changes. Follow-ups appear in Saved; no notification or message is sent.";
+"Left to review · {0}" = "Left to review · {0}";
 "Lever" = "Lever";
 "Lever board" = "Lever board";
 "Lever · eligibility checked at review" = "Lever · eligibility checked at review";
@@ -2199,6 +2204,7 @@
 "Version" = "Version";
 "Version saved" = "Version saved";
 "View" = "View";
+"View batch activity" = "View batch activity";
 "View employer / existing application" = "View employer / existing application";
 "View employer board status" = "View employer board status";
 "View follow-ups" = "View follow-ups";

@@ -239,6 +239,7 @@
     <string name="c_95478f54b6a2" formatted="false">"Automatic submission is unavailable for this connection. Refresh availability or apply on the employer\'s website."</string>
     <string name="c_c6e5d3f18ac4" formatted="false">"Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer\'s website."</string>
     <string name="c_e674447337e8" formatted="false">"Available"</string>
+    <string name="c_ea157e4ef912" formatted="false">"Awaiting a status · {0}"</string>
     <string name="c_40e4d88a090b" formatted="false">"Awaiting outcome"</string>
     <string name="c_76900f1bfd16" formatted="false">"Back"</string>
     <string name="c_b58f8a0c81ec" formatted="false">"Back to Saved"</string>
@@ -246,6 +247,7 @@
     <string name="c_b26283df17bf" formatted="false">"Basic pay for chosen period"</string>
     <string name="c_4583faeacd89" formatted="false">"Basic pay for chosen period, "</string>
     <string name="c_b5ad2d68ac52" formatted="false">"Basic pay for chosen period, {0}"</string>
+    <string name="c_104ccbde220f" formatted="false">"Batch activity"</string>
     <string name="c_902879e9d488" formatted="false">"Before each application, check that role\'s deadline and current vacancy status directly with the employer."</string>
     <string name="c_c51ed8212359" formatted="false">"Before each application, check that role\'s experience and other requirements."</string>
     <string name="c_6a2a48b9350b" formatted="false">"Before your application review"</string>
@@ -308,6 +310,7 @@
     <string name="c_6397eac6f6b0" formatted="false">"Checked now"</string>
     <string name="c_2d5f61dd0708" formatted="false">"Checked {0}"</string>
     <string name="c_1619b6d5fd2a" formatted="false">"Checking LinkedIn sign-in availability"</string>
+    <string name="c_ef10d729b417" formatted="false">"Checking application status…"</string>
     <string name="c_9b9010c87a0c" formatted="false">"Checking employer boards…"</string>
     <string name="c_2ed1f33d4119" formatted="false">"Checking sign-in availability…"</string>
     <string name="c_90ce426fb395" formatted="false">"Checking the result before any further submission. "</string>
@@ -498,6 +501,7 @@
     <string name="c_262150f42fe7" formatted="false">"Correct incomplete characters before sending this information. Your historical records are preserved."</string>
     <string name="c_45233e05791b" formatted="false">"Could not be reached"</string>
     <string name="c_be17207abfc8" formatted="false">"Couldn’t check sign-in availability."</string>
+    <string name="c_fcfe8fd08927" formatted="false">"Couldn’t refresh application status."</string>
     <string name="c_d40e0c77e2ce" formatted="false">"Count due follow-ups with \\(.applicationName)"</string>
     <string name="c_0532de66cb68" formatted="false">"Count due job follow-ups"</string>
     <string name="c_701d021d08c5" formatted="false">"Country"</string>
@@ -866,6 +870,7 @@
     <string name="c_75fbfa1c4dad" formatted="false">"Latest saved profile"</string>
     <string name="c_0a53a96bbfc8" formatted="false">"Leave countries blank for any country, or enter two-letter country codes separated by commas. These preferences describe your goals; they do not establish work authorization or qualify you for a role."</string>
     <string name="c_0401d9795220" formatted="false">"Leave the application date blank if you do not know it. Dates keep the day you selected when your time zone changes. Follow-ups appear in Saved; no notification or message is sent."</string>
+    <string name="c_3c2e325106ce" formatted="false">"Left to review · {0}"</string>
     <string name="c_2ea541c5d4da" formatted="false">"Lever"</string>
     <string name="c_81a3b23f12b8" formatted="false">"Lever board"</string>
     <string name="c_0cc0c2fd6730" formatted="false">"Lever · eligibility checked at review"</string>
@@ -2201,6 +2206,7 @@
     <string name="c_dd167905de0d" formatted="false">"Version"</string>
     <string name="c_17efe3c4dec7" formatted="false">"Version saved"</string>
     <string name="c_dcc839a4015c" formatted="false">"View"</string>
+    <string name="c_fc3a7c14c275" formatted="false">"View batch activity"</string>
     <string name="c_0d108afe8965" formatted="false">"View employer / existing application"</string>
     <string name="c_9510f0022fe4" formatted="false">"View employer board status"</string>
     <string name="c_7af60a3590ab" formatted="false">"View follow-ups"</string>

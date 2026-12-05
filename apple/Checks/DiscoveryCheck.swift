@@ -768,6 +768,20 @@ private final class DiscoverySuite {
                       && gate([currentLive, receipt("uncertain", url: urlB, nested: urlC)], acceptedIDs: onlyA, saved: jobs),
                       "Only an unresolved row that actually names the accepted role postpones the next batch")
             let jobsWithoutA = jobs.filter { $0["id"]?.string != "job-a" }
+            let approvedBatches: [String: Set<String>] = ["plan-1": onlyA, "plan-2": [MobileApplicationPolicy.jobIdentity(urlB)]]
+            try check(ApplicationPostingIdentity.approvedReceiptIdentity(currentTest, jobs: jobs,
+                        submittedBatches: approvedBatches) == idA
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(
+                        receipt("rejected", nested: urlA, jobID: "job-a"), jobs: jobsWithoutA,
+                        submittedBatches: approvedBatches) == idA
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(previous, jobs: jobs,
+                        submittedBatches: approvedBatches) == nil
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(crossed, jobs: jobs,
+                        submittedBatches: approvedBatches) == nil
+                      && ApplicationPostingIdentity.approvedReceiptIdentity(
+                        receipt("confirmed", url: urlA, plan: "plan-2", evidence: "live"), jobs: jobs,
+                        submittedBatches: approvedBatches) == nil,
+                      "Batch activity retains matching known and legacy receipts and excludes older, crossed or unapproved postings")
             try check(gate([receipt("confirmed", url: urlA, nested: urlA, jobID: "job-a", evidence: "live", application: "recovered")],
                            acceptedIDs: onlyA, saved: jobsWithoutA),
                       "A verified receipt still settles when its saved job is gone and its links agree")

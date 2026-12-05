@@ -3697,22 +3697,30 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    private func prepareAndApproveSearchBatch(_ expected: Int, in app: XCUIApplication) {
+    private func prepareAndApproveSearchBatch(_ expected: Int, in app: XCUIApplication, arabic: Bool = false) {
         let prepare = app.buttons["discovery.currentSearchApply.prepare"]
         reveal(prepare, in: app)
         XCTAssertTrue(prepare.isEnabled && prepare.isHittable)
-        assertPreparationCount(expected, button: prepare)
+        assertPreparationCount(expected, button: prepare, arabic: arabic)
         prepare.tap()
-        XCTAssertTrue(app.navigationBars["Review applications"].waitForExistence(timeout: 20),
+        XCTAssertTrue(app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"].waitForExistence(timeout: 20),
                       "Each batch must create its own review")
         let submit = app.buttons["application.review.submit"]
         // The approval section only appears in the accessibility tree after the list reveals it.
         for _ in 0..<60 where !submit.exists { app.swipeUp(velocity: .fast) }
         reveal(submit, in: app, swipes: 20)
         let count = submit.label.split(whereSeparator: { !$0.isNumber }).map(String.init)
-        XCTAssertEqual(count, [String(expected)], "The review must have the displayed batch size")
+        let localizedCount = expected.formatted(.number.locale(Locale(identifier: arabic ? "ar@numbers=arab" : "en")))
+        XCTAssertEqual(count, [localizedCount], "The review must have the displayed batch size")
         XCTAssertFalse(submit.isEnabled, "A new exact-digest review requires explicit approval")
-        enableSyntheticApproval(app.switches["application.review.approval"], in: app, swipes: 30)
+        let approval = app.switches["application.review.approval"]
+        if arabic {
+            reveal(approval, in: app, swipes: 30)
+            approval.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+            XCTAssertEqual(approval.value as? String, "1")
+        } else {
+            enableSyntheticApproval(approval, in: app, swipes: 30)
+        }
         reveal(submit, in: app, swipes: 20)
         XCTAssertTrue(submit.isEnabled && submit.isHittable)
         submit.tap()
@@ -3725,10 +3733,15 @@ final class CareerFinderUITests: XCTestCase {
         let app = openSyntheticCurrentSearchApply("full")
         enableSyntheticApproval(app.switches["discovery.currentSearchApply.consent"], in: app)
         let remaining = app.staticTexts["discovery.currentSearchApply.remaining"]
-        for expected in [20, 5] {
-            prepareAndApproveSearchBatch(expected, in: app)
-            XCTAssertTrue(remaining.label.contains(expected == 20 ? "5" : "0"))
-        }
+        prepareAndApproveSearchBatch(20, in: app)
+        XCTAssertTrue(remaining.label.contains("5"))
+        showSearchBatchActivity(in: app, receipt: "synthetic-attempt-1-0", title: "Synthetic role 01")
+        capture("first-search-batch-activity", app: app)
+        app.buttons["applications.batchActivity.done"].tap()
+        XCTAssertTrue(app.staticTexts["discovery.currentSearchApply.remaining"].waitForExistence(timeout: 8))
+        XCTAssertTrue(remaining.label.contains("5"), "Looking at receipts keeps the second batch in this search")
+        prepareAndApproveSearchBatch(5, in: app)
+        XCTAssertTrue(remaining.label.contains("0"))
         let approved = app.staticTexts["discovery.currentSearchApply.approved"]
         XCTAssertTrue(approved.exists && approved.label.contains("25"),
                       "Both batches must account for all 25 approved test attempts")
@@ -3736,6 +3749,43 @@ final class CareerFinderUITests: XCTestCase {
                        "A completed frozen set cannot be submitted again")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "discovery.currentSearchApply.employer.fixture-bulk-25").count, 0,
                        "Completed test attempts must not reappear as manual work")
+        reveal(app.buttons["discovery.currentSearchApply.batchActivity"], in: app)
+        XCTAssertFalse(app.buttons["discovery.currentSearchApply.stop"].exists, "The settled run has no remaining work to stop")
+        capture("completed-search-batch", app: app)
+        showSearchBatchActivity(in: app, receipt: "synthetic-attempt-2-0", title: "Synthetic role 21")
+        capture("completed-search-batch-activity", app: app)
+    }
+
+    @MainActor
+    func testArabicBatchActivityShowsTheApprovedPosting() {
+        let app = openSyntheticCurrentSearchApply("prefilled-choices", arabic: true, expectedCount: 1)
+        let consent = app.switches["discovery.currentSearchApply.consent"]
+        reveal(consent, in: app)
+        consent.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        XCTAssertEqual(consent.value as? String, "1")
+        prepareAndApproveSearchBatch(1, in: app, arabic: true)
+        showSearchBatchActivity(in: app, receipt: "synthetic-attempt-1-0", title: "Synthetic role 01", arabic: true)
+        capture("search-batch-activity-ar", app: app)
+        app.buttons["applications.batchActivity.done"].tap()
+        XCTAssertTrue(app.staticTexts["discovery.currentSearchApply.approved"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.tabBars.buttons["البحث"].isSelected)
+    }
+
+    @MainActor
+    private func showSearchBatchActivity(in app: XCUIApplication, receipt: String, title: String, arabic: Bool = false) {
+        let action = app.buttons["discovery.currentSearchApply.batchActivity"]
+        XCTAssertTrue(action.waitForExistence(timeout: 6), "Find receipts from this search while the review is still open")
+        reveal(action, in: app)
+        action.tap()
+        XCTAssertTrue(app.navigationBars[arabic ? "نشاط الدفعة" : "Batch activity"].waitForExistence(timeout: 8))
+        let status = app.staticTexts["application.state.attempt." + receipt]
+        XCTAssertEqual(waitForObservation(timeout: 6) {
+            status.exists && contentViewport(in: app).contains(status.frame)
+        }, .completed, "The requested batch's first receipt is visible without scrolling")
+        XCTAssertEqual(status.label, arabic ? "إيصال اختباري" : "Test receipt")
+        XCTAssertTrue(app.buttons["applications.batchActivity.refresh"].exists)
+        XCTAssertTrue(app.staticTexts[title].exists, "The receipt identifies the posting it belongs to")
+        XCTAssertFalse(app.buttons["application.review.submit"].exists, "Viewing receipts cannot open a submission")
     }
 
     @MainActor
