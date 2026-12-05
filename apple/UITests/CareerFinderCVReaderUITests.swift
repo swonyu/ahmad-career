@@ -45,10 +45,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     private func selectPDF(_ filename: String, app: XCUIApplication, existingCV: String? = nil,
-                           pickerAlreadyOpen: Bool = false) throws {
+                           pickerAlreadyOpen: Bool = false, forward: Bool = true) throws {
         if !pickerAlreadyOpen {
             let choose = item(existingCV == nil ? "application.resume.picker" : "profile.linkedinPDF", app: app)
-            try tap(choose, app: app)
+            try tap(choose, app: app, forward: forward)
         }
         try choosePDFInFiles(filename, app: app)
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
@@ -494,11 +494,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     func testLegacySavedPDFReadsOnOpenOnceAndRespectsUndoAndClear() throws {
+        func nameIsBlank(_ field: XCUIElement) -> Bool {
+            guard field.exists, let placeholder = field.placeholderValue, !placeholder.isEmpty else { return false }
+            guard let value = field.value else { return true }
+            guard let name = value as? String else { return false }
+            return name.isEmpty || name == placeholder
+        }
+
         try configure("en")
         let app = try launchIsolatedGuest()
         try openProfile(app)
         try enter("application.city", value: "Tabuk", app: app)
-        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app, forward: false)
         try wait("The normal new Files import fills a fictional name", app: app, timeout: 15) {
             (item("application.firstName", app: app).value as? String) == "Ada"
         }
@@ -533,25 +540,24 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try reveal(read, app: app)
         try require(read.exists && !item("profile.cvImport.undo", app: app).exists,
                     "A completed rescue leaves an explicit reread choice on reopen", app: app)
-        try require((first.value as? String).map { $0.isEmpty || $0 == first.placeholderValue } ?? false,
-                    "Undo remains cleared on repeat open", app: app)
+        try reveal(first, app: app, forward: false)
+        try require(nameIsBlank(first), "Undo remains cleared on repeat open", app: app)
         try tap(read, app: app)
+        try reveal(first, app: app, forward: false)
         try wait("An explicit reread can refill the same saved PDF", app: app, timeout: 20) {
             (first.value as? String) == "Ada"
         }
         try tap(first, app: app, forward: false)
         first.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
-        try require((first.value as? String).map { $0.isEmpty || $0 == first.placeholderValue } ?? false,
-                    "The imported name can be cleared intentionally", app: app)
+        try require(nameIsBlank(first), "The imported name can be cleared intentionally", app: app)
         try nav("Save", app: app)
         try wait("Manual clear saves", app: app) { modalIsClosed("Application profile", app: app) }
         try openProfile(app)
-        try wait("The saved PDF remains available without automatic refill", app: app) {
-            item("profile.cvReview.read", app: app).exists
-        }
-        try require((item("application.firstName", app: app).value as? String).map {
-            $0.isEmpty || $0 == first.placeholderValue
-        } ?? false, "A manually cleared name stays clear on reopen", app: app)
+        try reveal(read, app: app)
+        try require(read.exists && !item("profile.cvImport.undo", app: app).exists,
+                    "The saved PDF remains available without automatic refill", app: app)
+        try reveal(first, app: app, forward: false)
+        try require(nameIsBlank(first), "A manually cleared name stays clear on reopen", app: app)
         try require(try profileValue("application.city", app: app, forward: true) == "Tabuk",
                     "The manually entered city remains saved", app: app)
         captureCV("legacy-clear-preserved", app: app)
@@ -737,7 +743,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try openProfile(app)
         try enter("application.firstName", value: "Synthetic", app: app)
         try enter("application.email", value: "synthetic@example.invalid", app: app)
-        try selectPDF("CV-Reader-Realistic.pdf", app: app)
+        try selectPDF("CV-Reader-Realistic.pdf", app: app, forward: false)
         try tap(item("profile.cvReview.expand", app: app), app: app)
         let useName = item("profile.cvReview.use.firstName", app: app)
         try reveal(useName, app: app)

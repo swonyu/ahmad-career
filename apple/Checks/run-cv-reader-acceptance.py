@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import uuid
 
 TEST_SUITE = "CareerFinderCVReaderUITests"
+CORRUPT_ARABIC_CASE = "testArabicCorruptTextPDFWarnsWithoutInventingContactDetails"
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVLocationChoiceKeepsCityAndCountryTogether",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
@@ -37,7 +38,8 @@ def main():
     parser.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     parser.add_argument("--case", choices=CV_CASES + ("testCVSectionWordingAndEditingSurviveReopening",
                                                      "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
-                                                     "testChooseCVValueForAnExistingFieldAndUndo"),
+                                                     "testChooseCVValueForAnExistingFieldAndUndo",
+                                                     CORRUPT_ARABIC_CASE),
                         action="append", help="Run a specific journey; repeat for additional cases")
     args = parser.parse_args()
     cases = tuple(dict.fromkeys(args.case)) if args.case else CV_CASES
@@ -69,10 +71,16 @@ def main():
     if not isinstance(target, dict):
         raise SystemExit("The test bundle is missing the Career Finder UI target.")
     binary = output / "cv-profile-check"
-    subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5",
-                    str(root / "apple/AhmadCareer/MobileApplicationClient.swift"),
-                    str(root / "apple/AhmadCareer/CVProfileReader.swift"),
-                    str(root / "apple/Checks/CVProfileReaderCheck.swift"), "-o", str(binary)], check=True)
+    compiler = ["xcrun", "--sdk", "macosx", "swiftc", "-swift-version", "5",
+                str(root / "apple/AhmadCareer/MobileApplicationClient.swift"),
+                str(root / "apple/AhmadCareer/CVProfileReader.swift")]
+    subprocess.run([*compiler, str(root / "apple/Checks/CVProfileReaderCheck.swift"),
+                    "-o", str(binary)], check=True)
+    corrupt_arabic_check = None
+    if CORRUPT_ARABIC_CASE in cases:
+        corrupt_arabic_check = output / "cv-corrupt-arabic-check"
+        subprocess.run([*compiler, str(root / "apple/Checks/CVProfileReaderCorruptArabicCheck.swift"),
+                        "-o", str(corrupt_arabic_check)], check=True)
     with (output / "profile-validation.log").open("w") as log:
         subprocess.run([str(binary)], check=True, stdout=log)
     apple_exit = None
@@ -100,6 +108,9 @@ def main():
         with TemporaryDirectory(prefix="Career Finder CV QA ", dir=storage) as directory:
             folder = Path(directory)
             subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
+            if corrupt_arabic_check is not None:
+                subprocess.run([str(corrupt_arabic_check), "--emit-file",
+                                str(folder / "CV-Reader-Corrupt-Ar.pdf")], check=True)
             target.setdefault("EnvironmentVariables", {})["CAREER_CV_READER_FILES_FOLDER"] = folder.name
             with generated.open("xb") as file:
                 plistlib.dump(settings, file)
