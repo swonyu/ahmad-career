@@ -104,16 +104,27 @@ struct NativeCVJobResults: View {
                 Text(l10n("No matching Saudi jobs posted in the last 30 days."))
                     .foregroundStyle(.secondary)
             }
-            Color.clear.frame(height: 1)
-                .accessibilityHidden(true)
-                .listRowSeparator(.hidden)
-                .task(id: search.paginationRevision) { await search.loadMore() }
-            if (matches + otherJobs).contains(where: { $0.provider == "headcount" }) {
+            if search.canLoadMore {
+                Color.clear.frame(height: 1)
+                    .accessibilityHidden(true)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .task(id: search.paginationRevision) { await search.loadMore() }
+            }
+            if matches.contains(where: { $0.provider == "headcount" }) ||
+                otherJobs.contains(where: { $0.provider == "headcount" }) {
                 Text(l10n("Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(NativeDesign.muted)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("cvResults.sourceCredit")
             }
         }
-        .nativeList()
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(NativeDesign.canvas)
         .navigationTitle(l10n("Recent Saudi jobs"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -127,26 +138,43 @@ struct NativeCVJobResults: View {
     }
 
     private func jobs(_ results: [DiscoveryJob], title: String) -> some View {
-        Section(l10n(title)) {
+        Section {
             ForEach(results) { job in
+                let employer = [job.company, job.location].filter { !$0.isEmpty }.joined(separator: " · ")
+                let sector = DiscoveryPresentation.employerType(job)
+                let publication = DiscoveryPresentation.employerDate(job).flatMap {
+                    $0.published ? l10n.format("Published {0}", [l10n.date($0.date)]) : nil
+                }
+                let sectorLabel = sector.map { l10n($0 == .government ? "Government role" : "Startup") }
+                let details = [sectorLabel, publication]
+                    .compactMap { $0 }.joined(separator: " · ")
+
                 NavigationLink { NativeDiscoveryJobDetail(job: job, restored: false) } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                        Text(job.company).font(.subheadline).foregroundStyle(.secondary)
-                        if !job.location.isEmpty {
-                            Text(job.location).font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(job.title)
+                            .font(.headline)
+                            .foregroundStyle(NativeDesign.text)
+                        Text(employer)
+                            .font(.subheadline)
+                            .foregroundStyle(NativeDesign.muted)
+                        if !details.isEmpty {
+                            Text(details)
+                                .font(.caption)
+                                .foregroundStyle(sector == nil ? NativeDesign.muted : NativeDesign.accent)
                         }
-                        if SaudiCVEmployerBoards.isGovernmentPosting(job) {
-                            Label(l10n("Government role"), systemImage: "building.columns")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        if let publication = DiscoveryPresentation.employerDate(job), publication.published {
-                            Text(l10n.format("Published {0}", [l10n.date(publication.date)]))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }.padding(.vertical, 6)
-                }.accessibilityIdentifier("discovery.job.\(job.id)")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .padding(.vertical, 4)
+                }
+                .accessibilityIdentifier("discovery.job.\(job.id)")
+                .listRowBackground(Color.clear)
             }
+        } header: {
+            Text(l10n(title))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(NativeDesign.muted)
+                .textCase(nil)
         }
     }
 }

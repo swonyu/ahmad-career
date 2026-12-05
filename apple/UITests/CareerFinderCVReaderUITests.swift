@@ -294,10 +294,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 "A verified government posting has its bilingual sector label", app: app)
             try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
                 "The CV results do not send jobseekers to external search screens", app: app)
+            captureCV("home-cv-first-screen-" + language, app: app)
             // The prefetched match makes the list longer. Scroll only after asserting it was loaded.
             try reveal(otherJob, app: app)
             try require(app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
                 "Browsing the loaded list reveals the labeled related results", app: app)
+            let attribution = app.staticTexts["cvResults.sourceCredit"]
+            try reveal(attribution, app: app)
+            try require(attribution.label.contains("Headcount Labs") &&
+                         attribution.frame.maxY <= app.tabBars.firstMatch.frame.minY + 1,
+                "Provider credit can be read above the floating tab bar", app: app)
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
