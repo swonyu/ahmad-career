@@ -730,6 +730,48 @@ test('21-job Stop after the first batch leaves its receipt and stops the unsent 
   assert.equal(run.posts.length, 1);
 });
 
+test('changing an employer answer pauses the prepared search and clears its approvals', async () => {
+  function findAnswerEditor(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(phoneTree) === 'editAnswer') return node.initializer;
+    return ts.forEachChild(node, findAnswerEditor);
+  }
+  const editor = findAnswerEditor(phoneComponent);
+  assert(editor, 'the actual employer field editor must be wired');
+  const sharedEditor = phoneComponent.body.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'editEmployerAnswer');
+  const code = ts.transpileModule((sharedEditor?.getText(phoneTree) ?? '') + '\n' +
+    'globalThis.changeAnswer=' + editor.getText(phoneTree) + ';',
+  { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const batch = twentyOneApproval();
+  const jobs = Array.from({ length: 21 }, (_, index) => job(index));
+  batch.capture.current.selection = { eligible: jobs };
+  const activeAnswerKey = 'synthetic-scope';
+  const lastIdentity = model.employerAnswerIdentity(jobs[20]);
+  const context = { activeAnswerKey, autoSearchRef: batch.capture, answerIdentity: lastIdentity,
+    employerAnswers: model.saveEmployerAnswer(model.emptyEmployerAnswers(), activeAnswerKey, lastIdentity, { consentMarketing: true }),
+    employerAnswerIdentity: model.employerAnswerIdentity, saveEmployerAnswer: model.saveEmployerAnswer,
+    savedEmployerAnswer: model.savedEmployerAnswer, same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    setEmployerAnswers(change) { context.employerAnswers = change(context.employerAnswers); },
+    setReviewAccepted() {}, setNotice() {},
+    editAutoSearch(id, change) {
+      assert.equal(id, batch.capture.current.id);
+      batch.capture.current = change(batch.capture.current);
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(code, context);
+  context.changeAnswer({ consentMarketing: true });
+  context.answerIdentity = model.employerAnswerIdentity(job(23));
+  context.changeAnswer({ consentMarketing: false });
+  assert.equal(batch.capture.current.phase, 'prepared');
+  context.answerIdentity = lastIdentity;
+  context.changeAnswer({ consentMarketing: false });
+  assert.equal(batch.capture.current.phase, 'paused');
+  assert.deepEqual(hostCopy(batch.capture.current.confirmedPlanIds), []);
+  assert.equal(model.savedEmployerAnswer(context.employerAnswers, lastIdentity, activeAnswerKey).consentMarketing, false);
+  await assert.rejects(batch.approve(), /every exact current-search review/);
+  assert.deepEqual(batch.posts, []);
+});
+
 test('21 eligible jobs stay duplicate-safe across confirmed, cancelled, uncertain and expired reviews', () => {
   const jobs = Array.from({ length: 21 }, (_, index) => job(index));
   const frozen = { filters, generatedAt: stamp, status: 'complete', limited: false, totalMatches: 21,
@@ -739,7 +781,7 @@ test('21 eligible jobs stay duplicate-safe across confirmed, cancelled, uncertai
   const selected = auto.selectCurrentSearchJobs(frozen, [], workspace, Date.parse(stamp));
   assert.deepEqual(Array.from(selected.eligible, item => item.url), [job(20).url]);
   assert.equal(selected.alreadyTracked, 20);
-  const cancelled = confirmed.map(item => ({ ...item, state: 'cancelled', applicationId: undefined }));
+  const cancelled = confirmed.map(item => ({ ...item, state: 'cancelled', applicationId: undefined, dispatchCount: 0 }));
   assert.equal(auto.selectCurrentSearchJobs(frozen, [], { ...workspace, attempts: cancelled }, Date.parse(stamp)).eligible.length, 21);
   const uncertain = [...confirmed, { url: job(20).url, state: 'uncertain', planId: 'plan-1' }];
   const blocked = auto.selectCurrentSearchJobs(frozen, [], { ...workspace, attempts: uncertain }, Date.parse(stamp));
