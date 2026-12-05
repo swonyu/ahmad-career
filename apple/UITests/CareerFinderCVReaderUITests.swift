@@ -269,7 +269,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let otherJob = app.buttons["discovery.job.fixture-cv-other"]
             let saudiResults = app.navigationBars[localized("Recent Saudi jobs", "وظائف حديثة في السعودية")]
             try wait("Choosing the PDF recovers the unavailable board and shows Saudi jobs", app: app, timeout: 35) {
-                searchTab.isSelected && saudiResults.exists && matchingJob.exists && widerJob.exists && otherJob.exists
+                searchTab.isSelected && saudiResults.exists && matchingJob.exists && widerJob.exists
             }
             let more = app.buttons["discovery.job.fixture-cv-paged"]
             try wait("More matching jobs load without a search or paging button", app: app, timeout: 20) {
@@ -279,9 +279,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
                         "The CV opens results through the four-tab app", app: app)
             try require(matchingJob.label.localizedCaseInsensitiveContains("Software Engineer")
-                        && app.buttons.matching(identifier: "discovery.job.fixture-engineer").count == 1
-                        && app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
-                        "Each match appears once and related Saudi jobs are labeled", app: app)
+                        && app.buttons.matching(identifier: "discovery.job.fixture-engineer").count == 1,
+                        "Each direct match is shown once", app: app)
             try require(["fixture-cv-foreign", "fixture-cv-foreign-page", "fixture-cv-remote", "fixture-cv-unrelated",
                          "fixture-cv-old", "fixture-cv-undated", "fixture-cv-stale"]
                         .allSatisfy { !app.buttons["discovery.job." + $0].exists },
@@ -295,6 +294,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 "A verified government posting has its bilingual sector label", app: app)
             try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
                 "The CV results do not send jobseekers to external search screens", app: app)
+            // The prefetched match makes the list longer. Scroll only after asserting it was loaded.
+            try reveal(otherJob, app: app)
+            try require(app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
+                "Browsing the loaded list reveals the labeled related results", app: app)
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
