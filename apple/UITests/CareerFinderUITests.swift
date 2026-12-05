@@ -670,9 +670,9 @@ final class CareerFinderUITests: XCTestCase {
         let isSecure = field.elementType == .secureTextField
         let observed = field.value
         // A blank text field can expose its placeholder with a nil value on iPhone.
-        let canTypeIntoBlankField = observed == nil && field.elementType == .textField
-            && placeholder?.isEmpty == false && !text.isEmpty
-        guard let value = (observed as? String) ?? (canTypeIntoBlankField ? "" : nil) else {
+        let nilMeansBlank = field.elementType == .textField && placeholder?.isEmpty == false
+        let canStartTyping = observed == nil && nilMeansBlank && !text.isEmpty
+        guard let value = (observed as? String) ?? (canStartTyping ? "" : nil) else {
             capture("replacement-value-unavailable", app: app)
             print(app.debugDescription)
             XCTFail("The actual field value must be readable before editing"); return
@@ -713,7 +713,9 @@ final class CareerFinderUITests: XCTestCase {
                 let cleared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     let observed = field.value
                     lastClearValue = String(reflecting: observed)
-                    guard let value = observed as? String else { return false }
+                    guard let value = observed as? String else {
+                        return observed == nil && nilMeansBlank && field.exists
+                    }
                     // A multiline TextField can expose its placeholder only after Clear.
                     return value.isEmpty || value == placeholder || value == field.placeholderValue
                 }, object: nil)
@@ -746,7 +748,9 @@ final class CareerFinderUITests: XCTestCase {
                 // queries can consume this bounded wait after a keyboard change.
                 let observed = field.value
                 lastEditedValue = String(reflecting: observed)
-                guard let value = observed as? String else { return false }
+                guard let value = observed as? String else {
+                    return text.isEmpty && observed == nil && nilMeansBlank && field.exists
+                }
                 // Entered text may legitimately equal the placeholder itself.
                 return text.isEmpty ? (value.isEmpty || value == placeholder) : value == text
             }
