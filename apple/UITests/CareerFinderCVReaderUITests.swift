@@ -268,12 +268,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(app.tabBars.buttons.count == 4
                         && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
                         "The CV opens results through the four-tab app", app: app)
-            let filters = app.buttons["discovery.editFilters"]
-            try tap(filters, app: app, forward: false)
-            let role = app.textFields["discovery.keywords"]
-            try wait("The job role stays in the search when the city has zero matches", app: app) {
-                role.exists && role.value as? String == "Software Engineer"
-            }
+            try require(matchingJob.label.localizedCaseInsensitiveContains("Software Engineer"),
+                        "The app finds the matching role even when it has to widen the location", app: app)
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
