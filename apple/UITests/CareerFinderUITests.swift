@@ -4236,7 +4236,7 @@ final class CareerFinderUITests: XCTestCase {
     func testDiscardAfterAnUnconfirmedStopRestoresTheSavedAnswers() {
         for arabic in [false, true] {
             let app = interruptSyntheticReviewUpdate("review-stop-unconfirmed", arabic: arabic,
-                                                     viaChat: true, expectsReviewToClose: false)
+                                                     expectsReviewToClose: false)
             let language = arabic ? "ar" : "en"
             let review = app.navigationBars[arabic ? "مراجعة الطلبات" : "Review applications"]
             let check = app.buttons["application.review.checkUpdate"]
