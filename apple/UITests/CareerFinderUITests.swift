@@ -6953,6 +6953,7 @@ final class CareerFinderUITests: XCTestCase {
         row = app.staticTexts[title]; reveal(row, in: app); row.tap()
         verifySavedDate(tomorrow, in: app)
         capture(arabic ? "followup-future-ar" : "followup-future-en", app: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         tab(settings, in: app)
         let explanation = element("settings.followUpScheduleNote", app: app)
         reveal(explanation, in: app)
