@@ -86,6 +86,7 @@ bash "$task_root/Checks/check-native-recovery.sh"
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/Checks/DiscoveryCheck.swift" -o "$check_dir/discovery-check"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
+bash "$task_root/Checks/check-cv-loading.sh"
 # Release-optimized caption index. The printed times are the host comparison
 # for eight result captions over 20, 200, and 2000 rows.
 "$compiler" -swift-version 5 -O -parse-as-library -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache" \
