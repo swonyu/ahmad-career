@@ -605,6 +605,7 @@
 "Earlier records and backups" = "السجلات السابقة والنسخ الاحتياطية";
 "Earlier recovery areas" = "مناطق الاسترجاع السابقة";
 "Earlier result · confirm the posting is still open" = "نتيجة سابقة · تأكد من استمرار استقبال الطلبات";
+"Application availability unverified" = "لم يتم التحقق مما إذا كان التقديم متاحًا";
 "Earlier salary criteria · monthly SAR" = "معايير الراتب السابقة · شهريًا بعملة SAR";
 "Earlier search: " = "البحث السابق: ";
 "Earlier search: {0}" = "البحث السابق: {0}";
@@ -2480,7 +2481,7 @@
 "Healthcare operations matches a role in your CV." = "تتوافق وظيفة التشغيل الصحي مع أحد الأدوار في سيرتك الذاتية.";
 "Healthcare supply work matches a role in your CV." = "تتوافق وظيفة الإمداد الصحي مع أحد الأدوار في سيرتك الذاتية.";
 "The job title is related to a role in your CV." = "يرتبط المسمى الوظيفي بأحد الأدوار في سيرتك الذاتية.";
-"This is a recent opening in Saudi Arabia." = "هذه وظيفة متاحة نُشرت مؤخرًا في السعودية.";
+"This job was posted recently in Saudi Arabia." = "نُشرت هذه الوظيفة مؤخرًا في السعودية.";
 "Search filters" = "مرشحات البحث";
 "Tamheer" = "تمهير";
 "Co-op" = "تدريب تعاوني";

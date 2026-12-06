@@ -312,6 +312,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(privateSector.label.contains("SAR"), "The card has the employer's published currency", app: app)
             captureCV("home-cv-sector-filter-" + language, app: app)
             try tap(privateSector, app: app)
+            let availability = app.staticTexts[localized("Application availability unverified",
+                "لم يتم التحقق مما إذا كان التقديم متاحًا")]
+            try require(availability.exists, "A listed posting explains that application availability is unverified", app: app)
             let matchReason = app.staticTexts["discovery.detail.cvMatch"]
             try reveal(matchReason, app: app)
             try require(matchReason.label.localizedCaseInsensitiveContains("Software Engineer") &&
@@ -353,6 +356,41 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
+    }
+
+    func testAhmadCVFindsLiveSaudiJobsWithoutAnotherAction() throws {
+        guard let folder = ProcessInfo.processInfo.environment["CAREER_CV_READER_FILES_FOLDER"],
+              folder.hasPrefix("Career Finder CV QA "), folder.count < 80 else {
+            throw XCTSkip("Stage Ahmad's CV in the simulator Files provider first")
+        }
+        language = "en"
+        phase = "live-cv-search"
+        fixtureID = UUID().uuidString
+        filesFolder = folder
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launch()
+        let choose = app.buttons["home.addCV"]
+        try wait("The production guest home offers CV search", app: app, timeout: 25) {
+            choose.exists && choose.isHittable
+        }
+        try tap(choose, app: app)
+        try chooseFileInFiles("Ahmad Operations CV.pdf", app: app)
+        let resultsTitle = app.navigationBars[localized("Recent Saudi jobs", "وظائف حديثة في السعودية")]
+        let listings = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job."))
+        try wait("The production app searches live Saudi listings after the CV is chosen", app: app, timeout: 60) {
+            resultsTitle.exists && app.descendants(matching: .any)
+                .matching(identifier: "cvResults.loading").count == 0
+        }
+        let labels = listings.allElementsBoundByIndex.map(\.label)
+        let evidence = XCTAttachment(string: "Live Saudi listing rows visible to the app: \(labels.count)\n" + labels.joined(separator: "\n"))
+        evidence.name = "ahmad-live-saudi-listing-count"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        try require(listings.count > 0,
+                    "The live CV search must show real Saudi listings, not synthetic fixtures", app: app)
+        captureCV("ahmad-live-saudi-results", app: app)
     }
 
     func testHomeCVFindsTheRequestedTrainingProgram() throws {

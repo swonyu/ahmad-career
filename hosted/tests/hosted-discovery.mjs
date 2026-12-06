@@ -169,6 +169,68 @@ try{
     assert.deepEqual(needsCredit.data.jobs, []);
     assert.equal(needsCredit.data.limited, true);
   });
+  await check('Saudi CV continuation is opt-in, bounded, filtered and resilient', async () => {
+    const cursor = 'opaque+cursor/with=padding';
+    const stamp = new Date(base - 86_400_000).toISOString();
+    const newer = new Date(base - 3_600_000).toISOString();
+    const row = (id, country = 'SA', source_posted_at = stamp) => ({
+      job_id: '00000000-0000-4000-8000-' + String(id).padStart(12, '0'),
+      currentness: 'current', stale: false, title: {state: 'known', value: 'Software Engineer'},
+      employer_name: {state: 'known', value: 'Example Employer'},
+      postings: [{posting_status: 'listed', source_posted_at,
+        posting_url: {state: 'known', value: 'https://careers.example.com/jobs/' + id},
+        location: {state: 'known', value: {country}}}]
+    });
+    const firstRows = Array.from({length: 60}, (_, index) => row(index + 1));
+    const URLs = [];
+    let mode = 'last';
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async (address, options) => {
+      const url = new URL(address);
+      URLs.push(url);
+      assert.equal(options.headers['X-Career-Saudi-CV-Pages'], undefined);
+      if (!url.searchParams.has('cursor')) return Response.json({data: firstRows, next_cursor: cursor});
+      assert.equal(url.searchParams.get('cursor'), cursor);
+      url.searchParams.delete('cursor');
+      assert.equal(url.href, URLs[URLs.length - 2].href);
+      url.searchParams.set('cursor', cursor);
+      if (mode === 'hold') return Response.json({}, {status: 429, headers: {'Retry-After': '30'}});
+      return Response.json({data: [row(1, 'SA', newer), row(61), row(62, 'AE')],
+        next_cursor: mode === 'more' ? cursor : null});
+    }});
+    const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
+    const path = '/api/discovery/saudi-cv?title=Software+Engineer';
+    const request = (id, optIn = true) => call({path, requestHandler, environment, headers: {
+      'cf-connecting-ip': '192.0.2.' + id, ...(optIn ? {'X-Career-Saudi-CV-Pages': '2'} : {})
+    }});
+    const previousClient = await request(1, false);
+    assert.equal(previousClient.data.jobs.length, 60);
+    assert.equal(previousClient.data.limited, true);
+    assert.equal(URLs.length, 1);
+    const currentClient = await request(1);
+    assert.equal(currentClient.data.jobs.length, 61);
+    assert.equal(new Set(currentClient.data.jobs.map(job => job.id)).size, 61);
+    assert.equal(currentClient.data.jobs[0].publishedAt, newer);
+    assert.equal(currentClient.data.limited, false);
+    assert.equal(currentClient.headers.get('Cache-Control'), 'no-store');
+    assert(!JSON.stringify(currentClient.data).includes(cursor));
+    assert.equal(URLs.length, 3);
+    mode = 'more';
+    assert.equal((await request(2)).data.limited, true);
+    assert.equal(URLs.length, 5, 'Do not request a third page even when the cursor repeats');
+    mode = 'hold';
+    try {
+      const partial = await request(3);
+      assert.equal(partial.status, 200);
+      assert.equal(partial.data.jobs.length, 60);
+      assert.equal(partial.data.limited, true);
+      const held = await request(4);
+      assert.equal(held.status, 429);
+      assert.equal(held.headers.get('Retry-After'), '30');
+      assert.equal(URLs.length, 7, 'Persist the second-page provider hold for later requests');
+    } finally {
+      await db.prepare('DELETE FROM meta WHERE key=?').bind('headcount_retry_until').run();
+    }
+  });
   await check('Slow bilingual CV feed recovers with one primary title and reports partial coverage', async () => {
     const date = new Date(base - 86_400_000).toISOString();
     const queries = [];
@@ -663,6 +725,6 @@ try{
   }finally{await runtime.dispose()}
   const paths=['server/discovery.mjs','server/discovery-keywords.mjs','server/discovery-contract.json','app/phone/model.ts','tests/fixtures/discovery-search-v1.json','worker/index.ts','db/schema.ts','tests/hosted-discovery.mjs',...(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort().map(f=>'drizzle/'+f)],sourceHashes={};
   for(const path of paths)sourceHashes[path]=createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex');
-  await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Actual local D1 SQL concurrency/quotas/cache with production discovery handler and synthetic bounded provider GETs; actual bundled workerd public API requests. Every successful response is parsed by the phone client model. Real public source availability is recorded separately.',sourceHashes},null,2)+'\n');
+  await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Local D1, the production discovery handler, and bundled workerd with synthetic provider GETs. The hosted phone schema validates catalog and search responses; separate assertions verify the licensed Saudi feed. No live provider checks.',sourceHashes},null,2)+'\n');
   console.log(JSON.stringify({result:'PASS',groups:groups.length,actualWorkerdRequests:workerdRequests,clientSchemaResponses,employerApplicationPosts:0}));
 }finally{await mf.dispose();await rm(directory,{recursive:true,force:true})}

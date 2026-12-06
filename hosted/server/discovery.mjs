@@ -23,6 +23,7 @@ const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const SAUDI_CV_SOURCE = 'headcount:sa';
 const HEADCOUNT_JOB_URL = 'https://api.headcountlabs.com/v1/jobs';
 const HEADCOUNT_PAGE_SIZE = 60;
+const HEADCOUNT_PAGES_HEADER = 'X-Career-Saudi-CV-Pages';
 const HEADCOUNT_RETRY_KEY = 'headcount_retry_until';
 const HEADCOUNT_TITLE_LIMIT = 200;
 // Leave time for transport before the iPhone's 12-second request timeout.
@@ -171,7 +172,7 @@ function publishedSaudiPay(posting, location) {
 
 function headcountJobs(data, now) {
   if (!Array.isArray(data?.data) || data.data.length > HEADCOUNT_PAGE_SIZE ||
-      (data.next_cursor != null && (typeof data.next_cursor !== 'string' || data.next_cursor.length > 8192))) {
+      (data.next_cursor != null && (typeof data.next_cursor !== 'string' || data.next_cursor.length > 2048))) {
     throw sourceError('source_response_invalid', 'The Saudi listings feed returned unexpected data.');
   }
   const jobs = new Map();
@@ -212,7 +213,7 @@ function headcountJobs(data, now) {
       jobs.set(candidate.id, candidate);
     }
   }
-  return {ok: true, version: 1, status: 'complete', jobs: [...jobs.values()], limited: Boolean(data.next_cursor) || needsAttribution};
+  return {jobs, nextCursor: data.next_cursor, limited: needsAttribution};
 }
 
 // Capability is evaluated when a page is read, outside the shared board cache.
@@ -325,23 +326,50 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
           const {data} = await getJSON(address.href, cvDeadline, {id: SAUDI_CV_SOURCE});
           return headcountJobs(data, now());
         };
+        const recordPause = async error => {
+          const until = Math.min(8_640_000_000_000_000, now() + error.retrySeconds * 1_000);
+          await run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(excluded.value AS INTEGER)>CAST(meta.value AS INTEGER)',
+            HEADCOUNT_RETRY_KEY, String(until));
+        };
         try {
           let page;
+          let usedFallback = false;
           try {
             page = await fetchPage(search.url);
-            page.limited ||= search.limited;
           } catch (error) {
             if (error?.code !== 'source_timeout' || !search.url.searchParams.has('title_advanced') ||
                 request.signal.aborted || cvDeadline - now() < 1_000) throw error;
             page = await fetchPage(headcountRequest(titles.slice(0, 1), stamp).url);
-            page.limited = true;
+            usedFallback = true;
           }
-          return json(200, page, {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
+          let limited = page.limited || search.limited || usedFallback;
+          if (page.nextCursor) {
+            // Clients that accept only 60 jobs keep the original one-page response.
+            if (request.headers.get(HEADCOUNT_PAGES_HEADER) === '2' && !usedFallback &&
+                !request.signal.aborted && cvDeadline - now() >= 1_000) {
+              const nextURL = new URL(search.url);
+              nextURL.searchParams.set('cursor', page.nextCursor);
+              try {
+                const next = await fetchPage(nextURL);
+                for (const [id, job] of next.jobs) {
+                  const previous = page.jobs.get(id);
+                  if (!previous || previous.publishedAt < job.publishedAt) page.jobs.set(id, job);
+                }
+                limited ||= next.limited || Boolean(next.nextCursor);
+              } catch (error) {
+                if (!(error instanceof DiscoveryError)) throw error;
+                if (error.code === 'source_rate_limited') await recordPause(error);
+                limited = true;
+              }
+            } else {
+              limited = true;
+            }
+          }
+          return json(200, {ok: true, version: 1, status: 'complete', jobs: [...page.jobs.values()], limited},
+            {Link: '<https://opendatacommons.org/licenses/odbl/1-0/>; rel="license"'});
         } catch (error) {
           if (error?.code !== 'source_rate_limited') throw error;
-          const until = Math.min(8_640_000_000_000_000, now() + error.retrySeconds * 1_000);
-          await run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(excluded.value AS INTEGER)>CAST(meta.value AS INTEGER)',
-            HEADCOUNT_RETRY_KEY, String(until));
+          await recordPause(error);
           throw paused(error.retrySeconds);
         }
       }

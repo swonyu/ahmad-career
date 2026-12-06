@@ -531,7 +531,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             ("fixture-government", "Software Engineer, Public Services", "Example Public Agency",
              "https://careers.zatca.gov.sa/job/Fictional-role/123/"),
             ("fixture-private", "مُهندِسة البرمجيات", "Example Private Employer",
-             "https://example.org/jobs/fixture-enterprise")
+             "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/123")
         ]
         let role = tamheer ? "Accountant Tamheer" : "Software Engineer"
         let matching = titles.contains {
@@ -542,7 +542,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             if privateJob && !titles.contains("مهندس برمجيات") { return nil }
             return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
                 provider: "headcount", title: title, company: company, url: url, location: "Riyadh, Saudi Arabia",
-                country: "SA", remote: nil, summary: privateJob ? "We are a private-sector employer." : "",
+                country: "SA", remote: nil, summary: "",
                 publishedAt: published, updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false,
                 publishedPay: privateJob ? PublishedPostingPay(min: 12_000, max: 16_000, currency: "SAR", interval: "month") : nil)
         } : []

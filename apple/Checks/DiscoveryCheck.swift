@@ -35,6 +35,19 @@ private final class DiscoveryStatusProtocol: URLProtocol {
             status = 429; body = Data(); headers["Retry-After"] = "300"
         case "Synthetic licensed feed" where parts.path.hasSuffix("/saudi-cv"):
             status = 200; body = Data(#"{"ok":true,"version":1,"status":"complete","jobs":[],"limited":false}"#.utf8)
+        case "Second licensed page" where parts.path.hasSuffix("/saudi-cv") &&
+            request.value(forHTTPHeaderField: "X-Career-Saudi-CV-Pages") == "2":
+            let jobs = (1...61).map { index -> [String: Any] in
+                ["id": "headcount:sa:\(index)", "sourceId": "headcount:sa", "sourceName": "Headcount Labs",
+                 "provider": "headcount", "title": "Software Engineer", "company": "Example Employer",
+                 "url": "https://careers.example.com/jobs/\(index)", "location": "Riyadh, Saudi Arabia",
+                 "country": "SA", "summary": "", "checkedAt": "2026-12-05T12:00:00Z",
+                 "stale": false, "autoApplySupported": false]
+            }
+            status = 200
+            body = try! JSONSerialization.data(withJSONObject: [
+                "ok": true, "version": 1, "status": "complete", "jobs": jobs, "limited": false
+            ])
         case "Server search quota with no header":
             status = 429; body = Data()
         case "Server search quota with no wait":
@@ -229,6 +242,9 @@ private final class DiscoverySuite {
 
         let licensed = try await relaunched.saudiCVFeed(titles: ["Synthetic licensed feed"])
         try check(licensed?.status == "complete", "The public search hold does not stop the licensed feed")
+        let continued = try await relaunched.saudiCVFeed(titles: ["Second licensed page"])
+        try check(continued?.jobs.count == 61 && continued?.limited == false,
+                  "The iPhone opts into pagination and accepts complete results past the first 60")
         let licensedStarted = Date()
         let licensedDeadline: Date
         do {
@@ -1436,8 +1452,8 @@ private final class DiscoverySuite {
     private func runEmployerTypeChecks() throws {
         let sample = fixture.jobs[0]
         func posting(_ summary: String, title: String = "Fictional role", company: String = "Fictional employer",
-                     url: String? = nil) -> DiscoveryJob {
-            DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
+                     url: String? = nil, sourceId: String? = nil) -> DiscoveryJob {
+            DiscoveryJob(id: sample.id, sourceId: sourceId ?? sample.sourceId, sourceName: sample.sourceName,
                 provider: sample.provider, title: title, company: company, url: url ?? sample.url,
                 location: sample.location, country: sample.country, remote: sample.remote, summary: summary,
                 publishedAt: sample.publishedAt, updatedAt: sample.updatedAt, checkedAt: sample.checkedAt, stale: sample.stale)
@@ -1474,6 +1490,13 @@ private final class DiscoverySuite {
             try check(DiscoveryPresentation.employerType(posting("", url: url)) == .privateSector,
                       "A verified private employer's own board supplies evidence without a description")
         }
+        let nahdi = "https://efan.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/"
+        try check(DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_1/job/123", sourceId: "oracle:nahdi")) == .privateSector
+            && DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_7001/job/123", sourceId: "headcount:sa")) == .privateSector
+            && DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_2/job/123", sourceId: "headcount:sa")) == nil
+            && DiscoveryPresentation.employerType(posting("", url: nahdi + "CX_1/job/123", sourceId: "oracle:other")) == nil
+            && DiscoveryPresentation.employerType(posting("", url: nahdi.replacingOccurrences(of: "oraclecloud.com", with: "oraclecloud.com.example.org") + "CX_1/job/123", sourceId: "oracle:nahdi")) == nil,
+                  "Only known Nahdi recruitment sites and confirmed source identities carry the private-sector label")
         for candidate in [
             posting("The employer posted an opening.", title: "Government Relations", company: "Startup Government Agency"),
             posting("We serve government clients and startup founders."),
@@ -1516,11 +1539,12 @@ private final class DiscoverySuite {
         let now = ISO8601DateFormatter().date(from: "2026-12-06T12:00:00Z")!
         let origin = "https://careers.zatca.gov.sa"
         func posting(_ address: String, posted: String = "Fri Dec 04 02:00:00 UTC 2026",
-                     deadline: String = "Thu Dec 10 21:00:00 UTC 2026", host: String? = nil) -> SaudiCVEmployerBoards.Snapshot {
+                     deadline: String? = "Thu Dec 10 21:00:00 UTC 2026", host: String? = nil) -> SaudiCVEmployerBoards.Snapshot {
+            let closing = deadline.map { "<meta itemprop=\"validThrough\" content=\"\($0)\">" } ?? ""
             let markup = """
             <meta itemprop="streetAddress" content="\(address)">
             <meta itemprop="datePosted" content="\(posted)">
-            <meta itemprop="validThrough" content="\(deadline)">
+            \(closing)
             """
             return SaudiCVEmployerBoards.sapTileResult(html: markup, postingID: "1",
                 url: (host ?? origin) + "/job/Example/1/", title: "Operations supervisor", source: "zatca",
@@ -1534,6 +1558,12 @@ private final class DiscoverySuite {
             posting("Riyadh, SA", deadline: "Sat Dec 05 21:00:00 UTC 2026").jobs.isEmpty &&
             posting("Riyadh, SA", posted: "unknown").jobs.isEmpty,
             "Other countries and closed or undated roles do not enter the Saudi results")
+        let noDeadline = posting("Riyadh, SA", deadline: nil)
+        let invalidDeadline = posting("Riyadh, SA", deadline: "unknown")
+        try check(noDeadline.jobs.count == 1 && invalidDeadline.jobs.isEmpty && invalidDeadline.incomplete &&
+            [noDeadline.jobs[0].provider, "oracle"].allSatisfy {
+                DiscoveryPresentation.detailFreshnessKey(stale: false, restored: false, provider: $0) == "Application availability unverified"
+            }, "Listing presence and a future closing date never imply that applications were verified")
         try check(posting("Riyadh, SA", host: "https://careers.zatca.gov.sa.example.org").jobs.first
             .map(SaudiCVEmployerBoards.isGovernmentPosting) == false,
             "A matching source label cannot confer government status on a different host")
@@ -1674,7 +1704,21 @@ private final class DiscoverySuite {
         await alternate.start()
         try check(Array(service.latestLicensedTitles.prefix(2)) == ["Accountant", "Data Analyst"],
                   "An overlong or case-duplicate target does not consume the alternate role")
-        scenarios += 16
+
+        let software = job("computer-science-software", "Software Engineer")
+        let teacher = job("computer-science-teacher", "Computer Science Teacher")
+        let unrelated = job("computer-science-accountant", "Accountant")
+        service.licensedCVJobs = [software, teacher, unrelated]
+        for field in ["Computer Science", "علوم الحاسب"] {
+            profile.targetRoles = field
+            let degreeOnly = CVJobSearch(profile: profile, service: service)
+            await degreeOnly.start()
+            try check(degreeOnly.matchingJobs.isEmpty && degreeOnly.otherJobs == [software],
+                      "A \(field) education-only CV finds related software roles without direct or unrelated matches")
+            try check(service.latestLicensedTitles.contains("backend engineer"),
+                      "A \(field) education-only CV broadens the licensed search to software roles")
+        }
+        scenarios += 18
     }
 
     private func runHealthcareCVChecks() async throws {
@@ -1691,12 +1735,17 @@ private final class DiscoverySuite {
         let arabic = job("arabic", "مدير العمليات الصحية", hospital)
         let procurement = job("procurement", "Procurement Manager", hospital)
         let trainee = job("trainee", "Medical Procurement Intern", hospital)
+        let supplyTrainee = job("supply-trainee", "Supply Chain Trainee", "Example Logistics")
+        let supplyChain = job("supply-chain", "Senior Supply Chain Analyst", "Example Logistics")
+        let procurementDirector = job("procurement-director", "Procurement and Supply Chain Director", "Example Group")
+        let salesLogistics = job("sales-logistics", "Sales and Logistics Manager", "Example Group")
         let coOp = job("co-op", "Healthcare Operations Co-op", hospital)
         let genericOperations = job("generic", "Operations Manager", hospital)
         let retail = job("retail", "Retail Logistics Manager", "Example Retail")
         let sales = job("sales", "Healthcare Sales Operations Manager", hospital)
         let loyalty = job("loyalty", "Loyalty Product Operations Senior Specialist", hospital)
-        service.licensedCVJobs = [director, arabic, procurement, trainee, coOp, genericOperations, retail, sales, loyalty]
+        service.licensedCVJobs = [director, arabic, procurement, trainee, supplyTrainee, supplyChain,
+                                 procurementDirector, salesLogistics, coOp, genericOperations, retail, sales, loyalty]
 
         var profile = PhoneApplicationProfile()
         profile.targetRoles = "Healthcare Operations"
@@ -1712,11 +1761,13 @@ private final class DiscoverySuite {
         profile.targetRoles = "Healthcare Supply Operations"
         let supply = CVJobSearch(profile: profile, service: service)
         await supply.start()
-        try check(supply.matchingJobs == [procurement] && supply.otherJobs.isEmpty,
-                  "Healthcare supply matching excludes unrelated operations, sales, retail and training")
-        try check(service.latestLicensedTitles.contains("hospital supply chain")
+        try check(supply.matchingJobs == [procurement] &&
+                    Set(supply.otherJobs.map(\.id)) == Set([supplyChain.id, procurementDirector.id]),
+                  "Healthcare procurement is direct and broader supply-chain roles stay related while unrelated roles and training are hidden (direct: \(supply.matchingJobs.map(\.id)), related: \(supply.otherJobs.map(\.id)))")
+        try check(service.latestLicensedTitles.contains("supply chain")
+                    && service.latestLicensedTitles.contains("hospital supply chain")
                     && !service.latestLicensedTitles.contains("logistics"),
-                  "The licensed feed receives healthcare-focused supply terms")
+                  "The licensed feed searches broad supply-chain titles and healthcare terms")
 
         profile.targetRoles = "Healthcare Operations Co-op"
         let training = CVJobSearch(profile: profile, service: service)

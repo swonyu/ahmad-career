@@ -338,9 +338,12 @@ enum DiscoveryPresentation {
     /// The result list warns for every restored row. The posting detail only
     /// receives the job, so a saved row that is not itself stale still needs
     /// the earlier-check warning. A stale posting keeps the stronger wording.
-    static func detailFreshnessKey(stale: Bool, restored: Bool) -> String? {
+    static func detailFreshnessKey(stale: Bool, restored: Bool, provider: String? = nil) -> String? {
         if stale { return "Earlier result · confirm the posting is still open" }
         if restored { return "Previous result · check employer" }
+        if let provider, ["sap", "oracle", "headcount"].contains(provider) {
+            return "Application availability unverified"
+        }
         return nil
     }
     static func detailExternalLinkKey(job: DiscoveryJob, restored: Bool) -> String {
@@ -805,12 +808,16 @@ enum SaudiCVEmployerBoards {
         return url.port == nil && url.user == nil && url.password == nil && url.path.hasPrefix("/job/")
     }
 
-    /// Foodics and Tamara link to these employer boards. A name alone is not evidence.
+    /// Recognize private employers from their verified job boards.
     static func isPrivatePosting(_ job: DiscoveryJob) -> Bool {
         guard let url = URLComponents(string: job.url), url.scheme == "https",
               url.port == nil, url.user == nil, url.password == nil else { return false }
         if DiscoveryPolicy.canonicalBoard(job.url)?.id == "greenhouse:tamara" {
             return url.path.range(of: #"(?i)^/tamara/jobs/[0-9]+/?$"#, options: .regularExpression) != nil
+        }
+        if url.host == "efan.fa.em3.oraclecloud.com", ["oracle:nahdi", "headcount:sa"].contains(job.sourceId) {
+            return url.percentEncodedPath.range(of: #"^/hcmUI/CandidateExperience/en/sites/CX_(?:1|7001)/job/[0-9]{1,20}/?$"#,
+                                                  options: .regularExpression) != nil
         }
         return url.host == "apply.workable.com" &&
             url.percentEncodedPath.range(of: #"^/foodics/j/[A-Za-z0-9]{1,64}/?$"#, options: .regularExpression) != nil
@@ -1215,6 +1222,7 @@ final class CVJobSearch: ObservableObject {
         }
 
         func match(_ title: [String]) -> MatchBasis? {
+            if CVJobSearch.isSoftwareEducationField(occupation) { return nil }
             if occupation.isEmpty { return program == nil ? nil : .title(label) }
             if aliases.isEmpty {
                 return CVJobSearch.contains(occupation, in: title) ? .title(label) : nil
@@ -1246,11 +1254,17 @@ final class CVJobSearch: ObservableObject {
         "supply", "procurement", "logistics", "purchasing", "warehouse", "inventory",
         "امداد", "الامداد", "توريد", "مشتريات", "المشتريات", "لوجستيات", "مخزون", "مستودعات"
     ]
-    private static let trainingWords: Set<String> = ["trainee", "apprentice", "تدريب"]
+    private static let trainingWords: Set<String> = ["trainee", "apprentice", "intern", "internship", "graduate", "تدريب", "متدرب", "متدربة"]
     private static let nonSoftwareDevelopment = [
         "business developer", "business development", "property developer", "real estate developer", "sales developer",
         "مطور أعمال", "مطورة أعمال", "تطوير أعمال", "مطور عقاري", "مطورة عقارية"
     ].map { aliasWords(words($0)) }
+    private static let softwareEducationFields: Set<String> = [
+        "computer science", "computer sciences", "علوم حاسب", "علوم الكمبيوتر"
+    ]
+    private static func isSoftwareEducationField(_ occupation: [String]) -> Bool {
+        softwareEducationFields.contains(aliasWords(occupation).joined(separator: " "))
+    }
     private static let nonOperationalWords: Set<String> = [
         "sales", "marketing", "loyalty", "retail", "brand", "product", "ecommerce",
         "مبيعات", "المبيعات", "تسويق", "التسويق", "تجزئة", "التجزئة"
@@ -1427,9 +1441,9 @@ final class CVJobSearch: ObservableObject {
             let healthcare = healthcareTarget && isHealthcareJob(job, title: terms)
             let posting = Self.trainingTitle(title)
             let eligible = targets.filter { $0.program == posting.program }
-            if healthcare && !seeksCommercialRole && !terms.isDisjoint(with: Self.nonOperationalWords) { continue }
-            if healthcare && posting.program == nil && !seeksGenericTraining &&
-                !terms.isDisjoint(with: Self.trainingWords) { continue }
+            if posting.program == nil && !seeksGenericTraining && !terms.isDisjoint(with: Self.trainingWords) { continue }
+            if (healthcare || healthcareSupplyTarget) && !seeksCommercialRole &&
+                !terms.isDisjoint(with: Self.nonOperationalWords) { continue }
             let basis: MatchBasis
             if let match = eligible.lazy.compactMap({ $0.match(posting.occupation) }).first {
                 basis = match
@@ -1443,8 +1457,7 @@ final class CVJobSearch: ObservableObject {
                     $0.program == nil && $0.match(posting.occupation) != nil
                 }) else { continue }
                 basis = .relatedRole
-            } else if !eligible.isEmpty && (!healthcareSupplyTarget || healthcare) &&
-                relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare) {
+            } else if !eligible.isEmpty && relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare) {
                 basis = .relatedRole
             } else {
                 continue
@@ -1484,6 +1497,9 @@ final class CVJobSearch: ObservableObject {
 
     private var roleFamily: RoleFamily? {
         let intent = Set(targets.flatMap(\.occupation))
+        if targets.contains(where: { Self.isSoftwareEducationField($0.occupation) }) {
+            return .software
+        }
         if targets.contains(where: {
             !Set($0.occupation).isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مطورة", "مبرمج", "مبرمجة"])
                 && !Self.isNonSoftwareDevelopment($0.occupation)
@@ -1498,7 +1514,7 @@ final class CVJobSearch: ObservableObject {
         switch roleFamily {
         case .software: related = ["software developer", "backend engineer", "full stack developer", "مهندس برمجيات"]
         case .supply:
-            related = healthcareSupplyTarget ? ["healthcare procurement", "hospital supply chain", "medical inventory", "مشتريات طبية"]
+            related = healthcareSupplyTarget ? ["supply chain", "healthcare procurement", "مشتريات طبية", "hospital supply chain", "medical inventory"]
                 : ["supply chain", "procurement", "logistics", "سلاسل الإمداد"]
         case .healthcare: related = ["hospital operations", "patient journey", "patient experience", "إدارة صحية"]
         case nil: related = []
@@ -1517,7 +1533,7 @@ final class CVJobSearch: ObservableObject {
         case .software:
             guard !Self.isNonSoftwareDevelopment(title) else { return false }
             if !Set(title).isDisjoint(with: ["developer", "programmer", "مطور", "مطورة", "مبرمج", "مبرمجة"]) { return true }
-            return matchesAny(["software developer", "frontend engineer", "frontend developer", "front end",
+            return matchesAny(["software engineer", "software developer", "frontend engineer", "frontend developer", "front end",
                                "backend engineer", "backend developer", "back end", "full stack", "fullstack",
                                "mobile engineer", "android engineer", "ios developer", "application developer",
                                "ai engineer", "ai expert", "machine learning engineer", "data engineer", "platform engineer",
@@ -1663,10 +1679,11 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("2", forHTTPHeaderField: "X-Career-Saudi-CV-Pages")
         do {
             let page = try await fetch(request, as: SaudiCVFeedPage.self)
             guard page.ok, page.version == 1, ["unconfigured", "complete"].contains(page.status),
-                  page.jobs.count <= 60, Set(page.jobs.map(\.id)).count == page.jobs.count,
+                  page.jobs.count <= 120, Set(page.jobs.map(\.id)).count == page.jobs.count,
                   page.jobs.allSatisfy({
                       $0.sourceId == "headcount:sa" && $0.provider == "headcount" && $0.country == "SA" &&
                       $0.id.hasPrefix("headcount:sa:") && !$0.title.isEmpty && !$0.company.isEmpty &&

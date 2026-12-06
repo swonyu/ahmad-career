@@ -605,6 +605,7 @@
 "Earlier records and backups" = "Earlier records and backups";
 "Earlier recovery areas" = "Earlier recovery areas";
 "Earlier result · confirm the posting is still open" = "Earlier result · confirm the posting is still open";
+"Application availability unverified" = "Application availability unverified";
 "Earlier salary criteria · monthly SAR" = "Earlier salary criteria · monthly SAR";
 "Earlier search: " = "Earlier search: ";
 "Earlier search: {0}" = "Earlier search: {0}";
@@ -2480,7 +2481,7 @@
 "Healthcare operations matches a role in your CV." = "Healthcare operations matches a role in your CV.";
 "Healthcare supply work matches a role in your CV." = "Healthcare supply work matches a role in your CV.";
 "The job title is related to a role in your CV." = "The job title is related to a role in your CV.";
-"This is a recent opening in Saudi Arabia." = "This is a recent opening in Saudi Arabia.";
+"This job was posted recently in Saudi Arabia." = "This job was posted recently in Saudi Arabia.";
 "Search filters" = "Search filters";
 "Tamheer" = "Tamheer";
 "Co-op" = "Co-op";

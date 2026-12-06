@@ -132,6 +132,7 @@ struct NativeCVJobResults: View {
             }
             if search.isLoading || (visible.isEmpty && search.canLoadMore) {
                 ProgressView(l10n("Searching employer boards…"))
+                    .accessibilityIdentifier("cvResults.loading")
             } else {
                 if visible.isEmpty && filtersActive {
                     Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
@@ -1389,7 +1390,7 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityIdentifier("discovery.detail.employerType")
                 }
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
-                if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {
+                if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored, provider: job.provider) {
                     let warning = l10n(freshness)
                     Label(warning, systemImage: "clock")
                         .fixedSize(horizontal: false, vertical: true)
@@ -1502,7 +1503,7 @@ private struct NativeDiscoveryJobDetail: View {
         case .healthcareOperations: return l10n("Healthcare operations matches a role in your CV.")
         case .healthcareSupply: return l10n("Healthcare supply work matches a role in your CV.")
         case .relatedRole: return l10n("The job title is related to a role in your CV.")
-        case .saudiOpening: return l10n("This is a recent opening in Saudi Arabia.")
+        case .saudiOpening: return l10n("This job was posted recently in Saudi Arabia.")
         }
     }
 
