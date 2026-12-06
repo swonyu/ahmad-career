@@ -16,7 +16,8 @@ HOME_IMPORT_CASES = ("testHomeStructuredPDFPersistsProfileAndReopensSearch",
                      "testHomePartialPDFSearchShowsReadWarning",
                      "testHomeUnreadableRoleStaysOnStartWithoutSaving",
                      "testHomeRejectedPDFReplacementPreservesOriginal",
-                     "testHomeArabicScannedCVFindsAndRetainsTrainingSearch")
+                     "testHomeArabicScannedCVFindsAndRetainsTrainingSearch",
+                     "testHomeMarkdownCVUsesCandidateFieldsForSearch")
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVLocationChoiceKeepsCityAndCountryTogether",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",

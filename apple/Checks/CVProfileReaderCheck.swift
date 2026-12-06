@@ -165,7 +165,66 @@ struct CVProfileReaderCheck {
         check(linkedin.fillingFromLinkedInExport(into: draft) == nil, "A conflicting LinkedIn email cannot adopt profile fields")
     }
 
+    private static func checkMarkdownCVs() {
+        let fixtures: [(String, String, String, String, String?)] = [
+            ("English", """
+            # Fictional Candidate
+            **Professional headline: Software Engineer**
+            **City: Riyadh**
+            **Country: Saudi Arabia**
+            """, "Software Engineer", "Riyadh", nil),
+            ("Arabic", """
+            # ليان مثال
+            **المسمى الوظيفي: مهندسة برمجيات**
+            **المدينة: الرياض**
+            **الدولة: السعودية**
+            """, "مهندسة برمجيات", "الرياض", nil),
+            ("Mixed", """
+            # Fictional Applicant
+            **المسمى الوظيفي:** Data Analyst
+            __City__: Jeddah
+            **الدولة: Saudi Arabia**
+            Email: fictional.applicant@example.test
+            """, "Data Analyst", "Jeddah", "fictional.applicant@example.test")
+        ]
+        let references = """
+        ## Projects
+        Built C# tools with a method named __init__.
+        ## References ##
+        Full name: Rowan Referee
+        Professional headline: Reference Coordinator
+        City: London
+        Country: United Kingdom
+        Email: rowan.referee@example.test
+        Phone: +44 20 7946 0123
+        Target roles: Reference Coordinator
+        """
+        var failures: [String] = []
+        for (label, markdown, title, city, email) in fixtures {
+            let parsed = CVProfileSuggestions(text: markdown + "\n\n" + references, fingerprint: "fictional-md-\(label)")
+            let values = parsed.values
+            if !parsed.sections.contains(where: { $0.text.contains("Built C# tools with a method named __init__.") })
+                || !parsed.sections.contains(where: { $0.text.contains(markdown.components(separatedBy: .newlines)[1]) }) {
+                failures.append("\(label) changed the original CV text retained for review")
+            }
+            if values[.headline] != title || values[.city] != city || values[.country] != "SA" {
+                failures.append("\(label) role/location: got \(String(describing: values[.headline])), \(String(describing: values[.city])), \(String(describing: values[.country]))")
+            }
+            if values[.targetRoles] != nil || values[.email] != email || values[.phone] != nil
+                || values[.firstName] == "Rowan" || values[.lastName] == "Referee" {
+                failures.append("\(label) references changed the candidate contact or role evidence")
+            }
+        }
+        for failure in failures { print("FAIL Markdown CV: \(failure)") }
+        guard failures.isEmpty else { exit(1) }
+        print("PASS Markdown CV title, city, country and reference separation in English, Arabic and mixed text")
+    }
+
     static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--markdown-cv-only"] {
+            checkMarkdownCVs()
+            return
+        }
         if CommandLine.arguments == [CommandLine.arguments[0], "--apple-intelligence-smoke"] {
             let data = textPDF("Name: Nora Example\nEmail: nora@example.test\nI use Swift and VoiceOver every week.")
             let result = await CVProfileReader.inspectForAutofill(data, fingerprint: "apple-smoke", locale: Locale(identifier: "en-US"), useAppleIntelligence: true)
@@ -298,7 +357,21 @@ struct CVProfileReaderCheck {
                 PDFDocumentWriteOption.ownerPasswordOption: "synthetic-CV-owner-password"
             ])!
             check(PDFDocument(data: locked)?.isLocked == true, "encrypted fixture requires its user password")
+            let markdown = """
+            # Fictional Candidate
+            **Professional headline: Software Engineer**
+            **المدينة: الرياض**
+            **Country: Saudi Arabia**
+            **Email: candidate@example.test**
+
+            ## References
+            Professional headline: Reference Coordinator
+            City: London
+            Country: United Kingdom
+            Email: referee@example.test
+            """
             let fixtures = [
+                ("CV-Home-Mixed.md", Data(markdown.utf8)),
                 ("CV-Home-Structured.pdf", role),
                 ("CV-Home-Partial.pdf", paginated([role] + filler)),
                 ("CV-Home-Role-On-Page-13.pdf", paginated(filler + [role])),
@@ -337,6 +410,7 @@ struct CVProfileReaderCheck {
             print("Synthetic text and scan-only PDF fixtures created")
             return
         }
+        checkMarkdownCVs()
         check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
         for (text, expected) in [
             ("Target roles\nAccountant — Tamheer", "Accountant Tamheer"),

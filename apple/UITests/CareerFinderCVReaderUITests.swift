@@ -666,6 +666,23 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         app.terminate()
     }
 
+    func testHomeMarkdownCVUsesCandidateFieldsForSearch() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest(cvCoverage: "1")
+        let filename = "CV-Home-Mixed.md"
+        try chooseHomeCV(filename, app: app)
+        try requireHomeCVMatch(app)
+        try showSavedHomeCV(filename, app: app)
+        try openProfile(app)
+        let email = try profileValue("application.email", app: app, forward: false)
+        let city = try profileValue("application.city", app: app, forward: true)
+        let title = try profileValue("application.headline", app: app, forward: true)
+        try require(email == "candidate@example.test" && city == "الرياض" && title == "Software Engineer",
+                    "The Markdown CV retains the candidate contact, city and job title from its bilingual header", app: app)
+        captureCV("markdown-candidate-profile", app: app)
+        app.terminate()
+    }
+
     func testHomeNestedRasterPDFFindsRole() throws {
         try configure("en")
         let app = try launchIsolatedGuest(cvCoverage: "1")

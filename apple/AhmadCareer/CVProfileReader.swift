@@ -711,10 +711,11 @@ struct CVProfileSuggestions {
 
     init(text: String, fingerprint: String, headerLinks: [Int: [String]] = [:]) {
         self.fingerprint = fingerprint
-        let allLines = text.components(separatedBy: .newlines)
+        let originalLines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let allLines = originalLines.map(Self.markdownFieldText)
         let parsedSections = Self.sections(from: allLines)
-        sections = parsedSections
+        sections = allLines == originalLines ? parsedSections : Self.sections(from: allLines, originalLines: originalLines)
         let lines = Array(allLines.prefix { line in
             let prefix = line.prefix { $0 != ":" && $0 != "：" }
             return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
@@ -1085,9 +1086,46 @@ struct CVProfileSuggestions {
         return phrase
     }
 
+    /// Interpret heading and strong-emphasis markers for field extraction while keeping source body lines for review.
+    private static func markdownFieldText(_ source: String) -> String {
+        guard let first = source.first, first == "#" || first == "*" || first == "_" else { return source }
+        var line = source[...]
+        if first == "#" {
+            let hashes = line.prefix { $0 == "#" }
+            let rest = line.dropFirst(hashes.count)
+            guard hashes.count <= 6, rest.first?.isWhitespace == true else { return source }
+            line = rest.drop(while: { $0.isWhitespace })
+            let closingHashes = line.reversed().prefix { $0 == "#" }.count
+            if closingHashes > 0 {
+                let before = line.dropLast(closingHashes)
+                if before.last?.isWhitespace == true {
+                    line = before.dropLast(before.reversed().prefix(while: { $0.isWhitespace }).count)
+                }
+            }
+            guard !line.isEmpty else { return source }
+        }
+        let marker = line.hasPrefix("**") ? "**" : "__"
+        guard line.hasPrefix(marker) else { return String(line) }
+        let content = line.dropFirst(marker.count)
+        guard let closing = content.range(of: marker), closing.lowerBound > content.startIndex else { return String(line) }
+        let emphasized = content[..<closing.lowerBound], suffix = content[closing.upperBound...]
+        guard emphasized.first?.isWhitespace == false, emphasized.last?.isWhitespace == false else { return String(line) }
+        // Support both **City: Riyadh** and **City:** Riyadh without removing punctuation inside field values.
+        if suffix.isEmpty {
+            // Keep literal identifiers such as __init__ intact.
+            if first == "#" || emphasized.contains(":") || emphasized.contains("：")
+                || sectionHeadings.contains(heading(String(emphasized))) {
+                return String(emphasized)
+            }
+        } else if [":", "："].contains(emphasized.last) || [":", "："].contains(suffix.first) {
+            return String(emphasized) + String(suffix)
+        }
+        return String(line)
+    }
+
     /// Keep every bounded source line in reading order, including contact lines and references
     /// that are deliberately excluded from the structured profile-field inference above.
-    private static func sections(from lines: [String]) -> [CVProfileSection] {
+    private static func sections(from lines: [String], originalLines: [String]? = nil) -> [CVProfileSection] {
         var result: [CVProfileSection] = []
         var title = ""
         var body: [String] = []
@@ -1103,7 +1141,7 @@ struct CVProfileSuggestions {
                 title = heading.title
                 if let firstLine = heading.firstLine { body.append(firstLine) }
             } else {
-                body.append(line)
+                body.append(originalLines?[index] ?? line)
             }
         }
         finish()
