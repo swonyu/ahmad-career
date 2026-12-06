@@ -226,7 +226,7 @@ struct NativeCopy {
         guard text.utf16.count <= 12_000 else { return text }
         for template in Self.templates {
             guard let arguments = arguments(in: text, for: template), let translated = value(template.key) else { continue }
-            return interpolate(translated, arguments)
+            return interpolate(isolateLatinRuns(translated), arguments)
         }
         return text
     }
@@ -235,7 +235,8 @@ struct NativeCopy {
         nativeDisplayValue(value, appCopy: { self($0) })
     }
     func format(_ key: String, _ arguments: [String]) -> String {
-        interpolate(isArabic ? value(key) ?? key : key, arguments)
+        let translated = isArabic ? value(key) ?? key : key
+        return interpolate(isArabic ? isolateLatinRuns(translated) : translated, arguments)
     }
     /// App errors only. Unknown details are preserved under a general localized prefix.
     func message(_ text: String) -> String {
