@@ -952,6 +952,67 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testCVFirstViewportSectorAndAgeEnglish() throws { try verifyCVFirstViewportSectorAndAge("en") }
+    func testCVFirstViewportSectorAndAgeArabic() throws { try verifyCVFirstViewportSectorAndAge("ar") }
+
+    private func verifyCVFirstViewportSectorAndAge(_ language: String) throws {
+        try configure(language)
+        let app = try launchIsolatedGuest(cvCoverage: "1", contentSize: "UICTContentSizeCategoryL")
+        defer { app.terminate() }
+        guard app.frame.width >= 390 else { throw XCTSkip("This regular-size density baseline requires at least 390 points") }
+        try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+        let id = "fixture-cv-paged"
+        let rowID = "discovery.job." + id
+        let list = app.collectionViews["cvResults.list"]
+        let rows = list.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job."))
+        let row = rows[rowID]
+        let sectors = row.staticTexts.matching(identifier: "cvResults.job.sector." + id)
+        let ages = row.staticTexts.matching(identifier: "cvResults.job.postingAge." + id)
+        try wait("The initial Search viewport settles with the paged fictional match", app: app, timeout: 45) {
+            app.tabBars.buttons[localized("Search", "البحث")].isSelected
+                && list.exists && row.exists && sectors.count == 1 && ages.count == 1
+                && !item("cvResults.loading", app: app).exists
+        }
+        captureCV("area02-untouched-first-viewport", app: app)
+
+        let bounds = cvResultsViewport(app), bar = app.tabBars.element.frame
+        let onScreen = rows.allElementsBoundByIndex.map { (id: $0.identifier, frame: $0.frame) }.filter {
+            [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height].allSatisfy(\.isFinite)
+                && $0.frame.width > 0 && $0.frame.height > 0 && bounds.intersects($0.frame)
+        }.sorted { $0.frame.minY < $1.frame.minY }
+        let fullyVisible = onScreen.filter { bounds.contains($0.frame) }
+        let sector = sectors.element, age = ages.element
+        let sectorFrame = sector.frame, ageFrame = age.frame
+        let lineDelta = abs(sectorFrame.midY - ageFrame.midY)
+        func coordinates(_ frame: CGRect) -> [String: CGFloat] {
+            ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
+        }
+        let evidence: [String: Any] = [
+            "language": language, "viewport": coordinates(bounds), "tabBar": coordinates(bar),
+            "expectedFirstRow": rowID, "visibleRows": onScreen.map(\.id), "fullyVisibleRowCount": fullyVisible.count,
+            "sector": ["label": sector.label, "frame": coordinates(sectorFrame)],
+            "age": ["label": age.label, "frame": coordinates(ageFrame)], "centerYDelta": lineDelta
+        ]
+        let json = try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys])
+        let attachment = XCTAttachment(data: json, uniformTypeIdentifier: "public.json")
+        attachment.name = "area02-first-viewport-geometry-" + language
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let expectedSector = localized("Employer sector · Not specified", "قطاع جهة العمل · غير محدد")
+        let expectedAge = localized("yesterday", "أمس")
+        let divider = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "·"))
+        try require(onScreen.first?.id == rowID && fullyVisible.first?.id == rowID
+                    && row.label.contains("Software Engineer, Product"),
+                    "The same fixture posting is wholly visible as the first card, before any result scrolling", app: app)
+        try require(sector.label == expectedSector && age.label == expectedAge
+                    && row.label.contains(expectedSector) && row.label.contains(expectedAge)
+                    && !row.label.replacingOccurrences(of: expectedSector, with: "").contains("·") && divider.count == 0,
+                    "Sector and age are separate accessible facts without an extra spoken age divider", app: app)
+        try require(bounds.contains(sectorFrame) && bounds.contains(ageFrame) && lineDelta <= 2,
+                    "Regular-size sector and age share one visible line; vertical centers differ by \(lineDelta) points", app: app)
+    }
+
     private func cvResultsViewport(_ app: XCUIApplication) -> CGRect {
         let lists = app.collectionViews.matching(identifier: "cvResults.list")
         guard lists.count == 1 else { return .null }
