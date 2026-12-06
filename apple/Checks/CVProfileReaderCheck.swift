@@ -487,7 +487,10 @@ struct CVProfileReaderCheck {
         let programRole = programProfile.targetRoleShortcuts.first ?? programProfile.headline
         let recoveredProgram = programRole.contains("محاسب") && programRole.contains("تمهير")
         if !recoveredProgram {
-            FileHandle.standardError.write(Data("Arabic Vision fixture: role=\(programRole.debugDescription), partial=\(programImport.isPartial)\n".utf8))
+            let repeatRead = CVProfileReader.inspect(programArabic, fingerprint: "fictional-arabic-program")
+            let pageText = PDFDocument(data: programArabic)?.page(at: 0)?.string ?? ""
+            let languages = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
+            FileHandle.standardError.write(Data("Arabic Vision fixture: role=\(programRole.debugDescription), partial=\(programImport.isPartial), pdfText=\(pageText.debugDescription), languages=\(languages), repeatCoverage=\(repeatRead.coverage.limitations), repeatOCRPages=\(repeatRead.coverage.ocrPages)\n".utf8))
         }
         check(recoveredProgram, "Vision recovers enough Arabic role evidence for the automatic search")
         var initial = PhoneApplicationProfile()
