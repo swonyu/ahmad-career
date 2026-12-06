@@ -203,6 +203,27 @@ enum JobPostingAnalysisCheck {
                                    "This role is remote only during onboarding.")
         expect(capped.postingFacts.isEmpty, "preserve the 14-excerpt bound")
 
+        let previewCap = 300
+        let qualified = "العمل عن بُعد خلال فترة التهيئة فقط."
+        let previousFacts = expectedEarlier + [.init(kind: .workArrangement, excerpt: qualified)]
+        let previous = earlier + " " + qualified + " Note "
+        for partial in ["This role is remote only dur", "This role is remote ", "Saudi nationals only; candidates must ho"] {
+            let preview = previous + String(repeating: "x", count: previewCap - previous.unicodeScalars.count - partial.unicodeScalars.count - 2)
+                + ". " + partial
+            expect(preview.unicodeScalars.count == previewCap && preview.count < previewCap, "upstream cap counts Unicode scalars")
+            expect(JobPostingAnalysis.extractPostingFacts(from: preview, upstreamCharacterLimit: previewCap) == previousFacts,
+                   "cap discards incomplete condition and retains earlier verbatim facts: \(partial)")
+        }
+        let uncappedSummary = "Work arrangement: hybrid"
+        expect(JobPostingAnalysis.extractPostingFacts(from: uncappedSummary, upstreamCharacterLimit: previewCap) == [
+            .init(kind: .workArrangement, excerpt: uncappedSummary)
+        ], "complete short preview facts may omit terminal punctuation")
+        let exactUnmarked = String(repeating: " ", count: previewCap - uncappedSummary.unicodeScalars.count) + uncappedSummary
+        expect(JobPostingAnalysis.extractPostingFacts(from: exactUnmarked) == [.init(kind: .workArrangement, excerpt: uncappedSummary)],
+               "pasting exactly 300 characters without a known upstream cap does not imply clipping")
+        expect(JobPostingAnalysis.extractPostingFacts(from: exactUnmarked, upstreamCharacterLimit: previewCap).isEmpty,
+               "a summary at the upstream cap cannot vouch for its only unconfirmed sentence")
+
         for failure in failures { print("FAIL posting facts: \(failure)") }
         guard failures.isEmpty else {
             print("FAIL posting-fact regressions: \(failures.count) of \(checks) checks")

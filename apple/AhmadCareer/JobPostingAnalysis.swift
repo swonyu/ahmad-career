@@ -40,7 +40,7 @@ enum JobPostingAnalysis {
         let excerpts = candidateExcerpts(from: source.description)
         let evidence = exactSkillEvidence(skills, in: excerpts)
         // Classifications need complete source context; a preview can end inside a qualifier.
-        let facts = extractPostingFacts(from: factExcerpts(from: source.description))
+        let facts = extractPostingFacts(from: source.description)
         let quoted = Set(evidence.map(\.excerpt))
         let remaining = excerpts.filter { !quoted.contains($0) }
         #if os(iOS) && canImport(FoundationModels)
@@ -52,6 +52,13 @@ enum JobPostingAnalysis {
         }
         #endif
         return Result(excerpts: fallback(from: remaining), skillEvidence: evidence, postingFacts: facts, usedModel: false)
+    }
+
+    /// A summary that reaches its upstream Unicode scalar limit may end inside a qualifier.
+    /// Keep only preceding complete sentences when the tail cannot be verified.
+    static func extractPostingFacts(from summary: String, upstreamCharacterLimit: Int? = nil) -> [PostingFact] {
+        let tailMayBeClipped = upstreamCharacterLimit.map { summary.unicodeScalars.count >= $0 } ?? false
+        return extractPostingFacts(from: factExcerpts(from: summary, tailMayBeClipped: tailMayBeClipped))
     }
 
     static func extractPostingFacts(from excerpts: [String]) -> [PostingFact] {
@@ -159,9 +166,9 @@ enum JobPostingAnalysis {
         return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    private static func factExcerpts(from description: String) -> [String] {
+    private static func factExcerpts(from description: String, tailMayBeClipped: Bool) -> [String] {
         let prefix = bounded(description, to: 2_400)
-        let wasClipped = prefix.utf8.count < description.utf8.count
+        let wasClipped = tailMayBeClipped || prefix.utf8.count < description.utf8.count
         let text = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.string = text
