@@ -2015,8 +2015,15 @@ private final class DiscoverySuite {
         let retail = job("retail", "Retail Logistics Manager", "Example Retail")
         let sales = job("sales", "Healthcare Sales Operations Manager", hospital)
         let loyalty = job("loyalty", "Loyalty Product Operations Senior Specialist", hospital)
+        let constructionLogistics = job("construction-logistics", "Construction Manager (Logistics)", "Example Group")
+        let hospitalConstructionLogistics = job("hospital-construction-logistics", "Construction Manager (Logistics)", hospital)
+        let logisticsConstruction = job("logistics-construction", "Logistics Manager (Construction)", "Example Group")
+        let managerLogistics = job("manager-logistics", "Manager (Logistics)", "Example Group")
+        let operationsLogistics = job("operations-logistics", "Operations Manager (Logistics)", "Example Group")
         service.licensedCVJobs = [director, arabic, procurement, trainee, supplyTrainee, supplyChain,
-                                 procurementDirector, salesLogistics, coOp, genericOperations, retail, sales, loyalty]
+                                 procurementDirector, salesLogistics, coOp, genericOperations, retail, sales, loyalty,
+                                 constructionLogistics, hospitalConstructionLogistics, logisticsConstruction,
+                                 managerLogistics, operationsLogistics]
 
         var profile = PhoneApplicationProfile()
         profile.targetRoles = "Healthcare Operations"
@@ -2033,7 +2040,9 @@ private final class DiscoverySuite {
         let supply = CVJobSearch(profile: profile, service: service)
         await supply.start()
         try check(supply.matchingJobs == [procurement] &&
-                    Set(supply.otherJobs.map(\.id)) == Set([supplyChain.id, procurementDirector.id]),
+                    Set(supply.otherJobs.map(\.id)) == Set([supplyChain.id, procurementDirector.id,
+                                                               logisticsConstruction.id, managerLogistics.id,
+                                                               operationsLogistics.id]),
                   "Healthcare procurement is direct and broader supply-chain roles stay related while unrelated roles and training are hidden (direct: \(supply.matchingJobs.map(\.id)), related: \(supply.otherJobs.map(\.id)))")
         try check(service.latestLicensedTitles.contains("supply chain")
                     && service.latestLicensedTitles.contains("hospital supply chain")

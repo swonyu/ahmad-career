@@ -1562,6 +1562,19 @@ final class CVJobSearch: ObservableObject {
             // In “Accountant Recruiter”, accountant is the recruiting specialty.
             if CVJobSearch.recruiterTerms.isDisjoint(with: title)
                 != CVJobSearch.recruiterTerms.isDisjoint(with: occupation) { return true }
+            if !Set(occupation).isDisjoint(with: CVJobSearch.supplyWords),
+               let opening = rawTitle.firstIndex(of: "("),
+               let closing = rawTitle[opening...].firstIndex(of: ")") {
+                // ponytail: Add other separators only when a real feed title needs the same boundary.
+                let outside = Set(CVJobSearch.words(String(rawTitle[..<opening]) + " "
+                    + String(rawTitle[rawTitle.index(after: closing)...])))
+                let inside = Set(CVJobSearch.words(String(rawTitle[rawTitle.index(after: opening)..<closing])))
+                let generic = CVJobSearch.titleQualifiers.union(CVJobSearch.operationWords)
+                    .union(["senior", "junior", "lead", "regional", "national", "global", "associate", "principal"])
+                if outside.isDisjoint(with: CVJobSearch.supplyWords)
+                    && !inside.isDisjoint(with: CVJobSearch.supplyWords)
+                    && !outside.isSubset(of: generic) { return true }
+            }
             let tokens = CVJobSearch.aliasWords(title)
             for head in CVJobSearch.arabicContextHeads where tokens.starts(with: head) {
                 let subject = Array(tokens.dropFirst(head.count))
