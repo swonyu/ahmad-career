@@ -314,13 +314,14 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       }
       if (cvFeed) {
         // The vendor returns private, no-store. Keep each result transient and cap free quota consumption.
-        const pause = await first('SELECT value FROM meta WHERE key=?', HEADCOUNT_RETRY_KEY);
-        const remaining = Math.ceil((Number(pause?.value ?? 0) - now()) / 1_000);
         const paused = seconds => new DiscoveryError('headcount_rate_limited', 'The licensed Saudi feed requested a pause.', 429, seconds);
-        if (remaining > 0) throw paused(remaining);
         const stamp = now();
         const search = headcountRequest(titles, stamp);
         const fetchPage = async address => {
+          // Another search can record a provider pause while this search awaits a page.
+          const pause = await first('SELECT value FROM meta WHERE key=?', HEADCOUNT_RETRY_KEY);
+          const remaining = Math.ceil((Number(pause?.value ?? 0) - now()) / 1_000);
+          if (remaining > 0) throw paused(remaining);
           await budget('headcount:global', 8);
           await budget('headcount:' + client, 3);
           const {data} = await getJSON(address.href, cvDeadline, {id: SAUDI_CV_SOURCE});
