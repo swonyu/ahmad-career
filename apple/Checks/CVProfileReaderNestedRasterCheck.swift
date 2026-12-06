@@ -86,9 +86,13 @@ struct CVProfileReaderNestedRasterCheck {
         return bytes
     }
 
-    static func main() async {
+    static func main() async throws {
         let image = scannedRole()
         let nested = pdf(formDepth: 2, image: image)
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-file" {
+            try nested.write(to: URL(fileURLWithPath: CommandLine.arguments[2]), options: .withoutOverwriting)
+            return
+        }
         guard let page = PDFDocument(data: nested)?.page(at: 0), let selectable = page.string else {
             fatalError("The fictional PDF must be readable by PDFKit")
         }

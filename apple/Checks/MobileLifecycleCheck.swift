@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Darwin
 import UserNotifications
 
@@ -1492,7 +1493,120 @@ private final class LifecycleSuite {
         }
     }
 
+    func retainedSearchCVLifecycle() throws {
+        let service = TestService()
+        var state = try initial()
+        try state.profile.selectResume(SyntheticPDF.onePage, filename: "Application CV.pdf")
+        let originalProfile = state.profile
+        let other = PhoneRecordScope(origin: service.origin.absoluteString, workspaceID: "workspace-b")
+        var otherState = PhoneApplicationState()
+        otherState.serviceAddress = other.origin
+        otherState.workspaceID = other.workspaceID
+        state.workspaceDrafts = [otherState.activeDraft]
+        let (store, folder, _) = try fixture(state, service: service)
+        var profile = originalProfile; profile.city = "Riyadh"
+        var searchProfile = PhoneApplicationProfile()
+        searchProfile.targetRoles = "Software Engineer"
+        searchProfile.headline = "Platform Engineer"
+        searchProfile.city = "Jeddah"; searchProfile.country = "SA"
+        searchProfile.email = "synthetic-private@example.invalid"
+        let sourceName = "Original CV.txt"
+        let bytes = Data("Synthetic CV retention check".utf8)
+        let firstContext = store.editContext
+        try check(store.searchCVFilename == nil && store.savedCVSearch == nil, "A legacy workspace has no retained search CV")
+        store.profileEditing = true
+        try check(!store.keepCVImport(profile, sourceName: sourceName, sourceBytes: bytes, searchProfile: searchProfile,
+                                      isPartial: true, context: firstContext, originalProfile: originalProfile)
+                  && store.searchCVFilename == nil, "An open profile editor prevents the CV import from mutating its draft")
+        store.profileEditing = false
+        try check(store.keepCVImport(profile, sourceName: sourceName, sourceBytes: bytes, searchProfile: searchProfile,
+                                     isPartial: true, context: firstContext, originalProfile: originalProfile),
+                  "The search original and resulting application profile persist together")
+        try check(service.calls.isEmpty && store.profile.resumeData == SyntheticPDF.onePage
+                  && store.profile.resumeName == "Application CV.pdf" && store.profile.firstName == originalProfile.firstName,
+                  "Retention does not contact the account or displace its existing PDF or manual fields")
+        let persisted = try storedDraft(folder)
+        try check(persisted.searchCV?.bytes == bytes && persisted.searchCV?.filename == sourceName,
+                  "The phone draft stores exact original bytes and filename")
+        var switched = persisted
+        let server = try ApplicationServerProfile(self.server(3))
+        switched.connect(address: service.origin.absoluteString, workspace: "workspace-c", account: "other-token", server: server)
+        try check(switched.searchCV == nil && switched.workspaceDrafts.first { $0.scope == persisted.recordScope }?.searchCV?.bytes == bytes,
+                  "Pairing a new workspace parks the source bytes in the original scope only")
+        var conflicting = persisted
+        conflicting.receive(try ApplicationServerProfile(self.server(4)))
+        let (conflictStore, conflictFolder, _) = try fixture(conflicting, service: service)
+        try check(conflictStore.profileHasConflict
+                  && !conflictStore.keepCVImport(profile, sourceName: "Conflict.txt", sourceBytes: bytes, searchProfile: searchProfile,
+                                                isPartial: false, context: conflictStore.editContext, originalProfile: profile)
+                  && (try storedDraft(conflictFolder)).searchCV?.filename == sourceName,
+                  "An unresolved server profile conflict preserves the previously saved search CV")
+        let reopened = NativeApplicationsStore(folder: folder, credentials: TestTokens(),
+                                               clientFactory: { _, _ in service })
+        let saved = reopened.savedCVSearch
+        searchProfile.email = ""
+        try check(reopened.searchCVFilename == sourceName && saved?.isPartial == true && saved?.profile == searchProfile,
+                  "Cold reload retrieves only the four search fields and partial flag")
+        if let backupURL = reopened.exportWorkspace(context: reopened.workspaceActionContext) {
+            defer { try? FileManager.default.removeItem(at: backupURL) }
+            let backup = try JSONDecoder().decode(PhoneWorkspaceBackup.self, from: Data(contentsOf: backupURL))
+            try check(backup.draft.searchCV == nil && backup.draft.profile.resumeData == SyntheticPDF.onePage,
+                      "The portable backup excludes the search file and preserves normal application PDF export")
+        } else {
+            try check(false, "The local workspace backup can be created")
+        }
+        try check(!store.keepCVImport(originalProfile, sourceName: "Stale.txt", sourceBytes: bytes,
+                                      searchProfile: searchProfile, isPartial: false, context: firstContext,
+                                      originalProfile: originalProfile) && store.searchCVFilename == sourceName,
+                  "A profile edited after capture rejects the stale import")
+        try check(!store.keepCVImport(profile, sourceName: "../unsafe.txt", sourceBytes: bytes,
+                                      searchProfile: searchProfile, isPartial: false, context: store.editContext,
+                                      originalProfile: profile) && store.searchCVFilename == sourceName,
+                  "An invalid filename leaves the original untouched")
+        let oversized = Data(count: MobileApplicationPolicy.maximumSearchCVBytes + 1)
+        try check(!store.keepCVImport(profile, sourceName: "Too large.txt", sourceBytes: oversized,
+                                      searchProfile: searchProfile, isPartial: false, context: store.editContext,
+                                      originalProfile: profile) && store.searchCVFilename == sourceName,
+                  "An oversized replacement leaves the original untouched")
+        let blocked = try blockedDraftFile(folder)
+        let writeSucceeded = store.removeSearchCV(context: store.editContext)
+        try restoreBlockedDraftFile(folder, backup: blocked)
+        try check(!writeSucceeded && store.searchCVFilename == sourceName && (try storedDraft(folder)).searchCV?.bytes == bytes,
+                  "An atomic write failure preserves the original on disk and in memory")
+        try check(reopened.openPhoneWorkspace(other, context: reopened.workspaceActionContext)
+                  && reopened.searchCVFilename == nil && reopened.savedCVSearch == nil,
+                  "The restored second workspace does not inherit the original or search fields")
+        try check(!reopened.removeSearchCV(context: firstContext), "A stale workspace context cannot remove a CV")
+        try check(reopened.openPhoneWorkspace(state.recordScope, context: reopened.workspaceActionContext)
+                  && reopened.searchCVFilename == sourceName, "The parked workspace reloads its own original")
+        try check(reopened.removeSearchCV(context: reopened.editContext) && reopened.savedCVSearch == nil
+                  && reopened.profile.resumeData == SyntheticPDF.onePage,
+                  "Removing the search CV leaves the saved application PDF untouched")
+        try check(reopened.keepCVImport(reopened.profile, sourceName: sourceName, sourceBytes: bytes,
+                                        searchProfile: searchProfile, isPartial: false, context: reopened.editContext,
+                                        originalProfile: reopened.profile)
+                  && reopened.clearWorkspaceOnPhone(context: reopened.workspaceActionContext)
+                  && reopened.searchCVFilename == nil && (try storedDraft(folder)).searchCV == nil,
+                  "Clearing a workspace deletes its local search original")
+
+        let malformed = Data("%PDF-1.7\nThis synthetic byte sequence is malformed.".utf8)
+        let malformedIssue = MobileApplicationPolicy.resumeError(malformed, filename: "Malformed.pdf")
+        try check(malformedIssue != nil && malformedIssue?.contains("password") == false,
+                  "A corrupt PDF is reported as unreadable rather than password protected")
+        let encryptedData = CFDataCreateMutable(nil, 0)!
+        let consumer = CGDataConsumer(data: encryptedData)!
+        var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let options = [kCGPDFContextUserPassword as String: "synthetic-reader",
+                       kCGPDFContextOwnerPassword as String: "synthetic-owner"] as CFDictionary
+        let pdf = CGContext(consumer: consumer, mediaBox: &box, options)!
+        pdf.beginPDFPage(nil); pdf.endPDFPage(); pdf.closePDF()
+        try check(MobileApplicationPolicy.resumeError(encryptedData as Data, filename: "Locked.pdf")?.contains("password") == true,
+                  "An actual encrypted PDF keeps the password-specific error")
+        scenarios += 1
+    }
+
     func run() async throws {
+        try retainedSearchCVLifecycle()
         try await cvSectionsLifecycle()
         try await tokenCleanupTransactions()
         try await blankPairingCodeRejection()

@@ -11,6 +11,12 @@ import uuid
 TEST_SUITE = "CareerFinderCVReaderUITests"
 CORRUPT_ARABIC_CASE = "testArabicCorruptTextPDFWarnsWithoutInventingContactDetails"
 CV_FORMAT_CASE = "testHomeCVSearchReadsWordPhotoAndText"
+NESTED_RASTER_CASE = "testHomeNestedRasterPDFFindsRole"
+HOME_IMPORT_CASES = ("testHomeStructuredPDFPersistsProfileAndReopensSearch",
+                     "testHomePartialPDFSearchShowsReadWarning",
+                     "testHomeUnreadableRoleStaysOnStartWithoutSaving",
+                     "testHomeRejectedPDFReplacementPreservesOriginal",
+                     "testHomeArabicScannedCVFindsAndRetainsTrainingSearch")
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testCVLocationChoiceKeepsCityAndCountryTogether",
             "testArabicScannedPDFAutoFillUndoAndSavedRead",
@@ -19,6 +25,8 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testHomeCVFindsTheRequestedTrainingProgram",
             "testHomeCVExplainsWhenOnlyRelatedJobsAreAvailable",
             CV_FORMAT_CASE,
+            *HOME_IMPORT_CASES,
+            NESTED_RASTER_CASE,
             "testCurrentSearchVerifiesTheExactSavedCVFromFiles")
 
 
@@ -84,6 +92,11 @@ def main():
         corrupt_arabic_check = output / "cv-corrupt-arabic-check"
         subprocess.run([*compiler, str(root / "apple/Checks/CVProfileReaderCorruptArabicCheck.swift"),
                         "-o", str(corrupt_arabic_check)], check=True)
+    nested_raster_check = None
+    if NESTED_RASTER_CASE in cases:
+        nested_raster_check = output / "cv-nested-raster-check"
+        subprocess.run([*compiler, str(root / "apple/Checks/CVProfileReaderNestedRasterCheck.swift"),
+                        "-o", str(nested_raster_check)], check=True)
     with (output / "profile-validation.log").open("w") as log:
         subprocess.run([str(binary)], check=True, stdout=log)
     apple_exit = None
@@ -113,6 +126,11 @@ def main():
             subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
             if CV_FORMAT_CASE in cases:
                 subprocess.run([str(binary), "--emit-search-formats", str(folder)], check=True)
+            if any(case in HOME_IMPORT_CASES for case in cases):
+                subprocess.run([str(binary), "--emit-home-import-files", str(folder)], check=True)
+            if nested_raster_check is not None:
+                subprocess.run([str(nested_raster_check), "--emit-file",
+                                str(folder / "CV-Home-Nested-Raster.pdf")], check=True)
             if corrupt_arabic_check is not None:
                 subprocess.run([str(corrupt_arabic_check), "--emit-file",
                                 str(folder / "CV-Reader-Corrupt-Ar.pdf")], check=True)

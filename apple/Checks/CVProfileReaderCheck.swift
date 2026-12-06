@@ -282,6 +282,35 @@ struct CVProfileReaderCheck {
             try Data(text.utf8).write(to: folder.appendingPathComponent("CV-Text.txt"), options: .withoutOverwriting)
             return
         }
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-home-import-files" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            let role = textPDF("Full name: Ada Example\nEmail: ada@example.test\nTarget roles: Software Engineer\nCity: Riyadh")
+            let filler = (1...12).map { textPDF("Synthetic page \($0) with readable text and no profile claims") }
+            func paginated(_ pages: [Data]) -> Data {
+                let result = PDFDocument()
+                for data in pages { result.insert(PDFDocument(data: data)!.page(at: 0)!, at: result.pageCount) }
+                return result.dataRepresentation()!
+            }
+            let malformed = Data("%PDF-1.4\nNo objects or trailer\n".utf8)
+            check(PDFDocument(data: malformed) == nil, "malformed fixture must fail PDFKit parsing")
+            let locked = PDFDocument(data: role)!.dataRepresentation(options: [
+                PDFDocumentWriteOption.userPasswordOption: "synthetic-CV-user-password",
+                PDFDocumentWriteOption.ownerPasswordOption: "synthetic-CV-owner-password"
+            ])!
+            check(PDFDocument(data: locked)?.isLocked == true, "encrypted fixture requires its user password")
+            let fixtures = [
+                ("CV-Home-Structured.pdf", role),
+                ("CV-Home-Partial.pdf", paginated([role] + filler)),
+                ("CV-Home-Role-On-Page-13.pdf", paginated(filler + [role])),
+                ("CV-Home-Blank.pdf", textPDF("")),
+                ("CV-Home-Malformed.pdf", malformed),
+                ("CV-Home-Locked.pdf", locked),
+                ("CV-Home-Different-Identity.pdf", textPDF("Full name: Eli Example\nEmail: eli@example.test\nTarget roles: Software Engineer")),
+                ("CV-Home-Arabic-Scan.pdf", scanPDF(["مها مثال", "المسميات المستهدفة: محاسب تمهير", "المدينة: الرياض", "Email: scan@example.test"]))
+            ]
+            for (name, data) in fixtures { try data.write(to: folder.appendingPathComponent(name), options: .withoutOverwriting) }
+            return
+        }
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

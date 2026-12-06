@@ -73,6 +73,7 @@ enum MobileApplicationPolicy {
     // JavaScript String.trim() is used by the service for uploaded filenames and search keys.
     static let serviceWhitespace = CharacterSet(charactersIn: "\u{9}\u{a}\u{b}\u{c}\u{d}\u{20}\u{a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}")
     static let maximumResumeBytes = 5 * 1024 * 1024
+    static let maximumSearchCVBytes = 12 * 1024 * 1024
     static let hostedServiceOrigin = "https://career-finder-service.jazzy-drake-8323.chatgpt.site"
     /// English and Arabic keyboards use different commas for the same profile lists.
     static func profileListItems(_ text: String) -> [String] {
@@ -245,7 +246,10 @@ enum MobileApplicationPolicy {
             return "Use a short PDF filename without path characters."
         }
         #if canImport(PDFKit)
-        guard let document = PDFDocument(data: data), !document.isLocked, !document.isEncrypted else {
+        guard let document = PDFDocument(data: data) else {
+            return "This PDF could not be read. Export a new copy and choose it again. Your previous CV is kept."
+        }
+        guard !document.isLocked, !document.isEncrypted else {
             return "This PDF cannot be read without a password. Export an unencrypted PDF CV and choose it again. Your previous CV is kept."
         }
         guard (1...200).contains(document.pageCount) else { return "Choose a readable PDF CV with between 1 and 200 pages." }

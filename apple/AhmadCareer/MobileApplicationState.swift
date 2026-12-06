@@ -534,6 +534,50 @@ struct PhoneReviewAnswerDraft: Codable, Equatable {
     }
 }
 
+/// The selected search file stays in local workspace persistence and out of portable backups.
+struct PhoneSearchCV: Codable, Equatable {
+    let id: UUID
+    let filename: String
+    let bytes: Data
+    let targetRoles: String
+    let headline: String
+    let city: String
+    let country: String
+    let isPartial: Bool
+
+    init(filename: String, bytes: Data, profile: PhoneApplicationProfile, isPartial: Bool) {
+        id = UUID()
+        self.filename = filename
+        self.bytes = bytes
+        targetRoles = profile.targetRoles
+        headline = profile.headline
+        city = profile.city
+        country = profile.country
+        self.isPartial = isPartial
+    }
+
+    var searchProfile: PhoneApplicationProfile {
+        var profile = PhoneApplicationProfile()
+        profile.targetRoles = targetRoles
+        profile.headline = headline
+        profile.city = city
+        profile.country = country
+        return profile
+    }
+
+    var valid: Bool {
+        !bytes.isEmpty && bytes.count <= MobileApplicationPolicy.maximumSearchCVBytes
+            && !filename.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && filename.utf16.count <= 255
+            && filename != "." && filename != ".."
+            && !filename.contains("/") && !filename.contains("\\")
+            && !filename.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+            && [targetRoles, headline, city, country].allSatisfy {
+                $0.utf16.count <= 1_000 && !$0.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+            }
+    }
+}
+
 /// Only inactive drafts are archived. Tokens and server approval are never copied here.
 struct PhoneWorkspaceDraft: Codable, Equatable {
     var scope: PhoneRecordScope
@@ -544,6 +588,7 @@ struct PhoneWorkspaceDraft: Codable, Equatable {
     var latestServerProfile: PhoneApplicationProfile?
     var jobs: [[String: ApplicationValue]]
     var opportunityDraft: PhoneOpportunityDraft
+    var searchCV: PhoneSearchCV? = nil
     var valid: Bool {
         scope.valid && jobs.count <= 200 && jobs.allSatisfy { job in
             guard let url = job["url"]?.string, MobileApplicationPolicy.jobURL(url) != nil else { return false }
@@ -552,6 +597,7 @@ struct PhoneWorkspaceDraft: Codable, Equatable {
         }
             && opportunityDraft.storageError == nil
             && (profile.resumeData?.count ?? 0) <= MobileApplicationPolicy.maximumResumeBytes
+            && (searchCV?.valid ?? true)
             && (profileRevision == nil || profileRevision! >= 0)
     }
 }
@@ -1246,6 +1292,7 @@ final class PhoneRecoveryExportLease {
 
 struct PhoneApplicationState: Codable, Equatable {
     var profile = PhoneApplicationProfile()
+    var searchCV: PhoneSearchCV?
     var profileNeedsSync = false
     var jobs: [[String: ApplicationValue]] = []
     var opportunityDraft = PhoneOpportunityDraft()
@@ -1275,7 +1322,7 @@ struct PhoneApplicationState: Codable, Equatable {
 
     init() {}
     private enum CodingKeys: String, CodingKey {
-        case profile, profileNeedsSync, jobs, opportunityDraft, serviceAddress, workspaceID, profileRevision
+        case profile, searchCV, profileNeedsSync, jobs, opportunityDraft, serviceAddress, workspaceID, profileRevision
         case latestServerRevision, latestServerProfile, connectionEnabled, credentialAccount
         case applicationRecordSchema, applicationRecords
         case workspaceDraftSchema, workspaceDrafts, recordDrafts, recordDraftAlternatives, recoveredOpportunityDrafts, submissionHolds
@@ -1285,6 +1332,7 @@ struct PhoneApplicationState: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         profile = try c.decode(PhoneApplicationProfile.self, forKey: .profile)
+        searchCV = try c.decodeIfPresent(PhoneSearchCV.self, forKey: .searchCV)
         profileNeedsSync = try c.decodeIfPresent(Bool.self, forKey: .profileNeedsSync) ?? false
         jobs = try c.decodeIfPresent([[String: ApplicationValue]].self, forKey: .jobs) ?? []
         opportunityDraft = try c.decodeIfPresent(PhoneOpportunityDraft.self, forKey: .opportunityDraft) ?? PhoneOpportunityDraft()
@@ -1310,7 +1358,7 @@ struct PhoneApplicationState: Codable, Equatable {
         // A damaged or mismatched derived cache must not block a valid private draft.
         if let cache = try? c.decode(PhoneApplicationHistoryCache.self, forKey: .savedApplicationHistory),
            cache.valid, cache.matches(self) { savedApplicationHistory = cache }
-        guard jobs.allSatisfy(PhoneSavedJobMetadata.valid),
+        guard searchCV?.valid ?? true, jobs.allSatisfy(PhoneSavedJobMetadata.valid),
               workspaceDraftSchema == 1, workspaceDrafts.count <= 32, workspaceDrafts.allSatisfy(\.valid),
               recordDrafts.count + recordDraftAlternatives.count <= 200,
               recordDrafts.allSatisfy(\.valid), recordDraftAlternatives.allSatisfy(\.valid),
@@ -1344,11 +1392,12 @@ struct PhoneApplicationState: Codable, Equatable {
     var activeDraft: PhoneWorkspaceDraft {
         PhoneWorkspaceDraft(scope: recordScope, profile: profile, profileNeedsSync: profileNeedsSync,
             profileRevision: profileRevision, latestServerRevision: latestServerRevision,
-            latestServerProfile: latestServerProfile, jobs: jobs, opportunityDraft: opportunityDraft)
+            latestServerProfile: latestServerProfile, jobs: jobs, opportunityDraft: opportunityDraft, searchCV: searchCV)
     }
     mutating func loadDraft(_ draft: PhoneWorkspaceDraft) {
         savedApplicationHistory = nil; historicalWorkspaceProjectionSHA256 = nil
         profile = draft.profile; profileNeedsSync = draft.profileNeedsSync; profileRevision = draft.profileRevision
+        searchCV = draft.searchCV
         latestServerRevision = draft.latestServerRevision; latestServerProfile = draft.latestServerProfile
         jobs = draft.jobs; opportunityDraft = draft.opportunityDraft
     }
@@ -1381,7 +1430,7 @@ struct PhoneApplicationState: Codable, Equatable {
             workspaceDrafts.append(previous)
             if let restored { loadDraft(restored) }
             else {
-                profile = PhoneApplicationProfile(); profileNeedsSync = false; profileRevision = nil
+                profile = PhoneApplicationProfile(); searchCV = nil; profileNeedsSync = false; profileRevision = nil
                 latestServerRevision = nil; latestServerProfile = nil; jobs = []; opportunityDraft = PhoneOpportunityDraft()
             }
         }
@@ -1425,6 +1474,7 @@ struct ApplicationProfileEditContext: Equatable {
     let serviceAddress: String
     let workspaceID: String
     let revision: Int?
+    var connection: UUID? = nil
     func matches(_ state: PhoneApplicationState) -> Bool {
         workspaceID == state.workspaceID && MobileApplicationPolicy.serviceURL(serviceAddress)?.absoluteString
             == MobileApplicationPolicy.serviceURL(state.serviceAddress)?.absoluteString

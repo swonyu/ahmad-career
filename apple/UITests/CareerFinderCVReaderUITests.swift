@@ -540,19 +540,150 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try chromeTap(option, app: app)
     }
 
-    func testHomeCVSearchReadsWordPhotoAndText() throws {
+    private func chooseHomeCV(_ filename: String, replacing: Bool = false, app: XCUIApplication) throws {
+        try tab("Start", "البداية", app: app)
+        if replacing {
+            try tap(app.buttons["home.savedSearchCV"], app: app)
+            let change = app.buttons["home.changeSearchCV"]
+            try wait("The saved CV menu offers a replacement", app: app) { change.exists && change.isHittable }
+            try chromeTap(change, app: app)
+        } else {
+            try tap(app.buttons["home.addCV"], app: app)
+        }
+        try chooseFileInFiles(filename, app: app)
+    }
+
+    private func requireHomeCVMatch(_ app: XCUIApplication, jobID: String = "fixture-engineer") throws {
+        try wait("The selected CV opens matching jobs without another action", app: app, timeout: 35) {
+            app.tabBars.buttons[self.localized("Search", "البحث")].isSelected
+                && app.staticTexts[self.localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists
+                && app.buttons["discovery.job." + jobID].exists
+        }
+        try require(!app.buttons["application.review.submit"].exists, "Finding jobs does not open an application submission", app: app)
+    }
+
+    private func showSavedHomeCV(_ filename: String, app: XCUIApplication) throws {
+        try tab("Start", "البداية", app: app)
+        let saved = app.buttons["home.savedSearchCV"]
+        try reveal(saved, app: app)
+        try require(saved.label.contains(filename), "Home retains the selected CV filename", app: app)
+    }
+
+    func testHomeStructuredPDFPersistsProfileAndReopensSearch() throws {
+        try configure("en")
+        var app = try launchIsolatedGuest(cvCoverage: "1")
+        try openProfile(app)
+        try enter("application.city", value: "Jeddah", app: app)
+        try nav("Save", app: app)
+        try wait("The existing profile field is saved", app: app) { self.modalIsClosed("Application profile", app: app) }
+
+        let filename = "CV-Home-Structured.pdf"
+        try chooseHomeCV(filename, app: app)
+        try requireHomeCVMatch(app)
+        try showSavedHomeCV(filename, app: app)
+        app.terminate()
+
+        app = try launchIsolatedGuest(cvCoverage: "1")
+        try openProfile(app)
+        let firstName = try profileValue("application.firstName", app: app, forward: false)
+        let email = try profileValue("application.email", app: app, forward: true)
+        let city = try profileValue("application.city", app: app, forward: true)
+        let resume = item("application.resume.currentFilename", app: app)
+        try reveal(resume, app: app)
+        try require(firstName == "Ada" && email == "ada@example.test" && city == "Jeddah" && resume.label == filename,
+                    "Cold reopen keeps the PDF and fills missing fields while preserving the manually saved city", app: app)
+        try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
+        try nav("Cancel", app: app)
+        try wait("The application profile closes", app: app) { self.modalIsClosed("Application profile", app: app) }
+        try showSavedHomeCV(filename, app: app)
+        try tap(app.buttons["home.addCV"], app: app)
+        try requireHomeCVMatch(app)
+        try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                    "The saved search opens results without picking the PDF again", app: app)
+        app.terminate()
+    }
+
+    func testHomePartialPDFSearchShowsReadWarning() throws {
         try configure("en")
         let app = try launchIsolatedGuest(cvCoverage: "1")
-        for filename in ["CV-Word.docx", "CV-Photo.png", "CV-Text.txt"] {
-            try tab("Start", "البداية", app: app)
-            try tap(app.buttons["home.addCV"], app: app)
-            try chooseFileInFiles(filename, app: app)
-            try wait("The CV format produces a match directly: " + filename, app: app, timeout: 25) {
-                app.tabBars.buttons["Search"].isSelected
-                    && app.staticTexts["Jobs matching your CV"].exists
-                    && app.buttons["discovery.job.fixture-engineer"].exists
+        try chooseHomeCV("CV-Home-Partial.pdf", app: app)
+        try requireHomeCVMatch(app)
+        let warning = item("cvResults.partialCV", app: app)
+        try require(warning.exists && warning.label.contains("Only part of your CV could be read"),
+                    "A 13-page CV with its role on page one shows a partial read while finding jobs", app: app)
+        app.terminate()
+    }
+
+    func testHomeUnreadableRoleStaysOnStartWithoutSaving() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest(cvCoverage: "1")
+        for (filename, expected) in [("CV-Home-Role-On-Page-13.pdf", "Only part of this CV could be read"),
+                                     ("CV-Home-Blank.pdf", "Choose a clearer file or search by job title")] {
+            try chooseHomeCV(filename, app: app)
+            let issue = app.staticTexts["home.cvSearchIssue"]
+            try wait("An unreadable role keeps Start open: " + filename, app: app, timeout: 35) {
+                issue.exists && issue.label.contains(expected) && app.tabBars.buttons["Start"].isSelected
             }
+            try require(!app.buttons["home.savedSearchCV"].exists && !app.buttons["discovery.job.fixture-engineer"].exists,
+                        "A CV without a recognized role is neither saved nor shown as a match", app: app)
         }
+        app.terminate()
+    }
+
+    func testHomeRejectedPDFReplacementPreservesOriginal() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest(cvCoverage: "1")
+        let original = "CV-Home-Structured.pdf"
+        try chooseHomeCV(original, app: app)
+        try requireHomeCVMatch(app)
+        for (filename, expected) in [("CV-Home-Malformed.pdf", "This PDF could not be read"),
+                                     ("CV-Home-Locked.pdf", "without a password"),
+                                     ("CV-Home-Different-Identity.pdf", "differs from your saved profile")] {
+            try chooseHomeCV(filename, replacing: true, app: app)
+            let issue = app.staticTexts["home.cvSearchIssue"]
+            try reveal(issue, app: app, forward: false)
+            try wait("The rejected replacement reports its own issue: " + filename, app: app, timeout: 30) {
+                issue.exists && issue.label.contains(expected) && app.tabBars.buttons["Start"].isSelected
+            }
+            try showSavedHomeCV(original, app: app)
+        }
+        try tap(app.buttons["home.addCV"], app: app)
+        try requireHomeCVMatch(app)
+        app.terminate()
+    }
+
+    func testHomeArabicScannedCVFindsAndRetainsTrainingSearch() throws {
+        try configure("ar")
+        let app = try launchIsolatedGuest(cvCoverage: "tamheer")
+        let filename = "CV-Home-Arabic-Scan.pdf"
+        try chooseHomeCV(filename, app: app)
+        try requireHomeCVMatch(app, jobID: "headcount:sa:fixture-accountant-tamheer")
+        try showSavedHomeCV(filename, app: app)
+        app.terminate()
+    }
+
+    func testHomeNestedRasterPDFFindsRole() throws {
+        try configure("en")
+        let app = try launchIsolatedGuest(cvCoverage: "1")
+        let filename = "CV-Home-Nested-Raster.pdf"
+        try chooseHomeCV(filename, app: app)
+        try requireHomeCVMatch(app)
+        try showSavedHomeCV(filename, app: app)
+        app.terminate()
+    }
+
+    func testHomeCVSearchReadsWordPhotoAndText() throws {
+        try configure("en")
+        var app = try launchIsolatedGuest(cvCoverage: "1")
+        for (index, filename) in ["CV-Word.docx", "CV-Photo.png", "CV-Text.txt"].enumerated() {
+            try chooseHomeCV(filename, replacing: index > 0, app: app)
+            try requireHomeCVMatch(app)
+            app.terminate()
+            app = try launchIsolatedGuest(cvCoverage: "1")
+            try showSavedHomeCV(filename, app: app)
+        }
+        try tap(app.buttons["home.addCV"], app: app)
+        try requireHomeCVMatch(app)
         app.terminate()
     }
 

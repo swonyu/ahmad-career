@@ -107,7 +107,7 @@ struct CVProfileReaderCoverageCheck {
         return combined.dataRepresentation()!
     }
 
-    static func main() {
+    static func main() async {
         let ordinary = textPDF("Full name: Ada Example\nEmail: ada@example.test\nProfessional headline: Software Engineer")
         let started = Date()
         let regular = CVProfileReader.inspect(ordinary, fingerprint: "ordinary")
@@ -198,6 +198,35 @@ struct CVProfileReaderCoverageCheck {
                 && !value.sections.map(\.text).joined(separator: "\n").contains("Synthetic page 13"),
                 "only the first twelve inspected pages contribute saved sections")
         } else { preconditionFailure("bounded page content must remain reviewable") }
+
+        let locale = Locale(identifier: "en_SA")
+        let noRoleBytes = textPDF("Full name: Ada Example\nEmail: ada@example.test")
+        let noRole = await CVProfileReader.importForJobSearch(pdfBytes: noRoleBytes, locale: locale, useAppleIntelligence: false)
+        check(!noRole.isPartial && noRole.searchProfile.targetRoles.isEmpty && noRole.searchProfile.headline.isEmpty
+            && noRole.suggestions?.values[.email] == "ada@example.test",
+            "a readable CV can keep applicant details locally without inventing search terms")
+
+        let filler = (1...12).map { textPDF("Synthetic page \($0) with readable text and no profile claims") }
+        let role = textPDF("Full name: Ada Example\nEmail: ada@example.test\nTarget roles: Software Engineer")
+        let laterRoleBytes = combine(filler + [role])
+        let laterRole = await CVProfileReader.importForJobSearch(pdfBytes: laterRoleBytes, locale: locale, useAppleIntelligence: false)
+        check(laterRole.isPartial && laterRole.searchProfile.targetRoles.isEmpty && laterRole.searchProfile.headline.isEmpty
+            && laterRole.suggestions?.values[.targetRoles] == nil,
+            "a role outside the twelve inspected pages stays unknown and the partial read reaches the caller")
+
+        let firstRoleBytes = combine([role] + filler)
+        let firstRole = await CVProfileReader.importForJobSearch(pdfBytes: firstRoleBytes, locale: locale, useAppleIntelligence: false)
+        check(firstRole.isPartial && firstRole.isPDF && firstRole.sourceBytes == firstRoleBytes
+            && firstRole.searchProfile.targetRoleShortcuts == ["Software Engineer"]
+            && firstRole.searchProfile.firstName.isEmpty && firstRole.searchProfile.email.isEmpty
+            && firstRole.suggestions?.values[.email] == "ada@example.test",
+            "a role in the inspected pages remains usable with a partial warning, intact bytes and separate private suggestions")
+        var saved = PhoneApplicationProfile()
+        saved.email = " ADA@EXAMPLE.TEST "
+        check(firstRole.suggestions?.matchesSavedIdentity(in: saved) == true, "case and outer spaces in the saved email are compatible")
+        saved.email = "someone-else@example.test"
+        check(firstRole.suggestions?.matchesSavedIdentity(in: saved) == false, "a different saved email blocks profile autofill")
+
         let clipped = CVProfileReader.inspect(textPDF(String(repeating: "Synthetic line\n", count: 121),
                                                        height: 4_000), fingerprint: "clipped")
         check(clipped.coverage.limitations.contains(.textLimit) && clipped.coverage.isPartial,

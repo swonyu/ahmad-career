@@ -152,6 +152,11 @@ final class NativeApplicationsStore: ObservableObject {
     var connectionSetupAddress: String { MobileApplicationPolicy.connectionSetupAddress(state.serviceAddress) }
     var submissionAvailable: Bool { connected && (mode == "test" || liveSubmissionEnabled == true) }
     var workspaceScope: PhoneRecordScope { state.recordScope }
+    var searchCVIdentifier: UUID? { state.searchCV?.id }
+    var searchCVFilename: String? { state.searchCV?.filename }
+    var savedCVSearch: (profile: PhoneApplicationProfile, isPartial: Bool)? {
+        state.searchCV.map { ($0.searchProfile, $0.isPartial) }
+    }
     var heldPlanIDs: [String] { state.submissionHolds.filter { $0.scope == state.recordScope }.map(\.planID) }
     var hasSubmissionHold: Bool { activePlanIDs.contains(where: state.holdsSubmission) }
     var workspaceActionContext: PhoneWorkspaceActionContext {
@@ -672,7 +677,8 @@ final class NativeApplicationsStore: ObservableObject {
         }
     }
     var editContext: ApplicationProfileEditContext {
-        ApplicationProfileEditContext(serviceAddress: state.serviceAddress, workspaceID: state.workspaceID, revision: state.profileRevision)
+        ApplicationProfileEditContext(serviceAddress: state.serviceAddress, workspaceID: state.workspaceID,
+                                      revision: state.profileRevision, connection: sessionGeneration)
     }
 
     /// Dependency injection exercises this same store on macOS without an app build, Keychain access, or live networking.
@@ -913,7 +919,7 @@ final class NativeApplicationsStore: ObservableObject {
     }
     private func persist(_ next: PhoneApplicationState) throws {
         guard storageReadable else { throw MobileApplicationError(message: "The existing phone draft is preserved because it could not be read.") }
-        guard next.jobs.allSatisfy(PhoneSavedJobMetadata.valid),
+        guard next.searchCV?.valid ?? true, next.jobs.allSatisfy(PhoneSavedJobMetadata.valid),
               next.applicationRecordSchema == 1, next.applicationRecords.count <= 1_000,
               next.applicationRecords.allSatisfy(\.valid), Set(next.applicationRecords.map(\.id)).count == next.applicationRecords.count,
               next.workspaceDraftSchema == 1, next.workspaceDrafts.count <= 32, next.workspaceDrafts.allSatisfy(\.valid),
@@ -940,7 +946,7 @@ final class NativeApplicationsStore: ObservableObject {
         try data.write(to: folder.appendingPathComponent("phone-draft.json"), options: [.atomic])
         #endif
         if next.profile.hasUserFacingChanges(comparedTo: state.profile)
-            || next.profileRevision != state.profileRevision || next.jobs != state.jobs
+            || next.searchCV != state.searchCV || next.profileRevision != state.profileRevision || next.jobs != state.jobs
             || next.applicationRecords != state.applicationRecords || next.opportunityDraft != state.opportunityDraft
             || next.recordDrafts != state.recordDrafts || next.recordDraftAlternatives != state.recordDraftAlternatives
             || next.recoveredOpportunityDrafts != state.recoveredOpportunityDrafts
@@ -1288,6 +1294,60 @@ final class NativeApplicationsStore: ObservableObject {
     func hasConflict(for context: ApplicationProfileEditContext) -> Bool {
         !context.matches(state) || (connected && (state.latestServerRevision == nil || context.revision != state.latestServerRevision))
     }
+    @discardableResult
+    func keepCVImport(_ draft: PhoneApplicationProfile, sourceName: String, sourceBytes: Data,
+                      searchProfile: PhoneApplicationProfile, isPartial: Bool,
+                      context: ApplicationProfileEditContext, originalProfile: PhoneApplicationProfile) -> Bool {
+        guard canChangeSearchCV(context) else { return false }
+        guard state.profile == originalProfile else {
+            message = "The workspace or profile changed. Reopen your CV to try again."
+            return false
+        }
+        guard !state.hasProfileConflict, !hasConflict(for: context) else {
+            message = "Review the profile conflict before saving this CV."
+            return false
+        }
+        let source = PhoneSearchCV(filename: sourceName, bytes: sourceBytes, profile: searchProfile, isPartial: isPartial)
+        guard source.valid else {
+            message = "Choose a readable CV no larger than 12 MB with a short filename."
+            return false
+        }
+        do {
+            if containsHistoricalProfileText(draft) { throw MobileApplicationError(message: Self.historicalWriteMessage) }
+            var next = state
+            if draft != originalProfile { next.retainDraft(draft, basedOn: context.revision) }
+            next.searchCV = source
+            try persist(next)
+            if draft != originalProfile { plan = nil }
+            message = nil
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
+
+    @discardableResult
+    func removeSearchCV(context: ApplicationProfileEditContext) -> Bool {
+        guard canChangeSearchCV(context) else { return false }
+        do {
+            var next = state; next.searchCV = nil
+            try persist(next)
+            message = nil
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
+
+    private func canChangeSearchCV(_ context: ApplicationProfileEditContext) -> Bool {
+        guard context == editContext else {
+            message = "The workspace or profile changed. Reopen your CV to try again."
+            return false
+        }
+        guard !busy else { message = "Please wait before trying this action again."; return false }
+        guard !profileEditing else {
+            message = "Finish editing your profile before changing the saved CV."
+            return false
+        }
+        return true
+    }
+
     @discardableResult
     func keepProfileDraft(_ draft: PhoneApplicationProfile, context: ApplicationProfileEditContext) -> Bool {
         guard context.matches(state), !busy else {
@@ -2394,7 +2454,7 @@ final class NativeApplicationsStore: ObservableObject {
             var next = state
             // Retain every Stop hold, including active service plans, across a deliberate local clear.
             if !next.recordScope.isLocal { next.holdSubmissions(activePlanIDs) }
-            next.profile = PhoneApplicationProfile(); next.profileNeedsSync = false; next.profileRevision = nil
+            next.profile = PhoneApplicationProfile(); next.searchCV = nil; next.profileNeedsSync = false; next.profileRevision = nil
             next.latestServerRevision = nil; next.latestServerProfile = nil; next.jobs = []; next.opportunityDraft = PhoneOpportunityDraft()
             next.applicationRecords.removeAll { $0.scope == context.scope }
             next.recordDrafts.removeAll { $0.scope == context.scope }

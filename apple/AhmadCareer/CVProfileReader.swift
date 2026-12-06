@@ -41,6 +41,14 @@ enum CVProfileReader {
         var usedAppleIntelligence: Bool { appleStatus == .applied }
     }
 
+    struct SearchImport {
+        let searchProfile: PhoneApplicationProfile
+        let suggestions: CVProfileSuggestions?
+        let isPartial: Bool
+        let sourceBytes: Data
+        let isPDF: Bool
+    }
+
     enum Outcome {
         case suggestions(CVProfileSuggestions, scanned: Bool)
         case noRecognizableDetails(scanned: Bool)
@@ -124,11 +132,29 @@ enum CVProfileReader {
     #endif
 
     static func jobSearchProfile(_ bytes: Data, locale: Locale, useAppleIntelligence: Bool) async -> PhoneApplicationProfile {
+        await importForJobSearch(pdfBytes: bytes, locale: locale, useAppleIntelligence: useAppleIntelligence).searchProfile
+    }
+
+    static func importForJobSearch(pdfBytes bytes: Data, locale: Locale, useAppleIntelligence: Bool) async -> SearchImport {
         let fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let result = await inspectForAutofill(bytes, fingerprint: fingerprint, locale: locale,
                                              useAppleIntelligence: useAppleIntelligence)
-        guard case .suggestions(let details, _) = result.outcome else { return PhoneApplicationProfile() }
-        return jobSearchProfile(from: details)
+        let suggestions: CVProfileSuggestions?
+        let incompleteScan: Bool
+        switch result.outcome {
+        case .suggestions(let details, _):
+            suggestions = details
+            incompleteScan = false
+        case .noRecognizableDetails(let scanned):
+            suggestions = nil
+            incompleteScan = scanned
+        case .scanLanguageUnavailable:
+            suggestions = nil
+            incompleteScan = true
+        }
+        return SearchImport(searchProfile: suggestions.map { jobSearchProfile(from: $0) } ?? PhoneApplicationProfile(),
+                            suggestions: suggestions, isPartial: result.coverage.isPartial || incompleteScan,
+                            sourceBytes: bytes, isPDF: true)
     }
 
     private static func jobSearchProfile(from details: CVProfileSuggestions) -> PhoneApplicationProfile {
@@ -146,21 +172,28 @@ enum CVProfileReader {
     static let searchFileTypes: [UTType] = [.pdf, wordDocument, .image, .plainText]
 
     static func jobSearchProfile(at url: URL, locale: Locale, useAppleIntelligence: Bool) async throws -> PhoneApplicationProfile {
+        try await importForJobSearch(at: url, locale: locale, useAppleIntelligence: useAppleIntelligence).searchProfile
+    }
+
+    static func importForJobSearch(at url: URL, locale: Locale, useAppleIntelligence: Bool) async throws -> SearchImport {
         let type = UTType(filenameExtension: url.pathExtension)
             ?? (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)
         if type?.conforms(to: .pdf) == true {
             let bytes = try MobileApplicationPolicy.readResume(at: url)
-            return await jobSearchProfile(bytes, locale: locale, useAppleIntelligence: useAppleIntelligence)
+            return await importForJobSearch(pdfBytes: bytes, locale: locale, useAppleIntelligence: useAppleIntelligence)
         }
         let unreadable = MobileApplicationError(message: "This CV could not be read.")
-        let limit = 12 * 1_024 * 1_024
+        let limit = MobileApplicationPolicy.maximumSearchCVBytes
         let bytes = try MobileApplicationPolicy.readCVBytes(at: url, limit: limit, unavailableMessage: unreadable.message)
         guard !bytes.isEmpty else { throw unreadable }
         guard bytes.count <= limit else { throw MobileApplicationError(message: "This CV is too large to read.") }
 
         let text: String?
+        var imagePartial = false
         if type?.conforms(to: .image) == true {
-            text = photoText(bytes)
+            guard let recognized = photoText(bytes) else { throw unreadable }
+            text = recognized.text
+            imagePartial = recognized.isPartial
         } else if type == wordDocument || url.pathExtension.lowercased() == "docx" {
             text = wordText(bytes)
         } else if type?.conforms(to: .plainText) == true {
@@ -172,10 +205,13 @@ enum CVProfileReader {
         let bounded = limited(text, characters: maximumPages * maximumTextCharactersPerPage,
                               lines: maximumPages * maximumTextLinesPerPage)
         let fingerprint = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        return jobSearchProfile(from: CVProfileSuggestions(text: bounded.value, fingerprint: fingerprint))
+        let details = CVProfileSuggestions(text: bounded.value, fingerprint: fingerprint)
+        let suggestions = details.values.isEmpty && details.sections.isEmpty ? nil : details
+        return SearchImport(searchProfile: jobSearchProfile(from: details), suggestions: suggestions,
+                            isPartial: bounded.clipped || imagePartial, sourceBytes: bytes, isPDF: false)
     }
 
-    private static func photoText(_ bytes: Data) -> String? {
+    private static func photoText(_ bytes: Data) -> (text: String, isPartial: Bool)? {
         guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -192,7 +228,8 @@ enum CVProfileReader {
         request.automaticallyDetectsLanguage = languages.count > 1
         do {
             try VNImageRequestHandler(cgImage: image).perform([request])
-            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+            let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+            return (text, text.isEmpty || CGImageSourceGetCount(source) > 1)
         } catch { return nil }
     }
 
@@ -951,11 +988,17 @@ struct CVProfileSuggestions {
         return result
     }
 
-    func fillingFromLinkedInExport(into profile: PhoneApplicationProfile) -> PhoneApplicationProfile? {
+    /// Missing fields are compatible. Matching evidence is required only when both sides name a value.
+    func matchesSavedIdentity(in profile: PhoneApplicationProfile) -> Bool {
         for field in [Field.firstName, .lastName, .email] {
             let saved = field.current(in: profile).trimmingCharacters(in: .whitespacesAndNewlines)
-            if let imported = values[field], !saved.isEmpty, saved.caseInsensitiveCompare(imported) != .orderedSame { return nil }
+            if let imported = values[field], !saved.isEmpty, saved.caseInsensitiveCompare(imported) != .orderedSame { return false }
         }
+        return true
+    }
+
+    func fillingFromLinkedInExport(into profile: PhoneApplicationProfile) -> PhoneApplicationProfile? {
+        guard matchesSavedIdentity(in: profile) else { return nil }
         var result = applying(availableFields(in: profile), to: profile)
         var existing = Set(profile.linkedInSections.map { Self.heading($0.title) })
         let relevant = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
