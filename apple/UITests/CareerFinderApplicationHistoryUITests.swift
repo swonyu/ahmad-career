@@ -201,7 +201,8 @@ class ApplicationHistoryUITestCase: XCTestCase {
         let companions = after ? [detail("record." + recordID, suffix: ".resume", app: app)] : []
         try capture(name, anchor: stage, app: app, companions: companions)
     }
-    func launch(riyadhBoardSuggestion: Bool = false, outcomeTruth: Bool = false, offlineHistory: Bool = false) throws -> XCUIApplication {
+    func launch(riyadhBoardSuggestion: Bool = false, outcomeTruth: Bool = false, offlineHistory: Bool = false,
+                receiptProof: String? = nil) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_JO" : "en_US",
@@ -209,6 +210,7 @@ class ApplicationHistoryUITestCase: XCTestCase {
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = offlineHistory ? "cv-details-offline" : "cv-details"
         if outcomeTruth { app.launchEnvironment["CAREER_UI_OUTCOME_TRUTH"] = "1" }
+        if let receiptProof { app.launchEnvironment["CAREER_UI_RECEIPT_PROOF"] = receiptProof }
         if riyadhBoardSuggestion { app.launchEnvironment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] = "1" }
         app.launch()
         let frame = app.frame
@@ -375,13 +377,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
         if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait }
         print("CV-history fixture \(fixtureID), \(language), \(phase)")
         let manualApplied = phase == "manual-applied" || phase == "outcome-truth"
+        let receiptProof = phase.hasPrefix("receipt-proof-")
+        let oneWorkspaceRead = ["before", "manual-applied", "receipt-proof-malformed"].contains(phase)
         let value: [String: Any] = ["schemaVersion": 1, "fixtureID": fixtureID, "language": language, "phase": phase,
-            "expectedWorkspaceReads": phase == "before" || phase == "manual-applied" ? 1 : 2, "expectedRejectedRequests": 0,
+            "expectedWorkspaceReads": oneWorkspaceRead ? 1 : 2, "expectedRejectedRequests": 0,
             "fixtureNetworkImplementation": false, "receiptFile": "cv-history-fixture.json", "receiptVerificationRequired": true,
             "expectedCurrentResumeName": "CV-B.pdf", "expectedCurrentRevision": 8,
             "expectedSavedManualName": phase == "before" ? NSNull() as Any : (manualApplied ? "Unfinished-CV-B.pdf" : "Manual-CV-A.pdf"),
             "expectedSavedAppliedMark": manualApplied,
-            "expectedRemainingDrafts": phase == "before" ? 1 : 0,
+            "expectedRemainingDrafts": phase == "before" || receiptProof ? 1 : 0,
             "note": "Original fixture receipts and phone-draft bytes must be verified separately. Confirmed is only a synthetic classification example, never real employer evidence."]
         let bytes = try! JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
         let attachment = XCTAttachment(string: String(data: bytes, encoding: .utf8)!)
@@ -523,6 +527,91 @@ final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase 
         }
         try capture("manual-applied-receipts", anchor: item("applications.receipts", app: app), app: app)
         app.terminate()
+    }
+
+    func testReceiptEvidenceKeepsLiveTestAndMalformedOutcomesSeparate() throws {
+        for language in ["en", "ar"] {
+            try verifyReceiptEvidence(language: language)
+        }
+    }
+
+    private func verifyReceiptEvidence(language: String) throws {
+        begin(language: language, phase: "receipt-proof-controls")
+        let controlsID = fixtureID
+        let controls = [
+            ("receipt-proof-live", "Fictional live receipt control", localized("Confirmed", "تم تأكيد الإرسال")),
+            ("receipt-proof-test", "Fictional test receipt control", localized("Test receipt", "إيصال اختباري"))
+        ]
+        let unverified = localized("Needs verification", "تحتاج إلى تحقق")
+        let defects = [
+            ("receipt-proof-contradictory", "Fictional contradictory receipt", unverified),
+            ("receipt-proof-control-only", "Fictional control-only receipt", unverified)
+        ]
+
+        var app = try launch(receiptProof: "controls")
+        defer { app.terminate() }
+        try receiptProofMetrics(confirmed: 1, toVerify: 0, app: app)
+        try activity(app)
+        try verifyReceiptProofRows(controls, app: app)
+        app.terminate()
+
+        // These rows belong to a different fictional account and phone folder.
+        // Contradictory evidence does not have to pass cold-cache admission.
+        begin(language: language, phase: "receipt-proof-malformed")
+        app = try launch(receiptProof: "malformed")
+        try receiptProofMetrics(confirmed: 0, toVerify: 2, app: app)
+        try activity(app)
+        try verifyReceiptProofRows(defects, app: app)
+        app.terminate()
+
+        fixtureID = controlsID
+        phase = "receipt-proof-controls-cold"
+        app = try launch(offlineHistory: true, receiptProof: "controls")
+        try receiptProofMetrics(confirmed: 1, toVerify: 0, app: app)
+        try activity(app)
+        try verifyReceiptProofRows(controls, app: app)
+        try require(!app.buttons.matching(NSPredicate(format: "label == %@",
+            localized("Export application receipts", "تصدير إيصالات التقديم"))).firstMatch.exists,
+            "Last-known controls do not acquire fresh receipt export authority", app: app)
+        try require(defects.allSatisfy { !item("application.state.attempt." + $0.0, app: app).exists },
+                    "The malformed receipts are absent from the other account's cold history", app: app)
+    }
+
+    private func receiptProofMetrics(confirmed: Int, toVerify: Int, app: XCUIApplication) throws {
+        let counts = [("confirmed", localized("Confirmed", "تم تأكيد الإرسال"), confirmed),
+                      ("to-verify", localized("To verify", "بحاجة إلى تحقق"), toVerify)]
+        for (id, name, expected) in counts {
+            let matches = app.descendants(matching: .any).matching(NSPredicate(
+                format: "label CONTAINS %@ AND label MATCHES %@", name, #"(?s).*\p{Nd}.*"#))
+            try wait("The grouped \(name) metric is present", app: app) { matches.count == 1 }
+            let card = matches.element
+            try reveal(card, app: app, forward: false)
+            let numbers = normalized(card.label).split { !$0.isNumber }.compactMap { group in
+                Int(group.compactMap(\.wholeNumberValue).map(String.init).joined())
+            }
+            try require(numbers == [expected] && whole(card, app: app),
+                        "The visible \(name) metric is \(expected)", app: app)
+            captureReceiptProof("metric-\(expected)-" + id, app: app)
+        }
+    }
+
+    private func verifyReceiptProofRows(_ rows: [(id: String, title: String, status: String)], app: XCUIApplication) throws {
+        // Receipt order is stable by time and ID. Reveal in list order.
+        for row in rows {
+            let state = item("application.state.attempt." + row.id, app: app)
+            try reveal(state, app: app)
+            try require(normalized(state.label) == row.status && whole(state, app: app),
+                        "The identified \(row.id) receipt shows its own outcome", app: app)
+            try require(text(row.title, app: app).exists, "The assertion belongs to the expected fictional receipt", app: app)
+            captureReceiptProof(row.id, app: app)
+        }
+    }
+
+    private func captureReceiptProof(_ name: String, app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "cv-history-\(language)-\(phase)-" + name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     func testEnglishApplicationOutcomesSurviveColdOfflineReopen() throws { try outcomeTruth(language: "en") }
