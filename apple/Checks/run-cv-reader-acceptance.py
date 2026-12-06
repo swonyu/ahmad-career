@@ -57,7 +57,8 @@ def main():
     mode.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     mode.add_argument("--simulator-only", action="store_true",
                       help="Run Files journeys without the separate Mac profile-reader validation")
-    parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + ("testCVSectionWordingAndEditingSurviveReopening",
+    parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + ("testCVResultOpensExactPostingAndReturnsToItsRow",
+                                                     "testCVSectionWordingAndEditingSurviveReopening",
                                                      "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
                                                      "testChooseCVValueForAnExistingFieldAndUndo",
                                                      CORRUPT_ARABIC_CASE),

@@ -198,7 +198,7 @@ enum GatedCVReader {
                   && saved.workspaceDrafts.first(where: { $0.scope.isLocal })?.searchCV?.id == oldID,
                   "The new CV is stored only in B and A retains its previous saved source")
         guard let current = screen.navigation.cvJobSearch else { throw MobileApplicationError(message: "Missing B search") }
-        await current.start()
+        try await waitUntil { current.paginationRevision > 0 && !current.isLoading }
         try check(current.matchingJobs.map(\.id) == ["greenhouse:fictional:102"] && current.otherJobs.isEmpty,
                   "B matches the new role and excludes the old role, foreign job, and 31-day-old job")
 
@@ -223,9 +223,8 @@ enum GatedCVReader {
         let (screen, service, folder, _, bURL, _) = try await fixture("replace-search")
         let oldID = screen.applications.searchCVIdentifier
         let old = screen.discovery.cvJobSearch(for: screen.applications.savedCVSearch!.profile)
-        screen.open(old, partialRead: false)
         let pageGate = PageGate(); service.nextGate = pageGate
-        let pendingSearch = Task { await old.start() }
+        screen.open(old, partialRead: false)
         try await waitUntil { pageGate.started }
         screen.pick(.failure(CocoaError(.userCancelled)))
         try await waitUntil { !screen.readingCV }
@@ -238,10 +237,11 @@ enum GatedCVReader {
                   "A replacement can complete while the old search is still awaiting a response")
         guard let replacement = screen.navigation.cvJobSearch else { throw MobileApplicationError(message: "Missing replacement search") }
         try check(replacement !== old, "Replacement owns a separate CV search instance")
-        await replacement.start()
-        pageGate.finish(service.page); await pendingSearch.value
+        try await waitUntil { replacement.paginationRevision > 0 && !replacement.isLoading }
+        pageGate.finish(service.page)
+        try await waitUntil { old.paginationRevision > 0 && !old.isLoading }
         try check(screen.navigation.cvJobSearch === replacement
-                  && replacement.matchingJobs.map(\.id) == ["greenhouse:fictional:102"],
+                  && old.results.isEmpty && replacement.matchingJobs.map(\.id) == ["greenhouse:fictional:102"],
                   "An old CV search response cannot replace the new CV results")
         try check((try state(folder)).searchCV?.bytes == cv("Accountant", city: "Jeddah")
                   && screen.applications.profile.resumeData == SyntheticPDF.onePage,

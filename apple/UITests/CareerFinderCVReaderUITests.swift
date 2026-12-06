@@ -531,6 +531,94 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    /// Area 9: normal Files import, duplicate-looking rows, exact posting and one Back.
+    /// A pending source remains active while the licensed result is read.
+    func testCVResultOpensExactPostingAndReturnsToItsRow() throws {
+        for language in ["en", "ar"] {
+            for pending in [false, true] {
+                try configure(language)
+                phase = "area09-return"
+                let mode = pending ? "result-return-pending" : "result-return"
+                let began = ProcessInfo.processInfo.systemUptime
+                let app = try launchIsolatedGuest(cvCoverage: mode)
+                try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+                let list = app.collectionViews["cvResults.list"]
+                let first = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+                try wait("One fictional CV opens useful Saudi results", app: app, timeout: 25) {
+                    app.tabBars.buttons[localized("Search", "البحث")].isSelected && list.exists && first.exists
+                }
+                try require(app.tabBars.buttons.count == 4 &&
+                            !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
+                    "Opening a job requires no account, Chat tab or manual profile", app: app)
+                let filters = app.buttons["cvResults.filters"]
+                let cityOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                    localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
+                try selectCVFilter(cityOption, from: filters, app: app)
+                let city = app.buttons["cvResults.removeCityFilter"]
+                try wait("The optional city filter is active before navigation", app: app) {
+                    city.exists && (city.value as? String) == "Riyadh"
+                }
+                for suffix in ["08", "09"] {
+                    let id = "headcount:sa:fixture-return-" + suffix
+                    let row = app.buttons["discovery.job." + id]
+                    try revealCVResult(row, app: app)
+                    let before = row.frame
+                    try require(whole(row, app: app) && cvResultsViewport(app).contains(before)
+                                && (!first.exists || !whole(first, app: app)),
+                        "The chosen row is several cards into the list", app: app)
+                    let filterBefore = city.value as? String
+                    if pending {
+                        try require(ProcessInfo.processInfo.systemUptime - began < 240,
+                            "The source with a 300-second delay cannot have completed before this tap", app: app)
+                    }
+                    captureCV("area09-" + mode + "-before-" + suffix + "-" + language, app: app)
+                    row.tap()
+                    let detail = app.navigationBars[localized("Opportunity", "فرصة")]
+                    try wait("A single row action opens the job detail with one Back control", app: app) {
+                        detail.exists && detail.buttons.count == 1
+                    }
+                    try require(app.staticTexts["Fictional Return Employer"].exists,
+                        "The visible detail header retains the selected employer", app: app)
+                    let marker = "Fictional posting reference RETURN-" + suffix
+                        + ". This is an original offline navigation fixture."
+                    let summary = app.staticTexts[marker]
+                    try reveal(summary, app: app)
+                    try require(summary.exists && summary.label == marker,
+                        "The detail belongs to this exact posting despite identical titles and employer names", app: app)
+                    captureCV("area09-" + mode + "-detail-" + suffix + "-" + language, app: app)
+                    try chromeTap(detail.buttons.element, app: app)
+                    try wait("One Back returns directly to the selected loaded row", app: app, timeout: 10) {
+                        !detail.exists && list.exists && whole(row, app: app) && cvResultsViewport(app).contains(row.frame)
+                    }
+                    let after = row.frame
+                    if pending {
+                        try require(ProcessInfo.processInfo.systemUptime - began < 240,
+                            "Return continuity is checked before the slow source can complete", app: app)
+                    }
+                    try require(abs(after.minY - before.minY) <= 8
+                                && abs(after.height - before.height) <= 2
+                                && (city.value as? String) == filterBefore,
+                        "Returning preserves the same row position and active filter without scrolling or retry", app: app)
+                    let value: [String: Any] = [
+                        "language": language, "mode": mode, "jobID": id,
+                        "elapsedFromLaunch": ProcessInfo.processInfo.systemUptime - began,
+                        "beforeY": before.minY, "afterY": after.minY,
+                        "beforeHeight": before.height, "afterHeight": after.height,
+                        "cityBefore": filterBefore ?? "", "cityAfter": (city.value as? String) ?? "",
+                        "postingReference": marker
+                    ]
+                    let bytes = try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
+                    let receipt = XCTAttachment(data: bytes, uniformTypeIdentifier: "public.json")
+                    receipt.name = "area09-return-geometry-" + mode + "-" + suffix + "-" + language
+                    receipt.lifetime = .keepAlways
+                    add(receipt)
+                    captureCV("area09-" + mode + "-returned-" + suffix + "-" + language, app: app)
+                }
+                app.terminate()
+            }
+        }
+    }
+
     func testHomeCVFindsJobsWithoutAnotherAction() throws {
         for language in ["en", "ar"] {
             try configure(language)
