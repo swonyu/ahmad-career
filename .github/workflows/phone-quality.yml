@@ -233,8 +233,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  iphone-host-policy:
+    name: iPhone host policies and CV OCR
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.acceptance_scope == 'full' || inputs.acceptance_scope == 'iphone-release-build' }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact workflow commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_sha=$(git rev-parse --verify HEAD)
+          printf 'Expected source commit: %s\nChecked out source commit: %s\n' "$GITHUB_SHA" "$actual_sha"
+          test "$actual_sha" = "$GITHUB_SHA"
+      - name: Execute the production client and store checks
+        run: bash apple/Checks/check-mobile.sh
+
   iphone-policy:
-    name: iPhone logic and unsigned build
+    name: iPhone unsigned build
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.acceptance_scope == 'full' || inputs.acceptance_scope == 'iphone-release-build' }}
     runs-on: xcode-27
     timeout-minutes: 20
@@ -252,8 +272,6 @@ jobs:
           actual_sha=$(git rev-parse --verify HEAD)
           printf 'Expected source commit: %s\nChecked out source commit: %s\n' "$GITHUB_SHA" "$actual_sha"
           test "$actual_sha" = "$GITHUB_SHA"
-      - name: Execute the production client and store checks
-        run: bash apple/Checks/check-mobile.sh
       - name: Build the production iPhone configuration on this isolated runner
         shell: bash
         run: |
