@@ -1107,7 +1107,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let app = try launchIsolatedGuest(cvCoverage: "1")
         try chooseHomeCV("CV-Home-Partial.pdf", app: app)
         try requireHomeCVMatch(app)
-        let warning = item("cvResults.partialCV", app: app)
+        let warning = app.staticTexts["cvResults.partialCV"]
         try require(warning.exists && warning.label.contains("Only part of your CV could be read"),
                     "A 13-page CV with its role on page one shows a partial read while finding jobs", app: app)
         captureCV("home-partial-cv-results", app: app)
