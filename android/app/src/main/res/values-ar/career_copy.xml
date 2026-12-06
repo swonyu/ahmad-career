@@ -2574,4 +2574,6 @@
     <string name="c_f311e67d37f9" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d4867b2c895b" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_1164340e9445" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
+    <string name="c_rights_scope_heading" formatted="false">البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر.</string>
+    <string name="c_rights_scope_notice" formatted="false">البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر. مطابقة السيرة الذاتية متاحة في تطبيق iPhone فقط. لا يزال بإمكانك حفظ رابط وظيفة بنفسك.</string>
 </resources>

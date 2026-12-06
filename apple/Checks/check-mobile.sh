@@ -90,6 +90,16 @@ bash "$task_root/Checks/check-native-recovery.sh"
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/Checks/DiscoveryCheck.swift" -o "$check_dir/discovery-check"
 "$check_dir/discovery-check" "$task_root/Checks/Fixtures/discovery-search-v1.json"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" \
+  "$task_root/AhmadCareer/CareerDiscovery.swift" "$task_root/Checks/CVRightsScopeCheck.swift" \
+  -o "$check_dir/cv-rights-scope-check"
+"$check_dir/cv-rights-scope-check"
+"$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
+  "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/CareerFeed.swift" \
+  "$task_root/AhmadCareer/CareerDiscovery.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+  "$task_root/Checks/CVUnknownEmployerSaveCheck.swift" -o "$check_dir/cv-unknown-employer-save-check"
+"$check_dir/cv-unknown-employer-save-check" "$task_root/AhmadCareer/ar.lproj/Localizable.strings"
 bash "$task_root/Checks/check-cv-loading.sh"
 # Release-optimized caption index. The printed times are the host comparison
 # for eight result captions over 20, 200, and 2000 rows.

@@ -417,8 +417,9 @@ object DiscoveryCodec {
 
 class DiscoveryController(private val scope: CoroutineScope, private val service: DiscoveryService = PublicDiscoveryService) {
     private val mutable = MutableStateFlow(DiscoveryUiState())
-    internal fun exportSnapshot(): JSONObject = DiscoverySnapshotCodec.encode(DiscoverySnapshot(state.value.filters, lastDisplayedFilters, lastPage,
-        searchHistory, lastNewResult, lastSearchSourceIds))
+    internal fun exportSnapshot(): JSONObject = hiddenLegacySnapshot?.let { JSONObject(it.toString()) }
+        ?: DiscoverySnapshotCodec.encode(DiscoverySnapshot(state.value.filters, lastDisplayedFilters, lastPage,
+            searchHistory, lastNewResult, lastSearchSourceIds))
     val state = mutable.asStateFlow()
     private var catalogJob: Job? = null
     private var searchJob: Job? = null
@@ -459,6 +460,7 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
     private val storageMutex = Mutex()
     private val observationMutex = Mutex()
     private var maySaveSearch = false
+    private var hiddenLegacySnapshot: JSONObject? = null
     private var lastPage: DiscoveryPage? = null
     private var lastDisplayedFilters: DiscoveryFilters? = null
     private var searchHistory = DiscoverySearchHistory()
@@ -496,6 +498,7 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
             val snapshot = saved?.let(DiscoverySnapshotCodec::decode)
             // Disappearance makes storage writable again without erasing this session's work.
             if (sameSession && snapshot == null) {
+                hiddenLegacySnapshot = null
                 mutable.update { it.copy(restoringSearch = false, searchRestoreBlocked = false, searchStorageError = null) }
                 maySaveSearch = true
                 scheduleSearchSave()
@@ -506,19 +509,20 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
             }
             val repairedFilters = snapshot?.filters?.let(::repairSources) ?: DiscoveryFilters()
             val repairedDisplayed = snapshot?.displayedFilters?.let(::repairSources)
+            val legacySearch = snapshot?.let {
+                it.page != null || it.displayedFilters != null || it.searchHistory?.searches?.isNotEmpty() == true ||
+                    it.newResult != null || it.lastSearchSourceIds != null || it.filters.sources.isNotEmpty()
+            } == true
+            hiddenLegacySnapshot = if (legacySearch) saved else null
             lastPage = snapshot?.page; lastDisplayedFilters = repairedDisplayed
             searchHistory = snapshot?.searchHistory ?: DiscoverySearchHistory()
             lastNewResult = snapshot?.newResult?.let(DiscoveryHistoryPolicy::restoredResult); lastSearchSourceIds = snapshot?.lastSearchSourceIds
-            val page = snapshot?.page
-            mutable.value = DiscoveryUiState(filters = repairedFilters, displayedFilters = repairedDisplayed,
-                jobs = page?.jobs.orEmpty(), sources = page?.sources.orEmpty(), status = page?.status, generatedAt = page?.generatedAt,
-                totalMatches = page?.totalMatches ?: 0, limited = page?.limited ?: false, notice = page?.notice.orEmpty(),
-                nextCursor = null, restoredSearch = snapshot != null && (snapshot.page != null || snapshot.filters != DiscoveryFilters()),
-                newResult = lastNewResult)
-            maySaveSearch = true
+            // Keep the private snapshot for export without displaying older employer-board rows or selections.
+            mutable.value = DiscoveryUiState(filters = repairedFilters.copy(sources = emptyList()))
+            maySaveSearch = !legacySearch
             val sourcesChanged = snapshot != null && (repairedFilters.sources != snapshot.filters.sources ||
                 repairedDisplayed?.sources != snapshot.displayedFilters?.sources)
-            if (sourcesChanged) scheduleSearchSave()
+            if (sourcesChanged && !legacySearch) scheduleSearchSave()
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) {
             if (request == storageGeneration && privateStore === store && privateKey == key) {
@@ -536,6 +540,7 @@ class DiscoveryController(private val scope: CoroutineScope, private val service
         storageGeneration++; generation++
         searchJob?.cancel(); catalogJob?.cancel()
         storageMutex.withLock { privateStore = null; privateKey = null; maySaveSearch = false }
+        hiddenLegacySnapshot = null
         lastPage = null; lastDisplayedFilters = null
         searchHistory = DiscoverySearchHistory(); lastNewResult = null; lastSearchSourceIds = null
         mutable.value = DiscoveryUiState()

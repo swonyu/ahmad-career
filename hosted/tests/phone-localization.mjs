@@ -287,7 +287,7 @@ function renderPhoneFragment(fragment, language, additions = {}, setup = '') {
     resume: { name: mixedFile, size: 1024, sha256: '1'.repeat(64) }, linkedin: 'https://www.linkedin.com/in/synthetic', website: 'https://example.org',
     phone: '+966500000000', city: 'الرياض (Riyadh)', country: 'SA', headline: 'Synthetic headline',
     skills: ['TypeScript', 'تحليل'], targetRoles: ['QA'], targetCountries: ['SA'], workModes: ['remote'], experienceLevel: 'mid' };
-  const context = { t, language, job: mixedJob, identity: mixedJob.url, bookmarked: true, record: undefined,
+  const context = { t, language, rightsScope: false, job: mixedJob, identity: mixedJob.url, bookmarked: true, record: undefined,
     opening: [mixedJob.title, mixedJob.company, mixedJob.location].join(' · '),
     busy: '', cannotSave: false, selected: [], applied: true, profile, workspace: { profile }, searchOptions: { current: null },
     dialog: { job: mixedJob, record: { title: mixedJob.title, company: mixedJob.company } },

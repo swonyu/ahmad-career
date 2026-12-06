@@ -2649,4 +2649,6 @@ private fun nativeCopyIds17(): Map<String, Int> = mapOf(
     "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" to R.string.c_f311e67d37f9,
     "حلل إعلان وظيفة باستخدام \\(.applicationName)" to R.string.c_d4867b2c895b,
     "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" to R.string.c_1164340e9445,
+    "In-app employer-board search is unavailable while source display rights are reviewed." to R.string.c_rights_scope_heading,
+    "In-app employer-board search is unavailable while source display rights are reviewed. You can still save a job link yourself." to R.string.c_rights_scope_notice,
 )

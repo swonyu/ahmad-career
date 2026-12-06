@@ -242,6 +242,14 @@ struct NativeCVJobResults: View {
                 .padding(.vertical, 8)
             }
             NativeList {
+                if search.hasCVRole {
+                    Text(l10n("CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.muted)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.sourceScope")
+                }
                 if !searching, let warning = search.coverageWarning, search.hasCVRole {
                     Label(l10n(warning), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
@@ -261,7 +269,7 @@ struct NativeCVJobResults: View {
                     jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
                 }
                 if searching {
-                    ProgressView(l10n("Searching employer boards…"))
+                    ProgressView(l10n("Checking Saudi job listings…"))
                         .accessibilityIdentifier("cvResults.loading")
                 } else {
                     if visible.isEmpty && !search.hasCVRole {
@@ -563,7 +571,13 @@ struct NativeCVJobResults: View {
                             .foregroundStyle(NativeDesign.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("cvResults.job.title.\(job.id)")
-                        if !job.company.isEmpty {
+                        if job.provider == "headcount" && job.company.isEmpty {
+                            Text(l10n("Employer shown on original posting"))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.employerHint.\(job.id)")
+                        } else if !job.company.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 if !dynamicTypeSize.isAccessibilitySize,
                                    let initial = NativeEmployerInitial.glyph(for: job.company) {
@@ -815,6 +829,8 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
 
 struct NativeDiscoveryScreen: View {
     let navigationID: UUID
+    // Public employer-board display remains closed until each source's rights are cleared.
+    private var employerBoardSearchUnavailable: Bool { true }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
@@ -842,7 +858,9 @@ struct NativeDiscoveryScreen: View {
     var body: some View {
       ScrollViewReader { scroll in
         NativeList {
-            if let opened = searchAlerts.openedAlert, let openedWatch = searchAlerts.watch(forNotification: opened.id) {
+            if !employerBoardSearchUnavailable,
+               let opened = searchAlerts.openedAlert,
+               let openedWatch = searchAlerts.watch(forNotification: opened.id) {
                 Section {
                     if let roles = opened.roles {
                         Text(l10n("These roles matched when this alert was sent. The employer may have changed or closed a posting."))
@@ -881,6 +899,14 @@ struct NativeDiscoveryScreen: View {
                     Text(l10n("Roles from this alert"))
                 }
                 .id("discovery.alert.original")
+            }
+            Section {
+                if employerBoardSearchUnavailable {
+                    Label(l10n("In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself."), systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.sourceScope")
+                }
             }
             Section {
                 if discovery.page == nil && discovery.query.keywords.isEmpty && discovery.query.location.isEmpty && applications.profile.hasContent {
@@ -979,8 +1005,8 @@ struct NativeDiscoveryScreen: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .disabled(waitingForRetry)
-                    .opacity(waitingForRetry ? 0.65 : 1)
+                    .disabled(waitingForRetry || employerBoardSearchUnavailable)
+                    .opacity(waitingForRetry || employerBoardSearchUnavailable ? 0.65 : 1)
                     .accessibilityLabel(l10n("Search jobs"))
                     .accessibilityIdentifier("discovery.search")
                     if waitingForRetry, let retry = discovery.retryAfter {
@@ -1016,6 +1042,7 @@ struct NativeDiscoveryScreen: View {
                     Label(l10n(boardLabel), systemImage: "building.2")
                 }.accessibilityIdentifier("discovery.chooseBoards")
             }
+            .disabled(employerBoardSearchUnavailable)
             Section {
                 if let url = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) {
                     Link(destination: url) { Label(l10n("Search LinkedIn"), systemImage: "arrow.up.right.square") }
@@ -1091,10 +1118,12 @@ struct NativeDiscoveryScreen: View {
                     Label(l10n(notice), systemImage: "exclamationmark.triangle")
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.storageNotice")
-                    Button(l10n(discovery.savedSearchRestoreBlocked ? "Retry previous search" : "Retry saving search"),
-                           action: discovery.retrySavedSearch)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("discovery.retrySavedSearch")
+                    if !discovery.hasHiddenLegacySearch {
+                        Button(l10n(discovery.savedSearchRestoreBlocked ? "Retry previous search" : "Retry saving search"),
+                               action: discovery.retrySavedSearch)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("discovery.retrySavedSearch")
+                    }
                 }
             }
             if let page = discovery.page {
@@ -1734,7 +1763,8 @@ struct NativeDiscoveryScreen: View {
 
     private func beginSearch() {
         focusedField = nil
-        guard !waitingForRetry else { return }
+        guard !employerBoardSearchUnavailable, !waitingForRetry,
+              discovery.catalog?.sources.isEmpty != true else { return }
         searchAlerts.clearOpenedAlert()
         Task { await discovery.search() }
     }
@@ -1995,7 +2025,8 @@ private struct NativeDiscoveryJobDetail: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(job.title).font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(job.company).font(.headline).foregroundStyle(NativeDesign.muted)
+                    Text(job.company.isEmpty ? l10n("Employer shown on original posting") : job.company)
+                        .font(.headline).foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                         .font(.subheadline).foregroundStyle(NativeDesign.muted)
@@ -2222,16 +2253,6 @@ private struct NativeDiscoveryJobDetail: View {
         if succeeded {
             saveFocusRequest += 1
         }
-    }
-}
-
-extension NativeApplicationsStore {
-    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
-        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
-                                                  checkedAt: job.checkedAt, url: job.url)
-        return await addJob(url: job.url, title: job.title, company: job.company,
-                            location: job.location, country: job.country ?? "",
-                            sourceName: job.sourceName, checkedAt: job.checkedAt, posting: posting)
     }
 }
 

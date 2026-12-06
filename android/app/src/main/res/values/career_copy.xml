@@ -2574,4 +2574,6 @@
     <string name="c_f311e67d37f9" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d4867b2c895b" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_1164340e9445" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
+    <string name="c_rights_scope_heading" formatted="false">In-app employer-board search is unavailable while source display rights are reviewed.</string>
+    <string name="c_rights_scope_notice" formatted="false">In-app employer-board search is unavailable while source display rights are reviewed. CV matching is available only in the iPhone app. You can still save a job link yourself.</string>
 </resources>

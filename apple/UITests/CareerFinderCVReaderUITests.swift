@@ -749,7 +749,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVDetailSaveFirstFoldEnglishAndArabic() throws {
         for locale in ["en", "ar"] {
             try configure(locale)
-            var app = try launchIsolatedGuest(cvCoverage: "result-return")
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             defer { app.terminate() }
             try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
             let row = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
@@ -760,6 +760,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Employer link and Save settle on the first detail screen", app: app, timeout: 10) {
                 link.exists && save.exists && app.navigationBars[self.localized("Opportunity", "فرصة")].exists
             }
+            try require(app.staticTexts[localized("Employer shown on original posting", "اسم جهة العمل موجود في الإعلان الأصلي")].exists,
+                        "A redacted employer has a localized display hint", app: app)
             let bounds = viewport(app)
             try require(whole(link, app: app) && whole(save, app: app)
                         && bounds.contains(link.frame) && bounds.contains(save.frame)
@@ -774,7 +776,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             save.tap()
             let status = item("discovery.saved", app: app)
             try wait("The first save reports its localized local result", app: app) {
-                status.exists && status.label == self.localized("Opportunity saved on this phone.", "حُفظت الفرصة على هذا الهاتف.")
+                status.exists && status.label == self.localized(
+                    "Opportunity saved on this phone only. The employer was not included; check the original posting before applying.",
+                    "حُفظت الوظيفة على هذا الهاتف فقط. لم يُدرج اسم جهة العمل؛ تحقق من الإعلان الأصلي قبل التقديم.")
             }
             try require(!save.exists && item("discovery.trackOpportunity", app: app).exists,
                 "Saved status and Track replace the single Save control", app: app)
@@ -786,7 +790,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             app.terminate()
 
-            app = try launchIsolatedGuest(cvCoverage: "result-return")
+            app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             try tap(app.buttons["home.addCV"], app: app)
             let reopenedRow = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
             try wait("The saved CV reopens its fictional Saudi result", app: app, timeout: 35) { reopenedRow.exists }
@@ -803,7 +807,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVDetailSaveAtLargestTextEnglishAndArabic() throws {
         for locale in ["en", "ar"] {
             try configure(locale)
-            let app = try launchIsolatedGuest(cvCoverage: "result-return",
+            let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted",
                                               contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
             defer { app.terminate() }
             try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)

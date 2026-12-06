@@ -1,6 +1,8 @@
 {
   "version": 1,
   "public": true,
+  "currentPublicDefault": "The employer-board catalog is empty and GET /api/discovery/search returns 503 source_rights_limited while source display rights are reviewed. GET /api/discovery/saudi-cv is the separate configured Headcount Labs Saudi CV feed.",
+  "saudiCVAttribution": "A successful feed response carries the provider's exact public attribution at top level and on each returned Headcount job, alongside its original posting URL. Employer names, logos, description text and personal data are omitted.",
   "authentication": "No account, token, cookie or applicant profile is required or read.",
   "catalog": {
     "method": "GET",
