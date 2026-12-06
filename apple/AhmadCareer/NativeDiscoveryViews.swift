@@ -2069,8 +2069,8 @@ private struct NativeDiscoveryJobDetail: View {
                     }
                 }
             }
-            if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
+            if tools.postingAnalysis.wrappedValue && !postingDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: postingDescription)
                 NativeJobPostingAnalysis(source: source, currentPosting: currentPosting)
                     .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
@@ -2103,8 +2103,12 @@ private struct NativeDiscoveryJobDetail: View {
             }
             .task(id: job) {
                 let source: String
-                if job.summary.isEmpty && job.provider == "smartrecruiters" && !CareerAppEnvironment.isUIAcceptance {
-                    source = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job) ?? ""
+                if job.summary.isEmpty && !CareerAppEnvironment.isUIAcceptance {
+                    switch job.provider {
+                    case "smartrecruiters": source = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job) ?? ""
+                    case "workable": source = await SaudiCVEmployerBoards.workableDescription(for: job) ?? ""
+                    default: source = ""
+                    }
                 } else {
                     source = job.summary
                 }
@@ -2156,7 +2160,7 @@ private struct NativeDiscoveryJobDetail: View {
     }
 
     private func saveCurrentJob() async {
-        let succeeded = await applications.saveDiscoveredOpportunity(job)
+        let succeeded = await applications.saveDiscoveredOpportunity(job, excerpt: postingDescription)
         let feedback = applications.message
         guard succeeded || feedback != nil else { return }
         saveFailed = !succeeded
@@ -2168,8 +2172,8 @@ private struct NativeDiscoveryJobDetail: View {
 }
 
 extension NativeApplicationsStore {
-    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
-        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
+    func saveDiscoveredOpportunity(_ job: DiscoveryJob, excerpt: String? = nil) async -> Bool {
+        let posting = PhoneSavedPosting.capturing(excerpt: excerpt ?? job.summary, sourceName: job.sourceName,
                                                   checkedAt: job.checkedAt, url: job.url)
         return await addJob(url: job.url, title: job.title, company: job.company,
                             location: job.location, country: job.country ?? "",
