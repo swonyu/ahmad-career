@@ -246,7 +246,7 @@ struct NativeCVJobResults: View {
                     Label(l10n(warning), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
                         .accessibilityIdentifier("cvResults.coverageWarning")
-                    Button(l10n("Retry this search")) { Task { await search.retry() } }
+                    retrySearchButton
                 }
                 if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
                     Text(l10n(noDirectMatchMessage))
@@ -275,7 +275,7 @@ struct NativeCVJobResults: View {
                     } else if visible.isEmpty && !search.incomplete {
                         Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
                             .foregroundStyle(NativeDesign.muted)
-                        Button(l10n("Retry this search")) { Task { await search.retry() } }
+                        retrySearchButton
                     }
                 }
                 // Keep the pagination task mounted while its request holds the pending cursor.
@@ -328,6 +328,16 @@ struct NativeCVJobResults: View {
         if filtersActive { return "No direct CV matches with these filters." }
         if search.incomplete { return "No direct CV matches from the sources checked so far." }
         return "No direct CV matches from the past 30 days in the sources we checked."
+    }
+
+    private var retrySearchButton: some View {
+        Button { Task { await search.retry() } } label: {
+            Text(l10n("Retry this search"))
+                .foregroundStyle(NativeDesign.actionText)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(NativeDesign.actionFill)
     }
 
     private var selectedCityNames: String {
