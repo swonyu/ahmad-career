@@ -61,6 +61,7 @@ def main():
                       help="Run Files journeys without the separate Mac profile-reader validation")
     parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
                                                      "testCVResultOpensExactPostingAndReturnsToItsRow",
+                                                     "testManualSearchRowsKeepTheirOwnAccessibilityLabels",
                                                      "testCVFirstViewportSectorAndAgeEnglish",
                                                      "testCVFirstViewportSectorAndAgeArabic",
                                                      "testCVSectionWordingAndEditingSurviveReopening",

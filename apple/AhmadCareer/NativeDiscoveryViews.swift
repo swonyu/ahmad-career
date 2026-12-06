@@ -351,6 +351,9 @@ struct NativeCVJobResults: View {
                 let sector = result.employerType
                 let matchLabel = l10n(result.basis.labelKey)
                 let matchCaption = l10n(result.basis.shortLabelKey)
+                // Standard-size section headers already identify direct matches.
+                // Keep the row caption when large text makes that heading unpinned.
+                let showMatchCaption = !result.basis.direct || dynamicTypeSize.isAccessibilitySize
                 let postingAge = l10n.postingAge(result.publishedAt)
                 let sectorCaption = sector.map { l10n($0.shortLabelKey) }
                     ?? (l10n("Employer sector") + " · " + l10n("Not specified"))
@@ -363,7 +366,8 @@ struct NativeCVJobResults: View {
                     .accessibilityIdentifier("cvResults.job.sector.\(job.id)")
 
                 NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,
-                                          cvCity: result.inCVCity ? search.cvCity : nil) {
+                                          cvCity: result.inCVCity ? search.cvCity : nil,
+                                          cvMatchAccessibilityValue: showMatchCaption ? nil : matchLabel) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(job.title)
                             .font(.headline)
@@ -391,14 +395,16 @@ struct NativeCVJobResults: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("cvResults.job.remote.\(job.id)")
                         }
-                        Text(matchCaption)
-                            .accessibilityLabel(matchLabel)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(NativeDesign.accent)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(NativeDesign.accentSurface, in: Capsule())
-                            .accessibilityIdentifier("cvResults.job.match.\(job.id)")
+                        if showMatchCaption {
+                            Text(matchCaption)
+                                .accessibilityLabel(matchLabel)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(NativeDesign.accent)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(NativeDesign.accentSurface, in: Capsule())
+                                .accessibilityIdentifier("cvResults.job.match.\(job.id)")
+                        }
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .center, spacing: 0) {
                                 sectorBadge
@@ -459,13 +465,14 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
     let restored: Bool
     var cvMatch: CVJobSearch.MatchBasis? = nil
     var cvCity: String? = nil
+    var cvMatchAccessibilityValue: String? = nil
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let saved = applications.containsOpportunity(url: job.url)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
-                NavigationLink { NativeDiscoveryJobDetail(job: job, restored: restored, cvMatch: cvMatch, cvCity: cvCity) } label: {
+                let jobLink = NavigationLink { NativeDiscoveryJobDetail(job: job, restored: restored, cvMatch: cvMatch, cvCity: cvCity) } label: {
                     content()
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -473,6 +480,13 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("discovery.job.\(job.id)")
+                if #available(iOS 18.0, *) {
+                    jobLink.accessibilityValue(cvMatchAccessibilityValue ?? "", isEnabled: cvMatchAccessibilityValue != nil)
+                } else if let cvMatchAccessibilityValue {
+                    jobLink.accessibilityValue(cvMatchAccessibilityValue)
+                } else {
+                    jobLink
+                }
                 Button {
                     feedback = nil
                     let scope = applications.workspaceScope

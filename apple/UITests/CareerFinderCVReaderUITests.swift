@@ -359,9 +359,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try revealCVResult(row, app: app)
         try require(age.exists && age.label == expectedAge,
                     "The oldest eligible posting displays its localized 29-day publication age", app: app)
-        let kind = app.staticTexts["cvResults.job.match." + firstIncluded]
-        try require(kind.exists && kind.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
-                    "The title is a direct CV match in this language", app: app)
+        try require((row.value as? String) == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")
+                    && !app.staticTexts["cvResults.job.match." + firstIncluded].exists,
+                    "The direct match remains accessible without a repeated standard-size chip", app: app)
         try require(admittedRows.allElementsBoundByIndex.map(\.identifier) == [row.identifier],
                     "Only the row published inside the window appears", app: app)
         captureCV("area53-publication-boundary-" + language, app: app)
@@ -453,8 +453,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 try require(standaloneDivider.count == 0 && row.label.contains(age.label)
                             && !rowWithoutSector.contains("·"),
                             "The visual age divider adds no accessible element or punctuation to the row", app: app)
-                try require(match.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
-                            "The existing CV match context remains on the card", app: app)
+                try require(!match.exists
+                            && (row.value as? String) == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
+                            "The direct match keeps its accessible context without a repeated standard-size chip", app: app)
+                let heading = app.collectionViews["cvResults.list"].staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")]
+                try require(heading.exists && heading.frame.midY >= app.navigationBars.element.frame.maxY
+                            && heading.frame.maxY <= title.frame.minY + 1,
+                            "The direct-match heading stays visible above the card after scrolling", app: app)
                 if let expected = fixture.sector {
                     try require(sector.exists && sector.label.contains(expected),
                                 "Only the known fictional employer type is labeled", app: app)
@@ -484,7 +489,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 } else {
                     try require(!pay.exists, "An absent salary does not acquire an estimated pay line", app: app)
                 }
-                let known = [title, employer, city, age, match, sector] + (fixture.hasPay ? [pay] : [])
+                let known = [title, employer, city, age, sector] + (fixture.hasPay ? [pay] : [])
                 try require(known.allSatisfy { whole($0, app: app) },
                             "All known facts fit in the visible card above the tab bar", app: app)
                 let save = app.buttons["discovery.quickSave." + fixture.id]
@@ -803,11 +808,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(privateSector.label.contains(localized("Private sector", "القطاع الخاص")) &&
                         privateSector.label.contains("البرمجيات"),
                 "An English CV finds an Arabic equivalent with the bilingual sector label", app: app)
-            let directMatch = app.staticTexts["cvResults.job.match.fixture-engineer-wide"]
             let governmentSector = app.staticTexts["cvResults.job.sector.headcount:sa:fixture-government"]
             let privateSectorLabel = app.staticTexts["cvResults.job.sector.headcount:sa:fixture-private"]
-            try require(directMatch.exists && directMatch.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
-                "The eligible direct match is clearly labeled in both languages", app: app)
+            try require((widerJob.value as? String) == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")
+                        && !app.staticTexts["cvResults.job.match.fixture-engineer-wide"].exists,
+                "The direct match keeps its bilingual accessibility meaning without repeating the section chip", app: app)
             try require(governmentSector.exists && governmentSector.label.contains(localized("Government role", "وظيفة حكومية")) &&
                         privateSectorLabel.exists && privateSectorLabel.label.contains(localized("Private sector", "القطاع الخاص")),
                 "Verified government and private-sector signals remain explicit on their rows", app: app)
@@ -952,6 +957,25 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testManualSearchRowsKeepTheirOwnAccessibilityLabels() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(currentSearch: true)
+            defer { app.terminate() }
+            try tap(app.buttons["discovery.search"], app: app)
+            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job.")).firstMatch
+            try wait("The manual search returns a fictional job", app: app, timeout: 20) { row.exists }
+            try reveal(row, app: app)
+            let direct = localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")
+            try require(!row.label.isEmpty && !row.label.contains(direct) && (row.value as? String) != direct,
+                        "The manual result keeps its own label without CV match context", app: app)
+            try tap(row, app: app)
+            try wait("The same manual result link opens an opportunity", app: app) {
+                app.navigationBars[localized("Opportunity", "فرصة")].exists
+            }
+        }
+    }
+
     func testCVFirstViewportSectorAndAgeEnglish() throws { try verifyCVFirstViewportSectorAndAge("en") }
     func testCVFirstViewportSectorAndAgeArabic() throws { try verifyCVFirstViewportSectorAndAge("ar") }
 
@@ -1001,6 +1025,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
         let expectedSector = localized("Employer sector · Not specified", "قطاع جهة العمل · غير محدد")
         let expectedAge = localized("yesterday", "أمس")
+        let direct = localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")
+        let heading = list.staticTexts[direct]
+        try require(heading.exists && bounds.contains(heading.frame)
+                    && (row.value as? String) == direct
+                    && !row.staticTexts["cvResults.job.match." + id].exists,
+                    "The visible section heading and accessible row value identify a direct match", app: app)
         let divider = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "·"))
         try require(onScreen.first?.id == rowID && fullyVisible.first?.id == rowID
                     && row.label.contains("Software Engineer, Product"),
