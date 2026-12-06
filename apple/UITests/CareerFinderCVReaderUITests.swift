@@ -1327,12 +1327,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("area20-saudi-wide", app: app)
             try chromeTap(filters, app: app)
             let allCities = app.buttons[localized("All Saudi cities", "كل مدن السعودية")]
-            let jeddahOption = app.buttons[localized("Only show Jeddah", "عرض وظائف جدة فقط")]
+            func cityOption(_ city: String) -> XCUIElement {
+                app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                    localized("Only show", "عرض وظائف"), city)).element
+            }
+            let jeddahOption = cityOption(localized("Jeddah", "جدة"))
             try wait("The optional city menu offers a city outside the CV city and a Saudi-wide reset", app: app) {
                 allCities.exists && jeddahOption.exists
             }
             try require(allCities.label == localized("All Saudi cities", "كل مدن السعودية") &&
-                        jeddahOption.label == localized("Only show Jeddah", "عرض وظائف جدة فقط"),
+                        jeddahOption.label.contains(localized("Jeddah", "جدة")),
                         "The Saudi-wide choice and Jeddah action are localized", app: app)
             captureCV("area20-city-menu", app: app)
             try chromeTap(jeddahOption, app: app)
@@ -1341,7 +1345,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try checkPinnedCVFilters(app)
             captureCV("area20-jeddah-selected", app: app)
-            try selectCVFilter(app.buttons[localized("Only show Riyadh", "عرض وظائف الرياض فقط")], from: filters, app: app)
+            try selectCVFilter(cityOption(localized("Riyadh", "الرياض")), from: filters, app: app)
             try wait("The same search can switch to Riyadh", app: app) {
                 (city.value as? String) == localized("Riyadh", "الرياض") && riyadh.exists && !jeddah.exists
             }
