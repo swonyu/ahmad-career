@@ -1326,8 +1326,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "The default is explicitly Saudi-wide despite the fictional Riyadh CV", app: app)
             captureCV("area20-saudi-wide", app: app)
             try chromeTap(filters, app: app)
-            let allCities = app.buttons["cvResults.city.all"]
-            let jeddahOption = app.buttons["cvResults.city.Jeddah"]
+            let allCities = app.buttons[localized("All Saudi cities", "كل مدن السعودية")]
+            let jeddahOption = app.buttons[localized("Only show Jeddah", "عرض وظائف جدة فقط")]
             try wait("The optional city menu offers a city outside the CV city and a Saudi-wide reset", app: app) {
                 allCities.exists && jeddahOption.exists
             }
@@ -1341,7 +1341,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try checkPinnedCVFilters(app)
             captureCV("area20-jeddah-selected", app: app)
-            try selectCVFilter(app.buttons["cvResults.city.Riyadh"], from: filters, app: app)
+            try selectCVFilter(app.buttons[localized("Only show Riyadh", "عرض وظائف الرياض فقط")], from: filters, app: app)
             try wait("The same search can switch to Riyadh", app: app) {
                 (city.value as? String) == localized("Riyadh", "الرياض") && riyadh.exists && !jeddah.exists
             }
@@ -1352,11 +1352,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try revealCVResult(jeddah, app: app)
             try require(jeddah.exists, "Jeddah remains in the Saudi-wide results for a Riyadh CV", app: app)
             captureCV("area20-reset-saudi-wide", app: app)
-            try selectCVFilter(app.buttons["cvResults.city.Jeddah"], from: filters, app: app)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
             try tap(city, app: app)
             try wait("The pinned clear-city control also restores Saudi-wide scope", app: app) { !city.exists }
             try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
-            try selectCVFilter(app.buttons["cvResults.city.Jeddah"], from: filters, app: app)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
             try selectCVFilter(allCities, from: filters, app: app)
             try require(!city.exists && sector.exists,
                         "Clearing city preserves an independently chosen sector", app: app)
