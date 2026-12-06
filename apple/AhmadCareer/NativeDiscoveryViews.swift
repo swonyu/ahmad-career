@@ -316,6 +316,13 @@ struct NativeCVJobResults: View {
                 let matchLabel = l10n(result.basis.direct ? "Jobs matching your CV" : "Related jobs in Saudi Arabia")
                 let matchCaption = l10n(result.basis.direct ? "Match" : "Related")
                 let postingAge = l10n.postingAge(result.publishedAt)
+                let sectorBadge = Label(l10n(sector?.shortLabelKey ?? "Employer type unconfirmed in this posting."),
+                                        systemImage: sector?.symbolName ?? "questionmark.circle")
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(NativeDesign.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("cvResults.job.sector.\(job.id)")
 
                 NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,
                                           cvCity: result.inCVCity ? search.cvCity : nil) {
@@ -339,24 +346,17 @@ struct NativeCVJobResults: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("cvResults.job.city.\(job.id)")
                         }
+                        Text(matchCaption)
+                            .accessibilityLabel(matchLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(NativeDesign.accent)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(NativeDesign.accentSurface, in: Capsule())
+                            .accessibilityIdentifier("cvResults.job.match.\(job.id)")
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .center, spacing: 8) {
-                                Text(matchCaption)
-                                    .accessibilityLabel(matchLabel)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(NativeDesign.accent)
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 5)
-                                    .background(NativeDesign.accentSurface, in: Capsule())
-                                    .accessibilityIdentifier("cvResults.job.match.\(job.id)")
-                                if let sector {
-                                    Label(l10n(sector.shortLabelKey), systemImage: sector.symbolName)
-                                        .labelStyle(.titleAndIcon)
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(NativeDesign.muted)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .accessibilityIdentifier("cvResults.job.sector.\(job.id)")
-                                }
+                                sectorBadge
                                 Text(postingAge)
                                     .font(.caption)
                                     .foregroundStyle(NativeDesign.muted)
@@ -364,19 +364,7 @@ struct NativeCVJobResults: View {
                             }
                             .fixedSize()
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(matchCaption)
-                                    .accessibilityLabel(matchLabel)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(NativeDesign.accent)
-                                    .accessibilityIdentifier("cvResults.job.match.\(job.id)")
-                                if let sector {
-                                    Label(l10n(sector.shortLabelKey), systemImage: sector.symbolName)
-                                        .labelStyle(.titleAndIcon)
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(NativeDesign.muted)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .accessibilityIdentifier("cvResults.job.sector.\(job.id)")
-                                }
+                                sectorBadge
                                 Text(postingAge)
                                     .font(.caption)
                                     .foregroundStyle(NativeDesign.muted)

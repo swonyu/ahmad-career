@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Opt-in Files-provider journey with synthetic PDFs staged by the host script.
 /// This uses the normal profile editor and system document picker; no live service is called.
@@ -251,6 +252,216 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try reveal(submit, app: app)
             try require(!submit.isEnabled, "Saving a CV and opening review leaves submission unapproved", app: app)
             app.terminate()
+        }
+    }
+
+    /// Area 3 only: actual CV upload, source-backed card facts, and compact metadata.
+    /// All postings and the staged PDF are offline fictional fixtures.
+    func testCVResultCardFactsRemainSourceBacked() throws {
+        var wrappedSectors: [String] = []
+        for language in ["en", "ar"] {
+            try configure(language)
+            phase = "card-facts"
+            modalNavigationTitle = nil
+            let app = XCUIApplication()
+            let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
+            app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))",
+                "-AppleLocale", locale.1, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+            app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+            app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = "1"
+            app.launch()
+            defer { app.terminate() }
+            try wait("An isolated fictional guest opens on the CV-first Start tab", app: app, timeout: 20) {
+                item("acceptance.offline", app: app).exists
+                    && app.tabBars.buttons[localized("Start", "البداية")].isSelected
+                    && app.buttons["home.addCV"].exists
+            }
+            try require(app.frame.width <= 390, "Area 3 runs on a narrow iPhone of at most 390 points", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+            try wait("One CV upload automatically opens recent Saudi jobs", app: app, timeout: 45) {
+                app.tabBars.buttons[localized("Search", "البحث")].isSelected
+                    && item("cvResults.list", app: app).exists
+                    && app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job.")).firstMatch.exists
+            }
+            let unknownSector = localized("Employer type unconfirmed in this posting.", "نوع جهة العمل غير مؤكد في هذا الإعلان.")
+            let cases: [(id: String, title: String, company: String, city: String, sector: String?, hasPay: Bool)] = [
+                ("headcount:sa:fixture-government", "Software Engineer, Public Services", "Example Public Agency",
+                 "Riyadh, Saudi Arabia", localized("Government role", "وظيفة حكومية"), false),
+                ("headcount:sa:fixture-private", "مُهندِسة البرمجيات", "Example Private Employer",
+                 "Riyadh, Saudi Arabia", localized("Private sector", "القطاع الخاص"), true),
+                ("fixture-engineer-wide", "Software Engineer, Platform", "Shared synthetic name", "Riyadh", nil, false)
+            ]
+            for fixture in cases {
+                let row = app.buttons["discovery.job." + fixture.id]
+                try reveal(row, app: app, forward: fixture.id != "fixture-engineer-wide")
+                func fact(_ name: String) -> XCUIElement {
+                    app.staticTexts["cvResults.job." + name + "." + fixture.id]
+                }
+                let title = fact("title"), employer = fact("employer"), city = fact("city")
+                let age = fact("postingAge"), sector = fact("sector"), match = fact("match")
+                let pay = app.staticTexts["cvResults.pay." + fixture.id]
+                try require(title.label == fixture.title && employer.label == fixture.company
+                            && city.label == fixture.city,
+                            "The card preserves this posting's title, employer, and location", app: app)
+                try require(age.exists && !age.label.isEmpty
+                            && age.label == localized("yesterday", "أمس"),
+                            "Publication yesterday is rendered as a localized publication age", app: app)
+                try require(match.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
+                            "The existing CV match context remains on the card", app: app)
+                if let expected = fixture.sector {
+                    try require(sector.exists && sector.label.contains(expected),
+                                "Only the known fictional employer type is labeled", app: app)
+                    let lineHeight = UIFont.preferredFont(forTextStyle: .caption1,
+                        compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).lineHeight
+                    if sector.frame.height > lineHeight * 1.5 {
+                        wrappedSectors.append("\(language): \(fixture.id), height \(sector.frame.height), caption \(lineHeight)")
+                    }
+                } else {
+                    try require(sector.exists && sector.label == unknownSector,
+                                "Unknown employer type is shown as unconfirmed", app: app)
+                }
+                if fixture.hasPay {
+                    let numberPattern = try NSRegularExpression(pattern: #"\p{Nd}+(?:[,٬]\p{Nd}{3})*"#)
+                    let payText = pay.label as NSString
+                    let amounts = numberPattern.matches(in: pay.label, range: NSRange(location: 0, length: payText.length)).map {
+                        payText.substring(with: $0.range).compactMap(\.wholeNumberValue).map(String.init).joined()
+                    }
+                    try require(pay.exists && amounts == ["12000", "16000"] && pay.label.contains("SAR")
+                                && (language != "en" || pay.label.contains("–"))
+                                && pay.label.contains(localized("per month", "شهريًا")),
+                                "The source's exact 12000 to 16000 SAR monthly range survives localization", app: app)
+                    if language == "ar" {
+                        try require(pay.label.contains("من") && pay.label.contains("إلى"),
+                                    "Arabic distinguishes lower and upper pay bounds", app: app)
+                    }
+                } else {
+                    try require(!pay.exists, "An absent salary does not acquire an estimated pay line", app: app)
+                }
+                let known = [title, employer, city, age, match, sector] + (fixture.hasPay ? [pay] : [])
+                try require(known.allSatisfy { whole($0, app: app) },
+                            "All known facts fit in the visible card above the tab bar", app: app)
+                let save = app.buttons["discovery.quickSave." + fixture.id]
+                try require(!row.frame.intersects(save.frame),
+                            "The card facts and save target do not overlap", app: app)
+                captureCV("area03-" + fixture.id.replacingOccurrences(of: ":", with: "-"), app: app)
+                let geometry: [String: Any] = [
+                    "language": language, "jobID": fixture.id, "fictional": true,
+                    "appWidth": app.frame.width, "appHeight": app.frame.height,
+                    "facts": known.map { ["id": $0.identifier, "label": $0.label,
+                        "x": $0.frame.minX, "y": $0.frame.minY, "width": $0.frame.width,
+                        "height": $0.frame.height] as [String: Any] }
+                ]
+                let bytes = try JSONSerialization.data(withJSONObject: geometry, options: [.prettyPrinted, .sortedKeys])
+                let attachment = XCTAttachment(data: bytes, uniformTypeIdentifier: "public.json")
+                attachment.name = "area03-\(language)-\(fixture.id.replacingOccurrences(of: ":", with: "-"))-geometry"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+            try require(["fixture-cv-old", "fixture-cv-undated", "fixture-cv-stale", "fixture-cv-foreign"]
+                        .allSatisfy { !app.buttons["discovery.job." + $0].exists },
+                        "Missing publication dates and out-of-scope fixture rows remain excluded", app: app)
+        }
+        XCTAssertTrue(wrappedSectors.isEmpty,
+            "Short sector labels must stay intact by using the available stacked layout: \(wrappedSectors.joined(separator: "; "))")
+    }
+
+    func testCVSectorLabelsEnglishNormal() throws { try verifyCVSectorLabels("en", largeText: false) }
+    func testCVSectorLabelsArabicNormal() throws { try verifyCVSectorLabels("ar", largeText: false) }
+    func testCVSectorLabelsEnglishLarge() throws { try verifyCVSectorLabels("en", largeText: true) }
+    func testCVSectorLabelsArabicLarge() throws { try verifyCVSectorLabels("ar", largeText: true) }
+
+    private func revealSectorElement(_ element: XCUIElement, app: XCUIApplication) throws {
+        // Lazy rows can disappear above or below the viewport. Try both directions
+        // before recording one failure; the inherited reveal fails on its first sweep.
+        for forward in [true, false] {
+            for _ in 0..<24 {
+                if whole(element, app: app) { return }
+                let bounds = viewport(app)
+                let frame = element.exists ? element.frame : .null
+                let visibleFrame = [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite)
+                    && frame.width > 0 && frame.height > 0 && frame.intersects(bounds)
+                let delta: CGFloat = visibleFrame ? frame.midY - bounds.midY : (forward ? 170 : -170)
+                try scroll(abs(delta) < 1 ? (forward ? 80 : -80) : delta, app: app, precise: true)
+            }
+        }
+        try require(false, "The sector field must be fully visible after bounded scrolling in both directions", app: app)
+    }
+
+    private func verifyCVSectorLabels(_ language: String, largeText: Bool) throws {
+        try configure(language)
+        modalNavigationTitle = nil
+        let size = largeText ? "large" : "normal"
+        let category = largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
+        phase = "sector-" + size
+        let app = XCUIApplication()
+        let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
+            "-UIPreferredContentSizeCategoryName", category]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+        app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = "1"
+        app.launch()
+        defer { app.terminate() }
+        let choose = app.buttons["home.addCV"]
+        try wait("The isolated guest offers the ordinary CV import", app: app, timeout: 20) {
+            item("acceptance.offline", app: app).exists && choose.exists
+        }
+        try tap(choose, app: app)
+        try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+        let rows: [(String, String, String)] = [
+            ("unknown", "fixture-engineer-wide", localized("Employer type unconfirmed in this posting.",
+                                                          "نوع جهة العمل غير مؤكد في هذا الإعلان.")),
+            ("government", "headcount:sa:fixture-government", localized("Government role", "وظيفة حكومية")),
+            ("private", "headcount:sa:fixture-private", localized("Private sector", "القطاع الخاص"))
+        ]
+        try wait("One CV import opens the Saudi results", app: app, timeout: 35) {
+            app.tabBars.buttons[localized("Search", "البحث")].isSelected
+                && item("cvResults.list", app: app).exists
+                && app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job.")).firstMatch.exists
+        }
+        captureCV("area52-mixed-" + language + "-" + size, app: app)
+        for (kind, id, expected) in rows {
+            let row = app.buttons["discovery.job." + id]
+            let title = app.staticTexts["cvResults.job.title." + id]
+            let badge = app.staticTexts["cvResults.job.sector." + id]
+            try revealSectorElement(title, app: app)
+            // This screenshot also survives a real missing-label failure.
+            captureCV("area52-row-" + kind + "-" + language + "-" + size, app: app)
+            try revealSectorElement(badge, app: app)
+            try require(badge.label == expected,
+                        "The " + kind + " row has an explicit accurate localized sector label", app: app)
+            let age = app.staticTexts["cvResults.job.postingAge." + id]
+            try revealSectorElement(age, app: app)
+            try require(age.exists && !age.label.isEmpty, "The same row preserves the posting age", app: app)
+            for _ in 0..<8 {
+                if whole(badge, app: app) && whole(age, app: app) { break }
+                let bounds = viewport(app), pair = badge.frame.union(age.frame)
+                try require(pair.height <= bounds.height,
+                            "The sector label and posting age fit together in the content viewport", app: app)
+                try scroll(pair.midY - bounds.midY, app: app, precise: true)
+            }
+            try require(whole(badge, app: app) && whole(age, app: app),
+                        "The complete " + kind + " label and posting age remain visible at " + size + " text", app: app)
+            try require(!badge.frame.insetBy(dx: 1, dy: 1).intersects(age.frame.insetBy(dx: 1, dy: 1)),
+                        "The sector label does not overlap the posting age", app: app)
+            try require(row.label.contains(expected),
+                        "The job accessibility label includes its sector evidence", app: app)
+            captureCV("area52-" + kind + "-" + language + "-" + size, app: app)
+            let value: [String: String] = [
+                "fixtureID": fixtureID, "language": language, "requestedContentSize": category,
+                "sector": kind, "jobID": id, "label": badge.label, "expected": expected,
+                "badgeFrame": String(describing: badge.frame), "postingAgeFrame": String(describing: age.frame),
+                "viewport": String(describing: viewport(app)), "rowLabel": row.label
+            ]
+            let bytes = try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
+            let evidence = XCTAttachment(data: bytes, uniformTypeIdentifier: "public.json")
+            evidence.name = "area52-sector-accessibility-" + kind + "-" + language + "-" + size
+            evidence.lifetime = .keepAlways
+            add(evidence)
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "area52-sector-AX-" + kind + "-" + language + "-" + size
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
         }
     }
 
