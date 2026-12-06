@@ -424,7 +424,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     && item("cvResults.list", app: app).exists
                     && app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job.")).firstMatch.exists
             }
-            let unknownSector = localized("Employer type unconfirmed in this posting.", "نوع جهة العمل غير مؤكد في هذا الإعلان.")
+            let unknownSector = localized("Employer sector · Not specified", "قطاع جهة العمل · غير محدد")
             let cases: [(id: String, title: String, company: String, city: String, sector: String?, hasPay: Bool)] = [
                 ("headcount:sa:fixture-government", "Software Engineer, Public Services", "Example Public Agency",
                  "Riyadh, Saudi Arabia", localized("Government role", "وظيفة حكومية"), false),
@@ -574,8 +574,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try tap(choose, app: app)
         try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
         let rows: [(String, String, String)] = [
-            ("unknown", "fixture-engineer-wide", localized("Employer type unconfirmed in this posting.",
-                                                          "نوع جهة العمل غير مؤكد في هذا الإعلان.")),
+            ("unknown", "fixture-engineer-wide", localized("Employer sector · Not specified",
+                                                          "قطاع جهة العمل · غير محدد")),
             ("government", "headcount:sa:fixture-government", localized("Government role", "وظيفة حكومية")),
             ("private", "headcount:sa:fixture-private", localized("Private sector", "القطاع الخاص"))
         ]

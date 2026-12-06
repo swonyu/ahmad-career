@@ -352,7 +352,9 @@ struct NativeCVJobResults: View {
                 let matchLabel = l10n(result.basis.labelKey)
                 let matchCaption = l10n(result.basis.shortLabelKey)
                 let postingAge = l10n.postingAge(result.publishedAt)
-                let sectorBadge = Label(l10n(sector?.shortLabelKey ?? "Employer type unconfirmed in this posting."),
+                let sectorCaption = sector.map { l10n($0.shortLabelKey) }
+                    ?? (l10n("Employer sector") + " · " + l10n("Not specified"))
+                let sectorBadge = Label(sectorCaption,
                                         systemImage: sector?.symbolName ?? "questionmark.circle")
                     .labelStyle(.titleAndIcon)
                     .font(.caption.weight(.medium))
