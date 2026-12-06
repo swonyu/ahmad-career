@@ -245,7 +245,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try tap(opportunity, app: app)
             let action = app.buttons["applications.review"]
             let choosePDF = localized("Choose a PDF CV", "اختر سيرة ذاتية بصيغة PDF")
-            try require(action.isEnabled && action.label == choosePDF,
+            try require(action.isEnabled && normalized(action.label) == choosePDF,
                         "The selected job must offer CV setup before review. Actual action: \(action.label)", app: app)
             captureCV("apply-cv-required", app: app)
             try tap(action, app: app)
@@ -2187,18 +2187,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let first = item("application.firstName", app: app)
         try require((first.value as? String) != "Mira", "The isolated guest has no candidate profile", app: app)
         try selectPDF("CV-Reader-Later-Contact.pdf", app: app)
-        try reveal(first, app: app, forward: false)
+        try reveal(first, app: app, forward: true)
         try wait("The real selected PDF fills its later candidate name", app: app, timeout: 20) {
             first.exists && (first.value as? String) == "Mira"
         }
         let before = [
-            try profileValue("application.lastName", app: app, forward: false),
+            try profileValue("application.lastName", app: app, forward: true),
             try profileValue("application.email", app: app, forward: true),
             try profileValue("application.phone", app: app, forward: true),
             try profileValue("application.city", app: app, forward: true),
             try profileValue("application.country", app: app, forward: true),
             try profileValue("application.linkedin", app: app, forward: true),
-            try profileValue("application.website", app: app, forward: false)
+            try profileValue("application.website", app: app, forward: true)
         ]
         try require(before[0] == "Example" && before[1] == "mira@example.test"
             && before[2] == "+966 501234567" && before[3] == "Jeddah" && before[4].contains("Saudi")
@@ -2220,14 +2220,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try tab("Apply", "التقديم", app: app)
         try openProfile(app)
         let after = [
-            try profileValue("application.firstName", app: app, forward: false),
-            try profileValue("application.lastName", app: app, forward: false),
+            try profileValue("application.firstName", app: app, forward: true),
+            try profileValue("application.lastName", app: app, forward: true),
             try profileValue("application.email", app: app, forward: true),
             try profileValue("application.phone", app: app, forward: true),
             try profileValue("application.city", app: app, forward: true),
             try profileValue("application.country", app: app, forward: true),
             try profileValue("application.linkedin", app: app, forward: true),
-            try profileValue("application.website", app: app, forward: false)
+            try profileValue("application.website", app: app, forward: true)
         ]
         try require(after[0] == "Mira" && after[1] == "Example" && after[2] == "mira@example.test"
             && after[3] == "+966 501234567" && after[4] == "Jeddah" && after[5].contains("Saudi")
