@@ -148,6 +148,28 @@ private struct OfficialGovernmentVacanciesCheck {
             check(directZATCA.jobs.count == 1 && !directZATCA.incomplete,
                   "Production official-posting metadata parser accepts the fictional current Saudi vacancy")
 
+            // Encoded separators must never gain authority by collapsing next to a real slash.
+            let separatorCases: [(id: String, path: String)] = [
+                ("separator-trailing-upper", "/job/Fictional%2F/9001/"),
+                ("separator-trailing-lower", "/job/Fictional%2f/9002/"),
+                ("separator-leading", "/job/%2FFictional/9003/"),
+                ("separator-repeated", "/job/Fictional%2F%2f/9004/"),
+                ("separator-middle", "/job/Fictional%2FEngineer/9005/"),
+                ("separator-only", "/job/%2F/9006/"),
+                ("backslash-trailing", "/job/Fictional%5C/9007/"),
+                ("backslash-leading-lower", "/job/%5cFictional/9008/"),
+                ("separator-double-encoded", "/job/Fictional%252F/9009/"),
+                ("backslash-double-encoded", "/job/Fictional%255c/9010/")
+            ]
+            for sample in separatorCases {
+                for (source, host) in [("sap:zatca", "careers.zatca.gov.sa"),
+                                       ("sap:sama", "careers.sama.gov.sa"),
+                                       ("headcount:sa", "careers.zatca.gov.sa")] {
+                    check(!SaudiCVEmployerBoards.isGovernmentPosting(
+                        job(sample.id, "https://" + host + sample.path, source: source)),
+                        "Official path rejects encoded separator: " + source + ":" + sample.id)
+                }
+            }
             let licensed = [
                 job("official-sama", "https://careers.sama.gov.sa/job/Fictional-Engineer/900000000003/"),
                 job("official-zatca", "https://careers.zatca.gov.sa/job/%D9%85%D9%87%D9%86%D8%AF%D8%B3/900000000004/?locale=en_GB"),
@@ -159,7 +181,7 @@ private struct OfficialGovernmentVacanciesCheck {
                 job("nonposting-root", "https://careers.zatca.gov.sa/job/"),
                 job("nonposting-id", "https://careers.sama.gov.sa/job/Fictional-Engineer/not-a-posting-id/"),
                 job("old-official", "https://careers.zatca.gov.sa/job/Fictional-Engineer/900000000007/", published: oldStamp)
-            ]
+            ] + separatorCases.map { job($0.id, "https://careers.zatca.gov.sa" + $0.path) }
             let sourceID = "greenhouse:area04-fictional"
             let boardURL = "https://job-boards.greenhouse.io/area04-fictional"
             let catalog: [String: Any] = [
@@ -204,7 +226,7 @@ private struct OfficialGovernmentVacanciesCheck {
             }
             check(results["headcount:sa:private"]?.employerType == .privateSector,
                   "Recognized private employer stays private despite government-client wording")
-            for suffix in ["unknown", "lookalike", "nonposting-root", "nonposting-id"] {
+            for suffix in ["unknown", "lookalike", "nonposting-root", "nonposting-id"] + separatorCases.map(\.id) {
                 let value = results["headcount:sa:" + suffix]
                 check(value != nil && value?.employerType == nil,
                       "Unverified fixture is surfaced without a government badge: " + suffix)
@@ -223,6 +245,7 @@ private struct OfficialGovernmentVacanciesCheck {
                 "area": 4, "mode": "offline_actual_cv_import_transport_and_result_model",
                 "casesRun": cases.count, "passed": cases.count - failed, "failed": failed, "cases": cases,
                 "resultCount": search.results.count, "directBoardLoads": directLoads,
+                "encodedSeparatorFixtures": separatorCases.map { ["id": $0.id, "path": $0.path] },
                 "results": search.results.map { ["id": $0.id, "sector": kind($0.employerType), "direct": $0.basis.direct] as [String: Any] },
                 "interceptedRequestPaths": transport.paths, "unexpectedRequestsBlocked": transport.unexpected,
                 "liveProviderRequests": 0, "appleIntelligenceUsed": false,

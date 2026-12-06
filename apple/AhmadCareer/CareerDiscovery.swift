@@ -986,7 +986,8 @@ enum SaudiCVEmployerBoards {
 
     private static func sapPostingID(_ path: String) -> String? {
         let pattern = #"^/job/[A-Za-z0-9_~.()%&+,@'!-]{1,210}/([0-9]{1,20})/?\z"#
-        guard let id = captures(pattern, in: path)?.first, let decoded = path.removingPercentEncoding,
+        guard let id = captures(pattern, in: path)?.first, !path.lowercased().contains("%2f"),
+              let decoded = path.removingPercentEncoding,
               decoded.split(separator: "/").count == 3, !decoded.contains("\\"),
               !decoded.contains("?"), !decoded.contains("#"), !decoded.contains("%"),
               !decoded.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }),
