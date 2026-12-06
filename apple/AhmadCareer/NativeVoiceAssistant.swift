@@ -1039,7 +1039,6 @@ struct NativeVoiceAssistant: View {
             let message = applications.message ?? (saved ? "Saved for application review"
                 : "The saved application records could not be updated. Your existing phone data is preserved.")
             saveFeedback = (message, saved)
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(message))
         }
     }
 

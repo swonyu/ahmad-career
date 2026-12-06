@@ -196,7 +196,6 @@ struct NativeDiscoveryScreen: View {
     @State private var choosingBoards = false
     @State private var profileRolesExpanded = false
     @State private var searchClock = Date()
-    @State private var linkedInOpenable = true
     @State private var showingCurrentSearchApply = false
     @State private var openedChatResult: DiscoveryJob?
     @State private var coverageExpanded = false
@@ -762,25 +761,13 @@ struct NativeDiscoveryScreen: View {
                 }
             }
         }
-        .onChange(of: discovery.error) { issue in
-            if let issue { UIAccessibility.post(notification: .announcement, argument: l10n.message(issue)) }
-            updateSearchAd()
-        }
-        .onChange(of: discovery.storageNotice) { notice in
-            if let notice { UIAccessibility.post(notification: .announcement, argument: l10n(notice)) }
-        }
-        .onChange(of: discovery.catalogError) { issue in
-            if let issue { UIAccessibility.post(notification: .announcement, argument: l10n(issue)) }
-        }
-        .onChange(of: discovery.query.keywords) { _ in announceLinkedInLimit() }
-        .onChange(of: discovery.query.location) { _ in announceLinkedInLimit() }
+        .onChange(of: discovery.error) { _ in updateSearchAd() }
         .onChange(of: navigation.siriResultsScrollRequest) { request in
             guard request != nil else { return }
             let firstJob = discovery.visibleJobs.first.map { "discovery.result." + $0.id }
             scroll.scrollTo(firstJob ?? "discovery.resultsStart", anchor: .top)
         }
         .onAppear {
-            linkedInOpenable = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) != nil
             openPartialCoverage()
             updateSearchAd()
         }
@@ -1071,13 +1058,6 @@ struct NativeDiscoveryScreen: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
-    private func announceLinkedInLimit() {
-        let openable = MobileApplicationPolicy.linkedInJobSearchURL(keywords: discovery.query.keywords, location: discovery.query.location) != nil
-        if linkedInOpenable && !openable {
-            UIAccessibility.post(notification: .announcement, argument: l10n("Shorten your search to 120 characters and location to 100 characters to open LinkedIn."))
-        }
-        linkedInOpenable = openable
-    }
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "magnifyingglass").font(.title).accessibilityHidden(true)
@@ -1320,8 +1300,6 @@ private struct NativeDiscoveryJobDetail: View {
         saveMessage = feedback
         if succeeded {
             saveFocusRequest += 1
-        } else if let feedback {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
     }
 }

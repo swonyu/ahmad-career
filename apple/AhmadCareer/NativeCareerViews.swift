@@ -413,9 +413,6 @@ struct NativeCareerRoot: View {
                 if !applications.activePlanIDs.isEmpty { await applications.pollApprovedApplications() }
             }
         }
-        .onReceive(store.$storageError.compactMap { $0 }) { error in
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(error))
-        }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let error = store.storageError {
                 Label(l10n.message(error), systemImage: "exclamationmark.triangle")
@@ -1236,7 +1233,6 @@ private extension NativeSavedApplicationDetail {
                             UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: draft]],
                                 options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
                             copiedFollowUp = true
-                            UIAccessibility.post(notification: .announcement, argument: l10n("Follow-up copied."))
                         } label: {
                             Label(l10n(copiedFollowUp ? "Follow-up copied." : "Copy follow-up"), systemImage: copiedFollowUp ? "checkmark" : "doc.on.doc")
                                 .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
@@ -1425,14 +1421,6 @@ private struct NativeModernRecordEditor: View {
                 needsRevertCleanup = !hasChanges
                 if !hasChanges { releaseRevertedDraft() }
             }
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
-            .onAppear {
-                if context == nil {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Compare the saved record versions before editing this opportunity."))
-                }
-            }
     }
     private func checkpoint() {
         guard let context else { return }
@@ -1496,9 +1484,6 @@ private struct NativeModernRecordVersions: View {
                     Button(l10n("Keep current records"), role: .cancel) {}
                 } message: { Text(l10n("Your current applied mark stays unchanged, and other versions remain in your private history. This does not send or change an employer application.")) }
         }.tint(.careerAccent)
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
     }
 }
 
@@ -1576,19 +1561,6 @@ private struct NativeJobDetail: View {
     private var experienceGap: Bool {
         guard let required = job.minYears, let entered = Double(store.workspace.profile.years.replacingOccurrences(of: ",", with: ".")) else { return false }
         return entered < Double(required)
-    }
-
-    private func speakListingWarning(expired: Bool) {
-        if expired {
-            UIAccessibility.post(notification: .announcement, argument: l10n("Check the employer's current status before spending time on this application."))
-        } else if experienceGap {
-            speakExperienceWarning()
-        }
-    }
-
-    private func speakExperienceWarning() {
-        guard let years = job.minYears else { return }
-        UIAccessibility.post(notification: .announcement, argument: l10n("You entered fewer relevant years than the \(years)+ requested. Review eligibility before applying."))
     }
 
     /// Profile work-arrangement words already have catalog phrases. Other employer text stays as stored.
@@ -1700,14 +1672,6 @@ private struct NativeJobDetail: View {
                 Text(l10n("Review and rewrite every draft before using it. Recheck salary, deadlines and qualifications directly with the employer."))
             }
         }.nativeList().navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
-        .onAppear { speakListingWarning(expired: job.isExpired) }
-        .onChange(of: job.isExpired) { expired in
-            speakListingWarning(expired: expired)
-        }
-        .onChange(of: experienceGap) { gap in
-            guard gap, !job.isExpired else { return }
-            speakExperienceWarning()
-        }
         .onChange(of: copyFocusRequest) { request in
             guard request > 0 else { return }
             Task { @MainActor in
@@ -1725,8 +1689,6 @@ private struct NativeJobDetail: View {
         copiedMessage = feedback
         if succeeded {
             copyFocusRequest += 1
-        } else if let feedback {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(feedback))
         }
     }
 }
@@ -1742,14 +1704,6 @@ private struct NativeLegacyNextActionEditor: View {
     private func edit(dueOn:String?=nil,note:String?=nil,completed:Bool?=nil) {
         store.editNextAction(job,dueOn:dueOn ?? draft.dueOn,actionNote:note ?? draft.actionNote,completed:completed ?? draft.completed)
         notice=""
-    }
-    private func reloadNextAction(discardDraft: Bool, announceExisting: Bool) {
-        let before = store.nextActionErrors[job.id]
-        store.beginNextAction(job, discardDraft: discardDraft)
-        guard let error = store.nextActionErrors[job.id] else { return }
-        if announceExisting || error != before {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(error))
-        }
     }
     var body:some View {
         NativeForm {
@@ -1773,15 +1727,14 @@ private struct NativeLegacyNextActionEditor: View {
                 if !notice.isEmpty {Text(l10n(notice)).accessibilityAddTraits(.updatesFrequently)}
                 Button(l10n("Save next action")) {
                     notice=store.saveNextAction(job) ? "Next action saved on this phone." : ""
-                    UIAccessibility.post(notification:.announcement,argument:l10n.message(store.nextActionErrors[job.id] ?? notice))
                 }.accessibilityIdentifier("legacyAction.save")
-                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {reloadNextAction(discardDraft:true,announceExisting:true);notice=""}}
+                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {store.beginNextAction(job, discardDraft:true);notice=""}}
             }
         }.navigationTitle(l10n("Your next action")).navigationBarTitleDisplayMode(.inline)
-            .onAppear{reloadNextAction(discardDraft:false,announceExisting:true)}
-            .onChange(of:scenePhase){phase in if phase == .active {reloadNextAction(discardDraft:false,announceExisting:false)}}
+            .onAppear{store.beginNextAction(job, discardDraft:false)}
+            .onChange(of:scenePhase){phase in if phase == .active {store.beginNextAction(job, discardDraft:false)}}
             .confirmationDialog(l10n("Discard this unsaved draft and load the saved record?"),isPresented:$discard,titleVisibility:.visible){
-                Button(l10n("Discard draft and reload"),role:.destructive){reloadNextAction(discardDraft:true,announceExisting:true);notice=""}
+                Button(l10n("Discard draft and reload"),role:.destructive){store.beginNextAction(job, discardDraft:true);notice=""}
                 Button(l10n("Keep draft"),role:.cancel){}
             }
     }
@@ -1852,12 +1805,6 @@ struct NativeLegacyBackupScreen:View {
                 }
                 Button(l10n("Cancel"),role:.cancel){preview=nil}
             }
-            .onChange(of: notice) { text in
-                guard !text.isEmpty,
-                      text != "Preview canceled. Nothing was restored.",
-                      text != "Additions restored locally. Nothing was sent." else { return }
-                UIAccessibility.post(notification: .announcement, argument: l10n.message(text))
-            }
     }
 }
 
@@ -1869,14 +1816,6 @@ private struct NativeApplicationRecordEditor: View {
     @State private var discard=false
     @State private var savedMessage=""
     private var draft:ApplicationRecordDraft {store.recordDrafts[job.id] ?? ApplicationRecordDraft()}
-    private func reloadRecord(discardDraft: Bool, announceExisting: Bool) {
-        let before = store.recordErrors[job.id]
-        store.beginApplicationRecord(job, discardDraft: discardDraft)
-        guard let error = store.recordErrors[job.id] else { return }
-        if announceExisting || error != before {
-            UIAccessibility.post(notification: .announcement, argument: l10n.message(error))
-        }
-    }
     var body:some View {
         NativeForm {
             Section {
@@ -1896,15 +1835,14 @@ private struct NativeApplicationRecordEditor: View {
                 if !savedMessage.isEmpty {Text(l10n(savedMessage)).foregroundStyle(Color.careerAccent).accessibilityAddTraits(.updatesFrequently)}
                 Button(l10n("Save application record")) {
                     savedMessage=store.saveApplicationRecord(job) ? "Application date and note saved on this device. Status is unchanged." : ""
-                    UIAccessibility.post(notification:.announcement,argument:l10n.message(store.recordErrors[job.id] ?? savedMessage))
                 }
-                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {reloadRecord(discardDraft:true,announceExisting:true);savedMessage=""}}
+                Button(l10n("Reload saved record")) {if draft.dirty {discard=true} else {store.beginApplicationRecord(job, discardDraft:true);savedMessage=""}}
             }
         }.navigationTitle(l10n("Application record")).navigationBarTitleDisplayMode(.inline)
-            .onAppear{reloadRecord(discardDraft:false,announceExisting:true)}
-            .onChange(of:scenePhase){phase in if phase == .active {reloadRecord(discardDraft:false,announceExisting:false)}}
+            .onAppear{store.beginApplicationRecord(job, discardDraft:false)}
+            .onChange(of:scenePhase){phase in if phase == .active {store.beginApplicationRecord(job, discardDraft:false)}}
             .confirmationDialog(l10n("Discard this unsaved draft and load the saved record?"),isPresented:$discard,titleVisibility:.visible){
-                Button(l10n("Discard draft and reload"),role:.destructive){reloadRecord(discardDraft:true,announceExisting:true);savedMessage=""}
+                Button(l10n("Discard draft and reload"),role:.destructive){store.beginApplicationRecord(job, discardDraft:true);savedMessage=""}
                 Button(l10n("Keep draft"),role:.cancel){}
             }
     }
@@ -2236,8 +2174,6 @@ private struct NativeProfileEditor: View {
     @State private var original: NativeProfile
     @State private var draft: NativeProfile
     @State private var confirmDiscard = false
-    @State private var announcedValidation: [String] = []
-    @State private var yearsEpisodeSpoken = false
     @FocusState private var focused: Bool
     init(profile: NativeProfile) { _original = State(initialValue: profile); _draft = State(initialValue: profile) }
     private func countryName(_ code: String) -> String { l10n.locale.localizedString(forRegionCode: code) ?? code }
@@ -2251,41 +2187,9 @@ private struct NativeProfileEditor: View {
         if trimmedYears.isEmpty { return true }
         return NativeMoney.parse(trimmedYears.replacingOccurrences(of: ",", with: "."), limit: 60) != nil
     }
-    private var yearsPendingDecimal: Bool {
-        trimmedYears.range(of: #"^(?:\p{Nd}*)[.٫,]$"#, options: .regularExpression) != nil
-    }
     private var salaryCriteriaVisible: Bool { draft.minimumMonthlySAR != nil || draft.unknownSalary != nil }
     private func planningPreference(_ error: String) -> Bool {
         error == "Choose a planning currency from the list." || error == "Choose monthly or annual planning amounts." || error == "Choose a recognized display time zone."
-    }
-    private var validationMessages: [String] {
-        var messages = [String]()
-        if let error = draft.preferenceError { messages.append(error) }
-        if let error = draft.criteriaError, error != draft.preferenceError { messages.append(error) }
-        if !validYears { messages.append(yearsSentence) }
-        if draft.degree.count > 300 { messages.append("Qualifications exceed 300 characters. Shorten this field before saving.") }
-        if draft.skills.count > 3_000 { messages.append("Shorten tools and responsibilities before saving.") }
-        if draft.achievements.count > 5_000 { messages.append("Shorten achievements before saving.") }
-        return messages
-    }
-    private func speakValidation(_ text: String) {
-        let spoken = draft.preferenceError == text || draft.criteriaError == text ? l10n.message(text) : l10n(text)
-        UIAccessibility.post(notification: .announcement, argument: spoken)
-    }
-    private func speakFirstFinished(_ messages: [String], skipped: [String]) {
-        guard !hasConflict else { return }
-        let added = messages.filter { message in
-            !skipped.contains(message) && (message != yearsSentence || (!yearsPendingDecimal && !yearsEpisodeSpoken))
-        }
-        guard let text = added.first else { return }
-        if text == yearsSentence { yearsEpisodeSpoken = true }
-        speakValidation(text)
-    }
-    private func speakYearsIfReady(includePending: Bool) {
-        guard !hasConflict, !validYears, !yearsEpisodeSpoken else { return }
-        if yearsPendingDecimal && !includePending { return }
-        yearsEpisodeSpoken = true
-        speakValidation(yearsSentence)
     }
     var body: some View {
         NavigationStack {
@@ -2389,33 +2293,6 @@ private struct NativeProfileEditor: View {
             }
         }
         .interactiveDismissDisabled(dirty)
-        .onAppear {
-            announcedValidation = validationMessages
-            if hasConflict {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved."))
-            } else {
-                speakFirstFinished(validationMessages, skipped: [])
-            }
-        }
-        .onChange(of: hasConflict) { conflict in
-            if conflict {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved."))
-            }
-        }
-        .onChange(of: validationMessages) { messages in
-            let skipped = announcedValidation
-            announcedValidation = messages
-            speakFirstFinished(messages, skipped: skipped)
-        }
-        .onChange(of: validYears) { valid in
-            if valid { yearsEpisodeSpoken = false }
-        }
-        .onChange(of: yearsPendingDecimal) { pending in
-            if !pending { speakYearsIfReady(includePending: false) }
-        }
-        .onChange(of: focused) { isFocused in
-            if !isFocused { speakYearsIfReady(includePending: true) }
-        }
         .confirmationDialog(l10n("Discard unsaved profile changes?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button(l10n("Discard changes"), role: .destructive) { dismiss() }
             Button(l10n("Keep editing"), role: .cancel) { }
@@ -2432,7 +2309,6 @@ private struct NativeSalaryScreen: View {
     @State private var basic = ""
     @State private var allowances = ""
     @State private var bonus = ""
-    @State private var announcedSalary: String?
     @FocusState private var focused: Bool
     private var basicAmount: Double? { NativeMoney.parse(basic, limit: 1_000_000) }
     private var allowanceAmount: Double? { NativeMoney.parse(allowances, limit: 1_000_000) }
@@ -2504,12 +2380,6 @@ private struct NativeSalaryScreen: View {
         .onAppear { if !initialized { currency = store.workspace.profile.effectiveCurrency; period = store.workspace.profile.effectivePayPeriod; initialized = true } }
         .onChange(of: currency) { _ in clearAmounts() }
         .onChange(of: period) { _ in clearAmounts() }
-        .onChange(of: salaryValidation) { text in if text == nil { announcedSalary = nil } }
-        .onChange(of: focused) { isFocused in
-            guard !isFocused, let text = salaryValidation, text != announcedSalary else { return }
-            announcedSalary = text
-            UIAccessibility.post(notification: .announcement, argument: l10n(text))
-        }
         .navigationTitle(l10n("Salary & negotiation")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(l10n("Done")) { focused = false } } }
     }

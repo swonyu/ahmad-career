@@ -71,9 +71,6 @@ struct NativeSavedLinkRemoval: View {
             }.navigationTitle(l10n("Remove link")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(l10n("Keep opportunity")) { dismiss() } } }
         }.tint(ApplyDesign.accent)
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
     }
 }
 
@@ -162,18 +159,7 @@ struct NativeApplicationsScreen: View {
     @State private var recoveryExportLease: PhoneRecoveryExportLease?
     @State private var exportSheet = false
     @State private var removing: PhoneLocalRemovalContext?
-    @State private var announcement = NativeApplyAnnouncementState()
     @ObservedObject private var shortcutReviews = CareerApplicationReviewRoutes.shared
-
-    private func speakVisibleMessage(_ value: String?) {
-        guard let value = announcement.observe(value, addEditorPresented: addSheet) else { return }
-        UIAccessibility.post(notification: .announcement, argument: l10n(value))
-    }
-
-    private func speakAddedOpportunity() {
-        guard let value = announcement.dismissedAdd() else { return }
-        UIAccessibility.post(notification: .announcement, argument: l10n.message(value))
-    }
 
     private var hasSavedOpportunities: Bool { !model.savedOpportunities.isEmpty || !career.savedJobs.isEmpty }
     private var reviewProfileSetup: (title: String, choosePDF: Bool)? {
@@ -385,8 +371,8 @@ struct NativeApplicationsScreen: View {
             NativeApplicationProfileEditor(model: model, openPickerOnAppear: destination == .pdf)
         }
         .sheet(isPresented: $connectionSheet) { NativeApplicationConnection(model: model) }
-        .sheet(isPresented: $addSheet, onDismiss: speakAddedOpportunity) {
-            NativeOpportunityEditor(model: model, onAdded: { announcement.completedAdd($0) })
+        .sheet(isPresented: $addSheet) {
+            NativeOpportunityEditor(model: model)
         }
         .sheet(isPresented: $reviewSheet) { NativeApplicationReview(model: model, manualAppliedURLs: appliedURLs) }
         .sheet(item: $removing) { NativeSavedLinkRemoval(model: model, context: $0) }
@@ -400,8 +386,6 @@ struct NativeApplicationsScreen: View {
         .refreshable { await model.refresh() }
         .task(id: shortcutReviews.request?.id) { openShortcutReview() }
         .onChange(of: navigation.selectedTab) { _ in openShortcutReview() }
-        .onAppear { speakVisibleMessage(model.message) }
-        .onChange(of: model.message) { value in speakVisibleMessage(value) }
     }
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -672,13 +656,6 @@ struct NativeApplicationsScreen: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
-            .onAppear {
-                UIAccessibility.post(notification: .announcement, argument: l10n(heading))
-            }
-            .onChange(of: model.liveSubmissionEnabled) { enabled in
-                guard enabled != true else { return }
-                UIAccessibility.post(notification: .announcement, argument: l10n(enabled == false ? "Auto Apply is not activated" : "Submission availability is unverified"))
-            }
     }
     private func empty(icon: String, title: String, detail: String) -> some View {
         VStack(spacing: 15) {
@@ -814,7 +791,6 @@ struct NativeApplicationProfileEditor: View {
     @State private var checkpointed = false
     @State private var closingIntentionally = false
     @FocusState private var focusedField: String?
-    @State private var emailFieldFocused = false
     @State private var reuseExpanded = false
     @State private var contactCopied = false
     @State private var linkedInStatus: Bool?
@@ -1311,9 +1287,6 @@ struct NativeApplicationProfileEditor: View {
         .tint(ApplyDesign.accent).interactiveDismissDisabled(occupied || changed)
         .onAppear {
             model.profileEditing = true
-            if conflicts {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
-            }
             startSavedCVReadIfNeeded()
         }
         .task {
@@ -1325,11 +1298,6 @@ struct NativeApplicationProfileEditor: View {
         }
         .task(id: model.offersHostedLinkedInSignIn) {
             await checkLinkedInAvailability()
-        }
-        .onChange(of: conflicts) { value in
-            if value {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Your phone draft is kept. The service has a different version, so choose which details to keep before saving."))
-            }
         }
         .onChange(of: model.busy) { busy in
             if !busy { startSavedCVReadIfNeeded() }
@@ -1343,15 +1311,6 @@ struct NativeApplicationProfileEditor: View {
         }
         .onChange(of: scenePhase) { phase in
             if phase != .active { checkpointBackgroundDraftIfReady() }
-        }
-        .onChange(of: focusedField) { field in
-            if emailFieldFocused, field != "email", ApplicationProfileReadiness(profile: draft).emailNeedsCorrection {
-                UIAccessibility.post(notification: .announcement, argument: l10n("Enter an email address employers can reply to."))
-            }
-            emailFieldFocused = field == "email"
-        }
-        .onChange(of: issue) { value in
-            if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
         }
     }
     private var linkedInAssistSection: some View {
@@ -1573,8 +1532,6 @@ struct NativeApplicationProfileEditor: View {
                         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: field.value]],
                             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
                         contactCopied = true
-                        UIAccessibility.post(notification: .announcement,
-                            argument: l10n("Copied. Paste it into the employer’s form and check it before submitting."))
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(l10n.format("Copy {0}", [l10n(field.label)]))
@@ -1920,7 +1877,6 @@ private struct NativeOpportunityFocusObservation: ViewModifier {
 struct NativeOpportunityEditor: View {
     @NativeLocalization private var l10n
     @ObservedObject var model: NativeApplicationsStore
-    let onAdded: ((String?) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft: PhoneOpportunityDraft
@@ -1935,10 +1891,8 @@ struct NativeOpportunityEditor: View {
     /// Pins the length correction to the first field that is still too long.
     @State private var lengthAnchor: String?
     @FocusState private var focusedField: String?
-    init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil,
-         onAdded: ((String?) -> Void)? = nil) {
+    init(model: NativeApplicationsStore, initialDraft: PhoneOpportunityDraft? = nil) {
         self.model = model
-        self.onAdded = onAdded
         let startingDraft = model.opportunityDraft.hasContent ? model.opportunityDraft : initialDraft ?? model.opportunityDraft
         _draft = State(initialValue: startingDraft)
         _original = State(initialValue: startingDraft)
@@ -2067,7 +2021,6 @@ struct NativeOpportunityEditor: View {
                             // intentional stops a background from writing the open form back on top.
                             closingIntentionally = true
                             if await model.addJob(url: draft.url, title: draft.title, company: draft.company, location: draft.location, country: draft.country) {
-                                onAdded?(model.message)
                                 dismiss()
                             }
                             else {
@@ -2133,9 +2086,6 @@ struct NativeOpportunityEditor: View {
             .onChange(of: draft.company) { _ in refreshMissingDetails(); refreshLength() }
             .onChange(of: draft.location) { _ in refreshLength() }
             .onChange(of: draft.country) { _ in refreshLength() }
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
             #if DEBUG
             .modifier(NativeOpportunityFocusObservation(focusedField: focusedField,
                 busy: model.busy, sceneActive: scenePhase == .active))
@@ -2378,9 +2328,6 @@ struct NativeApplicationConnection: View {
                 let singleLine = value.replacingOccurrences(of: "\n", with: "")
                 if singleLine != value { address = singleLine; return }
                 code = ""; issue = nil
-            }
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
             }
             .confirmationDialog(l10n("Disconnect this phone?"), isPresented: $disconnecting, titleVisibility: .visible) {
                 Button(l10n("Disconnect this phone"), role: .destructive) {
@@ -3146,12 +3093,6 @@ struct NativeApplicationReview: View {
             .onChange(of: model.plan?["id"]?.string) { id in
                 if id == nil && !model.approvalResultUnconfirmed && !showingRequiredProfile { dismiss() }
             }
-            .onChange(of: model.approvalResultUnconfirmed) { uncertain in
-                if uncertain {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Outcome uncertain") + ". "
-                        + l10n("The service did not confirm whether your approval was accepted. The pending review was closed on this phone, and this approval will not be retried automatically. Refresh applications and verify its status before approving again; only a provider receipt confirms a submission."))
-                }
-            }
             .onChange(of: scenePhase) { phase in
                 if phase != .active && changed && !model.keepReviewAnswerDraft() {
                     updateIssue = model.message
@@ -3162,21 +3103,6 @@ struct NativeApplicationReview: View {
                 if !editedJobs.isEmpty {
                     changed = true
                     for jobID in editedJobs { expandedChoices[jobID] = true }
-                }
-                if !model.submissionAvailable {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))
-                } else if model.profileNeedsSync {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Save your current application details before approving this review."))
-                }
-            }
-            .onChange(of: model.submissionAvailable) { available in
-                if !available {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Automatic submission is unavailable for this connection. Return to the application workspace to refresh availability, or use the employer's website."))
-                }
-            }
-            .onChange(of: model.profileNeedsSync) { needsSync in
-                if needsSync, model.submissionAvailable {
-                    UIAccessibility.post(notification: .announcement, argument: l10n("Save your current application details before approving this review."))
                 }
             }
     }
@@ -3213,12 +3139,6 @@ struct NativeApplicationReview: View {
                                         onInterruptedReplacement: onInterruptedReplacement)
                     guard let current = model.plan?["digest"]?.string, current != previous else {
                         updateIssue = model.message ?? "The review update did not finish. You can retry with your answers."
-                        let announcement = updateNeedsStatusCheck
-                            ? "The review update could not be confirmed. Check its status to keep going."
-                            : updateIssue
-                        if let announcement {
-                            UIAccessibility.post(notification: .announcement, argument: l10n.message(announcement))
-                        }
                         return
                     }
                     changed = false
@@ -3717,9 +3637,6 @@ struct NativePhoneDataScreen: View {
                 }
                 Button(l10n("Keep phone data"), role: .cancel) {}
             } message: { Text(l10n.format("This removes the local profile, PDF, links, search and private notes/history for {0}. An exported backup can restore them. Cloud/employer records and safety holds remain.", [String(describing: target)])) }
-            .onChange(of: issue) { value in
-                if let value { UIAccessibility.post(notification: .announcement, argument: l10n.message(value)) }
-            }
     }
 }
 

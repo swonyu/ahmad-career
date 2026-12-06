@@ -103,9 +103,8 @@ python3 "$task_root/Checks/check-profile-pdf-checkpoint.py"
   "$task_root/../localization/native-copy.json"
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
-  "$task_root/AhmadCareer/NativeLocalization.swift" "$task_root/Checks/ManualAddAnnouncementCheck.swift" \
-  -o "$check_dir/manual-add-announcement-check"
-"$check_dir/manual-add-announcement-check"
+  "$task_root/Checks/ManualAddFeedbackCheck.swift" -o "$check_dir/manual-add-feedback-check"
+"$check_dir/manual-add-feedback-check"
 
 # Published-branch compatibility: restored data, sidecar tombstones and stale-file protection.
 for compatibility_check in NextActionCheck NativeBackupCheck NativeMergeCompatibilityCheck; do
