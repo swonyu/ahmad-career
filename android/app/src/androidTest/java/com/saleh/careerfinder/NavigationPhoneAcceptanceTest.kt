@@ -81,16 +81,18 @@ class NavigationPhoneAcceptanceTest {
         compose.waitUntil(5_000) { model.state.value.loaded && !model.state.value.busy }
     }
     @After fun clearPhone() { compose.runOnIdle { owner.clear() } }
-    private fun hideKeyboard(visibleAfterDismiss: String? = null) {
+    private fun hideKeyboard(visibleAfterDismiss: String? = null, mayAlreadyBeHidden: Boolean = false) {
         PhoneWindowObservation().use { windows ->
             // FullScreenForm owns a Dialog window, so the activity window token does not
             // necessarily dismiss the IME attached to its focused text field.
             // Text insertion can finish before the real keyboard window appears.
             val deadline = SystemClock.elapsedRealtime() + 5_000
             fun remaining() = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1)
-            compose.waitUntil(remaining()) { windows.imeVisible() }
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            compose.waitUntil(remaining()) { !windows.imeVisible() }
+            if (!mayAlreadyBeHidden) compose.waitUntil(remaining()) { windows.imeVisible() }
+            if (windows.imeVisible()) {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                compose.waitUntil(remaining()) { !windows.imeVisible() }
+            }
             if (visibleAfterDismiss != null) compose.waitUntil(remaining()) {
                 runCatching { compose.onNodeWithText(strings(visibleAfterDismiss)).assertIsDisplayed() }.isSuccess
             }
@@ -306,8 +308,9 @@ class NavigationPhoneAcceptanceTest {
         // A semantics text action alone does not prove a tap reopens the real IME.
         codeField.performClick()
         codeField.assertIsFocused()
+        PhoneWindowObservation().use { windows -> compose.waitUntil(5_000) { windows.imeVisible() } }
         codeField.performTextInput("SYNTHETIC-123")
-        hideKeyboard()
+        hideKeyboard(mayAlreadyBeHidden = true)
         compose.onNodeWithTag("phone-connection").performScrollToNode(hasText(strings("Connect this phone"), substring = false))
         val connect = compose.onNodeWithText(strings("Connect this phone"))
         connect.assertIsEnabled()
