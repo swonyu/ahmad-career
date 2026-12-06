@@ -583,6 +583,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cvCoverageMode == "remote-worksites" { return try cvRemoteWorksitesPage(query, cursor: cursor) }
         if cvPublicationBoundary { return try cvPublicationBoundaryPage(query, cursor: cursor) }
         if cvCoverage { return try cvCoveragePage(query, cursor: cursor) }
         if retainedStaleRows {
@@ -702,6 +703,32 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: all.count, matchedCount: jobs.count, limited: false, error: nil)],
+            nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvRemoteWorksitesPage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
+        guard query.sources == [source.id], query.location.isEmpty, cursor == nil else {
+            throw DiscoveryFailure(message: "Unexpected remote worksite fixture criteria")
+        }
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        let checked = formatter.string(from: now)
+        let published = formatter.string(from: now.addingTimeInterval(-86_400))
+        func job(_ id: String, _ number: Int, location: String, country: String?, remote: Bool?) -> DiscoveryJob {
+            DiscoveryJob(id: "fixture-cv-remote-" + id, sourceId: source.id, sourceName: source.name, provider: source.provider,
+                title: "Software Engineer", company: source.name,
+                url: source.boardUrl + "/73333333-3333-4333-8333-33333333333\(number)",
+                location: location, country: country, remote: remote, summary: "Fictional offline worksite fixture.",
+                publishedAt: published, updatedAt: nil, checkedAt: checked, stale: false)
+        }
+        let jobs = [
+            job("saudi", 1, location: "Remote within Saudi Arabia", country: nil, remote: true),
+            job("uae-only", 2, location: "Remote (United Arab Emirates only)", country: "SA", remote: true),
+            job("unknown", 3, location: "Riyadh, Saudi Arabia", country: "SA", remote: nil)
+        ]
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+            sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
+                status: "fresh", checkedAt: checked, availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
     }
 
