@@ -1401,9 +1401,9 @@ struct CVProfileSuggestions {
     }
     // Whole titles avoid turning a surname such as Trainer or a mention of legal counsel into a role.
     private static let completeOccupationNames: Set<String> = [
-        "legal counsel", "fitness trainer", "customer service representative",
+        "legal counsel", "fitness trainer", "customer service representative", "chef",
         "مستشار قانوني", "مستشارة قانونية", "مدرب لياقة بدنية", "مدربة لياقة بدنية",
-        "ممثل خدمة العملاء", "ممثلة خدمة العملاء"
+        "ممثل خدمة العملاء", "ممثلة خدمة العملاء", "طاه"
     ]
 
     private static func isProfessionalTitle(_ line: String) -> Bool {

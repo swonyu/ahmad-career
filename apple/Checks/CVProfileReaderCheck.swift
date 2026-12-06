@@ -228,7 +228,8 @@ struct CVProfileReaderCheck {
 
     private static func checkOrdinaryCVOccupations() async {
         checkSearchEvidenceLayouts()
-        let occupations = ["Legal Counsel", "Fitness Trainer", "Accountant", "Software Engineer", "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء"]
+        let occupations = ["Legal Counsel", "Fitness Trainer", "Accountant", "Software Engineer", "Chef",
+                           "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء", "طاه"]
         var failures: [String] = []
         for occupation in occupations {
             let arabic = occupation.first?.isASCII == false
