@@ -255,6 +255,8 @@ enum DiscoveryPresentation {
         if SaudiCVEmployerBoards.isPrivatePosting(job) { return .privateSector }
         let text = String(job.summary.prefix(1_000))
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            // Foundation's fold leaves Arabic shadda and other vowel marks in place.
+            .replacingOccurrences(of: #"[\u0640\u064B-\u065F\u0670]"#, with: "", options: .regularExpression)
         guard !text.isEmpty else { return nil }
         func says(_ patterns: [String], unlessDenied denial: String) -> Bool {
             // A later denial wins over an earlier claim. Quoted client and
