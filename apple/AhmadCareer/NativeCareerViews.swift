@@ -560,7 +560,7 @@ private struct NativeShortlistScreen: View {
                     Label(l10n(applications.profile.hasContent ? applications.profileReadiness.nextAction : "Set up my profile"),
                           systemImage: "person.crop.rectangle")
                         .font(.subheadline)
-                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
             }
             if isReady { signIn }

@@ -506,7 +506,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && min(google.frame.width, google.frame.height) >= 44
                         && min(linkedIn.frame.width, linkedIn.frame.height) >= 44
                         && connectionCode.exists && connectionCode.isHittable
-                        && profileSetup.exists && profileSetup.isHittable,
+                        && profileSetup.exists && profileSetup.isHittable
+                        && min(profileSetup.frame.width, profileSetup.frame.height) >= 44,
                         "Compact optional sign-in controls share a row with accessible touch targets; code and profile remain available", app: app)
             captureCV("home-cv-first-launch-" + language, app: app)
             try tap(choose, app: app)
