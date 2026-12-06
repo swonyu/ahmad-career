@@ -724,16 +724,25 @@ enum SaudiJobLocation {
         "neom|نيوم", "khafji|الخفجي", "hafar al batin|حفر الباطن"
     ]
     private static let countryTerms = "saudi arabia|kingdom of saudi arabia|ksa|sau|السعودية|المملكة العربية السعودية"
-    private static let exclusion = #"(?:outside(?: of)?|except|excluding|خارج|باستثناء)\s+(?:the\s+)?"#
-    private static let worksitePattern = bounded(countryTerms + "|" + cityAliases.joined(separator: "|"))
-    private static let excludedCountryPattern = bounded(exclusion + "(?:" + countryTerms + "|المملكة)")
-    private static let excludedCityPattern = bounded(exclusion + "(?:(?:city of|مدينة)\\s+)?(?:" + cityAliases.joined(separator: "|") + ")")
+    private static let exclusion = #"(?<![\p{L}\p{N}])(?:outside(?: of)?|except|excluding|"#
+        + #"not(?: (?:available|allowed|supported|eligible))?(?: (?:in|within|from|for))?|unavailable(?: (?:in|within|from|for))?|"#
+        + #"خارج|باستثناء|عدا|غير (?:متاح(?:ة)?|مسموح(?:ة)?)(?: (?:في|من))?|لا (?:يشمل|تشمل))\s+(?:the\s+)?"#
+    private static let exclusionSuffix = #"\s+(?:(?:is )?(?:excluded|not (?:available|allowed|supported|eligible))|"#
+        + #"غير (?:متاح(?:ة)?|مشمول(?:ة)?)|مستثنا(?:ة)?)(?![\p{L}\p{N}])"#
+    private static let cityTerms = bounded(cityAliases.joined(separator: "|"))
+    private static let worksitePattern = bounded(countryTerms) + "|" + cityTerms
+    private static let countryExclusionTerms = bounded(countryTerms + "|المملكة")
+    private static let excludedCountryPattern = exclusion + countryExclusionTerms + "|" + countryExclusionTerms + exclusionSuffix
+    private static let excludedCityPattern = exclusion + #"(?:(?:city of|مدينة)\s+)?"# + cityTerms + "|" + cityTerms + exclusionSuffix
+    private static let remoteCountryCode = #"^(?:remote(?:(?: only)? (?:in|within|from))?|عن بعد(?: (?:في|من|داخل))?):? [a-z]{2}$"#
+    private static let ambiguousRemoteCodes: Set<String> = ["ai", "hr", "it", "me", "pr", "qa"]
+    private static let eligibilitySuffix = #"\s+(?:(?:residents?\s+)?only|(?:للمقيمين\s+)?فقط)$"#
 
     // Board metadata can say SA while a complete address field names another country.
     // Compare complete fields so names inside a street or employer are not country evidence.
     private static let foreignAddressFields: Set<String> = {
         let locales = [Locale(identifier: "en"), Locale(identifier: "ar")]
-        var fields = Set(["uae", "u.a.e.", "الامارات", "uk", "usa", "dubai", "دبي", "abu dhabi", "ابو ظبي",
+        var fields = Set(["uae", "u.a.e", "الامارات", "uk", "usa", "dubai", "دبي", "abu dhabi", "ابو ظبي",
                           "doha", "الدوحة", "manama", "المنامة", "muscat", "مسقط"])
         for region in Locale.Region.isoRegions where region.identifier != "SA" && region.identifier.count == 2 {
             for locale in locales {
@@ -749,16 +758,31 @@ enum SaudiJobLocation {
     private static let longestForeignField = foreignAddressFields.map { $0.split(separator: " ").count }.max() ?? 1
     private static let foreignRegionCodes = Set(Locale.Region.isoRegions.map { $0.identifier.lowercased() }).subtracting(["sa"])
     private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]–—")
+    private static let addressPadding = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!"))
 
     private static func namesForeignWorksite(_ part: String) -> Bool {
         let fields = part.replacingOccurrences(of: " - ", with: ",").components(separatedBy: addressDelimiters)
-        for (index, address) in fields.enumerated() {
-            let words = address.split(separator: " ")
-            if index > 0, words.count == 1, let code = words.first, code.count == 2,
-               foreignRegionCodes.contains(String(code)) { return true }
-            // Accept a country at the end of an address field, with or without a comma.
-            // An initial street name such as Bahrain Causeway is not an address suffix.
-            for first in words.indices.suffix(longestForeignField) where foreignAddressFields.contains(words[first...].joined(separator: " ")) { return true }
+        for (index, field) in fields.enumerated() {
+            // Restriction suffixes can qualify an address without making it neutral.
+            let address = field.trimmingCharacters(in: addressPadding)
+            let place = address.replacingOccurrences(of: eligibilitySuffix, with: "", options: .regularExpression)
+                .trimmingCharacters(in: addressPadding)
+            let words = place.split(separator: " ")
+            if let code = words.last.map(String.init), foreignRegionCodes.contains(code) {
+                if index > 0 && words.count == 1 { return true }
+                // Keep department labels such as "Remote in IT" from overriding Saudi metadata.
+                if !ambiguousRemoteCodes.contains(code) {
+                    let restrictedCode = words.count == 1 && place != address
+                    if restrictedCode || place.range(of: remoteCountryCode, options: .regularExpression) != nil { return true }
+                }
+            }
+            // Accept the country or city at the end of an address field, with or without
+            // a comma. A named exclusion does not supply a positive foreign worksite.
+            for first in words.indices.suffix(longestForeignField)
+            where foreignAddressFields.contains(words[first...].joined(separator: " ")) {
+                let prefix = words[..<first].joined(separator: " ") + " "
+                if prefix.range(of: exclusion + "$", options: .regularExpression) == nil { return true }
+            }
         }
         return false
     }
