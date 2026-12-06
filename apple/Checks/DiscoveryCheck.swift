@@ -2051,6 +2051,19 @@ private final class DiscoverySuite {
                     && !service.latestLicensedTitles.contains("logistics"),
                   "The licensed feed searches broad supply-chain titles and healthcare terms")
 
+        let variants = [
+            "Specialist (Procurement)", "Senior Specialist (Procurement)",
+            "Analyst (Supply Chain)", "Specialist (Healthcare Procurement)",
+            "أخصائي (مشتريات)", "محلل (سلاسل الإمداد)"
+        ].enumerated().map { job("supply-variant-\($0.offset)", $0.element, hospital) }
+        let variantService = DiscoveryStub(fixture)
+        variantService.licensedCVJobs = variants + [hospitalConstructionLogistics]
+        let supplyVariants = CVJobSearch(profile: profile, service: variantService)
+        await supplyVariants.start()
+        try check(Set(supplyVariants.matchingJobs.map(\.id)) == Set(variants.map(\.id)) &&
+                    supplyVariants.otherJobs.isEmpty,
+                  "Hospital procurement specialists and analysts in English and Arabic stay direct; construction logistics stays hidden")
+
         profile.targetRoles = "Healthcare Operations Co-op"
         let training = CVJobSearch(profile: profile, service: service)
         await training.start()
