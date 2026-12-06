@@ -456,6 +456,8 @@ private struct NativeShortlistScreen: View {
     @State private var choosingCV = false
     @State private var pickerWorkspace: PhoneWorkspaceActionContext?
     @State private var readingCV = false
+    @State private var cvReadID: UUID?
+    @State private var cvReadTask: Task<Void, Never>?
     @State private var cvSearchIssue: String?
     @State private var confirmingSearchCVRemoval = false
     @State private var removalTarget: (workspace: PhoneWorkspaceActionContext, context: ApplicationProfileEditContext, id: UUID)?
@@ -588,7 +590,8 @@ private struct NativeShortlistScreen: View {
         .navigationTitle(l10n("Career Finder"))
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $choosingCV, allowedContentTypes: CVProfileReader.searchFileTypes, onCompletion: findJobs)
-        .onChange(of: applications.workspaceScope) { _ in
+        .onChange(of: applications.workspaceActionContext.connection) { _ in
+            cancelCVRead()
             cvSearchIssue = nil
             choosingCV = false
             pickerWorkspace = nil
@@ -616,6 +619,14 @@ private struct NativeShortlistScreen: View {
         }
     }
 
+    private func cancelCVRead() {
+        // A retired read may finish late; only its current ticket can change the UI.
+        cvReadID = nil
+        cvReadTask?.cancel()
+        cvReadTask = nil
+        readingCV = false
+    }
+
     private func chooseCV() {
         pickerWorkspace = applications.workspaceActionContext
         choosingCV = true
@@ -628,21 +639,37 @@ private struct NativeShortlistScreen: View {
               applications.workspaceScope == workspace.scope else { return }
         cvSearchIssue = nil
         readingCV = true
+        let readID = UUID()
+        cvReadID = readID
         let context = applications.editContext
         let original = applications.profile
         let previousSource = applications.searchCVIdentifier
         let locale = l10n.locale
         let useApple = !CareerAppEnvironment.isUIAcceptance
-        Task {
-            defer { readingCV = false }
+        cvReadTask = Task {
+            defer {
+                if cvReadID == readID {
+                    readingCV = false
+                    cvReadID = nil
+                    cvReadTask = nil
+                }
+            }
             do {
+                try Task.checkCancellation()
                 let url = try selection.get()
-                let imported = try await Task.detached(priority: .userInitiated) {
+                let reader = Task.detached(priority: .userInitiated) {
+                    try Task.checkCancellation()
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     return try await CVProfileReader.importForJobSearch(at: url, locale: locale, useAppleIntelligence: useApple)
-                }.value
-                guard applications.workspaceActionContext.connection == workspace.connection,
+                }
+                let imported = try await withTaskCancellationHandler(operation: {
+                    try await reader.value
+                }, onCancel: {
+                    reader.cancel()
+                })
+                guard cvReadID == readID, !Task.isCancelled,
+                      applications.workspaceActionContext.connection == workspace.connection,
                       applications.workspaceScope == workspace.scope, discovery.currentScope == workspace.scope else { return }
                 guard applications.searchCVIdentifier == previousSource else {
                     cvSearchIssue = "The workspace or profile changed. Reopen your CV to try again."
@@ -675,7 +702,8 @@ private struct NativeShortlistScreen: View {
                 }
                 open(search, partialRead: imported.isPartial)
             } catch {
-                if applications.workspaceActionContext.connection == workspace.connection,
+                if cvReadID == readID, !Task.isCancelled,
+                   applications.workspaceActionContext.connection == workspace.connection,
                    applications.workspaceScope == workspace.scope, !MobileApplicationPolicy.isFileSelectionCancelled(error) {
                     cvSearchIssue = error.localizedDescription
                 }
