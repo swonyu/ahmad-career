@@ -1,6 +1,9 @@
 {
   "source_language": "en",
   "target_language": "ar",
+  "english_labels": {
+    "Saved status": "Saved"
+  },
   "strings": {
     "\n\nChecked items record your preparation on this device. Recheck the requirements, dates and materials for each application.\n\nSAVED AND TRACKED APPLICATIONS\n\n": "\n\nتوثّق العناصر المحددة تحضيرك على هذا الجهاز. أعد التحقق من المتطلبات والتواريخ والمواد لكل طلب.\n\nالطلبات المحفوظة والمتابَعة\n\n",
     "\n\nPREPARATION CHECKLIST\n": "\n\nقائمة التحقق من التحضير\n",
@@ -1401,6 +1404,7 @@
     "Saved phone profile": "الملف الشخصي المحفوظ على الهاتف",
     "Saved records could not be read. They have been preserved; no new changes will overwrite that file.": "تعذّرت قراءة السجلات المحفوظة. تم الاحتفاظ بها؛ ولن تكتب التغييرات الجديدة فوق ذلك الملف.",
     "Saved result from an earlier check": "نتيجة محفوظة من تحقق سابق",
+    "Saved status": "محفوظة",
     "Saved to your workspace": "محفوظة في مساحة عملك",
     "Saved versions need your review. All are kept.": "تحتاج النسخ المحفوظة إلى مراجعتك. جميعها محفوظة.",
     "Saved with application service": "محفوظة لدى خدمة التقديم",

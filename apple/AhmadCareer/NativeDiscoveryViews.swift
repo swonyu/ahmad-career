@@ -728,7 +728,7 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                     VStack(spacing: 1) {
                         Image(systemName: saved ? "bookmark.fill" : "bookmark")
                             .font(.system(size: 17, weight: .semibold))
-                        Text(l10n(saved ? "Saved status" : "Save"))
+                        Text(saved ? l10n.contextualLabel("Saved status") : l10n("Save"))
                             .font(.caption2.weight(.semibold))
                     }
                     .frame(minWidth: 44, minHeight: 44)

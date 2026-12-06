@@ -1632,6 +1632,7 @@
     <string name="c_e740bea66ec8" formatted="false">"Saved records could not be read. They have been preserved; no new changes will overwrite that file."</string>
     <string name="c_826c7e8e8911" formatted="false">"Saved result from an earlier check"</string>
     <string name="c_422bc5b0f6aa" formatted="false">"Saved search CV"</string>
+    <string name="c_740e166dee76" formatted="false">"Saved"</string>
     <string name="c_8c9ede585e9a" formatted="false">"Saved to your workspace"</string>
     <string name="c_2f29e06988d7" formatted="false">"Saved versions need your review. All are kept."</string>
     <string name="c_e9308de9da13" formatted="false">"Saved with application service"</string>

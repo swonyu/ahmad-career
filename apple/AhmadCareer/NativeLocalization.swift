@@ -278,6 +278,9 @@ struct NativeCopy {
         }
         return text
     }
+    func contextualLabel(_ key: String) -> String {
+        isArabic ? self(key) : value(key) ?? key
+    }
     /// Typed labels and container captions are app copy; string payload fields stay original.
     func displayValue(_ value: ApplicationValue?) -> String {
         nativeDisplayValue(value, appCopy: { self($0) })

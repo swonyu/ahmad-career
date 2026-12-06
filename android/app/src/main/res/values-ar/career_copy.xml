@@ -1632,6 +1632,7 @@
     <string name="c_e740bea66ec8" formatted="false">"تعذّرت قراءة السجلات المحفوظة. تم الاحتفاظ بها؛ ولن تكتب التغييرات الجديدة فوق ذلك الملف."</string>
     <string name="c_826c7e8e8911" formatted="false">"نتيجة محفوظة من تحقق سابق"</string>
     <string name="c_422bc5b0f6aa" formatted="false">"السيرة الذاتية المحفوظة للبحث"</string>
+    <string name="c_740e166dee76" formatted="false">"محفوظة"</string>
     <string name="c_8c9ede585e9a" formatted="false">"محفوظة في مساحة عملك"</string>
     <string name="c_2f29e06988d7" formatted="false">"تحتاج النسخ المحفوظة إلى مراجعتك. جميعها محفوظة."</string>
     <string name="c_e9308de9da13" formatted="false">"محفوظة لدى خدمة التقديم"</string>
