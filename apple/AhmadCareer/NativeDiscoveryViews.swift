@@ -242,14 +242,6 @@ struct NativeCVJobResults: View {
                 .padding(.vertical, 8)
             }
             NativeList {
-                if search.hasCVRole {
-                    Text(l10n("CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."))
-                        .font(.footnote)
-                        .foregroundStyle(NativeDesign.muted)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .accessibilityIdentifier("cvResults.sourceScope")
-                }
                 if !searching, let warning = search.coverageWarning, search.hasCVRole {
                     Label(l10n(warning), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
@@ -278,9 +270,12 @@ struct NativeCVJobResults: View {
                         Button(l10n("Back to Start")) { navigation.openTab(0) }
                     } else if visible.isEmpty && filtersActive {
                         Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
+                        Button(l10n("Clear search filters"), action: clearFilters)
+                            .accessibilityIdentifier("cvResults.empty.clearFilters")
                     } else if visible.isEmpty && !search.incomplete {
                         Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
                             .foregroundStyle(NativeDesign.muted)
+                        Button(l10n("Retry this search")) { Task { await search.retry() } }
                     }
                 }
                 // Keep the pagination task mounted while its request holds the pending cursor.
@@ -299,6 +294,14 @@ struct NativeCVJobResults: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("cvResults.sourceCredit")
+                }
+                if search.hasCVRole {
+                    Text(l10n("CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.muted)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.sourceScope")
                 }
             }
             .listStyle(.plain)

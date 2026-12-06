@@ -627,6 +627,44 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVLimitedCoverageEnglish() throws { try verifyCVLimitedCoverage("en") }
     func testCVLimitedCoverageArabic() throws { try verifyCVLimitedCoverage("ar") }
 
+    func testCVEmptyResultsRecoveryEnglishAndArabic() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
+            defer { app.terminate() }
+
+            let accountantCV = "CV-Home-Accountant.pdf"
+            try chooseHomeCV(accountantCV, app: app)
+            let empty = app.staticTexts[localized("No matching Saudi jobs from the past 30 days in the sources we checked.",
+                                                  "لم نجد في المصادر التي فحصناها وظائف مطابقة في السعودية نُشرت خلال آخر ٣٠ يومًا.")]
+            let retry = app.buttons[localized("Retry this search", "إعادة هذا البحث")]
+            try wait("The completed zero offers a localized retry", app: app, timeout: 35) {
+                empty.exists && retry.exists && !item("cvResults.coverageWarning", app: app).exists
+            }
+            try tap(retry, app: app)
+            try wait("The empty feed can finish again without a coverage warning", app: app) {
+                empty.exists && retry.exists && !item("cvResults.coverageWarning", app: app).exists
+            }
+
+            try showSavedHomeCV(accountantCV, app: app)
+            try chooseHomeCV("CV-Reader-Realistic.pdf", replacing: true, app: app)
+            let firstJob = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+            try wait("The new CV finds a Saudi listing", app: app, timeout: 35) { firstJob.exists }
+            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")],
+                               from: app.buttons["cvResults.filters"], app: app)
+            let filtered = app.staticTexts[localized("No loaded jobs match these filters.",
+                "لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة.")]
+            let clear = app.buttons["cvResults.empty.clearFilters"]
+            try wait("An empty filtered view offers its own clear action", app: app) {
+                filtered.exists && clear.exists && !retry.exists
+            }
+            try tap(clear, app: app)
+            try wait("Clearing filters restores the already loaded jobs", app: app) {
+                firstJob.exists && !filtered.exists && !clear.exists
+            }
+        }
+    }
+
     private func verifyCVLimitedCoverage(_ language: String) throws {
         try configure(language)
         let app = try launchIsolatedGuest(cvCoverage: "coverage-limited")
