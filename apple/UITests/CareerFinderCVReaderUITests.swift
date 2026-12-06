@@ -410,6 +410,34 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "The primary CV action and supporting description are localized in Arabic", app: app)
     }
 
+    func testArabicProfileRendersMultiwordBrandsAndSentencePunctuation() throws {
+        language = "ar"
+        phase = "mixed-script"
+        fixtureID = UUID().uuidString
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_JO",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+        app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = "cv-details"
+        app.launch()
+        defer { app.terminate() }
+        try wait("The mixed-script case uses isolated offline acceptance", app: app, timeout: 15) {
+            item("acceptance.offline", app: app).exists
+        }
+        try tab("Apply", "التقديم", app: app)
+        try openProfile(app)
+        let notice = item("profile.linkedinSuggestion.customService", app: app)
+        try reveal(notice, app: app)
+        let expected = "لعرض اقتراحات \u{2068}LinkedIn\u{2069}، اربط الهاتف بمساحة عمل في \u{2068}Career Finder\u{2069}. تبقى خدمتك المخصصة وملفها الشخصي منفصلين."
+        try require(notice.label == expected,
+            "The rendered Arabic profile has one Career Finder isolate with its period outside", app: app)
+        try capture("arabic-mixed-script-profile", anchor: notice, app: app)
+        let text = XCTAttachment(string: String(reflecting: notice.label))
+        text.name = "arabic-mixed-script-profile-exact-label"
+        text.lifetime = .keepAlways
+        add(text)
+    }
+
     func testHomeCVFindsTheRequestedTrainingProgram() throws {
         for language in ["en", "ar"] {
             try configure(language)

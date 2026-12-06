@@ -1,0 +1,14 @@
+.F.......
+======================================================================
+FAIL: test_checked_in_artifacts_are_current_and_protocol_keys_are_excluded (__main__.NativeResourceContract.test_checked_in_artifacts_are_current_and_protocol_keys_are_excluded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/saleh/.codex/worktrees/career-chatgpt-09b-localization/scripts/test-native-localization.py", line 46, in test_checked_in_artifacts_are_current_and_protocol_keys_are_excluded
+    for name,content in outputs.items():self.assertEqual((g.ROOT/name).read_text(),content,name)
+                                        ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '/* G[41889 chars]lear title, location and remote filter" = "Cle[248640 chars]";\n' != '/* G[41889 chars]lear selection" = "Clear selection";\n"Clear s[246320 chars]";\n' : apple/AhmadCareer/en.lproj/Localizable.strings
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.049s
+
+FAILED (failures=1)
