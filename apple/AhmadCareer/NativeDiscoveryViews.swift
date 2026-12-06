@@ -402,9 +402,9 @@ struct NativeCVJobResults: View {
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .center, spacing: 0) {
                                 sectorBadge
-                                Text("·")
-                                    .font(.caption)
-                                    .foregroundStyle(NativeDesign.muted)
+                                Circle()
+                                    .fill(NativeDesign.muted)
+                                    .frame(width: 2, height: 2)
                                     .frame(minWidth: 8)
                                     .accessibilityHidden(true)
                                 Text(postingAge)
