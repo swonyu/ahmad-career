@@ -136,7 +136,8 @@ enum MobileApplicationPolicy {
             let postingKey = key.filter { $0 != "_" && $0 != "-" }
             guard postingKeys.contains(postingKey) || attributionKeys.contains(key),
                   let value = item.value,
-                  value.range(of: #"^[a-zA-Z0-9._~-]{1,150}\z"#, options: .regularExpression) != nil else { return nil }
+                  value.range(of: #"^[a-zA-Z0-9._~-]{1,150}\z"#, options: .regularExpression) != nil,
+                  value.range(of: saudiPhone, options: .regularExpression) == nil else { return nil }
         }
         parts.scheme = "https"; parts.host = host; parts.port = nil; parts.fragment = nil
         if parts.path.isEmpty { parts.path = "/" }

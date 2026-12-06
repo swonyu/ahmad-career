@@ -98,6 +98,13 @@ struct MobileApplicationCheck {
             MobileApplicationPolicy.jobURL($0) != nil && sharedJob($0) == nil
                 && sharedJob($0, sourceName: "Headcount Labs") == nil
         }, "Decoded Saudi phone contacts cannot be shared from new or historical posting links")
+        let contactQueries = ["jobId=0500000000", "utm_campaign=0500000000"].map {
+            "https://jobs.example.com/postings/role?" + $0
+        }
+        check(contactQueries.allSatisfy {
+            MobileApplicationPolicy.jobURL($0) != nil && sharedJob($0) == nil
+                && sharedJob($0, sourceName: "Headcount Labs") == nil
+        }, "Saudi phone contacts in posting or tracking query values cannot be shared")
         for link in [
             "https://jobs.example.com/invitations/secret", "https://jobs.example.com/%63andidates/secret",
             "https://jobs.example.com/applicants/secret", "https://jobs.example.com/password-reset/secret",
