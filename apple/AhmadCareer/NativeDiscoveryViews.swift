@@ -419,6 +419,8 @@ struct NativeCVJobResults: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 10)
+                .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

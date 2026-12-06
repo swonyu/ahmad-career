@@ -997,7 +997,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 "Each active filter names its removal action and selected value in the current language", app: app)
             let controls = [cityFilter, sectorFilter, clearFilters]
             try require(controls.allSatisfy {
-                whole($0, app: app) && $0.frame.width >= 44 && $0.frame.height >= 44 &&
+                whole($0, app: app) && $0.frame.width >= 43.999 && $0.frame.height >= 43.999 &&
                     $0.frame.maxY <= government.frame.minY
             }, "Filter controls have whole 44-point targets above the jobs on a narrow screen", app: app)
             try require(!cityFilter.frame.intersects(sectorFilter.frame) &&
@@ -1146,8 +1146,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let controls = ["cvResults.removeCityFilter", "cvResults.removeSectorFilter", "cvResults.editFilters", "cvResults.clearFilters"]
             .map { app.buttons[$0] }.filter(\.exists)
         let bounds = cvResultsViewport(app)
+        // XCTest may report a 44-point SwiftUI target as 43.99999999999997.
         try require(controls.count >= 2 && bounds.height > 120 && controls.allSatisfy {
-            whole($0, app: app) && $0.frame.width >= 44 && $0.frame.height >= 44 &&
+            whole($0, app: app) && $0.frame.width >= 43.999 && $0.frame.height >= 43.999 &&
                 $0.frame.maxY <= bounds.minY
         }, "All active filter actions fit together above a separate usable results viewport", app: app)
         let frames = controls.map(\.frame)
