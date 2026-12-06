@@ -1892,6 +1892,7 @@ struct NativeDiscoveryBoards: View {
 
 private struct NativeDiscoveryJobDetail: View {
     @Environment(\.careerToolOptions) private var tools
+    @Environment(\.openURL) private var openURL
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var discovery: CareerDiscoveryStore
@@ -1906,6 +1907,7 @@ private struct NativeDiscoveryJobDetail: View {
     @State private var saveMessage: String?
     @State private var saveFailed = false
     @State private var saveFocusRequest = 0
+    @State private var showingEmployerPosting = false
     @AccessibilityFocusState private var saveFocused: Bool
     private var saved: Bool { applications.containsOpportunity(url: job.url) }
     private var savedStatus: String {
@@ -1980,9 +1982,25 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityIdentifier("discovery.detail.facts")
                 }
             }
+            if !job.summary.isEmpty {
+                Section(l10n("From the employer posting")) {
+                    Text(job.summary)
+                        .foregroundStyle(NativeDesign.text)
+                        .lineSpacing(4)
+                        .textSelection(.enabled)
+                }
+            }
             Section {
                 if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) {
+                    Button {
+                        #if DEBUG
+                        if CareerAppEnvironment.isUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] == "1" {
+                            openURL(url)
+                            return
+                        }
+                        #endif
+                        showingEmployerPosting = true
+                    } label: {
                         Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
                               systemImage: "arrow.up.right.square")
                             .font(.headline)
@@ -2037,14 +2055,6 @@ private struct NativeDiscoveryJobDetail: View {
                     }
                 }
             }
-            if !job.summary.isEmpty {
-                Section(l10n("From the employer posting")) {
-                    Text(job.summary)
-                        .foregroundStyle(NativeDesign.text)
-                        .lineSpacing(4)
-                        .textSelection(.enabled)
-                }
-            }
             if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
                 NativeJobPostingAnalysis(source: source, currentPosting: currentPosting)
@@ -2071,6 +2081,12 @@ private struct NativeDiscoveryJobDetail: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }.listStyle(.insetGrouped).navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingEmployerPosting) {
+                if let url = MobileApplicationPolicy.jobURL(job.url) {
+                    NativeSafariBrowser(url: url)
+                        .ignoresSafeArea()
+                }
+            }
             .task(id: job) {
                 // The public Lever adapter returns at most 300 Unicode scalars of the description.
                 guard !job.summary.isEmpty else { postingEvidence = nil; return }

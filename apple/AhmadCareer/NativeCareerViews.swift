@@ -425,7 +425,7 @@ struct NativeCareerRoot: View {
             searchAds.startConsentIfNeeded()
         }
         .sheet(item: $searchAds.reportDestination) { destination in
-            SearchAdReportBrowser(url: destination.url)
+            NativeSafariBrowser(url: destination.url)
         }
         // Reload and discard publish even when no watches are restored.
         .onReceive(searchAlerts.$watches.receive(on: RunLoop.main)) { _ in

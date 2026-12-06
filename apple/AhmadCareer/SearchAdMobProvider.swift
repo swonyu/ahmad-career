@@ -296,7 +296,7 @@ private struct SearchAdMobBanner: UIViewRepresentable {
 
 }
 
-struct SearchAdReportBrowser: UIViewControllerRepresentable {
+struct NativeSafariBrowser: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> SFSafariViewController {

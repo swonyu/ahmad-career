@@ -4222,6 +4222,31 @@ final class CareerFinderUITests: XCTestCase {
     func testManualEmployerLinkFreshAndStaleArabic() { verifyDiscoveryEmployerLink(arabic: true) }
 
     @MainActor
+    func testEmployerPostingOpensInsideAppAndReturnsToDetail() {
+        let app = launch()
+        tab("Search", in: app)
+        app.buttons["discovery.search"].tap()
+        let role = element("discovery.job.fixture-design", app: app)
+        reveal(role, in: app)
+        role.tap()
+        let posting = element("discovery.externalPosting", app: app)
+        reveal(posting, in: app)
+        posting.tap()
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "The official employer page opens in the in-app browser")
+        XCTAssertTrue((app.buttons["URL"].value as? String)?.contains("jobs.lever.co") == true,
+                      "The browser shows the selected employer host")
+        XCTAssertEqual(app.state, .runningForeground)
+        capture("employer-posting-in-app", app: app)
+        close.tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) { !close.exists }, .completed,
+                       "The employer browser closes before the detail is usable again")
+        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].isHittable,
+                      "Closing the employer page returns to the same unsaved opportunity")
+        app.terminate()
+    }
+
+    @MainActor
     func testSearchButtonIsAboveTabsAtLargestTextOnArrival() {
         for (language, tabTitle, searchLabel, remoteLabel) in [
             ("en", "Search", "Search jobs", "Remote roles only"),
