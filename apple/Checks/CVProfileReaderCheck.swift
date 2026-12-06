@@ -229,7 +229,7 @@ struct CVProfileReaderCheck {
     private static func checkOrdinaryCVOccupations() async {
         checkSearchEvidenceLayouts()
         let occupations = ["Legal Counsel", "Fitness Trainer", "Accountant", "Software Engineer", "Chef",
-                           "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء", "طاه"]
+                           "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء", "طاه", "مستشار إداري", "مستشارة إدارية"]
         var failures: [String] = []
         for occupation in occupations {
             let arabic = occupation.first?.isASCII == false
@@ -266,6 +266,13 @@ struct CVProfileReaderCheck {
                 if !matched {
                     failures.append("\(occupation) / \(label): expected \(expected?.debugDescription ?? "no role"), got \(roles)")
                 }
+            }
+        }
+        for decoy in ["أرسلت السجلات إلى مستشار إداري", "نسقت الاجتماعات مع مستشارة إدارية"] {
+            let text = "ندى مثال\nالخبرة العملية\n" + decoy
+            let suggestions = CVProfileSuggestions(text: text, fingerprint: "fictional-third-party-consultant")
+            if !CVProfileReader.jobSearchProfile(from: suggestions).headline.isEmpty {
+                failures.append("Third-party consultant mentioned in a work duty was treated as the applicant’s title")
             }
         }
         for failure in failures { print("FAIL ordinary CV: \(failure)") }
