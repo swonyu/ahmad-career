@@ -10,6 +10,7 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
     var token: String?
     private let root: URL
     private let offline: Bool
+    private let outcomeTruth = ProcessInfo.processInfo.environment["CAREER_UI_OUTCOME_TRUTH"] == "1"
     private let recordedAt = "2026-11-21T18:00:00Z"
     // Historical attempts keep their fixed dates; this separate unsent review must remain current on every CI run.
     private let reviewExpiresAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(24 * 60 * 60))
@@ -34,9 +35,10 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
         ["name": .string(name), "mime": .string("application/pdf"), "size": .number(512), "sha256": .string(pdfHash)]
     }
     private func job(_ id: String, title: String, location: String = "Amman") -> [String: ApplicationValue] {
-        ["id": .string(id), "url": .string("https://example.com/synthetic/cv-history/" + id),
+        let shownLocation = outcomeTruth ? (id == "manual" ? "Riyadh" : "Jeddah") : location
+        return ["id": .string(id), "url": .string("https://example.com/synthetic/cv-history/" + id),
          "title": .string(title), "company": .string("Synthetic Harbor Studio"),
-         "location": .string(location), "country": .string(location == "Toronto" ? "CA" : "JO")]
+         "location": .string(shownLocation), "country": .string(outcomeTruth ? "SA" : location == "Toronto" ? "CA" : "JO")]
     }
     var manualJob: [String: ApplicationValue] { job("manual", title: "Manual research record") }
     private var reviewJob: [String: ApplicationValue] { job("review-b", title: "New review with CV-B", location: "Toronto") }
@@ -68,12 +70,19 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
     }
     private var attempts: [[String: ApplicationValue]] {
         // The production activity list reverses service order, so old A is first.
-        [attempt("legacy", title: "Legacy history without CV", state: "uncertain", filename: nil, revision: nil),
+        let existing = [attempt("legacy", title: "Legacy history without CV", state: "uncertain", filename: nil, revision: nil),
          attempt("hidden", title: "Legacy receipt with hidden PDF name", state: "confirmed", filename: "\u{feff}.pdf"),
          attempt("confirmed", title: "Synthetic confirmed example", state: "confirmed", evidence: "live"),
          attempt("uncertain", title: "Uncertain history example", state: "uncertain"),
          attempt("test", title: "Synthetic test receipt", state: "confirmed"),
          attempt("prepared", title: "Earlier draft with CV-A", state: "ready")]
+        guard outcomeTruth else { return existing }
+        var malformed = attempt("malformed", title: "Synthetic malformed receipt", state: "confirmed", evidence: "live")
+        malformed["confirmedAt"] = .string("not-a-date")
+        return existing + [
+            attempt("rejected", title: "Synthetic rejected application", state: "rejected", evidence: "live"),
+            malformed
+        ]
     }
 
     /// Seed only a new UUID-scoped phone folder. The same bytes compile in the
