@@ -189,7 +189,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         evidence.lifetime = .keepAlways; add(evidence)
         return reply.facts
     }
-    override func launch() throws -> XCUIApplication {
+    private func launchJourney() throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))",
@@ -198,27 +198,36 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         app.launchEnvironment["CAREER_UI_NATIVE_JOURNEY"] = "blank-profile"
         app.launch()
+        let expectedTabs: Set<String> = [localized("Start", "البداية"), localized("Search", "البحث"),
+                                         localized("Apply", "التقديم"), localized("Saved", "المحفوظات")]
+        let settingsLabel = localized("Settings", "الإعدادات")
         var readyFrame: CGRect?
-        try wait("The actual isolated app opens with five tabs", app: app) {
+        try wait("The isolated app opens with the four primary tabs and a separate Settings gear", app: app) {
             guard let snapshot = try? app.snapshot() else { return false }
             var pending: [any XCUIElementSnapshot] = [snapshot]
             var offlineMarkers = 0
             var tabBars: [any XCUIElementSnapshot] = []
+            var settingsButtons: [any XCUIElementSnapshot] = []
             while let element = pending.popLast() {
                 if element.elementType == .staticText && element.identifier == "acceptance.offline" {
                     offlineMarkers += 1
                 }
                 if element.elementType == .tabBar { tabBars.append(element) }
+                if element.elementType == .button && element.identifier == "navigation.settings" {
+                    settingsButtons.append(element)
+                }
                 pending.append(contentsOf: element.children)
             }
-            guard offlineMarkers == 1, tabBars.count == 1 else { return false }
+            guard offlineMarkers == 1, tabBars.count == 1, settingsButtons.count == 1,
+                  settingsButtons[0].label == settingsLabel, finite(settingsButtons[0].frame),
+                  snapshot.frame.contains(settingsButtons[0].frame) else { return false }
             pending = tabBars[0].children
-            var tabButtons = 0
+            var tabLabels: [String] = []
             while let element = pending.popLast() {
-                if element.elementType == .button { tabButtons += 1 }
+                if element.elementType == .button { tabLabels.append(element.label) }
                 pending.append(contentsOf: element.children)
             }
-            guard tabButtons == 5 else { return false }
+            guard tabLabels.count == expectedTabs.count, Set(tabLabels) == expectedTabs else { return false }
             readyFrame = snapshot.frame
             return true
         }
@@ -869,21 +878,35 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try capture("restart-followup", anchor: item("record.stageSummary", app: app), app: app, companions: [date, savedNote])
     }
     private func connectionStatus(_ app: XCUIApplication) throws {
-        try tap(item("navigation.settings", app: app), app: app)
-        try tap(item("settings.connection", app: app), app: app)
-        modalNavigationTitle = localized("Application connection", "اتصال التقديم")
+        try tab("Start", "البداية", app: app)
+        try chromeTap(identifiedButton("navigation.settings", app: app), app: app)
+        let settingsTitle = localized("Settings", "الإعدادات")
+        try wait("The Settings gear opens the Settings sheet", app: app) {
+            navigationBars(settingsTitle, app: app).count == 1
+        }
+        modalNavigationTitle = settingsTitle
+        try tap(identifiedButton("settings.connection", app: app), app: app)
+        let connectionTitle = localized("Application connection", "اتصال التقديم")
+        modalNavigationTitle = connectionTitle
         let status = text(localized("Your application workspace is connected.", "مساحة التقديم متصلة."), app: app)
-        try wait("The existing connection is shown without signing in or changing it", app: app) { status.exists }
+        try wait("The existing connection is shown without signing in or changing it", app: app) {
+            navigationBars(connectionTitle, app: app).count == 1 && status.exists
+        }
         try capture("connection-status", anchor: status, app: app)
         try nav(localized("Done", "تم"), app: app)
-        let title = modalNavigationTitle!
-        try wait("Read-only connection inspection closes", app: app) { modalIsClosed(title, app: app) }
+        try wait("Read-only connection inspection returns to Settings", app: app) {
+            modalIsClosed(connectionTitle, app: app) && navigationBars(settingsTitle, app: app).count == 1
+        }
+        modalNavigationTitle = settingsTitle
+        try chromeTap(identifiedButton("settings.close", app: app), app: app)
+        try wait("Closing Settings returns to Start", app: app) {
+            modalIsClosed(settingsTitle, app: app) && app.tabBars.buttons[localized("Start", "البداية")].isSelected
+        }
         modalNavigationTitle = nil
-        try tap(item("settings.close", app: app), app: app)
     }
     private func journey(_ language: String) throws {
         try configure(language)
-        var app = try launch()
+        var app = try launchJourney()
         try tab("Apply", "التقديم", app: app)
         let blank = try checkpoint(.blank, app: app)
         try require(blank.profileRevision == 0 && blank.resumeName == nil && blank.jobCount == 0 && blank.attemptCount == 0,
@@ -989,7 +1012,7 @@ final class CareerFinderNativeJourneyUITests: ApplicationHistoryUITestCase {
         try loseNetwork(app)
         app.terminate()
         try wait("The target process actually stops before restart", app: app) { app.state == .notRunning }
-        app = try launch()
+        app = try launchJourney()
         let restored = try checkpoint(.restarted, app: app)
         try require(restored.persistedRestartUnchanged == true && restored.resumeName == "CV-B.pdf" && restored.profileRevision == 3
             && restored.immutableAUnchanged == true && restored.followUpDay == followUpDay,
