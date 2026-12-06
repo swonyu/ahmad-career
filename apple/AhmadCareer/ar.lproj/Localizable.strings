@@ -525,6 +525,7 @@
 "Currency" = "العملة";
 "Current draft: {0}" = "المسودة الحالية: {0}";
 "Current openings could not be checked." = "تعذر التحقق من الوظائف المتاحة حاليًا.";
+"Current openings could not be fully checked." = "تعذر التحقق الكامل من الوظائف المتاحة حاليًا.";
 "Current phone workspace" = "مساحة الهاتف الحالية";
 "Current record" = "السجل الحالي";
 "Current saved details" = "التفاصيل المحفوظة حاليًا";
@@ -1711,6 +1712,7 @@
 "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها.";
 "Some job alerts could not finish. Their saved results are kept." = "تعذّر إكمال فحص بعض تنبيهات الوظائف. بقيت نتائجها المحفوظة.";
+"Some job sources could not be fully checked." = "تعذر فحص بعض مصادر الوظائف بالكامل.";
 "Some job sources returned partial results." = "عرضت بعض مصادر الوظائف نتائج جزئية.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم.";

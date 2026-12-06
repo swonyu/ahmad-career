@@ -525,6 +525,7 @@
 "Currency" = "Currency";
 "Current draft: {0}" = "Current draft: {0}";
 "Current openings could not be checked." = "Current openings could not be checked.";
+"Current openings could not be fully checked." = "Current openings could not be fully checked.";
 "Current phone workspace" = "Current phone workspace";
 "Current record" = "Current record";
 "Current saved details" = "Current saved details";
@@ -1711,6 +1712,7 @@
 "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder." = "Some follow-up reminders could not be scheduled. Check notification settings in Career Finder.";
 "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued." = "Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued.";
 "Some job alerts could not finish. Their saved results are kept." = "Some job alerts could not finish. Their saved results are kept.";
+"Some job sources could not be fully checked." = "Some job sources could not be fully checked.";
 "Some job sources returned partial results." = "Some job sources returned partial results.";
 "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application." = "Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application.";
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying.";

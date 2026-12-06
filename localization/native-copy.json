@@ -2514,6 +2514,8 @@
     "Eligibility": "شروط الأهلية",
     "Saudi jobs": "وظائف السعودية",
     "Match": "مطابقة",
-    "Related": "ذات صلة"
+    "Related": "ذات صلة",
+    "Current openings could not be fully checked.": "تعذر التحقق الكامل من الوظائف المتاحة حاليًا.",
+    "Some job sources could not be fully checked.": "تعذر فحص بعض مصادر الوظائف بالكامل."
   }
 }

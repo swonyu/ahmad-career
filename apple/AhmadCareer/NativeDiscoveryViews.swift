@@ -130,21 +130,26 @@ struct NativeCVJobResults: View {
                     ProgressView(l10n("Searching employer boards…"))
                         .accessibilityIdentifier("cvResults.loading")
                 } else {
-                    if visible.isEmpty && filtersActive {
+                    if visible.isEmpty && !search.hasCVRole {
+                        Text(l10n("We couldn’t identify a job title in your CV."))
+                            .foregroundStyle(NativeDesign.muted)
+                        Button(l10n("Search jobs")) { navigation.openSearchForm() }
+                    } else if visible.isEmpty && filtersActive {
                         Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
                     } else if visible.isEmpty {
-                        Text(l10n(search.incomplete ? "No jobs found from the sources checked so far."
+                        Text(l10n(search.incomplete ? "Current openings could not be fully checked."
                                   : "No matching Saudi jobs posted in the last 30 days."))
                             .foregroundStyle(NativeDesign.muted)
                         Button(l10n("Search other roles")) { navigation.openSearchForm() }
                     }
                     if search.incomplete {
-                        Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
+                        Label(l10n("Some job sources could not be fully checked."), systemImage: "exclamationmark.circle")
                             .foregroundStyle(NativeDesign.muted)
                         Button(l10n("Retry this search")) { Task { await search.retry() } }
                     }
                 }
-                if search.canLoadMore {
+                // Keep the pagination task mounted while its request holds the pending cursor.
+                if search.canLoadMore || search.isLoading {
                     Color.clear.frame(height: 1)
                         .accessibilityHidden(true)
                         .listRowInsets(EdgeInsets())
@@ -377,6 +382,13 @@ struct NativeCVJobResults: View {
                                     .foregroundStyle(NativeDesign.muted)
                                     .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
                             }
+                        }
+                        if job.stale {
+                            Text(l10n("Earlier result · confirm the posting is still open"))
+                                .font(.caption)
+                                .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.freshness.\(job.id)")
                         }
                         if let program = result.program {
                             Text(l10n(program.rawValue))
