@@ -1633,7 +1633,17 @@ private final class DiscoverySuite {
             ("empty-continuation", 13, [0, 12], [first, []],
              parsedFirst, matchedFirst, true),
             ("three-page-cap", 15, [0, 12, 13], [first, [row(1101)], [row(1201)]],
-             parsedFirst + [1101, 1201], matchedFirst + [1101, 1201], true)
+             parsedFirst + [1101, 1201], matchedFirst + [1101, 1201], true),
+            ("repeated-final-row", 13, [0, 12], [first, [row(1001)]],
+             parsedFirst + [1001], matchedFirst, true),
+            ("repeated-id-becomes-eligible", 13, [0, 12], [first, [row(1003)]],
+             parsedFirst + [1003], matchedFirst + [1003], true),
+            ("repeated-ids-become-cv-eligible", 15, [0, 12], [first, [row(1004), row(1006), row(1009)]],
+             parsedFirst + [1004, 1006, 1009], matchedFirst + [1004, 1006, 1009], true),
+            ("repeated-page-stalls", 99, [0, 12], [first, first],
+             parsedFirst + parsedFirst, matchedFirst, true),
+            ("overlap-with-progress", 15, [0, 12, 14], [first, [row(1001), row(1101)], [row(1201)]],
+             parsedFirst + [1001, 1101, 1201], matchedFirst + [1101, 1201], true)
         ]
         let source = "oracle:synthetic-nahdi"
         func ids(_ values: [Int]) -> [String] { values.map { source + ":" + String($0) } }
