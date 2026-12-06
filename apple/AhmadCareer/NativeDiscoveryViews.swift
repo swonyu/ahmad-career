@@ -402,10 +402,13 @@ struct NativeCVJobResults: View {
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .center, spacing: 8) {
                                 sectorBadge
-                                Text(postingAge)
-                                    .font(.caption)
-                                    .foregroundStyle(NativeDesign.muted)
-                                    .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
+                                HStack(spacing: 4) {
+                                    Text("·").accessibilityHidden(true)
+                                    Text(postingAge)
+                                        .font(.caption)
+                                        .foregroundStyle(NativeDesign.muted)
+                                        .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
+                                }
                             }
                             .fixedSize()
                             VStack(alignment: .leading, spacing: 5) {
