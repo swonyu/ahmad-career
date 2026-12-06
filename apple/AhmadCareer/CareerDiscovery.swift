@@ -368,44 +368,46 @@ enum DiscoveryPresentation {
     /// does not distinguish Greenhouse from Lever, or the EU host from the global host.
     static func directBoardLinkLabel(employer: String?, identity: DiscoveryBoardIdentity, format: (String, [String]) -> String) -> String {
         let name = employer?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let visible = name.isEmpty || name == identity.id ? identity.id : name + " · " + identity.id
-        return format("Open employer board for {0}", [visible])
+        guard !name.isEmpty, name != identity.id else {
+            return format("Open employer board for {0}", [identity.id])
+        }
+        // Each inserted field needs its own boundary inside the translated label.
+        return format("Open employer board for {0}", [name]) + " · " + format("{0}", [identity.id])
     }
     /// An individual chooser row and the posting detail show the canonical board.
     /// A repeated employer name still has to show the public board that will be used.
     static func directoryBoardLine(name: String, boardUrl: String, isolate: Bool = false) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let line: String
-        if let caption = DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, !caption.isEmpty {
-            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
-        } else {
-            line = trimmed
-        }
-        guard isolate, !line.isEmpty else { return line }
-        return "\u{2068}" + line + "\u{2069}"
+        return employerBoardLine(name: trimmed, caption: DiscoveryPolicy.canonicalBoard(boardUrl)?.boardUrl, isolate: isolate)
     }
     /// The multi-select action and a result card use the employer name the
     /// person can scan. A canonical URL stays on the individual chooser row,
     /// the posting detail, and the fallback link.
     static func compactEmployerSummary(names: [String], boardURLs: [String], separator: String, isolate: Bool = false) -> String {
         let captions = ResultBoardCaptions(companies: names, urls: boardURLs)
-        return zip(names, boardURLs).map { name, boardURL in
+        let summary = zip(names, boardURLs).map { name, boardURL in
             compactEmployerLine(name: name, boardUrl: boardURL, captions: captions, isolate: isolate)
         }.joined(separator: separator)
+        // Nested isolates expose no strong character to a surrounding formatter.
+        // Keep the selected employers in Arabic reading order even in that case.
+        return isolate && !summary.isEmpty ? "\u{2067}" + summary + "\u{2069}" : summary
     }
     static func compactEmployerName(name: String, boardUrl: String, names: [String], boardURLs: [String], isolate: Bool = false) -> String {
         compactEmployerLine(name: name, boardUrl: boardUrl, captions: ResultBoardCaptions(companies: names, urls: boardURLs), isolate: isolate)
     }
     private static func compactEmployerLine(name: String, boardUrl: String, captions: ResultBoardCaptions, isolate: Bool) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let line: String
-        if let caption = captions.caption(company: trimmed, url: boardUrl) {
-            line = trimmed.isEmpty ? caption : trimmed + " · " + caption
-        } else {
-            line = trimmed
+        return employerBoardLine(name: trimmed, caption: captions.caption(company: trimmed, url: boardUrl), isolate: isolate)
+    }
+    /// Presentation only: keep a mixed-script employer separate from its ASCII
+    /// board URL/token. A whole-line FSI lets the fields reorder inside it.
+    private static func employerBoardLine(name: String, caption: String?, isolate: Bool) -> String {
+        guard let caption, !caption.isEmpty else {
+            return name.isEmpty ? "" : isolateCaption(name, isolate)
         }
-        guard isolate, !line.isEmpty else { return line }
-        return "\u{2068}" + line + "\u{2069}"
+        guard !name.isEmpty else { return isolateCaption(caption, isolate) }
+        guard isolate else { return name + " · " + caption }
+        return "\u{2067}" + isolateCaption(name, true) + " · \u{2066}" + caption + "\u{2069}\u{2069}"
     }
     /// Captions for one visible result set. Canonical board identity is read
     /// once per row. Each drawn row then uses an index lookup. The four
