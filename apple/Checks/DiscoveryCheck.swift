@@ -1690,29 +1690,9 @@ private final class DiscoverySuite {
             let session = URLSession(configuration: configuration)
             defer { session.invalidateAndCancel() }
 
-            let service = DiscoveryStub(fixture)
-            let emptySources = fixture.sources.map { source in
-                DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
-                    status: "fresh", checkedAt: formatter.string(from: now), availableCount: 0, matchedCount: 0,
-                    limited: false, error: nil)
-            }
-            service.handle = { query, _ in
-                DiscoveryPage(ok: true, version: 1, generatedAt: formatter.string(from: now),
-                    status: "complete", jobs: [], sources: emptySources.filter { query.sources.contains($0.id) },
-                    nextCursor: nil, totalMatches: 0, limited: false, notice: "Fictional empty hosted boards")
-            }
-            var profile = PhoneApplicationProfile()
-            profile.headline = "Software Engineer"; profile.city = "Riyadh"
-            var downloaded: SaudiCVEmployerBoards.Snapshot?
-            let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
-                let snapshot = await SaudiCVEmployerBoards.oracle(boardID: "synthetic-nahdi",
-                    origin: "https://oracle-fixture.example.invalid", site: "CX_1",
-                    employer: "Fictional Oracle employer", session: session, now: now)
-                downloaded = snapshot
-                return snapshot
-            })
-            await search.start()
-            guard let snapshot = downloaded else { throw DiscoveryFailure(message: "The direct-board fixture did not run.") }
+            let snapshot = await SaudiCVEmployerBoards.oracle(boardID: "synthetic-nahdi",
+                origin: "https://oracle-fixture.example.invalid", site: "CX_1",
+                employer: "Fictional Oracle employer", session: session, now: now)
             let observed = OracleBoardProtocol.observed
             try check(observed.requests == test.offsets.count && observed.offsets == test.offsets,
                 "\(test.name): the real downloader sends the exact bounded requests, including raw-row offsets")
@@ -1724,14 +1704,36 @@ private final class DiscoverySuite {
                     && $0.url == "https://oracle-fixture.example.invalid/hcmUI/CandidateExperience/en/sites/CX_1/job/"
                         + String($0.id.split(separator: ":").last!)
             }, "\(test.name): parsed postings retain their source, Saudi evidence and constructed job URLs")
-            try check(search.matchingJobs.map(\.id).sorted() == ids(test.matched).sorted() && search.otherJobs.isEmpty,
-                "\(test.name): final CV results enforce Saudi location, the exact 30-day boundary, known dates and relevance")
-            try check(search.incomplete == test.incomplete && !search.isLoading && !search.canLoadMore,
-                "\(test.name): direct-board coverage reaches the final CV result without another page or retry")
-            try check(snapshot.paginationIncomplete == test.incomplete && search.coverageWarning ==
-                (test.incomplete ? "Some result pages could not be fully checked." : nil),
-                "\(test.name): Oracle paging evidence reaches the final CV coverage explanation")
-            print("PASS Oracle \(test.name): offsets=\(observed.offsets), downloaded=\(snapshot.jobs.count), CV matches=\(search.matchingJobs.count), incomplete=\(search.incomplete)")
+            try check(snapshot.paginationIncomplete == test.incomplete,
+                "\(test.name): the downloader reports exact pagination coverage")
+
+            // Reuse the fictional dates, worksites and titles in the licensed payload.
+            let service = DiscoveryStub(fixture)
+            service.licensedCVJobs = snapshot.jobs.map { job in
+                let id = String(job.id.split(separator: ":").last!)
+                return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa",
+                    sourceName: "Headcount Labs", provider: "headcount", title: job.title, company: "",
+                    url: "https://careers.example.invalid/jobs/" + id, location: job.location,
+                    country: job.country, remote: job.remote, summary: "", publishedAt: job.publishedAt,
+                    updatedAt: job.updatedAt, checkedAt: job.checkedAt, stale: job.stale)
+            }
+            var profile = PhoneApplicationProfile()
+            profile.headline = "Software Engineer"; profile.city = "Riyadh"
+            var directLoads = 0
+            let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
+                directLoads += 1
+                return snapshot
+            })
+            await search.start()
+            let licensedMatches = test.matched.map { "headcount:sa:" + String($0) }.sorted()
+            try check(search.matchingJobs.map(\.id).sorted() == licensedMatches && search.otherJobs.isEmpty,
+                "\(test.name): licensed CV results enforce Saudi location, the exact 30-day boundary, known dates and relevance")
+            try check(directLoads == 0 && service.catalogCalls == 0 && service.calls.isEmpty
+                && service.latestLicensedTitles.first == "Software Engineer",
+                "\(test.name): CV Start reads the licensed feed without reaching the Oracle board")
+            try check(!search.incomplete && search.coverageWarning == nil && !search.isLoading && !search.canLoadMore,
+                "\(test.name): Oracle paging gaps do not affect the complete licensed response")
+            print("PASS Oracle \(test.name): offsets=\(observed.offsets), downloaded=\(snapshot.jobs.count), licensed CV matches=\(search.matchingJobs.count), Oracle incomplete=\(snapshot.incomplete)")
             scenarios += 1
         }
     }
