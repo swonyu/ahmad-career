@@ -1999,6 +1999,33 @@ private struct NativeDiscoveryJobDetail: View {
                     LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
                                    value: l10n.date(employerDate.date))
                 }
+                if saved {
+                    Label(savedStatus, systemImage: "checkmark.circle")
+                        .accessibilityIdentifier("discovery.saved")
+                        .accessibilityFocused($saveFocused)
+                    if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
+                       let id = saved["id"]?.string {
+                        NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
+                            .accessibilityIdentifier("discovery.trackOpportunity")
+                    }
+                } else {
+                    Button {
+                        Task { await saveCurrentJob() }
+                    } label: {
+                        Label(l10n("Save opportunity"), systemImage: "bookmark")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                        .buttonStyle(.plain).foregroundStyle(NativeDesign.accent)
+                        .disabled(applications.busy).accessibilityIdentifier("discovery.saveOpportunity")
+                }
+                if saveFailed, let saveMessage {
+                    Text(l10n.message(saveMessage))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.saveFeedback")
+                }
                 if let pay = l10n.publishedPay(job.publishedPay) {
                     LabeledContent(l10n("Published pay"), value: pay)
                         .accessibilityIdentifier("discovery.detail.publishedPay")
@@ -2041,33 +2068,6 @@ private struct NativeDiscoveryJobDetail: View {
                 }
             }
             Section {
-                if saved {
-                    Label(savedStatus, systemImage: "checkmark.circle")
-                        .accessibilityIdentifier("discovery.saved")
-                        .accessibilityFocused($saveFocused)
-                    if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
-                       let id = saved["id"]?.string {
-                        NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
-                            .accessibilityIdentifier("discovery.trackOpportunity")
-                    }
-                } else {
-                    Button {
-                        Task { await saveCurrentJob() }
-                    } label: {
-                        Label(l10n("Save opportunity"), systemImage: "bookmark")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                        .buttonStyle(.plain).foregroundStyle(NativeDesign.accent)
-                        .disabled(applications.busy).accessibilityIdentifier("discovery.saveOpportunity")
-                }
-                if saveFailed, let saveMessage {
-                    Text(l10n.message(saveMessage))
-                        .font(.footnote)
-                        .foregroundStyle(NativeDesign.danger)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("discovery.saveFeedback")
-                }
                 if MobileApplicationPolicy.jobURL(job.url) != nil {
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }

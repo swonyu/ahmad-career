@@ -746,6 +746,84 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testCVDetailSaveFirstFoldEnglishAndArabic() throws {
+        for locale in ["en", "ar"] {
+            try configure(locale)
+            var app = try launchIsolatedGuest(cvCoverage: "result-return")
+            defer { app.terminate() }
+            try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+            let row = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+            try wait("The fictional CV opens a recent Saudi posting", app: app, timeout: 35) { row.exists }
+            try tap(row, app: app)
+            let link = app.buttons["discovery.externalPosting"]
+            let save = app.buttons["discovery.saveOpportunity"]
+            try wait("Employer link and Save settle on the first detail screen", app: app, timeout: 10) {
+                link.exists && save.exists && app.navigationBars[self.localized("Opportunity", "فرصة")].exists
+            }
+            let bounds = viewport(app)
+            try require(whole(link, app: app) && whole(save, app: app)
+                        && bounds.contains(link.frame) && bounds.contains(save.frame)
+                        && link.frame.maxY <= save.frame.minY
+                        && save.frame.maxY < app.tabBars.element.frame.minY
+                        && save.frame.height >= 43.999
+                        && save.label == localized("Save opportunity", "حفظ الفرصة")
+                        && app.buttons.matching(identifier: "discovery.saveOpportunity").count == 1,
+                "The employer link and one localized 44-point Save action fit above the glass bar without scrolling", app: app)
+            captureCV("area55-link-save-first-fold", app: app)
+
+            save.tap()
+            let status = item("discovery.saved", app: app)
+            try wait("The first save reports its localized local result", app: app) {
+                status.exists && status.label == self.localized("Opportunity saved on this phone.", "حُفظت الفرصة على هذا الهاتف.")
+            }
+            try require(!save.exists && item("discovery.trackOpportunity", app: app).exists,
+                "Saved status and Track replace the single Save control", app: app)
+            captureCV("area55-saved-status", app: app)
+            try chromeTap(app.navigationBars[localized("Opportunity", "فرصة")].buttons.firstMatch, app: app)
+            try tap(row, app: app)
+            try wait("Reopening the result keeps the localized status", app: app) {
+                status.exists && status.label == self.localized("Saved for application review", "محفوظة لمراجعة التقديم")
+            }
+            app.terminate()
+
+            app = try launchIsolatedGuest(cvCoverage: "result-return")
+            try tap(app.buttons["home.addCV"], app: app)
+            let reopenedRow = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+            try wait("The saved CV reopens its fictional Saudi result", app: app, timeout: 35) { reopenedRow.exists }
+            try tap(reopenedRow, app: app)
+            let reopenedStatus = item("discovery.saved", app: app)
+            try wait("The saved role survives an app relaunch", app: app) {
+                reopenedStatus.exists && reopenedStatus.label == self.localized("Saved for application review", "محفوظة لمراجعة التقديم")
+                    && !app.buttons["discovery.saveOpportunity"].exists && item("discovery.trackOpportunity", app: app).exists
+            }
+            captureCV("area55-saved-after-relaunch", app: app)
+        }
+    }
+
+    func testCVDetailSaveAtLargestTextEnglishAndArabic() throws {
+        for locale in ["en", "ar"] {
+            try configure(locale)
+            let app = try launchIsolatedGuest(cvCoverage: "result-return",
+                                              contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+            defer { app.terminate() }
+            try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+            let row = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+            try wait("The fictional CV opens a recent Saudi posting at largest text", app: app, timeout: 35) { row.exists }
+            let title = app.staticTexts["cvResults.job.title.headcount:sa:fixture-return-01"]
+            try revealCVResult(title, app: app)
+            title.tap()
+            let link = app.buttons["discovery.externalPosting"]
+            let save = app.buttons["discovery.saveOpportunity"]
+            try reveal(link, app: app)
+            try reveal(save, app: app)
+            try require(whole(save, app: app) && save.frame.width >= 43.999 && save.frame.height >= 43.999
+                        && save.label == localized("Save opportunity", "حفظ الفرصة")
+                        && link.frame.maxY <= save.frame.minY,
+                "At largest text, scrolling reaches the full localized 44-point Save action after the employer link", app: app)
+            captureCV("area55-save-largest-text", app: app)
+        }
+    }
+
     /// Area 9: normal Files import, duplicate-looking rows, exact posting and one Back.
     /// A pending source remains active while the licensed result is read.
     func testCVResultOpensExactPostingAndReturnsToItsRow() throws {
