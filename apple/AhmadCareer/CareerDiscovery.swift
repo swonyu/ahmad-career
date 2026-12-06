@@ -1121,6 +1121,7 @@ enum SaudiCVEmployerBoards {
         let limit = 100
         let maximumPages = 3
         var offset = 0
+        var observedIDs = Set<String>()
         for pageIndex in 0..<maximumPages {
             var url = URLComponents(string: origin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
             url.queryItems = [
@@ -1136,15 +1137,27 @@ enum SaudiCVEmployerBoards {
                     snapshot.incomplete = true
                     break
                 }
+                let previousIDCount = observedIDs.count
+                var repeatedID = false
                 snapshot.jobs += rows.compactMap { row in
+                    guard let id = row["Id"] as? String,
+                          id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil else { return nil }
+                    // Source progress includes rows rejected by the Saudi/date filters.
+                    if !observedIDs.insert(id).inserted { repeatedID = true }
                     let location = row["PrimaryLocation"] as? String ?? ""
                     let closing = row["PostingEndDate"] as? String ?? ""
-                    guard let id = row["Id"] as? String, id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil,
-                          SaudiJobLocation.containsSaudiWorksite(location, country: row["PrimaryLocationCountry"] as? String),
+                    guard SaudiJobLocation.containsSaudiWorksite(location, country: row["PrimaryLocationCountry"] as? String),
                           CareerFeed.dateIsEligible(closing, now: now, closing: true) else { return nil }
+                    // Keep changed row versions for final CV date/relevance filtering and identity deduplication.
                     return posting(id: id, source: "oracle:" + boardID, employer: employer, provider: "oracle",
                                    title: row["Title"], location: location.isEmpty ? "Saudi Arabia" : location,
                                    published: row["PostedDate"], url: origin + "/hcmUI/CandidateExperience/en/sites/\(site)/job/\(id)", now: now)
+                }
+                // Overlapping pages do not prove complete coverage, even when raw offsets reach the total.
+                snapshot.incomplete = snapshot.incomplete || repeatedID
+                if !rows.isEmpty && observedIDs.count == previousIDCount {
+                    snapshot.incomplete = true
+                    return snapshot
                 }
                 switch oraclePageProgress(offset: offset, returnedCount: rows.count, total: total, limit: limit,
                                           hasRemainingPageBudget: pageIndex + 1 < maximumPages) {
