@@ -21,6 +21,9 @@ class SavedComparisonUITestCase: XCTestCase {
     let otherEmployer = "Synthetic Beacon Studio"
     override func setUpWithError() throws { continueAfterFailure = false }
     func localized(_ en: String, _ ar: String) -> String { language == "ar" ? ar : en }
+    var savedListTitle: String {
+        largeText ? localized("Saved", "المحفوظات") : localized("Saved opportunities", "الفرص المحفوظة")
+    }
     func normalized(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
     }
@@ -223,7 +226,7 @@ class SavedComparisonUITestCase: XCTestCase {
         try wait("The launched app identifies isolated offline acceptance", app: app) { item("acceptance.offline", app: app).exists }
         try require(app.tabBars.buttons.count == 4, "The real four-tab navigation remains intact", app: app)
         try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
-        try wait("Saved opens its actual shortlist", app: app) { bars(localized("Saved opportunities", "الفرص المحفوظة"), app: app).count == 1 }
+        try wait("Saved opens its actual shortlist", app: app) { bars(savedListTitle, app: app).count == 1 }
         return app
     }
     func showApplied(_ app: XCUIApplication) throws {
@@ -494,7 +497,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try choose(b, selected: true, count: 1, app: app)
         try choose(a, selected: true, count: 2, app: app)
         try showApplied(app)
-        try tap(button("saved.comparison.open", app: app), app: app)
+        try chromeTap(button("saved.comparison.open", app: app), app: app)
         modalTitle = localized("Compare two openings", "مقارنة فرصتين")
         try wait("The same-city comparison opens", app: app) { item("saved.comparison.content", app: app).exists }
         let context = localized("Opportunity", "فرصة")
@@ -658,7 +661,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try choose(a, selected: true, count: 1, app: app)
         try tapReadableRow(row("Riyadh", app: app), app: app)
         let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
-        let listTitle = localized("Saved opportunities", "الفرص المحفوظة")
+        let listTitle = savedListTitle
         let englishDetail = "Saved opportunity"
         try wait("The Saved detail is the selected posting", app: app) {
             bars(detailTitle, app: app).count == 1 && (language == "en" || bars(englishDetail, app: app).count == 0)
