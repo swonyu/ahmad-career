@@ -845,13 +845,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     !sectorFilter.exists && privateSector.exists && widerJob.exists && !matchingJob.exists
             }
             let pinnedCityFrames = try checkPinnedCVFilters(app)
-            let cityFilteredCredit = app.staticTexts["cvResults.sourceCredit"]
-            try require(cityFilteredCredit.exists, "The city-filtered list exposes its content anchor", app: app)
-            let creditBeforeScroll = cityFilteredCredit.frame.minY
+            let cityFilteredCredit = item("cvResults.sourceCredit", app: app)
+            // The List may not expose its credit until the last rows scroll into view.
+            let privateRowBeforeScroll = privateSector.frame.minY
             try revealCVResult(cityFilteredCredit, app: app)
-            try require(creditBeforeScroll - cityFilteredCredit.frame.minY > 30 &&
+            try require(privateSector.exists && privateRowBeforeScroll - privateSector.frame.minY > 30 &&
                         (cityFilter.value as? String) == "Riyadh",
                 "The normal-size jobs really scroll while the selected city remains readable", app: app)
+            try require(cityFilteredCredit.label.contains("Headcount Labs") &&
+                        cityFilteredCredit.label.contains("ODbL 1.0") &&
+                        cvResultsViewport(app).contains(cityFilteredCredit.frame),
+                "The source and licence are readable inside the city-filtered results", app: app)
             try checkPinnedCVFilters(app, unchangedFrom: pinnedCityFrames)
             captureCV("home-cv-city-filter-scrolled-" + language, app: app)
             try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
@@ -907,7 +911,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(relatedMatch.exists &&
                         relatedMatch.label == localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية"),
                 "The short related badge retains its full localized accessibility label", app: app)
-            let attribution = app.staticTexts["cvResults.sourceCredit"]
+            let attribution = item("cvResults.sourceCredit", app: app)
             try reveal(attribution, app: app)
             try require(attribution.label.contains("Headcount Labs") &&
                          attribution.frame.maxY <= app.tabBars.firstMatch.frame.minY + 1,
