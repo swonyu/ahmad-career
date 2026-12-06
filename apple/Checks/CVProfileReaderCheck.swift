@@ -226,7 +226,47 @@ struct CVProfileReaderCheck {
         print("PASS Markdown CV title, city, country and reference separation in English, Arabic and mixed text")
     }
 
+    private static func checkOrdinaryCVOccupations() {
+        let occupations = ["Legal Counsel", "Fitness Trainer", "ممثل خدمة العملاء"]
+        var failures: [String] = []
+        for occupation in occupations {
+            let arabic = occupation == "ممثل خدمة العملاء"
+            let name = arabic ? "ندى مثال" : "Avery Example"
+            let contact = arabic ? "المدينة: الرياض\nالبريد: ordinary@example.test"
+                : "City: Riyadh\nEmail: ordinary@example.test"
+            let employment = arabic ? "الخبرة العملية\n\(occupation) | شركة مثال | ٢٠٢١–٢٠٢٤"
+                : "Work Experience\n\(occupation) at Example Systems | 2021–2024"
+            let surname = arabic ? "الاسم الكامل: ندى \(occupation)" : "Name: Avery \(occupation)"
+            let references = arabic ? "المراجع\nريم مثال\n\(occupation)" : "References\nRowan Example\n\(occupation)"
+            let unrelated = arabic ? "المشاريع\nأرسلت سجلات المشروع إلى \(occupation)."
+                : "Projects\nWe routed records to the \(occupation)."
+            let cases: [(String, String, String?)] = [
+                ("header", [name, occupation, contact].joined(separator: "\n"), occupation),
+                ("single employment", [name, contact, employment].joined(separator: "\n"), occupation),
+                ("surname only", [surname, contact].joined(separator: "\n"), nil),
+                ("referee title", [name, contact, references].joined(separator: "\n"), nil),
+                ("unrelated body sentence", [name, contact, unrelated].joined(separator: "\n"), nil)
+            ]
+            for (label, text, expected) in cases {
+                let suggestions = CVProfileSuggestions(text: text, fingerprint: "fictional-ordinary-occupation")
+                let profile = CVProfileReader.jobSearchProfile(from: suggestions)
+                let roles = profile.targetRoleShortcuts + (profile.headline.isEmpty ? [] : [profile.headline])
+                let matched = expected.map { roles.first == $0 } ?? roles.isEmpty
+                if !matched {
+                    failures.append("\(occupation) / \(label): expected \(expected?.debugDescription ?? "no role"), got \(roles)")
+                }
+            }
+        }
+        for failure in failures { print("FAIL ordinary CV: \(failure)") }
+        guard failures.isEmpty else { exit(1) }
+        print("PASS ordinary CV occupations: 3 titles, 6 positive and 9 negative fictional cases")
+    }
+
     static func main() async throws {
+        if CommandLine.arguments == [CommandLine.arguments[0], "--ordinary-cv-occupations-only"] {
+            checkOrdinaryCVOccupations()
+            return
+        }
         if CommandLine.arguments == [CommandLine.arguments[0], "--markdown-cv-only"] {
             checkMarkdownCVs()
             return
@@ -417,6 +457,7 @@ struct CVProfileReaderCheck {
             return
         }
         checkMarkdownCVs()
+        checkOrdinaryCVOccupations()
         check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
         for (text, expected) in [
             ("Target roles\nAccountant — Tamheer", "Accountant Tamheer"),
@@ -434,11 +475,15 @@ struct CVProfileReaderCheck {
         let programArabic = renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nالمسميات المستهدفة\nمحاسب – تمهير")
         check(CVProfileReader.hasCorruptArabicTextLayer(#"اﻟﻤﺴﻤٮ.ﺎت اﻟﻤﺴٮ&ﻬﺪڡ" ﺔ ﻣﺤﺎﺳﺐ – ٮ&ﻤﻬٮ.ﺮ"#),
               "ASCII punctuation attached to dotless glyphs identifies a damaged Arabic PDF text layer")
-        let programProfile = await CVProfileReader.jobSearchProfile(programArabic, locale: Locale(identifier: "ar_SA"),
-                                                                     useAppleIntelligence: false)
+        let programImport = await CVProfileReader.importForJobSearch(pdfBytes: programArabic, locale: Locale(identifier: "ar_SA"),
+                                                                    useAppleIntelligence: false)
+        let programProfile = programImport.searchProfile
         let programRole = programProfile.targetRoleShortcuts.first ?? programProfile.headline
-        check(programRole.contains("محاسب") && programRole.contains("تمهير"),
-              "Vision recovers enough Arabic role evidence for the automatic search")
+        let recoveredProgram = programRole.contains("محاسب") && programRole.contains("تمهير")
+        if !recoveredProgram {
+            FileHandle.standardError.write(Data("Arabic Vision fixture: role=\(programRole.debugDescription), partial=\(programImport.isPartial)\n".utf8))
+        }
+        check(recoveredProgram, "Vision recovers enough Arabic role evidence for the automatic search")
         var initial = PhoneApplicationProfile()
         try initial.selectResume(a, filename: "A.pdf")
         let first: CVProfileSuggestions

@@ -1051,7 +1051,7 @@ struct CVProfileSuggestions {
         let undated = trimmed.replacingOccurrences(of: #"^(?:19|20)\d{2}(?:\s*[-–—]\s*(?:19|20)\d{2})?\s+"#,
                                                   with: "", options: .regularExpression)
         return searchLinePieces(undated).lazy.compactMap(Self.cleanSearchPhrase).first {
-            $0.range(of: commonTitle, options: .regularExpression) != nil
+            completeOccupationNames.contains(heading($0)) || $0.range(of: commonTitle, options: .regularExpression) != nil
                 || ($0.range(of: #"^[\p{Script=Arabic}]"#, options: .regularExpression) != nil && isProfessionalTitle($0))
         }
     }
@@ -1304,6 +1304,13 @@ struct CVProfileSuggestions {
               let range = Range(match.range(at: 1), in: segment) else { return nil }
         return normalizedPhone(String(segment[range]))
     }
+    // Whole titles avoid turning a surname such as Trainer or a mention of legal counsel into a role.
+    private static let completeOccupationNames: Set<String> = [
+        "legal counsel", "fitness trainer", "customer service representative",
+        "مستشار قانوني", "مستشارة قانونية", "مدرب لياقة بدنية", "مدربة لياقة بدنية",
+        "ممثل خدمة العملاء", "ممثلة خدمة العملاء"
+    ]
+
     private static func isProfessionalTitle(_ line: String) -> Bool {
         guard (3...160).contains(line.count), line.split(separator: " ").count <= 15,
               !line.contains("@"), !line.contains(":"), !line.contains("·"), !line.hasSuffix(".") else { return false }
@@ -1311,7 +1318,7 @@ struct CVProfileSuggestions {
             !CharacterSet.nonBaseCharacters.contains($0)
         }))
         let pattern = #"(?i)(?:^|[\s|/])(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?)(?:$|[\s|/,&،-])"#
-        return readable.range(of: pattern, options: .regularExpression) != nil
+        return completeOccupationNames.contains(heading(readable)) || readable.range(of: pattern, options: .regularExpression) != nil
     }
     private static func headerIdentityLine(_ line: String) -> String {
         line.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "|·•")))
