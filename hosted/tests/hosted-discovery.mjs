@@ -231,10 +231,30 @@ try{
       await db.prepare('DELETE FROM meta WHERE key=?').bind('headcount_retry_until').run();
     }
   });
-  await check('An in-flight Saudi CV search honors a provider pause recorded before its next page', async () => {
+  async function checkConcurrentHeadcountPause(pauseDuringBudget) {
     const pauseKey = 'headcount_retry_until';
     await db.prepare('DELETE FROM meta WHERE key=?').bind(pauseKey).run();
-    const firstStarted = Promise.withResolvers(), releaseFirst = Promise.withResolvers();
+    const reachedGate = Promise.withResolvers(), releaseGate = Promise.withResolvers();
+    const pauseAtGate = async () => {
+      reachedGate.resolve();
+      await releaseGate.promise;
+    };
+    let upstreamBudgetReads = 0;
+    const gatedDB = {
+      prepare(sql) {
+        const statement = db.prepare(sql);
+        if (!sql.startsWith('INSERT INTO discovery_rates')) return statement;
+        return {bind(key, ...args) {
+          const bound = statement.bind(key, ...args);
+          if (key !== 'upstream:global' || ++upstreamBudgetReads !== 2) return bound;
+          return {async first() {
+            const result = await bound.first();
+            await pauseAtGate();
+            return result;
+          }};
+        }};
+      }
+    };
     const date = new Date(base - 86_400_000).toISOString();
     const row = id => ({
       job_id: '00000000-0000-4000-8000-' + String(id).padStart(12, '0'),
@@ -245,7 +265,7 @@ try{
         location: {state: 'known', value: {country: 'SA', city: 'Riyadh'}}}]
     });
     const providerRequests = [];
-    let blockFirstPage = true;
+    let blockFirstPage = !pauseDuringBudget;
     const fetchImpl = async (address, options) => {
       const url = new URL(address);
       if (url.hostname !== 'api.headcountlabs.com') return fixture(address, options);
@@ -255,7 +275,8 @@ try{
       }
       if (!url.searchParams.has('cursor')) {
         if (blockFirstPage) {
-          blockFirstPage = false; firstStarted.resolve(); await releaseFirst.promise;
+          blockFirstPage = false;
+          await pauseAtGate();
         }
         return Response.json({data: [row(1)], next_cursor: 'synthetic-next-page'});
       }
@@ -263,20 +284,30 @@ try{
     };
     const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl});
     const environment = {DB: db, CAREER_HEADCOUNT_API_KEY: 'synthetic-headcount-key-for-fixture'};
-    const request = (title, ip, activeHandler = requestHandler) => call({
+    const request = (title, ip, activeHandler = requestHandler, activeEnvironment = environment) => call({
       path: '/api/discovery/saudi-cv?' + new URLSearchParams({title}),
-      requestHandler: activeHandler, environment,
+      requestHandler: activeHandler, environment: activeEnvironment,
       headers: {'cf-connecting-ip': ip, 'X-Career-Saudi-CV-Pages': '2'}
     });
-    const pending = request('Software Engineer', '192.0.2.51');
+    const pending = request('Software Engineer', '192.0.2.51', requestHandler,
+      pauseDuringBudget ? {...environment, DB: gatedDB} : environment);
+    const gate = pauseDuringBudget ? 'the last budget check for page two' : 'the first provider page';
+    let gateTimeout;
     try {
-      await firstStarted.promise;
+      await Promise.race([
+        reachedGate.promise,
+        pending.then(result => { throw new Error(`Search returned ${result.status} before reaching ${gate}`); }),
+        new Promise((_, reject) => {
+          gateTimeout = setTimeout(() => reject(new Error(`Search did not reach ${gate}`)), 4_000);
+        })
+      ]);
+      clearTimeout(gateTimeout);
       const rejected = await request('مهندس برمجيات', '192.0.2.52');
       assert.equal(rejected.status, 429);
       assert.equal(rejected.headers.get('Retry-After'), '120');
       const pause = () => db.prepare('SELECT value FROM meta WHERE key=?').bind(pauseKey).first();
       assert.equal(Number((await pause()).value), base + 120_000);
-      releaseFirst.resolve();
+      releaseGate.resolve();
       const partial = await pending;
       assert.equal(providerRequests.length, 2, 'Do not fetch page two after another request records a provider pause');
       assert.equal(partial.status, 200);
@@ -285,13 +316,17 @@ try{
       assert.equal(partial.data.limited, true);
       assert.equal(partial.headers.get('Cache-Control'), 'no-store');
       assert.equal(await cached('headcount:sa'), null);
+      const budgetCount = async () =>
+        (await db.prepare('SELECT count FROM discovery_rates WHERE key=?').bind('headcount:global').first()).count;
+      const countBeforeHeldRequest = await budgetCount();
+      if (!pauseDuringBudget) assert.equal(countBeforeHeldRequest, 2);
       const restarted = createDiscoveryHandler({clock: () => time, fetchImpl});
       const held = await request('Software Engineer', '192.0.2.53', restarted);
       assert.equal(held.status, 429);
       assert.equal(held.headers.get('Retry-After'), '120');
       assert.equal(providerRequests.length, 2);
       assert.equal(Number((await pause()).value), base + 120_000, 'The existing pause must not slide');
-      assert.equal((await db.prepare('SELECT count FROM discovery_rates WHERE key=?').bind('headcount:global').first()).count, 2);
+      assert.equal(await budgetCount(), countBeforeHeldRequest);
       const fallback = await call({requestHandler: restarted, environment});
       assert.equal(fallback.data.status, 'complete');
       assert.equal(providerRequests.length, 2);
@@ -302,10 +337,16 @@ try{
       assert.equal(recovered.data.limited, false);
       assert.equal(providerRequests.length, 4);
     } finally {
-      releaseFirst.resolve(); await pending.catch(() => {});
+      clearTimeout(gateTimeout);
+      releaseGate.resolve();
+      await pending.catch(() => {});
       await db.prepare('DELETE FROM meta WHERE key=?').bind(pauseKey).run();
     }
-  });
+  }
+  await check('An in-flight Saudi CV search honors a provider pause recorded before its next page',
+    () => checkConcurrentHeadcountPause(false));
+  await check('A Saudi CV search honors a provider pause recorded during the last budget check for page two',
+    () => checkConcurrentHeadcountPause(true));
   await check('Slow bilingual CV feed recovers with one primary title and reports partial coverage', async () => {
     const date = new Date(base - 86_400_000).toISOString();
     const queries = [];

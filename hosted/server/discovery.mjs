@@ -294,10 +294,19 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       await budget('requests:'+client,clientIP?DISCOVERY_LIMITS.requestsPerClientMinute:DISCOVERY_LIMITS.unknownClientRequestsPerMinute);
       if (!cvFeed) await run('DELETE FROM discovery_cache WHERE stale_until<=? AND lease_until<=? AND retry_at<=?',now(),now(),now());
 
+      const headcountPaused = seconds => new DiscoveryError('headcount_rate_limited', 'The licensed Saudi feed requested a pause.', 429, seconds);
+      async function checkHeadcountPause() {
+        const pause = await first('SELECT value FROM meta WHERE key=?', HEADCOUNT_RETRY_KEY);
+        const remaining = Math.ceil((Number(pause?.value ?? 0) - now()) / 1_000);
+        if (remaining > 0) throw headcountPaused(remaining);
+      }
+
       async function getJSON(address,deadline,source){
         // address is built below from a validated token and a fixed documented API host.
         if(!catalogIds.includes(source.id))await budget('upstream:custom',DISCOVERY_LIMITS.customUpstreamRequestsPerMinute);
         await budget('upstream:global',DISCOVERY_LIMITS.upstreamRequestsPerMinute);
+        // Budget writes yield to other searches that can persist a provider cooldown.
+        if (cvFeed) await checkHeadcountPause();
         const remaining=Math.min(DISCOVERY_LIMITS.requestMilliseconds,deadline-now());if(remaining<=0)throw sourceError('source_timeout','The employer board did not respond in time.');
         const controller=new AbortController();let timer;
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(sourceError('source_timeout','The employer board did not respond in time.'))},remaining)});
@@ -314,14 +323,11 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
       }
       if (cvFeed) {
         // The vendor returns private, no-store. Keep each result transient and cap free quota consumption.
-        const paused = seconds => new DiscoveryError('headcount_rate_limited', 'The licensed Saudi feed requested a pause.', 429, seconds);
         const stamp = now();
         const search = headcountRequest(titles, stamp);
         const fetchPage = async address => {
-          // Another search can record a provider pause while this search awaits a page.
-          const pause = await first('SELECT value FROM meta WHERE key=?', HEADCOUNT_RETRY_KEY);
-          const remaining = Math.ceil((Number(pause?.value ?? 0) - now()) / 1_000);
-          if (remaining > 0) throw paused(remaining);
+          // A known hold should not consume page or upstream quota.
+          await checkHeadcountPause();
           await budget('headcount:global', 8);
           await budget('headcount:' + client, 3);
           const {data} = await getJSON(address.href, cvDeadline, {id: SAUDI_CV_SOURCE});
@@ -371,7 +377,7 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         } catch (error) {
           if (error?.code !== 'source_rate_limited') throw error;
           await recordPause(error);
-          throw paused(error.retrySeconds);
+          throw headcountPaused(error.retrySeconds);
         }
       }
       async function retrieve(source){
