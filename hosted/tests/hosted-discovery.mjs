@@ -104,7 +104,7 @@ try{
       job(12, {
         posting_url: {state: 'known', value: 'https://careers.example.com/jobs/12'},
         location: {state: 'known', value: {country: 'AE', city: 'Dubai', alternatives: [{country: 'SA', city: 'Jeddah'}]}},
-        pay, source_data: {employment_type: 'Part-time'}
+        pay, source_data: {employment_type: 'Intern'}
       }),
       job(13, {latest_application_check: recentCheck, pay}),
       job(14, {latest_application_check: {...recentCheck, result: 'broken'}, pay}),
@@ -114,7 +114,9 @@ try{
       job(17, {
         location: {state: 'known', value: {country: 'SA', city: 'Riyadh', alternatives: [{country: 'AE', city: 'Dubai'}]}},
         pay, source_data: {employment_type: 'Permanent'}
-      })
+      }),
+      job(18, {source_data: {employment_type: 'Intern'}}),
+      job(19, {source_data: {employment_type: 'Fictional engagement'}})
     ];
     let providerCalls = 0;
     const key = 'synthetic-headcount-key-for-fixture';
@@ -154,10 +156,14 @@ try{
     assert.match(active.headers.get('Link'), /rel="license"/);
     assert.equal(active.data.status, 'complete');
     assert.equal(active.data.limited, true);
-    assert.equal(active.data.jobs.length, 5);
+    assert.equal(active.data.jobs.length, 7);
     assert.equal(active.data.jobs[0].publishedAt, goodDate);
     assert.deepEqual(active.data.jobs[0].publishedPay, pay.value);
     assert.equal(active.data.jobs[0].publishedEmploymentType, 'Full-time');
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000018'))?.publishedEmploymentType, 'Internship');
+    const unknownEmployment = active.data.jobs.find(job => job.id.endsWith('000019'));
+    assert(unknownEmployment);
+    assert.equal(unknownEmployment.publishedEmploymentType, undefined);
     const jeddah = active.data.jobs.find(job => job.location === 'Jeddah, Saudi Arabia');
     assert(jeddah);
     assert.equal(jeddah.publishedPay, undefined, 'Do not attribute cross-country pay to a Saudi worksite');

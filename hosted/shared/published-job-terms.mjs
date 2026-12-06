@@ -3,7 +3,8 @@ const employmentLabels = new Map([
   ['fulltime', 'Full-time'], ['full time', 'Full-time'], ['دوام كامل', 'Full-time'],
   ['parttime', 'Part-time'], ['part time', 'Part-time'], ['دوام جزئي', 'Part-time'],
   ['contract', 'Contract'], ['عقد', 'Contract'], ['temporary', 'Temporary'], ['مؤقت', 'Temporary'],
-  ['seasonal', 'Seasonal'], ['موسمي', 'Seasonal'], ['internship', 'Internship'], ['تدريب', 'Internship'],
+  ['seasonal', 'Seasonal'], ['موسمي', 'Seasonal'],
+  ['intern', 'Internship'], ['internship', 'Internship'], ['تدريب', 'Internship'],
   ['permanent', 'Permanent'], ['دائم', 'Permanent']
 ]);
 export function employmentLabel(value) {
