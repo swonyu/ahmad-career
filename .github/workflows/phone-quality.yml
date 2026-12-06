@@ -434,8 +434,8 @@ jobs:
             --output "$RUNNER_TEMP/career-iphone-input-configuration.json"
       - name: Boot selected iPhone and wait for readiness
         shell: bash
-        # Strict readiness took 187s in run 44368339432, including UUID inventory.
-        timeout-minutes: 5
+        # Run 47717076240 reached 283s on a passing shard and timed out at 300s on another.
+        timeout-minutes: 10
         run: |
           set -o pipefail
           boot_results=(0 0)
