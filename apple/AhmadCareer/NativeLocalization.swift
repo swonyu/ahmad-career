@@ -53,7 +53,7 @@ enum NativeSavedFilter: String, CaseIterable, Identifiable {
 
 /// Read-only organization of existing Saved rows. Never use these display keys as record identities.
 enum NativeSavedSort: String, CaseIterable, Identifiable {
-    case title = "Job title", employer = "Employer"
+    case title = "Job title", employer = "Employer", trackingStage = "Application stage"
     var id: String { rawValue }
 }
 
@@ -67,13 +67,17 @@ struct NativeSavedGroup<Row>: Identifiable {
 enum NativeSavedOrganization {
     static func groups<Row>(_ rows: [Row], sort: NativeSavedSort, grouped: Bool, locale: Locale,
                             title: (Row) -> String, employer: (Row) -> String,
-                            identity: (Row) -> String) -> [NativeSavedGroup<Row>] {
+                            identity: (Row) -> String, stageRank: (Row) -> Int = { _ in 0 }) -> [NativeSavedGroup<Row>] {
         func company(_ row: Row) -> String { employer(row).trimmingCharacters(in: .whitespacesAndNewlines) }
         func compare(_ a: String, _ b: String) -> ComparisonResult {
             if a.isEmpty != b.isEmpty { return a.isEmpty ? .orderedDescending : .orderedAscending }
             return a.compare(b, options: [.caseInsensitive, .numeric, .diacriticInsensitive], locale: locale)
         }
         let sorted = rows.sorted { a, b in
+            if sort == .trackingStage {
+                let left = stageRank(a), right = stageRank(b)
+                if left != right { return left < right }
+            }
             let fields = sort == .employer ? [(company(a), company(b)), (title(a), title(b))]
                 : [(title(a), title(b)), (company(a), company(b))]
             for (left, right) in fields {

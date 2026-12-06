@@ -920,4 +920,33 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
     }
     func testEnglishSavedOrganization() throws { try runOrganization(arabic: false, accessible: false) }
     func testArabicLargestTextSavedOrganization() throws { try runOrganization(arabic: true, accessible: true) }
+    func testTrackingStageSortEnglishAndArabic() throws {
+        for locale in ["en", "ar"] {
+            language = locale; largeText = false; fixtureID = UUID().uuidString; phase = "area32-stage"
+            let app = try launch()
+            defer { app.terminate() }
+            try selectSavedFilter(localized("All", "الكل"), app: app)
+            let searchButton = app.navigationBars.buttons[localized("Search", "بحث")]
+            if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+            let field = app.searchFields.firstMatch
+            try require(field.waitForExistence(timeout: 5) && field.isHittable, "Saved search is reachable", app: app)
+            field.tap(); field.typeText("Fictional role 2\n")
+            let closed = savedRow(2, app: app), unmarked = savedRow(20, app: app)
+            try wait("The query retains marked and unmarked fictional jobs", app: app) {
+                closed.exists && unmarked.exists && closed.frame.minY < unmarked.frame.minY
+            }
+            try organize(localized("Application stage", "مرحلة الطلب"), app: app)
+            try wait("Tracking-stage sort is selected in this language", app: app) {
+                organizationValue(app).contains(self.localized("Application stage", "مرحلة الطلب"))
+                    && unmarked.exists && self.whole(unmarked, app: app)
+            }
+            try require(!whole(closed, app: app) || unmarked.frame.minY < closed.frame.minY,
+                "Unmarked jobs precede the job the user marked Closed", app: app)
+            snapshot("tracking-stage-first", app: app)
+            try reveal(closed, app: app)
+            try require(normalized(closed.label).contains(localized("You marked: Closed", "وضعت علامة: مغلقة")),
+                "Sorting preserves the private Closed mark and does not create an application receipt", app: app)
+            snapshot("tracking-stage-closed", app: app)
+        }
+    }
 }

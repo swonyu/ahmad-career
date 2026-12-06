@@ -60,7 +60,12 @@ import Foundation
         let byID = Dictionary(uniqueKeysWithValues: original.map { ($0["id"]!.string!, $0) })
         func groups(_ rows: [Row], sort: NativeSavedSort, grouped: Bool, locale: String) -> [NativeSavedGroup<Row>] {
             NativeSavedOrganization.groups(rows, sort: sort, grouped: grouped, locale: Locale(identifier: locale),
-                title: { $0["title"]?.string ?? "" }, employer: { $0["company"]?.string ?? "" }, identity: { $0["id"]?.string ?? "" })
+                title: { $0["title"]?.string ?? "" }, employer: { $0["company"]?.string ?? "" }, identity: { $0["id"]?.string ?? "" },
+                stageRank: { row in
+                    let active = store.recordVersions(for: row).filter { !$0.archived }
+                    if active.count > 1 { return PhoneApplicationStage.allCases.count }
+                    return active.first.flatMap { PhoneApplicationStage.allCases.firstIndex(of: $0.stage) } ?? 0
+                })
         }
         var combinations = 0
         for locale in ["en", "ar"] {
@@ -83,6 +88,11 @@ import Foundation
         }
         let titleRows = groups(original, sort: .title, grouped: false, locale: "en").flatMap(\.rows)
         let employerRows = groups(original, sort: .employer, grouped: false, locale: "en").flatMap(\.rows)
+        let stageRows = groups(original, sort: .trackingStage, grouped: false, locale: "en").flatMap(\.rows)
+        let stageIDs = stageRows.compactMap { $0["id"]?.string }
+        precondition(stageIDs.firstIndex(of: "local-organization-000")! < stageIDs.firstIndex(of: "local-organization-006")!
+            && stageIDs.firstIndex(of: "local-organization-006")! < stageIDs.firstIndex(of: "local-organization-012")!
+            && stageIDs.last == "local-organization-003", "User-marked stages sort without treating conflicted records as a known stage")
         precondition(titleRows != employerRows && employerRows.first?["company"]?.string == "Synthetic Beacon")
         precondition(titleRows.filter { $0["title"]?.string == "Fictional equal title" }.map { $0["id"]!.string! }
             == ["local-organization-005", "local-organization-011"], "Equal title/employer keys use original row IDs as the tie breaker")
@@ -97,7 +107,7 @@ import Foundation
         let finalBytes = try Data(contentsOf: file)
         precondition(finalBytes == initialBytes, "Organization/search must not write statuses, notes, dates, records, or storage")
         precondition(store.attempts.isEmpty && reloaded.attempts.isEmpty, "No submission history may be manufactured")
-        print("Saved organization: 121 fictional rows, 8 sort/group/locale combinations passed")
+        print("Saved organization: 121 fictional rows, 12 sort/group/locale combinations passed")
         print("Arabic search, empty search, reset, deterministic ties and missing employers passed")
         print("Existing store bytes unchanged; record-only row, conflicting records, statuses, notes, dates and cold reopen preserved; no service or application attempts")
     }

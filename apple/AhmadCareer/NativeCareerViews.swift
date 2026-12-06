@@ -785,6 +785,11 @@ private struct NativeSavedScreen: View {
         }
     }
     private var applicationJobs: [NativeApplicationRow] { applicationRows(matching: NativeSavedSearch.terms(query)) }
+    private func trackingStageRank(_ row: NativeApplicationRow) -> Int {
+        let active = applications.recordVersions(for: row.value).filter { !$0.archived }
+        if active.count > 1 { return PhoneApplicationStage.allCases.count }
+        return active.first.flatMap { PhoneApplicationStage.allCases.firstIndex(of: $0.stage) } ?? 0
+    }
     private func applicationRows(matching requested: [String]) -> [NativeApplicationRow] {
         applications.savedOpportunities.compactMap { NativeApplicationRow($0) }.filter { row in
             // Use the same scoped records already available from this row's detail view.
@@ -917,13 +922,17 @@ private struct NativeSavedScreen: View {
     }
     private var savedList: some View {
         let visibleRows = applicationJobs
+        let stageRanks: [String: Int] = sort == .trackingStage
+            ? Dictionary(visibleRows.map { ($0.id, trackingStageRank($0)) }, uniquingKeysWith: { first, _ in first }) : [:]
         // Follow-ups keeps its existing global overdue-first ordering, regardless of organization choices.
         let visibleGroups = filter == .followUps
             ? (visibleRows.isEmpty ? [] : [NativeSavedGroup(id: "all", employer: nil, rows: visibleRows)])
             : NativeSavedOrganization.groups(visibleRows, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
-                title: { $0.value["title"]?.string ?? "" }, employer: { $0.value["company"]?.string ?? "" }, identity: { $0.id })
+                title: { $0.value["title"]?.string ?? "" }, employer: { $0.value["company"]?.string ?? "" }, identity: { $0.id },
+                stageRank: { stageRanks[$0.id] ?? 0 })
         let earlierGroups = NativeSavedOrganization.groups(jobs, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
-            title: { $0.title }, employer: { $0.company }, identity: { $0.id })
+            title: { $0.title }, employer: { $0.company }, identity: { $0.id },
+            stageRank: { NativeCareerStore.statuses.firstIndex(of: store.status(for: $0)) ?? NativeCareerStore.statuses.count })
         let choices = applications.savedComparisonChoices
         let showsComparison = !choices.isEmpty && !comparisonSelection.isEmpty
         return NativeList {
