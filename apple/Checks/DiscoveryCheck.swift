@@ -39,7 +39,7 @@ private final class DiscoveryStatusProtocol: URLProtocol {
             request.value(forHTTPHeaderField: "X-Career-Saudi-CV-Pages") == "2":
             let jobs = (1...61).map { index -> [String: Any] in
                 ["id": "headcount:sa:\(index)", "sourceId": "headcount:sa", "sourceName": "Headcount Labs",
-                 "provider": "headcount", "title": "Software Engineer", "company": "Example Employer",
+                 "provider": "headcount", "title": "Software Engineer", "company": "",
                  "url": "https://careers.example.com/jobs/\(index)", "location": "Riyadh, Saudi Arabia",
                  "country": "SA", "summary": "", "checkedAt": "2026-12-05T12:00:00Z",
                  "stale": false, "autoApplySupported": false]
@@ -179,6 +179,14 @@ private final class DiscoverySuite {
         let file = folder.appendingPathComponent("discovery.json")
         return (CareerDiscoveryStore(file: file, service: service), file)
     }
+    func checkHiddenSearch(_ model: CareerDiscoveryStore, preserving bytes: Data, _ message: String) throws {
+        let backup = try model.exportSnapshot()
+        try check(model.hasHiddenLegacySearch && !model.savedSearchRestoreBlocked && model.storageNotice != nil
+            && model.jobs.isEmpty && model.visibleJobs.isEmpty && model.page == nil && model.lastQuery == nil
+            && model.query.sources.isEmpty && model.searchHistory.searches.isEmpty && model.searchNewResult == nil
+            && !model.restoredResults && !model.canLoadMore && !model.hasSearchComparison && !model.showNewOnly
+            && backup == bytes, message)
+    }
     func page(jobs: [DiscoveryJob]? = nil, status: String? = nil, cursor: String? = nil) -> DiscoveryPage {
         DiscoveryPage(ok: true, version: 1, generatedAt: fixture.generatedAt, status: status ?? fixture.status,
             jobs: jobs ?? fixture.jobs, sources: fixture.sources, nextCursor: cursor, totalMatches: fixture.totalMatches,
@@ -221,8 +229,11 @@ private final class DiscoverySuite {
             try check(model.error == "These results changed while you were browsing. Start a new search; the previous results are still here.",
                 "The conflict explains that the previous results were kept and a new search is required")
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.jobs == fixture.jobs && reopened.page?.nextCursor == nil && !reopened.canLoadMore,
-                "The invalidated token stays cleared after reopening saved results")
+            let cachedBytes = try Data(contentsOf: file)
+            let cached = try JSONSerialization.jsonObject(with: cachedBytes) as! [String: Any]
+            try check((cached["page"] as? [String: Any])?["nextCursor"] == nil,
+                "The invalidated token stays cleared in the saved page")
+            try checkHiddenSearch(reopened, preserving: cachedBytes, "Reopening preserves the saved page without exposing it")
             let callsAfterConflict = service.calls.count
             await model.search(more: true)
             try check(service.calls.count == callsAfterConflict, "More cannot send an expired cursor twice")
@@ -507,20 +518,17 @@ private final class DiscoverySuite {
             scenarios += 1
         }
         do {
-            // Establish a mature baseline, then load the same search with the
-            // entire board history at capacity. More adds one genuinely new ID.
+            // Establish the full board baseline through the live synthetic store.
             let service = DiscoveryStub(historyPage([1, 2]))
             let (seed, file) = store(service)
-            seed.query = query; await seed.search()
-            let backup = try seed.exportSnapshot()
-            var full = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
-            var history = full["searchHistory"] as! [String: Any]
-            var searches = history["searches"] as! [[String: Any]]
-            var boards = searches[0]["boards"] as! [[String: Any]]
-            boards[0]["seenIds"] = (1...1_000).map { historyJob($0).id }
-            searches[0]["boards"] = boards; history["searches"] = searches; full["searchHistory"] = history
-            let fullBytes = try JSONSerialization.data(withJSONObject: full)
-            try seed.importSnapshot(fullBytes)
+            seed.query = query
+            for firstID in stride(from: 1, through: 1_000, by: 50) {
+                let page = historyPage(Array(firstID..<(firstID + 50)))
+                service.handle = { _, _ in page }
+                await seed.search()
+            }
+            try check(seed.searchHistory.searches.first?.boards.first?.seenIds.count == 1_000,
+                "The live observations reach the documented board history capacity")
             service.handle = { _, _ in self.historyPage([1, 2], matched: 3, cursor: "more") }; await seed.search()
             try check(seed.hasSearchComparison && seed.searchNewResult?.baselineReset == false, "A mature baseline permits the local comparison before the cap")
             seed.showNewOnly = true
@@ -528,9 +536,10 @@ private final class DiscoverySuite {
             try check(seed.searchNewResult?.baselineReset == true && seed.searchNewResult?.comparedSourceIds.isEmpty == true
                 && seed.newJobIDs.isEmpty && !seed.hasSearchComparison && !seed.showNewOnly && seed.visibleJobs.count == 3,
                 "A board-cap reset during More clears badges, comparison controls and New-only filtering")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.searchNewResult?.baselineReset == true && !reopened.hasSearchComparison && reopened.visibleJobs.count == 3,
-                "Restart preserves the reset notice without suppressing any of the accumulated jobs")
+            try checkHiddenSearch(reopened, preserving: cachedBytes,
+                "Restart hides the legacy reset and rows while preserving the saved backup")
             scenarios += 1
         }
         do {
@@ -546,17 +555,14 @@ private final class DiscoverySuite {
             try CareerDiscoveryStore.validateBackup(legacyBytes)
             try legacyBytes.write(to: file, options: .atomic)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(!reopened.savedSearchRestoreBlocked && reopened.searchNewResult?.baselineReset == true
-                && reopened.searchNewResult?.coverageLimited == true && reopened.searchNewResult?.comparedSourceIds.isEmpty == true
-                && reopened.newJobIDs.isEmpty && !reopened.hasSearchComparison && !reopened.showNewOnly
-                && reopened.visibleJobs.map(\.id) == [historyJob(2).id, historyJob(3).id],
-                "Legacy reset snapshots are accepted but never display obsolete counts or badges")
+            try checkHiddenSearch(reopened, preserving: legacyBytes,
+                "A valid legacy reset snapshot keeps the original bytes and exposes no obsolete markers")
             let retainedBytes = try Data(contentsOf: file)
             try check(retainedBytes == legacyBytes, "Reading legacy reset metadata does not rewrite original stored bytes")
             let imported = store(service).0
             try imported.importSnapshot(legacyBytes)
-            try check(imported.searchNewResult == reopened.searchNewResult && imported.visibleJobs == reopened.visibleJobs,
-                "Legacy import and restart agree on safe reset presentation")
+            try checkHiddenSearch(imported, preserving: legacyBytes,
+                "Legacy import hides the same obsolete reset data and retains the exact backup")
             scenarios += 1
         }
         do {
@@ -570,24 +576,29 @@ private final class DiscoverySuite {
             service.handle = { _, _ in self.historyPage([], source: "lever:global:other-history", status: "unavailable") }; await model.search()
             try check(model.jobs == retainedJobs && model.searchHistory == retainedHistory && model.searchNewResult == retainedResult && model.storageNotice == nil,
                       "Failed coverage from another board keeps the successful default-source markers and history")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.jobs == retainedJobs && reopened.searchHistory == retainedHistory && reopened.searchNewResult == retainedResult && reopened.newJobCount == 1
-                && reopened.query == model.query && reopened.page?.sources.first?.id == historySource && !reopened.savedSearchRestoreBlocked,
-                      "Restart retains the earlier employer coverage alongside the newer unsent draft")
+            var expectedDraft = model.query
+            expectedDraft.sources = []
+            try check(reopened.query == expectedDraft, "Restart keeps the newer draft without its legacy board filters")
+            try checkHiddenSearch(reopened, preserving: cachedBytes, "The backup retains the earlier employer coverage and markers")
             let backup = try reopened.exportSnapshot(), imported = store(service).0
             try imported.importSnapshot(backup)
-            try check(imported.searchHistory == retainedHistory && imported.searchNewResult == retainedResult && imported.jobs == retainedJobs, "Workspace export/import retains exact historical markers and their successful source identity")
+            try checkHiddenSearch(imported, preserving: cachedBytes, "Workspace export and import retain exact historical marker evidence")
             var priorEnvelope = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
             let unavailable = historyPage([], source: "lever:global:other-history", status: "unavailable")
             priorEnvelope["page"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(unavailable))
             let olderSnapshot = store(service).0
-            try olderSnapshot.importSnapshot(JSONSerialization.data(withJSONObject: priorEnvelope))
-            try check(olderSnapshot.jobs == retainedJobs && olderSnapshot.searchHistory == retainedHistory && olderSnapshot.searchNewResult == retainedResult,
-                      "An older saved search with an unavailable coverage envelope still validates its earlier default-source result")
+            let priorBytes = try JSONSerialization.data(withJSONObject: priorEnvelope)
+            try olderSnapshot.importSnapshot(priorBytes)
+            try checkHiddenSearch(olderSnapshot, preserving: priorBytes,
+                "A legacy unavailable envelope keeps its earlier default-source evidence in the backup")
             var legacy = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
             for key in ["searchHistory", "newResult", "lastSearchSourceIds"] { legacy.removeValue(forKey: key) }
-            let old = store(service).0; try old.importSnapshot(JSONSerialization.data(withJSONObject: legacy))
-            try check(old.searchHistory.searches.isEmpty && old.searchNewResult == nil && old.jobs == retainedJobs, "An older snapshot without history opens unchanged and does not invent new markers")
+            let legacyBytes = try JSONSerialization.data(withJSONObject: legacy)
+            let old = store(service).0
+            try old.importSnapshot(legacyBytes)
+            try checkHiddenSearch(old, preserving: legacyBytes, "A legacy snapshot without history is preserved without inventing markers")
             var malformed = try JSONSerialization.jsonObject(with: backup) as! [String: Any]
             var invalidResult = malformed["newResult"] as! [String: Any]; invalidResult["newIds"] = ["another-owner-or-unobserved-id"]; malformed["newResult"] = invalidResult
             var rejected = false
@@ -610,8 +621,12 @@ private final class DiscoverySuite {
             try check(model.searchHistory.searches.isEmpty && model.searchNewResult == nil && !model.showNewOnly, "A different account scope cannot inherit another scope's baseline or filter")
             service.handle = { _, _ in self.historyPage([2, 3]) }; await model.search()
             try check(model.searchNewResult?.newIds.isEmpty == true, "The other scope establishes its own silent first baseline")
+            let parkedBytes = try Data(contentsOf: file)
+            let original = try JSONSerialization.jsonObject(with: cachedBytes) as! NSDictionary
+            let parked = try JSONSerialization.jsonObject(with: parkedBytes) as! NSDictionary
+            try check(parked == original, "Switching workspaces saves the same original observation history")
             model.attach(to: PhoneRecordScope())
-            try check(model.searchHistory == retainedHistory && model.searchNewResult == retainedResult, "Returning to the original scope reopens its original observation history")
+            try checkHiddenSearch(model, preserving: parkedBytes, "Returning to the original scope recovers its own hidden observation history")
             scenarios += 1
         }
         do {
@@ -1238,8 +1253,13 @@ private final class DiscoverySuite {
                 "Only the matching retained board or repeated posting loses freshness; original evidence stays intact")
             try check(model.jobs[1] == originalB && model.jobs[1].sourceName == model.jobs[0].sourceName,
                 "A different board with the same display name stays fresh")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.jobs == model.jobs, "Retained-row freshness survives the actual saved-search restart")
+            let cached = try JSONSerialization.jsonObject(with: cachedBytes) as! [String: Any]
+            let retainedJobs = try JSONDecoder().decode([DiscoveryJob].self,
+                from: JSONSerialization.data(withJSONObject: cached["jobs"]!))
+            try check(retainedJobs == model.jobs, "The backup retains exact earlier employer rows and freshness")
+            try checkHiddenSearch(reopened, preserving: cachedBytes, "Restart hides prior rows and preserves the backup intact")
             scenarios += 1
         }
         do {
@@ -1399,8 +1419,15 @@ private final class DiscoverySuite {
                 && model.query.location == "Riyadh" && model.query.remoteOnly && model.catalog?.defaultSources == previousDefaults
                 && service.calls.isEmpty && model.jobs.isEmpty && model.lastQuery == nil,
                 "Explicit selection keeps other filters and defaults and never starts Search")
+            let cachedBytes = try Data(contentsOf: file)
             let reopened = CareerDiscoveryStore(file: file, service: service)
-            try check(reopened.query.sources == model.query.sources, "The explicit source choice survives local restart")
+            var expectedDraft = model.query
+            expectedDraft.sources = []
+            try check(reopened.query == expectedDraft && service.calls.isEmpty,
+                "Restart keeps draft criteria without exposing legacy board choices or searching")
+            if count > 0 {
+                try checkHiddenSearch(reopened, preserving: cachedBytes, "The selected board choice remains recoverable in its original backup")
+            }
             scenarios += 1
         }
 
@@ -1867,10 +1894,11 @@ private final class DiscoverySuite {
     private func runBilingualCVOccupationsCheck() async throws {
         let service = DiscoveryStub(fixture)
         let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
-        func job(_ id: String, _ title: String) -> DiscoveryJob {
+        func job(_ id: String, _ title: String, inSaudi: Bool = true) -> DiscoveryJob {
             DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
-                provider: "headcount", title: title, company: "Fictional employer", url: "https://example.org/jobs/" + id,
-                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                provider: "headcount", title: title, company: "", url: "https://example.org/jobs/" + id,
+                location: inSaudi ? "Riyadh, Saudi Arabia" : "Dubai, UAE", country: inSaudi ? "SA" : "AE",
+                remote: nil, summary: "", publishedAt: stamp,
                 updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
         }
 
@@ -1944,18 +1972,26 @@ private final class DiscoverySuite {
         let (manual, _) = store(manualService)
         manual.query.keywords = "Accountant"
         await manual.search()
+        let licensed = shared.enumerated().map { index, entry in
+            job("shared-training-\(index + 2001)", entry.0.title)
+        }
+        let foreignLicensed = job("shared-training-2006", foreign.title, inSaudi: false)
+        manualService.licensedCVJobs = licensed + [foreignLicensed]
+        let manualCalls = manualService.calls.count
         let sharedCV = CVJobSearch(profile: profile, service: manualService)
         await sharedCV.start()
-        for (expectedJob, program) in shared {
-            let manualJob = manual.jobs.first { $0.id == expectedJob.id }
-            let cvJob = sharedCV.results.first { $0.job.id == expectedJob.id }
-            try check(manualJob == expectedJob && cvJob?.job == expectedJob && cvJob?.program == program &&
+        for ((posted, program), licensedJob) in zip(shared, licensed) {
+            let manualJob = manual.jobs.first { $0.id == posted.id }
+            let cvJob = sharedCV.results.first { $0.job.id == licensedJob.id }
+            try check(manualJob == posted && cvJob?.job == licensedJob && cvJob?.program == program &&
                       manualJob.flatMap(CVJobSearch.trainingProgram(for:)) == program,
-                      "Manual Search and CV results supply the same title program for \(expectedJob.id)")
+                      "Manual board and licensed CV title classification agree for \(posted.title)")
         }
         try check(manual.jobs.contains(foreign) && CVJobSearch.trainingProgram(for: foreign) == nil &&
-                  !sharedCV.results.contains(where: { $0.job.id == foreign.id }),
-                  "A foreign co-op from manual Search has no Saudi-program disclosure")
+                  !sharedCV.results.contains(where: { $0.job.id == foreignLicensed.id }),
+                  "A foreign co-op has no Saudi-program disclosure and stays out of the Saudi CV results")
+        try check(manualService.calls.count == manualCalls && sharedCV.results.allSatisfy { $0.job.provider == "headcount" },
+                  "CV Start leaves the manual board untouched")
         try check(DiscoveryPresentation.trainingGuidance(for: .tamheer)?.url.absoluteString ==
                     "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/graduate-development/" &&
                   DiscoveryPresentation.trainingGuidance(for: .coOp)?.url.absoluteString ==
@@ -2387,9 +2423,10 @@ private final class DiscoverySuite {
             await reopened.search()
             reopened.query.keywords = "Failed new query"
             service.handle = { _, _ in throw URLError(.notConnectedToInternet) }; await reopened.search()
+            let cachedBytes = try Data(contentsOf: file)
             let failed = CareerDiscoveryStore(file: file, service: service)
-            try check(failed.query.keywords == "Failed new query" && failed.jobs == fixture.jobs && failed.restoredResults,
-                      "A failed search preserves both the newest fields and older attributed results across relaunch")
+            try check(failed.query.keywords == "Failed new query", "Relaunch preserves the newest entered search fields")
+            try checkHiddenSearch(failed, preserving: cachedBytes, "Relaunch preserves older attributed results in the original backup")
             scenarios += 1
         }
         do {
@@ -2398,6 +2435,7 @@ private final class DiscoverySuite {
             let b = PhoneRecordScope(origin: "https://second.example", workspaceID: "b")
             model.query.keywords = "Unpaired search"
             model.attach(to: a); model.query.keywords = "Private A"; await model.search()
+            let expectedA = try JSONSerialization.jsonObject(with: model.exportSnapshot()) as! NSDictionary
             let gate = DiscoveryGate(); service.handle = { _, _ in try await gate.wait() }
             let pending = Task { await model.search() }; try await waitUntil { gate.started }
             model.attach(to: b)
@@ -2405,8 +2443,11 @@ private final class DiscoverySuite {
             gate.finish(fixture); await pending.value
             try check(model.jobs.isEmpty && model.query.keywords.isEmpty, "A delayed A result cannot populate workspace B")
             model.query.keywords = "Private B"; model.attach(to: a)
-            try check(model.query.keywords == "Private A" && model.jobs == fixture.jobs && model.restoredResults,
-                      "Returning to A restores its exact previous search without refetching")
+            let backupA = try model.exportSnapshot()
+            let recoveredA = try JSONSerialization.jsonObject(with: backupA) as! NSDictionary
+            try check(model.query.keywords == "Private A" && expectedA == recoveredA,
+                "Returning to A recovers its own saved search fields and attributed backup")
+            try checkHiddenSearch(model, preserving: backupA, "Returning to A keeps its legacy results out of the app")
             let reopened = CareerDiscoveryStore(file: file, service: service); reopened.attach(to: b)
             try check(reopened.query.keywords == "Private B" && reopened.jobs.isEmpty, "B's unfinished search persists independently across relaunch")
             reopened.attach(to: PhoneRecordScope())
@@ -2419,12 +2460,13 @@ private final class DiscoverySuite {
             try model.clearCurrentScope()
             try check(model.query.keywords.isEmpty && model.jobs.isEmpty, "Explicit search clear removes fields and results for the active scope")
             try model.importSnapshot(backup)
-            try check(model.query.keywords == "Exported search" && model.jobs == fixture.jobs && !model.canLoadMore,
-                      "Search backup restores attributed results without reusable pagination authority")
+            try check(model.query.keywords == "Exported search", "Import retains the saved search text")
+            try checkHiddenSearch(model, preserving: backup, "Import retains attributed results without displaying them or restoring pagination")
             var future = try JSONSerialization.jsonObject(with: backup) as! [String: Any]; future["schemaVersion"] = 99
             var refused = false
             do { try model.importSnapshot(JSONSerialization.data(withJSONObject: future)) } catch { refused = true }
-            try check(refused && model.jobs == fixture.jobs && model.query.keywords == "Exported search", "Unknown search backup versions preserve the current data")
+            try check(refused && model.query.keywords == "Exported search", "Unknown search backup versions preserve the current search fields")
+            try checkHiddenSearch(model, preserving: backup, "An unsupported backup cannot replace the retained original")
             scenarios += 1
         }
         do {
@@ -2461,8 +2503,9 @@ private final class DiscoverySuite {
             try check(actual.query.sources == ["lever:eu:example-board"], "Directory response cannot overwrite explicit board choices")
             await actual.search()
             try check(actual.jobs.count == 2 && actual.page?.status == "partial", "Public fixture becomes attributed results including partial coverage")
+            let cachedBytes = try Data(contentsOf: file)
             let restored = CareerDiscoveryStore(file: file, service: service)
-            try check(restored.jobs == actual.jobs && restored.restoredResults && !restored.canLoadMore, "Cached results survive relaunch and require a fresh search before pagination")
+            try checkHiddenSearch(restored, preserving: cachedBytes, "The saved employer-board result remains backup-only after relaunch")
             try check(service.calls.count == 1 && model.jobs.isEmpty, "Restoration makes no automatic search or cross-workspace mutation")
             scenarios += 1
         }
@@ -2741,14 +2784,18 @@ private final class DiscoverySuite {
             let service = DiscoveryStub(fixture); let (model, file) = store(service)
             service.handle = { _, _ in self.page(jobs: [], status: "complete") }
             await model.search()
+            let cachedBytes = try Data(contentsOf: file)
             let restored = CareerDiscoveryStore(file: file, service: service)
-            try check(restored.jobs.isEmpty && restored.restoredResults && restored.page?.status == "complete", "A saved empty search is historical after relaunch")
+            try checkHiddenSearch(restored, preserving: cachedBytes, "Even an empty legacy search page stays backup-only after relaunch")
             service.handle = { _, _ in throw URLError(.notConnectedToInternet) }
             await restored.search()
-            try check(restored.restoredResults && restored.jobs.isEmpty && restored.error != nil, "A failed refresh keeps an empty saved search historical")
+            try check(restored.error != nil, "The standalone store transport exposes a failed refresh")
+            try checkHiddenSearch(restored, preserving: cachedBytes, "A failed transport request preserves the hidden backup")
             service.handle = { _, _ in self.fixture }
             await restored.search()
-            try check(!restored.restoredResults && restored.jobs == self.fixture.jobs, "A successful new search replaces the historical empty page")
+            let retainedBytes = try restored.exportSnapshot()
+            try check(!restored.restoredResults && restored.jobs == self.fixture.jobs && retainedBytes == cachedBytes,
+                "The standalone store transport produces a new in-memory response without rewriting the hidden backup")
             for status in ["fresh", "cached", "stale", "unavailable"] {
                 for historical in [false, true] {
                     try check(DiscoveryPresentation.sourceAvailabilityKey(status: status, restored: historical) != "Checked now", "Freshness copy never says the check just happened")
@@ -2807,7 +2854,7 @@ private final class DiscoverySuite {
             scenarios += 1
         }
         do {
-            let service = DiscoveryStub(fixture); let (model, _) = store(service)
+            let service = DiscoveryStub(fixture); let (model, file) = store(service)
             service.handle = { _, _ in self.page(status: "complete") }
             model.query.keywords = "earlier complete"; await model.search()
             let earlierQuery = model.query, earlierJobs = model.jobs
@@ -2835,9 +2882,10 @@ private final class DiscoverySuite {
             model.attach(to: PhoneRecordScope(origin: "https://scope-reset.example", workspaceID: "other"))
             try check(!model.canRetrySubmittedSearch && model.jobs.isEmpty && model.lastQuery == nil,
                 "Changing workspace clears the earlier workspace's failed-attempt retry state")
+            let parkedBytes = try Data(contentsOf: file)
             model.attach(to: PhoneRecordScope())
-            try check(!model.canRetrySubmittedSearch && model.jobs == [fixture.jobs[0]],
-                "Restoring the prior complete snapshot does not restore transient failed-attempt authority")
+            try check(!model.canRetrySubmittedSearch, "Returning to the prior scope leaves transient retry authority cleared")
+            try checkHiddenSearch(model, preserving: parkedBytes, "The prior complete snapshot remains in the owner’s backup")
             scenarios += 1
         }
         do {
