@@ -730,11 +730,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "Opening a job requires no account, Chat tab or manual profile", app: app)
                 let filters = app.buttons["cvResults.filters"]
                 let cityOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
-                    localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
+                    localized("Only show", "عرض وظائف"), localized("Riyadh", "الرياض"))).firstMatch
                 try selectCVFilter(cityOption, from: filters, app: app)
                 let city = app.buttons["cvResults.removeCityFilter"]
                 try wait("The optional city filter is active before navigation", app: app) {
-                    city.exists && (city.value as? String) == "Riyadh"
+                    city.exists && (city.value as? String) == localized("Riyadh", "الرياض")
                 }
                 for suffix in ["08", "09"] {
                     let id = "headcount:sa:fixture-return-" + suffix
@@ -942,10 +942,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try chromeTap(app.navigationBars[localized("Opportunity", "فرصة")].buttons.firstMatch, app: app)
             try selectCVFilter(app.buttons[localized("All sectors", "كل القطاعات")], from: filters, app: app)
             let cityOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
-                localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
+                localized("Only show", "عرض وظائف"), localized("Riyadh", "الرياض"))).firstMatch
             try selectCVFilter(cityOption, from: filters, app: app)
             try wait("The CV city filter keeps Riyadh and removes a job in Jeddah", app: app) {
-                cityFilter.exists && (cityFilter.value as? String) == "Riyadh" &&
+                cityFilter.exists && (cityFilter.value as? String) == localized("Riyadh", "الرياض") &&
                     !sectorFilter.exists && privateSector.exists && widerJob.exists && !matchingJob.exists
             }
             let pinnedCityFrames = try checkPinnedCVFilters(app)
@@ -954,7 +954,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let privateRowBeforeScroll = privateSector.frame.minY
             try revealCVResult(cityFilteredCredit, app: app)
             try require(privateSector.exists && privateRowBeforeScroll - privateSector.frame.minY > 30 &&
-                        (cityFilter.value as? String) == "Riyadh",
+                        (cityFilter.value as? String) == localized("Riyadh", "الرياض"),
                 "The normal-size jobs really scroll while the selected city remains readable", app: app)
             try require(cityFilteredCredit.label.contains("Headcount Labs") &&
                         cityFilteredCredit.label.contains("ODbL 1.0") &&
@@ -972,7 +972,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         sectorFilter.label.hasPrefix(localized("Clear", "مسح")) &&
                         sectorFilter.label.contains(localized("Employer sector", "قطاع جهة العمل")) &&
                         clearFilters.label == localized("Clear search filters", "مسح مرشحات البحث") &&
-                        (cityFilter.value as? String) == "Riyadh" &&
+                        (cityFilter.value as? String) == localized("Riyadh", "الرياض") &&
                         (sectorFilter.value as? String) == localized("Government", "القطاع الحكومي"),
                 "Each active filter names its removal action and selected value in the current language", app: app)
             let controls = [cityFilter, sectorFilter, clearFilters]
@@ -1187,13 +1187,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try checkCVResultsTitle(app)
             try selectCVFilter(app.buttons[localized("Private sector", "القطاع الخاص")], from: filters, app: app)
             let cityOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
-                localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
+                localized("Only show", "عرض وظائف"), localized("Riyadh", "الرياض"))).firstMatch
             try selectCVFilter(cityOption, from: filters, app: app)
             let city = app.buttons["cvResults.removeCityFilter"]
             let sector = app.buttons["cvResults.removeSectorFilter"]
             let clear = app.buttons["cvResults.clearFilters"]
             try wait("Both selected values remain explicit at the largest text size", app: app) {
-                city.exists && sector.exists && (city.value as? String) == "Riyadh" &&
+                city.exists && sector.exists && (city.value as? String) == localized("Riyadh", "الرياض") &&
                     (sector.value as? String) == localized("Private sector", "القطاع الخاص")
             }
             let pinnedFrames = try checkPinnedCVFilters(app)
@@ -1214,7 +1214,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try revealCVResult(pay, app: app)
             try require(pay.label.contains("SAR") && whole(pay, app: app) && cvResultsViewport(app).contains(pay.frame),
                 "Published pay remains fully reachable between the pinned filters and glass tab bar at large text", app: app)
-            try require(payBeforeScroll - pay.frame.minY > 30 && (city.value as? String) == "Riyadh" &&
+            try require(payBeforeScroll - pay.frame.minY > 30 && (city.value as? String) == localized("Riyadh", "الرياض") &&
                         (sector.value as? String) == localized("Private sector", "القطاع الخاص"),
                 "Large-text job content really scrolls while both selected filter values remain readable", app: app)
             try checkPinnedCVFilters(app, unchangedFrom: pinnedFrames)
@@ -1305,6 +1305,65 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         text.name = "arabic-mixed-script-profile-exact-label"
         text.lifetime = .keepAlways
         add(text)
+    }
+
+    func testCVResultsCityChoiceAndReset() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "1")
+            try tab("Start", "البداية", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+            let filters = app.buttons["cvResults.filters"]
+            let city = app.buttons["cvResults.removeCityFilter"]
+            let sector = app.buttons["cvResults.removeSectorFilter"]
+            let riyadh = app.buttons["discovery.job.fixture-engineer-wide"]
+            let jeddah = app.buttons["discovery.job.fixture-engineer"]
+            try wait("A guest CV upload opens accepted Saudi jobs without a manual search", app: app, timeout: 35) {
+                app.tabBars.buttons[localized("Search", "البحث")].isSelected && filters.exists && riyadh.exists
+            }
+            try require(!city.exists && (filters.value as? String)?.contains(localized("All Saudi cities", "كل مدن السعودية")) == true,
+                        "The default is explicitly Saudi-wide despite the fictional Riyadh CV", app: app)
+            captureCV("area20-saudi-wide", app: app)
+            try chromeTap(filters, app: app)
+            let allCities = app.buttons["cvResults.city.all"]
+            let jeddahOption = app.buttons["cvResults.city.Jeddah"]
+            try wait("The optional city menu offers a city outside the CV city and a Saudi-wide reset", app: app) {
+                allCities.exists && jeddahOption.exists
+            }
+            try require(allCities.label == localized("All Saudi cities", "كل مدن السعودية") &&
+                        jeddahOption.label == localized("Only show Jeddah", "عرض وظائف جدة فقط"),
+                        "The Saudi-wide choice and Jeddah action are localized", app: app)
+            captureCV("area20-city-menu", app: app)
+            try chromeTap(jeddahOption, app: app)
+            try wait("Choosing Jeddah replaces the restriction while preserving the Riyadh CV", app: app) {
+                city.exists && (city.value as? String) == localized("Jeddah", "جدة") && jeddah.exists && !riyadh.exists
+            }
+            try checkPinnedCVFilters(app)
+            captureCV("area20-jeddah-selected", app: app)
+            try selectCVFilter(app.buttons["cvResults.city.Riyadh"], from: filters, app: app)
+            try wait("The same search can switch to Riyadh", app: app) {
+                (city.value as? String) == localized("Riyadh", "الرياض") && riyadh.exists && !jeddah.exists
+            }
+            try selectCVFilter(allCities, from: filters, app: app)
+            try wait("The explicit Saudi-wide choice clears only the city", app: app) {
+                !city.exists && riyadh.exists
+            }
+            try revealCVResult(jeddah, app: app)
+            try require(jeddah.exists, "Jeddah remains in the Saudi-wide results for a Riyadh CV", app: app)
+            captureCV("area20-reset-saudi-wide", app: app)
+            try selectCVFilter(app.buttons["cvResults.city.Jeddah"], from: filters, app: app)
+            try tap(city, app: app)
+            try wait("The pinned clear-city control also restores Saudi-wide scope", app: app) { !city.exists }
+            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
+            try selectCVFilter(app.buttons["cvResults.city.Jeddah"], from: filters, app: app)
+            try selectCVFilter(allCities, from: filters, app: app)
+            try require(!city.exists && sector.exists,
+                        "Clearing city preserves an independently chosen sector", app: app)
+            try tap(app.buttons["cvResults.clearFilters"], app: app)
+            try require(!city.exists && !sector.exists, "Clear all resets the remaining restriction", app: app)
+            app.terminate()
+        }
     }
 
     func testHomeCVFindsTheRequestedTrainingProgram() throws {

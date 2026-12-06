@@ -1,0 +1,16 @@
+{
+  "area": 20,
+  "baseCommit": "7bd0199b63d5487411640fc15d6a74cb72f9b941",
+  "sourcePath": "apple/AhmadCareer/NativeDiscoveryViews.swift",
+  "sourceSHA256": "93a8240f716b33bf4e93c5e7d184ceb9614b728e3095fd40146d4a07982c2127",
+  "reproducedAt": "2026-12-06T13:57:33.342931+03:00",
+  "evidenceType": "Source-level state-space reproduction; not a simulator interaction",
+  "cityStates": [
+    "All accepted Saudi results",
+    "Only the CV city if present"
+  ],
+  "missingTransition": "A Riyadh CV cannot select only Jeddah through NativeCVJobResults even when Jeddah results are loaded. A cityless CV has no city choice.",
+  "baselineMenuAndReset": "    private var filters: some View {\n        Menu {\n            Section(l10n(\"Employer sector\")) {\n                ForEach(Sector.allCases, id: \\.self) { option in\n                    Button { sector = option } label: {\n                        if sector == option { Label(l10n(option.rawValue), systemImage: \"checkmark\") }\n                        else { Text(l10n(option.rawValue)) }\n                    }\n                }\n            }\n            if let city = search.cvCity {\n                let title = l10n.format(\"Only show {0}\", [city])\n                Button { cityOnly.toggle() } label: {\n                    if cityOnly { Label(title, systemImage: \"checkmark\") }\n                    else { Text(title) }\n                }\n            }\n            if filtersActive { Button(l10n(\"Clear search filters\"), action: clearFilters) }\n        } label: {\n            Label(l10n(\"Search filters\"), systemImage: filtersActive ? \"line.3.horizontal.decrease.circle.fill\" : \"line.3.horizontal.decrease\")\n                .labelStyle(.iconOnly)\n        }\n        .accessibilityValue(filterSummary)\n        .accessibilityIdentifier(\"cvResults.filters\")\n    }\n\n    private func clearFilters() {\n        sector = .all\n        cityOnly = false\n    }\n\n",
+  "runtimeIdentity": "GPT 6 Astra Pro as identified by this active session; model-picker UI not independently inspected",
+  "desktopCommander": "Salehs-MacBook-Pro.local online; successful skill, scorecard, and git reads before editing"
+}

@@ -2536,3 +2536,26 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+
+// Optional city restriction on CV results.
+"All Saudi cities" = "كل مدن السعودية";
+"Jeddah" = "جدة";
+"Dammam" = "الدمام";
+"Khobar" = "الخبر";
+"Dhahran" = "الظهران";
+"Makkah" = "مكة المكرمة";
+"Madinah" = "المدينة المنورة";
+"Taif" = "الطائف";
+"Tabuk" = "تبوك";
+"Abha" = "أبها";
+"Jubail" = "الجبيل";
+"Yanbu" = "ينبع";
+"Buraidah" = "بريدة";
+"Hail" = "حائل";
+"Jazan" = "جازان";
+"Najran" = "نجران";
+"Hofuf" = "الهفوف";
+"Al Ula" = "العلا";
+"Al Kharj" = "الخرج";
+"Khafji" = "الخفجي";
+"Hafar Al Batin" = "حفر الباطن";
