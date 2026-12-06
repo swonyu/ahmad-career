@@ -400,15 +400,17 @@ struct NativeCVJobResults: View {
                             .background(NativeDesign.accentSurface, in: Capsule())
                             .accessibilityIdentifier("cvResults.job.match.\(job.id)")
                         ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .center, spacing: 8) {
+                            HStack(alignment: .center, spacing: 0) {
                                 sectorBadge
-                                HStack(spacing: 4) {
-                                    Text("·").accessibilityHidden(true)
-                                    Text(postingAge)
-                                        .font(.caption)
-                                        .foregroundStyle(NativeDesign.muted)
-                                        .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
-                                }
+                                Text("·")
+                                    .font(.caption)
+                                    .foregroundStyle(NativeDesign.muted)
+                                    .frame(minWidth: 8)
+                                    .accessibilityHidden(true)
+                                Text(postingAge)
+                                    .font(.caption)
+                                    .foregroundStyle(NativeDesign.muted)
+                                    .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
                             }
                             .fixedSize()
                             VStack(alignment: .leading, spacing: 5) {
