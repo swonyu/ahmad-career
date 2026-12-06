@@ -950,6 +950,7 @@
 "Mark as not applied" = "إلغاء علامة التقديم";
 "Mark as not applied?" = "هل تريد إلغاء علامة التقديم؟";
 "Mark not applied" = "إلغاء علامة التقديم";
+"Match" = "مطابقة";
 "Matches" = "المطابقات";
 "Matches returned location text only. Confirm the worksite and spelling with the employer." = "يطابق نص الموقع الذي تعيده النتائج فقط. تأكّد من مقر العمل وطريقة كتابة اسمه لدى جهة العمل.";
 "Matching links are kept once. Different record details stay available for review. Removed links stay removed." = "يُحتفظ بالروابط المتطابقة مرة واحدة. تبقى تفاصيل السجلات المختلفة متاحة للمراجعة. الروابط التي أُزيلت تبقى مُزالة.";
@@ -1359,6 +1360,7 @@
 "Refresh workspace" = "تحديث مساحة العمل";
 "Rejected" = "مرفوض";
 "Rejected by provider" = "مرفوض من مزوّد الخدمة";
+"Related" = "ذات صلة";
 "Related jobs in Saudi Arabia" = "وظائف ذات صلة في السعودية";
 "Relevant years" = "سنوات الخبرة ذات الصلة";
 "Relevant years of experience" = "سنوات الخبرة ذات الصلة";
@@ -1524,6 +1526,7 @@
 "Salary was not checked for this live lead." = "لم يُتحقق من الراتب لهذه الفرصة المباشرة.";
 "Salary was not disclosed in the research checked {0}." = "لم يُكشف عن الراتب في البحث الذي جرت مراجعته في {0}.";
 "Saudi Arabia" = "المملكة العربية السعودية";
+"Saudi jobs" = "وظائف السعودية";
 "Save" = "حفظ";
 "Save a complete profile and PDF CV before preparing an application review." = "احفظ ملفًا شخصيًا مكتملًا وسيرة ذاتية بصيغة PDF قبل تجهيز مراجعة الطلب.";
 "Save a job link" = "حفظ رابط وظيفة";

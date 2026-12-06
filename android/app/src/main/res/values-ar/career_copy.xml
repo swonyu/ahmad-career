@@ -952,6 +952,7 @@
     <string name="c_0bc07dccc443" formatted="false">"إلغاء علامة التقديم"</string>
     <string name="c_ec68113a7b23" formatted="false">"هل تريد إلغاء علامة التقديم؟"</string>
     <string name="c_08c1cca2e44c" formatted="false">"إلغاء علامة التقديم"</string>
+    <string name="c_03c0e806becb" formatted="false">"مطابقة"</string>
     <string name="c_98abff28a940" formatted="false">"المطابقات"</string>
     <string name="c_1353de508aa5" formatted="false">"يطابق نص الموقع الذي تعيده النتائج فقط. تأكّد من مقر العمل وطريقة كتابة اسمه لدى جهة العمل."</string>
     <string name="c_f5f50e058667" formatted="false">"يُحتفظ بالروابط المتطابقة مرة واحدة. تبقى تفاصيل السجلات المختلفة متاحة للمراجعة. الروابط التي أُزيلت تبقى مُزالة."</string>
@@ -1361,6 +1362,7 @@
     <string name="c_306960dcad4c" formatted="false">"تحديث مساحة العمل"</string>
     <string name="c_aea4a04a8042" formatted="false">"مرفوض"</string>
     <string name="c_d9e359f7ae89" formatted="false">"مرفوض من مزوّد الخدمة"</string>
+    <string name="c_45ca56d179d4" formatted="false">"ذات صلة"</string>
     <string name="c_a70b5865ce70" formatted="false">"وظائف ذات صلة في السعودية"</string>
     <string name="c_aab1cc8a8ed0" formatted="false">"سنوات الخبرة ذات الصلة"</string>
     <string name="c_a50356a7149a" formatted="false">"سنوات الخبرة ذات الصلة"</string>
@@ -1526,6 +1528,7 @@
     <string name="c_ffb7da878f6e" formatted="false">"لم يُتحقق من الراتب لهذه الفرصة المباشرة."</string>
     <string name="c_52832b67d35b" formatted="false">"لم يُكشف عن الراتب في البحث الذي جرت مراجعته في {0}."</string>
     <string name="c_ed9ad13611d7" formatted="false">"المملكة العربية السعودية"</string>
+    <string name="c_57f60a48da7f" formatted="false">"وظائف السعودية"</string>
     <string name="c_1509f561f241" formatted="false">"حفظ"</string>
     <string name="c_dc84ef6072cd" formatted="false">"احفظ ملفًا شخصيًا مكتملًا وسيرة ذاتية بصيغة PDF قبل تجهيز مراجعة الطلب."</string>
     <string name="c_282b56f1d33e" formatted="false">"حفظ رابط وظيفة"</string>

@@ -169,7 +169,7 @@ struct NativeCVJobResults: View {
             .scrollContentBackground(.hidden)
         }
         .background(NativeDesign.canvas)
-        .navigationTitle(l10n.locale.language.languageCode?.identifier == "ar" ? "وظائف السعودية" : "Saudi jobs")
+        .navigationTitle(l10n("Saudi jobs"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
@@ -309,8 +309,7 @@ struct NativeCVJobResults: View {
                 let job = result.job
                 let sector = result.employerType
                 let matchLabel = l10n(result.basis.direct ? "Jobs matching your CV" : "Related jobs in Saudi Arabia")
-                let arabic = l10n.locale.language.languageCode?.identifier == "ar"
-                let matchCaption = result.basis.direct ? (arabic ? "مطابقة" : "Match") : (arabic ? "ذات صلة" : "Related")
+                let matchCaption = l10n(result.basis.direct ? "Match" : "Related")
                 let postingAge = l10n.postingAge(result.publishedAt)
 
                 NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,

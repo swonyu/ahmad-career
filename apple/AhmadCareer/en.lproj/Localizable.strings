@@ -950,6 +950,7 @@
 "Mark as not applied" = "Mark as not applied";
 "Mark as not applied?" = "Mark as not applied?";
 "Mark not applied" = "Mark not applied";
+"Match" = "Match";
 "Matches" = "Matches";
 "Matches returned location text only. Confirm the worksite and spelling with the employer." = "Matches returned location text only. Confirm the worksite and spelling with the employer.";
 "Matching links are kept once. Different record details stay available for review. Removed links stay removed." = "Matching links are kept once. Different record details stay available for review. Removed links stay removed.";
@@ -1359,6 +1360,7 @@
 "Refresh workspace" = "Refresh workspace";
 "Rejected" = "Rejected";
 "Rejected by provider" = "Rejected by provider";
+"Related" = "Related";
 "Related jobs in Saudi Arabia" = "Related jobs in Saudi Arabia";
 "Relevant years" = "Relevant years";
 "Relevant years of experience" = "Relevant years of experience";
@@ -1524,6 +1526,7 @@
 "Salary was not checked for this live lead." = "Salary was not checked for this live lead.";
 "Salary was not disclosed in the research checked {0}." = "Salary was not disclosed in the research checked {0}.";
 "Saudi Arabia" = "Saudi Arabia";
+"Saudi jobs" = "Saudi jobs";
 "Save" = "Save";
 "Save a complete profile and PDF CV before preparing an application review." = "Save a complete profile and PDF CV before preparing an application review.";
 "Save a job link" = "Save a job link";

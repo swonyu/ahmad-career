@@ -952,6 +952,7 @@
     <string name="c_0bc07dccc443" formatted="false">"Mark as not applied"</string>
     <string name="c_ec68113a7b23" formatted="false">"Mark as not applied?"</string>
     <string name="c_08c1cca2e44c" formatted="false">"Mark not applied"</string>
+    <string name="c_03c0e806becb" formatted="false">"Match"</string>
     <string name="c_98abff28a940" formatted="false">"Matches"</string>
     <string name="c_1353de508aa5" formatted="false">"Matches returned location text only. Confirm the worksite and spelling with the employer."</string>
     <string name="c_f5f50e058667" formatted="false">"Matching links are kept once. Different record details stay available for review. Removed links stay removed."</string>
@@ -1361,6 +1362,7 @@
     <string name="c_306960dcad4c" formatted="false">"Refresh workspace"</string>
     <string name="c_aea4a04a8042" formatted="false">"Rejected"</string>
     <string name="c_d9e359f7ae89" formatted="false">"Rejected by provider"</string>
+    <string name="c_45ca56d179d4" formatted="false">"Related"</string>
     <string name="c_a70b5865ce70" formatted="false">"Related jobs in Saudi Arabia"</string>
     <string name="c_aab1cc8a8ed0" formatted="false">"Relevant years"</string>
     <string name="c_a50356a7149a" formatted="false">"Relevant years of experience"</string>
@@ -1526,6 +1528,7 @@
     <string name="c_ffb7da878f6e" formatted="false">"Salary was not checked for this live lead."</string>
     <string name="c_52832b67d35b" formatted="false">"Salary was not disclosed in the research checked {0}."</string>
     <string name="c_ed9ad13611d7" formatted="false">"Saudi Arabia"</string>
+    <string name="c_57f60a48da7f" formatted="false">"Saudi jobs"</string>
     <string name="c_1509f561f241" formatted="false">"Save"</string>
     <string name="c_dc84ef6072cd" formatted="false">"Save a complete profile and PDF CV before preparing an application review."</string>
     <string name="c_282b56f1d33e" formatted="false">"Save a job link"</string>
