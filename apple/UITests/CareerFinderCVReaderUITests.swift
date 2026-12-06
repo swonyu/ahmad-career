@@ -845,7 +845,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "Opening a job requires no account, Chat tab or manual profile", app: app)
                 let filters = app.buttons["cvResults.filters"]
                 let cityOption = app.buttons[localized("Riyadh", "الرياض")]
-                try selectCVFilter(cityOption, from: filters, app: app, isCityToggle: true)
+                try selectCVFilter(cityOption, from: filters, app: app)
                 let city = app.buttons["cvResults.removeCityFilter"]
                 try wait("The optional city filter is active before navigation", app: app) {
                     city.exists && (city.value as? String) == localized("Riyadh", "الرياض")
@@ -1062,7 +1062,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try chromeTap(app.navigationBars[localized("Opportunity", "فرصة")].buttons.firstMatch, app: app)
             try selectCVFilter(app.buttons[localized("All sectors", "كل القطاعات")], from: filters, app: app)
             let cityOption = app.buttons[localized("Riyadh", "الرياض")]
-            try selectCVFilter(cityOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(cityOption, from: filters, app: app)
             try wait("The CV city filter keeps Riyadh and removes a job in Jeddah", app: app) {
                 cityFilter.exists && (cityFilter.value as? String) == localized("Riyadh", "الرياض") &&
                     !sectorFilter.exists && privateSector.exists && widerJob.exists && !matchingJob.exists
@@ -1121,7 +1121,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 !cityFilter.exists && sectorFilter.exists && clearFilters.exists &&
                     government.exists && !privateSector.exists
             }
-            try selectCVFilter(cityOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(cityOption, from: filters, app: app)
             try require(cityFilter.exists && sectorFilter.exists, "Both filters are active before clearing", app: app)
             try tap(clearFilters, app: app)
             try wait("One clear action removes both filters and restores the loaded results", app: app) {
@@ -1311,7 +1311,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try checkCVResultsTitle(app)
             try selectCVFilter(app.buttons[localized("Private sector", "القطاع الخاص")], from: filters, app: app)
             let cityOption = app.buttons[localized("Riyadh", "الرياض")]
-            try selectCVFilter(cityOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(cityOption, from: filters, app: app)
             let city = app.buttons["cvResults.removeCityFilter"]
             let sector = app.buttons["cvResults.removeSectorFilter"]
             let clear = app.buttons["cvResults.clearFilters"]
@@ -1353,7 +1353,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && saveFrame.minY >= row.frame.maxY - 1,
                         "At accessibility size the card uses the available width and Save stays tappable below it", app: app)
             captureCV("home-cv-save-below-row-accessibility", app: app)
-            try selectCVFilter(app.buttons[localized("Jeddah", "جدة")], from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(app.buttons[localized("Jeddah", "جدة")], from: filters, app: app)
             let selectedCities = localized("Riyadh · Jeddah", "الرياض · جدة")
             let cityNames = city.staticTexts[selectedCities]
             try wait("Every selected city is visible by name without opening the large-text filter menu", app: app) {
@@ -1450,6 +1450,72 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         add(text)
     }
 
+    func testCVResultsEditCityAndSectorInOneSheet() throws {
+        for language in ["en", "ar"] {
+            for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+                try configure(language)
+                try exerciseCVFilterSheet(contentSize: size)
+            }
+        }
+    }
+
+    private func exerciseCVFilterSheet(contentSize: String) throws {
+        let app = try launchIsolatedGuest(cvCoverage: "1", contentSize: contentSize)
+        defer { app.terminate() }
+        try tab("Start", "البداية", app: app)
+        try tap(app.buttons["home.addCV"], app: app)
+        try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+
+        let search = app.tabBars.buttons[localized("Search", "البحث")]
+        let filters = app.buttons["cvResults.filters"]
+        let city = app.buttons["cvResults.removeCityFilter"]
+        let sector = app.buttons["cvResults.removeSectorFilter"]
+        let clear = app.buttons["cvResults.clearFilters"]
+        let cityJeddah = app.buttons["cvResults.city.Jeddah"]
+        let privateJob = app.buttons["discovery.job.headcount:sa:fixture-private"]
+        let governmentJob = app.buttons["discovery.job.headcount:sa:fixture-government"]
+        let jeddahJob = app.buttons["discovery.job.fixture-engineer"]
+        let selected = localized("Selected", "محدد")
+        try wait("Import opens Saudi CV results without another search action", app: app, timeout: 35) {
+            search.isSelected && filters.exists && jeddahJob.exists
+        }
+
+        try openCVFilters(from: filters, app: app)
+        for choice in [app.buttons["cvResults.sector.Private sector"], app.buttons["cvResults.city.Riyadh"], cityJeddah] {
+            try tap(choice, app: app)
+            try wait("The choice is selected while the same editor stays open", app: app) {
+                (choice.value as? String) == selected && app.buttons["cvResults.filters.done"].exists
+            }
+        }
+        captureCV("area50-filter-sheet-\(contentSize)", app: app)
+        try closeCVFilters(app)
+
+        let cities = localized("Riyadh · Jeddah", "الرياض · جدة")
+        let privateSector = localized("Private sector", "القطاع الخاص")
+        try wait("The same results show both named cities and the selected sector", app: app) {
+            search.isSelected && city.staticTexts[cities].exists && (sector.value as? String) == privateSector &&
+                privateJob.exists && !governmentJob.exists
+        }
+        let edit = app.buttons["cvResults.editFilters"]
+        try openCVFilters(from: contentSize == "UICTContentSizeCategoryL" ? edit : filters, app: app)
+        try reveal(cityJeddah, app: app)
+        try require((cityJeddah.value as? String) == selected, "Reopening preserves the city selection", app: app)
+        try tap(cityJeddah, app: app)
+        try wait("One city can be removed in the editor", app: app) {
+            (cityJeddah.value as? String) == localized("Not selected", "غير محدد")
+        }
+        try closeCVFilters(app)
+        try wait("Removing Jeddah preserves Riyadh and the private-sector filter", app: app) {
+            (city.value as? String) == localized("Riyadh", "الرياض") && (sector.value as? String) == privateSector
+        }
+        try tap(clear, app: app)
+        try wait("Clear All removes both restrictions with one tap", app: app) {
+            !city.exists && !sector.exists && search.isSelected &&
+                filters.label.contains(localized("All Saudi cities", "كل مدن السعودية"))
+        }
+        try revealCVResult(jeddahJob, app: app)
+    }
+
     func testCVResultsCityChoiceAndReset() throws {
         for language in ["en", "ar"] {
             try configure(language)
@@ -1472,21 +1538,21 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "The default stays Saudi-wide despite the fictional Riyadh CV", app: app)
             captureCV("area20-saudi-wide", app: app)
 
-            try selectCVFilter(jeddahOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
             try wait("Selecting Jeddah narrows the loaded Saudi results", app: app) {
                 (city.value as? String) == localized("Jeddah", "جدة") && jeddah.exists && !riyadh.exists
             }
             let edit = app.buttons["cvResults.editFilters"]
             try require(edit.exists && edit.label == localized("Edit search filters", "تعديل مرشحات البحث"),
                         "The active city filter offers a visible edit action", app: app)
-            try selectCVFilter(riyadhOption, from: edit, app: app, isCityToggle: true)
-            try chromeTap(filters, app: app)
-            try wait("Both canonical city choices show native checkmarks", app: app) {
-                jeddahOption.images["checkmark"].exists && riyadhOption.images["checkmark"].exists
-                    && allCities.exists
+            try selectCVFilter(riyadhOption, from: edit, app: app)
+            try openCVFilters(from: filters, app: app)
+            try wait("Both canonical city choices are selected in the editor", app: app) {
+                (jeddahOption.value as? String) == localized("Selected", "محدد") &&
+                    (riyadhOption.value as? String) == localized("Selected", "محدد") && allCities.exists
             }
-            captureCV("area20-multiple-city-menu-" + language, app: app)
-            try dismissCVFilterMenu(riyadhOption, app: app)
+            captureCV("area20-multiple-city-editor-" + language, app: app)
+            try closeCVFilters(app)
             try wait("Both cities remain in the same accepted search with one compact city control", app: app) {
                 let names = city.value as? String ?? ""
                 return city.exists && names.contains(localized("Jeddah", "جدة")) &&
@@ -1499,31 +1565,31 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try checkPinnedCVFilters(app)
             captureCV("area20-multiple-cities-selected-" + language, app: app)
 
-            try selectCVFilter(jeddahOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
             try wait("Toggling Jeddah off preserves Riyadh and its results", app: app) {
                 (city.value as? String) == localized("Riyadh", "الرياض") && riyadh.exists && !jeddah.exists
             }
-            try selectCVFilter(riyadhOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(riyadhOption, from: filters, app: app)
             try wait("Removing the final city restores Saudi-wide scope", app: app) {
                 !city.exists && riyadh.exists && jeddah.exists &&
                     filters.label.contains(localized("All Saudi cities", "كل مدن السعودية"))
             }
 
-            try selectCVFilter(jeddahOption, from: filters, app: app, isCityToggle: true)
-            try selectCVFilter(riyadhOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
+            try selectCVFilter(riyadhOption, from: filters, app: app)
             try selectCVFilter(allCities, from: filters, app: app)
             try wait("The explicit Saudi-wide choice clears every selected city", app: app) {
                 !city.exists && riyadh.exists && jeddah.exists
             }
             captureCV("area20-reset-saudi-wide-" + language, app: app)
 
-            try selectCVFilter(jeddahOption, from: filters, app: app, isCityToggle: true)
-            try selectCVFilter(riyadhOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
+            try selectCVFilter(riyadhOption, from: filters, app: app)
             try tap(city, app: app)
             try wait("The single pinned clear-city control resets multiple cities", app: app) { !city.exists }
             try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
-            try selectCVFilter(jeddahOption, from: filters, app: app, isCityToggle: true)
-            try selectCVFilter(riyadhOption, from: filters, app: app, isCityToggle: true)
+            try selectCVFilter(jeddahOption, from: filters, app: app)
+            try selectCVFilter(riyadhOption, from: filters, app: app)
             try selectCVFilter(allCities, from: filters, app: app)
             try require(!city.exists && sector.exists,
                         "Clearing all cities preserves the independently chosen sector", app: app)
@@ -1598,70 +1664,23 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func selectCVFilter(_ option: XCUIElement, from menu: XCUIElement, app: XCUIApplication,
-                                isCityToggle: Bool = false) throws {
-        try chromeTap(menu, app: app)
-        for _ in 0..<8 {
-            if option.exists { break }
-            let popup = app.collectionViews.allElementsBoundByIndex.filter { $0.identifier != "cvResults.list" }
-            try require(popup.count == 1, "The city menu is the only overlay list", app: app)
-            popup[0].swipeUp()
-        }
-        try wait("The filter menu exposes the requested option", app: app) { option.exists }
-        let label = option.label
-        let popup = app.collectionViews.containing(.button, identifier: label)
-        try require(popup.count == 1, "The filter option belongs to one system menu", app: app)
-        for attempt in 0..<12 {
-            // The menu's collection can extend below its clipped popup at large text.
-            var bounds = popup.element.frame.intersection(app.frame)
-            for ancestor in app.otherElements.containing(.button, identifier: label).allElementsBoundByIndex {
-                let frame = ancestor.frame
-                if [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite),
-                   frame.width > 0, frame.height > 0 {
-                    bounds = bounds.intersection(frame)
-                }
-            }
-            try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
-                "Menu scrolling uses its visible popup bounds", app: app)
-            let frame = option.frame
-            if bounds.insetBy(dx: -2, dy: -2).contains(frame) && app.frame.contains(frame) {
-                if option.isHittable {
-                    try chromeTap(option, app: app)
-                } else {
-                    app.coordinate(withNormalizedOffset: .zero)
-                        .withOffset(CGVector(dx: frame.midX - app.frame.minX,
-                                             dy: frame.midY - app.frame.minY)).tap()
-                }
-                if isCityToggle { try dismissCVFilterMenu(option, app: app) }
-                return
-            }
-            if attempt == 0 { print("CV menu bounds \(bounds) option \(frame)") }
-            let upward = frame.maxY > bounds.maxY
-            let overflow = upward ? frame.maxY - bounds.maxY : bounds.minY - frame.minY
-            let distance = min(180, min(bounds.height * 0.45, max(60, overflow + 12))) * (upward ? 1 : -1)
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let from = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
-                                                  dy: bounds.midY - app.frame.minY + distance / 2))
-            let to = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
-                                                dy: bounds.midY - app.frame.minY - distance / 2))
-            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
-        }
-        try require(false, "The filter option must be wholly visible inside its menu before tapping", app: app)
+    private func openCVFilters(from trigger: XCUIElement, app: XCUIApplication) throws {
+        try chromeTap(trigger, app: app)
+        modalNavigationTitle = localized("Search filters", "مرشحات البحث")
+        try wait("The filter editor opens", app: app) { app.buttons["cvResults.filters.done"].exists }
     }
 
-    private func dismissCVFilterMenu(_ option: XCUIElement, app: XCUIApplication) throws {
-        guard option.exists else { return }
-        let popup = app.collectionViews.containing(.button, identifier: option.label)
-        guard popup.count == 1 else { return }
-        // The menu hides its trigger from the accessibility tree while open.
-        let popupFrame = popup.element.frame
-        let x = popupFrame.midX < app.frame.midX ? app.frame.maxX - 8 : app.frame.minX + 8
-        let point = CGPoint(x: x, y: popupFrame.midY)
-        try require(app.frame.contains(point) && !popupFrame.contains(point),
-                    "A visible margin provides a dismissal point outside the city menu", app: app)
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: point.x - app.frame.minX, dy: point.y - app.frame.minY)).tap()
-        try wait("The city menu closes without changing another selection", app: app) { !option.exists }
+    private func closeCVFilters(_ app: XCUIApplication) throws {
+        let done = app.buttons["cvResults.filters.done"]
+        try chromeTap(done, app: app)
+        try wait("Done returns to CV results", app: app) { !done.exists && app.buttons["cvResults.filters"].exists }
+        modalNavigationTitle = nil
+    }
+
+    private func selectCVFilter(_ option: XCUIElement, from trigger: XCUIElement, app: XCUIApplication) throws {
+        try openCVFilters(from: trigger, app: app)
+        try tap(option, app: app)
+        try closeCVFilters(app)
     }
 
     private func showStart(_ app: XCUIApplication) throws {
