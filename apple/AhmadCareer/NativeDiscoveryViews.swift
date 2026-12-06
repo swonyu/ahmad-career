@@ -756,7 +756,9 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let saved = applications.containsOpportunity(url: job.url)
+        let bookmark = applications.savedBookmark(for: job.url)
+        let saved = bookmark != nil
+        let needsEmployer = bookmark.map(NativeApplicationsStore.needsEmployerBeforeReview) == true
         let largeText = dynamicTypeSize.isAccessibilitySize
         let rowLayout = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                   : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
@@ -805,7 +807,8 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(saved || applications.busy)
-                .accessibilityLabel(l10n(saved ? "Saved for application review" : "Save opportunity"))
+                .accessibilityLabel(l10n(saved ? (needsEmployer ? "Opportunity saved on this phone." : "Saved for application review")
+                                                : "Save opportunity"))
                 .accessibilityAddTraits(saved ? .isSelected : [])
                 .accessibilityIdentifier("discovery.quickSave.\(job.id)")
             }
@@ -2021,9 +2024,16 @@ private struct NativeDiscoveryJobDetail: View {
     @State private var saveFocusRequest = 0
     @State private var showingEmployerPosting = false
     @AccessibilityFocusState private var saveFocused: Bool
-    private var saved: Bool { applications.containsOpportunity(url: job.url) }
+    private var savedBookmark: [String: ApplicationValue]? { applications.savedBookmark(for: job.url) }
     private var savedStatus: String {
-        saveMessage.map { l10n.message($0) } ?? l10n("Saved for application review")
+        if let saveMessage { return l10n.message(saveMessage) }
+        let needsEmployer = savedBookmark.map(NativeApplicationsStore.needsEmployerBeforeReview) == true
+        return l10n(needsEmployer ? "Opportunity saved on this phone." : "Saved for application review")
+    }
+    private var externalPostingTitle: String {
+        let title = DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)
+        return job.provider == "headcount" && title != "Open official government posting"
+            ? "Open original posting" : title
     }
     private var currentPosting: Bool {
         !job.stale && !restored && discovery.currentScope == applications.workspaceScope
@@ -2078,19 +2088,17 @@ private struct NativeDiscoveryJobDetail: View {
                         #endif
                         showingEmployerPosting = true
                     } label: {
-                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
-                              systemImage: "arrow.up.right.square")
+                        Label(l10n(externalPostingTitle), systemImage: "arrow.up.right.square")
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.accessibilityIdentifier("discovery.externalPosting")
                 }
-                if saved {
+                if let savedBookmark {
                     Label(savedStatus, systemImage: "checkmark.circle")
                         .accessibilityIdentifier("discovery.saved")
                         .accessibilityFocused($saveFocused)
-                    if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
-                       let id = saved["id"]?.string {
+                    if let id = savedBookmark["id"]?.string {
                         NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
                             .accessibilityIdentifier("discovery.trackOpportunity")
                     }

@@ -121,11 +121,13 @@ enum MobileApplicationPolicy {
               host.range(of: #"^[0-9.]+$"#, options: .regularExpression) == nil else { return nil }
 
         let privatePath = #"^(?:invites?|invitations?|candidates?|applicants?|auth|session|reset|verify|magic-link|personal-invite|password[-_]reset)(?:[-_].*)?$"#
+        let saudiPhone = #"(?<!\p{Nd})(?:(?:\+|[0٠۰]{2})?[9٩۹][6٦۶]{2}|[0٠۰])[()._-]*[15١٥۱۵](?:[()._-]*\p{Nd}){8}(?!\p{Nd})"#
         for raw in parts.percentEncodedPath.split(separator: "/") {
             guard let segment = raw.removingPercentEncoding, segment != ".", segment != "..",
                   !segment.unicodeScalars.contains(where: unsafeShareLinkScalar),
                   segment.range(of: #"[@%/\\]|https?:"#, options: [.regularExpression, .caseInsensitive]) == nil,
-                  segment.range(of: privatePath, options: [.regularExpression, .caseInsensitive]) == nil else { return nil }
+                  segment.range(of: privatePath, options: [.regularExpression, .caseInsensitive]) == nil,
+                  segment.range(of: saudiPhone, options: .regularExpression) == nil else { return nil }
         }
         let postingKeys: Set<String> = ["jobid", "ghjid", "job", "postingid", "requisitionid", "reqid", "positionid", "vacancyid", "jobreqid", "source", "leversource", "leverorigin"]
         let attributionKeys: Set<String> = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id"]

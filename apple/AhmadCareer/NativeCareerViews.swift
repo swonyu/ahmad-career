@@ -734,7 +734,7 @@ private struct NativeCriteriaSection: View {
             Text(l10n.criteriaSummary(store.workspace.profile)).font(.subheadline)
             Button(l10n("Edit criteria")) { editing = true }
         } header: { Text(l10n("Local planning preferences")) } footer: {
-            Text(l10n("These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately."))
+            Text(l10n("These separate planning notes stay on this device. They do not replace your application profile or go to employers."))
         }
         .sheet(isPresented: $editing) { NativeProfileEditor(profile: store.workspace.profile) }
     }
@@ -1446,7 +1446,8 @@ struct NativeSavedApplicationDetail: View {
                 Section {
                     if let link = posting?.url ?? job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
                         Link(destination: url) {
-                            Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                            Label(l10n(isHeadcount ? "Open original posting" : "Open employer posting"),
+                                  systemImage: "arrow.up.right.square")
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }.accessibilityIdentifier("saved.posting.open")
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
@@ -2541,7 +2542,7 @@ private struct NativeProfileEditor: View {
                     if let error = draft.preferenceError, !planningPreference(error), !["Choose a country or region from the list.", "These preferences use an unsupported version. Original data is preserved.", "Use up to 100 characters for the city.", "Use up to 200 characters for role keywords."].contains(error) { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                     if let error = draft.criteriaError, draft.preferenceError == nil, !salaryCriteriaVisible { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                 } header: { Text(l10n("Country, city and role preferences")) } footer: {
-                    Text(l10n("These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications."))
+                    Text(l10n("These separate planning notes stay on this device. They do not replace your application profile or go to employers."))
                 }
                 Section {
                     Picker(l10n("Planning currency"), selection: Binding(get: { draft.effectiveCurrency }, set: { draft.planningCurrency = $0 })) {

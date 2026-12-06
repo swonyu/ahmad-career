@@ -770,6 +770,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let bounds = viewport(app)
             try require(whole(link, app: app) && whole(save, app: app)
                         && bounds.contains(link.frame) && bounds.contains(save.frame)
+                        && link.label == localized("Open original posting", "فتح الإعلان الأصلي")
                         && link.frame.maxY <= save.frame.minY
                         && save.frame.maxY < app.tabBars.element.frame.minY
                         && save.frame.height >= 43.999
@@ -791,7 +792,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try chromeTap(app.navigationBars[localized("Opportunity", "فرصة")].buttons.firstMatch, app: app)
             try tap(row, app: app)
             try wait("Reopening the result keeps the localized status", app: app) {
-                status.exists && status.label == self.localized("Saved for application review", "محفوظة لمراجعة التقديم")
+                status.exists && status.label == self.localized("Opportunity saved on this phone.", "حُفظت الفرصة على هذا الهاتف.")
             }
             app.terminate()
 
@@ -802,7 +803,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try tap(reopenedRow, app: app)
             let reopenedStatus = item("discovery.saved", app: app)
             try wait("The saved role survives an app relaunch", app: app) {
-                reopenedStatus.exists && reopenedStatus.label == self.localized("Saved for application review", "محفوظة لمراجعة التقديم")
+                reopenedStatus.exists && reopenedStatus.label == self.localized("Opportunity saved on this phone.", "حُفظت الفرصة على هذا الهاتف.")
                     && !app.buttons["discovery.saveOpportunity"].exists && item("discovery.trackOpportunity", app: app).exists
             }
             captureCV("area55-saved-after-relaunch", app: app)
@@ -1441,8 +1442,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("The selected Tamheer posting opens in detail", app: app) { detail.exists }
             let posting = item("discovery.externalPosting", app: app)
             try reveal(posting, app: app)
-            try require(posting.label == localized("Apply on the employer’s website", "التقديم عبر موقع جهة العمل"),
-                        "The employer posting remains the application action", app: app)
+            try require(posting.label == localized("Open original posting", "فتح الإعلان الأصلي"),
+                        "The link identifies the original posting without claiming who owns the website", app: app)
             let disclosure = app.staticTexts["discovery.detail.program.eligibility"]
             try reveal(disclosure, app: app)
             try require(disclosure.label.contains(localized("Tamheer", "تمهير")) &&
