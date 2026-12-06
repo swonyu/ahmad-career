@@ -24,6 +24,13 @@ struct CVUnknownEmployerSaveCheck {
         let bytes = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
         let record = String(decoding: bytes, as: UTF8.self)
         precondition(!record.contains("Employer shown on original posting") && !record.contains("Employer on original posting"))
+        precondition(NativeApplicationsStore.needsEmployerBeforeReview(saved))
+        reopened.selected = [saved["id"]!.string!]
+        await reopened.prepare()
+        precondition(reopened.plan == nil && reopened.selected.count == 1)
+        precondition(reopened.message == "Opportunity saved on this phone only. The employer was not included; check the original posting before applying.")
+        let afterAttempt = try Data(contentsOf: folder.appendingPathComponent("phone-draft.json"))
+        precondition(afterAttempt == bytes)
         print("PASS unknown Headcount employer saves locally and reopens without invented company")
 
         let translations = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))

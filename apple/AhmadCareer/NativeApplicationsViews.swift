@@ -494,7 +494,9 @@ struct NativeApplicationsScreen: View {
     private func opportunityDetails(_ job: [String: ApplicationValue]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(job["title"]?.string ?? l10n("Opportunity")).font(.headline).foregroundStyle(.primary)
-            Text(job["company"]?.string ?? "").font(.subheadline).foregroundStyle(.secondary)
+            if let company = job["company"]?.string, !company.isEmpty {
+                Text(company).font(.subheadline).foregroundStyle(.secondary)
+            }
             if let location = job["location"]?.string, !location.isEmpty {
                 Label(location, systemImage: "mappin").font(.caption).foregroundStyle(.secondary)
             }
@@ -518,8 +520,8 @@ struct NativeApplicationsScreen: View {
             }
             ForEach(model.jobs.compactMap { NativeApplicationRow($0) }) { row in
                 let job = row.value, id = row.id
-                let companyForInitial: String = job["company"]?.string ?? "?"
-                let companyInitial: String = String(companyForInitial.prefix(1)).uppercased()
+                let needsEmployer = NativeApplicationsStore.needsEmployerBeforeReview(job)
+                let companyInitial = job["company"]?.string?.first.map { String($0).uppercased() } ?? "?"
                 let selected = model.selected.contains(id)
                 let selectionIcon = selected ? "checkmark.circle.fill" : "circle"
                 VStack(alignment: .leading, spacing: 12) {
@@ -550,12 +552,16 @@ struct NativeApplicationsScreen: View {
                                     .frame(minWidth: 30, minHeight: 44)
                             }
                         }
-                    }.buttonStyle(.plain).disabled(model.busy)
+                    }.buttonStyle(.plain).disabled(model.busy || (needsEmployer && !selected))
                         .accessibilityLabel(opportunityAccessibilityLabel(for: job))
                         .accessibilityIdentifier("applications.select." + id)
                         .accessibilityValue(l10n(selected ? "Selected" : "Not selected"))
-                        .accessibilityHint(l10n("Select for application review"))
+                        .accessibilityHint(l10n(needsEmployer ? "Employer shown on original posting" : "Select for application review"))
                     VStack(alignment: .leading, spacing: 8) {
+                        if needsEmployer {
+                            Text(l10n("Employer shown on original posting"))
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
                         Text(l10n(job["provider"]?.string == "lever" ? "Lever · eligibility checked at review" : "Employer website"))
                             .font(.caption2).foregroundStyle(.secondary)
                         if let raw = job["url"]?.string, let url = MobileApplicationPolicy.jobURL(raw) {

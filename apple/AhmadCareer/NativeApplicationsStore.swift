@@ -1526,6 +1526,10 @@ final class NativeApplicationsStore: ObservableObject {
         guard !identity.isEmpty else { return nil }
         return jobs.first { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
     }
+    static func needsEmployerBeforeReview(_ job: [String: ApplicationValue]) -> Bool {
+        job["localOnly"]?.bool == true && job["sourceName"]?.string == "Headcount Labs"
+            && (job["company"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
     private var markedApplicationIdentities: Set<String> {
         var identities = Set<String>()
         for record in state.applicationRecords where (record.scope == state.recordScope || record.scope.isLocal)
@@ -1637,6 +1641,11 @@ final class NativeApplicationsStore: ObservableObject {
         }
         let searchStillCurrent = searchStillCurrent ?? ownedSearch
         guard searchStillCurrent?() ?? true else { await retireLostSearchReview(); return }
+        let chosen = jobs.filter { selected.contains($0["id"]?.string ?? "") }
+        guard !chosen.contains(where: Self.needsEmployerBeforeReview) else {
+            message = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying."
+            return
+        }
         guard let client else { message = "Connect your application service to review automatic submissions."; return }
         guard !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before preparing applications."; return }
         guard profile.linkedin.isEmpty || linkedInProfileSupported == true else {
@@ -1647,7 +1656,6 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         let previousPlan = plan
         var replacementStopAcknowledged = false
-        let chosen = jobs.filter { selected.contains($0["id"]?.string ?? "") }
         let chosenAnswers = answers, chosenSelection = selected, chosenSelectionRevision = selectionRevision
         let chosenProfile = profile, chosenRevision = revision
         let chosenAppliedIdentities = localAppliedIdentities
