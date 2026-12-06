@@ -424,6 +424,21 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     && item("cvResults.list", app: app).exists
                     && app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job.")).firstMatch.exists
             }
+            let direct = localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")
+            let list = app.collectionViews["cvResults.list"]
+            let heading = list.staticTexts[direct]
+            let anchor = list.staticTexts["cvResults.job.title.headcount:sa:fixture-government"]
+            try wait("The paged fixture has settled before scrolling the direct-match section", app: app) {
+                anchor.exists && list.buttons["discovery.job.fixture-cv-paged"].exists
+                    && !item("cvResults.loading", app: app).exists
+            }
+            let originalY = anchor.frame.midY
+            try scroll(150, app: app, precise: true)
+            try require(originalY - anchor.frame.midY > 50 && heading.exists
+                        && heading.frame.midY >= app.navigationBars.element.frame.maxY
+                        && heading.frame.maxY <= anchor.frame.minY && cvResultsViewport(app).contains(anchor.frame),
+                        "A real list scroll keeps the direct-match heading visible above its jobs", app: app)
+            captureCV("area02-scrolled-direct-heading", app: app)
             let unknownSector = localized("Employer sector · Not specified", "قطاع جهة العمل · غير محدد")
             let cases: [(id: String, title: String, company: String, city: String, sector: String?, hasPay: Bool)] = [
                 ("headcount:sa:fixture-government", "Software Engineer, Public Services", "Example Public Agency",
@@ -456,7 +471,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 try require(!match.exists
                             && (row.value as? String) == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
                             "The direct match keeps its accessible context without a repeated standard-size chip", app: app)
-                let heading = app.collectionViews["cvResults.list"].staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")]
                 try require(heading.exists && heading.frame.midY >= app.navigationBars.element.frame.maxY
                             && heading.frame.maxY <= title.frame.minY + 1,
                             "The direct-match heading stays visible above the card after scrolling", app: app)
