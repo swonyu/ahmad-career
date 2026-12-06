@@ -79,8 +79,134 @@ enum JobPostingAnalysisCheck {
 
         let unknownFacts = JobPostingAnalysis.extractPostingFacts(from: JobPostingAnalysis.candidateExcerpts(from: "Join our growing team. Competitive environment and exciting projects."))
         precondition(unknownFacts.isEmpty, "Unstated experience, arrangement and eligibility remain unknown")
+        await checkPostingFactRegressions()
         print("PASS explicit posting facts: English, Arabic and unknown cases; source excerpts preserved verbatim")
         print("PASS job-posting fallback, bilingual source excerpts, model selection validation, empty input and byte bounds")
         print("PASS exact skill evidence, Arabic diacritics, distinct technical terms, duplicate suppression and clipped-word rejection")
+    }
+
+    private static func checkPostingFactRegressions() async {
+        var failures: [String] = []
+        var checks = 0
+        func expect(_ condition: Bool, _ name: String) {
+            checks += 1
+            if !condition { failures.append(name) }
+        }
+        func analyze(_ description: String, locale: String = "en") async -> JobPostingAnalysis.Result {
+            await JobPostingAnalysis.analyze(.init(title: "Remote hybrid analyst", employer: "Example Studio", description: description),
+                                            locale: Locale(identifier: locale), useAppleIntelligence: false)
+        }
+        let positive: [(String, String)] = [
+            ("en", "This role is hybrid."),
+            ("en", "Work arrangement: remote."),
+            ("en", "The position is on-site in Riyadh."),
+            ("en", "You will work from home."),
+            ("en", "This role is not remote."),
+            ("en", "This role is remote only during onboarding."),
+            ("en", "This role is remote\nonly during onboarding."),
+            ("en", "Work arrangement: hybrid"),
+            ("ar", "العمل عن بُعد."),
+            ("ar", "نمط العمل: حضوري."),
+            ("ar", "هذه الوظيفة هجينة."),
+            ("ar", "العمل عن بعد خلال فترة التهيئة فقط."),
+            ("ar", "العمل عن بُعد\nخلال فترة التهيئة فقط."),
+            ("ar", "العمل ليس عن بعد.")
+        ]
+        for (locale, description) in positive {
+            let result = await analyze(description, locale: locale)
+            expect(result.postingFacts == [.init(kind: .workArrangement, excerpt: description)],
+                   "explicit arrangement preserves full source: \(description)")
+        }
+
+        let unknown: [(String, String)] = [
+            ("en", "Build hybrid cloud systems."),
+            ("en", "Manage remote teams."),
+            ("en", "Experience with remote sensing is required."),
+            ("en", "We need hybrid cloud experience for this role."),
+            ("en", "This role is hybrid cloud engineering."),
+            ("en", "This job is remote sensing."),
+            ("en", "Work with remote teams."),
+            ("en", "Join our growing team."),
+            ("en", ""),
+            ("ar", "تطوير أنظمة سحابية هجينة."),
+            ("ar", "إدارة فرق تعمل عن بعد."),
+            ("ar", "خبرة في العمل عن بُعد مطلوبة."),
+            ("ar", "انضم إلى فريقنا.")
+        ]
+        for (locale, description) in unknown {
+            let result = await analyze(description, locale: locale)
+            expect(result.postingFacts.isEmpty, "unknown arrangement: \(description)")
+        }
+
+        let earlier = "Requires 3+ years of experience."
+        let expectedEarlier = [JobPostingAnalysis.PostingFact(kind: .experience, excerpt: earlier)]
+        // Spaces place the literal cutoff inside this sentence without adding synthetic facts.
+        for (visible, continuation) in [
+            ("This role is remote ", "only during onboarding."),
+            ("This role is remote only dur", "ing onboarding."),
+            ("العمل عن بُعد ", "خلال فترة التهيئة فقط."),
+            ("العمل عن بعد خلال فترة", " التهيئة فقط."),
+            ("This role is remote\nonly dur", "ing onboarding."),
+            ("العمل عن بعد\nخلال فترة", " التهيئة فقط.")
+        ] {
+            let prefix = earlier + "\n"
+            let padding = String(repeating: " ", count: 2_400 - prefix.utf8.count - visible.utf8.count)
+            let description = prefix + padding + visible + continuation
+            expect((prefix + padding + visible).utf8.count == 2_400, "exact UTF-8 cutoff")
+            let result = await analyze(description)
+            expect(result.postingFacts == expectedEarlier, "omit clipped final sentence: \(visible)")
+        }
+
+        for visible in ["Requires 5 years of experience ", "Saudi nationals only "] {
+            let description = earlier + " " +
+                String(repeating: " ", count: 2_400 - earlier.utf8.count - 1 - visible.utf8.count) +
+                visible + "for this training placement."
+            let result = await analyze(description)
+            expect(result.postingFacts == expectedEarlier, "omit clipped fact of any category: \(visible)")
+        }
+
+        let complete = "Work arrangement: hybrid"
+        let exactLimit = String(repeating: " ", count: 2_400 - complete.utf8.count) + complete
+        let exact = await analyze(exactLimit)
+        expect(exact.postingFacts == [.init(kind: .workArrangement, excerpt: complete)],
+               "untruncated 2400-byte input without punctuation remains valid")
+
+        let repeated = "This role is remote."
+        let duplicateTail = repeated + "\n" +
+            String(repeating: " ", count: 2_400 - repeated.utf8.count * 2 - 2) +
+            repeated + " " + "only during onboarding."
+        let duplicate = await analyze(duplicateTail)
+        expect(duplicate.postingFacts == [.init(kind: .workArrangement, excerpt: repeated)],
+               "clipped duplicate must not remove earlier complete evidence")
+
+        let partialWord = await analyze(earlier + "\n" + String(repeating: "x", count: 2_400))
+        expect(partialWord.postingFacts == expectedEarlier, "partial final word must not remove preceding complete fact")
+
+        let arabicPrefix = earlier + "\n"
+        let arabicVisible = "العمل عن بعد "
+        let insideScalar = arabicPrefix +
+            String(repeating: " ", count: 2_399 - arabicPrefix.utf8.count - arabicVisible.utf8.count) +
+            arabicVisible + "خلال فترة التهيئة فقط."
+        let splitScalar = await analyze(insideScalar, locale: "ar")
+        expect(splitScalar.postingFacts == expectedEarlier, "cut inside Arabic UTF-8 scalar omits the entire final sentence")
+
+        let cappedEvidence = (1...13).map { "Detail \($0)." }.joined(separator: "\n") +
+            "\nThis role is hybrid.\n" + String(repeating: "x", count: 2_400)
+        let cappedComplete = await analyze(cappedEvidence)
+        expect(cappedComplete.postingFacts == [.init(kind: .workArrangement, excerpt: "This role is hybrid.")],
+               "clipping after the excerpt cap must not remove the complete fourteenth excerpt")
+
+        let cappedPrefix = (1...14).map { "Detail \($0)." }.joined(separator: "\n") +
+            "\nWork arrangement: hybrid\n"
+        let capped = await analyze(cappedPrefix + String(repeating: " ", count: 2_400 - cappedPrefix.utf8.count) +
+                                   "This role is remote only during onboarding.")
+        expect(capped.postingFacts.isEmpty, "preserve the 14-excerpt bound")
+
+        for failure in failures { print("FAIL posting facts: \(failure)") }
+        guard failures.isEmpty else {
+            print("FAIL posting-fact regressions: \(failures.count) of \(checks) checks")
+            exit(1)
+        }
+        print("PASS posting-fact regressions: \(checks) checks; explicit EN/AR context, unknowns, full qualifiers and clipped tails")
     }
 }
