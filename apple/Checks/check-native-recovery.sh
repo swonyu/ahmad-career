@@ -11,5 +11,6 @@ mac_sdk="$(xcrun --sdk macosx --show-sdk-path)"
   "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" \
   "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+  "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/Checks/NativeRecoveryCheck.swift" -o "$check_dir/native-recovery-check"
 "$check_dir/native-recovery-check"

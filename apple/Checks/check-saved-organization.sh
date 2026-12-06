@@ -9,6 +9,7 @@ mac_sdk="$(xcrun --sdk macosx --show-sdk-path)"
 common=(-swift-version 5 -Onone -sdk "$mac_sdk" -module-cache-path "$check_dir/module-cache")
 "$compiler" "${common[@]}" "$task_root/AhmadCareer/MobileApplicationClient.swift" \
   "$task_root/AhmadCareer/MobileApplicationState.swift" "$task_root/AhmadCareer/NativeApplicationsStore.swift" \
+  "$task_root/AhmadCareer/CareerFeed.swift" "$task_root/AhmadCareer/CareerDiscovery.swift" \
   "$task_root/AhmadCareer/NativeLocalization.swift" "$task_root/Checks/SavedOrganizationCheck.swift" \
   -o "$check_dir/saved-organization-check"
 "$check_dir/saved-organization-check"
