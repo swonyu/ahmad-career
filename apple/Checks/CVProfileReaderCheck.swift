@@ -334,6 +334,10 @@ struct CVProfileReaderCheck {
     }
 
     private static func checkSearchEvidenceLayouts() {
+        let profile = CVProfileSuggestions(text: "Profile\nFull name: Avery Example\nEmail: avery@example.test\nProfessional headline: Systems Analyst",
+                                           fingerprint: "fictional-labeled-profile-section")
+        check(profile.values[.firstName] == "Avery" && profile.values[.email] == "avery@example.test"
+            && profile.values[.headline] == "Systems Analyst", "A Profile section can introduce the candidate's own header")
         let job = "**• منسقة لوجستيات | شركة مثال | ٢٠٢٣–الآن**"
         let markdown = CVProfileSuggestions(text: "## الخبرة العملية ##\n\(job)\n## المراجع ##\n**ممرضة**",
                                              fingerprint: "fictional-markdown-job")

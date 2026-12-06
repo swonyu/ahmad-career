@@ -726,9 +726,12 @@ struct CVProfileSuggestions {
             let prefix = line.prefix { $0 != ":" && $0 != "：" }
             return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
         })
+        let headerBoundaries: Set<String> = ["summary", "profile summary", "professional summary", "education", "projects",
+                                              "الملخص", "التعليم", "المشاريع"]
         let header = Array(lines.prefix { line in
             let title = Self.heading(line)
-            return !Self.sectionHeadings.contains(title) && !Self.skillsHeadings.contains(title)
+            return !headerBoundaries.contains(title) && !Self.skillsHeadings.contains(title)
+                && !Self.intentHistoryHeadings.contains(title) && !title.hasSuffix(" experience")
         }.prefix(12))
         let headerText = header.joined(separator: "\n")
         let contactHeader = Self.contactSegments(header)
