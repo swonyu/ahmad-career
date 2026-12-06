@@ -2795,7 +2795,7 @@ private final class DiscoverySuite {
         let greenhouse = DiscoveryPolicy.canonicalBoard(greenhouseURL)!
         func render(_ identity: DiscoveryBoardIdentity, _ employer: String?, arabic: Bool) -> String {
             DiscoveryPresentation.directBoardLinkLabel(employer: employer, identity: identity) { key, arguments in
-                let pattern = arabic ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
+                let pattern = arabic && key == "Open employer board for {0}" ? "فتح صفحة وظائف جهة العمل لـ {0}" : key
                 let value = arguments[0]
                 let visible = arabic ? "\u{2068}" + value + "\u{2069}" : value
                 return pattern.replacingOccurrences(of: "{0}", with: visible)
@@ -2870,10 +2870,10 @@ private final class DiscoverySuite {
         let arabicGlobal = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: globalURL, isolate: true)
         let arabicEurope = DiscoveryPresentation.directoryBoardLine(name: "East Studio", boardUrl: europeURL, isolate: true)
         try check(arabicGlobal != arabicEurope
-            && arabicGlobal.hasPrefix("\u{2068}") && arabicGlobal.hasSuffix("\u{2069}")
-            && arabicEurope.hasPrefix("\u{2068}") && arabicEurope.hasSuffix("\u{2069}")
-            && arabicGlobal.contains(global.boardUrl) && arabicEurope.contains(europe.boardUrl),
-            "Arabic board lines isolate each host so the shared name cannot reorder the URL")
+            && arabicGlobal.hasPrefix("\u{2067}\u{2068}") && arabicGlobal.hasSuffix("\u{2069}\u{2069}")
+            && arabicEurope.hasPrefix("\u{2067}\u{2068}") && arabicEurope.hasSuffix("\u{2069}\u{2069}")
+            && arabicGlobal.contains("\u{2066}" + global.boardUrl) && arabicEurope.contains("\u{2066}" + europe.boardUrl),
+            "Arabic board lines isolate the employer and host separately in reading order")
         try check(DiscoveryPresentation.directoryBoardLine(name: "", boardUrl: "not a board", isolate: true).isEmpty,
             "An unrecognized posting adds no blank Arabic isolate to the result row")
         let saudiNames = ["North Studio", "East Studio", "South Studio for Product Engineering and Digital Careers in Riyadh"]
