@@ -134,18 +134,22 @@ struct NativeCVJobResults: View {
                 ProgressView(l10n("Searching employer boards…"))
                     .accessibilityIdentifier("cvResults.loading")
             } else {
-                if visible.isEmpty && filtersActive {
+                if visible.isEmpty && !search.hasCVRole {
+                    Text(l10n("We couldn’t identify a job title in your CV."))
+                        .foregroundStyle(NativeDesign.muted)
+                    Button(l10n("Search jobs")) { navigation.openSearchForm() }
+                } else if visible.isEmpty && filtersActive {
                     Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
                     Button(l10n("Clear search filters"), action: clearFilters)
                         .accessibilityIdentifier("cvResults.clearFilters")
                 } else if visible.isEmpty {
-                    Text(l10n(search.incomplete ? "No jobs found from the sources checked so far."
+                    Text(l10n(search.incomplete ? "Current openings could not be fully checked."
                               : "No matching Saudi jobs posted in the last 30 days."))
                         .foregroundStyle(NativeDesign.muted)
                     Button(l10n("Search other roles")) { navigation.openSearchForm() }
                 }
                 if search.incomplete {
-                    Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
+                    Label(l10n("Some job sources could not be fully checked."), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
                     Button(l10n("Retry this search")) { Task { await search.retry() } }
                 }

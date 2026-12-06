@@ -2511,6 +2511,8 @@
     "Choose a readable CV no larger than 12 MB with a short filename.": "اختر سيرة ذاتية قابلة للقراءة بحجم لا يتجاوز ١٢ ميغابايت واسم ملف قصير.",
     "This PDF could not be read. Export a new copy and choose it again. Your previous CV is kept.": "تعذرت قراءة ملف PDF. صدّر نسخة جديدة واخترها مرة أخرى. ما زالت سيرتك الذاتية السابقة محفوظة.",
     "Employer-stated details": "تفاصيل من جهة العمل",
-    "Eligibility": "شروط الأهلية"
+    "Eligibility": "شروط الأهلية",
+    "Current openings could not be fully checked.": "تعذر التحقق الكامل من الوظائف المتاحة حاليًا.",
+    "Some job sources could not be fully checked.": "تعذر فحص بعض مصادر الوظائف بالكامل."
   }
 }

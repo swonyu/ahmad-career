@@ -527,6 +527,7 @@
     <string name="c_3ac1a9ec4fa7" formatted="false">"Currency"</string>
     <string name="c_4098500d6ad7" formatted="false">"Current draft: {0}"</string>
     <string name="c_051987cae744" formatted="false">"Current openings could not be checked."</string>
+    <string name="c_4001197ca693" formatted="false">"Current openings could not be fully checked."</string>
     <string name="c_e66387b2adbf" formatted="false">"Current phone workspace"</string>
     <string name="c_4d778bed34c7" formatted="false">"Current record"</string>
     <string name="c_ca319a1dc3d3" formatted="false">"Current saved details"</string>
@@ -1710,6 +1711,7 @@
     <string name="c_29da179406b7" formatted="false">"Some follow-up reminders could not be scheduled. Check notification settings in Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"Some historical text contains incomplete characters. Its original values are preserved. Export the recovery record before repairing affected fields; affected reviews cannot be approved or continued."</string>
     <string name="c_eba1135885ce" formatted="false">"Some job alerts could not finish. Their saved results are kept."</string>
+    <string name="c_cc92de343050" formatted="false">"Some job sources could not be fully checked."</string>
     <string name="c_afc10cea196b" formatted="false">"Some job sources returned partial results."</string>
     <string name="c_4aaaf8f21651" formatted="false">"Some older text could not be read correctly. The original is kept in a recovery file. Review and repair the affected details before saving or preparing a new application."</string>
     <string name="c_f32e7c519b0f" formatted="false">"Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying."</string>

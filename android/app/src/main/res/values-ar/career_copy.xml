@@ -527,6 +527,7 @@
     <string name="c_3ac1a9ec4fa7" formatted="false">"العملة"</string>
     <string name="c_4098500d6ad7" formatted="false">"المسودة الحالية: {0}"</string>
     <string name="c_051987cae744" formatted="false">"تعذر التحقق من الوظائف المتاحة حاليًا."</string>
+    <string name="c_4001197ca693" formatted="false">"تعذر التحقق الكامل من الوظائف المتاحة حاليًا."</string>
     <string name="c_e66387b2adbf" formatted="false">"مساحة الهاتف الحالية"</string>
     <string name="c_4d778bed34c7" formatted="false">"السجل الحالي"</string>
     <string name="c_ca319a1dc3d3" formatted="false">"التفاصيل المحفوظة حاليًا"</string>
@@ -1710,6 +1711,7 @@
     <string name="c_29da179406b7" formatted="false">"تعذّرت جدولة بعض تذكيرات المتابعة. تحقّق من إعدادات الإشعارات في Career Finder."</string>
     <string name="c_09345a0b3067" formatted="false">"يحتوي بعض النص السابق على أحرف غير مكتملة. قيمه الأصلية محفوظة. صدّر سجل الاسترداد قبل تصحيح الحقول المتأثرة؛ ولا يمكن اعتماد المراجعات المتأثرة أو متابعتها."</string>
     <string name="c_eba1135885ce" formatted="false">"تعذّر إكمال فحص بعض تنبيهات الوظائف. بقيت نتائجها المحفوظة."</string>
+    <string name="c_cc92de343050" formatted="false">"تعذر فحص بعض مصادر الوظائف بالكامل."</string>
     <string name="c_afc10cea196b" formatted="false">"عرضت بعض مصادر الوظائف نتائج جزئية."</string>
     <string name="c_4aaaf8f21651" formatted="false">"تعذرت قراءة بعض النصوص القديمة بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. راجع التفاصيل المتأثرة وأصلحها قبل الحفظ أو تجهيز طلب جديد."</string>
     <string name="c_f32e7c519b0f" formatted="false">"تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم."</string>
