@@ -1353,7 +1353,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("The explicit Saudi-wide choice clears only the city", app: app) {
                 !city.exists && riyadh.exists
             }
-            try revealCVResult(jeddah, app: app)
             try require(jeddah.exists, "Jeddah remains in the Saudi-wide results for a Riyadh CV", app: app)
             captureCV("area20-reset-saudi-wide", app: app)
             try selectCVFilter(jeddahOption, from: filters, app: app)
@@ -1453,16 +1452,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
                 "Menu scrolling uses its visible popup bounds", app: app)
-            if bounds.contains(option.frame) && app.frame.contains(option.frame) {
-                if option.isHittable {
-                    try chromeTap(option, app: app)
-                } else {
-                    // A visible system Menu row can lose isHittable after the List scrolls.
-                    let frame = option.frame
-                    app.coordinate(withNormalizedOffset: .zero)
-                        .withOffset(CGVector(dx: frame.midX - app.frame.minX,
-                                             dy: frame.midY - app.frame.minY)).tap()
-                }
+            if bounds.contains(option.frame) && whole(option, app: app, chrome: true) {
+                try chromeTap(option, app: app)
                 return
             }
             let frame = option.frame
