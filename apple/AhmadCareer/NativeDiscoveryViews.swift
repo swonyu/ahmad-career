@@ -297,6 +297,13 @@ struct NativeCVJobResults: View {
                                     .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
                             }
                         }
+                        if job.stale {
+                            Text(l10n("Earlier result · confirm the posting is still open"))
+                                .font(.caption)
+                                .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.freshness.\(job.id)")
+                        }
                         if let program = result.program {
                             Text(l10n(program.rawValue))
                                 .font(.caption)

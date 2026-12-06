@@ -1210,9 +1210,14 @@ final class CVJobSearch: ObservableObject {
         var id: String { job.id }
     }
 
-    private struct Request {
+    private struct Request: Equatable {
         let query: DiscoveryQuery
         var cursor: String? = nil
+    }
+    private struct QueryCoverage {
+        let query: DiscoveryQuery
+        let totalMatches: Int
+        var rawIDs: Set<String>
     }
     private enum RoleFamily { case software, supply, healthcare }
 
@@ -1328,6 +1333,8 @@ final class CVJobSearch: ObservableObject {
     private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
     private var started = false
     private var seen = Set<String>()
+    private var completedPages: [Request] = []
+    private var coverage: [QueryCoverage] = []
     private var nextPages: [Request] = []
     static let postingWindowDays = 30
 
@@ -1361,9 +1368,14 @@ final class CVJobSearch: ObservableObject {
         started = true
         isLoading = true
         let now = Date()
-        // Each licensed page is a current observation and must be refreshed before showing it again.
-        results.removeAll { $0.job.provider == "headcount" || !Self.recentlyPosted($0.job, now: now) }
-        seen = Set(results.map { MobileApplicationPolicy.jobIdentity($0.job.url) })
+        // Keep earlier rows readable while refreshing, without presenting them
+        // as observations from this attempt. Licensed rows remain transient.
+        results = results.filter {
+            $0.job.provider != "headcount" && Self.publicationDateWithinWindow($0.job, now: now) != nil
+        }.map(Self.earlierResult)
+        seen = []
+        completedPages = []
+        coverage = []
         defer {
             if Task.isCancelled { started = false }
             isLoading = false
@@ -1376,7 +1388,40 @@ final class CVJobSearch: ObservableObject {
             group.addTask { await self.loadHostedBoards() }
             group.addTask { await self.loadLicensedFeed() }
         }
-        if !Task.isCancelled { await fetchNextPages() }
+        if !Task.isCancelled {
+            await fetchNextPages()
+            retireUnobservedRowsIfComplete()
+        }
+    }
+
+    private static func earlierResult(_ result: Result) -> Result {
+        var job = result.job
+        job.stale = true
+        return Result(job: job, basis: result.basis, inCVCity: result.inCVCity,
+                      employerType: result.employerType, program: result.program, publishedAt: result.publishedAt)
+    }
+
+    private func retireUnobservedRowsIfComplete() {
+        guard !Task.isCancelled, !incomplete, nextPages.isEmpty else { return }
+        results.removeAll { $0.job.stale }
+    }
+
+    private func recordCoverage(_ page: DiscoveryPage, query: DiscoveryQuery, cursor: String?) {
+        let requested = Set(query.sources)
+        if !requested.isEmpty, requested != Set(page.sources.map(\.id)) { incomplete = true }
+        let rawIDs = Set(page.jobs.map(\.id))
+        if cursor == nil {
+            coverage.removeAll { $0.query == query }
+            coverage.append(QueryCoverage(query: query, totalMatches: page.totalMatches, rawIDs: rawIDs))
+        } else if let index = coverage.firstIndex(where: { $0.query == query }) {
+            incomplete = incomplete || coverage[index].totalMatches != page.totalMatches
+            coverage[index].rawIDs.formUnion(rawIDs)
+        } else {
+            incomplete = true
+            return
+        }
+        if page.nextCursor == nil, let current = coverage.first(where: { $0.query == query }),
+           current.rawIDs.count != current.totalMatches { incomplete = true }
     }
 
     private func loadDirectBoards() async {
@@ -1413,10 +1458,10 @@ final class CVJobSearch: ObservableObject {
         }
         let saudiIDs = catalog?.sources.filter { $0.employerCountry == "SA" }.map(\.id) ?? []
         let fallbackIDs = saudiIDs.isEmpty ? ids : saudiIDs
-        if let alternative = targets.dropFirst().first, results.lazy.filter(\.basis.direct).count < 20 {
+        if let alternative = targets.dropFirst().first, results.lazy.filter({ $0.basis.direct && !$0.job.stale }).count < 20 {
             guard await fetch(requests(fallbackIDs, keywords: alternative.label)) else { return }
         }
-        if results.lazy.filter(\.basis.direct).count < 20 {
+        if results.lazy.filter({ $0.basis.direct && !$0.job.stale }).count < 20 {
             _ = await fetch(requests(fallbackIDs, keywords: ""))
         }
     }
@@ -1426,6 +1471,7 @@ final class CVJobSearch: ObservableObject {
         isLoading = true
         defer { isLoading = false; paginationRevision += 1 }
         await fetchNextPages()
+        retireUnobservedRowsIfComplete()
     }
 
     private func fetchNextPages() async {
@@ -1459,10 +1505,26 @@ final class CVJobSearch: ObservableObject {
                     page = recovered
                 }
                 guard !Task.isCancelled else { return false }
+                let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
+                let repeatedStale = Set(page.jobs.filter(\.stale).map { $0.sourceId + "\u{0}" + $0.id })
+                results = results.map { result in
+                    weakened.contains(result.job.sourceId)
+                        || repeatedStale.contains(result.job.sourceId + "\u{0}" + result.job.id)
+                        ? Self.earlierResult(result) : result
+                }
                 incomplete = incomplete || page.status != "complete" || page.limited
-                appendSaudiJobs(page.jobs)
-                if let cursor = page.nextCursor, cursor != request.cursor {
-                    nextPages.append(Request(query: request.query, cursor: cursor))
+                    || page.sources.contains { $0.limited || $0.error != nil || weakened.contains($0.id) }
+                    || !repeatedStale.isEmpty
+                recordCoverage(page, query: query, cursor: request.cursor)
+                appendSaudiJobs(page.jobs.filter { !weakened.contains($0.sourceId) })
+                completedPages.append(Request(query: query, cursor: request.cursor))
+                if let cursor = page.nextCursor {
+                    let next = Request(query: query, cursor: cursor)
+                    if completedPages.contains(next) {
+                        incomplete = true
+                    } else if !nextPages.contains(next) {
+                        nextPages.append(next)
+                    }
                 }
             } catch {
                 guard !Task.isCancelled else { return false }
@@ -1479,7 +1541,13 @@ final class CVJobSearch: ObservableObject {
         let targetTerms = Set(targets.flatMap(\.occupation))
         let seeksGenericTraining = !targetTerms.isDisjoint(with: Self.trainingWords)
         let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
-        var incoming: [Result] = []
+        var merged = results
+        var byURL: [String: Int] = [:], byID: [String: Int] = [:]
+        for (index, result) in merged.enumerated() {
+            byURL[MobileApplicationPolicy.jobIdentity(result.job.url)] = index
+            byID[result.id] = index
+        }
+        var changed = false
         for job in jobs {
             guard SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country),
                   let date = Self.recentPublicationDate(job, now: now) else { continue }
@@ -1510,14 +1578,41 @@ final class CVJobSearch: ObservableObject {
                 continue
             }
             let identity = MobileApplicationPolicy.jobIdentity(job.url)
-            guard !identity.isEmpty, seen.insert(identity).inserted else { continue }
-            incoming.append(Result(job: job, basis: basis,
-                                   inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
-                                   employerType: DiscoveryPresentation.employerType(job),
-                                   program: posting.program, publishedAt: date))
+            guard !identity.isEmpty else { continue }
+            if let index = byID[job.id] {
+                let previous = merged[index].job
+                let previousURL = MobileApplicationPolicy.jobIdentity(previous.url)
+                // A repeated row id cannot denote a second current URL or board.
+                // Preserve the first evidence instead of creating duplicate SwiftUI ids.
+                if previous.sourceId != job.sourceId || previous.provider != job.provider
+                    || (previousURL != identity && seen.contains(previousURL))
+                    || (byURL[identity] != nil && byURL[identity] != index) {
+                    incomplete = true
+                    continue
+                }
+            }
+            let index = byURL[identity] ?? byID[job.id]
+            if seen.contains(identity), let index, !merged[index].job.stale { continue }
+            let current = Result(job: job, basis: basis,
+                                 inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
+                                 employerType: DiscoveryPresentation.employerType(job),
+                                 program: posting.program, publishedAt: date)
+            if let index {
+                byURL.removeValue(forKey: MobileApplicationPolicy.jobIdentity(merged[index].job.url))
+                byID.removeValue(forKey: merged[index].id)
+                merged[index] = current
+                byURL[identity] = index
+                byID[job.id] = index
+            } else {
+                byURL[identity] = merged.count
+                byID[job.id] = merged.count
+                merged.append(current)
+            }
+            seen.insert(identity)
+            changed = true
         }
-        if !incoming.isEmpty {
-            results = (results + incoming).sorted { first, second in
+        if changed {
+            results = merged.sorted { first, second in
                 if first.inCVCity != second.inCVCity { return first.inCVCity }
                 if first.publishedAt != second.publishedAt { return first.publishedAt > second.publishedAt }
                 return first.id < second.id
@@ -1651,7 +1746,12 @@ final class CVJobSearch: ObservableObject {
     }
 
     private static func recentPublicationDate(_ job: DiscoveryJob, now: Date) -> Date? {
-        guard !job.stale, let published = job.publishedAt.flatMap(CareerFeed.parsedDate), published <= now else { return nil }
+        guard !job.stale else { return nil }
+        return publicationDateWithinWindow(job, now: now)
+    }
+
+    private static func publicationDateWithinWindow(_ job: DiscoveryJob, now: Date) -> Date? {
+        guard let published = job.publishedAt.flatMap(CareerFeed.parsedDate), published <= now else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
         guard let firstDay = calendar.date(byAdding: .day, value: 1 - postingWindowDays,
