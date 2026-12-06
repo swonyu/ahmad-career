@@ -5,6 +5,29 @@ import XCTest
 /// The acceptance sink records posts in the fixture folder. No system notification is sent.
 @MainActor
 final class SearchAlertWriteRecoveryTests: XCTestCase {
+    func testArabicNativeCopyIsolatesMultipleLatinTokensAndFormattedArguments() {
+        let copy = NativeCopy(locale: Locale(identifier: "ar"))
+        let direct = copy("The hosted service offers ChatGPT sign-in and, when configured, direct Google or LinkedIn sign-in to create or recover your workspace. It stores the provider identifier, provider-asserted account email, saved profile and CV, opportunities, review choices and submission results. Matching emails do not merge accounts. A one-time code connects this phone to the selected workspace.")
+        for token in ["ChatGPT", "Google", "LinkedIn"] {
+            XCTAssertTrue(direct.contains("\u{2068}" + token + "\u{2069}"), "Expected isolated token: " + token)
+        }
+
+        let template = copy("The latest saved PDF will be used: CV.pdf")
+        XCTAssertTrue(template.contains("\u{2068}PDF\u{2069}"))
+        XCTAssertTrue(template.contains("\u{2068}CV.pdf\u{2069}"))
+        XCTAssertTrue(template.contains("سيُستخدم أحدث ملف"))
+
+        let formatted = copy.format("Career Finder · {0}", ["QA"])
+        XCTAssertTrue(formatted.contains("\u{2068}Career\u{2069}"))
+        XCTAssertTrue(formatted.contains("\u{2068}Finder\u{2069}"))
+        XCTAssertTrue(formatted.contains("\u{2068}QA\u{2069}"))
+
+        let importedCV = "CV: Saleh Alayed — Python / SQL"
+        let employerText = "Apply via Greenhouse: https://example.test/jobs/123"
+        XCTAssertEqual(copy.displayValue(.string(importedCV)), importedCV)
+        XCTAssertEqual(copy.displayValue(.string(employerText)), employerText)
+    }
+
     private struct Fixture {
         let root: URL
         let discovery: CareerDiscoveryStore

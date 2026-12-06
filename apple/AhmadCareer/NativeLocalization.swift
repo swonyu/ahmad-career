@@ -206,13 +206,27 @@ struct NativeCopy {
         }
         return result
     }
+    /// Keep Latin product names and acronyms in Arabic app copy in their own bidi isolate.
+    /// This applies only to localized app-owned text, never imported CV or employer payloads.
+    private func isolateLatinRuns(_ text: String) -> String {
+        let expression = try! NSRegularExpression(pattern: "[A-Za-z][A-Za-z0-9._+-]*")
+        let matches = expression.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        var result = text
+        for match in matches.reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            let token = String(result[range])
+            result.replaceSubrange(range, with: "\u{2068}" + token + "\u{2069}")
+        }
+        return result
+    }
+
     func callAsFunction(_ text: String) -> String {
         guard isArabic else { return text }
-        if let direct = value(text) { return direct }
+        if let direct = value(text) { return isolateLatinRuns(direct) }
         guard text.utf16.count <= 12_000 else { return text }
         for template in Self.templates {
             guard let arguments = arguments(in: text, for: template), let translated = value(template.key) else { continue }
-            return interpolate(translated, arguments)
+            return interpolate(isolateLatinRuns(translated), arguments)
         }
         return text
     }
@@ -221,7 +235,8 @@ struct NativeCopy {
         nativeDisplayValue(value, appCopy: { self($0) })
     }
     func format(_ key: String, _ arguments: [String]) -> String {
-        interpolate(isArabic ? value(key) ?? key : key, arguments)
+        let translated = isArabic ? value(key) ?? key : key
+        return interpolate(isArabic ? isolateLatinRuns(translated) : translated, arguments)
     }
     /// App errors only. Unknown details are preserved under a general localized prefix.
     func message(_ text: String) -> String {

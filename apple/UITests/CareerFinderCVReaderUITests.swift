@@ -431,6 +431,23 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("ahmad-live-saudi-results", app: app)
     }
 
+    func testArabicHomeShowsLocalizedCVFirstAction() throws {
+        language = "ar"
+        phase = "cv-reader"
+        fixtureID = UUID().uuidString
+        let app = try launchIsolatedGuest()
+        try tab("Start", "البداية", app: app)
+        let action = app.buttons["home.addCV"]
+        let description = "أضف سيرتك الذاتية للعثور على وظائف حديثة في القطاعين الحكومي والخاص."
+        let actionLabel = "ابحث عن وظائف بسيرتي الذاتية"
+        try wait("The Arabic Start screen presents the CV import action", app: app) {
+            action.exists && action.label.contains(actionLabel)
+                && app.staticTexts[description].exists
+        }
+        try require(action.label.contains(actionLabel) && app.staticTexts[description].exists,
+                    "The primary CV action and supporting description are localized in Arabic", app: app)
+    }
+
     func testHomeCVFindsTheRequestedTrainingProgram() throws {
         for language in ["en", "ar"] {
             try configure(language)
