@@ -1,5 +1,25 @@
 import Foundation
 
+/// A decorative initial from the supplied name, never an identity or verification badge.
+enum NativeEmployerInitial {
+    static func glyph(for company: String) -> String? {
+        let initial = company.first { character in
+            character.unicodeScalars.contains { scalar in
+                // Tatweel and standalone vowel marks must not become initials.
+                guard scalar.value != 0x0640 else { return false }
+                switch scalar.properties.generalCategory {
+                case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter,
+                     .modifierLetter, .otherLetter, .decimalNumber:
+                    return true
+                default:
+                    return false
+                }
+            }
+        }
+        return initial.map(String.init)
+    }
+}
+
 /// Keep the translated credit and its direction controls intact while making
 /// the data provider and licence available from both results and job details.
 enum NativeJobSourceCredit {
@@ -440,11 +460,24 @@ struct NativeCVJobResults: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("cvResults.job.title.\(job.id)")
                         if !job.company.isEmpty {
-                            Text(job.company)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(NativeDesign.text)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("cvResults.job.employer.\(job.id)")
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                if !dynamicTypeSize.isAccessibilitySize,
+                                   let initial = NativeEmployerInitial.glyph(for: job.company) {
+                                    Text(verbatim: initial)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(NativeDesign.accent)
+                                        .frame(minWidth: 12)
+                                        .padding(.horizontal, 3)
+                                        .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 4))
+                                        .fixedSize()
+                                        .accessibilityHidden(true)
+                                }
+                                Text(job.company)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(NativeDesign.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("cvResults.job.employer.\(job.id)")
+                            }
                         }
                         if !job.location.isEmpty {
                             Text(job.location)
