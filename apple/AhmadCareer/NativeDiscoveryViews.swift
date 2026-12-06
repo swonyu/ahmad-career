@@ -232,24 +232,76 @@ struct NativeCVJobResults: View {
         Section {
             ForEach(results) { result in
                 let job = result.job
-                let employer = [job.company, job.location].filter { !$0.isEmpty }.joined(separator: " · ")
                 let sector = result.employerType
-                let details = [sector.map { l10n($0.shortLabelKey) }, result.program.map { l10n($0.rawValue) },
-                               l10n.postingAge(result.publishedAt)]
-                    .compactMap { $0 }.joined(separator: " · ")
+                let matchLabel = l10n(result.basis.direct ? "Jobs matching your CV" : "Related jobs in Saudi Arabia")
+                let postingAge = l10n.postingAge(result.publishedAt)
 
                 NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,
                                           cvCity: result.inCVCity ? search.cvCity : nil) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text(job.title)
                             .font(.headline)
                             .foregroundStyle(NativeDesign.text)
-                        Text(employer)
-                            .font(.subheadline)
-                            .foregroundStyle(NativeDesign.muted)
-                        Text(details)
-                            .font(.caption)
-                            .foregroundStyle(sector == nil ? NativeDesign.muted : NativeDesign.accent)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("cvResults.job.title.\(job.id)")
+                        if !job.company.isEmpty {
+                            Text(job.company)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(NativeDesign.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.employer.\(job.id)")
+                        }
+                        if !job.location.isEmpty {
+                            Text(job.location)
+                                .font(.subheadline)
+                                .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.city.\(job.id)")
+                        }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .center, spacing: 8) {
+                                Text(matchLabel)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(NativeDesign.accent)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(NativeDesign.accentSurface, in: Capsule())
+                                    .accessibilityIdentifier("cvResults.job.match.\(job.id)")
+                                if let sector {
+                                    Label(l10n(sector.shortLabelKey), systemImage: sector.symbolName)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(NativeDesign.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("cvResults.job.sector.\(job.id)")
+                                }
+                                Text(postingAge)
+                                    .font(.caption)
+                                    .foregroundStyle(NativeDesign.muted)
+                                    .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
+                            }
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(matchLabel)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(NativeDesign.accent)
+                                    .accessibilityIdentifier("cvResults.job.match.\(job.id)")
+                                if let sector {
+                                    Label(l10n(sector.shortLabelKey), systemImage: sector.symbolName)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(NativeDesign.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("cvResults.job.sector.\(job.id)")
+                                }
+                                Text(postingAge)
+                                    .font(.caption)
+                                    .foregroundStyle(NativeDesign.muted)
+                                    .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
+                            }
+                        }
+                        if let program = result.program {
+                            Text(l10n(program.rawValue))
+                                .font(.caption)
+                                .foregroundStyle(NativeDesign.muted)
+                        }
                         if let pay = l10n.publishedPay(job.publishedPay) {
                             Label(pay, systemImage: "banknote")
                                 .font(.caption)

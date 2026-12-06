@@ -294,7 +294,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let otherJob = app.buttons["discovery.job.fixture-cv-other"]
             let saudiResults = app.navigationBars[localized("Recent Saudi jobs", "وظائف حديثة في السعودية")]
             try wait("Choosing the PDF recovers the unavailable board and shows Saudi jobs", app: app, timeout: 35) {
-                searchTab.isSelected && saudiResults.exists && matchingJob.exists && widerJob.exists
+                searchTab.isSelected && saudiResults.exists && widerJob.exists
             }
             let more = app.buttons["discovery.job.fixture-cv-paged"]
             try wait("More matching jobs load without a search or paging button", app: app, timeout: 20) {
@@ -303,9 +303,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(app.tabBars.buttons.count == 4
                         && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists,
                         "The CV opens results through the four-tab app", app: app)
-            try require(matchingJob.label.localizedCaseInsensitiveContains("Software Engineer")
-                        && app.buttons.matching(identifier: "discovery.job.fixture-engineer").count == 1,
-                        "Each direct match is shown once", app: app)
+            try require(widerJob.label.localizedCaseInsensitiveContains("Software Engineer")
+                        && app.buttons.matching(identifier: "discovery.job.fixture-engineer-wide").count == 1,
+                        "Each eligible direct match is shown once", app: app)
             try require(["fixture-cv-foreign", "fixture-cv-foreign-page", "fixture-cv-remote", "fixture-cv-unrelated",
                          "fixture-cv-old", "fixture-cv-undated", "fixture-cv-stale"]
                         .allSatisfy { !app.buttons["discovery.job." + $0].exists },
@@ -320,6 +320,19 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(privateSector.label.contains(localized("Private sector", "القطاع الخاص")) &&
                         privateSector.label.contains("البرمجيات"),
                 "An English CV finds an Arabic equivalent with the bilingual sector label", app: app)
+            let directMatch = app.staticTexts["cvResults.job.match.fixture-engineer-wide"]
+            let governmentSector = app.staticTexts["cvResults.job.sector.headcount:sa:fixture-government"]
+            let privateSectorLabel = app.staticTexts["cvResults.job.sector.headcount:sa:fixture-private"]
+            try require(directMatch.exists && directMatch.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
+                "The eligible direct match is clearly labeled in both languages", app: app)
+            try require(governmentSector.exists && governmentSector.label.contains(localized("Government role", "وظيفة حكومية")) &&
+                        privateSectorLabel.exists && privateSectorLabel.label.contains(localized("Private sector", "القطاع الخاص")),
+                "Verified government and private-sector signals remain explicit on their rows", app: app)
+            let governmentEmployer = app.staticTexts["cvResults.job.employer.headcount:sa:fixture-government"]
+            let governmentCity = app.staticTexts["cvResults.job.city.headcount:sa:fixture-government"]
+            let governmentAge = app.staticTexts["cvResults.job.postingAge.headcount:sa:fixture-government"]
+            try require(governmentEmployer.exists && governmentCity.exists && governmentAge.exists && !governmentAge.label.isEmpty,
+                "Employer, city and posting age have separate readable row fields", app: app)
             try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
                 "The CV results do not send jobseekers to external search screens", app: app)
             captureCV("home-cv-first-screen-" + language, app: app)
@@ -367,7 +380,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try selectCVFilter(app.buttons[localized("Clear search filters", "مسح مرشحات البحث")], from: filters, app: app)
             try wait("Clearing filters restores both sectors and other cities", app: app) {
-                government.exists && privateSector.exists && matchingJob.exists
+                government.exists && privateSector.exists && widerJob.exists
             }
             // The prefetched match makes the list longer. Scroll only after asserting it was loaded.
             try reveal(otherJob, app: app)
@@ -457,6 +470,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists &&
                         !app.staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists,
                 "The CV results distinguish a related opening from a direct match", app: app)
+            let relatedMatch = app.staticTexts["cvResults.job.match.fixture-cv-other"]
+            try require(relatedMatch.exists &&
+                        relatedMatch.label == localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية"),
+                "The related result itself carries the bilingual related-match label", app: app)
             captureCV("home-cv-related-only-" + language, app: app)
             app.terminate()
         }
