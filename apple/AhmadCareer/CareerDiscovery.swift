@@ -822,6 +822,15 @@ enum SaudiCVEmployerBoards {
         return url.host == "apply.workable.com" &&
             url.percentEncodedPath.range(of: #"^/foodics/j/[A-Za-z0-9]{1,64}/?$"#, options: .regularExpression) != nil
     }
+    // Saudia's public SAP tile board exposes five jobs per page. Keep a finite
+    // twelve-page window so boards larger than the old four-page scan are covered
+    // without allowing a server-reported total to create unbounded requests.
+    static let sapTilePageSize = 5
+    static let sapTileMaximumPages = 12
+    static func sapTilePageOffsets() -> [Int] {
+        stride(from: 0, to: sapTilePageSize * sapTileMaximumPages, by: sapTilePageSize).map { $0 }
+    }
+
     private static let oracleBoards = [
         (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
         (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
@@ -970,11 +979,10 @@ enum SaudiCVEmployerBoards {
                                  session: URLSession, now: Date) async -> Snapshot {
         let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
         let anchors = try! NSRegularExpression(pattern: titlePattern)
-        let pageSize = 5
         var paths: [String: (path: String, title: String)] = [:]
         var complete = false
-        // ponytail: only scan the four newest public pages per source; surface a partial check beyond that.
-        for offset in stride(from: 0, to: 20, by: pageSize) {
+        // Scan a finite newest-first window; remaining postings stay explicitly partial.
+        for offset in sapTilePageOffsets() {
             let url = URL(string: origin + "/search/?q=&startrow=\(offset)&sortColumn=referencedate&sortDirection=desc&locale=en_GB")!
             guard let data = try? await CareerFeed.responseData(publicRequest(url, accept: "text/html"), session: session, limit: 1_000_000),
                   let html = String(data: data, encoding: .utf8) else { break }

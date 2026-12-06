@@ -1536,6 +1536,12 @@ private final class DiscoverySuite {
         scenarios += 1
     }
     private func runSaudiPostingChecks() throws {
+        let syntheticJobCount = 21
+        let offsets = SaudiCVEmployerBoards.sapTilePageOffsets()
+        let syntheticOffsets = offsets.filter { $0 < syntheticJobCount }
+        try check(syntheticOffsets == [0, 5, 10, 15, 20]
+            && offsets.count == SaudiCVEmployerBoards.sapTileMaximumPages && offsets.last == 55,
+            "A synthetic 21-job Saudia board reaches page five while the request plan remains capped at twelve pages")
         let now = ISO8601DateFormatter().date(from: "2026-12-06T12:00:00Z")!
         let origin = "https://careers.zatca.gov.sa"
         func posting(_ address: String, posted: String = "Fri Dec 04 02:00:00 UTC 2026",
