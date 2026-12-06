@@ -800,6 +800,7 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         try tap(button("saved.organization", app: app), app: app, forward: false)
         let option = app.buttons.matching(NSPredicate(format: "label == %@", title)).element
         try wait("Organization menu exposes \(title)", app: app) { option.exists }
+        for _ in 0..<6 where !whole(option, app: app, chrome: true) { try scroll(170, app: app) }
         try chromeTap(option, app: app)
     }
     private func snapshot(_ name: String, app: XCUIApplication) {
@@ -819,6 +820,10 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         print("Saved organization fixtureID=\(fixtureID) locale=\(language) largeText=\(largeText)")
         var app = try launch()
         try require(whole(button("saved.organization", app: app), app: app), "Organization is reachable without setup", app: app)
+        if accessible {
+            try require(button("saved.organization", app: app).frame.height < 250,
+                "The large-text organizer leaves room for the Saved list", app: app)
+        }
         try require(organizationValue(app).contains(localized("Job title", "المسمى الوظيفي")), "Default is title order", app: app)
         if arabic {
             try wait("Arabic title order starts with the Arabic payroll role", app: app) { savedRow(119, app: app).exists }
