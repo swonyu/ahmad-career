@@ -125,6 +125,28 @@ struct NativeCVResultCityFilter {
     }
 }
 
+enum NativeCVResultSector: String, CaseIterable {
+    case all = "All sectors"
+    case government = "Government"
+    case privateSector = "Private sector"
+
+    func includes(_ employer: DiscoveryEmployerType?) -> Bool {
+        switch self {
+        case .all: return true
+        case .government: return employer == .government
+        case .privateSector: return employer == .privateSector
+        }
+    }
+
+    @MainActor
+    static func choices(for search: CVJobSearch, selected: Self) -> [Self] {
+        if search.isAwaitingInitialSearch || search.isLoading || search.canLoadMore { return allCases }
+        return allCases.filter { option in
+            option == .all || option == selected || search.results.contains { option.includes($0.employerType) }
+        }
+    }
+}
+
 #if os(iOS)
 import PDFKit
 import SwiftUI
@@ -201,25 +223,11 @@ private struct NativeSearchInlineAdCard: View {
 }
 
 struct NativeCVJobResults: View {
-    private enum Sector: String, CaseIterable {
-        case all = "All sectors"
-        case government = "Government"
-        case privateSector = "Private sector"
-
-        func includes(_ employer: DiscoveryEmployerType?) -> Bool {
-            switch self {
-            case .all: return true
-            case .government: return employer == .government
-            case .privateSector: return employer == .privateSector
-            }
-        }
-    }
-
     @ObservedObject var search: CVJobSearch
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
-    @State private var sector = Sector.all
+    @State private var sector = NativeCVResultSector.all
     @State private var cityFilter = NativeCVResultCityFilter()
     @State private var showsFilters = false
     @State private var maxFilterHeight: CGFloat?
@@ -479,10 +487,13 @@ struct NativeCVJobResults: View {
     private var filterSheet: some View {
         NavigationStack {
             NativeForm {
-                Section(l10n("Employer sector")) {
-                    ForEach(Sector.allCases, id: \.self) { option in
-                        filterRow(option.rawValue, selected: sector == option) { sector = option }
-                            .accessibilityIdentifier("cvResults.sector." + option.rawValue)
+                let sectorChoices = NativeCVResultSector.choices(for: search, selected: sector)
+                if sectorChoices.count > 1 {
+                    Section(l10n("Employer sector")) {
+                        ForEach(sectorChoices, id: \.self) { option in
+                            filterRow(option.rawValue, selected: sector == option) { sector = option }
+                                .accessibilityIdentifier("cvResults.sector." + option.rawValue)
+                        }
                     }
                 }
                 Section(l10n("City")) {

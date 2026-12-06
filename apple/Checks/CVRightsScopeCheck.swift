@@ -71,13 +71,13 @@ private struct CVRightsScopeCheck {
         print("PASS " + name)
     }
     static func job(_ id: String, provider: String = "headcount", country: String = "SA",
-                    daysOld: Double = 1) -> DiscoveryJob {
+                    daysOld: Double = 1, url: String? = nil) -> DiscoveryJob {
         let date = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-daysOld * 86_400))
         return DiscoveryJob(id: provider == "headcount" ? "headcount:sa:" + id : "lever:global:fictional:" + id,
             sourceId: provider == "headcount" ? "headcount:sa" : "lever:global:fictional",
             sourceName: provider == "headcount" ? "Headcount Labs" : "Fictional employer", provider: provider,
             title: "Software Engineer", company: "",
-            url: "https://careers.example.org/jobs/" + id, location: "Riyadh, Saudi Arabia", country: country,
+            url: url ?? "https://careers.example.org/jobs/" + id, location: "Riyadh, Saudi Arabia", country: country,
             remote: false, summary: "", publishedAt: date, updatedAt: nil, checkedAt: date,
             stale: false, autoApplySupported: false)
     }
@@ -103,6 +103,23 @@ private struct CVRightsScopeCheck {
         await cv.retry()
         check(cv.results.isEmpty && !cv.incomplete && cv.coverageWarning == nil,
               "configured complete empty feed is a checked zero")
+
+        let sectorService = RightsFixture()
+        let unclassified = job("unknown")
+        let government = job("government", url: "https://careers.zatca.gov.sa/job/Riyadh-Fictional/1234/")
+        sectorService.feed = [unclassified, government]
+        let sectorSearch = CVJobSearch(profile: profile, service: sectorService)
+        typealias Sector = NativeCVResultSector
+        check(Sector.choices(for: sectorSearch, selected: .all) == Sector.allCases,
+              "CV sector choices stay available while the initial search is pending")
+        await sectorSearch.start()
+        check(Sector.choices(for: sectorSearch, selected: .all) == [.all, .government],
+              "mixed CV results offer the verified sector alongside All sectors")
+        sectorService.feed = [unclassified]
+        await sectorSearch.retry()
+        check(Sector.choices(for: sectorSearch, selected: .government) == [.all, .government] &&
+              Sector.choices(for: sectorSearch, selected: .all) == [.all],
+              "unknown-only CV results retain a selected sector until it is cleared")
 
         let preferenceName = "career-rights-fixture-" + UUID().uuidString
         let preferences = UserDefaults(suiteName: preferenceName)!
