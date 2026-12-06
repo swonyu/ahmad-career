@@ -511,15 +511,31 @@ import AppIntents
 import AppIntentsTesting
 
 final class CareerFinderSystemIntentTests: XCTestCase {
+    private let rightsUnavailableEnglish = "In-app employer-board search is unavailable while source display rights are reviewed."
+
     @MainActor
-    private func launchOfflineIntentHost() -> XCUIApplication {
+    private func launchOfflineIntentHost(language: String = "en") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launchEnvironment["CAREER_UI_TEST_ID"] = UUID().uuidString
+        let fixture = UUID().uuidString
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
+                               "-career.display.language.acceptance.\(fixture)", language]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixture
         app.launchEnvironment["CAREER_UI_APPLICATION_AVAILABILITY"] = "disabled"
         app.launch()
         XCTAssertTrue(app.staticTexts["acceptance.offline"].waitForExistence(timeout: 15))
         return app
+    }
+
+    @MainActor
+    private func assertRightsUnavailable(_ expected: String, file: StaticString = #filePath, line: UInt = #line,
+                                         run: () async throws -> Void) async {
+        do {
+            try await run()
+            XCTFail("Expected the employer-board rights notice.", file: file, line: line)
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains(expected),
+                          "Expected the localized rights notice, got: \(error.localizedDescription)", file: file, line: line)
+        }
     }
 
     @MainActor
@@ -543,26 +559,28 @@ final class CareerFinderSystemIntentTests: XCTestCase {
     }
 
     @MainActor
-    func testSearchJobsThroughShortcuts() async throws {
+    func testSearchJobsThroughShortcutsReportsLocalizedRightsUnavailability() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
-        _ = launchOfflineIntentHost()
-        let definitions = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
-
-        let search = definitions.intents["SearchJobsIntent"].makeIntent(role: "Interface designer", city: "Remote")
-        let first: Int = try await search.run().value
-        XCTAssertEqual(first, 1, "The shortcut should return the verified total from its offline acceptance source.")
-        let repeated: Int = try await search.run().value
-        XCTAssertEqual(repeated, first, "Repeated runs should return the same deterministic count.")
+        for (language, expected) in [
+            ("en", rightsUnavailableEnglish),
+            ("ar", "البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر.")
+        ] {
+            let app = launchOfflineIntentHost(language: language)
+            defer { app.terminate() }
+            let search = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
+                .intents["SearchJobsIntent"].makeIntent(role: "Interface designer", city: "Remote")
+            await assertRightsUnavailable(expected) { _ = try await search.run() }
+        }
     }
 
     @MainActor
-    func testSiriSearchSchemaAcceptsValidCriteria() async throws {
+    func testSiriSearchSchemaReportsRightsUnavailabilityForValidCriteria() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("The in-app search schema requires iOS 27.") }
         _ = launchOfflineIntentHost()
         let intent = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
             .intents["SearchInCareerFinderIntent"]
             .makeIntent(criteria: StringSearchCriteria(term: "Interface designer"))
-        _ = try await intent.run()
+        await assertRightsUnavailable(rightsUnavailableEnglish) { _ = try await intent.run() }
     }
 
     @MainActor
@@ -599,18 +617,12 @@ final class CareerFinderSystemIntentTests: XCTestCase {
     }
 
     @MainActor
-    func testWatchedSearchWithoutSavedWatchThrowsInsteadOfReturningZero() async throws {
+    func testWatchedSearchThroughShortcutsReportsRightsUnavailability() async throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("System intent testing requires iOS 27.") }
         _ = launchOfflineIntentHost()
         let definitions = IntentDefinitions(bundleIdentifier: "com.ahmadalayed.career")
         let intent = definitions.intents["CheckWatchedSearchIntent"].makeIntent()
-        do {
-            let _: Int = try await intent.run().value
-            XCTFail("No saved watch must not become a successful zero-new-jobs result.")
-        } catch {
-            XCTAssertTrue(error.localizedDescription.localizedCaseInsensitiveContains("watched search"),
-                "Expected the localized missing-watch failure, got: \(error.localizedDescription)")
-        }
+        await assertRightsUnavailable(rightsUnavailableEnglish) { _ = try await intent.run() }
     }
 }
 #endif
