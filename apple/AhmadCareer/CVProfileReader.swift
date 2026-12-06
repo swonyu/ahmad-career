@@ -366,7 +366,13 @@ enum CVProfileReader {
                     if ocr.clipped { limitations.insert(.ocrLimit) }
                     if !ocr.value.isEmpty { pageLines.append(ocr.value); scanned = true }
                     if textLetters < 20 { scanned = true }
-                } catch { limitations.insert(.ocrFailed) }
+                } catch {
+                    limitations.insert(.ocrFailed)
+                    if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" {
+                        let failure = error as NSError
+                        FileHandle.standardError.write(Data("CV OCR failed: \(failure.domain) \(failure.code)\n".utf8))
+                    }
+                }
             } else {
                 limitations.insert(.ocrFailed)
             }
