@@ -226,11 +226,11 @@ struct CVProfileReaderCheck {
         print("PASS Markdown CV title, city, country and reference separation in English, Arabic and mixed text")
     }
 
-    private static func checkOrdinaryCVOccupations() {
-        let occupations = ["Legal Counsel", "Fitness Trainer", "ممثل خدمة العملاء"]
+    private static func checkOrdinaryCVOccupations() async {
+        let occupations = ["Legal Counsel", "Fitness Trainer", "Accountant", "Software Engineer", "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء"]
         var failures: [String] = []
         for occupation in occupations {
-            let arabic = occupation == "ممثل خدمة العملاء"
+            let arabic = occupation.first?.isASCII == false
             let name = arabic ? "ندى مثال" : "Avery Example"
             let contact = arabic ? "المدينة: الرياض\nالبريد: ordinary@example.test"
                 : "City: Riyadh\nEmail: ordinary@example.test"
@@ -244,6 +244,8 @@ struct CVProfileReaderCheck {
             let unrelated = arabic ? "المشاريع\nأرسلت سجلات المشروع إلى \(occupation)."
                 : "Projects\nWe routed records to the \(occupation)."
             let cases: [(String, String, String?)] = [
+                ("title first", [occupation, contact].joined(separator: "\n"), occupation),
+                ("title beneath labeled identity", [arabic ? "الاسم: ندى مثال" : "Name: Avery Example", occupation, contact].joined(separator: "\n"), occupation),
                 ("header", [name, occupation, contact].joined(separator: "\n"), occupation),
                 ("single employment", [name, contact, employment].joined(separator: "\n"), occupation),
                 ("bulleted employment", [name, contact, workSection, "• \(occupation) | \(employer)"].joined(separator: "\n"), occupation),
@@ -251,6 +253,7 @@ struct CVProfileReaderCheck {
                 ("referee title", [name, contact, references].joined(separator: "\n"), nil),
                 ("bulleted referee title", [name, contact, references.replacingOccurrences(of: "\n\(occupation)", with: "\n• \(occupation)")].joined(separator: "\n"), nil),
                 ("unrelated body sentence", [name, contact, unrelated].joined(separator: "\n"), nil),
+                ("plain project entry", [name, contact, projectSection, occupation].joined(separator: "\n"), nil),
                 ("bulleted project entry", [name, contact, projectSection, "• \(occupation)"].joined(separator: "\n"), nil)
             ]
             for (label, text, expected) in cases {
@@ -274,12 +277,25 @@ struct CVProfileReaderCheck {
         check(CVProfileReader.jobSearchProfile(from: singleTitle).headline == "Accountant"
             && singleTitle.sections.contains { $0.text.hasPrefix("- Accountant |") },
               "A single-word work role with a dash bullet is searchable while the printed row remains intact")
-        print("PASS ordinary CV occupations: 4 titles, 10 positive and 15 negative fictional cases")
+        let degree = CVProfileSuggestions(text: "Name: Avery Accountant\nEducation\nBachelor of Science in Computer Science",
+                                           fingerprint: "fictional-education-role")
+        check(CVProfileReader.jobSearchProfile(from: degree).headline == "Computer Science",
+              "A named degree field stays searchable when no professional title is given")
+        let imported = await CVProfileReader.importForJobSearch(pdfBytes: textPDF("""
+            Avery Accountant
+            Email: avery.accountant@example.test
+            Projects
+            We routed records to the Accountant.
+            """), locale: Locale(identifier: "en"), useAppleIntelligence: false)
+        check(!imported.isPartial && imported.suggestions?.values[.lastName] == "Accountant"
+            && imported.searchProfile.headline.isEmpty && imported.searchProfile.targetRoleShortcuts.isEmpty,
+              "A readable PDF preserves the candidate's surname without using it or their project prose to find jobs")
+        print("PASS ordinary CV occupation headers, education, work history and unrelated text")
     }
 
     static func main() async throws {
         if CommandLine.arguments == [CommandLine.arguments[0], "--ordinary-cv-occupations-only"] {
-            checkOrdinaryCVOccupations()
+            await checkOrdinaryCVOccupations()
             return
         }
         if CommandLine.arguments == [CommandLine.arguments[0], "--markdown-cv-only"] {
@@ -483,7 +499,7 @@ struct CVProfileReaderCheck {
             return
         }
         checkMarkdownCVs()
-        checkOrdinaryCVOccupations()
+        await checkOrdinaryCVOccupations()
         check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
         for (text, expected) in [
             ("Target roles\nAccountant — Tamheer", "Accountant Tamheer"),

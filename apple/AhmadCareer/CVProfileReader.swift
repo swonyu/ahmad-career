@@ -1034,7 +1034,18 @@ struct CVProfileSuggestions {
             return role
         }
         if let field = lines.lazy.compactMap(Self.jobFieldFromDegree).first { return field }
-        return lines.lazy.compactMap { Self.jobTitleFromExperience($0) }.first ?? workRoles.first
+        // An unlabelled headline belongs in the opening block. A name field or an
+        // occupation mentioned later in a project is not the applicant's title.
+        if let opening = applicantSections.first, opening.title.isEmpty {
+            let name = [values[.firstName], values[.lastName]].compactMap { $0 }.joined(separator: " ")
+            for line in opening.text.components(separatedBy: .newlines).prefix(12) {
+                guard let first = Self.searchLinePieces(line).first,
+                      first.caseInsensitiveCompare(name) != .orderedSame,
+                      let role = Self.jobTitleFromExperience(line), role == first else { continue }
+                return role
+            }
+        }
+        return workRoles.first
     }
 
     private static func jobFieldFromDegree(_ line: String) -> String? {
