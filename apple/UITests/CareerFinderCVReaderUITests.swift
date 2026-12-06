@@ -311,7 +311,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("area23-remote-unknown-" + language, app: app)
 
             let remoteLocation = app.staticTexts["cvResults.job.city." + remote]
-            let remoteMarker = item("cvResults.job.remote." + remote, app: app)
+            let remoteMarker = app.staticTexts["cvResults.job.remote." + remote]
             try revealCVResult(remoteRow, app: app)
             try require(remoteLocation.exists && remoteLocation.label == "Remote within Saudi Arabia"
                         && remoteMarker.exists && cvResultsViewport(app).contains(remoteMarker.frame)
@@ -919,7 +919,6 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
-        try checkCVResultsWithLargeText()
     }
 
     private func cvResultsViewport(_ app: XCUIApplication) -> CGRect {
@@ -979,7 +978,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             "The understandable results title stays inside its bar without overlapping controls", app: app)
     }
 
-    private func checkCVResultsWithLargeText() throws {
+    func testCVFiltersAndResultsStayReadableAtAccessibilitySizes() throws {
         for language in ["en", "ar"] {
             try configure(language)
             let app = try launchIsolatedGuest(cvCoverage: "1",
@@ -1009,6 +1008,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let pay = app.staticTexts["cvResults.pay.headcount:sa:fixture-private"]
             try require(pay.exists, "The large-text row exposes its published-pay anchor", app: app)
             let payBeforeScroll = pay.frame.minY
+            try require(cvResultsViewport(app).height >= pay.frame.height + 44,
+                        "The largest-text results leave room for the posted pay and a touch target", app: app)
             captureCV("home-cv-active-filters-accessibility", app: app)
             for field in ["title", "employer", "city", "match", "sector", "postingAge"] {
                 let value = app.staticTexts["cvResults.job." + field + ".headcount:sa:fixture-private"]

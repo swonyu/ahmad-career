@@ -120,6 +120,7 @@ struct NativeCVJobResults: View {
     }
 
     @ObservedObject var search: CVJobSearch
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
     @State private var sector = Sector.all
@@ -262,7 +263,9 @@ struct NativeCVJobResults: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(l10n(title)).font(.caption).foregroundStyle(NativeDesign.muted)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Text(l10n(title)).font(.caption).foregroundStyle(NativeDesign.muted)
+                    }
                     Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -331,7 +334,16 @@ struct NativeCVJobResults: View {
     }
 
     private func jobs(_ results: [CVJobSearch.Result], title: String) -> some View {
-        Section {
+        let heading = Text(l10n(title))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(NativeDesign.muted)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
+        return Section {
+            if dynamicTypeSize.isAccessibilitySize {
+                // A pinned, multiline heading can cover the entire readable portion of a result.
+                heading.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
             ForEach(results) { result in
                 let job = result.job
                 let sector = result.employerType
@@ -425,10 +437,7 @@ struct NativeCVJobResults: View {
                 .listRowBackground(Color.clear)
             }
         } header: {
-            Text(l10n(title))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(NativeDesign.muted)
-                .textCase(nil)
+            if !dynamicTypeSize.isAccessibilitySize { heading }
         }
     }
 }
