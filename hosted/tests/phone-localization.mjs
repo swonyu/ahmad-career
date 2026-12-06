@@ -44,20 +44,14 @@ function assertArabic(text) {
 
 test('rights-scoped search options offer only usable actions in English and Arabic', () => {
   const source = declarations(read('app/phone/PhoneApp.tsx'), ['RightsScopedSearchOptions']);
-  const { linkedInSearch } = execute(declarations(read('app/phone/model.ts'), ['linkedInSearch']) + '\nexports.linkedInSearch = linkedInSearch;', {
-    URLSearchParams, filtersSchema: require('zod').z.object({ query: require('zod').z.string(), location: require('zod').z.string() }),
-  });
   for (const language of ['en', 'ar']) {
     const { RightsScopedSearchOptions } = execute(source + '\nexports.RightsScopedSearchOptions = RightsScopedSearchOptions;', {
       useI18n: () => ({ t: translator(language) }),
-      ArrowUpRight: () => null,
-      linkedInSearch,
-      emptyFilters: { query: '', location: '' },
     });
     const html = renderToStaticMarkup(React.createElement(RightsScopedSearchOptions, { onAdd() {}, disabled: false }));
     assert.match(html, language === 'en' ? /search is unavailable/ : /غير متاح/);
     assert.match(html, language === 'en' ? /Add job link/ : /إضافة رابط وظيفة/);
-    assert.match(html, /href="https:\/\/www\.linkedin\.com\/jobs\/search\/?"/);
+    assert.doesNotMatch(html, /linkedin\.com\/jobs|Search LinkedIn|البحث (?:في|على) LinkedIn/i);
     assert.doesNotMatch(html, /<form|<input|type="submit"|Search jobs|ابحث عن وظائف/);
   }
 });
