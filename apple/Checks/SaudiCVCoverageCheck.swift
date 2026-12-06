@@ -75,22 +75,29 @@ struct SaudiCVCoverageCheck {
         case graduateTraining, referencesOnly, projectOnly, employerCityOnly, conflictingResidence
     }
 
+    enum Layout: String, CaseIterable {
+        case baseline, reorderedContact, markdownSections, compactContact, localizedDates
+        case employerFirst, wrappedEntries, dateFirst, irrelevantEvidence, rolePriority
+    }
+
     struct Fixture {
         let id: String
         let text: String
         let role: String
         let city: String
         let country: String
-        let scenario: Scenario
         let language: Language
+        let layout: Layout
     }
 
-    static func fixture(familyIndex: Int, cityIndex: Int, scenario: Scenario, scenarioIndex: Int) -> Fixture {
+    static func fixture(familyIndex: Int, cityIndex: Int, scenario: Scenario,
+                        scenarioIndex: Int, layout: Layout) -> Fixture {
         let family = families[familyIndex]
         let language = Language.allCases[(familyIndex + cityIndex + scenarioIndex) % Language.allCases.count]
         let arabicContent = language == .arabic || (language == .mixed && (cityIndex + scenarioIndex).isMultiple(of: 2))
         let arabicLabels = language == .arabic || (language == .mixed && !arabicContent)
-        let id = String(format: "%02d-%02d-%02d", familyIndex + 1, cityIndex + 1, scenarioIndex + 1)
+        let profileID = String(format: "%02d-%02d-%02d", familyIndex + 1, cityIndex + 1, scenarioIndex + 1)
+        let id = layout == .baseline ? profileID : "\(profileID)-\(layout.rawValue)"
         let role = family.roles[(cityIndex + scenarioIndex) % family.roles.count].inArabic(arabicContent)
         let priorRole = families[(familyIndex + 1) % families.count].roles[0].inArabic(arabicContent)
         let degree = family.major.inArabic(arabicContent)
@@ -112,11 +119,56 @@ struct SaudiCVCoverageCheck {
         let projects = Phrase("Projects", "المشاريع").inArabic(arabicLabels)
         let training = Phrase("Training", "التدريب").inArabic(arabicLabels)
         let bachelor = Phrase("Bachelor in", "بكالوريوس في").inArabic(arabicContent)
-        let rows = ["\(candidate): \(name.inArabic(arabicContent))", "Email: cv-\(id)@example.test"]
-        let contact = ["\(cityLabel): \(residence)", "\(countryLabel): \(country)"]
-        let job = "\(role) | \(employer) | \(dates)"
-        let study = [education, "\(bachelor) \(degree)", "\(start + 4)"]
-        let workNotes = "\(work) (\(start + 2))"
+        let identity = "\(candidate): \(name.inArabic(arabicContent))"
+        let email = "Email: cv-\(id)@example.test"
+        let candidateCity = "\(cityLabel): \(residence)"
+        let candidateCountry = "\(countryLabel): \(country)"
+        var rows = [identity, email]
+        var contact = [candidateCity, candidateCountry]
+        if layout == .reorderedContact {
+            rows = [email, identity]
+            contact.reverse()
+        } else if layout == .compactContact {
+            rows = ["\(identity) | \(email)"]
+            contact = ["\(candidateCity) | \(candidateCountry)"]
+        }
+
+        let localizedDates = Phrase("Sep \(start) – May \(start + 3)",
+                                    "سبتمبر \(arabicDigits(start)) – مايو \(arabicDigits(start + 3))")
+            .inArabic(arabicContent)
+        var job = "\(role) | \(employer) | \(dates)"
+        var study = [education, "\(bachelor) \(degree)", "\(start + 4)"]
+        var title = "\(headlineLabel): \(role)"
+        var workNotes = "\(work) (\(start + 2))"
+        var referee = "\(headlineLabel): \(priorRole)"
+        var projectEntry = "• \(priorRole) | \(employer)"
+
+        switch layout {
+        case .localizedDates:
+            job = "\(role) | \(employer) | \(localizedDates)"
+            study[2] = localizedDates
+            workNotes = "\(work) (\(localizedDates))"
+            referee += "\n\(localizedDates)"
+        case .employerFirst:
+            job = "\(employer) | \(role) | \(dates)"
+            study.insert(employer, at: 1)
+            workNotes = "\(employer)\n\(workNotes)"
+            referee = "\(employer)\n\(referee)"
+            projectEntry = "• \(employer) | \(priorRole)"
+        case .wrappedEntries:
+            job = "\(employer)\n\(role)\n\(dates)"
+            title = "\(headlineLabel):\n\(role)"
+            study[1] = "\(bachelor)\n\(degree)"
+            referee = "\(headlineLabel):\n\(priorRole)"
+            projectEntry = "• \(priorRole)\n    \(employer)"
+        case .dateFirst:
+            job = "\(dates) | \(role) | \(employer)"
+            study.swapAt(1, 2)
+            workNotes = "\(dates) | \(work)"
+            referee = "\(dates) | \(referee)"
+        default:
+            break
+        }
         var body: [String]
         var expectedRole = role
         var expectedCity = residence
@@ -124,7 +176,7 @@ struct SaudiCVCoverageCheck {
 
         switch scenario {
         case .headline:
-            body = contact + ["\(headlineLabel): \(role)", experience, workNotes]
+            body = contact + [title, experience, workNotes]
         case .singleJob:
             body = contact + [experience, job, workNotes]
         case .bulletedJob:
@@ -139,10 +191,10 @@ struct SaudiCVCoverageCheck {
             body = contact + study + [training, Phrase("Tamheer", "تمهير").inArabic(arabicContent), workNotes]
             expectedRole = degree
         case .referencesOnly:
-            body = contact + [references, "\(headlineLabel): \(priorRole)", "\(cityLabel): \(otherCity)"]
+            body = contact + [references, referee, "\(cityLabel): \(otherCity)"]
             expectedRole = ""
         case .projectOnly:
-            body = contact + [projects, "• \(priorRole) | \(employer)", workNotes]
+            body = contact + [projects, projectEntry, workNotes]
             expectedRole = ""
         case .employerCityOnly:
             body = [experience, job, "\(cityLabel): \(otherCity)", "\(countryLabel): \(country)", workNotes]
@@ -154,8 +206,41 @@ struct SaudiCVCoverageCheck {
             expectedCountry = ""
         }
 
+        switch layout {
+        case .markdownSections:
+            let headings = [experience, education, references, projects, training]
+            body = body.map { headings.contains($0) ? "## \($0) ##" : "**\($0)**" }
+        case .irrelevantEvidence:
+            let note = Phrase("This project served customers in \(otherCity)", "خدم المشروع عملاء في \(otherCity)")
+                .inArabic(arabicContent)
+            body += [projects, note, "• \(priorRole) | \(employer)", references, "\(headlineLabel): \(priorRole)"]
+        case .rolePriority:
+            let earlier = "\(priorRole) | \(employer) | \(start - 4)–\(start - 2)"
+            switch scenario {
+            case .headline, .singleJob, .bulletedJob, .employerCityOnly, .conflictingResidence:
+                body += [experience, earlier]
+            case .careerChange:
+                // Oldest-first chronology still gives an explicit current role.
+                body = contact + [experience, earlier, "\(role) | \(employer) | \(start)–"
+                    + Phrase("Present", "الآن").inArabic(arabicContent), workNotes] + study
+            case .degree, .graduateTraining:
+                body += [references, "\(headlineLabel): \(priorRole)"]
+            case .referencesOnly:
+                body += [experience, earlier]
+            case .projectOnly:
+                body += [projects, earlier]
+            }
+        default:
+            break
+        }
+
         return Fixture(id: id, text: (rows + body).joined(separator: "\n"), role: expectedRole,
-                       city: expectedCity, country: expectedCountry, scenario: scenario, language: language)
+                       city: expectedCity, country: expectedCountry, language: language, layout: layout)
+    }
+
+    static func arabicDigits(_ number: Int) -> String {
+        let digits = Array("٠١٢٣٤٥٦٧٨٩")
+        return String(String(number).compactMap { $0.wholeNumberValue.map { digits[$0] } })
     }
 
     struct Counts {
@@ -174,40 +259,45 @@ struct SaudiCVCoverageCheck {
         for (familyIndex, _) in families.enumerated() {
             for (cityIndex, _) in cities.enumerated() {
                 for (scenarioIndex, scenario) in Scenario.allCases.enumerated() {
-                    let input = fixture(familyIndex: familyIndex, cityIndex: cityIndex,
-                                        scenario: scenario, scenarioIndex: scenarioIndex)
-                    precondition(ids.insert(input.id).inserted && texts.insert(input.text).inserted)
-                    let content = input.text.components(separatedBy: "\n").filter { !$0.contains("@example.test") }
-                    profilesWithoutContactIDs.insert(content.joined(separator: "\n"))
-                    let details = CVProfileSuggestions(text: input.text, fingerprint: input.id)
-                    let actual = CVProfileReader.jobSearchProfile(from: details)
-                    let roleMismatch = actual.headline != input.role || !actual.targetRoles.isEmpty
-                    let locationMismatch = actual.city != input.city || actual.country != input.country
-                    let failed = roleMismatch || locationMismatch
+                    for layout in Layout.allCases {
+                        let input = fixture(familyIndex: familyIndex, cityIndex: cityIndex,
+                                            scenario: scenario, scenarioIndex: scenarioIndex, layout: layout)
+                        precondition(ids.insert(input.id).inserted && texts.insert(input.text).inserted)
+                        let content = input.text.replacingOccurrences(of: #"cv-[^\s|]+@example\.test"#,
+                                                                      with: "[email]", options: .regularExpression)
+                        precondition(profilesWithoutContactIDs.insert(content).inserted,
+                                     "Duplicate CV content beyond contact IDs: \(input.id)")
+                        let details = CVProfileSuggestions(text: input.text, fingerprint: input.id)
+                        let actual = CVProfileReader.jobSearchProfile(from: details)
+                        let roleMismatch = actual.headline != input.role || !actual.targetRoles.isEmpty
+                        let locationMismatch = actual.city != input.city || actual.country != input.country
+                        let failed = roleMismatch || locationMismatch
 
-                    total.attempted += 1
-                    total.failed += failed ? 1 : 0
-                    total.role += roleMismatch ? 1 : 0
-                    total.location += locationMismatch ? 1 : 0
-                    for key in ["scenario/\(scenario.rawValue)", "language/\(input.language.rawValue)",
-                                "role/\(input.role.isEmpty ? "decoy" : "expected")"] {
-                        var count = groups[key, default: Counts()]
-                        count.attempted += 1
-                        count.failed += failed ? 1 : 0
-                        count.role += roleMismatch ? 1 : 0
-                        count.location += locationMismatch ? 1 : 0
-                        groups[key] = count
-                    }
-                    if failed {
-                        print("FAIL \(input.id) \(scenario.rawValue)/\(input.language.rawValue) "
-                              + "role \(input.role.debugDescription) -> \(actual.headline.debugDescription) "
-                              + "targetRoles=\(actual.targetRoles.debugDescription) "
-                              + "location \(input.city.debugDescription)/\(input.country) -> \(actual.city.debugDescription)/\(actual.country)")
+                        total.attempted += 1
+                        total.failed += failed ? 1 : 0
+                        total.role += roleMismatch ? 1 : 0
+                        total.location += locationMismatch ? 1 : 0
+                        for key in ["scenario/\(scenario.rawValue)", "language/\(input.language.rawValue)",
+                                    "layout/\(input.layout.rawValue)",
+                                    "role/\(input.role.isEmpty ? "decoy" : "expected")"] {
+                            var count = groups[key, default: Counts()]
+                            count.attempted += 1
+                            count.failed += failed ? 1 : 0
+                            count.role += roleMismatch ? 1 : 0
+                            count.location += locationMismatch ? 1 : 0
+                            groups[key] = count
+                        }
+                        if failed {
+                            print("FAIL \(input.id) \(scenario.rawValue)/\(input.language.rawValue)/\(input.layout.rawValue) "
+                                  + "role \(input.role.debugDescription) -> \(actual.headline.debugDescription) "
+                                  + "targetRoles=\(actual.targetRoles.debugDescription) "
+                                  + "location \(input.city.debugDescription)/\(input.country) -> \(actual.city.debugDescription)/\(actual.country)")
+                        }
                     }
                 }
             }
         }
-        precondition(total.attempted == 1_000, "Expected exactly 1,000 synthetic fixtures")
+        precondition(total.attempted == 10_000, "Expected exactly 10,000 synthetic fixtures")
         precondition(profilesWithoutContactIDs.count == total.attempted, "CV content must be distinct beyond contact IDs")
         print("Synthetic Saudi CV parser: \(total.attempted - total.failed)/\(total.attempted) passed, \(total.failed) failed (\(total.role) role, \(total.location) location)")
         for key in groups.keys.sorted() {
