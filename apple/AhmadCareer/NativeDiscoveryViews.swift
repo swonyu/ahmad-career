@@ -1975,13 +1975,15 @@ private struct NativeDiscoveryJobDetail: View {
             }
             if let cvMatch {
                 Section(l10n("Why this job")) {
-                    Text(matchExplanation(cvMatch))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("discovery.detail.cvMatch")
-                    if let cvCity {
-                        Text(l10n.format("In your CV city, {0}.", [cvCity]))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(matchExplanation(cvMatch))
                             .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("discovery.detail.cvCity")
+                            .accessibilityIdentifier("discovery.detail.cvMatch")
+                        if let cvCity {
+                            Text(l10n.format("In your CV city, {0}.", [cvCity]))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("discovery.detail.cvCity")
+                        }
                     }
                 }
             }
