@@ -307,7 +307,8 @@ struct NativeCVJobResults: View {
     }
 
     private var citySummary: String {
-        guard cityFilter.selectedCities.count > 1 else { return selectedCityNames }
+        guard cityFilter.selectedCities.count > 2 ||
+                (cityFilter.selectedCities.count > 1 && dynamicTypeSize.isAccessibilitySize) else { return selectedCityNames }
         return l10n.format("Cities: {0}", [cityFilter.selectedCities.count.formatted(.number.locale(l10n.locale))])
     }
 
@@ -420,13 +421,8 @@ struct NativeCVJobResults: View {
                         if selected { Label(l10n(city), systemImage: "checkmark") }
                         else { Text(l10n(city)) }
                     }
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("cvResults.city." + city)
-                    if #available(iOS 16.4, *) {
-                        option.menuActionDismissBehavior(.disabled)
-                    } else {
-                        option
-                    }
+                    option
                 }
             }
             if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
