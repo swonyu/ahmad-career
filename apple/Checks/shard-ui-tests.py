@@ -10,6 +10,10 @@ from collections import defaultdict
 
 TEST = re.compile(r"CareerFinderUITests/[A-Za-z_]\w*/test[A-Za-z_]\w*\(\)")
 RESULT = re.compile(r"Test Case '-\[CareerFinderUITests\.(\w+) (test\w+)\]' (passed|failed|skipped) \(")
+OPTIONAL_SKIPS = {
+    "CareerFinderUITests/CareerFinderUITests/testPublishedConsentAllowsDeclineAndReopeningChoices",
+    "CareerFinderUITests/CareerFinderUITests/testAdMobDemoBannerAndArabicReportForm",
+}
 XCODE_NOTICE = re.compile(
     r"\nTest session results, code coverage, and logs:\n\t[^\n]+\n\n\*\* TEST SUCCEEDED \*\*\n\n"
 )
@@ -47,7 +51,12 @@ def verify(args):
         raise ValueError(f"UI shard coverage mismatch: expected {len(expected)}, observed {len(actual)}")
     if any(status == "failed" for _, status in observed):
         raise ValueError("A selected UI test failed")
-    print(f"UI shard verified: {len(actual)} selected tests ended passed or explicitly skipped")
+    unexpected = [test for test, status in observed if status == "skipped"
+                  and test.split("/")[1] != "CareerFinderCVReaderUITests" and test not in OPTIONAL_SKIPS]
+    if unexpected:
+        raise ValueError(f"Unexpected UI skips: {', '.join(unexpected)}")
+    skipped = sum(status == "skipped" for _, status in observed)
+    print(f"UI shard verified: {len(actual) - skipped} passed, {skipped} intentional skips")
 
 
 def main():
