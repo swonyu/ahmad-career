@@ -335,13 +335,18 @@ jobs:
           retention-days: 7
 
   iphone-ui:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-saved-removal' && 'PARTIAL iPhone Saved removal' || inputs.acceptance_scope == 'iphone-search-history' && 'PARTIAL iPhone search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('PARTIAL iPhone document picker ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-saved-removal' && 'PARTIAL iPhone Saved removal' || inputs.acceptance_scope == 'iphone-search-history' && 'PARTIAL iPhone search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('PARTIAL iPhone document picker ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }} (${{ matrix.shard }})
     if: ${{ github.event_name != 'workflow_dispatch' || (!startsWith(inputs.acceptance_scope, 'android') && inputs.acceptance_scope != 'iphone-release-build') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3"]') }}
     runs-on: xcode-27
-    # Allow the sequential suite to finish, with time left to export the result bundle.
+    # Each full shard gets its own fresh simulator and preserves result export time.
     timeout-minutes: 125
     env:
       CAREER_UI_ACCEPTANCE_SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope || 'full' }}
+      CAREER_UI_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -471,7 +476,18 @@ jobs:
           cases=()
           selection=()
           case "$CAREER_UI_ACCEPTANCE_SCOPE" in
-            full) ;;
+            full)
+              xcodebuild -project apple/AhmadCareer.xcodeproj -scheme CareerFinderAcceptance \
+                -configuration Debug -destination "platform=iOS Simulator,id=$CAREER_UI_DEVICE,arch=$CAREER_UI_ARCH" \
+                -derivedDataPath "$RUNNER_TEMP/career-ui-derived" \
+                ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+                -enumerate-tests -test-enumeration-style flat -test-enumeration-format text test \
+                > "$RUNNER_TEMP/career-iphone-ui-inventory.log" 2>&1
+              python3 apple/Checks/shard-ui-tests.py select \
+                --input "$RUNNER_TEMP/career-iphone-ui-inventory.log" \
+                --index "$CAREER_UI_SHARD" --count 4 --output "$RUNNER_TEMP/career-ui-selected.txt"
+              selection+=("-only-testing:@$RUNNER_TEMP/career-ui-selected.txt")
+              ;;
             iphone-ui)
               echo 'PARTIAL CI scope: all default iPhone UI tests.'
               ;;
@@ -517,6 +533,9 @@ jobs:
             -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
             ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             "${selection[@]}" test 2>&1 | tee "$RUNNER_TEMP/career-iphone-ui.log"
+      - name: Verify full UI shard coverage
+        if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'full' }}
+        run: python3 apple/Checks/shard-ui-tests.py verify --selection "$RUNNER_TEMP/career-ui-selected.txt" --log "$RUNNER_TEMP/career-iphone-ui.log"
       - name: Verify every selected regression ran once
         if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' }}
         shell: python
@@ -568,7 +587,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' && 'PARTIAL-iphone-connection-regression' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' && 'PARTIAL-iphone-history-keyboard' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' && 'PARTIAL-iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' && 'PARTIAL-iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' && 'PARTIAL-iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' && 'PARTIAL-iphone-arabic-profile' || startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && env.CAREER_UI_ACCEPTANCE_SCOPE || 'iphone-ui-acceptance' }}-${{ github.run_id }}
+          name: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' && 'PARTIAL-iphone-connection-regression' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' && 'PARTIAL-iphone-history-keyboard' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' && 'PARTIAL-iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' && 'PARTIAL-iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' && 'PARTIAL-iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' && 'PARTIAL-iphone-arabic-profile' || startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && env.CAREER_UI_ACCEPTANCE_SCOPE || 'iphone-ui-acceptance' }}-${{ github.run_id }}-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/career-iphone-selection.json
             ${{ runner.temp }}/career-iphone-input-configuration.json
@@ -577,6 +596,8 @@ jobs:
             ${{ runner.temp }}/career-iphone-boot-devices.stderr
             ${{ runner.temp }}/career-iphone-boot-verification.json
             ${{ runner.temp }}/career-iphone-ui.log
+            ${{ runner.temp }}/career-iphone-ui-inventory.log
+            ${{ runner.temp }}/career-ui-selected.txt
             ${{ runner.temp }}/career-document-journey.json
             ${{ runner.temp }}/career-browser-lifecycle
             ${{ runner.temp }}/career-focus-lifecycle
