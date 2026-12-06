@@ -977,12 +977,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let app = try launchIsolatedGuest(currentSearch: true)
             defer { app.terminate() }
             try tap(app.buttons["discovery.search"], app: app)
-            let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job.")).firstMatch
-            try wait("The manual search returns a fictional job", app: app, timeout: 20) { row.exists }
+            let outcome = app.buttons["discovery.searchOutcome"]
+            try wait("The manual search reports its result", app: app, timeout: 20) { outcome.exists }
+            try tap(outcome, app: app)
+            let row = app.buttons["discovery.job.fixture-bulk-1"]
             try reveal(row, app: app)
             let direct = localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")
-            try require(!row.label.isEmpty && !row.label.contains(direct) && (row.value as? String) != direct,
+            try require(row.label.contains("Synthetic role 01") && row.label.contains("Synthetic employer")
+                        && !row.label.contains(direct) && (row.value as? String) != direct,
                         "The manual result keeps its own label without CV match context", app: app)
+            captureCV("area02-manual-result", app: app)
             try tap(row, app: app)
             try wait("The same manual result link opens an opportunity", app: app) {
                 app.navigationBars[localized("Opportunity", "فرصة")].exists
