@@ -453,13 +453,13 @@ private struct NativeShortlistScreen: View {
         let isReady = readiness.nameReady && readiness.emailReady && hasCV
         NativeList {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(l10n("Recent Saudi jobs"))
-                        .font(.title.weight(.bold))
+                        .font(.title3.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(l10n("Add your CV to find recent government and private jobs."))
-                        .font(.subheadline)
+                        .font(.footnote)
                         .foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Button { choosingCV = true } label: {
@@ -485,7 +485,7 @@ private struct NativeShortlistScreen: View {
                             .accessibilityIdentifier("home.cvSearchIssue")
                     }
                 }
-                .padding(16)
+                .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 22))
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -506,7 +506,8 @@ private struct NativeShortlistScreen: View {
                 Button { sheet = .profile } label: {
                     Label(l10n(applications.profile.hasContent ? applications.profileReadiness.nextAction : "Set up my profile"),
                           systemImage: "person.crop.rectangle")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityIdentifier("home.applicationProfile")
             }
             if isReady { signIn }

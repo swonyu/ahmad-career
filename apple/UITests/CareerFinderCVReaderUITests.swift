@@ -285,6 +285,17 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists
                         && !item("application.firstName", app: app).exists,
                         "First launch has the four existing tabs without Chat or a profile form", app: app)
+            let google = app.buttons["home.login.google"]
+            let linkedIn = app.buttons["home.login.linkedin"]
+            let connectionCode = app.buttons["home.login.code"]
+            let profileSetup = app.buttons["home.applicationProfile"]
+            try require(google.exists && google.isHittable && linkedIn.exists && linkedIn.isHittable
+                        && abs(google.frame.midY - linkedIn.frame.midY) < 8
+                        && min(google.frame.width, google.frame.height) >= 44
+                        && min(linkedIn.frame.width, linkedIn.frame.height) >= 44
+                        && connectionCode.exists && connectionCode.isHittable
+                        && profileSetup.exists && profileSetup.isHittable,
+                        "Compact optional sign-in controls share a row with accessible touch targets; code and profile remain available", app: app)
             captureCV("home-cv-first-launch-" + language, app: app)
             try tap(choose, app: app)
             try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
