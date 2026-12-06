@@ -1783,7 +1783,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "The untouched account email stays in the draft", app: app)
 
         try tap(item("profile.cvImport.undo", app: app), app: app, forward: false)
-        try require(try profileValue("application.firstName", app: app, forward: true) == "Synthetic",
+        // Undo collapses the review and can leave the contact field above the visible rows.
+        try require(try profileValue("application.firstName", app: app, forward: false) == "Synthetic",
                     "Undo restores the value present before the choice", app: app)
         try tap(item("profile.cvReview.read", app: app), app: app, forward: false)
         try tap(item("profile.cvReview.expand", app: app), app: app)
