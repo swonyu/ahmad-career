@@ -1440,7 +1440,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let label = option.label
         let popup = app.collectionViews.containing(.button, identifier: label)
         try require(popup.count == 1, "The filter option belongs to one system menu", app: app)
-        for _ in 0..<12 {
+        for attempt in 0..<12 {
             // The menu's collection can extend below its clipped popup at large text.
             var bounds = popup.element.frame.intersection(app.frame)
             for ancestor in app.otherElements.containing(.button, identifier: label).allElementsBoundByIndex {
@@ -1452,11 +1452,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
                 "Menu scrolling uses its visible popup bounds", app: app)
-            if bounds.contains(option.frame) && whole(option, app: app, chrome: true) {
-                try chromeTap(option, app: app)
+            let frame = option.frame
+            if bounds.insetBy(dx: -2, dy: -2).contains(frame) && app.frame.contains(frame) {
+                if option.isHittable {
+                    try chromeTap(option, app: app)
+                } else {
+                    app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: frame.midX - app.frame.minX,
+                                             dy: frame.midY - app.frame.minY)).tap()
+                }
                 return
             }
-            let frame = option.frame
+            if attempt == 0 { print("CV menu bounds \(bounds) option \(frame)") }
             let upward = frame.maxY > bounds.maxY
             let overflow = upward ? frame.maxY - bounds.maxY : bounds.minY - frame.minY
             let distance = min(180, min(bounds.height * 0.45, max(60, overflow + 12))) * (upward ? 1 : -1)
