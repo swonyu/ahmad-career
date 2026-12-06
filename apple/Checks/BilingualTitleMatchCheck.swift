@@ -115,7 +115,9 @@ private struct BilingualTitleMatchCheck {
             ("Software Engineer, Accountant", "مسؤول توظيف مهندسي برمجيات", "excluded"),
             ("Accountant, Software Engineer", "مسؤول توظيف مهندسي برمجيات", "excluded"),
             ("Software Engineer, Accountant", "محاسب", "direct"),
-            ("Accountant, مدرس محاسبة", "مدرس محاسبة", "direct")
+            ("Accountant, مدرس محاسبة", "مدرس محاسبة", "direct"),
+            ("Accountant", "مدرسة النخيل – محاسبة", "direct"),
+            ("Accountant", "مدرسة محاسبة", "excluded")
         ]
         for (index, item) in guards.enumerated() {
             result.append(TitleCase(id: "context-guard.\(index)", role: item.0,

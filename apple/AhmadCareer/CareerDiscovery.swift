@@ -1279,7 +1279,10 @@ final class CVJobSearch: ObservableObject {
             for head in CVJobSearch.arabicContextHeads where tokens.starts(with: head) {
                 let subject = Array(tokens.dropFirst(head.count))
                 return aliases.contains {
-                    !$0.words.starts(with: head) && CVJobSearch.contains($0.words, in: subject)
+                    guard !$0.words.starts(with: head) else { return false }
+                    // "مدرسة" can also name the employer; do not cross its name to find a subject.
+                    if head == ["مدرسة"] { return subject.starts(with: $0.words) }
+                    return CVJobSearch.contains($0.words, in: subject)
                 }
             }
             return false
