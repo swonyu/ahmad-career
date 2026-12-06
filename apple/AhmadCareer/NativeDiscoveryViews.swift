@@ -369,6 +369,13 @@ struct NativeCVJobResults: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("cvResults.job.city.\(job.id)")
                         }
+                        if job.remote == true {
+                            Label(l10n("Remote wording found"), systemImage: "globe")
+                                .font(.caption)
+                                .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.remote.\(job.id)")
+                        }
                         Text(matchCaption)
                             .accessibilityLabel(matchLabel)
                             .font(.caption.weight(.semibold))
