@@ -234,6 +234,7 @@
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result.";
 "Ask your custom service operator for a one-time connection code." = "Ask your custom service operator for a one-time connection code.";
 "Ask “Open job alerts” to view or stop your saved alert." = "Ask “Open job alerts” to view or stop your saved alert.";
+"Associate level" = "Associate level";
 "Attempt ID" = "Attempt ID";
 "Attempt details" = "Attempt details";
 "Auto Apply is not activated" = "Auto Apply is not activated";
@@ -391,6 +392,7 @@
 "Choose {0}" = "Choose {0}";
 "Choose “Notify me about new matches” to turn on job alerts." = "Choose “Notify me about new matches” to turn on job alerts.";
 "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record." = "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record.";
+"Cities: {0}" = "Cities: {0}";
 "City" = "City";
 "City (optional)" = "City (optional)";
 "City or location (optional)" = "City or location (optional)";
@@ -561,6 +563,7 @@
 "Device time zone (" = "Device time zone (";
 "Device time zone ({0})" = "Device time zone ({0})";
 "Dhahran" = "Dhahran";
+"Director level" = "Director level";
 "Discard" = "Discard";
 "Discard changes" = "Discard changes";
 "Discard changes and go back" = "Discard changes and go back";
@@ -625,11 +628,11 @@
 "Earlier search: {0}" = "Earlier search: {0}";
 "Earlier search: {0}{1}" = "Earlier search: {0}{1}";
 "Earlier version" = "Earlier version";
+"Edit" = "Edit";
 "Edit criteria" = "Edit criteria";
 "Edit planning notes and preferences" = "Edit planning notes and preferences";
 "Edit profile" = "Edit profile";
 "Edit search filters" = "Edit search filters";
-"Edit" = "Edit";
 "Edit your application record" = "Edit your application record";
 "Edits stay on this phone until you save to the workspace. Employers receive only the details in an approved review." = "Edits stay on this phone until you save to the workspace. Employers receive only the details in an approved review.";
 "Eligibility" = "Eligibility";
@@ -686,6 +689,7 @@
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "Exact degree, work dates, responsibilities, relevant years and certifications.";
 "Exact file bytes saved with your phone draft." = "Exact file bytes saved with your phone draft.";
 "Excerpts from the posting" = "Excerpts from the posting";
+"Executive level" = "Executive level";
 "Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared." = "Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared.";
 "Existing notes, saved roles and application history stay available. A search result or a saved link is not an application." = "Existing notes, saved roles and application history stay available. A search result or a saved link is not an application.";
 "Expanded" = "Expanded";
@@ -988,6 +992,7 @@
 "Message to this employer (optional)" = "Message to this employer (optional)";
 "Mid" = "Mid";
 "Mid level" = "Mid level";
+"Mid to senior" = "Mid to senior";
 "Minimum SAR {0}/month" = "Minimum SAR {0}/month";
 "Minimum experience: {0}" = "Minimum experience: {0}";
 "Minimum monthly pay in SAR" = "Minimum monthly pay in SAR";
@@ -2566,4 +2571,3 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
-"Cities: {0}" = "Cities: {0}";

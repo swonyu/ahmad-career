@@ -234,6 +234,7 @@
 "Ask me to find jobs, check your CV, count follow-ups, or analyze the first result." = "اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى.";
 "Ask your custom service operator for a one-time connection code." = "اطلب رمز اتصال يُستخدم مرة واحدة من مشغّل خدمتك المخصصة.";
 "Ask “Open job alerts” to view or stop your saved alert." = "قل «افتح تنبيهات الوظائف» لعرض تنبيهك المحفوظ أو إيقافه.";
+"Associate level" = "مستوى مشارك";
 "Attempt ID" = "معرّف المحاولة";
 "Attempt details" = "تفاصيل محاولة التقديم";
 "Auto Apply is not activated" = "التقديم التلقائي غير مفعّل";
@@ -391,6 +392,7 @@
 "Choose {0}" = "اختر {0}";
 "Choose “Notify me about new matches” to turn on job alerts." = "لتفعيل تنبيهات الوظائف، اختر «نبّهني بالوظائف المطابقة الجديدة».";
 "Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record." = "يحتفظ اختيار نسخة بعلامة التقديم الحالية. إذا وضعت على هذا الدور علامة «لم يتم التقديم»، فإن النسخة الأقدم تسترجع ملاحظاتها وتواريخها دون إعادة علامة «تم التقديم». يمكنك تغيير المرحلة في سجلك الحالي.";
+"Cities: {0}" = "المدن: {0}";
 "City" = "المدينة";
 "City (optional)" = "المدينة (اختياري)";
 "City or location (optional)" = "المدينة أو الموقع (اختياري)";
@@ -561,6 +563,7 @@
 "Device time zone (" = "المنطقة الزمنية للجهاز (";
 "Device time zone ({0})" = "المنطقة الزمنية للجهاز ({0})";
 "Dhahran" = "الظهران";
+"Director level" = "مستوى مدير";
 "Discard" = "تجاهل";
 "Discard changes" = "تجاهل التغييرات";
 "Discard changes and go back" = "تجاهل التغييرات والرجوع";
@@ -625,11 +628,11 @@
 "Earlier search: {0}" = "البحث السابق: {0}";
 "Earlier search: {0}{1}" = "البحث السابق: {0}{1}";
 "Earlier version" = "نسخة سابقة";
+"Edit" = "تعديل";
 "Edit criteria" = "تعديل المعايير";
 "Edit planning notes and preferences" = "تحرير ملاحظات التخطيط وتفضيلاته";
 "Edit profile" = "تعديل الملف الشخصي";
 "Edit search filters" = "تعديل مرشحات البحث";
-"Edit" = "تعديل";
 "Edit your application record" = "تعديل سجل تقديمك";
 "Edits stay on this phone until you save to the workspace. Employers receive only the details in an approved review." = "تبقى التعديلات على هذا الهاتف حتى تحفظها في مساحة العمل. لا تتلقى جهات العمل إلا التفاصيل الموجودة في مراجعة وافقت عليها.";
 "Eligibility" = "شروط الأهلية";
@@ -686,6 +689,7 @@
 "Exact degree, work dates, responsibilities, relevant years and certifications." = "المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات.";
 "Exact file bytes saved with your phone draft." = "حُفظت نسخة مطابقة من الملف مع مسودة هاتفك.";
 "Excerpts from the posting" = "مقتطفات من الإعلان";
+"Executive level" = "مستوى تنفيذي";
 "Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared." = "يبقى سجل التغييرات الحالي محفوظًا. تحتاج النسخ المحفوظة المتعارضة إلى مراجعتك. تبقى نسخ إيصالات الإرسال المستوردة غير متحقق منها. تُزال علامات تحديد موافقات جهات العمل.";
 "Existing notes, saved roles and application history stay available. A search result or a saved link is not an application." = "تبقى الملاحظات الحالية والأدوار المحفوظة وسجل التقديم متاحة. نتيجة البحث أو الرابط المحفوظ ليسا طلب تقديم.";
 "Expanded" = "موسّع";
@@ -988,6 +992,7 @@
 "Message to this employer (optional)" = "رسالة إلى جهة العمل هذه (اختياري)";
 "Mid" = "متوسط";
 "Mid level" = "مستوى متوسط";
+"Mid to senior" = "متوسط إلى متقدم";
 "Minimum SAR {0}/month" = "الحد الأدنى بالريال السعودي شهريًا: {0}";
 "Minimum experience: {0}" = "الحد الأدنى للخبرة: {0}";
 "Minimum monthly pay in SAR" = "الحد الأدنى للأجر الشهري بعملة SAR";
@@ -2566,4 +2571,3 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
-"Cities: {0}" = "المدن: {0}";

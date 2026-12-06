@@ -582,7 +582,7 @@ struct NativeCVJobResults: View {
                                     .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
                             }
                         }
-                        if job.publishedEmploymentType != nil || job.publishedExperience != nil {
+                        if job.publishedEmploymentType != nil || job.publishedExperience != nil || job.publishedSeniority != nil {
                             NativePublishedJobTerms(job: job)
                         }
                         if job.stale {
@@ -639,6 +639,12 @@ private struct NativePublishedJobTerms: View {
         }
     }
 
+    private var seniority: String? {
+        guard experience == nil, let level = job.publishedSeniority,
+              ["Entry level", "Associate level", "Mid to senior", "Director level", "Executive level", "Internship"].contains(level) else { return nil }
+        return l10n.format("Experience level: {0}", [l10n(level)])
+    }
+
     private var accessibilityPrefix: String {
         presentation == .detail ? "discovery.detail" : "cvResults.job"
     }
@@ -650,6 +656,9 @@ private struct NativePublishedJobTerms: View {
         if let experience {
             Text(verbatim: experience).accessibilityIdentifier(accessibilityPrefix + ".experience." + job.id)
         }
+        if let seniority {
+            Text(verbatim: seniority).accessibilityIdentifier(accessibilityPrefix + ".seniority." + job.id)
+        }
     }
 
     private var stacked: some View {
@@ -658,7 +667,7 @@ private struct NativePublishedJobTerms: View {
 
     var body: some View {
         Group {
-            if employment != nil || experience != nil {
+            if employment != nil || experience != nil || seniority != nil {
                 if presentation == .detail || dynamicTypeSize.isAccessibilitySize {
                     stacked
                 } else {
@@ -1956,7 +1965,7 @@ private struct NativeDiscoveryJobDetail: View {
                     LabeledContent(l10n("Published pay"), value: pay)
                         .accessibilityIdentifier("discovery.detail.publishedPay")
                 }
-                if job.publishedEmploymentType != nil || job.publishedExperience != nil {
+                if job.publishedEmploymentType != nil || job.publishedExperience != nil || job.publishedSeniority != nil {
                     NativePublishedJobTerms(job: job, presentation: .detail)
                 }
             }

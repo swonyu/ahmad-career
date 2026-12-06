@@ -2192,8 +2192,31 @@ private final class DiscoverySuite {
         scenarios += 1
     }
 
+    func runSmartRecruitersCardTermsChecks() throws {
+        let examples = [
+            ("Full-time", "entry_level", "Full-time", "Entry level"),
+            ("Contract", "mid_senior_level", "Contract", "Mid to senior"),
+            ("Part-time", "associate", "Part-time", "Associate level"),
+            ("Full-time", "director", "Full-time", "Director level"),
+            ("Full-time", "executive", "Full-time", "Executive level")
+        ]
+        for (type, level, expectedType, expectedLevel) in examples {
+            let row: [String: Any] = ["typeOfEmployment": ["label": type], "experienceLevel": ["id": level]]
+            let terms = SaudiCVEmployerBoards.smartRecruitersCardTerms(row)
+            try check(terms.employment == expectedType && terms.seniority == expectedLevel,
+                      "SmartRecruiters published card terms retain their provider meaning")
+        }
+        let unknown = SaudiCVEmployerBoards.smartRecruitersCardTerms([
+            "typeOfEmployment": ["label": "Unstated"], "experienceLevel": ["id": "not_applicable"]
+        ])
+        try check(unknown.employment == nil && unknown.seniority == nil,
+                  "Missing or inapplicable employer metadata is not invented on a card")
+        scenarios += 1
+    }
+
     func run() async throws {
         try await runSaudiPrivateWorkflowChecks()
+        try runSmartRecruitersCardTermsChecks()
         try await runMatchExplanationChecks()
         try runSaudiWorksiteEvidenceChecks()
         try await runOracleDownloaderChecks()

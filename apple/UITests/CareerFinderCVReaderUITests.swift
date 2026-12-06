@@ -449,6 +449,21 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && !list.staticTexts["cvResults.job.experience." + missing].exists,
                         "Team experience and unspecified employment do not become applicant facts", app: app)
 
+            let senior = "greenhouse:card-fixture:904"
+            let seniorRow = list.buttons["discovery.job." + senior]
+            let seniorType = list.staticTexts["cvResults.job.employment." + senior]
+            let seniorLevel = list.staticTexts["cvResults.job.seniority." + senior]
+            try revealCVResult(seniorLevel, app: app, forward: false)
+            let visibleLevel = seniorLevel.label.replacingOccurrences(of: "\u{2068}", with: "")
+                .replacingOccurrences(of: "\u{2069}", with: "")
+            let rowLabel = seniorRow.label.replacingOccurrences(of: "\u{2068}", with: "")
+                .replacingOccurrences(of: "\u{2069}", with: "")
+            try require(seniorType.label == localized("Contract", "عقد")
+                        && visibleLevel == localized("Experience level: Mid to senior", "مستوى الخبرة: متوسط إلى متقدم")
+                        && rowLabel.contains(visibleLevel),
+                        "The source's employment and seniority labels appear together on the CV result", app: app)
+            captureCV("area03-seniority-" + (large ? "xxxl-" : "regular-") + language, app: app)
+
             let selected = "greenhouse:card-fixture:901"
             let selectedTerm = list.staticTexts["cvResults.job.employment." + selected]
             try revealCVResult(selectedTerm, app: app, forward: false)

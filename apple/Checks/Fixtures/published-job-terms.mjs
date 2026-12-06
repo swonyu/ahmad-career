@@ -15,4 +15,8 @@ const jobs = fields.map((metadata, index) => ({
   url: source.boardUrl + '/jobs/' + (901 + index), summary: '', ...publicGreenhouseTerms(metadata),
   publishedAt: new Date(now - (index + 1) * 86400000).toISOString(), checkedAt: new Date(now).toISOString(), stale: false
 }));
+const {publishedExperience: _duration, ...seniorityJob} = jobs[0];
+jobs.push({...seniorityJob, id: source.id + ':904', title: 'Software Engineer, Operations',
+  url: source.boardUrl + '/jobs/904', publishedEmploymentType: 'Contract',
+  publishedSeniority: 'Mid to senior'});
 console.log(JSON.stringify(jobs));

@@ -236,6 +236,7 @@
     <string name="c_d5f01adfadc9" formatted="false">"اطلب البحث عن وظائف أو التحقق من سيرتك الذاتية أو معرفة عدد المتابعات أو تحليل نتيجة البحث الأولى."</string>
     <string name="c_888ae6d498e7" formatted="false">"اطلب رمز اتصال يُستخدم مرة واحدة من مشغّل خدمتك المخصصة."</string>
     <string name="c_e635c09cf2b8" formatted="false">"قل «افتح تنبيهات الوظائف» لعرض تنبيهك المحفوظ أو إيقافه."</string>
+    <string name="c_34b00aa2ca89" formatted="false">"مستوى مشارك"</string>
     <string name="c_d8754cb0c1f2" formatted="false">"معرّف المحاولة"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"تفاصيل محاولة التقديم"</string>
     <string name="c_cc8b822d4e24" formatted="false">"التقديم التلقائي غير مفعّل"</string>
@@ -393,6 +394,7 @@
     <string name="c_3b653968d5a6" formatted="false">"اختر {0}"</string>
     <string name="c_e994e302131e" formatted="false">"لتفعيل تنبيهات الوظائف، اختر «نبّهني بالوظائف المطابقة الجديدة»."</string>
     <string name="c_ff5bf615fed2" formatted="false">"يحتفظ اختيار نسخة بعلامة التقديم الحالية. إذا وضعت على هذا الدور علامة «لم يتم التقديم»، فإن النسخة الأقدم تسترجع ملاحظاتها وتواريخها دون إعادة علامة «تم التقديم». يمكنك تغيير المرحلة في سجلك الحالي."</string>
+    <string name="c_edf664a522ca" formatted="false">"المدن: {0}"</string>
     <string name="c_fc33f73246f4" formatted="false">"المدينة"</string>
     <string name="c_23d02bb86767" formatted="false">"المدينة (اختياري)"</string>
     <string name="c_d720a7a71661" formatted="false">"المدينة أو الموقع (اختياري)"</string>
@@ -563,6 +565,7 @@
     <string name="c_6088d278f8a0" formatted="false">"المنطقة الزمنية للجهاز ("</string>
     <string name="c_28366ced6c79" formatted="false">"المنطقة الزمنية للجهاز ({0})"</string>
     <string name="c_abe2d15d82c0" formatted="false">"الظهران"</string>
+    <string name="c_49407ea35a38" formatted="false">"مستوى مدير"</string>
     <string name="c_eb1a70e39274" formatted="false">"تجاهل"</string>
     <string name="c_f9bfa3dc7c8f" formatted="false">"تجاهل التغييرات"</string>
     <string name="c_876b47526f08" formatted="false">"تجاهل التغييرات والرجوع"</string>
@@ -627,6 +630,7 @@
     <string name="c_b87cf758ddae" formatted="false">"البحث السابق: {0}"</string>
     <string name="c_4692f6f5d9cb" formatted="false">"البحث السابق: {0}{1}"</string>
     <string name="c_e12fd2a25b0d" formatted="false">"نسخة سابقة"</string>
+    <string name="c_464c4ffd019e" formatted="false">"تعديل"</string>
     <string name="c_e79aafa453f2" formatted="false">"تعديل المعايير"</string>
     <string name="c_37caab54c8d3" formatted="false">"تحرير ملاحظات التخطيط وتفضيلاته"</string>
     <string name="c_15c4aa13037e" formatted="false">"تعديل الملف الشخصي"</string>
@@ -687,6 +691,7 @@
     <string name="c_92a45144a40d" formatted="false">"المؤهل الدراسي الدقيق، وتواريخ العمل، والمسؤوليات، وسنوات الخبرة ذات الصلة، والشهادات."</string>
     <string name="c_5675fc37971c" formatted="false">"حُفظت نسخة مطابقة من الملف مع مسودة هاتفك."</string>
     <string name="c_79f1b6cf630c" formatted="false">"مقتطفات من الإعلان"</string>
+    <string name="c_a9e1e0774f8a" formatted="false">"مستوى تنفيذي"</string>
     <string name="c_c8199d708c2b" formatted="false">"يبقى سجل التغييرات الحالي محفوظًا. تحتاج النسخ المحفوظة المتعارضة إلى مراجعتك. تبقى نسخ إيصالات الإرسال المستوردة غير متحقق منها. تُزال علامات تحديد موافقات جهات العمل."</string>
     <string name="c_69fddde86a02" formatted="false">"تبقى الملاحظات الحالية والأدوار المحفوظة وسجل التقديم متاحة. نتيجة البحث أو الرابط المحفوظ ليسا طلب تقديم."</string>
     <string name="c_e72d5d8d0b16" formatted="false">"موسّع"</string>
@@ -989,6 +994,7 @@
     <string name="c_5f5201ca86b1" formatted="false">"رسالة إلى جهة العمل هذه (اختياري)"</string>
     <string name="c_76df0c6db32d" formatted="false">"متوسط"</string>
     <string name="c_d90d18d54cfb" formatted="false">"مستوى متوسط"</string>
+    <string name="c_cbbdd93a1d63" formatted="false">"متوسط إلى متقدم"</string>
     <string name="c_6f94dfc99701" formatted="false">"الحد الأدنى بالريال السعودي شهريًا: {0}"</string>
     <string name="c_c4ed0c630377" formatted="false">"الحد الأدنى للخبرة: {0}"</string>
     <string name="c_9bbe461d64af" formatted="false">"الحد الأدنى للأجر الشهري بعملة SAR"</string>

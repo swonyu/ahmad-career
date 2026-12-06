@@ -236,6 +236,7 @@
     <string name="c_d5f01adfadc9" formatted="false">"Ask me to find jobs, check your CV, count follow-ups, or analyze the first result."</string>
     <string name="c_888ae6d498e7" formatted="false">"Ask your custom service operator for a one-time connection code."</string>
     <string name="c_e635c09cf2b8" formatted="false">"Ask “Open job alerts” to view or stop your saved alert."</string>
+    <string name="c_34b00aa2ca89" formatted="false">"Associate level"</string>
     <string name="c_d8754cb0c1f2" formatted="false">"Attempt ID"</string>
     <string name="c_9b58caa7e5ed" formatted="false">"Attempt details"</string>
     <string name="c_cc8b822d4e24" formatted="false">"Auto Apply is not activated"</string>
@@ -393,6 +394,7 @@
     <string name="c_3b653968d5a6" formatted="false">"Choose {0}"</string>
     <string name="c_e994e302131e" formatted="false">"Choose “Notify me about new matches” to turn on job alerts."</string>
     <string name="c_ff5bf615fed2" formatted="false">"Choosing a version keeps your current applied mark. If you marked this role as not applied, an older version restores its notes and dates without marking it applied again. You can change the stage in your current record."</string>
+    <string name="c_edf664a522ca" formatted="false">"Cities: {0}"</string>
     <string name="c_fc33f73246f4" formatted="false">"City"</string>
     <string name="c_23d02bb86767" formatted="false">"City (optional)"</string>
     <string name="c_d720a7a71661" formatted="false">"City or location (optional)"</string>
@@ -563,6 +565,7 @@
     <string name="c_6088d278f8a0" formatted="false">"Device time zone ("</string>
     <string name="c_28366ced6c79" formatted="false">"Device time zone ({0})"</string>
     <string name="c_abe2d15d82c0" formatted="false">"Dhahran"</string>
+    <string name="c_49407ea35a38" formatted="false">"Director level"</string>
     <string name="c_eb1a70e39274" formatted="false">"Discard"</string>
     <string name="c_f9bfa3dc7c8f" formatted="false">"Discard changes"</string>
     <string name="c_876b47526f08" formatted="false">"Discard changes and go back"</string>
@@ -627,6 +630,7 @@
     <string name="c_b87cf758ddae" formatted="false">"Earlier search: {0}"</string>
     <string name="c_4692f6f5d9cb" formatted="false">"Earlier search: {0}{1}"</string>
     <string name="c_e12fd2a25b0d" formatted="false">"Earlier version"</string>
+    <string name="c_464c4ffd019e" formatted="false">"Edit"</string>
     <string name="c_e79aafa453f2" formatted="false">"Edit criteria"</string>
     <string name="c_37caab54c8d3" formatted="false">"Edit planning notes and preferences"</string>
     <string name="c_15c4aa13037e" formatted="false">"Edit profile"</string>
@@ -687,6 +691,7 @@
     <string name="c_92a45144a40d" formatted="false">"Exact degree, work dates, responsibilities, relevant years and certifications."</string>
     <string name="c_5675fc37971c" formatted="false">"Exact file bytes saved with your phone draft."</string>
     <string name="c_79f1b6cf630c" formatted="false">"Excerpts from the posting"</string>
+    <string name="c_a9e1e0774f8a" formatted="false">"Executive level"</string>
     <string name="c_c8199d708c2b" formatted="false">"Existing history is kept. Conflicting saved versions need your review. Imported receipt copies remain unverified. Employer consent checkboxes are cleared."</string>
     <string name="c_69fddde86a02" formatted="false">"Existing notes, saved roles and application history stay available. A search result or a saved link is not an application."</string>
     <string name="c_e72d5d8d0b16" formatted="false">"Expanded"</string>
@@ -989,6 +994,7 @@
     <string name="c_5f5201ca86b1" formatted="false">"Message to this employer (optional)"</string>
     <string name="c_76df0c6db32d" formatted="false">"Mid"</string>
     <string name="c_d90d18d54cfb" formatted="false">"Mid level"</string>
+    <string name="c_cbbdd93a1d63" formatted="false">"Mid to senior"</string>
     <string name="c_6f94dfc99701" formatted="false">"Minimum SAR {0}/month"</string>
     <string name="c_c4ed0c630377" formatted="false">"Minimum experience: {0}"</string>
     <string name="c_9bbe461d64af" formatted="false">"Minimum monthly pay in SAR"</string>

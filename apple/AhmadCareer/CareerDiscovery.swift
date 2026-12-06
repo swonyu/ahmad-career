@@ -70,6 +70,7 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     var publishedPay: PublishedPostingPay? = nil
     var publishedEmploymentType: String? = nil
     var publishedExperience: PublishedPostingExperience? = nil
+    var publishedSeniority: String? = nil
 }
 
 struct PublishedPostingExperience: Codable, Equatable {
@@ -1075,14 +1076,40 @@ enum SaudiCVEmployerBoards {
                       let location = row["location"] as? [String: Any], let country = location["country"] as? String,
                       SaudiJobLocation.isSaudiCountry(country) else { return nil }
                 let city = (location["city"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                return posting(id: id, source: "smartrecruiters:\(board.lowercased())", employer: employer,
-                               provider: "smartrecruiters", title: row["name"],
-                               location: city.isEmpty ? "Saudi Arabia" : city + ", Saudi Arabia",
-                               published: row["releasedDate"], url: "https://jobs.smartrecruiters.com/\(board)/\(id)", now: now)
+                guard var job = posting(id: id, source: "smartrecruiters:\(board.lowercased())", employer: employer,
+                                        provider: "smartrecruiters", title: row["name"],
+                                        location: city.isEmpty ? "Saudi Arabia" : city + ", Saudi Arabia",
+                                        published: row["releasedDate"], url: "https://jobs.smartrecruiters.com/\(board)/\(id)", now: now) else { return nil }
+                let terms = smartRecruitersCardTerms(row)
+                job.publishedEmploymentType = terms.employment
+                job.publishedSeniority = terms.seniority
+                return job
             }
             let limited = total > rows.count
             return Snapshot(jobs: jobs, incomplete: limited, paginationIncomplete: limited)
         } catch { return Snapshot(incomplete: true, unavailable: true) }
+    }
+
+    static func smartRecruitersCardTerms(_ row: [String: Any]) -> (employment: String?, seniority: String?) {
+        let label = (row["typeOfEmployment"] as? [String: Any])?["label"] as? String
+        let employment: String?
+        switch label {
+        case "Full-time", "Part-time", "Contract", "Temporary", "Seasonal", "Internship", "Permanent":
+            employment = label
+        default: employment = nil
+        }
+        let level = (row["experienceLevel"] as? [String: Any])?["id"] as? String
+        let seniority: String?
+        switch level {
+        case "entry_level": seniority = "Entry level"
+        case "associate": seniority = "Associate level"
+        case "mid_senior_level": seniority = "Mid to senior"
+        case "director": seniority = "Director level"
+        case "executive": seniority = "Executive level"
+        case "internship": seniority = "Internship"
+        default: seniority = nil
+        }
+        return (employment, seniority)
     }
 
     private static func sap(id: String, origin: String, employer: String, keyword: String, dateFormat: String,

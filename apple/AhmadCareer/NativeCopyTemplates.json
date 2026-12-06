@@ -1707,6 +1707,14 @@
     "arguments": 1
   },
   {
+    "key": "Cities: {0}",
+    "parts": [
+      "Cities: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "From {0} · {1}",
     "parts": [
       "From ",
