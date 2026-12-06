@@ -1978,6 +1978,23 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityLabel(warning)
                         .accessibilityIdentifier("discovery.detail.freshness")
                 }
+                if let url = MobileApplicationPolicy.jobURL(job.url) {
+                    Button {
+                        #if DEBUG
+                        if CareerAppEnvironment.isUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] == "1" {
+                            openURL(url)
+                            return
+                        }
+                        #endif
+                        showingEmployerPosting = true
+                    } label: {
+                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
+                              systemImage: "arrow.up.right.square")
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("discovery.externalPosting")
+                }
                 if let employerDate = DiscoveryPresentation.employerDate(job) {
                     LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
                                    value: l10n.date(employerDate.date))
@@ -2024,23 +2041,6 @@ private struct NativeDiscoveryJobDetail: View {
                 }
             }
             Section {
-                if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Button {
-                        #if DEBUG
-                        if CareerAppEnvironment.isUIAcceptance && ProcessInfo.processInfo.environment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] == "1" {
-                            openURL(url)
-                            return
-                        }
-                        #endif
-                        showingEmployerPosting = true
-                    } label: {
-                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
-                              systemImage: "arrow.up.right.square")
-                            .font(.headline)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.accessibilityIdentifier("discovery.externalPosting")
-                }
                 if saved {
                     Label(savedStatus, systemImage: "checkmark.circle")
                         .accessibilityIdentifier("discovery.saved")

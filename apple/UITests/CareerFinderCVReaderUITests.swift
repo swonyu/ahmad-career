@@ -793,6 +793,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     }
                     try require(app.staticTexts["Fictional Return Employer"].exists,
                         "The visible detail header retains the selected employer", app: app)
+                    let availability = item("discovery.detail.freshness", app: app)
+                    let posting = item("discovery.externalPosting", app: app)
+                    try require(whole(availability, app: app) && whole(posting, app: app)
+                                && availability.frame.maxY <= posting.frame.minY,
+                        "Availability and the complete employer posting action appear together before scrolling", app: app)
+                    captureCV("area55-posting-on-arrival-" + mode + "-" + suffix + "-" + language, app: app)
                     let marker = "Fictional posting reference RETURN-" + suffix
                         + ". This is an original offline navigation fixture."
                     let summary = app.staticTexts[marker]

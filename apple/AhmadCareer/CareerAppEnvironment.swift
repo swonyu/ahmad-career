@@ -810,7 +810,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             let suffix = String(format: "%02d", index)
             return DiscoveryJob(id: "headcount:sa:fixture-return-" + suffix, sourceId: "headcount:sa",
                 sourceName: "Headcount Labs", provider: "headcount", title: "Software Engineer",
-                company: "Fictional Return Employer", url: "https://jobs.example.invalid/return/" + suffix,
+                company: "Fictional Return Employer", url: "https://example.com/career-fixture/return/" + suffix,
                 location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
                 summary: "Fictional posting reference RETURN-" + suffix + ". This is an original offline navigation fixture.",
                 publishedAt: formatter.string(from: now.addingTimeInterval(-Double(index) * 3_600)),

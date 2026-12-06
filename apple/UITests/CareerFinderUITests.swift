@@ -3101,12 +3101,12 @@ final class CareerFinderUITests: XCTestCase {
             if largeText { tapVisibleText(role, in: app) } else { reveal(role, in: app); role.tap() }
             let detail = arabic ? "فرصة" : "Opportunity"
             XCTAssertTrue(app.navigationBars[detail].waitForExistence(timeout: 5), "Discovery detail opens the synthetic posting")
-            let postingSummary = app.staticTexts[summary]
-            for _ in 0..<10 where !postingSummary.exists { app.swipeUp() }
-            XCTAssertEqual(postingSummary.label, summary, "The posting summary stays on the detail")
             let link = element("discovery.externalPosting", app: app)
             reveal(link, in: app)
             XCTAssertTrue(link.exists && link.isHittable && link.frame.height >= 44, "The employer posting is a link at least 44 points high")
+            let postingSummary = app.staticTexts[summary]
+            for _ in 0..<10 where !postingSummary.exists { app.swipeUp() }
+            XCTAssertEqual(postingSummary.label, summary, "The posting summary stays on the detail")
             let share = app.buttons[arabic ? "مشاركة الوظيفة مع صديق" : "Share job with a friend"]
             reveal(share, in: app)
             share.tap()
@@ -4196,7 +4196,9 @@ final class CareerFinderUITests: XCTestCase {
         capture(arabic ? "manual-employer-link-fresh-dark-ar" : "manual-employer-link-fresh-dark-en", app: app)
         link.tap()
         XCTAssertEqual(app.state, .runningForeground, "The offline fixture must intercept the external link")
-        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].exists, "Opening a posting must not save or mark it applied")
+        let save = app.buttons["discovery.saveOpportunity"]
+        reveal(save, in: app)
+        XCTAssertTrue(save.isHittable, "Opening a posting must not save or mark it applied")
 
         let back = app.navigationBars[arabic ? "فرصة" : "Opportunity"].buttons.firstMatch
         XCTAssertTrue(back.exists)
@@ -4214,7 +4216,8 @@ final class CareerFinderUITests: XCTestCase {
         capture(arabic ? "manual-employer-link-stale-dark-ar" : "manual-employer-link-stale-dark-en", app: app)
         link.tap()
         XCTAssertEqual(app.state, .runningForeground)
-        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].exists)
+        reveal(save, in: app)
+        XCTAssertTrue(save.isHittable)
         app.terminate()
     }
 
@@ -4233,7 +4236,9 @@ final class CareerFinderUITests: XCTestCase {
         reveal(role, in: app)
         role.tap()
         let posting = element("discovery.externalPosting", app: app)
-        reveal(posting, in: app)
+        XCTAssertTrue(posting.waitForExistence(timeout: 5) && posting.isHittable
+                      && contentViewport(in: app).contains(posting.frame),
+                      "The complete employer posting action is visible on arrival")
         posting.tap()
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10), "The official employer page opens in the in-app browser")
@@ -4244,8 +4249,12 @@ final class CareerFinderUITests: XCTestCase {
         close.tap()
         XCTAssertEqual(waitForObservation(timeout: 5) { !close.exists }, .completed,
                        "The employer browser closes before the detail is usable again")
-        XCTAssertTrue(app.buttons["discovery.saveOpportunity"].isHittable,
-                      "Closing the employer page returns to the same unsaved opportunity")
+        XCTAssertTrue(app.navigationBars["Opportunity"].exists
+                      && app.staticTexts["Interface designer"].exists && posting.isHittable,
+                      "Closing the employer page returns to the same opportunity")
+        let save = app.buttons["discovery.saveOpportunity"]
+        reveal(save, in: app)
+        XCTAssertTrue(save.isHittable, "Opening the posting leaves the opportunity unsaved")
         app.terminate()
     }
 
