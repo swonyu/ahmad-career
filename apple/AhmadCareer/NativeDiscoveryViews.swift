@@ -250,7 +250,7 @@ struct NativeCVJobResults: View {
                     } else if visible.isEmpty && filtersActive {
                         Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
                     } else if visible.isEmpty && !search.incomplete {
-                        Text(l10n("No matching Saudi jobs posted in the last 30 days."))
+                        Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
                             .foregroundStyle(NativeDesign.muted)
                     }
                     if visible.isEmpty && !filtersActive && search.hasCVRole {
@@ -299,7 +299,7 @@ struct NativeCVJobResults: View {
         if !search.hasCVRole { return "We couldn’t identify a job title in your CV." }
         if filtersActive { return "No direct CV matches with these filters." }
         if search.incomplete { return "No direct CV matches from the sources checked so far." }
-        return "No direct CV matches posted in the last 30 days."
+        return "No direct CV matches from the past 30 days in the sources we checked."
     }
 
     private var selectedCityNames: String {

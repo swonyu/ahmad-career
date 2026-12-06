@@ -1034,8 +1034,8 @@
 "No connected workspace" = "لا توجد مساحة عمل مرتبطة";
 "No countries match this search." = "لا توجد بلدان تطابق هذا البحث.";
 "No country preference" = "لا توجد أفضلية لبلد";
+"No direct CV matches from the past 30 days in the sources we checked." = "لم نجد في المصادر التي فحصناها وظائف تطابق سيرتك مباشرةً ونُشرت خلال آخر ٣٠ يومًا.";
 "No direct CV matches from the sources checked so far." = "لم نجد وظائف تطابق سيرتك مباشرةً في المصادر التي فحصناها حتى الآن.";
-"No direct CV matches posted in the last 30 days." = "لم نجد وظائف تطابق سيرتك مباشرةً خلال آخر ٣٠ يومًا.";
 "No direct CV matches with these filters." = "لا توجد وظائف تطابق سيرتك مباشرةً مع هذه المرشحات.";
 "No email entered" = "لم يُدخل بريد إلكتروني";
 "No exact skill names overlap in the available posting text." = "لم نجد أسماء مهارات متطابقة في النص المتاح من الإعلان.";
@@ -1050,7 +1050,7 @@
 "No loaded jobs match these filters." = "لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة.";
 "No matches in the results we could check." = "لا توجد مطابقات في النتائج التي أمكن التحقق منها.";
 "No matches · View search options" = "لا توجد نتائج مطابقة · عرض خيارات البحث";
-"No matching Saudi jobs posted in the last 30 days." = "لا توجد وظائف مطابقة نُشرت في السعودية خلال آخر ٣٠ يومًا.";
+"No matching Saudi jobs from the past 30 days in the sources we checked." = "لم نجد في المصادر التي فحصناها وظائف مطابقة في السعودية نُشرت خلال آخر ٣٠ يومًا.";
 "No matching jobs in these boards." = "لا توجد وظائف مطابقة في لوحات التوظيف هذه.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "لا يمكن حفظ المزيد من ملفات الاسترداد على هذا الهاتف. ملفات الاسترداد الموجودة محفوظة.";
 "No new matches in the latest complete check." = "لا توجد وظائف مطابقة جديدة في آخر فحص مكتمل.";

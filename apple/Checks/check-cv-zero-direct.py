@@ -349,7 +349,7 @@ struct Observation: Codable {
         check(interruptedCopy.contains("Some job sources could not be fully checked.")
             && interruptedCopy.contains("Retry this search")
             && !interruptedCopy.contains("Searching employer boards…")
-            && !interruptedCopy.contains("No matching Saudi jobs posted in the last 30 days."),
+            && !interruptedCopy.contains("No matching Saudi jobs from the past 30 days in the sources we checked."),
             "interruption retains its warning and recovery instead of an initial spinner or completed zero")
 
         var signatures: [String: [String]] = [:]
@@ -380,10 +380,10 @@ struct Observation: Codable {
                 check(service.calls.contains("search:role") && service.calls.contains("search:fallback"),
                       scenario.rawValue + " reaches related results through the real fallback search")
                 let title = scenario == .mixed ? "No direct CV matches from the sources checked so far."
-                    : "No direct CV matches posted in the last 30 days."
+                    : "No direct CV matches from the past 30 days in the sources we checked."
                 check(strings.contains(title) && strings.contains("Related jobs in Saudi Arabia") &&
                       !strings.contains("Jobs matching your CV") &&
-                      !strings.contains("No matching Saudi jobs posted in the last 30 days."),
+                      !strings.contains("No matching Saudi jobs from the past 30 days in the sources we checked."),
                       scenario.rawValue + " separates direct zero from the retained related section")
                 if scenario == .mixed {
                     check(search.incomplete && strings.contains("Retry this search") &&
@@ -394,7 +394,7 @@ struct Observation: Codable {
             case .empty:
                 check(search.matchingJobs.isEmpty && search.otherJobs.isEmpty && !search.incomplete,
                       "fresh unrelated Accountant does not become a related Software Engineer result")
-                check(strings.contains("No matching Saudi jobs posted in the last 30 days.") &&
+                check(strings.contains("No matching Saudi jobs from the past 30 days in the sources we checked.") &&
                       strings.contains("Search other roles") && !strings.contains("Retry this search"),
                       "completed zero has its own empty state and manual search recovery")
             case .failed, .limited, .cycled, .ambiguous:
@@ -408,7 +408,7 @@ struct Observation: Codable {
                       scenario.rawValue + " remains incomplete with zero accepted jobs")
                 check(strings.contains(expected) &&
                       strings.contains("Retry this search") &&
-                      !strings.contains("No matching Saudi jobs posted in the last 30 days.") &&
+                      !strings.contains("No matching Saudi jobs from the past 30 days in the sources we checked.") &&
                       !strings.contains("Some job sources returned partial results."),
                       scenario.rawValue + " cannot imply a completed zero or invented returned results")
                 if scenario == .cycled {
@@ -419,7 +419,7 @@ struct Observation: Codable {
                     service.scenario = .empty
                     await search.retry()
                     let recovered = observe("recovery_complete_empty", search, service: service)
-                    check(!search.incomplete && recovered.contains("No matching Saudi jobs posted in the last 30 days.")
+                    check(!search.incomplete && recovered.contains("No matching Saudi jobs from the past 30 days in the sources we checked.")
                         && !recovered.contains(expected) && !recovered.contains("Retry this search"),
                         "Retry clears prior outage evidence only after a complete empty response")
                 }
@@ -448,7 +448,7 @@ struct Observation: Codable {
         signatures["no_recognized_role"] = noRoleCopy
         check(noRoleCopy.contains("We couldn’t identify a job title in your CV.") &&
               noRoleCopy.contains("Search jobs") &&
-              !noRoleCopy.contains("No matching Saudi jobs posted in the last 30 days."),
+              !noRoleCopy.contains("No matching Saudi jobs from the past 30 days in the sources we checked."),
               "defensive empty results state explains missing role and offers manual search")
         var filtered = Presenter(search: noRole)
         filtered.sector = .government

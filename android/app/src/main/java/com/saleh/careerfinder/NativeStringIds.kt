@@ -1078,8 +1078,8 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
     "No connected workspace" to R.string.c_93eb69ae40fb,
     "No countries match this search." to R.string.c_79a73b1b16ad,
     "No country preference" to R.string.c_3d48475048ef,
+    "No direct CV matches from the past 30 days in the sources we checked." to R.string.c_8193682fdeeb,
     "No direct CV matches from the sources checked so far." to R.string.c_0833f035923a,
-    "No direct CV matches posted in the last 30 days." to R.string.c_c1a85544d72d,
     "No direct CV matches with these filters." to R.string.c_f0a26bde25a3,
     "No email entered" to R.string.c_d0892c5270f5,
     "No exact skill names overlap in the available posting text." to R.string.c_81b55f8b63f2,
@@ -1097,7 +1097,7 @@ private fun nativeCopyIds6(): Map<String, Int> = mapOf(
 
 private fun nativeCopyIds7(): Map<String, Int> = mapOf(
     "No matches · View search options" to R.string.c_c6f48939003f,
-    "No matching Saudi jobs posted in the last 30 days." to R.string.c_fa4dda14e0fd,
+    "No matching Saudi jobs from the past 30 days in the sources we checked." to R.string.c_03efeb57043e,
     "No matching jobs in these boards." to R.string.c_20686db7f8fa,
     "No more recovery files can be saved on this phone. Your existing recovery files are kept." to R.string.c_3634c7282fa4,
     "No new matches in the latest complete check." to R.string.c_05f27908afdb,

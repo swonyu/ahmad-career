@@ -645,8 +645,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     "Partial coverage and retry appear before the first of many loaded jobs", app: app)
         let generic = app.staticTexts[localized("Some job sources could not be fully checked.",
                                                "تعذر فحص بعض مصادر الوظائف بالكامل.")]
-        let completed = app.staticTexts[localized("No matching Saudi jobs posted in the last 30 days.",
-                                                 "لا توجد وظائف مطابقة نُشرت في السعودية خلال آخر ٣٠ يومًا.")]
+        let completed = app.staticTexts[localized("No matching Saudi jobs from the past 30 days in the sources we checked.",
+                                                 "لم نجد في المصادر التي فحصناها وظائف مطابقة في السعودية نُشرت خلال آخر ٣٠ يومًا.")]
         try require(!generic.exists && !completed.exists,
                     "The limited result has a single warning and does not report a completed zero", app: app)
         captureCV("cv-coverage-limited-" + language, app: app)
@@ -1487,8 +1487,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("A related Saudi opening loads automatically after CV import", app: app, timeout: 30) {
                 status.exists && related.exists
             }
-            try require(status.label == localized("No direct CV matches posted in the last 30 days.",
-                                                    "لم نجد وظائف تطابق سيرتك مباشرةً خلال آخر ٣٠ يومًا.") &&
+            try require(status.label == localized("No direct CV matches from the past 30 days in the sources we checked.",
+                                                    "لم نجد في المصادر التي فحصناها وظائف تطابق سيرتك مباشرةً ونُشرت خلال آخر ٣٠ يومًا.") &&
                         app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists &&
                         !app.staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists,
                 "The CV results distinguish a related opening from a direct match", app: app)

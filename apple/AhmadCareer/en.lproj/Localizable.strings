@@ -1034,8 +1034,8 @@
 "No connected workspace" = "No connected workspace";
 "No countries match this search." = "No countries match this search.";
 "No country preference" = "No country preference";
+"No direct CV matches from the past 30 days in the sources we checked." = "No direct CV matches from the past 30 days in the sources we checked.";
 "No direct CV matches from the sources checked so far." = "No direct CV matches from the sources checked so far.";
-"No direct CV matches posted in the last 30 days." = "No direct CV matches posted in the last 30 days.";
 "No direct CV matches with these filters." = "No direct CV matches with these filters.";
 "No email entered" = "No email entered";
 "No exact skill names overlap in the available posting text." = "No exact skill names overlap in the available posting text.";
@@ -1050,7 +1050,7 @@
 "No loaded jobs match these filters." = "No loaded jobs match these filters.";
 "No matches in the results we could check." = "No matches in the results we could check.";
 "No matches · View search options" = "No matches · View search options";
-"No matching Saudi jobs posted in the last 30 days." = "No matching Saudi jobs posted in the last 30 days.";
+"No matching Saudi jobs from the past 30 days in the sources we checked." = "No matching Saudi jobs from the past 30 days in the sources we checked.";
 "No matching jobs in these boards." = "No matching jobs in these boards.";
 "No more recovery files can be saved on this phone. Your existing recovery files are kept." = "No more recovery files can be saved on this phone. Your existing recovery files are kept.";
 "No new matches in the latest complete check." = "No new matches in the latest complete check.";
