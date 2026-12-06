@@ -1734,7 +1734,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Cold reopen searches with the replacement CV", app: app, timeout: 45) {
                 reopened.exists
             }
-            try require(reopened.label.contains("Accountant") && !old.exists,
+            let reopenedOld = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+            try require(reopened.label.contains("Accountant") && !reopenedOld.exists,
                         "Only the replacement role returns after relaunch", app: app)
             captureCV("area17-reopened-results-" + locale, app: app)
             try showSavedHomeCV(replacement, app: app)
