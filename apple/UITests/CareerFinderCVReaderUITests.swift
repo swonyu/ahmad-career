@@ -1036,7 +1036,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func chooseHomeCV(_ filename: String, replacing: Bool = false, app: XCUIApplication) throws {
+    private func chooseHomeCV(_ filename: String, replacing: Bool = false, app: XCUIApplication,
+                              forward: Bool = true) throws {
         try showStart(app)
         if replacing {
             try tap(app.buttons["home.savedSearchCV"], app: app)
@@ -1044,7 +1045,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("The saved CV menu offers a replacement", app: app) { change.exists && change.isHittable }
             try chromeTap(change, app: app)
         } else {
-            try tap(app.buttons["home.addCV"], app: app)
+            try tap(app.buttons["home.addCV"], app: app, forward: forward)
         }
         try chooseFileInFiles(filename, app: app)
     }
@@ -1060,10 +1061,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(!app.buttons["application.review.submit"].exists, "Finding jobs does not open an application submission", app: app)
     }
 
-    private func showSavedHomeCV(_ filename: String, app: XCUIApplication) throws {
+    private func showSavedHomeCV(_ filename: String, app: XCUIApplication, forward: Bool = true) throws {
         try showStart(app)
         let saved = app.buttons["home.savedSearchCV"]
-        try reveal(saved, app: app)
+        try reveal(saved, app: app, forward: forward)
         try require(saved.label.contains(filename), "Home retains the selected CV filename", app: app)
     }
 
@@ -1077,7 +1078,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         modalNavigationTitle = nil
 
         let filename = "CV-Home-Structured.pdf"
-        try chooseHomeCV(filename, app: app)
+        try chooseHomeCV(filename, app: app, forward: false)
         try requireHomeCVMatch(app)
         try showSavedHomeCV(filename, app: app)
         app.terminate()
@@ -1096,8 +1097,8 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try nav("Cancel", app: app)
         try wait("The application profile closes", app: app) { self.modalIsClosed("Application profile", app: app) }
         modalNavigationTitle = nil
-        try showSavedHomeCV(filename, app: app)
-        try tap(app.buttons["home.addCV"], app: app)
+        try showSavedHomeCV(filename, app: app, forward: false)
+        try tap(app.buttons["home.addCV"], app: app, forward: false)
         try requireHomeCVMatch(app)
         try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
                     "The saved search opens results without picking the PDF again", app: app)
