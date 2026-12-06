@@ -752,12 +752,12 @@ enum SaudiJobLocation {
         #"(?<![\p{L}\p{N}])(?:"# + terms + #")(?![\p{L}\p{N}])"#
     }
 
-    private static func normalized(_ value: String) -> String {
+    fileprivate static func normalized(_ value: String) -> String {
         let folded = value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         let scalars = folded.unicodeScalars.compactMap { scalar -> Unicode.Scalar? in
             switch scalar.value {
             case 0x0622, 0x0623, 0x0625, 0x0671: return "ا"
-            case 0x064B...0x065F, 0x0670: return nil
+            case 0x0640, 0x064B...0x065F, 0x0670: return nil
             default: return scalar
             }
         }
@@ -1139,12 +1139,30 @@ enum SaudiCVEmployerBoards {
 @MainActor
 final class CVJobSearch: ObservableObject {
     enum MatchBasis: Equatable {
-        case title(String), healthcareOperations, healthcareSupply, relatedRole, saudiOpening
+        case title(String), equivalentTitle(String), healthcareOperations, healthcareSupply, relatedRole, saudiOpening
 
         var direct: Bool {
             switch self {
-            case .title, .healthcareOperations, .healthcareSupply: return true
+            case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply: return true
             case .relatedRole, .saudiOpening: return false
+            }
+        }
+    }
+
+    enum TrainingProgram: String, CaseIterable {
+        case tamheer = "Tamheer"
+        case coOp = "Co-op"
+        case graduate = "Graduate program"
+        case internship = "Internship"
+
+        var titles: [String] {
+            switch self {
+            case .tamheer: return ["Tamheer", "تمهير"]
+            case .coOp: return ["Co-op", "تدريب تعاوني", "coop", "cooperative training"]
+            case .graduate:
+                return ["Graduate program", "برنامج الخريجين", "graduate programme", "graduate development program",
+                        "graduate development programme", "graduate trainee", "برنامج تطوير الخريجين", "برنامج حديثي التخرج"]
+            case .internship: return ["Internship", "تدريب صيفي", "intern", "internships", "متدرب", "متدربة"]
             }
         }
     }
@@ -1154,6 +1172,7 @@ final class CVJobSearch: ObservableObject {
         let basis: MatchBasis
         let inCVCity: Bool
         let employerType: DiscoveryEmployerType?
+        let program: TrainingProgram?
         let publishedAt: Date
         var id: String { job.id }
     }
@@ -1163,6 +1182,75 @@ final class CVJobSearch: ObservableObject {
         var cursor: String? = nil
     }
     private enum RoleFamily { case software, supply, healthcare }
+
+    // Only reviewed occupational equivalents. Unlisted or specialized roles retain literal matching.
+    private static let occupationalTitles = [
+        ["Software Engineer", "مهندس برمجيات", "مهندسة برمجيات"],
+        ["Software Developer", "مطور برمجيات", "مطورة برمجيات"],
+        ["Business Developer", "مطور أعمال", "مطورة أعمال"],
+        ["Business Development Specialist", "أخصائي تطوير أعمال", "أخصائية تطوير أعمال"],
+        ["Data Analyst", "محلل بيانات", "محللة بيانات"],
+        ["Accountant", "محاسب", "محاسبة"],
+        ["Financial Analyst", "محلل مالي", "محللة مالية"],
+        ["Cybersecurity Analyst", "محلل أمن سيبراني", "محللة أمن سيبراني", "Cyber Security Analyst"],
+        ["Civil Engineer", "مهندس مدني", "مهندسة مدنية"],
+        ["Mechanical Engineer", "مهندس ميكانيكي", "مهندسة ميكانيكية"],
+        ["Electrical Engineer", "مهندس كهربائي", "مهندسة كهربائية"],
+        ["Registered Nurse", "ممرض مسجل", "ممرضة مسجلة"],
+        ["Human Resources Specialist", "أخصائي موارد بشرية", "أخصائية موارد بشرية", "HR Specialist"],
+        ["Customer Service Representative", "ممثل خدمة عملاء", "ممثلة خدمة عملاء"],
+        ["Procurement Specialist", "أخصائي مشتريات", "أخصائية مشتريات"],
+        ["Project Manager", "مدير مشروع", "مديرة مشروع", "مدير مشاريع", "مديرة مشاريع"]
+    ].map { group in group.map { (label: $0, words: aliasWords(words($0))) } }
+
+    private static let titleQualifiers: Set<String> = [
+        "assistant", "manager", "director", "head", "supervisor", "trainee", "apprentice",
+        "مساعد", "مساعدة", "مدير", "مديرة", "رئيس", "رئيسة", "مشرف", "مشرفة"
+    ]
+
+    @MainActor
+    private struct RoleTarget {
+        let label: String
+        let occupation: [String]
+        let program: TrainingProgram?
+        let aliases: [(label: String, words: [String])]
+
+        init(_ label: String) {
+            self.label = label
+            let split = CVJobSearch.trainingTitle(CVJobSearch.words(label))
+            occupation = split.occupation
+            program = split.program
+            let key = CVJobSearch.aliasWords(occupation)
+            aliases = CVJobSearch.occupationalTitles.first { group in group.contains { $0.words == key } } ?? []
+        }
+
+        var feedTerms: [String] {
+            if let program { return Array(program.titles.prefix(2)) }
+            guard aliases.count >= 2 else { return [] }
+            let arabic = label.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+            return [aliases[arabic ? 0 : 1].label]
+        }
+
+        func match(_ title: [String]) -> MatchBasis? {
+            if occupation.isEmpty { return program == nil ? nil : .title(label) }
+            if aliases.isEmpty {
+                return CVJobSearch.contains(occupation, in: title) ? .title(label) : nil
+            }
+            let tokens = CVJobSearch.aliasWords(title)
+            let qualifiers = CVJobSearch.titleQualifiers.intersection(tokens)
+            let exact = CVJobSearch.aliasWords(occupation)
+            if CVJobSearch.phraseRange(exact, in: tokens) != nil, qualifiers.isSubset(of: exact) {
+                return .title(label)
+            }
+            return aliases.contains {
+                CVJobSearch.phraseRange($0.words, in: tokens) != nil && qualifiers.isSubset(of: $0.words)
+            } ? .equivalentTitle(label) : nil
+        }
+    }
+
+    private static let programPhrases = TrainingProgram.allCases.map { program in
+        (program: program, phrases: program.titles.map { aliasWords(words($0)) })
+    }
 
     private static let healthcareWords: Set<String> = [
         "healthcare", "hospital", "hospitals", "medical", "clinic", "clinics", "clinical",
@@ -1175,9 +1263,11 @@ final class CVJobSearch: ObservableObject {
         "supply", "procurement", "logistics", "purchasing", "warehouse", "inventory",
         "امداد", "الامداد", "توريد", "مشتريات", "المشتريات", "لوجستيات", "مخزون", "مستودعات"
     ]
-    private static let trainingWords: Set<String> = [
-        "intern", "internship", "trainee", "apprentice", "coop", "tamheer", "متدرب", "متدربة", "تدريب", "تمهير"
-    ]
+    private static let trainingWords: Set<String> = ["trainee", "apprentice", "تدريب"]
+    private static let nonSoftwareDevelopment = [
+        "business developer", "business development", "property developer", "real estate developer", "sales developer",
+        "مطور أعمال", "مطورة أعمال", "تطوير أعمال", "مطور عقاري", "مطورة عقارية"
+    ].map { aliasWords(words($0)) }
     private static let nonOperationalWords: Set<String> = [
         "sales", "marketing", "loyalty", "retail", "brand", "product", "ecommerce",
         "مبيعات", "المبيعات", "تسويق", "التسويق", "تجزئة", "التجزئة"
@@ -1189,10 +1279,7 @@ final class CVJobSearch: ObservableObject {
     @Published private(set) var results: [Result] = []
     let cvCity: String?
     private let preferredCity: NSRegularExpression?
-    private let role: String
-    private let alternativeRole: String?
-    private let roleTerms: [String]
-    private let alternateTerms: [String]
+    private let targets: [RoleTarget]
     private let healthcareOperationsTarget: Bool
     private let healthcareSupplyTarget: Bool
     private let service: any CareerDiscoveryServing
@@ -1203,11 +1290,13 @@ final class CVJobSearch: ObservableObject {
     static let postingWindowDays = 30
 
     init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false) {
-        role = DiscoveryQuery.fromCV(profile, sources: []).keywords
-        alternativeRole = profile.targetRoleShortcuts.dropFirst().first
-        roleTerms = Self.words(role)
-        alternateTerms = Self.words(alternativeRole ?? "")
-        let healthcareTracks = [Set(roleTerms), Set(alternateTerms)].filter(Self.hasHealthcareContext)
+        let primary = DiscoveryQuery.fromCV(profile, sources: []).keywords
+        var seen = Set<[String]>()
+        targets = ([primary] + profile.targetRoleShortcuts).filter { title in
+            let words = Self.aliasWords(Self.words(title))
+            return title.count <= 120 && !words.isEmpty && seen.insert(words).inserted
+        }.prefix(2).map { RoleTarget($0) }
+        let healthcareTracks = targets.map { Set($0.occupation) }.filter(Self.hasHealthcareContext)
         healthcareOperationsTarget = healthcareTracks.contains {
             !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords)
         }
@@ -1222,7 +1311,7 @@ final class CVJobSearch: ObservableObject {
     var matchingJobs: [DiscoveryJob] { results.filter(\.basis.direct).map(\.job) }
     var otherJobs: [DiscoveryJob] { results.filter { !$0.basis.direct }.map(\.job) }
     var canLoadMore: Bool { !nextPages.isEmpty }
-    var hasCVRole: Bool { !roleTerms.isEmpty }
+    var hasCVRole: Bool { !targets.isEmpty }
     func start() async {
         guard !started, !isLoading else { return }
         started = true
@@ -1275,13 +1364,13 @@ final class CVJobSearch: ObservableObject {
                 .map { Array(sources[$0..<min($0 + size, sources.count)]) }
             return groups.map { Request(query: DiscoveryQuery(sources: $0, keywords: keywords)) }
         }
-        if hasCVRole {
-            guard await fetch(requests(ids, keywords: role)) else { return }
+        if let primary = targets.first {
+            guard await fetch(requests(ids, keywords: primary.label)) else { return }
         }
         let saudiIDs = catalog?.sources.filter { $0.employerCountry == "SA" }.map(\.id) ?? []
         let fallbackIDs = saudiIDs.isEmpty ? ids : saudiIDs
-        if let alternativeRole, alternateTerms != roleTerms, !alternateTerms.isEmpty, results.lazy.filter(\.basis.direct).count < 20 {
-            guard await fetch(requests(fallbackIDs, keywords: alternativeRole)) else { return }
+        if let alternative = targets.dropFirst().first, results.lazy.filter(\.basis.direct).count < 20 {
+            guard await fetch(requests(fallbackIDs, keywords: alternative.label)) else { return }
         }
         if results.lazy.filter(\.basis.direct).count < 20 {
             _ = await fetch(requests(fallbackIDs, keywords: ""))
@@ -1343,8 +1432,8 @@ final class CVJobSearch: ObservableObject {
     private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
         let now = Date()
         let healthcareTarget = healthcareOperationsTarget || healthcareSupplyTarget
-        let targetTerms = Set(roleTerms + alternateTerms)
-        let seeksTraining = Self.isTrainingRole(targetTerms)
+        let targetTerms = Set(targets.flatMap(\.occupation))
+        let seeksGenericTraining = !targetTerms.isDisjoint(with: Self.trainingWords)
         let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
         var incoming: [Result] = []
         for job in jobs {
@@ -1353,19 +1442,25 @@ final class CVJobSearch: ObservableObject {
             let title = Self.words(job.title)
             let terms = Set(title)
             let healthcare = healthcareTarget && isHealthcareJob(job, title: terms)
-            let training = healthcare && Self.isTrainingRole(terms)
-            if training && !seeksTraining { continue }
+            let posting = Self.trainingTitle(title)
+            let eligible = targets.filter { $0.program == posting.program }
             if healthcare && !seeksCommercialRole && !terms.isDisjoint(with: Self.nonOperationalWords) { continue }
+            if healthcare && posting.program == nil && !seeksGenericTraining &&
+                !terms.isDisjoint(with: Self.trainingWords) { continue }
             let basis: MatchBasis
-            if Self.contains(roleTerms, in: title) {
-                basis = .title(role)
-            } else if let alternativeRole, Self.contains(alternateTerms, in: title) {
-                basis = .title(alternativeRole)
-            } else if healthcare && (!seeksTraining || training), let function = healthcareFunction(terms) {
+            if let match = eligible.lazy.compactMap({ $0.match(posting.occupation) }).first {
+                basis = match
+            } else if healthcare && eligible.contains(where: { Self.hasHealthcareContext(Set($0.occupation)) }),
+                      let function = healthcareFunction(terms) {
                 basis = function
             } else if !hasCVRole {
                 basis = .saudiOpening
-            } else if (!healthcareSupplyTarget || healthcare) &&
+            } else if posting.program != nil {
+                guard !healthcareTarget, targets.contains(where: {
+                    $0.program == nil && $0.match(posting.occupation) != nil
+                }) else { continue }
+                basis = .relatedRole
+            } else if !eligible.isEmpty && (!healthcareSupplyTarget || healthcare) &&
                 relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare) {
                 basis = .relatedRole
             } else {
@@ -1375,7 +1470,8 @@ final class CVJobSearch: ObservableObject {
             guard !identity.isEmpty, seen.insert(identity).inserted else { continue }
             incoming.append(Result(job: job, basis: basis,
                                    inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
-                                   employerType: DiscoveryPresentation.employerType(job), publishedAt: date))
+                                   employerType: DiscoveryPresentation.employerType(job),
+                                   program: posting.program, publishedAt: date))
         }
         if !incoming.isEmpty {
             results = (results + incoming).sorted { first, second in
@@ -1388,10 +1484,6 @@ final class CVJobSearch: ObservableObject {
 
     private static func hasHealthcareContext(_ terms: Set<String>) -> Bool {
         !terms.isDisjoint(with: healthcareWords) || (terms.contains("health") && terms.contains("care"))
-    }
-
-    private static func isTrainingRole(_ terms: Set<String>) -> Bool {
-        !terms.isDisjoint(with: trainingWords) || (terms.contains("co") && terms.contains("op"))
     }
 
     private func isHealthcareJob(_ job: DiscoveryJob, title: Set<String>) -> Bool {
@@ -1408,8 +1500,11 @@ final class CVJobSearch: ObservableObject {
     }
 
     private var roleFamily: RoleFamily? {
-        let intent = Set(roleTerms + alternateTerms)
-        if !intent.isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مبرمج"]) { return .software }
+        let intent = Set(targets.flatMap(\.occupation))
+        if targets.contains(where: {
+            !Set($0.occupation).isDisjoint(with: ["software", "developer", "programmer", "برمجيات", "مطور", "مطورة", "مبرمج", "مبرمجة"])
+                && !Self.isNonSoftwareDevelopment($0.occupation)
+        }) { return .software }
         if !intent.isDisjoint(with: Self.supplyWords) { return .supply }
         if !intent.isDisjoint(with: Self.healthcareWords) || intent.contains("health") { return .healthcare }
         return nil
@@ -1426,8 +1521,8 @@ final class CVJobSearch: ObservableObject {
         case nil: related = []
         }
         var seen = Set<String>()
-        return Array(([role, alternativeRole ?? ""] + related).filter {
-            !$0.isEmpty && $0.utf16.count <= 120 && seen.insert($0.lowercased()).inserted
+        return Array((targets.map(\.label) + targets.flatMap(\.feedTerms) + related).filter {
+            !$0.isEmpty && $0.utf16.count <= 120 && seen.insert(Self.words($0).joined(separator: " ")).inserted
         }.prefix(6))
     }
 
@@ -1437,10 +1532,8 @@ final class CVJobSearch: ObservableObject {
         }
         switch roleFamily {
         case .software:
-            let label = title.joined(separator: " ")
-            let nonEngineering = ["business developer", "property developer", "real estate developer", "sales developer",
-                                  "مطور اعمال"].contains { label.contains($0) }
-            if !nonEngineering, !Set(title).isDisjoint(with: ["developer", "programmer", "مطور", "مبرمج"]) { return true }
+            guard !Self.isNonSoftwareDevelopment(title) else { return false }
+            if !Set(title).isDisjoint(with: ["developer", "programmer", "مطور", "مطورة", "مبرمج", "مبرمجة"]) { return true }
             return matchesAny(["software developer", "frontend engineer", "frontend developer", "front end",
                                "backend engineer", "backend developer", "back end", "full stack", "fullstack",
                                "mobile engineer", "android engineer", "ios developer", "application developer",
@@ -1465,10 +1558,40 @@ final class CVJobSearch: ObservableObject {
     }
 
     private static func words(_ text: String) -> [String] {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        SaudiJobLocation.normalized(text)
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
             .map(String.init)
             .filter { !["and", "the", "for", "of", "in", "و", "في"].contains($0) }
+    }
+
+    private static func isNonSoftwareDevelopment(_ words: [String]) -> Bool {
+        let title = aliasWords(words)
+        return nonSoftwareDevelopment.contains { phraseRange($0, in: title) != nil }
+    }
+
+    private static func aliasWords(_ words: [String]) -> [String] {
+        words.map { $0.hasPrefix("ال") && $0.count > 4 ? String($0.dropFirst(2)) : $0 }
+    }
+
+    private static func phraseRange(_ phrase: [String], in title: [String]) -> Range<Int>? {
+        for start in title.indices where start + phrase.count <= title.count {
+            let range = start..<(start + phrase.count)
+            if title[range].elementsEqual(phrase) { return range }
+        }
+        return nil
+    }
+
+    private static func trainingTitle(_ title: [String]) -> (program: TrainingProgram?, occupation: [String]) {
+        let tokens = aliasWords(title)
+        for (program, phrases) in programPhrases {
+            for phrase in phrases {
+                guard let range = phraseRange(phrase, in: tokens) else { continue }
+                var occupation = title
+                occupation.removeSubrange(range)
+                return (program, occupation)
+            }
+        }
+        return (nil, title)
     }
 
     private static func contains(_ phrase: [String], in title: [String]) -> Bool {

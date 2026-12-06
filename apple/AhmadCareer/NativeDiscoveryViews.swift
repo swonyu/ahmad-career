@@ -118,6 +118,14 @@ struct NativeCVJobResults: View {
                     .listRowSeparator(.hidden)
                     .accessibilityIdentifier("cvResults.activeFilters")
             }
+            if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
+                Text(l10n(noDirectMatchMessage))
+                    .font(.subheadline)
+                    .foregroundStyle(NativeDesign.muted)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("cvResults.matchStatus")
+            }
             if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
             if !otherJobs.isEmpty {
                 jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
@@ -129,9 +137,11 @@ struct NativeCVJobResults: View {
                     Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
                     Button(l10n("Clear search filters"), action: clearFilters)
                         .accessibilityIdentifier("cvResults.clearFilters")
-                } else if visible.isEmpty && !search.incomplete {
-                    Text(l10n("No matching Saudi jobs posted in the last 30 days."))
+                } else if visible.isEmpty {
+                    Text(l10n(search.incomplete ? "No jobs found from the sources checked so far."
+                              : "No matching Saudi jobs posted in the last 30 days."))
                         .foregroundStyle(NativeDesign.muted)
+                    Button(l10n("Search other roles")) { navigation.openSearchForm() }
                 }
                 if search.incomplete {
                     Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
@@ -175,6 +185,13 @@ struct NativeCVJobResults: View {
         .task { await search.start() }
     }
 
+    private var noDirectMatchMessage: String {
+        if !search.hasCVRole { return "We couldn’t identify a job title in your CV." }
+        if filtersActive { return "No direct CV matches with these filters." }
+        if search.incomplete { return "No direct CV matches from the sources checked so far." }
+        return "No direct CV matches posted in the last 30 days."
+    }
+
     private var filterSummary: String {
         [l10n(sector.rawValue), cityOnly ? search.cvCity : nil].compactMap { $0 }.joined(separator: " · ")
     }
@@ -216,7 +233,8 @@ struct NativeCVJobResults: View {
                 let job = result.job
                 let employer = [job.company, job.location].filter { !$0.isEmpty }.joined(separator: " · ")
                 let sector = result.employerType
-                let details = [sector.map { l10n($0.shortLabelKey) }, l10n.postingAge(result.publishedAt)]
+                let details = [sector.map { l10n($0.shortLabelKey) }, result.program.map { l10n($0.rawValue) },
+                               l10n.postingAge(result.publishedAt)]
                     .compactMap { $0 }.joined(separator: " · ")
 
                 NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,
@@ -1480,6 +1498,7 @@ private struct NativeDiscoveryJobDetail: View {
     private func matchExplanation(_ reason: CVJobSearch.MatchBasis) -> String {
         switch reason {
         case .title(let role): return l10n.format("The job title matches role words from your CV, {0}.", [role])
+        case .equivalentTitle(let role): return l10n.format("The job title is equivalent to the CV role {0}.", [role])
         case .healthcareOperations: return l10n("Healthcare operations matches a role in your CV.")
         case .healthcareSupply: return l10n("Healthcare supply work matches a role in your CV.")
         case .relatedRole: return l10n("The job title is related to a role in your CV.")

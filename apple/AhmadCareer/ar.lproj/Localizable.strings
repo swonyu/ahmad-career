@@ -2482,3 +2482,14 @@
 "The job title is related to a role in your CV." = "يرتبط المسمى الوظيفي بأحد الأدوار في سيرتك الذاتية.";
 "This is a recent opening in Saudi Arabia." = "هذه وظيفة متاحة نُشرت مؤخرًا في السعودية.";
 "Search filters" = "مرشحات البحث";
+"Tamheer" = "تمهير";
+"Co-op" = "تدريب تعاوني";
+"Graduate program" = "برنامج الخريجين";
+"Internship" = "تدريب";
+"Search other roles" = "ابحث عن مسميات أخرى";
+"We couldn’t identify a job title in your CV." = "لم نجد مسمى وظيفيًا في سيرتك الذاتية.";
+"No direct CV matches with these filters." = "لا توجد وظائف تطابق سيرتك مباشرةً مع هذه المرشحات.";
+"No direct CV matches posted in the last 30 days." = "لم نجد وظائف تطابق سيرتك مباشرةً خلال آخر ٣٠ يومًا.";
+"No direct CV matches from the sources checked so far." = "لم نجد وظائف تطابق سيرتك مباشرةً في المصادر التي فحصناها حتى الآن.";
+"No jobs found from the sources checked so far." = "لم نجد وظائف في المصادر التي فحصناها حتى الآن.";
+"The job title is equivalent to the CV role {0}." = "المسمى الوظيفي مكافئ للدور الوارد في سيرتك الذاتية، {0}.";

@@ -1567,6 +1567,82 @@ private final class DiscoverySuite {
         }
         scenarios += 1
     }
+    private func runBilingualCVOccupationsCheck() async throws {
+        let service = DiscoveryStub(fixture)
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        func job(_ id: String, _ title: String) -> DiscoveryJob {
+            DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: "Fictional employer", url: "https://example.org/jobs/" + id,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+
+        let pairs = [
+            ("Software Engineer", "مُهندِسة البَرمجيات", "Senior Software Developer"),
+            ("Software Developer", "مطور البرمجيات", "مطورة الأعمال"),
+            ("Business Developer", "مطورة الأعمال", "Backend Developer"),
+            ("Accountant", "مُحـاسِبة", "Accountant Assistant"),
+            ("محللة البيانات", "Data Analyst, Riyadh", "Assistant Data Analyst"),
+            ("Cybersecurity Analyst", "مُحلل الأَمْن السيبراني", "Cybersecurity Engineer"),
+            ("مهندسة مدنية", "Civil Engineer", "Mechanical Engineer"),
+            ("Registered Nurse", "ممرضة مسجلة", "مساعدة ممرضة مسجلة"),
+            ("HR Specialist", "أخصائية الموارد البشرية", "Human Resources Director"),
+            ("Project Manager", "مديرة المشاريع", "Assistant Project Manager")
+        ]
+        for (target, title, nearMiss) in pairs {
+            let expected = job("equivalent", title)
+            service.licensedCVJobs = [expected, job("near-miss", nearMiss)]
+            var profile = PhoneApplicationProfile()
+            profile.targetRoles = target
+            let search = CVJobSearch(profile: profile, service: service)
+            await search.start()
+            try check(search.matchingJobs.filter { $0.provider == "headcount" } == [expected],
+                      "An equivalent job title matches \(target) without promoting \(nearMiss)")
+            if ["Software Developer", "Business Developer"].contains(target) {
+                try check(search.otherJobs.allSatisfy { $0.title != nearMiss },
+                          "Business and software development never appear as each other’s related roles")
+            }
+            try check(search.results.first { $0.job == expected }?.basis == .equivalentTitle(target),
+                      "The equivalent title keeps its own explanation for \(target)")
+            try check(service.latestLicensedTitles.first == target && service.latestLicensedTitles.count >= 2 &&
+                      service.latestLicensedTitles.count <= 6, "The licensed request prioritizes \(target) plus a localized alias")
+        }
+
+        let accountant = job("staff", "Internal Accountant")
+        let tamheer = job("tamheer", "مُحاسب - تمهير")
+        let coOp = job("co-op", "محاسبة - التدريب التعاوني")
+        let graduate = job("graduate", "محاسب – برنامج تطوير الخريجين")
+        let internship = job("intern", "Accountant Intern")
+        let unrelatedTamheer = job("tamheer-data", "Tamheer Data Analyst")
+        service.licensedCVJobs = [accountant, tamheer, coOp, graduate, internship, unrelatedTamheer]
+        var profile = PhoneApplicationProfile()
+        profile.targetRoles = "Accountant"
+        let professional = CVJobSearch(profile: profile, service: service)
+        await professional.start()
+        try check(professional.matchingJobs.filter { $0.provider == "headcount" } == [accountant],
+                  "A normal occupation target keeps professional openings separate from programs")
+        try check(Set(professional.otherJobs.filter { $0.provider == "headcount" }.map(\.id)) ==
+                    Set([tamheer, coOp, graduate, internship].map(\.id)) &&
+                    professional.results.first { $0.job == accountant }?.program == nil &&
+                    Set(professional.results.compactMap(\.program)) == Set(CVJobSearch.TrainingProgram.allCases),
+                  "Relevant training is labeled, unrelated Tamheer is hidden, and internal is not intern")
+
+        for (target, expected) in [("Tamheer Accountant", tamheer), ("Accountant Co-op", coOp),
+                                   ("Accountant Graduate Programme", graduate), ("Accountant Internship", internship)] {
+            profile.targetRoles = target
+            let program = CVJobSearch(profile: profile, service: service)
+            await program.start()
+            try check(program.results.filter { $0.job.provider == "headcount" }.map(\.job) == [expected] &&
+                        program.matchingJobs.contains(expected), "An explicit program targets both its type and occupation: \(target)")
+        }
+        profile.targetRoles = String(repeating: "invalid ", count: 21) + ", Accountant, accountant, Data Analyst"
+        let alternate = CVJobSearch(profile: profile, service: service)
+        await alternate.start()
+        try check(Array(service.latestLicensedTitles.prefix(2)) == ["Accountant", "Data Analyst"],
+                  "An overlong or case-duplicate target does not consume the alternate role")
+        scenarios += 16
+    }
+
     private func runHealthcareCVChecks() async throws {
         let service = DiscoveryStub(fixture)
         let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
@@ -1621,6 +1697,7 @@ private final class DiscoverySuite {
         try runSaudiPostingChecks()
         try await runLicensedRefreshCheck()
         try await runBilingualCVLocationRankingCheck()
+        try await runBilingualCVOccupationsCheck()
         var profile = PhoneApplicationProfile()
         try check(DiscoveryQuery().fillingFromProfile(profile) == nil,
                   "A saved-profile search needs a role instead of silently searching every job")

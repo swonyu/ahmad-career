@@ -2482,3 +2482,14 @@
 "The job title is related to a role in your CV." = "The job title is related to a role in your CV.";
 "This is a recent opening in Saudi Arabia." = "This is a recent opening in Saudi Arabia.";
 "Search filters" = "Search filters";
+"Tamheer" = "Tamheer";
+"Co-op" = "Co-op";
+"Graduate program" = "Graduate program";
+"Internship" = "Internship";
+"Search other roles" = "Search other roles";
+"We couldn’t identify a job title in your CV." = "We couldn’t identify a job title in your CV.";
+"No direct CV matches with these filters." = "No direct CV matches with these filters.";
+"No direct CV matches posted in the last 30 days." = "No direct CV matches posted in the last 30 days.";
+"No direct CV matches from the sources checked so far." = "No direct CV matches from the sources checked so far.";
+"No jobs found from the sources checked so far." = "No jobs found from the sources checked so far.";
+"The job title is equivalent to the CV role {0}." = "The job title is equivalent to the CV role {0}.";

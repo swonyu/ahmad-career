@@ -27,7 +27,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func launchIsolatedGuest(currentSearch: Bool = false, cvCoverage: Bool = false) throws -> XCUIApplication {
+    private func launchIsolatedGuest(currentSearch: Bool = false, cvCoverage: String? = nil) throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
@@ -35,7 +35,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         if currentSearch { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
-        if cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = "1" }
+        if let cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = cvCoverage }
         app.launch()
         try wait("The fresh guest uses isolated offline acceptance", app: app, timeout: 15) {
             item("acceptance.offline", app: app).exists
@@ -256,7 +256,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeCVFindsJobsWithoutAnotherAction() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: true)
+            let app = try launchIsolatedGuest(cvCoverage: "1")
             try tab("Start", "البداية", app: app)
             let choose = app.buttons["home.addCV"]
             try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية"),
@@ -292,8 +292,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(government.label.contains(localized("Government role", "وظيفة حكومية")),
                 "A verified government posting has its bilingual sector label", app: app)
-            try require(privateSector.label.contains(localized("Private sector", "القطاع الخاص")),
-                "An explicitly private posting has its bilingual sector label", app: app)
+            try require(privateSector.label.contains(localized("Private sector", "القطاع الخاص")) &&
+                        privateSector.label.contains("البرمجيات"),
+                "An English CV finds an Arabic equivalent with the bilingual sector label", app: app)
             try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
                 "The CV results do not send jobseekers to external search screens", app: app)
             captureCV("home-cv-first-screen-" + language, app: app)
@@ -313,8 +314,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try tap(privateSector, app: app)
             let matchReason = app.staticTexts["discovery.detail.cvMatch"]
             try reveal(matchReason, app: app)
-            try require(matchReason.label.localizedCaseInsensitiveContains("Software Engineer"),
-                "The detail names the CV role that matched the listing title", app: app)
+            try require(matchReason.label.localizedCaseInsensitiveContains("Software Engineer") &&
+                        matchReason.label.contains(localized("equivalent", "مكافئ")),
+                "The detail identifies the equivalent title and the original CV role", app: app)
             let cityReason = app.staticTexts["discovery.detail.cvCity"]
             try require(cityReason.exists, "The matched city is identified separately from the role", app: app)
             let pay = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
@@ -353,6 +355,28 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testHomeCVExplainsWhenOnlyRelatedJobsAreAvailable() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "related-only")
+            try tab("Start", "البداية", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+            let status = app.staticTexts["cvResults.matchStatus"]
+            let related = app.buttons["discovery.job.fixture-cv-other"]
+            try wait("A related Saudi opening loads automatically after CV import", app: app, timeout: 30) {
+                status.exists && related.exists
+            }
+            try require(status.label == localized("No direct CV matches posted in the last 30 days.",
+                                                    "لم نجد وظائف تطابق سيرتك مباشرةً خلال آخر ٣٠ يومًا.") &&
+                        app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists &&
+                        !app.staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists,
+                "The CV results distinguish a related opening from a direct match", app: app)
+            captureCV("home-cv-related-only-" + language, app: app)
+            app.terminate()
+        }
+    }
+
     private func selectCVFilter(_ option: XCUIElement, from menu: XCUIElement, app: XCUIApplication) throws {
         try chromeTap(menu, app: app)
         try chromeTap(option, app: app)
@@ -360,7 +384,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
     func testHomeCVSearchReadsWordPhotoAndText() throws {
         try configure("en")
-        let app = try launchIsolatedGuest(cvCoverage: true)
+        let app = try launchIsolatedGuest(cvCoverage: "1")
         for filename in ["CV-Word.docx", "CV-Photo.png", "CV-Text.txt"] {
             try tab("Start", "البداية", app: app)
             try tap(app.buttons["home.addCV"], app: app)
