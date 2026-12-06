@@ -64,6 +64,63 @@ private final class DiscoveryStatusProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+/// Sequential offline pages for the production Oracle downloader; every request is intercepted.
+private final class OracleBoardProtocol: URLProtocol {
+    struct Page {
+        let offset: Int
+        let body: Data
+        init(offset: Int, total: Int, rows: [[String: Any]]) throws {
+            self.offset = offset
+            body = try JSONSerialization.data(withJSONObject: [
+                "count": 1, "hasMore": false, "offset": 0, "limit": 200,
+                "items": [["TotalJobsCount": total, "Offset": offset, "Limit": 100,
+                           "SiteNumber": "CX_1", "requisitionList": rows]]
+            ])
+        }
+    }
+    private static let lock = NSLock()
+    private static var pages: [Page] = []
+    private static var requestCount = 0
+    private static var servedOffsets: [Int] = []
+    static func install(_ value: [Page]) {
+        lock.lock(); defer { lock.unlock() }
+        pages = value; requestCount = 0; servedOffsets = []
+    }
+    static var observed: (requests: Int, offsets: [Int]) {
+        lock.lock(); defer { lock.unlock() }
+        return (requestCount, servedOffsets)
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.lock.lock()
+        let index = Self.requestCount
+        Self.requestCount += 1
+        let page = index < Self.pages.count ? Self.pages[index] : nil
+        Self.lock.unlock()
+        guard let page, let url = request.url, request.httpMethod == "GET", request.httpBody == nil,
+              request.value(forHTTPHeaderField: "Accept") == "application/json",
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", parts.host == "oracle-fixture.example.invalid",
+              parts.path == "/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+              let items = parts.queryItems, items.count == 3,
+              items.contains(URLQueryItem(name: "onlyData", value: "true")),
+              items.contains(URLQueryItem(name: "expand", value: "requisitionList")),
+              items.contains(URLQueryItem(name: "finder",
+                value: "findReqs;siteNumber=CX_1,limit=100,offset=\(page.offset),sortBy=POSTING_DATES_DESC")) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        Self.lock.lock(); Self.servedOffsets.append(page.offset); Self.lock.unlock()
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json", "Content-Length": String(page.body.count)])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: page.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 @MainActor
 private final class DiscoveryStub: CareerDiscoveryServing {
     var directory: DiscoveryCatalog
@@ -1535,6 +1592,104 @@ private final class DiscoverySuite {
             "An older result without employer-type evidence remains readable and unlabeled")
         scenarios += 1
     }
+    private func runOracleDownloaderChecks() async throws {
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        let today = calendar.startOfDay(for: now)
+        let cutoff = calendar.date(byAdding: .day, value: -29, to: today)!
+        func day(_ offset: Int) -> String {
+            formatter.string(from: calendar.date(byAdding: .day, value: offset, to: today)!)
+        }
+        func row(_ id: Int, _ overrides: [String: Any] = [:]) -> [String: Any] {
+            var value: [String: Any] = [
+                "Id": String(id), "Title": "Software Engineer", "PrimaryLocation": "Riyadh, Saudi Arabia",
+                "PrimaryLocationCountry": "SA", "PostedDate": day(-1), "PostingEndDate": day(2)
+            ]
+            value.merge(overrides) { _, replacement in replacement }
+            return value
+        }
+        let first = [
+            row(1001),
+            row(1002, ["PrimaryLocation": "Dubai, UAE", "PrimaryLocationCountry": "AE"]),
+            row(1003, ["PrimaryLocationCountry": "AE"]),
+            row(1004, ["PostedDate": formatter.string(from: cutoff.addingTimeInterval(-1))]),
+            row(1005, ["PostedDate": formatter.string(from: cutoff)]),
+            row(1006, ["PostedDate": NSNull()]),
+            row(1007, ["PostedDate": day(1)]),
+            row(1008, ["PostingEndDate": day(-1)]),
+            row(1009, ["Title": "Registered Nurse"]),
+            row(1010, ["PrimaryLocation": "Outside Saudi Arabia"]),
+            row(1011, ["PostedDate": "not-a-date"]),
+            row(1012, ["PrimaryLocation": "Remote", "PrimaryLocationCountry": NSNull()])
+        ]
+        let parsedFirst = [1001, 1004, 1005, 1006, 1009]
+        let matchedFirst = [1001, 1005]
+        let cases: [(name: String, total: Int, offsets: [Int], rows: [[[String: Any]]],
+                     parsed: [Int], matched: [Int], incomplete: Bool)] = [
+            ("short-then-complete", 13, [0, 12], [first, [row(1101)]],
+             parsedFirst + [1101], matchedFirst + [1101], false),
+            ("empty-continuation", 13, [0, 12], [first, []],
+             parsedFirst, matchedFirst, true),
+            ("three-page-cap", 15, [0, 12, 13], [first, [row(1101)], [row(1201)]],
+             parsedFirst + [1101, 1201], matchedFirst + [1101, 1201], true)
+        ]
+        let source = "oracle:synthetic-nahdi"
+        func ids(_ values: [Int]) -> [String] { values.map { source + ":" + String($0) } }
+        for test in cases {
+            let pages = try zip(test.offsets, test.rows).map {
+                try OracleBoardProtocol.Page(offset: $0.0, total: test.total, rows: $0.1)
+            }
+            OracleBoardProtocol.install(pages)
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [OracleBoardProtocol.self]
+            configuration.urlCache = nil
+            configuration.httpShouldSetCookies = false
+            configuration.urlCredentialStorage = nil
+            configuration.timeoutIntervalForRequest = 2
+            configuration.timeoutIntervalForResource = 5
+            let session = URLSession(configuration: configuration)
+            defer { session.invalidateAndCancel() }
+
+            let service = DiscoveryStub(fixture)
+            service.handle = { _, _ in
+                DiscoveryPage(ok: true, version: 1, generatedAt: formatter.string(from: now),
+                    status: "complete", jobs: [], sources: [], nextCursor: nil, totalMatches: 0,
+                    limited: false, notice: "Fictional empty hosted boards")
+            }
+            var profile = PhoneApplicationProfile()
+            profile.headline = "Software Engineer"; profile.city = "Riyadh"
+            var downloaded: SaudiCVEmployerBoards.Snapshot?
+            let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
+                let snapshot = await SaudiCVEmployerBoards.oracle(boardID: "synthetic-nahdi",
+                    origin: "https://oracle-fixture.example.invalid", site: "CX_1",
+                    employer: "Fictional Oracle employer", session: session, now: now)
+                downloaded = snapshot
+                return snapshot
+            })
+            await search.start()
+            guard let snapshot = downloaded else { throw DiscoveryFailure(message: "The direct-board fixture did not run.") }
+            let observed = OracleBoardProtocol.observed
+            try check(observed.requests == test.offsets.count && observed.offsets == test.offsets,
+                "\(test.name): the real downloader sends the exact bounded requests, including raw-row offsets")
+            try check(snapshot.jobs.map(\.id) == ids(test.parsed) && snapshot.incomplete == test.incomplete,
+                "\(test.name): the downloader retains exactly the accepted source rows and truthful coverage")
+            try check(snapshot.jobs.allSatisfy {
+                $0.sourceId == source && $0.provider == "oracle" && $0.country == "SA"
+                    && $0.company == "Fictional Oracle employer"
+                    && $0.url == "https://oracle-fixture.example.invalid/hcmUI/CandidateExperience/en/sites/CX_1/job/"
+                        + String($0.id.split(separator: ":").last!)
+            }, "\(test.name): parsed postings retain their source, Saudi evidence and constructed job URLs")
+            try check(search.matchingJobs.map(\.id).sorted() == ids(test.matched).sorted() && search.otherJobs.isEmpty,
+                "\(test.name): final CV results enforce Saudi location, the exact 30-day boundary, known dates and relevance")
+            try check(search.incomplete == test.incomplete && !search.isLoading && !search.canLoadMore,
+                "\(test.name): direct-board coverage reaches the final CV result without another page or retry")
+            print("PASS Oracle \(test.name): offsets=\(observed.offsets), downloaded=\(snapshot.jobs.count), CV matches=\(search.matchingJobs.count), incomplete=\(search.incomplete)")
+            scenarios += 1
+        }
+    }
+
     private func runSaudiPostingChecks() throws {
         let firstNahdiPage = SaudiCVEmployerBoards.oraclePageProgress(offset: 0, returnedCount: 28,
             total: 29, limit: 100, hasRemainingPageBudget: true)
@@ -1794,6 +1949,7 @@ private final class DiscoverySuite {
     }
 
     func run() async throws {
+        try await runOracleDownloaderChecks()
         try runEmployerTypeChecks()
         try await runHealthcareCVChecks()
         try runSaudiPostingChecks()
