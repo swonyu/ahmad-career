@@ -680,7 +680,7 @@ final class CareerSearchAlerts: ObservableObject {
         }
         statusKey = "Checking watched search for new matches…"; newCount = nil
         do {
-            let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
+            let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources, notBefore: saved.lastCheckedAt)
             try Task.checkCancellation()
             guard isCurrent(saved, ticket: ticket) else { return false }
             let (checked, roles) = try updatedWatch(saved, snapshot: snapshot, checkedAt: stamp)
@@ -736,7 +736,7 @@ final class CareerSearchAlerts: ObservableObject {
         let ticket = generation
         defer { busy = false }
         do {
-            let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources)
+            let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources, notBefore: saved.lastCheckedAt)
             guard !Task.isCancelled, isCurrent(saved, ticket: ticket) else { return .incomplete }
             let (updated, roles) = try updatedWatch(saved, snapshot: snapshot, checkedAt: stamp)
             try save(updated)
@@ -868,7 +868,7 @@ final class CareerSearchAlerts: ObservableObject {
         watches = next
     }
 
-    private func fetchComplete(query: DiscoveryQuery, expectedSources: [String]?) async throws -> SearchAlertSnapshot {
+    private func fetchComplete(query: DiscoveryQuery, expectedSources: [String]?, notBefore: Date? = nil) async throws -> SearchAlertSnapshot {
         let outgoing = DiscoveryPolicy.serviceQuery(query)
         var cursor: String?
         var usedCursors = Set<String>()
@@ -882,8 +882,13 @@ final class CareerSearchAlerts: ObservableObject {
             let page = try await service.search(outgoing, cursor: cursor)
             try DiscoveryPolicy.validate(page)
             guard page.status == "complete", !page.limited, page.totalMatches <= DiscoveryPolicy.maximumStoredJobs,
-                  page.sources.allSatisfy({ ["fresh", "cached"].contains($0.status) && !$0.limited && $0.error == nil
-                      && $0.checkedAt.flatMap(ApplicationReviewPolicy.date) != nil }),
+                  page.sources.allSatisfy({ source in
+                      guard ["fresh", "cached"].contains(source.status), !source.limited, source.error == nil,
+                            let checkedAt = source.checkedAt.flatMap(ApplicationReviewPolicy.date) else { return false }
+                      // A cached board older than this watch's last complete check cannot
+                      // establish new matches. Keep the previous baseline and retry instead.
+                      return source.status == "fresh" || (notBefore.map { checkedAt >= $0 } ?? true)
+                  }),
                   page.jobs.allSatisfy({ !$0.stale }),
                   firstSources == nil || firstSources == page.sources,
                   total == nil || total == page.totalMatches else { throw SearchAlertCheckFailure.incomplete }
