@@ -822,6 +822,35 @@ enum SaudiCVEmployerBoards {
         return url.host == "apply.workable.com" &&
             url.percentEncodedPath.range(of: #"^/foodics/j/[A-Za-z0-9]{1,64}/?$"#, options: .regularExpression) != nil
     }
+    // Saudia's public SAP tile board exposes five jobs per page. Keep a finite
+    // twelve-page window so boards larger than the old four-page scan are covered
+    // without allowing a server-reported total to create unbounded requests.
+    static let sapTilePageSize = 5
+    static let sapTileMaximumPages = 12
+    static func sapTilePageOffsets() -> [Int] {
+        stride(from: 0, to: sapTilePageSize * sapTileMaximumPages, by: sapTilePageSize).map { $0 }
+    }
+
+    enum OraclePageProgress: Equatable {
+        case next(Int)
+        case complete
+        case incomplete
+    }
+
+    /// Oracle can return fewer rows than the requested page size while its nested
+    /// TotalJobsCount still advertises more matches. Advance by rows actually
+    /// returned, not by the requested limit, and keep the request count bounded.
+    static func oraclePageProgress(offset: Int, returnedCount: Int, total: Int, limit: Int,
+                                   hasRemainingPageBudget: Bool) -> OraclePageProgress {
+        guard offset >= 0, returnedCount >= 0, total >= 0, limit > 0, returnedCount <= limit else {
+            return .incomplete
+        }
+        let nextOffset = offset + returnedCount
+        if nextOffset >= total { return .complete }
+        guard returnedCount > 0, nextOffset > offset, hasRemainingPageBudget else { return .incomplete }
+        return .next(nextOffset)
+    }
+
     private static let oracleBoards = [
         (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
         (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
@@ -970,11 +999,10 @@ enum SaudiCVEmployerBoards {
                                  session: URLSession, now: Date) async -> Snapshot {
         let titlePattern = #"(?is)<a\b(?=[^>]*\bclass="[^"]*\bjobTitle-link\b[^"]*")(?=[^>]*\bhref="(/job/[^"]+)")[^>]*>\s*([^<]+?)\s*</a>"#
         let anchors = try! NSRegularExpression(pattern: titlePattern)
-        let pageSize = 5
         var paths: [String: (path: String, title: String)] = [:]
         var complete = false
-        // ponytail: only scan the four newest public pages per source; surface a partial check beyond that.
-        for offset in stride(from: 0, to: 20, by: pageSize) {
+        // Scan a finite newest-first window; remaining postings stay explicitly partial.
+        for offset in sapTilePageOffsets() {
             let url = URL(string: origin + "/search/?q=&startrow=\(offset)&sortColumn=referencedate&sortDirection=desc&locale=en_GB")!
             guard let data = try? await CareerFeed.responseData(publicRequest(url, accept: "text/html"), session: session, limit: 1_000_000),
                   let html = String(data: data, encoding: .utf8) else { break }
@@ -1090,7 +1118,9 @@ enum SaudiCVEmployerBoards {
                                session: URLSession, now: Date) async -> Snapshot {
         var snapshot = Snapshot()
         let limit = 100
-        for offset in stride(from: 0, to: 300, by: limit) {
+        let maximumPages = 3
+        var offset = 0
+        for pageIndex in 0..<maximumPages {
             var url = URLComponents(string: origin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
             url.queryItems = [
                 URLQueryItem(name: "onlyData", value: "true"),
@@ -1115,9 +1145,20 @@ enum SaudiCVEmployerBoards {
                                    title: row["Title"], location: location.isEmpty ? "Saudi Arabia" : location,
                                    published: row["PostedDate"], url: origin + "/hcmUI/CandidateExperience/en/sites/\(site)/job/\(id)", now: now)
                 }
-                if offset + rows.count >= total { return snapshot }
-                if rows.count < limit { break }
-            } catch { break }
+                switch oraclePageProgress(offset: offset, returnedCount: rows.count, total: total, limit: limit,
+                                          hasRemainingPageBudget: pageIndex + 1 < maximumPages) {
+                case .complete:
+                    return snapshot
+                case .next(let nextOffset):
+                    offset = nextOffset
+                case .incomplete:
+                    snapshot.incomplete = true
+                    return snapshot
+                }
+            } catch {
+                snapshot.incomplete = true
+                return snapshot
+            }
         }
         snapshot.incomplete = true
         return snapshot
