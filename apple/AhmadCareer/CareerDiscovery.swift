@@ -1114,7 +1114,8 @@ enum SaudiCVEmployerBoards {
         } catch { return Snapshot(incomplete: true) }
     }
 
-    private static func oracle(boardID: String, origin: String, site: String, employer: String,
+    // Internal so an offline URLSession fixture can exercise the production downloader.
+    static func oracle(boardID: String, origin: String, site: String, employer: String,
                                session: URLSession, now: Date) async -> Snapshot {
         var snapshot = Snapshot()
         let limit = 100
@@ -1322,12 +1323,14 @@ final class CVJobSearch: ObservableObject {
     private let healthcareSupplyTarget: Bool
     private let service: any CareerDiscoveryServing
     private let includeSaudiBoards: Bool
+    private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
     private var started = false
     private var seen = Set<String>()
     private var nextPages: [Request] = []
     static let postingWindowDays = 30
 
-    init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false) {
+    init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false,
+         directBoards: @escaping @MainActor () async -> SaudiCVEmployerBoards.Snapshot = { await SaudiCVEmployerBoards.load() }) {
         let primary = DiscoveryQuery.fromCV(profile, sources: []).keywords
         var seen = Set<[String]>()
         targets = ([primary] + profile.targetRoleShortcuts).filter { title in
@@ -1344,6 +1347,7 @@ final class CVJobSearch: ObservableObject {
         cvCity = cityMatcher == nil ? nil : profile.searchCity
         self.service = service
         self.includeSaudiBoards = includeSaudiBoards
+        self.directBoards = directBoards
     }
 
     var matchingJobs: [DiscoveryJob] { results.filter(\.basis.direct).map(\.job) }
@@ -1375,7 +1379,7 @@ final class CVJobSearch: ObservableObject {
 
     private func loadDirectBoards() async {
         guard includeSaudiBoards else { return }
-        let local = await SaudiCVEmployerBoards.load()
+        let local = await directBoards()
         guard !Task.isCancelled else { return }
         incomplete = incomplete || local.incomplete
         appendSaudiJobs(local.jobs)
