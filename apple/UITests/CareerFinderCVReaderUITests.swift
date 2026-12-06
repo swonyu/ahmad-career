@@ -1074,6 +1074,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try enter("application.city", value: "Jeddah", app: app)
         try nav("Save", app: app)
         try wait("The existing profile field is saved", app: app) { self.modalIsClosed("Application profile", app: app) }
+        modalNavigationTitle = nil
 
         let filename = "CV-Home-Structured.pdf"
         try chooseHomeCV(filename, app: app)
@@ -1094,6 +1095,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("home-retained-pdf-after-relaunch", app: app)
         try nav("Cancel", app: app)
         try wait("The application profile closes", app: app) { self.modalIsClosed("Application profile", app: app) }
+        modalNavigationTitle = nil
         try showSavedHomeCV(filename, app: app)
         try tap(app.buttons["home.addCV"], app: app)
         try requireHomeCVMatch(app)
@@ -1137,15 +1139,20 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let original = "CV-Home-Structured.pdf"
         try chooseHomeCV(original, app: app)
         try requireHomeCVMatch(app)
+        let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        let issue = app.staticTexts["home.cvSearchIssue"]
         for (filename, expected) in [("CV-Home-Malformed.pdf", "This PDF could not be read"),
                                      ("CV-Home-Locked.pdf", "without a password"),
                                      ("CV-Home-Different-Identity.pdf", "differs from your saved profile")] {
             try chooseHomeCV(filename, replacing: true, app: app)
-            let issue = app.staticTexts["home.cvSearchIssue"]
-            try reveal(issue, app: app, forward: false)
             try wait("The rejected replacement reports its own issue: " + filename, app: app, timeout: 30) {
-                issue.exists && issue.label.contains(expected) && app.tabBars.buttons["Start"].isSelected
+                guard !files.exists, app.tabBars.buttons["Start"].isSelected,
+                      issue.exists, issue.label.contains(expected) else { return false }
+                let bounds = self.viewport(app)
+                return [bounds.minX, bounds.minY, bounds.width, bounds.height].allSatisfy(\.isFinite)
+                    && bounds.width > 0 && bounds.height > 120
             }
+            try reveal(issue, app: app, forward: false)
             try showSavedHomeCV(original, app: app)
         }
         try tap(app.buttons["home.addCV"], app: app)
