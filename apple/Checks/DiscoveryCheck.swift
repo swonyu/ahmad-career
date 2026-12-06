@@ -121,6 +121,23 @@ private final class OracleBoardProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+private final class SmartRecruitersDetailProtocol: URLProtocol {
+    static var body = Data()
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard request.url?.absoluteString == "https://api.smartrecruiters.com/v1/companies/Devoteam/postings/123456" else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200,
+            httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 @MainActor
 private final class DiscoveryStub: CareerDiscoveryServing {
     var directory: DiscoveryCatalog
@@ -2214,9 +2231,43 @@ private final class DiscoverySuite {
         scenarios += 1
     }
 
+    func runSmartRecruitersDescriptionChecks() async throws {
+        let job = DiscoveryJob(id: "smartrecruiters:devoteam:123456", sourceId: "smartrecruiters:devoteam",
+            sourceName: "Devoteam", provider: "smartrecruiters", title: "Software Engineer", company: "Devoteam",
+            url: "https://jobs.smartrecruiters.com/Devoteam/123456", location: "Riyadh, Saudi Arabia",
+            country: "SA", remote: nil, summary: "", publishedAt: nil, updatedAt: nil,
+            checkedAt: "2026-12-06T00:00:00Z", stale: false)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [SmartRecruitersDetailProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let body = #"{"id":"123456","company":{"identifier":"Devoteam"},"visibility":"PUBLIC","active":true,"location":{"country":"sa"},"jobAd":{"sections":{"jobDescription":{"text":"<p>Build&#xa0;software &#x202e;&amp; test it. &lt;5 years</p><script>hidden</script>"},"qualifications":{"text":"<ul><li>Swift</li><li>Arabic</li></ul>"}}}}"#
+        SmartRecruitersDetailProtocol.body = Data(body.utf8)
+        let description = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job, session: session)
+        try check(description?.contains("Build software & test it.") == true
+                  && description?.contains("Swift") == true && description?.contains("Arabic") == true
+                  && description?.contains("hidden") == false && description?.contains("<script>") == false
+                  && description?.contains("<5 years") == true
+                  && description?.contains("\u{202e}") == false,
+                  "The public employer detail becomes bounded plain text without hidden HTML")
+        SmartRecruitersDetailProtocol.body = Data(body.replacingOccurrences(of: "</script>", with: "").utf8)
+        let malformedDescription = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job, session: session)
+        try check(malformedDescription?.contains("hidden") == false,
+                  "An unclosed script does not become visible posting text")
+        SmartRecruitersDetailProtocol.body = Data(body.replacingOccurrences(of: "\"PUBLIC\"", with: "\"PRIVATE\"").utf8)
+        let privateDescription = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job, session: session)
+        try check(privateDescription == nil,
+                  "A posting that is no longer public cannot supply app details")
+        SmartRecruitersDetailProtocol.body = Data(body.replacingOccurrences(of: "\"active\":true", with: "\"active\":false").utf8)
+        let inactiveDescription = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job, session: session)
+        try check(inactiveDescription == nil, "An inactive posting cannot supply app details")
+        scenarios += 1
+    }
+
     func run() async throws {
         try await runSaudiPrivateWorkflowChecks()
         try runSmartRecruitersCardTermsChecks()
+        try await runSmartRecruitersDescriptionChecks()
         try await runMatchExplanationChecks()
         try runSaudiWorksiteEvidenceChecks()
         try await runOracleDownloaderChecks()

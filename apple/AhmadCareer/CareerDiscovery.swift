@@ -1112,6 +1112,50 @@ enum SaudiCVEmployerBoards {
         return (employment, seniority)
     }
 
+    static func smartRecruitersDescription(for job: DiscoveryJob, session: URLSession? = nil) async -> String? {
+        guard job.provider == "smartrecruiters",
+              let board = smartBoards.first(where: { "smartrecruiters:" + $0.0.lowercased() == job.sourceId })?.0,
+              job.id.hasPrefix(job.sourceId + ":") else { return nil }
+        let id = String(job.id.dropFirst(job.sourceId.count + 1))
+        guard id.range(of: #"^[0-9]{1,20}\z"#, options: .regularExpression) != nil,
+              job.url == "https://jobs.smartrecruiters.com/\(board)/\(id)",
+              let url = URL(string: "https://api.smartrecruiters.com/v1/companies/\(board)/postings/\(id)") else { return nil }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 8
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        let wire = session ?? URLSession(configuration: configuration, delegate: DiscoveryNoRedirect(), delegateQueue: nil)
+        defer { if session == nil { wire.invalidateAndCancel() } }
+        do {
+            let data = try await CareerFeed.responseData(publicRequest(url), session: wire, limit: 512_000)
+            guard let row = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  row["id"] as? String == id,
+                  (row["company"] as? [String: Any])?["identifier"] as? String == board,
+                  row["visibility"] as? String == "PUBLIC", row["active"] as? Bool == true,
+                  SaudiJobLocation.isSaudiCountry((row["location"] as? [String: Any])?["country"] as? String ?? ""),
+                  let sections = (row["jobAd"] as? [String: Any])?["sections"] as? [String: Any] else { return nil }
+            let names = ["jobDescription", "qualifications", "additionalInformation"]
+            let text = names.compactMap { name -> String? in
+                guard let section = sections[name] as? [String: Any], let raw = section["text"] as? String else { return nil }
+                let body = smartRecruitersPlainText(raw)
+                return body.isEmpty ? nil : body
+            }.joined(separator: "\n\n")
+            return text.isEmpty ? nil : String(text.prefix(12_000))
+        } catch { return nil }
+    }
+
+    private static func smartRecruitersPlainText(_ html: String) -> String {
+        let bounded = String(html.prefix(20_000))
+        let stripped = bounded
+            .replacingOccurrences(of: #"(?is)<(script|style)\b[^>]*>.*?(?:</\1>|\z)"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)</?(?:p|div|h[1-6]|li|ul|ol|br)\b[^>]*>"#, with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: #"<[^>]*>"#, with: " ", options: .regularExpression)
+        return decodeHTML(stripped)
+            .replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private static func sap(id: String, origin: String, employer: String, keyword: String, dateFormat: String,
                             session: URLSession, now: Date) async -> Snapshot {
         let rowPattern = try! NSRegularExpression(pattern: #"(?is)<tr\b[^>]*>.*?</tr>"#)
@@ -1276,10 +1320,23 @@ enum SaudiCVEmployerBoards {
         return (1..<match.numberOfRanges).map { text.substring(with: match.range(at: $0)) }
     }
 
+    private static let numericHTML = try! NSRegularExpression(pattern: #"&#(x[0-9a-fA-F]{1,6}|[0-9]{1,7});"#)
+
     private static func decodeHTML(_ value: String) -> String {
-        [("&nbsp;", " "), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&amp;", "&")].reduce(value) {
+        let named = [("&nbsp;", " "), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")].reduce(value) {
             $0.replacingOccurrences(of: $1.0, with: $1.1)
-        }.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let original = named as NSString, result = NSMutableString(string: named)
+        for match in numericHTML.matches(in: named, range: NSRange(location: 0, length: original.length)).reversed() {
+            let entity = original.substring(with: match.range(at: 1))
+            let hex = entity.lowercased().hasPrefix("x")
+            let digits = hex ? String(entity.dropFirst()) : entity
+            guard let code = UInt32(digits, radix: hex ? 16 : 10), let scalar = UnicodeScalar(code) else { continue }
+            let unsafe = code == 160 || CharacterSet.controlCharacters.contains(scalar)
+                || (0x202A...0x202E).contains(code) || (0x2066...0x2069).contains(code)
+            result.replaceCharacters(in: match.range, with: unsafe ? " " : String(scalar))
+        }
+        return (result as String).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func workable(account: String, employer: String, session: URLSession, now: Date) async -> Snapshot {

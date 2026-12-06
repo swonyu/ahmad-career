@@ -1913,6 +1913,7 @@ private struct NativeDiscoveryJobDetail: View {
     var cvMatch: CVJobSearch.MatchBasis? = nil
     var cvCity: String? = nil
     @State private var postingEvidence: (job: DiscoveryJob, facts: [JobPostingAnalysis.PostingFact])?
+    @State private var loadedDescription: (jobID: String, text: String)?
     @State private var saveMessage: String?
     @State private var saveFailed = false
     @State private var saveFocusRequest = 0
@@ -1925,6 +1926,9 @@ private struct NativeDiscoveryJobDetail: View {
     private var currentPosting: Bool {
         !job.stale && !restored && discovery.currentScope == applications.workspaceScope
             && discovery.currentSearchQuery != nil && discovery.jobs.contains(job)
+    }
+    private var postingDescription: String {
+        job.summary.isEmpty && loadedDescription?.jobID == job.id ? loadedDescription?.text ?? "" : job.summary
     }
     var body: some View {
         NativeList {
@@ -1991,12 +1995,13 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityIdentifier("discovery.detail.facts")
                 }
             }
-            if !job.summary.isEmpty {
+            if !postingDescription.isEmpty {
                 Section(l10n("From the employer posting")) {
-                    Text(job.summary)
+                    Text(postingDescription)
                         .foregroundStyle(NativeDesign.text)
                         .lineSpacing(4)
                         .textSelection(.enabled)
+                        .accessibilityIdentifier("discovery.detail.description")
                 }
             }
             Section {
@@ -2097,9 +2102,17 @@ private struct NativeDiscoveryJobDetail: View {
                 }
             }
             .task(id: job) {
+                let source: String
+                if job.summary.isEmpty && job.provider == "smartrecruiters" && !CareerAppEnvironment.isUIAcceptance {
+                    source = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job) ?? ""
+                } else {
+                    source = job.summary
+                }
+                guard !Task.isCancelled else { return }
+                loadedDescription = (job.id, source)
+                guard !source.isEmpty else { postingEvidence = nil; return }
                 // The public Lever adapter returns at most 300 Unicode scalars of the description.
-                guard !job.summary.isEmpty else { postingEvidence = nil; return }
-                let source = job.summary, limit = job.provider == "lever" ? 300 : nil
+                let limit = job.provider == "lever" ? 300 : nil
                 let facts = await Task.detached(priority: .userInitiated) {
                     JobPostingAnalysis.extractPostingFacts(from: source, upstreamCharacterLimit: limit)
                 }.value
