@@ -6,7 +6,7 @@ import {createDiscoveryHandler} from '../server/discovery.mjs';
 import {SERVICE_ORIGIN} from '../server/applications.mjs';
 
 const now = Date.UTC(2026, 11, 6, 12);
-const mf = new Miniflare(convertV4MiniflareOptions({modules: true,
+const mf = new Miniflare(convertV4MiniflareOptions({modules: true, cf: false,
   script: 'export default {fetch(){return new Response("offline")}}', compatibilityDate: '2026-05-15', d1Databases: ['DB']}));
 after(() => mf.dispose());
 const db = await mf.getD1Database('DB');
@@ -100,16 +100,61 @@ test('contact-bearing Headcount records and private posting links stay out of th
   emailCity.postings[0].location.value.city = 'fictional@example.org';
   const encodedContact = row(17, recent);
   encodedContact.postings[0].posting_url.value = 'https://careers.example.org/jobs/%2540fictional';
+  const phonePath = row(18, recent);
+  phonePath.postings[0].posting_url.value = 'https://careers.example.org/jobs/contact-%2B966%2050%20123%204567';
   const clean = row(14, recent);
   clean.postings[0].posting_url.value = 'https://careers.example.org/jobs/14?jobId=14';
   const handler = createDiscoveryHandler({clock: () => now,
-    fetchImpl: async () => Response.json({data: [emailTitle, emailLink, inviteLink, phoneTitle, emailCity, encodedContact, clean], next_cursor: null})});
+    fetchImpl: async () => Response.json({data: [emailTitle, emailLink, inviteLink, phoneTitle, emailCity, encodedContact, phonePath, clean], next_cursor: null})});
   const response = await request(handler, '/api/discovery/saudi-cv?title=Software+Engineer',
     {DB: db, CAREER_HEADCOUNT_API_KEY: 'fictional-fixture-key'});
   assert.equal(response.status, 200);
   const result = await response.json();
   assert.deepEqual(result.jobs.map(job => job.url), ['https://careers.example.org/jobs/14?jobId=14']);
   assert(!JSON.stringify(result).includes('fictional@example.org'));
+});
+
+test('licensed feed distinguishes incomplete coverage from a completed search with no eligible postings', async () => {
+  const recent = new Date(now).toISOString();
+  const valid = row(20, recent);
+  const foreign = row(21, recent, 'AE');
+  const old = row(22, new Date(now - 31 * 86_400_000).toISOString());
+  const foreignPosting = foreign.postings[0];
+  const postings = {...valid, postings: [...Array(40).fill(foreignPosting), valid.postings[0]]};
+  const locations = structuredClone(foreign);
+  locations.postings[0].location.value.alternatives = [...Array(12).fill({country: 'AE'}), {country: 'SA'}];
+  const payAtManyWorksites = structuredClone(valid);
+  payAtManyWorksites.postings[0].location.value.alternatives = Array(13).fill({country: 'SA'});
+  payAtManyWorksites.postings[0].pay = {state: 'known', value: {min: 10_000, currency: 'SAR', interval: 'month'}};
+  const missingCountry = structuredClone(valid);
+  delete missingCountry.postings[0].location.value.country;
+  const unreadableURL = structuredClone(valid);
+  unreadableURL.postings[0].posting_url.value = 'unreadable posting address';
+  const cases = [
+    ['empty provider page', [], false, 0],
+    ['old, foreign or stale', [old, foreign, {...valid, stale: true}], false, 0],
+    ['usable row', [valid], false, 1],
+    ['Saudi posting beyond forty', [postings], true, 0],
+    ['Saudi location beyond twelve', [locations], true, 0],
+    ['Saudi row with unchecked pay scope', [payAtManyWorksites], true, 1],
+    ['unrecognized row', [{unexpected_schema: true}], true, 0],
+    ['empty postings on a current row', [{...valid, postings: []}], true, 0],
+    ['unreadable posting', [{...valid, postings: [null]}], true, 0],
+    ['missing country', [missingCountry], true, 0],
+    ['unreadable posting URL', [unreadableURL], true, 0],
+    ['usable row alongside unreadable row', [valid, {unexpected_schema: true}], true, 1]
+  ];
+  for (const [index, [label, data, limited, count]] of cases.entries()) {
+    const handler = createDiscoveryHandler({clock: () => now + (index + 1) * 60_000,
+      fetchImpl: async () => Response.json({data, next_cursor: null})});
+    const response = await request(handler, '/api/discovery/saudi-cv?title=Software+Engineer',
+      {DB: db, CAREER_HEADCOUNT_API_KEY: 'fictional-fixture-key'});
+    assert.equal(response.status, 200, label);
+    const result = await response.json();
+    assert.deepEqual([result.status, result.limited, result.jobs.length], ['complete', limited, count], label);
+    assert(result.jobs.every(job => job.publishedPay === undefined), label);
+    assert(!JSON.stringify(result).includes('Fictional Private Employer'), label);
+  }
 });
 
 test('provider quota pause surfaces a retry state instead of zero jobs', async () => {

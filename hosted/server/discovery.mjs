@@ -26,6 +26,8 @@ const SAUDI_CV_SOURCE = 'headcount:sa';
 const HEADCOUNT_JOB_URL = 'https://api.headcountlabs.com/v1/jobs';
 const HEADCOUNT_ATTRIBUTION = 'Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps.';
 const HEADCOUNT_PAGE_SIZE = 60;
+const HEADCOUNT_POSTINGS_LIMIT = 40;
+const HEADCOUNT_ALTERNATIVES_LIMIT = 12;
 const HEADCOUNT_PAGES_HEADER = 'X-Career-Saudi-CV-Pages';
 const HEADCOUNT_RETRY_KEY = 'headcount_retry_until';
 const HEADCOUNT_TITLE_LIMIT = 200;
@@ -165,7 +167,7 @@ function headcountPostingURL(raw) {
     const privatePath = /^(?:invites?|invitations?|candidates?|applicants?|auth|session|reset|verify|magic-link|personal-invite|password[-_]reset)(?:[-_].*)?$/i;
     for (const rawPart of url.pathname.split('/')) {
       const part = decodeURIComponent(rawPart);
-      if (part === '.' || part === '..' || /[@%/\\]/u.test(part) || privatePath.test(part)) return null;
+      if (part === '.' || part === '..' || /[%/\\]/u.test(part) || hasPublicContact(part) || privatePath.test(part)) return null;
     }
     const postingKeys = new Set(['jobid', 'ghjid', 'job', 'postingid', 'requisitionid', 'reqid', 'positionid', 'vacancyid', 'jobreqid', 'source', 'leversource', 'leverorigin']);
     for (const [key, value] of url.searchParams) {
@@ -180,7 +182,8 @@ function headcountPostingURL(raw) {
 
 function onlySaudiWorksites(location) {
   return location?.country === 'SA' &&
-    (!Array.isArray(location.alternatives) || location.alternatives.every(place => place?.country === 'SA'));
+    (location.alternatives == null || (Array.isArray(location.alternatives) &&
+      location.alternatives.length <= HEADCOUNT_ALTERNATIVES_LIMIT && location.alternatives.every(place => place?.country === 'SA')));
 }
 
 function publishedSaudiPay(posting, location) {
@@ -202,29 +205,44 @@ function headcountJobs(data, now) {
   }
   const jobs = new Map();
   const since = saudiPostingWindowStart(now), checkedAt = new Date(now).toISOString();
-  let needsAttribution = false;
+  let limited = false;
   for (const row of data.data) {
+    if (row?.stale === true) continue;
+    if (typeof row?.currentness === 'string' && row.currentness.trim() && row.currentness !== 'current') continue;
     if (typeof row?.job_id !== 'string' || !UUID.test(row.job_id) ||
-        row.currentness !== 'current' || row.stale !== false || !Array.isArray(row.postings) ||
-        row.title?.state !== 'known') continue;
+        row.currentness !== 'current' || row.stale !== false || !Array.isArray(row.postings) || !row.postings.length ||
+        row.title?.state !== 'known') {
+      limited = true;
+      continue;
+    }
     const title = plain(row.title?.value, 250);
-    if (!title || hasPublicContact(title)) continue;
+    if (!title) { limited = true; continue; }
+    if (hasPublicContact(title)) continue;
     let candidate;
-    for (const posting of row.postings.slice(0, 40)) {
-      if (posting?.posting_status !== 'listed' || posting.location?.state !== 'known' ||
-          posting.posting_url?.state !== 'known' || posting.source === 'linkedin') continue;
-      const primary = posting.location.value;
-      const alternatives = Array.isArray(primary?.alternatives) ? primary.alternatives.slice(0, 12) : [];
-      const location = [primary, ...alternatives].find(place => place?.country === 'SA');
-      if (!location) continue;
+    if (row.postings.length > HEADCOUNT_POSTINGS_LIMIT) limited = true;
+    for (const posting of row.postings.slice(0, HEADCOUNT_POSTINGS_LIMIT)) {
+      if (posting?.source === 'linkedin') continue;
+      if (!posting?.posting_status || typeof posting.posting_status !== 'string') { limited = true; continue; }
+      if (posting.posting_status !== 'listed') continue;
       const publishedAt = timestamp(posting.source_posted_at, now);
-      if (!publishedAt || Date.parse(publishedAt) < since || Date.parse(publishedAt) > now) continue;
+      if (publishedAt && (Date.parse(publishedAt) < since || Date.parse(publishedAt) > now)) continue;
+      if (posting.location?.state !== 'known') { limited = true; continue; }
+      const primary = posting.location.value;
+      if (primary?.alternatives != null && (!Array.isArray(primary.alternatives) ||
+          primary.alternatives.length > HEADCOUNT_ALTERNATIVES_LIMIT)) limited = true;
+      const alternatives = Array.isArray(primary?.alternatives) ? primary.alternatives.slice(0, HEADCOUNT_ALTERNATIVES_LIMIT) : [];
+      const places = [primary, ...alternatives];
+      if (places.some(place => !countryCodes.has(place?.country))) limited = true;
+      const location = places.find(place => place?.country === 'SA');
+      if (!location) continue;
+      if (!publishedAt) { limited = true; continue; }
       const check = posting.latest_application_check;
       const lastCheck = timestamp(check?.checked_at, now);
       if (lastCheck && lastCheck >= publishedAt && ['closed', 'broken'].includes(check.result)) continue;
-      const url = headcountPostingURL(posting.posting_url?.value);
-      if (!url || (candidate && candidate.publishedAt >= publishedAt)) continue;
-      if (posting.attribution?.required === true) { needsAttribution = true; continue; }
+      const url = posting.posting_url?.state === 'known' ? headcountPostingURL(posting.posting_url.value) : null;
+      if (!url) { limited = true; continue; }
+      if (candidate && candidate.publishedAt >= publishedAt) continue;
+      if (posting.attribution?.required === true) { limited = true; continue; }
       const city = plain(location.city, 150);
       if (hasPublicContact(city)) continue;
       const pay = publishedSaudiPay(posting, primary);
@@ -240,7 +258,7 @@ function headcountJobs(data, now) {
       jobs.set(candidate.id, candidate);
     }
   }
-  return {jobs, nextCursor: data.next_cursor, limited: needsAttribution};
+  return {jobs, nextCursor: data.next_cursor, limited};
 }
 
 // Capability is evaluated when a page is read, outside the shared board cache.
