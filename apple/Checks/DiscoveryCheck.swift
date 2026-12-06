@@ -1601,16 +1601,22 @@ private final class DiscoverySuite {
             ("خارج المملكة العربية السعودية", "SA", false), ("Remote within Saudi Arabia", "SA", true),
             ("Riyadh or Dubai, UAE", nil, true), ("Dubai, UAE / Jeddah", "SA", true),
             ("Riyadh, Saudi Arabia", "AE", false), ("Remote", nil, false), ("Olaya", "SA", true),
-            ("Bahrain Causeway, Khobar", "SA", true)
+            ("Bahrain Causeway, Khobar", "SA", true), ("Riyadh - UAE", "SA", false),
+            ("Dubai UAE", "SA", false), ("Cairo, EG", "SA", false), ("دبي الإمارات العربية المتحدة", "SA", false),
+            ("United Arab Emirates – Dubai, Riyadh", "SA", false)
         ]
         for (location, country, expected) in fixtures {
             try check(SaudiJobLocation.containsSaudiWorksite(location, country: country) == expected,
                       "Saudi worksite evidence agrees with the fictional posting at " + location)
         }
         let riyadh = SaudiJobLocation.preferredCityMatcher(for: "Riyadh")
-        try check(riyadh.map { !SaudiJobLocation.matchesCity("Outside Riyadh, Saudi Arabia", using: $0) &&
-                  !SaudiJobLocation.matchesCity("خارج الرياض، السعودية", using: $0) } == true,
-                  "Excluding a city keeps a Saudi-wide posting outside the city filter")
+        for location in ["Outside Riyadh, Saudi Arabia", "خارج الرياض، السعودية",
+                         "Outside of the Riyadh, Saudi Arabia", "باستثناء مدينة الرياض، السعودية",
+                         "Riyadh, UAE; Jeddah, Saudi Arabia", "الرياض، الإمارات العربية المتحدة؛ جدة، السعودية"] {
+            let sites = SaudiJobLocation.saudiWorksites(location, country: "SA")
+            try check(!sites.isEmpty && riyadh.map { !SaudiJobLocation.matchesCity(sites, using: $0) } == true,
+                      "The Saudi-wide and preferred-city filters share verified worksite alternatives at " + location)
+        }
         scenarios += 1
     }
     private func runOracleDownloaderChecks() async throws {

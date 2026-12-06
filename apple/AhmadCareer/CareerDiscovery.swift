@@ -725,7 +725,7 @@ enum SaudiJobLocation {
     private static let exclusion = #"(?:outside(?: of)?|except|excluding|خارج|باستثناء)\s+(?:the\s+)?"#
     private static let worksitePattern = bounded(countryTerms + "|" + cityAliases.joined(separator: "|"))
     private static let excludedCountryPattern = bounded(exclusion + "(?:" + countryTerms + "|المملكة)")
-    private static let excludedCityPattern = bounded(exclusion + "(?:" + cityAliases.joined(separator: "|") + ")")
+    private static let excludedCityPattern = bounded(exclusion + "(?:(?:city of|مدينة)\\s+)?(?:" + cityAliases.joined(separator: "|") + ")")
 
     // Board metadata can say SA while a complete address field names another country.
     // Compare complete fields so names inside a street or employer are not country evidence.
@@ -740,27 +740,43 @@ enum SaudiJobLocation {
         }
         return fields
     }()
-    private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]")
+    private static let foreignRegionCodes = Set(Locale.Region.isoRegions.map { $0.identifier.lowercased() }).subtracting(["sa"])
+    private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]–—")
+
+    private static func namesForeignWorksite(_ part: String) -> Bool {
+        let fields = part.replacingOccurrences(of: " - ", with: ",").components(separatedBy: addressDelimiters)
+        for (index, address) in fields.enumerated() {
+            let words = address.split(separator: " ")
+            if index > 0, words.count == 1, let code = words.first, code.count == 2,
+               foreignRegionCodes.contains(String(code)) { return true }
+            // Accept a country at the end of an address field, with or without a comma.
+            // An initial street name such as Bahrain Causeway is not an address suffix.
+            for first in words.indices where foreignAddressFields.contains(words[first...].joined(separator: " ")) { return true }
+        }
+        return false
+    }
 
     static func containsSaudiWorksite(_ location: String, country: String?) -> Bool {
-        let hasCountry = !(country ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if hasCountry && !isSaudiCountry(country ?? "") { return false }
-        let text = normalized(location)
-        // Evaluate alternative worksites individually. A location such as "Riyadh, UAE"
-        // conflicts within one address, while "Riyadh or Dubai, UAE" offers a Saudi site.
-        let alternatives = text.replacingOccurrences(of: #"\s+(?:or|او)\s+|[;/|؛]"#, with: "\n", options: .regularExpression)
-        var hasContradiction = false
-        for part in alternatives.components(separatedBy: "\n") {
-            let fields = part.components(separatedBy: addressDelimiters).map { $0.trimmingCharacters(in: .whitespaces) }
-            if part.range(of: excludedCountryPattern, options: .regularExpression) != nil ||
-                fields.contains(where: foreignAddressFields.contains) {
-                hasContradiction = true
-                continue
-            }
+        !saudiWorksites(location, country: country).isEmpty
+    }
+
+    static func saudiWorksites(_ location: String, country: String?) -> [String] {
+        let country = country?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !country.isEmpty && !isSaudiCountry(country) { return [] }
+        // A comma is part of an address, while an explicit alternative can independently qualify.
+        let alternatives = normalized(location).replacingOccurrences(of: #"\s+(?:or|او)\s+|[;/|؛]"#,
+            with: "\n", options: .regularExpression).components(separatedBy: "\n")
+        var eligible: [String] = []
+        var statedSaudi: [String] = []
+        for part in alternatives {
+            guard part.range(of: excludedCountryPattern, options: .regularExpression) == nil,
+                  !namesForeignWorksite(part) else { continue }
             let positive = part.replacingOccurrences(of: excludedCityPattern, with: "", options: .regularExpression)
-            if positive.range(of: worksitePattern, options: .regularExpression) != nil { return true }
+            eligible.append(positive)
+            if positive.range(of: worksitePattern, options: .regularExpression) != nil { statedSaudi.append(positive) }
         }
-        return hasCountry && !hasContradiction
+        if eligible.count == alternatives.count && !country.isEmpty { return eligible }
+        return statedSaudi
     }
 
     static func isSaudiCountry(_ country: String) -> Bool {
@@ -778,10 +794,10 @@ enum SaudiJobLocation {
         return try? NSRegularExpression(pattern: prefix + bounded(terms) + suffix)
     }
 
-    static func matchesCity(_ location: String, using matcher: NSRegularExpression) -> Bool {
-        let text = normalized(location)
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        return matcher.firstMatch(in: text, range: range) != nil
+    static func matchesCity(_ worksites: [String], using matcher: NSRegularExpression) -> Bool {
+        worksites.contains { text in
+            matcher.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) != nil
+        }
     }
 
     private static func bounded(_ terms: String) -> String {
@@ -1675,7 +1691,8 @@ final class CVJobSearch: ObservableObject {
         }
         var changed = false
         for job in jobs {
-            guard SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country),
+            let worksites = SaudiJobLocation.saudiWorksites(job.location, country: job.country)
+            guard !worksites.isEmpty,
                   let date = Self.recentPublicationDate(job, now: now) else { continue }
             let title = Self.words(job.title)
             let terms = Set(title)
@@ -1738,7 +1755,7 @@ final class CVJobSearch: ObservableObject {
                 }
             }
             rows[rowID] = Result(id: rowID, job: job, basis: basis,
-                                 inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
+                                 inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(worksites, using: $0) } ?? false,
                                  employerType: DiscoveryPresentation.employerType(job),
                                  program: posting.program, publishedAt: date)
             rowForURL[sourceURL] = rowID
