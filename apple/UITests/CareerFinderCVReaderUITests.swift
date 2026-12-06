@@ -1322,7 +1322,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("A guest CV upload opens accepted Saudi jobs without a manual search", app: app, timeout: 35) {
                 app.tabBars.buttons[localized("Search", "البحث")].isSelected && filters.exists && riyadh.exists
             }
-            try require(!city.exists && (filters.value as? String)?.contains(localized("All Saudi cities", "كل مدن السعودية")) == true,
+            try require(!city.exists && filters.label.contains(localized("All Saudi cities", "كل مدن السعودية")),
                         "The default is explicitly Saudi-wide despite the fictional Riyadh CV", app: app)
             captureCV("area20-saudi-wide", app: app)
             try chromeTap(filters, app: app)

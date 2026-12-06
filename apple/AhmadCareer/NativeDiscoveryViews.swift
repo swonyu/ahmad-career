@@ -385,7 +385,7 @@ struct NativeCVJobResults: View {
             Label(l10n("Search filters"), systemImage: filtersActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
                 .labelStyle(.iconOnly)
         }
-        .accessibilityValue(filterSummary)
+        .accessibilityLabel(l10n("Search filters") + " · " + filterSummary)
         .accessibilityIdentifier("cvResults.filters")
     }
 
