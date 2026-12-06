@@ -902,6 +902,7 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
 
         app.terminate()
         app = try launch()
+        try reveal(savedRow(0, app: app), app: app)
         try wait("Cold reopen retains the original saved role", app: app) { savedRow(0, app: app).exists }
         try require(normalized(savedRow(0, app: app).label).contains(localized("You marked: Applied", "وضعت علامة: تم التقديم")),
             "Organization never turns a manual status into a provider submission", app: app)
