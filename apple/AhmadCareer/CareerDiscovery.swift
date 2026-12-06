@@ -277,20 +277,24 @@ enum DiscoveryPresentation {
             }
             return false
         }
+        // A sector noun followed by contractor/partner wording describes a
+        // relationship to that sector, not the employer's own classification.
+        let noNounContinuation = #"(?!['’]s\b|[ \t-]+(?:contractor|subcontractor|partner|incubator|accelerator|service[ -]provider|supplier|vendor)\b)"#
         let startup = says([
-            #"\b(?:we are|we['’]re|our (?:company|organization|organisation) is)\s+an?\s+(?:(?:early|seed)[ -]stage\s+|venture[ -]backed\s+)?start[ -]?up\b(?![ -](?:incubator|accelerator|client|partner|ecosystem|program|community|focused))"#,
-            #"\b(?:employer|company|organization|organisation) type\s*[:：]\s*(?:an?\s+)?start[ -]?up\b"#,
+            #"\b(?:we are|we['’]re|our (?:company|organization|organisation) is)\s+an?\s+(?:(?:early|seed)[ -]stage\s+|venture[ -]backed\s+)?start[ -]?up\b(?![ -](?:incubator|accelerator|client|partner|ecosystem|program|community|focused))"# + noNounContinuation,
+            #"\b(?:employer|company|organization|organisation) type\s*[:：]\s*(?:an?\s+)?start[ -]?up\b[ \t]*(?=[.,;|\n]|$)"#,
             #"(?:نحن\s+شركة\s+ناشئة|نوع\s+(?:الشركة|جهة\s+العمل)\s*[:：]\s*شركة\s+ناشئة)(?:\s|[.,،؛]|$)"#
         ], unlessDenied: #"\bnot\s+an?\s+start[ -]?up\b|\b(?:aren['’]t|isn['’]t)\s+an?\s+start[ -]?up\b|لسنا\s+شركة\s+ناشئة"#)
         let government = says([
-            #"\b(?:we are|we['’]re|our (?:agency|department|organization|organisation|employer) is)\s+(?:an?\s+|the\s+)?(?:(?:saudi|federal|state|local)\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b"#,
-            #"\b(?:employer|organization|organisation) type\s*[:：]\s*(?:government\s+(?:agency|department|entity|body|authority)|government)\b"#,
+            #"\b(?:we are|we['’]re|our (?:agency|department|organization|organisation|employer) is)\s+(?:an?\s+|the\s+)?(?:(?:saudi|federal|state|local)\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b"# + noNounContinuation,
+            #"\b(?:employer|organization|organisation) type\s*[:：]\s*(?:government\s+(?:agency|department|entity|body|authority)|government)\b[ \t]*(?=[.,;|\n]|$)"#,
             #"(?:نحن\s+(?:جهة|هيئة|مؤسسة)\s+حكومية|نوع\s+جهة\s+العمل\s*[:：]\s*(?:جهة|هيئة|مؤسسة)\s+حكومية)(?:\s|[.,،؛]|$)"#
         ], unlessDenied: #"\bnot\s+(?:an?\s+|the\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b|\b(?:aren['’]t|isn['’]t)\s+(?:an?\s+)?government\s+(?:agency|department|entity|body|authority)\b|لسنا\s+(?:جهة|هيئة|مؤسسة)\s+حكومية"#)
         let privateSector = says([
-            #"\b(?:we are|we['’]re|our (?:company|organization|organisation|employer) is)\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b"#,
+            #"\b(?:we are|we['’]re|our (?:company|organization|organisation|employer) is)\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b"# + noNounContinuation,
             #"\b(?:employer|organization|organisation) type\s*[:：]\s*private(?:[ -]sector)?(?:\s+(?:company|employer|business))?[ \t]*(?=[.,;|\n]|$)"#,
-            #"(?:نحن\s+(?:شركة|جهة|مؤسسة)\s+خاصة|نوع\s+جهة\s+العمل\s*[:：]\s*(?:القطاع\s+الخاص|شركة\s+خاصة))(?:\s|[.,،؛]|$)"#
+            #"نحن\s+(?:شركة|جهة|مؤسسة)\s+خاصة(?=[ \t]*(?:[.,،؛\n]|$)|[ \t]+(?:تعمل|تقدم|تطور|مقرها|في)\b)"#,
+            #"نوع\s+جهة\s+العمل\s*[:：]\s*(?:القطاع\s+الخاص|شركة\s+خاصة)[ \t]*(?=[.,،؛|\n]|$)"#
         ], unlessDenied: #"\bnot\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b|لسنا\s+(?:شركة|جهة|مؤسسة)\s+خاصة"#)
         if government { return startup || privateSector ? nil : .government }
         if privateSector { return .privateSector }
