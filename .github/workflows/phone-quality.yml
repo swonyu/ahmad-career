@@ -233,6 +233,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  cv-ocr-probe:
+    name: Diagnostic Arabic OCR on macOS 26
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-release-build' }}
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run the exact synthetic Arabic CV OCR check
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          xcrun swiftc -swift-version 5 -Onone \
+            apple/AhmadCareer/MobileApplicationClient.swift \
+            apple/AhmadCareer/CVProfileReader.swift \
+            apple/Checks/CVProfileReaderCorruptArabicCheck.swift \
+            -o "$RUNNER_TEMP/career-cv-ocr-probe"
+          "$RUNNER_TEMP/career-cv-ocr-probe"
+
   iphone-policy:
     name: iPhone logic and unsigned build
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.acceptance_scope == 'full' || inputs.acceptance_scope == 'iphone-release-build' }}
