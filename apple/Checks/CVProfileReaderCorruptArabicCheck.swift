@@ -37,8 +37,9 @@ struct CVProfileReaderCorruptArabicCheck {
             "الموقع: الرياض، السعودية",
             "الجوال: ٠٥٠ ١٢٣ ٤٥٦٧ | البريد: testing@example.test"
         ])
-        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-file" {
+        if CommandLine.arguments.count == 3, ["--emit-file", "--emit-only"].contains(CommandLine.arguments[1]) {
             try pdf.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+            if CommandLine.arguments[1] == "--emit-only" { return }
         }
         guard let page = PDFDocument(data: pdf)?.page(at: 0) else { preconditionFailure("valid synthetic PDF") }
         let text = page.string ?? ""

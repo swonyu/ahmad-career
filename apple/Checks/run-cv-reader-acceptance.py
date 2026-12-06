@@ -136,7 +136,8 @@ def main():
                 subprocess.run([str(nested_raster_check), "--emit-file",
                                 str(folder / "CV-Home-Nested-Raster.pdf")], check=True)
             if corrupt_arabic_check is not None:
-                subprocess.run([str(corrupt_arabic_check), "--emit-file",
+                corrupt_mode = "--emit-only" if args.simulator_only else "--emit-file"
+                subprocess.run([str(corrupt_arabic_check), corrupt_mode,
                                 str(folder / "CV-Reader-Corrupt-Ar.pdf")], check=True)
             target.setdefault("EnvironmentVariables", {})["CAREER_CV_READER_FILES_FOLDER"] = folder.name
             with generated.open("xb") as file:
