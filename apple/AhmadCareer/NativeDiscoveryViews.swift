@@ -207,7 +207,6 @@ struct NativeCVJobResults: View {
                 filters
             }
         }
-        .task { await search.start() }
     }
 
     private var noDirectMatchMessage: String {

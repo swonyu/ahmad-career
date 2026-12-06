@@ -116,6 +116,10 @@ final class NativeCareerNavigation: ObservableObject {
     @Published var applicationActivityRequest: UUID?
     @Published private(set) var cvJobSearch: CVJobSearch?
     private(set) var cvReadWasPartial = false
+    private var cvSearchTask: Task<Void, Never>?
+
+    deinit { cvSearchTask?.cancel() }
+
     func openSettings() { showingSettings = true }
     func openTab(_ tab: Int) {
         showingSettings = false
@@ -127,13 +131,28 @@ final class NativeCareerNavigation: ObservableObject {
         openTab(1)
     }
     func openCVResults(_ search: CVJobSearch, selectSearch: Bool = true, partialRead: Bool = false) {
-        cvReadWasPartial = partialRead
-        cvJobSearch = search
-        searchRevealRequest = nil
-        searchNavigationID = UUID()
+        if cvJobSearch !== search {
+            cvSearchTask?.cancel()
+            cvReadWasPartial = partialRead
+            cvJobSearch = search
+            searchRevealRequest = nil
+            searchNavigationID = UUID()
+            // The navigation session survives detail pushes and tab switches.
+            cvSearchTask = Task {
+                guard !Task.isCancelled else { return }
+                await search.start()
+            }
+        }
         if selectSearch { openTab(1) }
     }
-    func clearCVResults() { cvJobSearch = nil }
+    func clearCVResults() {
+        guard cvJobSearch != nil else { return }
+        cvSearchTask?.cancel()
+        cvSearchTask = nil
+        cvReadWasPartial = false
+        cvJobSearch = nil
+        searchNavigationID = UUID()
+    }
     func openSaved(_ key: PhoneSavedComparisonKey? = nil) {
         savedOpportunityPath = key.map { [$0] } ?? []
         openTab(3)
@@ -715,7 +734,6 @@ private struct NativeShortlistScreen: View {
         let selectSearch = !navigation.showingSettings && [0, 1].contains(navigation.selectedTab)
         if selectSearch { CareerSearchAlerts.shared.clearOpenedAlert() }
         navigation.openCVResults(search, selectSearch: selectSearch, partialRead: partialRead)
-        if !selectSearch { Task { await search.start() } }
     }
 }
 

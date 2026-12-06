@@ -489,6 +489,8 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private var cvCoverage: Bool { ["1", "related-only", "tamheer"].contains(cvCoverageMode ?? "") }
     private var cvUnavailableOnce = true
     private var cvPublicationBoundary: Bool { cvCoverageMode == "publication-boundary" }
+    private var cvResultReturn: Bool { ["result-return", "result-return-pending"].contains(cvCoverageMode ?? "") }
+    private var cvResultReturnFeedReads = 0
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
@@ -520,6 +522,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
     }
     func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        if cvResultReturn { return try cvResultReturnFeed(titles: titles) }
         guard cvCoverage, cvCoverageMode != "related-only" else { return nil }
         let stamp = ISO8601DateFormatter().string(from: Date())
         let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
@@ -584,6 +587,22 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
         if cvCoverageMode == "remote-worksites" { return try cvRemoteWorksitesPage(query, cursor: cursor) }
+        if cvResultReturn {
+            guard query.sources == [source.id], cursor == nil else {
+                throw DiscoveryFailure(message: "Unexpected result return fixture criteria")
+            }
+            if cvCoverageMode == "result-return-pending" {
+                // One slow source stays in flight while the user reads a licensed
+                // result. Cancellation remains cooperative and network-free.
+                try await Task.sleep(nanoseconds: 300_000_000_000)
+            }
+            let stamp = ISO8601DateFormatter().string(from: Date())
+            return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "complete", jobs: [],
+                sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                    boardUrl: source.boardUrl, status: "fresh", checkedAt: stamp,
+                    availableCount: 0, matchedCount: 0, limited: false, error: nil)],
+                nextCursor: nil, totalMatches: 0, limited: false, notice: "Fictional offline return fixture.")
+        }
         if cvPublicationBoundary { return try cvPublicationBoundaryPage(query, cursor: cursor) }
         if cvCoverage { return try cvCoveragePage(query, cursor: cursor) }
         if retainedStaleRows {
@@ -730,6 +749,27 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvResultReturnFeed(titles: [String]) throws -> SaudiCVFeedPage {
+        cvResultReturnFeedReads += 1
+        if cvCoverageMode == "result-return-pending", cvResultReturnFeedReads > 1 {
+            throw URLError(.notConnectedToInternet)
+        }
+        let formatter = ISO8601DateFormatter(), now = Date()
+        let checked = formatter.string(from: now)
+        let matching = titles.contains { $0.localizedCaseInsensitiveContains("Software Engineer") }
+        let jobs: [DiscoveryJob] = matching ? (1...24).map { index in
+            let suffix = String(format: "%02d", index)
+            return DiscoveryJob(id: "headcount:sa:fixture-return-" + suffix, sourceId: "headcount:sa",
+                sourceName: "Headcount Labs", provider: "headcount", title: "Software Engineer",
+                company: "Fictional Return Employer", url: "https://jobs.example.invalid/return/" + suffix,
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
+                summary: "Fictional posting reference RETURN-" + suffix + ". This is an original offline navigation fixture.",
+                publishedAt: formatter.string(from: now.addingTimeInterval(-Double(index) * 3_600)),
+                updatedAt: nil, checkedAt: checked, stale: false, autoApplySupported: false)
+        } : []
+        return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
     }
 
     private func cvPublicationBoundaryPage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
