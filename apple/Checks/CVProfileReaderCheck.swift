@@ -203,6 +203,12 @@ struct CVProfileReaderCheck {
         for (label, markdown, title, city, email) in fixtures {
             let parsed = CVProfileSuggestions(text: markdown + "\n\n" + references, fingerprint: "fictional-md-\(label)")
             let values = parsed.values
+            let search = CVProfileReader.jobSearchProfile(from: parsed)
+            if search.headline != title || search.city != city || search.country != "SA"
+                || ![search.targetRoles, search.firstName, search.lastName, search.email, search.phone, search.linkedin].allSatisfy(\.isEmpty)
+                || !search.cvSections.isEmpty || search.resumeData != nil {
+                failures.append("\(label) prepared a search with the wrong role, location or private values")
+            }
             if !parsed.sections.contains(where: { $0.text.contains("Built C# tools with a method named __init__.") })
                 || !parsed.sections.contains(where: { $0.text.contains(markdown.components(separatedBy: .newlines)[1]) }) {
                 failures.append("\(label) changed the original CV text retained for review")

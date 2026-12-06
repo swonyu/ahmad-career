@@ -157,7 +157,7 @@ enum CVProfileReader {
                             sourceBytes: bytes, isPDF: true)
     }
 
-    private static func jobSearchProfile(from details: CVProfileSuggestions) -> PhoneApplicationProfile {
+    static func jobSearchProfile(from details: CVProfileSuggestions) -> PhoneApplicationProfile {
         var profile = details.applying([.targetRoles, .city, .country], to: PhoneApplicationProfile())
         profile.targetRoles = profile.targetRoleShortcuts.compactMap(CVProfileSuggestions.cleanSearchPhrase)
             .joined(separator: ", ")
