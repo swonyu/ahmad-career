@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
+private const val PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE = true
+
 @Composable
 internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () -> Unit, review: () -> Unit,
     profile: () -> Unit, connect: () -> Unit, settings: () -> Unit, section: Int, selectSection: (Int) -> Unit) {
@@ -58,6 +60,24 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
     val state by model.discovery.state.collectAsStateWithLifecycle()
     val controller = model.discovery
     val context = LocalContext.current
+    if (PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE) {
+        LazyColumn(Modifier.fillMaxSize().testTag("discovery-list"), contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item { Heading("Search jobs", "In-app employer-board search is unavailable while source display rights are reviewed.") }
+            item { Panel { Text(l10n("In-app employer-board search is unavailable while source display rights are reviewed. CV matching is available only in the iPhone app. You can still save a job link yourself."),
+                modifier = Modifier.testTag("discovery.sourceScope")) } }
+            if (state.searchStorageError != null) item {
+                Panel {
+                    Text(l10n.message(state.searchStorageError.orEmpty()), color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = controller::retrySavedSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(l10n("Retry previous search"))
+                    }
+                }
+            }
+            item { LinkedInSearchAction(state.filters.query, state.filters.location) { openLink(context, it) } }
+        }
+        return
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     var chooseSources by remember { mutableStateOf(false) }
     var profileRolesExpanded by rememberSaveable(workspace.privateScope) { mutableStateOf(false) }

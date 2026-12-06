@@ -2572,3 +2572,10 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+"CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited." = "مطابقة السيرة الذاتية تفحص فقط الوظائف السعودية الحديثة التي يعيدها Headcount Labs عند توفره. المصادر الأخرى غير متاحة، وقد تكون التغطية محدودة.";
+"Checking Saudi job listings…" = "جارٍ فحص وظائف السعودية…";
+"In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself." = "البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر. استخدم «ابحث عن وظائف من سيرتي الذاتية» لوظائف السعودية من Headcount Labs، أو احفظ رابط وظيفة بنفسك.";
+"Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search." = "بيانات البحث السابقة في صفحات جهات العمل مخفية أثناء مراجعة حقوق عرض المصادر. تحتفظ النسخة الاحتياطية لمساحة العمل بالبحث المحفوظ الأصلي. حقول البحث للقراءة فقط، ومسح مساحة العمل من هذا الهاتف يزيل البحث المحفوظ.";
+"Add your CV to check recent Saudi listings available from Headcount Labs." = "أضف سيرتك الذاتية لفحص الوظائف السعودية الحديثة المتاحة من Headcount Labs.";
+"Employer shown on original posting" = "اسم جهة العمل موجود في الإعلان الأصلي";
+"Opportunity saved on this phone only. The employer was not included; check the original posting before applying." = "حُفظت الوظيفة على هذا الهاتف فقط. لم يُدرج اسم جهة العمل؛ تحقق من الإعلان الأصلي قبل التقديم.";

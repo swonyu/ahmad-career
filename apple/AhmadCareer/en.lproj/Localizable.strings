@@ -2572,3 +2572,10 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
+"CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited." = "CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited.";
+"Checking Saudi job listings…" = "Checking Saudi job listings…";
+"In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself." = "In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself.";
+"Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search." = "Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search.";
+"Add your CV to check recent Saudi listings available from Headcount Labs." = "Add your CV to check recent Saudi listings available from Headcount Labs.";
+"Employer shown on original posting" = "Employer shown on original posting";
+"Opportunity saved on this phone only. The employer was not included; check the original posting before applying." = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying.";

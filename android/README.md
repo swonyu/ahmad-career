@@ -2,6 +2,8 @@
 
 Native Kotlin / Jetpack Compose phone app for public job discovery, private career planning and the verified-applications service. English interface, system-scaled text, right-to-left layout support, light/dark green theme, bottom navigation, and touch controls of at least 48 dp. The app starts with an empty personal workspace and contains no sample vacancies or seeded identity.
 
+**Rights-scoped release candidate, 6 December 2026:** The public employer-board endpoint is disabled while display rights are reviewed. A saved discovery snapshot stays in private storage but its old rows are hidden. Android does not offer the iPhone-only Headcount CV feed. Manual job links, saved jobs and application records remain available. The former employer-board behavior below is historical.
+
 ## Product behavior
 
 - Search selected public Lever and Greenhouse employer boards without an account or résumé upload. Choose up to four catalog employers or supported custom board links, then explicitly search by role, location or an evidenced remote label.

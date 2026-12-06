@@ -499,7 +499,7 @@ private struct NativeShortlistScreen: View {
                         .font(.title3.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(l10n("Add your CV to find recent government and private jobs."))
+                    Text(l10n("Add your CV to check recent Saudi listings available from Headcount Labs."))
                         .font(.footnote)
                         .foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)

@@ -1,6 +1,6 @@
 # Career Finder phone service
 
-Career Finder for phones: a browser app at `/phone`, public employer-board discovery, private account recovery, native iPhone/Android connection, durable application receipts, and a bounded submission worker. The root URL opens the same phone interface.
+Career Finder for phones: a browser app at `/phone`, a rights-limited Saudi CV listings feed, private account recovery, native iPhone/Android connection, durable application receipts, and a bounded submission worker. The root URL opens the same phone interface.
 
 Service origin: `https://career-finder-service.jazzy-drake-8323.chatgpt.site`
 
@@ -15,8 +15,8 @@ This is a development preview. No employer integration is enabled by default. Sy
 ## Architecture
 
 - A Cloudflare Worker serves the connection, account, help and privacy pages and the application API.
-- Public discovery uses separate GET-only routes and a shared, bounded D1 cache. It does not read account identity, phone credentials, profiles or CVs.
-- The iPhone CV search can also read the licensed Saudi listings feed through GET `/api/discovery/saudi-cv`. Configure `CAREER_HEADCOUNT_API_KEY` as a server secret on the free account. This route sends only role-title filters, keeps the source response out of the discovery cache, and returns listed Saudi postings with a date inside the latest 30 Saudi calendar days. The iPhone also searches its direct employer feeds if the licensed source is unconfigured or unavailable. [Headcount Labs data license](https://headcountlabs.com/license/)
+- The public employer-board catalog is empty and `/api/discovery/search` returns `503 source_rights_limited` in this candidate. Earlier employer-board code and its D1 cache are not reached by that route.
+- The iPhone CV search reads only the Saudi listings feed through GET `/api/discovery/saudi-cv`; the browser and Android apps do not offer this CV flow. Configure `CAREER_HEADCOUNT_API_KEY` as a server secret on the free account. This route sends role-title filters only, keeps the provider response out of the discovery cache, and returns listed Saudi postings dated within the latest 30 Saudi calendar days. Missing configuration, quota and provider failures remain visible as unavailable or limited coverage. The public payload omits employer names, descriptions and logos, and retains original posting links and the [Headcount Labs attribution](https://headcountlabs.com/license/).
 - D1 stores private workspaces, phone sessions, immutable reviews, submission state and evidence. PDF bytes are kept in private R2, outside D1's row-size limit.
 - ChatGPT Sites supplies authenticated, site-specific identity. The candidate also accepts configured direct Google or LinkedIn OIDC sessions. Stable provider subjects identify owners; email never merges accounts. Saved credentials, source implementation, deployment and real provider consent are separate states. Private account data remains protected even though the website is public.
 - Browser writes require the exact service Origin and JSON. Native routes require a random bearer token obtained by redeeming a short-lived, one-use pairing code. Only token and pairing-code hashes are stored.
@@ -60,7 +60,9 @@ An account or workspace change locks the old page. Returning to the foreground h
 
 ## Public job discovery
 
-Version 0.4 adds `/api/discovery/sources` and `/api/discovery/search`. The starter catalog contains eight public employer boards across technology, logistics, music, clinical research, education, mental health, autonomous transport and Saudi fintech. A person can choose up to four boards per search or supply a supported Greenhouse or Lever board URL. Search is available without signing in. It has no country or profession whitelist, but it covers only the selected boards. The candidate interface offers English and Arabic; original employer content and user-entered search words are not translated.
+**Rights-scoped release candidate:** The service returns no employer boards from `/api/discovery/sources` and refuses `/api/discovery/search` with `503 source_rights_limited`. The browser and native apps hide older employer-board search snapshots while preserving the user's stored data and manual job links. The iPhone CV path checks only Headcount Labs Saudi listings. This narrows coverage substantially; the previous employer-board implementation below is historical and is not available in this candidate.
+
+Version 0.4 added `/api/discovery/sources` and `/api/discovery/search`. Its starter catalog contained public employer boards across technology, logistics, music, clinical research, education, mental health, autonomous transport and Saudi fintech. That older implementation accepted up to four boards per search or a supported Greenhouse or Lever board URL. It was available without signing in. It had no country or profession whitelist, but covered only the selected boards. The interface offers English and Arabic; original employer content and user-entered search words are not translated.
 
 The service fetches only the providers' fixed public API hosts. It filters the returned title, employer, available summary, location text and explicit remote-work metadata locally. It does not infer work eligibility or forward a person's keywords and location filter to employers. Search terms are not retained in the workspace or public board cache; ordinary platform request logs may include URL fields. See [the exact native API contract](server/discovery-contract.json).
 

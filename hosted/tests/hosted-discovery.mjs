@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {build} from 'esbuild';
-import {createDiscoveryHandler,parseDiscoverySource,DISCOVERY_LIMITS} from '../server/discovery.mjs';
+import {createLegacyDiscoveryHandlerForTests as createDiscoveryHandler,parseDiscoverySource,DISCOVERY_LIMITS} from '../server/discovery.mjs';
 import {SERVICE_ORIGIN} from '../server/applications.mjs';
 
 const groups=[],base=Date.now();let time=base,calls=[],records=new Map(),behavior=null,handler,db,phoneModel,workerdRequests=0,clientSchemaResponses=0;
@@ -125,13 +125,13 @@ try{
       const url = new URL(address);
       assert.equal(url.origin + url.pathname, 'https://api.headcountlabs.com/v1/jobs');
       assert.equal(url.searchParams.get('country'), 'SA');
-      assert.equal(url.searchParams.get('include'), 'source_data');
+      assert(!url.searchParams.has('include'));
       assert.equal(url.searchParams.get('title_advanced'), '"Software Engineer" OR "Backend Engineer"');
       assert.equal(url.searchParams.get('currentness'), 'current');
       assert.equal(url.searchParams.get('stale'), 'false');
       assert.equal(url.searchParams.get('posting_status'), 'listed');
       assert.deepEqual(url.searchParams.get('fields').split(','),
-        ['job_id', 'currentness', 'stale', 'employer_name', 'title', 'postings']);
+        ['job_id', 'currentness', 'stale', 'title', 'postings']);
       assert.equal(url.searchParams.get('limit'), '60');
       const saudiDate = new Date(base + 3 * 3_600_000).toISOString().slice(0, 10);
       const firstDay = new Date(Date.parse(saudiDate + 'T00:00:00+03:00') - 29 * 86_400_000);
@@ -159,8 +159,11 @@ try{
     assert.equal(active.data.jobs.length, 7);
     assert.equal(active.data.jobs[0].publishedAt, goodDate);
     assert.deepEqual(active.data.jobs[0].publishedPay, pay.value);
-    assert.equal(active.data.jobs[0].publishedEmploymentType, 'Full-time');
-    assert.equal(active.data.jobs.find(job => job.id.endsWith('000018'))?.publishedEmploymentType, 'Internship');
+    assert.equal(active.data.jobs[0].publishedEmploymentType, undefined);
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000018'))?.publishedEmploymentType, undefined);
+    assert.equal(active.data.jobs[0].company, '');
+    assert.match(active.data.attribution, /^Job data: Headcount Labs/);
+    assert.equal(active.data.jobs[0].attribution, active.data.attribution);
     const unknownEmployment = active.data.jobs.find(job => job.id.endsWith('000019'));
     assert(unknownEmployment);
     assert.equal(unknownEmployment.publishedEmploymentType, undefined);
@@ -186,52 +189,34 @@ try{
     assert.deepEqual(needsCredit.data.jobs, []);
     assert.equal(needsCredit.data.limited, true);
   });
-  await check('Optional posting terms can be omitted without losing eligible Saudi jobs or relaxing provider holds', async () => {
-    const run = async (mode, client, headers = {}) => {
-      const addresses = [];
-      const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async address => {
-        const url = new URL(address);
-        addresses.push(url);
-        if (url.searchParams.has('include')) {
-          if (mode === 'large') return new Response('{}', {headers: {
-            'Content-Type':'application/json', 'Content-Length':String(DISCOVERY_LIMITS.maxResponseBytes + 1)
-          }});
-          return Response.json({}, {status: mode});
-        }
-        const continuation = url.searchParams.has('cursor');
-        return Response.json({data:[{
-          job_id: '00000000-0000-4000-8000-00000000000' + (continuation ? '2' : '1'),
-          currentness:'current', stale:false, employer_name:{state:'known', value:'Fictional Studio'},
-          title:{state:'known', value:'Software Engineer'},
-          postings:[{posting_status:'listed', source:'workable', source_posted_at:new Date(base - 86400000).toISOString(),
-            posting_url:{state:'known', value:'https://jobs.example.com/' + (continuation ? '2' : '1')},
-            location:{state:'known', value:{country:'SA', city:'Riyadh'}}}]
-        }], next_cursor:continuation ? null : 'fictional-cursor'});
-      }});
-      const response = await call({path:'/api/discovery/saudi-cv?title=Software+Engineer',
-        requestHandler, environment:{DB:db, CAREER_HEADCOUNT_API_KEY:'synthetic-projection-key'},
-        headers:{'cf-connecting-ip':client,...headers}});
-      return {response,addresses};
-    };
-    for (const [mode, client] of [[422, '192.0.2.10'], ['large', '192.0.2.11']]) {
-      const {response,addresses} = await run(mode, client, {'X-Career-Saudi-CV-Pages':'2'});
-      assert.equal(response.status, 200);
-      assert.equal(response.data.limited, false);
-      assert.equal(response.data.jobs.length, 2);
-      assert(response.data.jobs.every(job => job.country === 'SA' && !('publishedEmploymentType' in job)));
-      assert.equal(response.headers.get('Cache-Control'),'no-store');
-      assert.equal(addresses.length, 3);
-      assert.equal(addresses[0].searchParams.get('include'), 'source_data');
-      assert(!addresses[1].searchParams.has('include'));
-      assert.equal(addresses[2].searchParams.get('cursor'), 'fictional-cursor');
-      addresses[0].searchParams.delete('include');
-      addresses[2].searchParams.delete('cursor');
-      assert.equal(addresses[0].href, addresses[1].href);
-      assert.equal(addresses[2].href, addresses[1].href);
-    }
-    const forbidden = await run(403, '192.0.2.12');
-    assert.equal(forbidden.addresses.length, 1);
-    assert.notEqual(forbidden.response.status, 200);
+  await check('Saudi CV requests omit employer names and source data on every page', async () => {
+    const addresses = [];
+    const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async address => {
+      const url = new URL(address);
+      addresses.push(url);
+      const continuation = url.searchParams.has('cursor');
+      return Response.json({data:[{
+        job_id: '00000000-0000-4000-8000-00000000000' + (continuation ? '2' : '1'),
+        currentness:'current', stale:false, employer_name:{state:'known', value:'Fictional Studio'},
+        title:{state:'known', value:'Software Engineer'},
+        postings:[{posting_status:'listed', source:'workable', source_posted_at:new Date(base - 86400000).toISOString(),
+          posting_url:{state:'known', value:'https://jobs.example.com/' + (continuation ? '2' : '1')},
+          location:{state:'known', value:{country:'SA', city:'Riyadh'}}}]
+      }], next_cursor:continuation ? null : 'fictional-cursor'});
+    }});
+    const response = await call({path:'/api/discovery/saudi-cv?title=Software+Engineer',
+      requestHandler, environment:{DB:db, CAREER_HEADCOUNT_API_KEY:'synthetic-projection-key'},
+      headers:{'cf-connecting-ip':'192.0.2.10','X-Career-Saudi-CV-Pages':'2'}});
+    assert.equal(response.status, 200);
+    assert.equal(response.data.limited, false);
+    assert.equal(response.data.jobs.length, 2);
+    assert(response.data.jobs.every(job => job.country === 'SA' && job.company === '' &&
+      !('publishedEmploymentType' in job) && job.attribution === response.data.attribution));
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal(addresses.length, 2);
+    assert(addresses.every(url => !url.searchParams.has('include') &&
+      !url.searchParams.get('fields').includes('employer_name')));
+    assert.equal(addresses[1].searchParams.get('cursor'), 'fictional-cursor');
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM discovery_cache').first()).n, 0);
   });
   await check('Saudi CV continuation is opt-in, bounded, filtered and resilient', async () => {
@@ -928,23 +913,26 @@ try{
     await call();const keys=(await db.prepare('SELECT key FROM discovery_rates').all()).results.map(r=>r.key);assert(keys.some(k=>/^requests:[a-f0-9]{64}$/.test(k)));assert(keys.every(k=>!k.includes('192.0.2.4')));time+=11*60000;await call({headers:{'cf-connecting-ip':'192.0.2.88'}});assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM discovery_rates WHERE window<?').bind(Math.floor(time/60000)-10).first()).n,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
   });
 
-  const built=await build({stdin:{contents:`import {createDiscoveryHandler} from './server/discovery.mjs'; import {SERVICE_ORIGIN} from './server/applications.mjs'; const handler=createDiscoveryHandler({fetchImpl:async()=>Response.json({jobs:Array.from({length:60},(_,i)=>({id:i+1,internal_job_id:i+2,title:'Synthetic runtime role '+i,location:{name:'Remote - Europe'}})),meta:{total:60}})}); export default {async fetch(request,env){const original=new URL(request.url),headers=new Headers(request.headers);headers.set('host',new URL(SERVICE_ORIGIN).host);const response=await handler(new Request(SERVICE_ORIGIN+original.pathname+original.search,new Request(request,{headers})),env);return response??new Response('Not found',{status:404})}};`,resolveDir:process.cwd(),sourcefile:'discovery-runtime-probe.mjs'},bundle:true,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*'],write:false});
+  const built=await build({stdin:{contents:`import {createDiscoveryHandler} from './server/discovery.mjs'; import {SERVICE_ORIGIN} from './server/applications.mjs'; const handler=createDiscoveryHandler({fetchImpl:async()=>{throw Error('public provider call is forbidden')}}); export default {async fetch(request,env){const original=new URL(request.url),headers=new Headers(request.headers);headers.set('host',new URL(SERVICE_ORIGIN).host);const response=await handler(new Request(SERVICE_ORIGIN+original.pathname+original.search,new Request(request,{headers})),env);return response??new Response('Not found',{status:404})}};`,resolveDir:process.cwd(),sourcefile:'discovery-runtime-probe.mjs'},bundle:true,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*'],write:false});
+  assert(!built.outputFiles[0].text.includes('createLegacyDiscoveryHandlerForTests'));
   const runtime=new Miniflare(convertV4MiniflareOptions({modules:true,script:built.outputFiles[0].text,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB']}));
   try{
     const runtimeDB=await runtime.getD1Database('DB');await migrate(runtimeDB);
     const request=async(path,options={},status=200)=>{const res=await runtime.dispatchFetch(SERVICE_ORIGIN+path,options),data=await res.json();assert.equal(res.status,status,JSON.stringify(data));validateClientResponse(path,res.status,data);workerdRequests++;return data};
-    const catalog=await request('/api/discovery/sources');assert(catalog.sources.some(source=>source.id==='greenhouse:tamara'));
-    const first=await request('/api/discovery/search?source=greenhouse:runtime');assert.equal(first.jobs.length,50);assert.equal(first.status,'complete');
-    const second=await request('/api/discovery/search?source=greenhouse:runtime&cursor='+first.nextCursor);assert.equal(second.jobs.length,10);assert.equal(second.nextCursor,null);
-    const filtered=await request('/api/discovery/search?source=greenhouse:runtime&q=role%201&location=Europe&remote=remote');assert(filtered.jobs.length>0);assert(filtered.jobs.every(j=>j.country===null&&j.remote===true));
+    const catalog=await request('/api/discovery/sources');assert.deepEqual(catalog.sources,[]);assert.deepEqual(catalog.defaultSources,[]);
+    const first=await request('/api/discovery/search?source=greenhouse:runtime',{},503);assert.equal(first.error.code,'source_rights_limited');
+    const second=await request('/api/discovery/search?source=greenhouse:runtime&cursor=old',{},503);assert.equal(second.error.code,'source_rights_limited');
+    const filtered=await request('/api/discovery/search?source=greenhouse:runtime&q=role%201&location=Europe&remote=remote',{},503);assert.equal(filtered.error.code,'source_rights_limited');
     await request('/api/discovery/search?source=greenhouse:runtime',{headers:{origin:'https://wrong.example'}},403);
-    await request('/api/discovery/search?source=https://localhost/private',{},400);
+    await request('/api/discovery/search?source=https://localhost/private',{},503);
     await request('/api/discovery/search',{method:'POST'},405);
-    const tokenless=await request('/api/discovery/search?source=greenhouse:runtime',{headers:{Authorization:'Bearer synthetic-not-a-session'}});assert.equal(tokenless.status,'complete');
-    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);groups.push('Actual bundled workerd runs eight public discovery requests with real D1 and no account or R2');console.log('PASS',groups.at(-1));
+    const tokenless=await request('/api/discovery/search?source=greenhouse:runtime',{headers:{Authorization:'Bearer synthetic-not-a-session'}},503);assert.equal(tokenless.error.code,'source_rights_limited');
+    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM discovery_cache').first()).n,0);
+    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM discovery_rates').first()).n,0);
+    assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);groups.push('Actual bundled workerd refuses public employer-board search with empty catalog, no provider calls or D1 writes');console.log('PASS',groups.at(-1));
   }finally{await runtime.dispose()}
   const paths=['server/discovery.mjs','server/discovery-keywords.mjs','shared/published-job-terms.mjs','server/discovery-contract.json','app/phone/model.ts','tests/fixtures/discovery-search-v1.json','worker/index.ts','db/schema.ts','tests/hosted-discovery.mjs',...(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort().map(f=>'drizzle/'+f)],sourceHashes={};
   for(const path of paths)sourceHashes[path]=createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex');
-  await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Local D1, the production discovery handler, and bundled workerd with synthetic provider GETs. The hosted phone schema validates catalog and search responses; separate assertions verify the licensed Saudi feed. No live provider checks.',sourceHashes},null,2)+'\n');
+  await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Local D1 adapter mechanics use the test-only factory. The bundled production workerd has an empty catalog and returns 503 for public employer-board search without provider calls or D1 writes. Separate offline checks verify the licensed Saudi CV feed. No live provider checks.',sourceHashes},null,2)+'\n');
   console.log(JSON.stringify({result:'PASS',groups:groups.length,actualWorkerdRequests:workerdRequests,clientSchemaResponses,employerApplicationPosts:0}));
 }finally{await mf.dispose();await rm(directory,{recursive:true,force:true})}

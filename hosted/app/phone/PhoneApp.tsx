@@ -21,7 +21,7 @@ import { displayHistoricalText, hasHistoricalText, hasUnpairedText, historicalTe
 import { PhoneReadError, readEvidence, readRecoveryURL } from "./read-transport";
 import { parseDiscoverySourceIdentity } from "../../shared/discovery-source-identity.mjs";
 import { discoverySourceKey, distinctDiscoverySources } from "./discovery-sources";
-import { emptySearchHistory, evaluateSearchHistory, restoreRetainedSearchNewResult, type SearchNewResult } from "./search-history";
+import { emptySearchHistory, evaluateSearchHistory, type SearchNewResult } from "./search-history";
 import { ApplicationGuide } from "./ApplicationGuide";
 import { SearchAssistant } from "./SearchAssistant";
 import { SavedComparison } from "./SavedComparison";
@@ -44,7 +44,7 @@ type InstallPrompt = Event & { prompt: () => Promise<{ outcome: "accepted" | "di
 type AutoSearch = { id: string; scope: string; accountId: string | null; workspaceId: string | null; frozen: FrozenSearch; selection: SearchSelection; plans: Plan[]; confirmedPlanIds: string[]; preparedJobs: number; phase: "captured" | "preparing" | "prepared" | "sending" | "paused" | "complete" | "stopped" };
 const tabs = [{ id: "search", label: "Search", icon: Search }, { id: "saved", label: "Saved", icon: Bookmark }, { id: "apply", label: "Apply", icon: Send }, { id: "profile", label: "Profile", icon: UserRound }, { id: "settings", label: "Settings", icon: Settings2 }] as const;
 const titles = { search: "Search jobs", saved: "Saved jobs", apply: "Applications", profile: "Profile", settings: "Settings" };
-const subtitles = { search: "Search selected employer boards and save jobs to review later.", saved: "View saved jobs, application records and follow-up dates.", apply: "Review every detail you share and keep track of the outcome.", profile: "Edit your contact details, CV and job preferences.", settings: "Manage appearance, language, account connections and saved data." };
+const subtitles = { search: "Search jobs or review your saved links.", saved: "View saved jobs, application records and follow-up dates.", apply: "Review every detail you share and keep track of the outcome.", profile: "Edit your contact details, CV and job preferences.", settings: "Manage appearance, language, account connections and saved data." };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const isConfirmedLiveReceipt = (receipt: Receipt) => receipt.state === "confirmed" && receipt.evidenceMode === "live" && receipt.mode === "local" && Boolean(receipt.applicationId?.trim()) && !hasUnpairedText(receipt.applicationId ?? "");
 
@@ -250,11 +250,9 @@ export default function PhoneApp({ account }: { account: Account }) {
     try { const safety = await phoneSafety.load(scope); if (current()) setSafetyState(safety); }
     catch (error) { if (current()) setSafetyError(message(error)); }
     if (!current()) return;
+    // Preserve the encrypted snapshot for export, but do not republish older employer-board listings.
     if (next.lastSearch && !liveSearchShown.current) {
-      setSearchPage({ ...next.lastSearch.page, nextCursor: null }); setSearchedFilters(next.lastSearch.filters); setRestored(true);
-      const savedNew = next.lastSearch.newResult;
-      setSearchNewResult(restoreRetainedSearchNewResult(savedNew, next.lastSearch.filters, next.searchHistory));
-      setShowNewOnly(false);
+      setSearchPage(null); setSearchedFilters(null); setRestored(false); setSearchNewResult(null); setShowNewOnly(false);
     }
     if (account) {
       const prefix = `account:${encodeURIComponent(account.id)}:`;
@@ -1299,6 +1297,8 @@ export default function PhoneApp({ account }: { account: Account }) {
   const localResultLimitReached = Boolean(searchPage?.nextCursor && searchPage.jobs.length >= 200);
   const newSearchIDs = new Set(searchNewResult?.newIds ?? []);
   const shownSearchJobs = (searchPage?.jobs ?? []).filter(job => !showNewOnly || newSearchIDs.has(job.id));
+  // Keep the public board UI closed even before catalog loading completes.
+  const rightsScope = true;
   const newSearchCount = (searchPage?.jobs ?? []).filter(job => newSearchIDs.has(job.id)).length;
   const hasSearchComparison = Boolean(searchNewResult?.comparedSourceIds.length);
   const searchSummary = [
@@ -1341,12 +1341,13 @@ export default function PhoneApp({ account }: { account: Account }) {
 
       {!checkingIdentity && !locked && tab === "search" && <>
         <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{!busy && searchPage ? t(shownSearchJobs.length === 1 ? "{0} job shown. {1}" : "{0} jobs shown. {1}", [formatNumber(shownSearchJobs.length, language), searchSummary]) : ""}</p>
-        <div className="phone-discovery-layout"><div className="phone-search-primary"><form ref={searchForm} className="phone-search-card" onSubmit={event => { event.preventDefault(); void searchJobs("new", true); }}>
+        <div className="phone-discovery-layout"><div className="phone-search-primary"><form ref={searchForm} className="phone-search-card" onSubmit={event => { event.preventDefault(); if (!rightsScope) void searchJobs("new", true); }}>
+          {rightsScope && <p className="phone-inline-note" role="status">{t("In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV in the iPhone app for Headcount Labs Saudi listings, or save a job link yourself.")}</p>}
           <label>{t("Job title or keyword")}<div className="phone-input-icon"><Search size={19} aria-hidden="true" /><input dir="auto" autoComplete="off" maxLength={120} placeholder={t("e.g. Designer, nurse, sales")} value={filters.query} onChange={event => editFilter("query", event.target.value)} /></div></label>
           {savedRoleSuggestions.length > 0 && <div className="phone-profile-search"><p className="phone-note">{t("Choose a job title from your saved profile")}</p><div className="phone-suggestions">{savedRoleSuggestions.map(role => <button type="button" key={role} onClick={() => editFilter("query", role)}><bdi>{displayHistoricalText(role)}</bdi></button>)}</div><p className="phone-note">{t("This fills the job title only. Choose Search jobs to run the search.")}</p></div>}
           <label>{t("Location ")}<span className="optional">{t("optional")}</span><input dir="auto" maxLength={100} placeholder={t("City, country, or region")} value={filters.location} onChange={event => editFilter("location", event.target.value)} /></label>
           <label className="phone-check"><input type="checkbox" checked={filters.remoteOnly} onChange={event => editFilter("remoteOnly", event.target.checked)} /><span>{t("Remote jobs only")}</span></label>
-          <details ref={searchOptions} className="phone-search-options"><summary><span className="phone-search-options-heading"><SlidersHorizontal size={17} aria-hidden="true" /><span>{t(" Search options ")}</span><span className="phone-search-board-count">{t("Boards: {0}", [formatNumber(searchSources.length, language)])}</span></span>
+          <details ref={searchOptions} className="phone-search-options" hidden={rightsScope}><summary><span className="phone-search-options-heading"><SlidersHorizontal size={17} aria-hidden="true" /><span>{t(" Search options ")}</span><span className="phone-search-board-count">{t("Boards: {0}", [formatNumber(searchSources.length, language)])}</span></span>
             {searchSourceNames.length > 0 && <span className="phone-search-coverage"><span className="visually-hidden">{t("Selected employer boards:")} </span>{searchSourceNames.map((name, index) => <span key={searchSources[index]}>{index > 0 ? language === "ar" ? "، " : ", " : ""}<bdi>{displayHistoricalText(name)}</bdi></span>)}</span>}
           </summary><p className="phone-note">{t("Searches titles, employers and available summaries.")}</p><p className="phone-note">{t("Search up to four employer boards at a time. These results cover the boards you choose, not every job available.")}</p>
             {catalog && saudiEmployers.length > 0 && saudiEmployers.length <= catalog.maxSources && (
@@ -1367,9 +1368,9 @@ export default function PhoneApp({ account }: { account: Account }) {
             {searchSources.filter(source => !catalog?.sources.some(known => known.id === discoverySourceKey(source))).map(source => <label className="phone-check" key={source}><input type="checkbox" checked onChange={() => { setBoardsTouched(true); editFilter("sources", searchSources.filter(value => value !== source)); }} /><span dir="auto">{source}</span></label>)}
             <label>{t("Another employer’s board ")}<span className="optional">{t("optional")}</span><input type="url" dir="ltr" maxLength={2048} value={customBoard} onChange={event => setCustomBoard(event.target.value)} onKeyDown={event => { if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return; event.preventDefault(); addEmployerBoard(); }} placeholder="https://jobs.lever.co/employer" autoCapitalize="none" autoCorrect="off" /></label><button type="button" className="button secondary full" onClick={addEmployerBoard}>{t("Add employer board")}</button><p className="phone-note">{t("Use a public Lever or Greenhouse employer board link. Other job pages can be added directly in Saved.")}</p>
           </details>
-          <button className="button primary full" type="submit" disabled={Boolean(busy)}><Search size={18} aria-hidden="true" />{t("Search jobs")}</button>
+          <button className="button primary full" type="submit" disabled={Boolean(busy) || rightsScope}><Search size={18} aria-hidden="true" />{t("Search jobs")}</button>
         </form>
-        {snapshot && !loading && !locked && !checkingIdentity && <SearchAssistant key={snapshot.scope} due={due}
+        {snapshot && !rightsScope && !loading && !locked && !checkingIdentity && <SearchAssistant key={snapshot.scope} due={due}
           cvAdded={profileEssentials(profile).resume} onProfile={() => navigate("profile")}
           currentSearch={currentAssistantSearch} disabled={Boolean(busy)}
           onSearch={proposal => {
