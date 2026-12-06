@@ -77,6 +77,8 @@ if "NativeJobSourceCredit." in body:
     credit = view[credit_start:credit_end + 1]
 _, sector_open, sector_end = block(view, "private enum Sector", start)
 sector = view[sector_open + 1:sector_end]
+city_start, _, city_end = block(view, "struct NativeCVResultCityFilter")
+city_filter = view[city_start:city_end + 1]
 _, filter_open, filter_end = block(view, "private var filtersActive: Bool", start)
 filter_body = view[filter_open + 1:filter_end]
 _, message_open, message_end = block(view, "private var noDirectMatchMessage: String", start)
@@ -91,6 +93,7 @@ def source_range(file, text, first, last):
 evidence = {
     "presenter_bindings": source_range("NativeDiscoveryViews.swift", view, body_open + 1, bindings_end),
     "presenter_body": source_range("NativeDiscoveryViews.swift", view, list_start, list_end + 1),
+    "city_filter": source_range("NativeDiscoveryViews.swift", view, city_start, city_end + 1),
     "start_import_guard": source_range("NativeCareerViews.swift", home, guard_start, guard_end + 1),
 }
 if credit:
@@ -143,11 +146,12 @@ func Label(_ text: String, systemImage: String) -> RecordedView { .init(entries:
 func ProgressView(_ text: String) -> RecordedView { .init(entries: [.init(kind: "progress", text: text)]) }
 func Button(_ text: String, action: () -> Void) -> RecordedView { .init(entries: [.init(kind: "button", text: text)]) }
 struct Navigation { func openSearchForm() {} }
+__CITY_FILTER__
 @MainActor struct Presenter {
     enum Sector: String, CaseIterable { __SECTOR__ }
     let search: CVJobSearch
     var sector = Sector.all
-    var cityOnly = false
+    var cityFilter = NativeCVResultCityFilter()
     private var filtersActive: Bool { __FILTER__ }
     let navigation = Navigation()
     var l10n: (String) -> String = { $0 }
@@ -482,7 +486,7 @@ struct Observation: Codable {
 }
 
 '''
-for key, value in {"__SECTOR__": sector, "__FILTER__": filter_body, "__MESSAGE__": message,
+for key, value in {"__SECTOR__": sector, "__CITY_FILTER__": city_filter, "__FILTER__": filter_body, "__MESSAGE__": message,
                    "__BODY__": bindings + body, "__CREDIT__": credit, "__GUARD__": guard}.items():
     template = template.replace(key, value)
 harness = run / "CVZeroDirectCheck.swift"
