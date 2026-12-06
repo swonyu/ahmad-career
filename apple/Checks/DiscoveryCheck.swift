@@ -2020,10 +2020,12 @@ private final class DiscoverySuite {
         let logisticsConstruction = job("logistics-construction", "Logistics Manager (Construction)", "Example Group")
         let managerLogistics = job("manager-logistics", "Manager (Logistics)", "Example Group")
         let operationsLogistics = job("operations-logistics", "Operations Manager (Logistics)", "Example Group")
+        let procurementConsultant = job("procurement-consultant",
+                                        "Principal Consultant / Associate Director (Procurement) - Saudi National", "Example Group")
         service.licensedCVJobs = [director, arabic, procurement, trainee, supplyTrainee, supplyChain,
                                  procurementDirector, salesLogistics, coOp, genericOperations, retail, sales, loyalty,
                                  constructionLogistics, hospitalConstructionLogistics, logisticsConstruction,
-                                 managerLogistics, operationsLogistics]
+                                 managerLogistics, operationsLogistics, procurementConsultant]
 
         var profile = PhoneApplicationProfile()
         profile.targetRoles = "Healthcare Operations"
@@ -2042,7 +2044,7 @@ private final class DiscoverySuite {
         try check(supply.matchingJobs == [procurement] &&
                     Set(supply.otherJobs.map(\.id)) == Set([supplyChain.id, procurementDirector.id,
                                                                logisticsConstruction.id, managerLogistics.id,
-                                                               operationsLogistics.id]),
+                                                               operationsLogistics.id, procurementConsultant.id]),
                   "Healthcare procurement is direct and broader supply-chain roles stay related while unrelated roles and training are hidden (direct: \(supply.matchingJobs.map(\.id)), related: \(supply.otherJobs.map(\.id)))")
         try check(service.latestLicensedTitles.contains("supply chain")
                     && service.latestLicensedTitles.contains("hospital supply chain")

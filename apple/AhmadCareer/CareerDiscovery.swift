@@ -1566,14 +1566,13 @@ final class CVJobSearch: ObservableObject {
                let opening = rawTitle.firstIndex(of: "("),
                let closing = rawTitle[opening...].firstIndex(of: ")") {
                 // ponytail: Add other separators only when a real feed title needs the same boundary.
-                let outside = Set(CVJobSearch.words(String(rawTitle[..<opening]) + " "
-                    + String(rawTitle[rawTitle.index(after: closing)...])))
+                let primary = Set(CVJobSearch.words(String(rawTitle[..<opening])))
                 let inside = Set(CVJobSearch.words(String(rawTitle[rawTitle.index(after: opening)..<closing])))
                 let generic = CVJobSearch.titleQualifiers.union(CVJobSearch.operationWords)
-                    .union(["senior", "junior", "lead", "regional", "national", "global", "associate", "principal"])
-                if outside.isDisjoint(with: CVJobSearch.supplyWords)
+                    .union(["senior", "junior", "lead", "regional", "national", "global", "associate", "principal", "consultant"])
+                if primary.isDisjoint(with: CVJobSearch.supplyWords)
                     && !inside.isDisjoint(with: CVJobSearch.supplyWords)
-                    && !outside.isSubset(of: generic) { return true }
+                    && !primary.isSubset(of: generic) { return true }
             }
             let tokens = CVJobSearch.aliasWords(title)
             for head in CVJobSearch.arabicContextHeads where tokens.starts(with: head) {
