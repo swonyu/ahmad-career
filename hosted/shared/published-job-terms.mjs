@@ -8,7 +8,7 @@ const employmentLabels = new Map([
 ]);
 export function employmentLabel(value) {
   if (typeof value !== 'string' || value.length > 60) return undefined;
-  return employmentLabels.get(value.trim().toLowerCase().replace(/[-‐‑]/g, ' '));
+  return employmentLabels.get(value.trim().toLowerCase().replace(/[-_‐‑]/g, ' '));
 }
 const experienceFields = new Map([
   ['required experience', 'required'], ['الخبرة المطلوبة', 'required'],

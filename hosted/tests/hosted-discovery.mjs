@@ -90,7 +90,7 @@ try{
     const pay = {state: 'known', value: {min: 12000, max: 16000, currency: 'SAR', interval: 'month'}};
     const recentCheck = {result: 'closed', checked_at: new Date(base - 3_600_000).toISOString()};
     const rows = [
-      job(1, {pay, source_data: {employment_type: 'Full-time'}}), job(1),
+      job(1, {pay, source_data: {employment_type: 'full_time'}}), job(1),
       job(2, {source_posted_at: new Date(base - 30 * 86_400_000).toISOString()}),
       job(3, {source_posted_at: null, first_seen_at: goodDate}),
       job(4, {location: {state: 'known', value: {country: 'AE', city: 'Dubai'}}}),
@@ -472,7 +472,9 @@ try{
       [{name: 'Required experience', value: '2 years or equivalent education'}],
       [{name: 'Preferred experience', value: '2 years'}, {name: 'Minimum experience', value: '5 years'}],
       [{name: 'Required experience', value: '12 months'}],
-      [{name: 'Contact email', value: 'person@example.invalid'}, {name: 'Experience level', value: 'Fictional Person'}]
+      [{name: 'Contact email', value: 'person@example.invalid'}, {name: 'Experience level', value: 'Fictional Person'}],
+      [{name: 'Employment type', value: 'PART_TIME'}],
+      [{name: 'Employment type', value: 'possibly_part_time'}]
     ];
     records.set('greenhouse:synthetic', rows.map((metadata, i) => ({...gh(i + 1, 'Full-time Senior Engineer', 'Riyadh'), metadata})));
     const jobs = (await call()).data.jobs;
@@ -481,11 +483,12 @@ try{
     assert.deepEqual(job(1).publishedExperience, {kind: 'preferred', value: '3–5 years'});
     assert.equal(job(2).publishedEmploymentType, 'Full-time');
     assert.deepEqual(job(2).publishedExperience, {kind: 'minimum', value: '٣ سنوات'});
-    for (const n of [3, 4, 5, 6, 7, 9]) {
+    for (const n of [3, 4, 5, 6, 7, 9, 11]) {
       assert.equal(job(n).publishedExperience, undefined);
       assert.equal(job(n).publishedEmploymentType, undefined);
     }
     assert.deepEqual(job(8).publishedExperience, {kind: 'required', value: '12 months'});
+    assert.equal(job(10).publishedEmploymentType, 'Part-time');
     assert(!JSON.stringify(jobs).includes('person@example.invalid'));
     const employer = lever(7, 'Seasonal project engineer', 'Riyadh');
     records.set('lever:global:synthetic', [{...employer, categories: {...employer.categories, commitment: 'internship'}}]);
