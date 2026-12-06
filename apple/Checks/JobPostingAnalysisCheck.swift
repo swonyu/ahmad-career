@@ -80,6 +80,7 @@ enum JobPostingAnalysisCheck {
         let unknownFacts = JobPostingAnalysis.extractPostingFacts(from: JobPostingAnalysis.candidateExcerpts(from: "Join our growing team. Competitive environment and exciting projects."))
         precondition(unknownFacts.isEmpty, "Unstated experience, arrangement and eligibility remain unknown")
         await checkPostingFactRegressions()
+        await checkApplicantFactRegressions()
         print("PASS explicit posting facts: English, Arabic and unknown cases; source excerpts preserved verbatim")
         print("PASS job-posting fallback, bilingual source excerpts, model selection validation, empty input and byte bounds")
         print("PASS exact skill evidence, Arabic diacritics, distinct technical terms, duplicate suppression and clipped-word rejection")
@@ -208,5 +209,112 @@ enum JobPostingAnalysisCheck {
             exit(1)
         }
         print("PASS posting-fact regressions: \(checks) checks; explicit EN/AR context, unknowns, full qualifiers and clipped tails")
+    }
+
+    private static func checkApplicantFactRegressions() async {
+        var failures: [String] = []
+        var checks = 0
+        func expect(_ condition: Bool, _ name: String) {
+            checks += 1
+            if !condition { failures.append(name) }
+        }
+        func analyze(_ description: String, locale: String = "en") async -> JobPostingAnalysis.Result {
+            await JobPostingAnalysis.analyze(
+                .init(title: "Graduate advisor", employer: "Example Studio", description: description),
+                locale: Locale(identifier: locale), useAppleIntelligence: false)
+        }
+        let positive: [(String, JobPostingAnalysis.PostingFactKind, String)] = [
+            ("en", .experience, "Requires 3+ years of experience."),
+            ("en", .experience, "Applicants must have 3 to 5 years of relevant experience."),
+            ("en", .experience, "Experience required: 3 to 5 years."),
+            ("en", .experience, "3 years of experience preferred; equivalent experience will be considered."),
+            ("en", .experience, "Candidates must have 3 years of experience mentoring recent graduates."),
+            ("ar", .experience, "يشترط خبرة لا تقل عن ٥ سنوات."),
+            ("ar", .experience, "يشترط للمتقدم خبرة لا تقل عن ٣ سنوات."),
+            ("ar", .experience, "الخبرة المطلوبة: من ٣ إلى ٥ سنوات."),
+            ("ar", .experience, "خبرة لا تقل عن ٣ سنوات مفضلة وليست إلزامية."),
+            ("en", .eligibility, "Saudi nationals only; valid work authorization required."),
+            ("en", .eligibility, "This role is open to recent graduates."),
+            ("en", .eligibility, "Applicants must be recent graduates."),
+            ("en", .eligibility, "Applicants must be recent graduates with relevant experience."),
+            ("en", .eligibility, "Students may apply."),
+            ("en", .eligibility, "Students may apply for this position."),
+            ("en", .eligibility, "Applicants must meet Tamheer eligibility requirements."),
+            ("en", .eligibility, "Candidates must be authorized to work in Saudi Arabia."),
+            ("en", .eligibility, "Applicants must hold valid work authorization."),
+            ("en", .eligibility, "Applicants must hold valid work authorization in Saudi Arabia."),
+            ("en", .eligibility, "Visa sponsorship is not available."),
+            ("ar", .eligibility, "للسعوديين فقط."),
+            ("ar", .eligibility, "الوظيفة مخصصة لحديثي التخرج."),
+            ("ar", .eligibility, "يشترط أن يكون المتقدم مؤهلاً لبرنامج تمهير."),
+            ("ar", .eligibility, "يجب أن يكون المتقدم سعودي الجنسية."),
+            ("ar", .eligibility, "يشترط وجود تصريح عمل ساري."),
+            ("ar", .eligibility, "يشترط وجود إقامة سارية.")
+        ]
+        for (locale, kind, description) in positive {
+            let result = await analyze(description, locale: locale)
+            expect(result.postingFacts == [.init(kind: kind, excerpt: description)],
+                   "applicant evidence preserves whole quote: \(description)")
+        }
+
+        // Exact integration negatives, with the original punctuation and without a final period.
+        let reported = [
+            "Our company plans infrastructure for the next 3 to 5 years.",
+            "This role helps recent graduates find work.",
+            "You will mentor Tamheer trainees."
+        ]
+        for description in reported.flatMap({ [$0, String($0.dropLast())] }) {
+            let result = await analyze(description)
+            expect(result.postingFacts.isEmpty, "integration negative: \(description)")
+        }
+        let unknown: [(String, String)] = [
+            ("en", "Our company has 5 years of experience."),
+            ("en", "This role requires planning the next 3 to 5 years."),
+            ("en", "This role requires helping recent graduates find work."),
+            ("en", "Applicants must mentor Tamheer trainees."),
+            ("en", "Applicants must have work visa processing experience."),
+            ("en", "Applicants must be student advisors."),
+            ("en", "This role is open to student advisors."),
+            ("en", "Students may apply their knowledge to client projects."),
+            ("en", "Students only may apply their knowledge to client projects."),
+            ("en", "This role is for mentoring recent graduates."),
+            ("en", "You will manage visa sponsorship for clients."),
+            ("en", "Visa sponsorship is available to clients."),
+            ("ar", "يشترط وجود تصريح عمل ساري للعملاء."),
+            ("en", "This role helps candidates obtain work authorization."),
+            ("en", "Recent graduates use our services."),
+            ("ar", "تخطط الشركة للبنية التحتية خلال ٣ إلى ٥ سنوات."),
+            ("ar", "لدى شركتنا ٥ سنوات من الخبرة."),
+            ("ar", "ستساعد حديثي التخرج في العثور على عمل."),
+            ("ar", "ستشرف على متدربي تمهير."),
+            ("ar", "يجب على المتقدم مساعدة حديثي التخرج."),
+            ("ar", "الوظيفة مخصصة لمساعدة حديثي التخرج."),
+            ("ar", "ستتابع تصاريح العمل وإقامة سارية للعملاء."),
+            ("en", "")
+        ]
+        for (locale, description) in unknown {
+            let result = await analyze(description, locale: locale)
+            expect(result.postingFacts.isEmpty, "duties/company context stays unknown: \(description)")
+        }
+
+        let mixed = reported.joined(separator: "\n") +
+            "\nApplicants must have 3 years of experience.\nThis role is open to recent graduates."
+        let combined = await analyze(mixed)
+        expect(combined.postingFacts == [
+            .init(kind: .experience, excerpt: "Applicants must have 3 years of experience."),
+            .init(kind: .eligibility, excerpt: "This role is open to recent graduates.")
+        ], "genuine requirements survive alongside misleading duties")
+
+        let missing = await JobPostingAnalysis.analyze(
+            .init(title: "Tamheer recent graduates", employer: "5 years of experience", description: "Join our team."),
+            locale: Locale(identifier: "en"), comparing: ["Tamheer", "3 years of experience"], useAppleIntelligence: false)
+        expect(missing.postingFacts.isEmpty, "title, employer and CV words cannot supply applicant requirements")
+
+        for failure in failures { print("FAIL applicant facts: \(failure)") }
+        guard failures.isEmpty else {
+            print("FAIL applicant-fact regressions: \(failures.count) of \(checks) checks")
+            exit(1)
+        }
+        print("PASS applicant-fact regressions: \(checks) checks; EN/AR applicant context, exact integration negatives and verbatim quotes")
     }
 }

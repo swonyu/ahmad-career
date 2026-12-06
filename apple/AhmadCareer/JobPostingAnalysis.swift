@@ -67,17 +67,61 @@ enum JobPostingAnalysis {
             #"you\s+will\s+work\s+(?:remotely|from\s+home|on[ -]?site|in\s+the\s+office)"# + englishTail,
             #"(?:(?:نمط|نظام|طبيعة|مكان)\s+العمل\s*:\s*|العمل\s+(?:(?:هو|يكون|سيكون)\s+)?|(?:هذه\s+)?الوظيفة\s+(?:هي\s+)?)(?:(?:ليس|غير)\s+)?"# + arabicMode + arabicTail
         ].joined(separator: "|")
+        // A duration/program name alone says nothing about the applicant's qualifications.
+        let applicant = #"(?:(?:the\s+)?(?:applicants?|candidates?)|you)"#
+        let numberRange = #"\d{1,2}(?:\s*(?:[-–]|to|[اإ]لى)\s*\d{1,2})?\s*\+?"#
+        let years = #"(?:(?:at\s+least|(?:a\s+)?minimum(?:\s+of)?)\s+)?"# + numberRange + #"\s+years?\b"#
+        let experienceAmount = years + #"\s+(?:of\s+)?(?:(?:relevant|professional|previous|related)\s+)?experience\b"#
+        let arabicYears = #"(?:من\s+)?"# + numberRange + #"\s+(?:سنوات|سنة|[اأ]عوام|عاما?)\b"#
+        let arabicExperience = #"خبرة\s+(?:لا\s+تقل\s+عن\s+|لمدة\s+)?"# + arabicYears
+        let experiences = [
+            #"(?:requires?|we\s+require)\s+"# + experienceAmount,
+            applicant + #"\s+(?:must|should)\s+have\s+"# + experienceAmount,
+            experienceAmount + #"\s+(?:is\s+)?(?:required|preferred)\b"#,
+            #"(?:experience(?:\s+(?:required|preferred))?|minimum\s+experience)\s*:\s*"# + years,
+            #"(?:يشترط|مطلوب)\s+(?:(?:للمتقدم|للمرشح)\s+)?(?:وجود\s+)?"# + arabicExperience,
+            arabicExperience + #"\s+(?:مطلوبة|مفضلة)\b"#,
+            #"الخبرة(?:\s+(?:المطلوبة|المفضلة))?\s*:\s*"# + arabicYears
+        ].joined(separator: "|")
+
+        // Keep noun prefixes such as "student advisors" and "visa processing" out of eligibility.
+        let groupTail = #"(?=$|[.,;:!?]|\s+(?:only|may|can|who|with|without|of|in|from|and|or)\b)"#
+        let group = #"(?:saudi\s+(?:nationals?|citizens?)|recent\s+graduates?|students?)\b"# + groupTail
+        let authorizationTail = #"(?=$|[.,;:!?]|\s+(?:is|not|required|in|within|and|or|to\s+apply)\b)"#
+        let authorization = #"(?:work\s+authori[sz]ation|(?:work\s+)?visa|saudi\s+citizenship)\b"# + authorizationTail
+        let applicantState = "(?:" + group + #"|authori[sz]ed\s+to\s+work\b|eligible\s+for\s+(?:the\s+)?tamheer\b)"#
+        let arabicApplicant = #"(?:المتقدم|المرشح)"#
+        let arabicGroup = #"(?:للسعوديين|للطلاب|لحديثي\s+التخرج)\b"#
+        let arabicState = #"(?:سعوديا?\s+الجنسية|من\s+حديثي\s+التخرج|طالبا?|م[ؤو]هلا?\s+ل(?:برنامج\s+)?تمهير)\b"#
+        let application = #"(?:may|can)\s+apply(?=$|[.,;:!?]|\s+(?:for|to)\s+(?:this|the)\s+(?:role|job|position)\b)"#
+        let eligibility = [
+            group + #"\s+only(?=$|[.,;:!?]|\s+"# + application + ")",
+            #"(?:only\s+)?"# + group + #"\s+"# + application,
+            #"(?:(?:this|the)\s+)?(?:role|job|position)\s+is\s+open\s+to\s+"# + group,
+            applicant + #"\s+(?:must|should)\s+(?:not\s+)?be\s+"# + applicantState,
+            applicant + #"\s+(?:must|should)\s+(?:have|hold)\s+(?:valid\s+)?"# + authorization,
+            applicant + #"\s+(?:must|should)\s+(?:meet|satisfy)\s+(?:the\s+)?tamheer\s+(?:eligibility\s+)?(?:requirements|criteria)\b"#,
+            #"(?:applicant\s+)?eligibility\s*:\s*(?:"# + group + #"|tamheer\b)"#,
+            #"visa\s+sponsorship\s+(?:is\s+)?(?:not\s+)?(?:available|provided|offered)(?=$|[.!?]|\s+(?:for\s+(?:this\s+(?:role|position)|applicants|candidates)|to\s+(?:applicants|candidates))\b)"#,
+            #"(?:(?:valid\s+)?"# + authorization + #"|tamheer\s+eligibility)\s+(?:is\s+)?(?:not\s+)?required(?=$|[.,;:!?]|\s+(?:for\s+(?:this\s+(?:role|position)|applicants)|to\s+apply)\b)"#,
+            arabicGroup + #"\s+فقط(?=$|[.,;:!?،؛؟]|\s+للتقديم\b)"#,
+            #"الوظيفة\s+(?:مخصصة|متاحة)\s+"# + arabicGroup,
+            #"(?:يشترط|يجب)\s+[اأ]ن\s+يكون\s+"# + arabicApplicant + #"\s+"# + arabicState,
+            #"(?:يشترط|مطلوب)\s+(?:وجود\s+|توفر\s+)?(?:تصريح\s+عمل\s+ساري?|[اإ]قامة\s+سارية|الجنسية\s+السعودية)(?=$|[.,;:!?،؛؟]|\s+(?:للتقديم|للمتقدم|للمرشح)\b)"#,
+            #"(?:يجب|ينبغي)\s+على\s+"# + arabicApplicant + #"\s+استيفاء\s+شروط\s+(?:برنامج\s+)?تمهير\b"#
+        ].joined(separator: "|")
+        let start = #"^(?:[-*•]\s*)?(?:"#
         let patterns: [(PostingFactKind, String)] = [
-            (.experience, #"(?:\b\d{1,2}\s*\+?\s*(?:-|to)\s*\d{1,2}\s+years?\b|\b\d{1,2}\s*\+?\s+years?\s+(?:of\s+)?experience\b|\bexperience\s+(?:of\s+)?(?:at\s+least\s+)?\d{1,2}\s*\+?\s+years?\b|\bminimum\s+of\s+\d{1,2}\s+years?\b|\d{1,2}\s*\+?\s*سنوات?\s+(?:من\s+)?الخبرة|خبرة\s+لا\s+تقل\s+عن\s+\d{1,2})"#),
-            (.workArrangement, #"^(?:[-*•]\s*)?(?:"# + arrangements + ")"),
-            (.eligibility, #"(?:\bsaudi\s+nationals?\s+only\b|\bsaudi\s+citizens?\s+only\b|\bnationality\s+requirement\b|\bcitizenship\s+required\b|\bwork\s+authori[sz]ation\b|\bvalid\s+(?:work\s+)?visa\b|\bvisa\s+sponsorship\b|\bmust\s+be\s+authorized\s+to\s+work\b|\btamheer\b|\bstudents?\s+only\b|\brecent\s+graduates?\b|للسعوديين\s+فقط|سعودي\s+الجنسية|يشترط\s+الجنسية\s+السعودية|تصريح\s+عمل|إقامة\s+سارية|تمهير|للطلاب\s+فقط|حديثي\s+التخرج)"#)
+            (.experience, start + experiences + ")"),
+            (.workArrangement, start + arrangements + ")"),
+            (.eligibility, start + eligibility + ")")
         ]
         var facts: [PostingFact] = []
         var seen: Set<PostingFact> = []
         for excerpt in excerpts {
+            // Fold Arabic vowel marks for recognition only; the displayed evidence stays verbatim.
+            let text = normalizedSkillText(excerpt)
             for (kind, pattern) in patterns {
-                // Fold Arabic vowel marks for recognition only; the displayed evidence stays verbatim.
-                let text = kind == .workArrangement ? normalizedSkillText(excerpt) : excerpt
                 guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
                       regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil else { continue }
                 let fact = PostingFact(kind: kind, excerpt: excerpt)
