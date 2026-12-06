@@ -694,6 +694,7 @@ private struct NativePublishedJobTerms: View {
 }
 
 private struct NativeDiscoveryListingRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @NativeLocalization private var l10n
     @EnvironmentObject private var applications: NativeApplicationsStore
     @State private var feedback: String?
@@ -706,8 +707,13 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
 
     var body: some View {
         let saved = applications.containsOpportunity(url: job.url)
+        let largeText = dynamicTypeSize.isAccessibilitySize
+        let rowLayout = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                  : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        let saveLayout = largeText ? AnyLayout(HStackLayout(spacing: 8))
+                                   : AnyLayout(VStackLayout(spacing: 1))
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
+            rowLayout {
                 let jobLink = NavigationLink { NativeDiscoveryJobDetail(job: job, restored: restored, cvMatch: cvMatch, cvCity: cvCity) } label: {
                     content()
                         .fixedSize(horizontal: false, vertical: true)
@@ -735,12 +741,13 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                         }
                     }
                 } label: {
-                    VStack(spacing: 1) {
+                    saveLayout {
                         Image(systemName: saved ? "bookmark.fill" : "bookmark")
                             .font(.system(size: 17, weight: .semibold))
                         Text(saved ? l10n.contextualLabel("Saved status") : l10n("Save"))
                             .font(.caption2.weight(.semibold))
                     }
+                    .padding(.horizontal, largeText ? 12 : 0)
                     .frame(minWidth: 44, minHeight: 44)
                     .foregroundStyle(NativeDesign.accent)
                     .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 11))

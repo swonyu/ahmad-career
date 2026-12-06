@@ -1107,6 +1107,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         captureCV("area02-untouched-first-viewport", app: app)
 
         let bounds = cvResultsViewport(app), bar = app.tabBars.element.frame
+        let save = list.buttons["discovery.quickSave." + id]
+        try require(save.isHittable && bounds.contains(save.frame)
+                    && (save.frame.maxX <= row.frame.minX + 1 || save.frame.minX >= row.frame.maxX - 1),
+                    "At regular size the save target stays beside the visible posting", app: app)
         let onScreen = rows.allElementsBoundByIndex.map { (id: $0.identifier, frame: $0.frame) }.filter {
             [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height].allSatisfy(\.isFinite)
                 && $0.frame.width > 0 && $0.frame.height > 0 && bounds.intersects($0.frame)
@@ -1232,9 +1236,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     (sector.value as? String) == localized("Private sector", "القطاع الخاص")
             }
             let pinnedFrames = try checkPinnedCVFilters(app)
-            let title = app.staticTexts["cvResults.job.title.headcount:sa:fixture-private"]
+            let privateJobID = "headcount:sa:fixture-private"
+            let title = app.staticTexts["cvResults.job.title." + privateJobID]
             try revealCVResult(title, app: app)
-            let pay = app.staticTexts["cvResults.pay.headcount:sa:fixture-private"]
+            let pay = app.staticTexts["cvResults.pay." + privateJobID]
             try require(pay.exists, "The large-text row exposes its published-pay anchor", app: app)
             let payBeforeScroll = pay.frame.minY
             try require(cvResultsViewport(app).height >= pay.frame.height + 44,
@@ -1254,6 +1259,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 "Large-text job content really scrolls while both selected filter values remain readable", app: app)
             try checkPinnedCVFilters(app, unchangedFrom: pinnedFrames)
             captureCV("home-cv-row-accessibility", app: app)
+            let row = app.buttons["discovery.job." + privateJobID]
+            let save = app.buttons["discovery.quickSave." + privateJobID]
+            try revealCVResult(save, app: app)
+            let saveFrame = save.frame
+            // Allow the native list's horizontal insets and disclosure indicator.
+            try require(save.isHittable && min(saveFrame.width, saveFrame.height) >= 43.999
+                        && row.frame.width >= cvResultsViewport(app).width - 48
+                        && saveFrame.minY >= row.frame.maxY - 1,
+                        "At accessibility size the card uses the available width and Save stays tappable below it", app: app)
+            captureCV("home-cv-save-below-row-accessibility", app: app)
             try selectCVFilter(app.buttons[localized("Jeddah", "جدة")], from: filters, app: app, isCityToggle: true)
             try wait("Two selected Saudi cities stay in a compact largest-text control", app: app) {
                 let names = city.value as? String ?? ""
