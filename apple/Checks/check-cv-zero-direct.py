@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Area 29 regression: execute current CV search and zero-direct-match presenter branches.
 No network or personal files. Production Swift files are compiled without edits.
-The actual NativeList decision body and Start import guard are extracted verbatim.
+The actual result bindings, NativeList decisions and Start import guard are extracted verbatim.
 A recording view adapter observes copy/actions; this is not rendered iOS evidence.
 """
 from pathlib import Path
-import argparse, datetime, hashlib, json, os, subprocess, sys, time
+import argparse, datetime, hashlib, json, os, re, subprocess, sys, time
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -54,9 +54,27 @@ def block(text, marker, start=0):
 
 view = (source / "NativeDiscoveryViews.swift").read_text()
 start, _, end = block(view, "struct NativeCVJobResults: View")
-_, body_open, _ = block(view, "var body: some View", start)
-_, _, list_end = block(view, "NativeList", body_open)
-body = view[body_open + 1:list_end + 1]
+_, body_open, body_end = block(view, "var body: some View", start)
+list_start, _, list_end = block(view, "NativeList", body_open)
+if not body_open < list_start < list_end < body_end < end:
+    raise ValueError("The results NativeList is outside NativeCVJobResults.body.")
+
+# Keep the production bindings and the complete list closure. The VStack holds
+# pinned filter controls outside that list; its layout is outside this host check.
+before_list = view[body_open + 1:list_start]
+wrapper = re.search(r"(?m)^[ \t]*(VStack)\b", before_list)
+bindings_end = list_start
+if wrapper:
+    bindings_end = body_open + 1 + wrapper.start(1)
+    _, wrapper_open, wrapper_end = block(view, "VStack", bindings_end)
+    if not wrapper_open < list_start < list_end < wrapper_end < body_end:
+        raise ValueError("The results NativeList is outside the expected VStack.")
+bindings = view[body_open + 1:bindings_end]
+body = view[list_start:list_end + 1]
+credit = ""
+if "NativeJobSourceCredit." in body:
+    credit_start, _, credit_end = block(view, "enum NativeJobSourceCredit")
+    credit = view[credit_start:credit_end + 1]
 _, sector_open, sector_end = block(view, "private enum Sector", start)
 sector = view[sector_open + 1:sector_end]
 _, filter_open, filter_end = block(view, "private var filtersActive: Bool", start)
@@ -66,13 +84,19 @@ message = view[message_open + 1:message_end]
 home = (source / "NativeCareerViews.swift").read_text()
 guard_start, _, guard_end = block(home, "guard let details = imported.suggestions, search.hasCVRole else")
 guard = home[guard_start:guard_end + 1]
+def source_range(file, text, first, last):
+    return {"file": file, "first_line": text.count("\n", 0, first) + 1,
+            "last_line": text.count("\n", 0, last - 1) + 1, "sha256": sha(text[first:last].encode())}
+
 evidence = {
-    "presenter_body": {"file": "NativeDiscoveryViews.swift", "first_line": view.count("\n", 0, body_open + 1)+1,
-                       "last_line": view.count("\n", 0, list_end)+1, "sha256": sha(body.encode())},
-    "start_import_guard": {"file": "NativeCareerViews.swift", "first_line": home.count("\n", 0, guard_start)+1,
-                          "last_line": home.count("\n", 0, guard_end)+1, "sha256": sha(guard.encode())},
+    "presenter_bindings": source_range("NativeDiscoveryViews.swift", view, body_open + 1, bindings_end),
+    "presenter_body": source_range("NativeDiscoveryViews.swift", view, list_start, list_end + 1),
+    "start_import_guard": source_range("NativeCareerViews.swift", home, guard_start, guard_end + 1),
 }
-for name, value in [("presenter-body.swift.txt", body), ("start-import-guard.swift.txt", guard)]:
+if credit:
+    evidence["licensed_source_credit"] = source_range("NativeDiscoveryViews.swift", view, credit_start, credit_end + 1)
+for name, value in [("presenter-bindings.swift.txt", bindings), ("presenter-body.swift.txt", body),
+                    ("start-import-guard.swift.txt", guard)]:
     (run / name).write_text(value)
 
 template = r'''
@@ -113,6 +137,8 @@ enum NativeDesign { static let accent = 0; static let muted = 0 }
 }
 func NativeList(@Recorder _ body: () -> RecordedView) -> RecordedView { body() }
 func Text(_ text: String) -> RecordedView { .init(entries: [.init(kind: "text", text: text)]) }
+func Text(_ text: AttributedString) -> RecordedView { Text(String(text.characters)) }
+__CREDIT__
 func Label(_ text: String, systemImage: String) -> RecordedView { .init(entries: [.init(kind: "label", text: text)]) }
 func ProgressView(_ text: String) -> RecordedView { .init(entries: [.init(kind: "progress", text: text)]) }
 func Button(_ text: String, action: () -> Void) -> RecordedView { .init(entries: [.init(kind: "button", text: text)]) }
@@ -353,7 +379,7 @@ struct Observation: Codable {
 
 '''
 for key, value in {"__SECTOR__": sector, "__FILTER__": filter_body, "__MESSAGE__": message,
-                   "__BODY__": body, "__GUARD__": guard}.items():
+                   "__BODY__": bindings + body, "__CREDIT__": credit, "__GUARD__": guard}.items():
     template = template.replace(key, value)
 harness = run / "CVZeroDirectCheck.swift"
 harness.write_text(template)
