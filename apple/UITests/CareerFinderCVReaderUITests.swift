@@ -1691,6 +1691,56 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testHomeCVReplacementKeepsOnlyNewRoleWhileOldSearchPending() throws {
+        for locale in ["en", "ar"] {
+            try configure(locale)
+            let original = "CV-Home-Structured.pdf"
+            let replacement = "CV-Home-Accountant.pdf"
+            let accountant = "discovery.job.headcount:sa:fixture-replacement-accountant"
+            var app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
+            defer { app.terminate() }
+
+            try chooseHomeCV(original, app: app)
+            let old = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
+            try wait("The first CV has a visible result while its employer page is pending", app: app, timeout: 45) {
+                old.exists && self.item("cvResults.loading", app: app).exists
+            }
+            try showSavedHomeCV(original, app: app)
+            try chooseHomeCV(replacement, replacing: true, app: app)
+            let current = app.buttons[accountant]
+            try wait("The replacement CV shows its own role while the employer page is pending", app: app, timeout: 45) {
+                current.exists && self.item("cvResults.loading", app: app).exists
+            }
+            try require(current.label.contains("Accountant") && !old.exists,
+                        "The replaced Software Engineer result is absent from the Accountant search", app: app)
+            try showSavedHomeCV(replacement, app: app)
+            try openProfile(app, fromHome: true)
+            let resume = item("application.resume.currentFilename", app: app)
+            try reveal(resume, app: app)
+            try require(resume.label == original,
+                        "Replacing the search CV preserves the original application PDF", app: app)
+            try nav(localized("Cancel", "إلغاء"), app: app)
+            app.terminate()
+
+            app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
+            try showSavedHomeCV(replacement, app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            let reopened = app.buttons[accountant]
+            try wait("Cold reopen searches with the replacement CV", app: app, timeout: 45) {
+                reopened.exists && self.item("cvResults.loading", app: app).exists
+            }
+            try require(reopened.label.contains("Accountant") && !old.exists,
+                        "Only the replacement role returns after relaunch", app: app)
+            try showSavedHomeCV(replacement, app: app)
+            try openProfile(app, fromHome: true)
+            let reopenedResume = item("application.resume.currentFilename", app: app)
+            try reveal(reopenedResume, app: app)
+            try require(reopenedResume.label == original,
+                        "Cold reopen retains the original application PDF alongside the new search CV", app: app)
+            captureCV("area17-replacement-pending-" + locale, app: app)
+        }
+    }
+
     func testHomePartialPDFSearchShowsReadWarning() throws {
         try configure("en")
         let app = try launchIsolatedGuest(cvCoverage: "1")

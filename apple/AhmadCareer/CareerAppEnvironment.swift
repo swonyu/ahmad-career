@@ -790,13 +790,15 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
 
     private func cvResultReturnFeed(titles: [String]) throws -> SaudiCVFeedPage {
         cvResultReturnFeedReads += 1
-        if cvCoverageMode == "result-return-pending", cvResultReturnFeedReads > 1 {
+        let replacement = cvCoverageMode == "result-return-pending"
+            && titles.contains { $0.localizedCaseInsensitiveContains("Accountant") }
+        if cvCoverageMode == "result-return-pending", cvResultReturnFeedReads > 1, !replacement {
             throw URLError(.notConnectedToInternet)
         }
         let formatter = ISO8601DateFormatter(), now = Date()
         let checked = formatter.string(from: now)
         let matching = titles.contains { $0.localizedCaseInsensitiveContains("Software Engineer") }
-        let jobs: [DiscoveryJob] = matching ? (1...24).map { index in
+        var jobs: [DiscoveryJob] = matching ? (1...24).map { index in
             let suffix = String(format: "%02d", index)
             return DiscoveryJob(id: "headcount:sa:fixture-return-" + suffix, sourceId: "headcount:sa",
                 sourceName: "Headcount Labs", provider: "headcount", title: "Software Engineer",
@@ -806,6 +808,15 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 publishedAt: formatter.string(from: now.addingTimeInterval(-Double(index) * 3_600)),
                 updatedAt: nil, checkedAt: checked, stale: false, autoApplySupported: false)
         } : []
+        if replacement {
+            jobs = [DiscoveryJob(id: "headcount:sa:fixture-replacement-accountant", sourceId: "headcount:sa",
+                sourceName: "Headcount Labs", provider: "headcount", title: "Accountant",
+                company: "Fictional Return Employer", url: "https://jobs.example.invalid/return/accountant",
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
+                summary: "Fictional accountant posting for CV replacement acceptance.",
+                publishedAt: formatter.string(from: now.addingTimeInterval(-3_600)),
+                updatedAt: nil, checkedAt: checked, stale: false, autoApplySupported: false)]
+        }
         return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
     }
 
