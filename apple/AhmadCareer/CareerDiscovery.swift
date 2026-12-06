@@ -728,10 +728,12 @@ enum SaudiJobLocation {
         + #"not(?: (?:available|allowed|supported|eligible))?(?: (?:in|within|from|for))?|unavailable(?: (?:in|within|from|for))?|"#
         + #"خارج|باستثناء|عدا|غير (?:متاح(?:ة)?|مسموح(?:ة)?)(?: (?:في|من))?|لا (?:يشمل|تشمل))\s+(?:the\s+)?"#
     private static let exclusionSuffix = #"\s+(?:(?:is )?(?:excluded|not (?:available|allowed|supported|eligible))|"#
-        + #"غير (?:متاح(?:ة)?|مشمول(?:ة)?)|مستثنا(?:ة)?)(?![\p{L}\p{N}])"#
+        + #"غير (?:متاح(?:ة|ت[اي]ن|ين|ات)?|مشمول(?:ة|ت[اي]ن|ين|ات)?)|مستثنا(?:ة)?)(?![\p{L}\p{N}])"#
     private static let cityTerms = bounded(cityAliases.joined(separator: "|"))
     private static let worksitePattern = bounded(countryTerms) + "|" + cityTerms
-    private static let countryExclusionTerms = bounded(countryTerms + "|المملكة")
+    private static let countryExclusionNames = countryTerms
+        + #"|المملكة(?! (?:المتحدة|الاردنية|المغربية|البحرينية)(?![\p{L}\p{N}]))"#
+    private static let countryExclusionTerms = bounded(countryExclusionNames)
     private static let excludedCountryPattern = exclusion + countryExclusionTerms + "|" + countryExclusionTerms + exclusionSuffix
     private static let excludedCityPattern = exclusion + #"(?:(?:city of|مدينة)\s+)?"# + cityTerms + "|" + cityTerms + exclusionSuffix
     private static let remoteCountryCode = #"^(?:remote(?:(?: only)? (?:in|within|from))?|عن بعد(?: (?:في|من|داخل))?):? [a-z]{2}$"#
@@ -759,6 +761,37 @@ enum SaudiJobLocation {
     private static let foreignRegionCodes = Set(Locale.Region.isoRegions.map { $0.identifier.lowercased() }).subtracting(["sa"])
     private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]–—")
     private static let addressPadding = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!"))
+
+    private static let coordinatedPlaceSeparator = #"(?:[،,]?\s+(?:and|or|nor|او)\s+|[،,]?\s+و\s*)"#
+    private static let coordinatedExclusions: NSRegularExpression = {
+        // Only positively identified place names can extend the exclusion. An
+        // independent clause such as "or available in Jeddah" stays separate.
+        let foreignPlaces = foreignAddressFields.union(["us", "ae", "gb"])
+            .sorted { ($0.count, $0) > ($1.count, $1) }
+            .map(NSRegularExpression.escapedPattern(for:))
+        let city = #"(?:(?:the )?(?:city of|مدينة)\s+)?"# + "(?:" + cityAliases.joined(separator: "|") + ")"
+        let place = "(?:" + countryExclusionNames + "|" + city + "|" + foreignPlaces.joined(separator: "|")
+            + #")(?![\p{L}\p{N}])"#
+        // The Arabic conjunction can attach directly to the next place.
+        let places = #"(?<![\p{L}\p{N}])"# + place + "(?:" + coordinatedPlaceSeparator + place + ")+"
+        return try! NSRegularExpression(pattern: exclusion + places + "|" + places + exclusionSuffix)
+    }()
+
+    private static func preserveExclusionScope(_ location: String) -> String {
+        guard location.range(of: coordinatedPlaceSeparator, options: .regularExpression) != nil else { return location }
+        let scoped = NSMutableString(string: location)
+        let matches = coordinatedExclusions.matches(in: location, range: NSRange(location.startIndex..<location.endIndex, in: location))
+        for match in matches.reversed() {
+            let excluded = scoped.substring(with: match.range)
+            // Keep an explicit country veto through splitting, while excluded
+            // cities never become preferred-city evidence.
+            let connectedCountry = coordinatedPlaceSeparator + "(?:" + countryExclusionNames + #")(?![\p{L}\p{N}])"#
+            let countryExcluded = excluded.range(of: countryExclusionTerms, options: .regularExpression) != nil
+                || excluded.range(of: connectedCountry, options: .regularExpression) != nil
+            scoped.replaceCharacters(in: match.range, with: countryExcluded ? "outside saudi arabia" : "")
+        }
+        return scoped as String
+    }
 
     private static func namesForeignWorksite(_ part: String) -> Bool {
         let fields = part.replacingOccurrences(of: " - ", with: ",").components(separatedBy: addressDelimiters)
@@ -795,13 +828,17 @@ enum SaudiJobLocation {
         let country = country?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !country.isEmpty && !isSaudiCountry(country) { return [] }
         // A comma is part of an address, while an explicit alternative can independently qualify.
-        let alternatives = normalized(location).replacingOccurrences(of: #"\s+(?:or|او)\s+|[;/|؛]"#,
+        let alternatives = preserveExclusionScope(normalized(location)).replacingOccurrences(of: #"\s+(?:or|او)\s+|[;/|؛]"#,
             with: "\n", options: .regularExpression).components(separatedBy: "\n")
+        // Contradictory positive alternatives cannot establish eligibility after
+        // the posting explicitly rules out Saudi Arabia as a country.
+        guard !alternatives.contains(where: { $0.range(of: excludedCountryPattern, options: .regularExpression) != nil }) else {
+            return []
+        }
         var eligible: [String] = []
         var statedSaudi: [String] = []
         for part in alternatives {
-            guard part.range(of: excludedCountryPattern, options: .regularExpression) == nil,
-                  !namesForeignWorksite(part) else { continue }
+            guard !namesForeignWorksite(part) else { continue }
             let positive = part.replacingOccurrences(of: excludedCityPattern, with: "", options: .regularExpression)
             eligible.append(positive)
             if positive.range(of: worksitePattern, options: .regularExpression) != nil { statedSaudi.append(positive) }

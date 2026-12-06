@@ -9,6 +9,7 @@ private struct RemoteCase: Codable {
     let country: String?
     let expected: Bool
     var expectedRiyadh: Bool?
+    var expectedJeddah: Bool?
     var remote: Bool? = true
     var summary = "Fictional posting for the Saudi remote worksite check."
 }
@@ -20,7 +21,7 @@ private let remoteCases: [RemoteCase] = [
     .init(id: "sa-only", location: "Remote (Saudi Arabia only)", country: nil, expected: true),
     .init(id: "sa-residents", location: "Remote (Saudi Arabia residents only)", country: nil, expected: true),
     .init(id: "sa-alternative", location: "Riyadh or Dubai, UAE", country: nil, expected: true),
-    .init(id: "sa-outside-city", location: "Outside Riyadh, Saudi Arabia", country: "SA", expected: true),
+    .init(id: "sa-outside-city", location: "Outside Riyadh, Saudi Arabia", country: "SA", expected: true, expectedRiyadh: false),
     .init(id: "sa-street", location: "Bahrain Causeway, Khobar", country: "SA", expected: true),
     .init(id: "sa-not-excluded", location: "Remote, Saudi Arabia not excluded", country: nil, expected: true),
     .init(id: "sa-foreign-headquarters", location: "Remote within Saudi Arabia", country: "SA", expected: true,
@@ -87,6 +88,41 @@ private let alternativeAndNegationCases: [RemoteCase] = [
           country: "SA", expected: false)
 ]
 
+private let coordinatedExclusionCases: [RemoteCase] = [
+    .init(id: "coordinated-country-en", location: "Remote anywhere except Saudi Arabia or Riyadh",
+          country: "SA", expected: false),
+    .init(id: "coordinated-country-ar", location: "عن بعد باستثناء السعودية أو الرياض",
+          country: "SA", expected: false),
+    .init(id: "coordinated-country-attached-ar", location: "عن بعد باستثناء الإمارات والسعودية",
+          country: "SA", expected: false),
+    .init(id: "coordinated-country-after-foreign", location: "Remote except United Arab Emirates or Saudi Arabia",
+          country: nil, expected: false),
+    .init(id: "coordinated-country-suffix", location: "Saudi Arabia or UAE excluded",
+          country: nil, expected: false),
+    .init(id: "conflicting-country-place", location: "Remote, Saudi Arabia excluded; Riyadh, Saudi Arabia",
+          country: "SA", expected: false),
+    .init(id: "coordinated-city-en", location: "Riyadh and Jeddah excluded, Saudi Arabia",
+          country: "SA", expected: true, expectedRiyadh: false, expectedJeddah: false),
+    .init(id: "coordinated-city-ar", location: "الرياض وجدة غير متاحتين، السعودية",
+          country: "SA", expected: true, expectedRiyadh: false, expectedJeddah: false),
+    .init(id: "coordinated-city-prefix", location: "Remote outside the city of Riyadh or the city of Jeddah, Saudi Arabia",
+          country: nil, expected: true, expectedRiyadh: false, expectedJeddah: false),
+    .init(id: "independent-jeddah-en", location: "Outside Riyadh, Saudi Arabia or available in Jeddah, Saudi Arabia",
+          country: nil, expected: true, expectedRiyadh: false, expectedJeddah: true),
+    .init(id: "independent-jeddah-ar", location: "خارج الرياض، السعودية؛ متاح في جدة، السعودية",
+          country: nil, expected: true, expectedRiyadh: false, expectedJeddah: true),
+    .init(id: "independent-riyadh-ar", location: "خارج جدة، السعودية أو متاح في الرياض، السعودية",
+          country: nil, expected: true, expectedRiyadh: true, expectedJeddah: false),
+    .init(id: "not-only-positive", location: "Not only Riyadh or Jeddah, Saudi Arabia",
+          country: nil, expected: true, expectedRiyadh: true, expectedJeddah: true),
+    .init(id: "not-excluded-positive", location: "Riyadh and Jeddah not excluded, Saudi Arabia",
+          country: "SA", expected: true, expectedRiyadh: true, expectedJeddah: true),
+    .init(id: "foreign-kingdom-ar", location: "عن بعد خارج المملكة المتحدة أو الرياض، السعودية",
+          country: "SA", expected: true, expectedRiyadh: false, expectedJeddah: false),
+    .init(id: "positive-city-pair", location: "Riyadh or Jeddah, Saudi Arabia",
+          country: nil, expected: true, expectedRiyadh: true, expectedJeddah: true)
+]
+
 @MainActor
 private final class RemoteFixtureService: CareerDiscoveryServing {
     let jobs: [DiscoveryJob]
@@ -118,60 +154,75 @@ private struct RemoteSaudiWorksiteCheck {
         let now = Date()
         let checked = ISO8601DateFormatter().string(from: now)
         let published = ISO8601DateFormatter().string(from: now.addingTimeInterval(-3_600))
-        let cases = remoteCases + alternativeAndNegationCases
-        let jobs = cases.enumerated().map { index, item in
-            DiscoveryJob(id: item.id, sourceId: "greenhouse:fictional-area23", sourceName: "Fictional Employer",
-                provider: "greenhouse", title: "Software Engineer", company: "Fictional Employer",
-                url: "https://boards.greenhouse.io/fictional-area23/jobs/\(index + 1)",
-                location: item.location, country: item.country, remote: item.remote, summary: item.summary,
-                publishedAt: published, updatedAt: checked, checkedAt: checked, stale: false)
-        }
-        var profile = PhoneApplicationProfile()
-        profile.targetRoles = "Software Engineer"; profile.city = "Riyadh"; profile.country = "SA"
-        let hosted = CVJobSearch(profile: profile, service: RemoteFixtureService(jobs: jobs, checked: checked),
-                                 directBoards: { .init() })
-        let direct = CVJobSearch(profile: profile, service: RemoteFixtureService(jobs: [], checked: checked),
-                                 includeSaudiBoards: true, directBoards: { .init(jobs: jobs, incomplete: false) })
-        await hosted.start()
-        await direct.start()
-        let hostedByID = Dictionary(uniqueKeysWithValues: hosted.results.map { ($0.job.id, $0) })
-        let directByID = Dictionary(uniqueKeysWithValues: direct.results.map { ($0.job.id, $0) })
+        let batches = [remoteCases + alternativeAndNegationCases, coordinatedExclusionCases]
+        let jeddah = SaudiJobLocation.preferredCityMatcher(for: "Jeddah")!
         var checks: [[String: Any]] = []
-        for item in cases {
-            let hostedIncluded = hostedByID[item.id] != nil
-            let directIncluded = directByID[item.id] != nil
-            let retained = [hostedByID[item.id], directByID[item.id]].compactMap { $0 }
-            let evidenceIntact = retained.allSatisfy {
-                $0.job.location == item.location && $0.job.country == item.country && $0.job.remote == item.remote
-                    && $0.job.summary == item.summary && $0.job.title == "Software Engineer"
-                    && $0.job.publishedAt == published && $0.basis.direct
+        var hostedIDs: [String] = [], directIDs: [String] = []
+        var complete = true
+        for cases in batches {
+            let jobs = cases.enumerated().map { index, item in
+                DiscoveryJob(id: item.id, sourceId: "greenhouse:fictional-area23", sourceName: "Fictional Employer",
+                    provider: "greenhouse", title: "Software Engineer", company: "Fictional Employer",
+                    url: "https://boards.greenhouse.io/fictional-area23/jobs/\(index + 1)",
+                    location: item.location, country: item.country, remote: item.remote, summary: item.summary,
+                    publishedAt: published, updatedAt: checked, checkedAt: checked, stale: false)
             }
-            let cityCorrect = item.expectedRiyadh.map { expected in
-                retained.count == 2 && retained.allSatisfy { $0.inCVCity == expected }
-            } ?? true
-            let passed = hostedIncluded == item.expected && directIncluded == item.expected && evidenceIntact && cityCorrect
-            checks.append(["id": item.id, "location": item.location, "country": item.country ?? "unknown",
-                           "expected": item.expected, "hostedIncluded": hostedIncluded, "directIncluded": directIncluded,
-                           "sourceEvidencePreserved": evidenceIntact, "cityCorrect": cityCorrect, "passed": passed])
-            print("\(passed ? "PASS" : "FAIL") \(item.id) expected=\(item.expected) hosted=\(hostedIncluded) direct=\(directIncluded)")
+            var profile = PhoneApplicationProfile()
+            profile.targetRoles = "Software Engineer"; profile.city = "Riyadh"; profile.country = "SA"
+            let hosted = CVJobSearch(profile: profile, service: RemoteFixtureService(jobs: jobs, checked: checked),
+                                     directBoards: { .init() })
+            let direct = CVJobSearch(profile: profile, service: RemoteFixtureService(jobs: [], checked: checked),
+                                     includeSaudiBoards: true, directBoards: { .init(jobs: jobs, incomplete: false) })
+            await hosted.start()
+            await direct.start()
+            let hostedByID = Dictionary(uniqueKeysWithValues: hosted.results.map { ($0.job.id, $0) })
+            let directByID = Dictionary(uniqueKeysWithValues: direct.results.map { ($0.job.id, $0) })
+            for item in cases {
+                let hostedIncluded = hostedByID[item.id] != nil
+                let directIncluded = directByID[item.id] != nil
+                let retained = [hostedByID[item.id], directByID[item.id]].compactMap { $0 }
+                let evidenceIntact = retained.allSatisfy {
+                    $0.job.location == item.location && $0.job.country == item.country && $0.job.remote == item.remote
+                        && $0.job.summary == item.summary && $0.job.title == "Software Engineer"
+                        && $0.job.publishedAt == published && $0.basis.direct
+                }
+                let cityCorrect = item.expectedRiyadh.map { expected in
+                    retained.count == 2 && retained.allSatisfy { $0.inCVCity == expected }
+                } ?? true
+                let jeddahCorrect = item.expectedJeddah.map { expected in
+                    retained.count == 2 && retained.allSatisfy {
+                        let sites = SaudiJobLocation.saudiWorksites($0.job.location, country: $0.job.country)
+                        return SaudiJobLocation.matchesCity(sites, using: jeddah) == expected
+                    }
+                } ?? true
+                let passed = hostedIncluded == item.expected && directIncluded == item.expected
+                    && evidenceIntact && cityCorrect && jeddahCorrect
+                checks.append(["id": item.id, "location": item.location, "country": item.country ?? "unknown",
+                               "expected": item.expected, "hostedIncluded": hostedIncluded, "directIncluded": directIncluded,
+                               "sourceEvidencePreserved": evidenceIntact, "riyadhCorrect": cityCorrect, "jeddahCorrect": jeddahCorrect, "passed": passed])
+                print("\(passed ? "PASS" : "FAIL") \(item.id) expected=\(item.expected) hosted=\(hostedIncluded) direct=\(directIncluded) riyadh=\(cityCorrect) jeddah=\(jeddahCorrect)")
+            }
+            complete = complete && !hosted.isLoading && !direct.isLoading && !hosted.incomplete && !direct.incomplete
+            hostedIDs += hostedByID.keys
+            directIDs += directByID.keys
         }
-        let outsideCityPreserved = hosted.results.first { $0.id == "sa-outside-city" }?.inCVCity == false
-            && direct.results.first { $0.id == "sa-outside-city" }?.inCVCity == false
-        let complete = !hosted.isLoading && !direct.isLoading && !hosted.incomplete && !direct.incomplete
+        let outsideCityPreserved = checks.first { ($0["id"] as? String) == "sa-outside-city" }?["passed"] as? Bool == true
         let originalPassed = checks.prefix(remoteCases.count).filter { $0["passed"] as? Bool == true }.count
-        let additionalPassed = checks.dropFirst(remoteCases.count).filter { $0["passed"] as? Bool == true }.count
+        let additional = checks.dropFirst(remoteCases.count)
+        let additionalPassed = additional.prefix(alternativeAndNegationCases.count).filter { $0["passed"] as? Bool == true }.count
+        let coordinatedPassed = additional.suffix(coordinatedExclusionCases.count).filter { $0["passed"] as? Bool == true }.count
         let failed = checks.filter { $0["passed"] as? Bool == false }.count
             + (outsideCityPreserved ? 0 : 1) + (complete ? 0 : 1)
         let result: [String: Any] = [
-            "area": 23, "fixtures": checks, "caseCount": cases.count, "failed": failed,
-            "originalPassed": originalPassed, "additionalPassed": additionalPassed,
+            "area": 23, "fixtures": checks, "caseCount": checks.count, "failed": failed,
+            "originalPassed": originalPassed, "additionalPassed": additionalPassed, "coordinatedPassed": coordinatedPassed,
             "outsideCityPreserved": outsideCityPreserved, "completedNormally": complete,
-            "hostedResultIDs": hostedByID.keys.sorted(), "directResultIDs": directByID.keys.sorted(),
+            "hostedResultIDs": hostedIDs.sorted(), "directResultIDs": directIDs.sorted(),
             "scope": "Production CVJobSearch with injected fictional hosted and direct responses; no network, CV import, or simulator"
         ]
         try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
             .write(to: URL(fileURLWithPath: CommandLine.arguments[1]), options: .atomic)
-        print("RESULT cases=\(cases.count) originalPassed=\(originalPassed) additionalPassed=\(additionalPassed) failed=\(failed) outsideCityPreserved=\(outsideCityPreserved) completed=\(complete)")
+        print("RESULT cases=\(checks.count) originalPassed=\(originalPassed) additionalPassed=\(additionalPassed) coordinatedPassed=\(coordinatedPassed) failed=\(failed) outsideCityPreserved=\(outsideCityPreserved) completed=\(complete)")
         exit(failed == 0 ? 0 : 1)
     }
 }
