@@ -255,6 +255,72 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testHomeCVPublicationBoundaryEnglish() throws { try verifyHomeCVPublicationBoundary("en") }
+    func testHomeCVPublicationBoundaryArabic() throws { try verifyHomeCVPublicationBoundary("ar") }
+
+    private func verifyHomeCVPublicationBoundary(_ language: String) throws {
+        try configure(language)
+        phase = "publication-boundary"
+        let app = try launchIsolatedGuest(cvCoverage: "publication-boundary")
+        defer { app.terminate() }
+        try require(app.tabBars.buttons[localized("Start", "البداية")].isSelected,
+                    "The isolated guest starts on Home", app: app)
+        try tap(app.buttons["home.addCV"], app: app)
+        try chooseFileInFiles(localized("CV-Reader-Realistic.pdf", "CV-Reader-Publication-Ar.pdf"), app: app)
+
+        let firstIncluded = "fixture-cv-publication-first-included"
+        let jobIDPrefix = "discovery.job.fixture-cv-publication-"
+        let admittedRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", jobIDPrefix))
+        let row = app.buttons["discovery.job." + firstIncluded]
+        try wait("The real import opens completed recent Saudi results with the oldest eligible posting", app: app, timeout: 45) {
+            app.tabBars.buttons[localized("Search", "البحث")].isSelected
+                && item("cvResults.list", app: app).exists && row.exists
+                && !item("cvResults.loading", app: app).exists
+        }
+        let age = app.staticTexts["cvResults.job.postingAge." + firstIncluded]
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: localized("en", "ar@numbers=arab"))
+        formatter.dateTimeStyle = .named
+        let expectedAge = formatter.localizedString(from: DateComponents(day: -29))
+        try revealCVResult(row, app: app)
+        try require(age.exists && age.label == expectedAge,
+                    "The oldest eligible posting displays its localized 29-day publication age", app: app)
+        let kind = app.staticTexts["cvResults.job.match." + firstIncluded]
+        try require(kind.exists && kind.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
+                    "The title is a direct CV match in this language", app: app)
+        try require(admittedRows.allElementsBoundByIndex.map(\.identifier) == [row.identifier],
+                    "Only the row published inside the window appears", app: app)
+        captureCV("area53-publication-boundary-" + language, app: app)
+
+        // Reveal any old or undated rows a regression could mount below the first card.
+        for _ in 0..<4 {
+            try scroll(170, app: app, precise: true)
+            try require(["last-excluded", "unknown"].allSatisfy { !app.buttons[jobIDPrefix + $0].exists },
+                        "A recent update admits neither the 30-day-old row nor the undated row", app: app)
+        }
+        try tap(row, app: app, forward: false)
+        try wait("The included card opens the exact posting detail", app: app) {
+            app.navigationBars[localized("Opportunity", "فرصة")].exists && app.staticTexts["Software Engineer"].exists
+        }
+        let externalLink = item("discovery.externalPosting", app: app)
+        try reveal(externalLink, app: app)
+        try require(externalLink.exists && externalLink.isHittable,
+                    "The employer posting is available without opening its website", app: app)
+        let share = app.buttons[localized("Share job with a friend", "مشاركة الوظيفة مع صديق")]
+        try tap(share, app: app)
+        let postingURL = app.staticTexts["jobShare.url"]
+        try reveal(postingURL, app: app)
+        let boardURL = "https://jobs.lever.co/career-fixture"
+        try require(postingURL.label == boardURL + "/53333333-3333-4333-8333-333333333331",
+                    "The preview retains the selected posting's exact public website URL", app: app)
+        let board = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+            boardURL, "Synthetic employer")).firstMatch
+        try reveal(board, app: app)
+        try require(board.label.contains(boardURL) && board.label.contains("Synthetic employer"),
+                    "The same selected employer board and website appear in source attribution", app: app)
+        captureCV("area53-publication-source-" + language, app: app)
+    }
+
     /// Area 3 only: actual CV upload, source-backed card facts, and compact metadata.
     /// All postings and the staged PDF are offline fictional fixtures.
     func testCVResultCardFactsRemainSourceBacked() throws {

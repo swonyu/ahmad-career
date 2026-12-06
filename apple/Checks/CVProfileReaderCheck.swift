@@ -430,6 +430,12 @@ struct CVProfileReaderCheck {
             for (name, data) in fixtures { try data.write(to: folder.appendingPathComponent(name), options: .withoutOverwriting) }
             return
         }
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-publication-boundary-file" {
+            let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+            try renderedTextPDF("ليان مثال\nالبريد الإلكتروني: publication@example.test\nالمدينة: الرياض\nالمسميات المستهدفة\nمهندس برمجيات")
+                .write(to: folder.appendingPathComponent("CV-Reader-Publication-Ar.pdf"), options: .withoutOverwriting)
+            return
+        }
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--emit-files" {
             let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
