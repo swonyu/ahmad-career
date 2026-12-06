@@ -107,73 +107,69 @@ struct NativeCVJobResults: View {
         let visible = search.results.filter { sector.includes($0.employerType) && (!cityOnly || $0.inCVCity) }
         let matches = visible.filter(\.basis.direct)
         let otherJobs = visible.filter { !$0.basis.direct }
-        NativeList {
+        VStack(spacing: 0) {
             if filtersActive {
-                Label(filterSummary, systemImage: "line.3.horizontal.decrease")
-                    .labelStyle(.titleAndIcon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(NativeDesign.accent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("cvResults.activeFilters")
+                activeFilterControls
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
             }
-            if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
-                Text(l10n(noDirectMatchMessage))
-                    .font(.subheadline)
-                    .foregroundStyle(NativeDesign.muted)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("cvResults.matchStatus")
-            }
-            if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
-            if !otherJobs.isEmpty {
-                jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
-            }
-            if search.isLoading || (visible.isEmpty && search.canLoadMore) {
-                ProgressView(l10n("Searching employer boards…"))
-                    .accessibilityIdentifier("cvResults.loading")
-            } else {
-                if visible.isEmpty && filtersActive {
-                    Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
-                    Button(l10n("Clear search filters"), action: clearFilters)
-                        .accessibilityIdentifier("cvResults.clearFilters")
-                } else if visible.isEmpty {
-                    Text(l10n(search.incomplete ? "No jobs found from the sources checked so far."
-                              : "No matching Saudi jobs posted in the last 30 days."))
+            NativeList {
+                if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
+                    Text(l10n(noDirectMatchMessage))
+                        .font(.subheadline)
                         .foregroundStyle(NativeDesign.muted)
-                    Button(l10n("Search other roles")) { navigation.openSearchForm() }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.matchStatus")
                 }
-                if search.incomplete {
-                    Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
+                if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
+                if !otherJobs.isEmpty {
+                    jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
+                }
+                if search.isLoading || (visible.isEmpty && search.canLoadMore) {
+                    ProgressView(l10n("Searching employer boards…"))
+                        .accessibilityIdentifier("cvResults.loading")
+                } else {
+                    if visible.isEmpty && filtersActive {
+                        Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
+                    } else if visible.isEmpty {
+                        Text(l10n(search.incomplete ? "No jobs found from the sources checked so far."
+                                  : "No matching Saudi jobs posted in the last 30 days."))
+                            .foregroundStyle(NativeDesign.muted)
+                        Button(l10n("Search other roles")) { navigation.openSearchForm() }
+                    }
+                    if search.incomplete {
+                        Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
+                            .foregroundStyle(NativeDesign.muted)
+                        Button(l10n("Retry this search")) { Task { await search.retry() } }
+                    }
+                }
+                if search.canLoadMore {
+                    Color.clear.frame(height: 1)
+                        .accessibilityHidden(true)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .task(id: search.paginationRevision) { await search.loadMore() }
+                }
+                if visible.contains(where: { $0.job.provider == "headcount" }) {
+                    Text(l10n("Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"))
+                        .font(.caption)
                         .foregroundStyle(NativeDesign.muted)
-                    Button(l10n("Retry this search")) { Task { await search.retry() } }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.sourceCredit")
                 }
             }
-            if search.canLoadMore {
-                Color.clear.frame(height: 1)
-                    .accessibilityHidden(true)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .task(id: search.paginationRevision) { await search.loadMore() }
+            .listStyle(.plain)
+            .accessibilityIdentifier("cvResults.list")
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: 12).accessibilityHidden(true).allowsHitTesting(false)
             }
-            if visible.contains(where: { $0.job.provider == "headcount" }) {
-                Text(l10n("Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"))
-                    .font(.caption)
-                    .foregroundStyle(NativeDesign.muted)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("cvResults.sourceCredit")
-            }
+            .scrollContentBackground(.hidden)
         }
-        .listStyle(.plain)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: 12).accessibilityHidden(true).allowsHitTesting(false)
-        }
-        .scrollContentBackground(.hidden)
         .background(NativeDesign.canvas)
-        .navigationTitle(l10n("Recent Saudi jobs"))
+        .navigationTitle(l10n.locale.language.languageCode?.identifier == "ar" ? "وظائف السعودية" : "Saudi jobs")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
@@ -195,6 +191,85 @@ struct NativeCVJobResults: View {
 
     private var filterSummary: String {
         [l10n(sector.rawValue), cityOnly ? search.cvCity : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var activeFilterControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 8) {
+                activeFilterButtons
+                clearFiltersButton
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 8) { activeFilterButtons }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) { activeFilterButtons }
+                }
+                clearFiltersButton
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("cvResults.activeFilters")
+    }
+
+    @ViewBuilder
+    private var activeFilterButtons: some View {
+        if cityOnly, let city = search.cvCity {
+            activeFilterButton("City", value: city, identifier: "cvResults.removeCityFilter") {
+                cityOnly = false
+            }
+        }
+        if sector != .all {
+            activeFilterButton("Employer sector", value: l10n(sector.rawValue),
+                               identifier: "cvResults.removeSectorFilter") {
+                sector = .all
+            }
+        }
+    }
+
+    private func activeFilterButton(_ title: String, value: String, identifier: String,
+                                    action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n(title)).font(.caption).foregroundStyle(NativeDesign.muted)
+                    Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(NativeDesign.accent)
+                    .accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(l10n.format("Clear {0}", [l10n(title)]))
+        .accessibilityValue(value)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var clearFiltersButton: some View {
+        Button(action: clearFilters) {
+            Text(l10n.format("Clear {0}", [l10n("All")]))
+                .font(.subheadline)
+                .foregroundStyle(NativeDesign.accent)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(l10n("Clear search filters"))
+        .accessibilityIdentifier("cvResults.clearFilters")
     }
 
     private var filters: some View {
@@ -234,11 +309,13 @@ struct NativeCVJobResults: View {
                 let job = result.job
                 let sector = result.employerType
                 let matchLabel = l10n(result.basis.direct ? "Jobs matching your CV" : "Related jobs in Saudi Arabia")
+                let arabic = l10n.locale.language.languageCode?.identifier == "ar"
+                let matchCaption = result.basis.direct ? (arabic ? "مطابقة" : "Match") : (arabic ? "ذات صلة" : "Related")
                 let postingAge = l10n.postingAge(result.publishedAt)
 
                 NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,
                                           cvCity: result.inCVCity ? search.cvCity : nil) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(job.title)
                             .font(.headline)
                             .foregroundStyle(NativeDesign.text)
@@ -260,7 +337,8 @@ struct NativeCVJobResults: View {
                         }
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .center, spacing: 8) {
-                                Text(matchLabel)
+                                Text(matchCaption)
+                                    .accessibilityLabel(matchLabel)
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(NativeDesign.accent)
                                     .padding(.horizontal, 9)
@@ -269,6 +347,7 @@ struct NativeCVJobResults: View {
                                     .accessibilityIdentifier("cvResults.job.match.\(job.id)")
                                 if let sector {
                                     Label(l10n(sector.shortLabelKey), systemImage: sector.symbolName)
+                                        .labelStyle(.titleAndIcon)
                                         .font(.caption.weight(.medium))
                                         .foregroundStyle(NativeDesign.muted)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -279,13 +358,16 @@ struct NativeCVJobResults: View {
                                     .foregroundStyle(NativeDesign.muted)
                                     .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
                             }
+                            .fixedSize()
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(matchLabel)
+                                Text(matchCaption)
+                                    .accessibilityLabel(matchLabel)
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(NativeDesign.accent)
                                     .accessibilityIdentifier("cvResults.job.match.\(job.id)")
                                 if let sector {
                                     Label(l10n(sector.shortLabelKey), systemImage: sector.symbolName)
+                                        .labelStyle(.titleAndIcon)
                                         .font(.caption.weight(.medium))
                                         .foregroundStyle(NativeDesign.muted)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -304,8 +386,10 @@ struct NativeCVJobResults: View {
                         }
                         if let pay = l10n.publishedPay(job.publishedPay) {
                             Label(pay, systemImage: "banknote")
+                                .labelStyle(.titleAndIcon)
                                 .font(.caption)
                                 .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("cvResults.pay.\(job.id)")
                         }
                     }
