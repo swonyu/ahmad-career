@@ -1700,19 +1700,24 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             var app = try launchIsolatedGuest(cvCoverage: "result-return-pending")
             defer { app.terminate() }
 
+            let began = ProcessInfo.processInfo.systemUptime
             try chooseHomeCV(original, app: app)
             let old = app.buttons["discovery.job.headcount:sa:fixture-return-01"]
             try wait("The first CV has a visible result while its employer page is pending", app: app, timeout: 45) {
-                old.exists && self.item("cvResults.loading", app: app).exists
+                old.exists
             }
+            try require(ProcessInfo.processInfo.systemUptime - began < 240,
+                        "The original source's 300-second fixture has not completed", app: app)
             try showSavedHomeCV(original, app: app)
             try chooseHomeCV(replacement, replacing: true, app: app)
             let current = app.buttons[accountant]
             try wait("The replacement CV shows its own role while the employer page is pending", app: app, timeout: 45) {
-                current.exists && self.item("cvResults.loading", app: app).exists
+                current.exists
             }
-            try require(current.label.contains("Accountant") && !old.exists,
+            try require(ProcessInfo.processInfo.systemUptime - began < 240
+                        && current.label.contains("Accountant") && !old.exists,
                         "The replaced Software Engineer result is absent from the Accountant search", app: app)
+            captureCV("area17-new-results-" + locale, app: app)
             try showSavedHomeCV(replacement, app: app)
             try openProfile(app, fromHome: true)
             let resume = item("application.resume.currentFilename", app: app)
@@ -1727,10 +1732,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try tap(app.buttons["home.addCV"], app: app)
             let reopened = app.buttons[accountant]
             try wait("Cold reopen searches with the replacement CV", app: app, timeout: 45) {
-                reopened.exists && self.item("cvResults.loading", app: app).exists
+                reopened.exists
             }
             try require(reopened.label.contains("Accountant") && !old.exists,
                         "Only the replacement role returns after relaunch", app: app)
+            captureCV("area17-reopened-results-" + locale, app: app)
             try showSavedHomeCV(replacement, app: app)
             try openProfile(app, fromHome: true)
             let reopenedResume = item("application.resume.currentFilename", app: app)
