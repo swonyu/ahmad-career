@@ -2908,7 +2908,10 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(title.value as? String, "designer")
             XCTAssertEqual(city.value as? String, "Remote")
             XCTAssertTrue(remote.label.contains(arabic ? "وظائف عن بُعد فقط" : "Remote roles only"))
-            if !largeText {
+            if largeText {
+                XCTAssertGreaterThanOrEqual(clear.frame.minY, count.frame.maxY - 1,
+                    "The full-width filter heading sits above Clear All at accessibility text sizes")
+            } else {
                 let viewport = contentViewport(in: app)
                 XCTAssertTrue([count, title, city, remote, clear].allSatisfy { viewport.contains($0.frame) },
                               "All active filters are fully visible when the user opens results")

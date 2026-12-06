@@ -1365,8 +1365,11 @@ struct NativeDiscoveryScreen: View {
         discovery.lastQuery != nil && (resultFilterCount > 0 || discovery.criteriaChanged)
     }
     private var resultFilters: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 12) {
+        let headerLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return VStack(alignment: .leading, spacing: 6) {
+            headerLayout {
                 let count = CurrentSearchApplicationPolicy.countText(resultFilterCount, locale: l10n.locale)
                 let title = l10n(discovery.criteriaChanged ? "Pending filter changes" : "Search filters")
                 HStack(spacing: 5) {
@@ -1380,7 +1383,7 @@ struct NativeDiscoveryScreen: View {
                 .accessibilityAddTraits([.isStaticText, .isHeader])
                 .accessibilityIdentifier("discovery.resultFilters.count")
                 if resultFilterCount > 0 {
-                    Spacer(minLength: 0)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button(action: clearResultCriteria) {
                         Text(l10n.format("Clear {0}", [l10n("All")]))
                             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
