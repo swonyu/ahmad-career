@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import LocaleProvider from "./i18n/LocaleProvider";
+import { serverI18n } from "./i18n/server";
 import { metadata as phoneMetadata, viewport } from "./phone/page";
 import { serializeBootstrap, type PageBootstrap } from "../renderer/bootstrap";
 
 export const metadata = {
   title: { default: "Career Finder", template: "%s · Career Finder" },
-  description: "Search selected employer boards, save jobs and prepare applications on iPhone and Android.",
+  description: phoneMetadata.description,
   robots: { index: false, follow: false },
   manifest: "/phone.webmanifest",
   appleWebApp: { capable: true, title: "Career Finder", statusBarStyle: "default" },
@@ -20,14 +21,15 @@ export default function RootLayout({ children, bootstrap }: Readonly<{ children:
   const { context, assets, page } = bootstrap;
   const phone = page === "/" || page === "/phone";
   const pageTitles = { "/account": "Your account", "/privacy": "Privacy", "/support": "Help and support", "not-found": context.language === "ar" ? "الصفحة غير موجودة" : "Page not found" };
-  const title = page in pageTitles ? pageTitles[page as keyof typeof pageTitles] + " · Career Finder" : metadata.title.default;
+  const { t } = serverI18n(context);
+  const title = page in pageTitles ? t(pageTitles[page as keyof typeof pageTitles]) + " · Career Finder" : metadata.title.default;
   return (
     <html lang={context.language} dir={context.language === "ar" ? "rtl" : "ltr"} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content={"width=device-width, initial-scale=1" + (phone ? ", viewport-fit=" + viewport.viewportFit : "")} />
         <title>{title}</title>
-        <meta name="description" content={phone ? phoneMetadata.description : metadata.description} />
+        <meta name="description" content={t(metadata.description)} />
         <meta name="robots" content="noindex, nofollow" />
         <link rel="manifest" href="/phone.webmanifest" />
         <link rel="icon" href="/favicon.ico" />

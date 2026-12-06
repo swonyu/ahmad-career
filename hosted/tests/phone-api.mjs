@@ -35,7 +35,7 @@ test('phone API keeps authentication, cancellation and verification bounded',asy
     await phoneAPI('/api/phone/profile',{method:'PUT',body});assert.equal(requests.length,1);const request=requests[0];
     assert.equal(request.path,'/api/phone/profile');assert.equal(request.options.method,'PUT');assert.equal(request.options.credentials,'same-origin');assert.equal(request.options.cache,'no-store');assert.equal(request.options.redirect,'error');assert.equal(request.options.body,JSON.stringify(body));assert.equal(new Headers(request.options.headers).get('authorization'),null);
   });
-  await t.test('the actual source catalog remains readable behind an owner-private same-origin hosting gate',async()=>{
+  await t.test('the rights-limited source catalog remains readable behind an owner-private same-origin hosting gate',async()=>{
     let denied=0,workerRequests=0,providerRequests=0;
     const handler=createDiscoveryHandler({fetchImpl:async()=>{providerRequests++;throw Error('A source catalog must never call an employer');}});
     const anonymous=await (await handler(new Request(SERVICE_ORIGIN+'/api/discovery/sources'),{})).json();
@@ -49,8 +49,9 @@ test('phone API keeps authentication, cancellation and verification bounded',asy
     try{
       const data=await phoneAPI('/api/discovery/sources'),catalog=catalogSchema.parse(data);
       assert.deepEqual(data,anonymous,'A forged/expired application cookie cannot alter public catalog data');
-      assert(catalog.defaults.includes('greenhouse:tamara'));
-      assert.deepEqual(catalog.defaults,catalog.sources.filter(source=>source.employerCountry==='SA').map(source=>source.id));
+      assert.deepEqual(catalog.sources,[]);
+      assert.deepEqual(catalog.defaults,[]);
+      assert.match(catalog.notice,/source display rights/);
       assert.equal(denied,0);assert.equal(workerRequests,1);assert.equal(providerRequests,0);
       assert.equal(new Headers(requests[0].options.headers).get('authorization'),null);assert.equal(requests[0].options.body,undefined);assert.equal(requests[0].options.redirect,'error');
     }finally{console.log(JSON.stringify({syntheticPrivateIngress:{denied,workerRequests,providerRequests}}));}

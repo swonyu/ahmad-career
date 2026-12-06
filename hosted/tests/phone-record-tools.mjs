@@ -609,7 +609,7 @@ test('zero-item Saved filters keep recovery visible and return to the default em
   const compiled = ts.transpileModule('exports.render = () => (' + section.getText(tree) + ');', { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const clear = clickExpression(findJsx('button', 'Clear search and filters'));
   const buttonLabels = markup => Array.from(markup.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g), match => match[1].replace(/<[^>]*>/g, ''));
-  for (const language of ['en', 'ar']) for (const initial of [
+  for (const language of ['en', 'ar']) for (const rightsScope of [true, false]) for (const initial of [
     { query: '', view: 'all', stage: 'interview' },
     { query: 'Nurse', view: 'all', stage: 'all' },
     { query: '', view: 'applied', stage: 'all' },
@@ -625,7 +625,7 @@ test('zero-item Saved filters keep recovery visible and return to the default em
     const render = () => {
       const sandbox = {
         exports: {}, require: createRequire(import.meta.url), t: t(language),
-        jobs: [], records: [], savedEmpty: tools.savedListEmptyMessage(filters),
+        jobs: [], records: [], savedEmpty: tools.savedListEmptyMessage(filters), rightsScope, cannotSave: false, openAddJob() {},
         Bookmark: () => null, ArrowRight: () => null, navigate() {}, ...bindings,
       };
       vm.runInNewContext(compiled, sandbox);
@@ -634,11 +634,12 @@ test('zero-item Saved filters keep recovery visible and return to the default em
     const filtered = render();
     assert(buttonLabels(filtered).includes(t(language)('Clear search and filters')), 'An actual Clear button is required for ' + language + ' ' + initial.view + '/' + initial.stage + ' after the final record disappears');
     assert(!buttonLabels(filtered).includes(t(language)('Explore jobs ')));
+    assert(!buttonLabels(filtered).includes(t(language)('Add job link')));
     invoke(clear, bindings);
     assert.deepEqual(filters, { query: '', view: 'all', stage: 'all' });
     const cleared = render();
     assert(!buttonLabels(cleared).includes(t(language)('Clear search and filters')));
-    assert(buttonLabels(cleared).includes(t(language)('Explore jobs ')));
+    assert(buttonLabels(cleared).includes(t(language)(rightsScope ? 'Add job link' : 'Explore jobs ')));
   }
 });
 

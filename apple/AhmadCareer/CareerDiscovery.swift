@@ -1719,12 +1719,8 @@ final class CVJobSearch: ObservableObject {
         guard !started, !isLoading else { return }
         started = true
         isLoading = true
-        let now = Date()
-        // Keep earlier rows readable while refreshing, without presenting them
-        // as observations from this attempt. Licensed rows remain transient.
-        results = results.filter {
-            $0.job.provider != "headcount" && Self.publicationDateWithinWindow($0.job, now: now) != nil
-        }.map(Self.earlierResult)
+        // Earlier non-Headcount rows have no public display clearance.
+        results.removeAll()
         seen = []
         completedPages = []
         coverage = []
@@ -1740,15 +1736,7 @@ final class CVJobSearch: ObservableObject {
         nextPages = []
         coverageGaps = []
         checkedCurrentSource = false
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.loadDirectBoards() }
-            group.addTask { await self.loadHostedBoards() }
-            group.addTask { await self.loadLicensedFeed() }
-        }
-        if !Task.isCancelled {
-            await fetchNextPages()
-            retireUnobservedRowsIfComplete()
-        }
+        await loadLicensedFeed()
     }
 
     private static func earlierResult(_ result: Result) -> Result {
@@ -1795,10 +1783,16 @@ final class CVJobSearch: ObservableObject {
 
     private func loadLicensedFeed() async {
         do {
-            guard let page = try await service.saudiCVFeed(titles: licensedSearchTitles), !Task.isCancelled else { return }
+            guard let page = try await service.saudiCVFeed(titles: licensedSearchTitles) else {
+                if !Task.isCancelled { coverageGaps.insert(.unavailable) }
+                return
+            }
+            guard !Task.isCancelled else { return }
             if page.status != "complete" || page.limited { coverageGaps.insert(.unclassified) }
             checkedCurrentSource = true
-            appendSaudiJobs(page.jobs)
+            let cleared = page.jobs.filter { $0.sourceId == "headcount:sa" && $0.provider == "headcount" && !$0.stale }
+            if cleared.count != page.jobs.count { coverageGaps.insert(.unclassified) }
+            appendSaudiJobs(cleared)
         } catch {
             if !Task.isCancelled { coverageGaps.insert(.unavailable) }
         }
@@ -2251,8 +2245,10 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
             guard page.ok, page.version == 1, ["unconfigured", "complete"].contains(page.status),
                   page.jobs.count <= 120, Set(page.jobs.map(\.id)).count == page.jobs.count,
                   page.jobs.allSatisfy({
-                      $0.sourceId == "headcount:sa" && $0.provider == "headcount" && $0.country == "SA" &&
-                      $0.id.hasPrefix("headcount:sa:") && !$0.title.isEmpty && !$0.company.isEmpty &&
+                      $0.sourceId == "headcount:sa" && $0.sourceName == "Headcount Labs" &&
+                      $0.provider == "headcount" && $0.country == "SA" &&
+                      $0.id.hasPrefix("headcount:sa:") && !$0.title.isEmpty &&
+                      $0.company.isEmpty && $0.summary.isEmpty &&
                       $0.autoApplySupported == false && MobileApplicationPolicy.jobURL($0.url) != nil
                   }) else {
                 throw DiscoveryFailure(message: "The Saudi listings response could not be read.")
@@ -2521,6 +2517,7 @@ private struct DiscoverySavedState: Codable {
 
 @MainActor
 final class CareerDiscoveryStore: ObservableObject {
+    nonisolated static let publicEmployerBoardSearchUnavailable = true
     @Published var query = DiscoveryQuery() { didSet { if !restoring { persist() } } }
     /// Stays stable across pages. The revision still changes for each request.
     @Published private(set) var searchSessionID = UUID()
@@ -2543,6 +2540,7 @@ final class CareerDiscoveryStore: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var catalogError: String?
     @Published private(set) var storageNotice: String?
+    var hasHiddenLegacySearch: Bool { hiddenLegacySearch != nil }
     var savedSearchRestoreBlocked: Bool { !storageReadable }
     @Published private(set) var retryAfter: Date?
     @Published private(set) var needsNewSearch = false
@@ -2563,6 +2561,7 @@ final class CareerDiscoveryStore: ObservableObject {
     /// In-memory only. A relaunch retries the last saved search through lastQuery.
     private var submittedQuery: DiscoveryQuery?
     @Published private var submittedSearchFailed = false
+    private var hiddenLegacySearch: Data?
     init(file: URL? = nil, service: (any CareerDiscoveryServing)? = nil) {
         self.service = service ?? CareerDiscoveryClient()
         self.file = file ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -2590,6 +2589,7 @@ final class CareerDiscoveryStore: ObservableObject {
         let key = SHA256.hash(data: Data((target.origin + "\u{0}" + target.workspaceID).utf8)).map { String(format: "%02x", $0) }.joined()
         file = target.isLocal ? baseFile : baseFile.deletingLastPathComponent().appendingPathComponent("discovery-" + key + ".json")
         restoring = true; query = DiscoveryQuery(); lastQuery = nil; page = nil; jobs = []; restoredResults = false
+        hiddenLegacySearch = nil
         searchHistory = DiscoverySearchHistory(); searchNewResult = nil; lastSearchSourceIds = nil; showNewOnly = false
         needsNewSearch = false; retryAfter = nil; error = nil; storageNotice = nil; storageReadable = true; submittedQuery = nil; submittedSearchFailed = false; restoring = false
         restore()
@@ -2607,6 +2607,7 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     func exportSnapshot() throws -> Data {
         guard storageReadable else { throw DiscoveryFailure(message: "The saved search is unreadable and has been preserved. Clear it deliberately or recover its original file before exporting a new workspace backup.") }
+        if let hiddenLegacySearch { return hiddenLegacySearch }
         let bytes = try JSONEncoder().encode(DiscoverySavedState(query: query, lastQuery: lastQuery, page: page, jobs: jobs,
             searchHistory: searchHistory, newResult: searchNewResult, lastSearchSourceIds: lastSearchSourceIds))
         try Self.validateBackup(bytes); return bytes
@@ -2639,6 +2640,7 @@ final class CareerDiscoveryStore: ObservableObject {
         searchRevision = UUID()
         searchAdSessionID = UUID()
         impressedSearchAdSessionID = nil
+        hiddenLegacySearch = nil
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         restoring = true
         var persistRepair = false
@@ -2657,14 +2659,29 @@ final class CareerDiscoveryStore: ObservableObject {
             storageReadable = true; storageNotice = nil
             let repairedQuery = repaired(saved.query)
             let repairedLast = saved.lastQuery.map(repaired)
-            query = repairedQuery; lastQuery = repairedLast; page = saved.page; jobs = saved.jobs
-            searchHistory = saved.searchHistory ?? DiscoverySearchHistory(); searchNewResult = DiscoveryHistoryPolicy.restoredResult(saved.newResult)
-            lastSearchSourceIds = saved.lastSearchSourceIds; showNewOnly = false
-            restoredResults = saved.page != nil || !saved.jobs.isEmpty
-            if repairedQuery.validationError != nil || repairedLast?.validationError != nil {
-                storageNotice = "These search fields exceed the supported limits. Earlier saved search data is kept."
-            } else if repairedQuery.sources != saved.query.sources || repairedLast?.sources != saved.lastQuery?.sources {
-                persistRepair = true
+            var visibleQuery = repairedQuery
+            visibleQuery.sources = []
+            query = visibleQuery; showNewOnly = false
+            let legacySearch = saved.page != nil || !saved.jobs.isEmpty || saved.lastQuery != nil ||
+                !(saved.searchHistory?.searches.isEmpty ?? true) || saved.newResult != nil ||
+                saved.lastSearchSourceIds != nil || !saved.query.sources.isEmpty
+            if legacySearch {
+                hiddenLegacySearch = data
+                lastQuery = nil; page = nil; jobs = []; restoredResults = false
+                searchHistory = DiscoverySearchHistory(); searchNewResult = nil; lastSearchSourceIds = nil
+                storageNotice = "Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search."
+            } else {
+                lastQuery = repairedLast; page = saved.page; jobs = saved.jobs
+                searchHistory = saved.searchHistory ?? DiscoverySearchHistory(); searchNewResult = DiscoveryHistoryPolicy.restoredResult(saved.newResult)
+                lastSearchSourceIds = saved.lastSearchSourceIds
+                restoredResults = false
+            }
+            if !legacySearch {
+                if repairedQuery.validationError != nil || repairedLast?.validationError != nil {
+                    storageNotice = "These search fields exceed the supported limits. Earlier saved search data is kept."
+                } else if visibleQuery != saved.query || repairedLast?.sources != saved.lastQuery?.sources {
+                    persistRepair = true
+                }
             }
         } catch {
             storageReadable = false; storageNotice = "The previous search file could not be read. It is preserved; new searches will stay in memory."
@@ -3106,6 +3123,7 @@ final class CareerDiscoveryStore: ObservableObject {
     }
     @discardableResult private func persist() -> Bool {
         guard storageReadable, !restoring else { return false }
+        if hiddenLegacySearch != nil { return false }
         guard query.validationError == nil else {
             storageNotice = "These search fields exceed the supported limits. Earlier saved search data is kept."; return false
         }

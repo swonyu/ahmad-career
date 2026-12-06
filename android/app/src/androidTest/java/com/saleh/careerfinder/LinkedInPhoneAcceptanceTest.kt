@@ -96,14 +96,13 @@ class LinkedInPhoneAcceptanceTest {
         assertTrue(model.state.value.receipts.isEmpty())
     }
 
-    @Test fun exactApprovalLinkAndExternalSearch_areReadableWithoutClaimingSubmission() {
+    @Test fun exactApprovalLink_isReadableWithoutClaimingSubmission() {
         val exact = "https://www.linkedin.com/in/example-person"
         val payload = JSONObject().put("name", "Synthetic applicant").put("email", "applicant@example.invalid").put("phone", "")
             .put("website", "https://portfolio.example.invalid").put("linkedin", exact).put("comments", "")
             .put("consentStore", true).put("consentMarketing", false)
         val item = ReviewItem("fixture-job", "ready", "", "Synthetic role", "Fixture employer", "https://example.invalid/job",
             payload, Resume("Fixture.pdf", 20, "a".repeat(64)), "", "")
-        var opened: String? = null
         compose.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 PhoneAcceptanceContent {
@@ -111,7 +110,6 @@ class LinkedInPhoneAcceptanceTest {
                         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
                             .padding(20.dp).testTag("linkedin-review-content"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             ReviewCard(item)
-                            LinkedInSearchAction("Data & science", "Riyadh, SA") { opened = it }
                         }
                     }
                 }
@@ -122,11 +120,6 @@ class LinkedInPhoneAcceptanceTest {
         compose.onNodeWithTag("review-employer-link-fixture-job").performScrollTo().assertTextEquals(item.url)
         compose.onNodeWithText(strings("Open employer posting")).performScrollTo().assertIsDisplayed()
         capture("linkedin-exact-review")
-        compose.onNodeWithText(strings("Search LinkedIn")).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(strings("Search LinkedIn")).performClick()
-        compose.onNode(hasText(strings("Opens LinkedIn with your keywords and location. LinkedIn manages its own sign-in and applications; opening a search does not submit an application."), substring = true)).performScrollTo().assertIsDisplayed()
-        capture("linkedin-search-handoff")
-        assertEquals("https://www.linkedin.com/jobs/search/?keywords=Data+%26+science&location=Riyadh%2C+SA", opened)
         assertEquals(0, requests)
         assertTrue(model.state.value.receipts.isEmpty())
     }

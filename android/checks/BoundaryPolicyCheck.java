@@ -100,9 +100,6 @@ public final class BoundaryPolicyCheck {
             "https://www.linkedin.com/in/a\u202eb", "https://www.linkedin.com/in/a?x=\u200b", "https://www.linkedin.com/in/a#\u200d",
             "https://www.linkedin.com/in/a%E2%80%AEb", "https://www.linkedin.com/in/a%E2%80%8Bb", "https://www.linkedin.com/in/a?x=%E2%80%8D"
         }) rejects(() -> BoundaryPolicy.linkedinProfileURL(url), "unsafe LinkedIn profile refused: " + url);
-        check(BoundaryPolicy.linkedinJobSearchURL("Data & science", "Riyadh, SA").equals("https://www.linkedin.com/jobs/search/?keywords=Data+%26+science&location=Riyadh%2C+SA"), "LinkedIn search encodes only public terms");
-        check(BoundaryPolicy.linkedinJobSearchURL("", "").equals("https://www.linkedin.com/jobs/search/"), "empty LinkedIn search opens the public jobs page");
-        rejects(() -> BoundaryPolicy.linkedinJobSearchURL("x".repeat(121), ""), "LinkedIn search terms stay bounded");
         check(BoundaryPolicy.jobIdentity("HTTPS://JOBS.LEVER.CO:443/Example/00000000-0000-4000-8000-000000000001/apply?source=phone#apply")
             .equals("jobs.lever.co/example/00000000-0000-4000-8000-000000000001"), "same Lever posting keeps one private identity");
         check(BoundaryPolicy.jobIdentity("https://JOBS.EXAMPLE.ORG:443/opening/?id=42&utm_source=mail&gclid=sample#apply")

@@ -75,6 +75,7 @@ enum MobileApplicationPolicy {
     static let maximumResumeBytes = 5 * 1024 * 1024
     static let maximumSearchCVBytes = 12 * 1024 * 1024
     static let hostedServiceOrigin = "https://career-finder-service.jazzy-drake-8323.chatgpt.site"
+    static let headcountSourceName = "Headcount Labs"
     /// English and Arabic keyboards use different commas for the same profile lists.
     static func profileListItems(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0 == "،" })
@@ -120,11 +121,13 @@ enum MobileApplicationPolicy {
               host.range(of: #"^[0-9.]+$"#, options: .regularExpression) == nil else { return nil }
 
         let privatePath = #"^(?:invites?|invitations?|candidates?|applicants?|auth|session|reset|verify|magic-link|personal-invite|password[-_]reset)(?:[-_].*)?$"#
+        let saudiPhone = #"(?<!\p{Nd})(?:(?:\+|[0٠۰]{2})?[9٩۹][6٦۶]{2}|[0٠۰])[()._-]*[15١٥۱۵](?:[()._-]*\p{Nd}){8}(?!\p{Nd})"#
         for raw in parts.percentEncodedPath.split(separator: "/") {
             guard let segment = raw.removingPercentEncoding, segment != ".", segment != "..",
                   !segment.unicodeScalars.contains(where: unsafeShareLinkScalar),
                   segment.range(of: #"[@%/\\]|https?:"#, options: [.regularExpression, .caseInsensitive]) == nil,
-                  segment.range(of: privatePath, options: [.regularExpression, .caseInsensitive]) == nil else { return nil }
+                  segment.range(of: privatePath, options: [.regularExpression, .caseInsensitive]) == nil,
+                  segment.range(of: saudiPhone, options: .regularExpression) == nil else { return nil }
         }
         let postingKeys: Set<String> = ["jobid", "ghjid", "job", "postingid", "requisitionid", "reqid", "positionid", "vacancyid", "jobreqid", "source", "leversource", "leverorigin"]
         let attributionKeys: Set<String> = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id"]
@@ -133,11 +136,15 @@ enum MobileApplicationPolicy {
             let postingKey = key.filter { $0 != "_" && $0 != "-" }
             guard postingKeys.contains(postingKey) || attributionKeys.contains(key),
                   let value = item.value,
-                  value.range(of: #"^[a-zA-Z0-9._~-]{1,150}\z"#, options: .regularExpression) != nil else { return nil }
+                  value.range(of: #"^[a-zA-Z0-9._~-]{1,150}\z"#, options: .regularExpression) != nil,
+                  value.range(of: saudiPhone, options: .regularExpression) == nil else { return nil }
         }
         parts.scheme = "https"; parts.host = host; parts.port = nil; parts.fragment = nil
         if parts.path.isEmpty { parts.path = "/" }
         guard let address = parts.url?.absoluteString, address.utf16.count <= 2_048 else { return nil }
+        if sourceName == headcountSourceName {
+            return "\(headcountSourceName) (https://headcountlabs.com), ODbL 1.0\n\(address)"
+        }
         let fields = [title, company, sourceName ?? ""].map {
             $0.replacingOccurrences(of: #"[\r\n\t]+"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)

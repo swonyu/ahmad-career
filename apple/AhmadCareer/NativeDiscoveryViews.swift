@@ -246,7 +246,7 @@ struct NativeCVJobResults: View {
                     Label(l10n(warning), systemImage: "exclamationmark.circle")
                         .foregroundStyle(NativeDesign.muted)
                         .accessibilityIdentifier("cvResults.coverageWarning")
-                    Button(l10n("Retry this search")) { Task { await search.retry() } }
+                    retrySearchButton
                 }
                 if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
                     Text(l10n(noDirectMatchMessage))
@@ -261,21 +261,21 @@ struct NativeCVJobResults: View {
                     jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
                 }
                 if searching {
-                    ProgressView(l10n("Searching employer boards…"))
+                    ProgressView(l10n("Checking Saudi job listings…"))
                         .accessibilityIdentifier("cvResults.loading")
                 } else {
                     if visible.isEmpty && !search.hasCVRole {
                         Text(l10n("We couldn’t identify a job title in your CV."))
                             .foregroundStyle(NativeDesign.muted)
-                        Button(l10n("Search jobs")) { navigation.openSearchForm() }
+                        Button(l10n("Back to Start")) { navigation.openTab(0) }
                     } else if visible.isEmpty && filtersActive {
                         Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
+                        Button(l10n("Clear search filters"), action: clearFilters)
+                            .accessibilityIdentifier("cvResults.empty.clearFilters")
                     } else if visible.isEmpty && !search.incomplete {
                         Text(l10n("No matching Saudi jobs from the past 30 days in the sources we checked."))
                             .foregroundStyle(NativeDesign.muted)
-                    }
-                    if visible.isEmpty && !filtersActive && search.hasCVRole {
-                        Button(l10n("Search other roles")) { navigation.openSearchForm() }
+                        retrySearchButton
                     }
                 }
                 // Keep the pagination task mounted while its request holds the pending cursor.
@@ -295,6 +295,14 @@ struct NativeCVJobResults: View {
                         .listRowSeparator(.hidden)
                         .accessibilityIdentifier("cvResults.sourceCredit")
                 }
+                if search.hasCVRole {
+                    Text(l10n("CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."))
+                        .font(.footnote)
+                        .foregroundStyle(NativeDesign.muted)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("cvResults.sourceScope")
+                }
             }
             .listStyle(.plain)
             .accessibilityIdentifier("cvResults.list")
@@ -310,12 +318,7 @@ struct NativeCVJobResults: View {
         .navigationTitle(l10n("Saudi jobs"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarLeading) {
-                Button { navigation.openSearchForm() } label: {
-                    Image(systemName: "magnifyingglass")
-                }.accessibilityLabel(l10n("Search jobs"))
-                filters
-            }
+            ToolbarItem(placement: .topBarLeading) { filters }
         }
         .sheet(isPresented: $showsFilters) { filterSheet }
     }
@@ -325,6 +328,16 @@ struct NativeCVJobResults: View {
         if filtersActive { return "No direct CV matches with these filters." }
         if search.incomplete { return "No direct CV matches from the sources checked so far." }
         return "No direct CV matches from the past 30 days in the sources we checked."
+    }
+
+    private var retrySearchButton: some View {
+        Button { Task { await search.retry() } } label: {
+            Text(l10n("Retry this search"))
+                .foregroundStyle(NativeDesign.actionText)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(NativeDesign.actionFill)
     }
 
     private var selectedCityNames: String {
@@ -563,7 +576,13 @@ struct NativeCVJobResults: View {
                             .foregroundStyle(NativeDesign.text)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("cvResults.job.title.\(job.id)")
-                        if !job.company.isEmpty {
+                        if job.provider == "headcount" && job.company.isEmpty {
+                            Text(l10n("Employer shown on original posting"))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cvResults.job.employerHint.\(job.id)")
+                        } else if !job.company.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 5) {
                                 if !dynamicTypeSize.isAccessibilitySize,
                                    let initial = NativeEmployerInitial.glyph(for: job.company) {
@@ -747,7 +766,9 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let saved = applications.containsOpportunity(url: job.url)
+        let bookmark = applications.savedBookmark(for: job.url)
+        let saved = bookmark != nil
+        let needsEmployer = bookmark.map(NativeApplicationsStore.needsEmployerBeforeReview) == true
         let largeText = dynamicTypeSize.isAccessibilitySize
         let rowLayout = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                   : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
@@ -796,7 +817,8 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(saved || applications.busy)
-                .accessibilityLabel(l10n(saved ? "Saved for application review" : "Save opportunity"))
+                .accessibilityLabel(l10n(saved ? (needsEmployer ? "Opportunity saved on this phone." : "Saved for application review")
+                                                : "Save opportunity"))
                 .accessibilityAddTraits(saved ? .isSelected : [])
                 .accessibilityIdentifier("discovery.quickSave.\(job.id)")
             }
@@ -815,6 +837,8 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
 
 struct NativeDiscoveryScreen: View {
     let navigationID: UUID
+    // Public employer-board display remains closed until each source's rights are cleared.
+    private var employerBoardSearchUnavailable: Bool { CareerDiscoveryStore.publicEmployerBoardSearchUnavailable }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.careerToolOptions) private var tools
     @NativeLocalization private var l10n
@@ -842,7 +866,9 @@ struct NativeDiscoveryScreen: View {
     var body: some View {
       ScrollViewReader { scroll in
         NativeList {
-            if let opened = searchAlerts.openedAlert, let openedWatch = searchAlerts.watch(forNotification: opened.id) {
+            if !employerBoardSearchUnavailable,
+               let opened = searchAlerts.openedAlert,
+               let openedWatch = searchAlerts.watch(forNotification: opened.id) {
                 Section {
                     if let roles = opened.roles {
                         Text(l10n("These roles matched when this alert was sent. The employer may have changed or closed a posting."))
@@ -882,6 +908,24 @@ struct NativeDiscoveryScreen: View {
                 }
                 .id("discovery.alert.original")
             }
+            if employerBoardSearchUnavailable {
+                Section {
+                    Label(l10n("In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself."), systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.sourceScope")
+                    Button { navigation.openTab(0) } label: {
+                        Label(l10n("Back to Start"), systemImage: "house")
+                    }
+                    Button { navigation.openSaved() } label: {
+                        Label(l10n("Open Saved"), systemImage: "bookmark")
+                    }
+                    if let notice = discovery.storageNotice {
+                        Text(l10n(notice)).font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("discovery.storageNotice")
+                    }
+                }
+            } else {
             Section {
                 if discovery.page == nil && discovery.query.keywords.isEmpty && discovery.query.location.isEmpty && applications.profile.hasContent {
                     Text(l10n("Your saved profile and CV do not start a search. Choose how to search below."))
@@ -979,8 +1023,8 @@ struct NativeDiscoveryScreen: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .disabled(waitingForRetry)
-                    .opacity(waitingForRetry ? 0.65 : 1)
+                    .disabled(waitingForRetry || employerBoardSearchUnavailable)
+                    .opacity(waitingForRetry || employerBoardSearchUnavailable ? 0.65 : 1)
                     .accessibilityLabel(l10n("Search jobs"))
                     .accessibilityIdentifier("discovery.search")
                     if waitingForRetry, let retry = discovery.retryAfter {
@@ -1091,10 +1135,12 @@ struct NativeDiscoveryScreen: View {
                     Label(l10n(notice), systemImage: "exclamationmark.triangle")
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.storageNotice")
-                    Button(l10n(discovery.savedSearchRestoreBlocked ? "Retry previous search" : "Retry saving search"),
-                           action: discovery.retrySavedSearch)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("discovery.retrySavedSearch")
+                    if !discovery.hasHiddenLegacySearch {
+                        Button(l10n(discovery.savedSearchRestoreBlocked ? "Retry previous search" : "Retry saving search"),
+                               action: discovery.retrySavedSearch)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("discovery.retrySavedSearch")
+                    }
                 }
             }
             if let page = discovery.page {
@@ -1294,12 +1340,14 @@ struct NativeDiscoveryScreen: View {
                     }
                 }
             }
+            }
             if discovery.page != nil || searchAlerts.watch != nil || searchAlerts.storageProblem || searchAlerts.statusKey != nil {
                 Section {
                     ForEach(searchAlerts.watches) { watch in
                         watchedSearchRows(watch)
                     }
-                    if let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
+                    if !employerBoardSearchUnavailable,
+                       let query = discovery.watchableQuery, let sources = discovery.lastSearchSources,
                        currentWatchID == nil, !searchAlerts.storageProblem {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(nativeDiscoveryFilterSummary(query, appCopy: { l10n($0) }))
@@ -1324,7 +1372,7 @@ struct NativeDiscoveryScreen: View {
                             Text(l10n("Stop watching one search to add another."))
                                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
-                    } else if searchAlerts.watch == nil && !searchAlerts.storageProblem {
+                    } else if !employerBoardSearchUnavailable && searchAlerts.watch == nil && !searchAlerts.storageProblem {
                         Text(l10n("Complete a successful search before turning on job alerts."))
                             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -1358,14 +1406,16 @@ struct NativeDiscoveryScreen: View {
                 } header: {
                     Text(l10n("New job alerts"))
                 } footer: {
-                    Text(l10n("Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent."))
+                    if !employerBoardSearchUnavailable {
+                        Text(l10n("Checks are eligible about every six hours. iPhone may refresh in the background, or the app checks when you reopen it. Timing is not guaranteed. Only your search words and selected public boards are sent."))
+                    }
                 }.id("discovery.alerts.section")
             }
         }
         .listStyle(.insetGrouped).scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { searchKeyboardActions }
         .navigationTitle(searchTitle).navigationBarTitleDisplayMode(.inline)
-        .task { await discovery.loadCatalog() }
+        .task { if !employerBoardSearchUnavailable { await discovery.loadCatalog() } }
         .task(id: navigation.selectedTab == 1 ? navigation.searchRevealRequest : nil) {
             await Task.yield()
             guard !Task.isCancelled, navigation.selectedTab == 1, let request = navigation.searchRevealRequest,
@@ -1522,6 +1572,7 @@ struct NativeDiscoveryScreen: View {
         .font(.footnote).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("discovery.alerts.watchedSummary" + suffix)
+        if !employerBoardSearchUnavailable {
         Button(l10n(dynamicTypeSize.isAccessibilitySize ? "View search" : "View watched search")) {
             Task { await searchAlerts.openWatchedSearch(in: discovery, watchID: watch.id) }
         }
@@ -1542,6 +1593,7 @@ struct NativeDiscoveryScreen: View {
             Text(alertMatchText(latest.roles.count)).font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("discovery.alerts.newCount" + suffix)
+        }
         }
         Button(l10n("Stop watching"), role: .destructive) {
             if manualAlertStatus?.watchID == watch.id { manualAlertStatus = nil }
@@ -1734,7 +1786,8 @@ struct NativeDiscoveryScreen: View {
 
     private func beginSearch() {
         focusedField = nil
-        guard !waitingForRetry else { return }
+        guard !employerBoardSearchUnavailable, !waitingForRetry,
+              discovery.catalog?.sources.isEmpty != true else { return }
         searchAlerts.clearOpenedAlert()
         Task { await discovery.search() }
     }
@@ -1981,9 +2034,16 @@ private struct NativeDiscoveryJobDetail: View {
     @State private var saveFocusRequest = 0
     @State private var showingEmployerPosting = false
     @AccessibilityFocusState private var saveFocused: Bool
-    private var saved: Bool { applications.containsOpportunity(url: job.url) }
+    private var savedBookmark: [String: ApplicationValue]? { applications.savedBookmark(for: job.url) }
     private var savedStatus: String {
-        saveMessage.map { l10n.message($0) } ?? l10n("Saved for application review")
+        if let saveMessage { return l10n.message(saveMessage) }
+        let needsEmployer = savedBookmark.map(NativeApplicationsStore.needsEmployerBeforeReview) == true
+        return l10n(needsEmployer ? "Opportunity saved on this phone." : "Saved for application review")
+    }
+    private var externalPostingTitle: String {
+        let title = DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)
+        return job.provider == "headcount" && title != "Open official government posting"
+            ? "Open original posting" : title
     }
     private var currentPosting: Bool {
         !job.stale && !restored && discovery.currentScope == applications.workspaceScope
@@ -1995,7 +2055,8 @@ private struct NativeDiscoveryJobDetail: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(job.title).font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(job.company).font(.headline).foregroundStyle(NativeDesign.muted)
+                    Text(job.company.isEmpty ? l10n("Employer shown on original posting") : job.company)
+                        .font(.headline).foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                         .font(.subheadline).foregroundStyle(NativeDesign.muted)
@@ -2037,19 +2098,17 @@ private struct NativeDiscoveryJobDetail: View {
                         #endif
                         showingEmployerPosting = true
                     } label: {
-                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
-                              systemImage: "arrow.up.right.square")
+                        Label(l10n(externalPostingTitle), systemImage: "arrow.up.right.square")
                             .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.accessibilityIdentifier("discovery.externalPosting")
                 }
-                if saved {
+                if let savedBookmark {
                     Label(savedStatus, systemImage: "checkmark.circle")
                         .accessibilityIdentifier("discovery.saved")
                         .accessibilityFocused($saveFocused)
-                    if let saved = applications.jobs.first(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == MobileApplicationPolicy.jobIdentity(job.url) }),
-                       let id = saved["id"]?.string {
+                    if let id = savedBookmark["id"]?.string {
                         NavigationLink(l10n("Track this opportunity")) { NativeSavedApplicationDetail(id: id) }
                             .accessibilityIdentifier("discovery.trackOpportunity")
                     }
@@ -2222,16 +2281,6 @@ private struct NativeDiscoveryJobDetail: View {
         if succeeded {
             saveFocusRequest += 1
         }
-    }
-}
-
-extension NativeApplicationsStore {
-    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
-        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
-                                                  checkedAt: job.checkedAt, url: job.url)
-        return await addJob(url: job.url, title: job.title, company: job.company,
-                            location: job.location, country: job.country ?? "",
-                            sourceName: job.sourceName, checkedAt: job.checkedAt, posting: posting)
     }
 }
 

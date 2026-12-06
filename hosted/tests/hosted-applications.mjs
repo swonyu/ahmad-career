@@ -6,7 +6,7 @@ import {createHostedApplicationHandler,SERVICE_ORIGIN,LIMITS} from '../server/ap
 import {makeAdapter} from '../server/provider.mjs';
 
 const passed=[];
-let time=Date.now(),postCount=0,posts=[],behaviors=new Map(),postHold=null,postingVersion=new Map(),getHook=null;
+let time=Date.now(),getCount=0,postCount=0,posts=[],behaviors=new Map(),postHold=null,postingVersion=new Map(),getHook=null;
 const config={version:1,connectors:[{provider:'lever',region:'global',site:'career-fixture',apiKeyEnv:'CAREER_FIXTURE_KEY',postings:{}}]};
 // Use the SDK adapter to preserve isolated v4 fixture semantics on Miniflare5.
 const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script:'export default {fetch(){return new Response("isolated application test")}}',compatibilityDate:'2026-05-15',d1Databases:['DB'],r2Buckets:['BUCKET']}));
@@ -43,7 +43,7 @@ async function approve(a,plan,approvedJobIds,expectedApprovalGeneration){return 
 async function advance(a,plan,extra={}){time+=1100;return call('/api/apply/advance',{method:'POST',token:a.token,body:{planId:plan.id},...extra})}
 async function fetchFixture(url,options={}){
   const target=new URL(url),id=target.pathname.split('/').at(-1);assert.ok(['api.lever.co','api.eu.lever.co'].includes(target.hostname));
-  if(options.method!=='POST'){if(getHook){const hook=getHook;getHook=null;await hook()}return Response.json({id,text:'Synthetic '+id,categories:{location:'Riyadh'},country:'SA',descriptionPlain:postingVersion.get(id)??'Fixture job'})}
+  if(options.method!=='POST'){getCount++;if(getHook){const hook=getHook;getHook=null;await hook()}return Response.json({id,text:'Synthetic '+id,categories:{location:'Riyadh'},country:'SA',descriptionPlain:postingVersion.get(id)??'Fixture job'})}
   postCount++;const f=options.body,file=f.get('resume'),bytes=new Uint8Array(await file.arrayBuffer());posts.push({id,name:f.get('name'),email:f.get('email'),consentStore:f.get('consent[store]'),consentMarketing:f.get('consent[marketing]'),pdfSHA256:digest(bytes),pdfBytes:bytes.byteLength,linkedin:f.get('urls[LinkedIn]'),portfolio:f.get('urls[Portfolio]')});
   if(postHold){const hold=postHold;postHold=null;hold.entered();await hold.release}
   const value=behaviors.get(id);
@@ -72,6 +72,55 @@ try {
   const pairUser=owner('pairing'),pair=await call('/api/account/pairing',{method:'POST',body:{expectedAccountId:pairUser['oai-authenticated-user-id']},user:pairUser});
   const redeemed=await Promise.all([1,2].map(i=>call('/api/apply/session',{method:'POST',headers:{'cf-connecting-ip':'pair-'+i},body:{pairingCode:pair.data.pairingCode}})));
   assert.deepEqual(redeemed.map(r=>r.status).sort(),[200,401]);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM native_sessions').first()).n,1);checkpoint('Concurrent redemption consumes exactly one code and creates one token');
+  {
+    const person=await account('manual-links'),beforeReads=getCount,authorizedId=posting();
+    const entered={title:'مهندس نظم',company:'Example Employer',location:'جدة',country:'SA'};
+    const url='https://jobs.lever.co/unconnected-fixture/'+authorizedId+'/apply?utm_source=example';
+    const manual=await call('/api/apply/jobs',{method:'POST',token:person.token,body:{url,...entered}});
+    assert.equal(getCount,beforeReads,'Saving an unconnected Lever link must not request its posting');
+    assert.equal(manual.status,201);
+    const stored=(await call('/api/apply/workspace',{token:person.token})).data.jobs[0];
+    for(const [field,value] of Object.entries({...entered,url,provider:'manual',submissionSupported:false,metadataHash:null})){
+      assert.equal(stored[field],value,field);
+    }
+    const alias='https://jobs.lever.co/UNCONNECTED-FIXTURE/'+authorizedId;
+    const duplicate=await call('/api/phone/jobs',{method:'POST',user:person.user,body:{expectedWorkspaceId:person.workspaceId,url:alias}});
+    assert.equal(duplicate.status,200);
+    assert.equal(duplicate.data.job.id,stored.id);
+    assert.equal(duplicate.data.job.title,entered.title);
+    assert.equal(duplicate.data.job.company,entered.company);
+    await save(person);
+    const manualReview=await review(person,[stored]);
+    assert.equal(manualReview.items[0].state,'blocked');
+    assert.match(manualReview.items[0].reason,/manual application form/);
+    assert.equal(manualReview.items[0].attemptId,undefined);
+
+    const board='https://jobs.lever.co/career-fixture/';
+    const unreviewed=await call('/api/apply/jobs',{method:'POST',token:person.token,body:{url:board+randomUUID()}});
+    assert.equal(unreviewed.status,201);
+    assert.equal(unreviewed.data.job.title,'');
+    assert.equal(unreviewed.data.job.company,'');
+    assert.equal(unreviewed.data.job.submissionSupported,false);
+    const missingKey=await call('/api/apply/jobs',{method:'POST',token:person.token,environment:{...env,CAREER_FIXTURE_KEY:''},body:{url:board+authorizedId,...entered}});
+    assert.equal(missingKey.status,201);
+    assert.equal(missingKey.data.job.provider,'manual');
+    assert.equal(getCount,beforeReads);
+    const authorized=await call('/api/apply/jobs',{method:'POST',token:person.token,body:{url:board+authorizedId}});
+    assert.equal(authorized.status,200);
+    assert.equal(authorized.data.job.id,missingKey.data.job.id);
+    assert.equal(authorized.data.job.title,'Synthetic '+authorizedId);
+    assert.equal(authorized.data.job.submissionSupported,true);
+    delete config.connectors[0].postings[authorizedId];
+    const withdrawn=await call('/api/apply/jobs',{method:'POST',token:person.token,body:{url:board+authorizedId}});
+    assert.equal(withdrawn.status,200);
+    assert.equal(withdrawn.data.job.id,authorized.data.job.id);
+    assert.equal(withdrawn.data.job.title,'');
+    assert.equal(withdrawn.data.job.metadataHash,null);
+    assert.equal(withdrawn.data.job.submissionSupported,false);
+    assert.equal(getCount,beforeReads+1);
+    assert.equal(postCount,0);
+    checkpoint('Manual Lever saves preserve entered fields and link identity without upstream reads; only the connected reviewed posting imports details');
+  }
   const a=await account('applicant'),large=Buffer.alloc(LIMITS.maxResumeBytes,32);pdf.copy(large);large.write('\n%%EOF\n',large.length-7);
   const saved=await save(a,large);assert.equal(saved.resume.size,LIMITS.maxResumeBytes);assert.equal(saved.resume.sha256,digest(large));assert.equal(saved.resume.objectKey,undefined);assert.equal(saved.resume.dataBase64,undefined);
   const stored=await db.prepare('SELECT * FROM resumes WHERE workspace_id=?').bind(a.workspaceId).first();assert.ok(stored.object_key.startsWith('uploads/'));assert.ok(!stored.object_key.includes(a.workspaceId));assert.ok(!stored.object_key.includes(digest(large)));assert.equal((await bucket.head(stored.object_key)).size,large.length);assert.ok((await db.prepare('SELECT length(profile_json) AS n FROM workspaces WHERE id=?').bind(a.workspaceId).first()).n<10000);checkpoint('Actual 5 MiB PDF persists in private R2 with small D1 metadata and exact hash');

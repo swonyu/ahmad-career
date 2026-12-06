@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -271,19 +270,6 @@ public final class BoundaryPolicy {
             if (date.getYear() < 1 || date.getYear() > 9999) throw new IllegalArgumentException("Choose a valid calendar year.");
             return input;
         } catch (java.time.DateTimeException error) { throw new IllegalArgumentException("Choose a valid calendar date."); }
-    }
-
-    /** Encodes only the public search terms supplied by the user; no profile or account fields. */
-    public static String linkedinJobSearchURL(String keywords, String location) {
-        String terms = keywords == null ? "" : keywords.trim();
-        String place = location == null ? "" : location.trim();
-        if (terms.length() > 120 || place.length() > 100)
-            throw new IllegalArgumentException("Shorten the job-search terms or location.");
-        try {
-            String query = terms.isEmpty() ? "" : "keywords=" + URLEncoder.encode(terms, "UTF-8");
-            if (!place.isEmpty()) query += (query.isEmpty() ? "" : "&") + "location=" + URLEncoder.encode(place, "UTF-8");
-            return "https://www.linkedin.com/jobs/search/" + (query.isEmpty() ? "" : "?" + query);
-        } catch (java.io.UnsupportedEncodingException impossible) { throw new IllegalStateException(impossible); }
     }
 
     private static URI httpsURI(String input) { return httpsURI(input, 2048); }

@@ -86,6 +86,7 @@
 "Add Saudi employers" = "Add Saudi employers";
 "Add a follow-up date in an application record to see it here." = "Add a follow-up date in an application record to see it here.";
 "Add a job link" = "Add a job link";
+"Add a job link or save a match from your CV results." = "Add a job link or save a match from your CV results.";
 "Add a target role or headline to your profile first." = "Add a target role or headline to your profile first.";
 "Add an application date" = "Add an application date";
 "Add an employer board" = "Add an employer board";
@@ -102,6 +103,7 @@
 "Add the role and employer so you can recognize this opportunity offline." = "Add the role and employer so you can recognize this opportunity offline.";
 "Add the role title and employer so the saved opportunity is clear." = "Add the role title and employer so the saved opportunity is clear.";
 "Add this board" = "Add this board";
+"Add your CV to check recent Saudi listings available from Headcount Labs." = "Add your CV to check recent Saudi listings available from Headcount Labs.";
 "Add your CV to find recent government and private jobs." = "Add your CV to find recent government and private jobs.";
 "Add your application record" = "Add your application record";
 "Add your email" = "Add your email";
@@ -251,6 +253,7 @@
 "Awaiting outcome" = "Awaiting outcome";
 "Back" = "Back";
 "Back to Saved" = "Back to Saved";
+"Back to Start" = "Back to Start";
 "Backup merged privately. Other workspaces and the original file are kept. Review conflicting notes and drafts in phone data settings. Imported receipt copies are unverified; refresh service receipts to recover evidence." = "Backup merged privately. Other workspaces and the original file are kept. Review conflicting notes and drafts in phone data settings. Imported receipt copies are unverified; refresh service receipts to recover evidence.";
 "Basic pay for chosen period" = "Basic pay for chosen period";
 "Basic pay for chosen period, " = "Basic pay for chosen period, ";
@@ -269,6 +272,8 @@
 "CV filename (optional)" = "CV filename (optional)";
 "CV fingerprint" = "CV fingerprint";
 "CV in your profile" = "CV in your profile";
+"CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited." = "CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited.";
+"CV matching is available only in the iPhone app. You can still save a job link yourself." = "CV matching is available only in the iPhone app. You can still save a job link yourself.";
 "CV not recorded" = "CV not recorded";
 "CV preview" = "CV preview";
 "CV sections" = "CV sections";
@@ -321,6 +326,7 @@
 "Checked now" = "Checked now";
 "Checked {0}" = "Checked {0}";
 "Checking LinkedIn sign-in availability" = "Checking LinkedIn sign-in availability";
+"Checking Saudi job listings…" = "Checking Saudi job listings…";
 "Checking application status…" = "Checking application status…";
 "Checking employer boards…" = "Checking employer boards…";
 "Checking sign-in availability…" = "Checking sign-in availability…";
@@ -660,6 +666,7 @@
 "Employer search was cancelled." = "Employer search was cancelled.";
 "Employer searches and links" = "Employer searches and links";
 "Employer sector" = "Employer sector";
+"Employer shown on original posting" = "Employer shown on original posting";
 "Employer type unconfirmed in this posting." = "Employer type unconfirmed in this posting.";
 "Employer updated" = "Employer updated";
 "Employer website" = "Employer website";
@@ -722,6 +729,7 @@
 "Find jobs, add your CV, or check follow-ups." = "Find jobs, add your CV, or check follow-ups.";
 "Find my next step" = "Find my next step";
 "Find opportunities" = "Find opportunities";
+"Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated." = "Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated.";
 "Finish editing your profile before changing the saved CV." = "Finish editing your profile before changing the saved CV.";
 "Finish or stop this opportunity's application review before removing the saved link." = "Finish or stop this opportunity's application review before removing the saved link.";
 "First or single name" = "First or single name";
@@ -838,6 +846,8 @@
 "In Chat, ask “Save the first job” to review and save it." = "In Chat, ask “Save the first job” to review and save it.";
 "In Chat, ask “What is my application status?” to check your receipts." = "In Chat, ask “What is my application status?” to check your receipts.";
 "In your CV city, {0}." = "In your CV city, {0}.";
+"In-app employer-board search is unavailable while source display rights are reviewed." = "In-app employer-board search is unavailable while source display rights are reviewed.";
+"In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself." = "In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself.";
 "Include PDF résumé bytes" = "Include PDF résumé bytes";
 "Include what changed, over what period, and your own contribution. Avoid confidential employer data." = "Include what changed, over what period, and your own contribution. Avoid confidential employer data.";
 "Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust." = "Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust.";
@@ -860,6 +870,7 @@
 "Job posting text" = "Job posting text";
 "Job preferences" = "Job preferences";
 "Job results could not be verified. Earlier results are still available." = "Job results could not be verified. Earlier results are still available.";
+"Job search options" = "Job search options";
 "Job share preview" = "Job share preview";
 "Job title" = "Job title";
 "Job title or keyword" = "Job title or keyword";
@@ -941,6 +952,7 @@
 "LinkedIn" = "LinkedIn";
 "LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft." = "LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft.";
 "LinkedIn filled missing contact details. Check your profile before Save." = "LinkedIn filled missing contact details. Check your profile before Save.";
+"LinkedIn manages its own sign-in and applications." = "LinkedIn manages its own sign-in and applications.";
 "LinkedIn profile" = "LinkedIn profile";
 "LinkedIn profile (optional)" = "LinkedIn profile (optional)";
 "LinkedIn profile link" = "LinkedIn profile link";
@@ -1045,6 +1057,7 @@
 "No follow-ups to show." = "No follow-ups to show.";
 "No grouping" = "No grouping";
 "No job source could be checked." = "No job source could be checked.";
+"No job title could be identified in this CV. Choose a CV that includes a job title." = "No job title could be identified in this CV. Choose a CV that includes a job title.";
 "No job title could be identified in this CV. Choose another file or search by job title." = "No job title could be identified in this CV. Choose another file or search by job title.";
 "No jobs found from the sources checked so far." = "No jobs found from the sources checked so far.";
 "No loaded jobs match these filters." = "No loaded jobs match these filters.";
@@ -1119,6 +1132,7 @@
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded.";
 "Only part of this CV could be read on this device. Check details against the PDF yourself." = "Only part of this CV could be read on this device. Check details against the PDF yourself.";
 "Only part of this CV could be read. Choose a clearer file or search by job title." = "Only part of this CV could be read. Choose a clearer file or search by job title.";
+"Only part of this CV could be read. Choose a clearer file." = "Only part of this CV could be read. Choose a clearer file.";
 "Only part of this board was included." = "Only part of this board was included.";
 "Only part of your CV could be read. Matches use the details found." = "Only part of your CV could be read. Matches use the details found.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing.";
@@ -1133,6 +1147,7 @@
 "Open Apply to confirm and prepare your selected applications." = "Open Apply to confirm and prepare your selected applications.";
 "Open Apply to review drafts and application status." = "Open Apply to review drafts and application status.";
 "Open LinkedIn profile" = "Open LinkedIn profile";
+"Open Saved" = "Open Saved";
 "Open Search" = "Open Search";
 "Open Search and enter a role or city." = "Open Search and enter a role or city.";
 "Open Search to recover your saved search." = "Open Search to recover your saved search.";
@@ -1154,6 +1169,7 @@
 "Open jobs in Saudi Arabia" = "Open jobs in Saudi Arabia";
 "Open official application" = "Open official application";
 "Open official government posting" = "Open official government posting";
+"Open original posting" = "Open original posting";
 "Open original employer board" = "Open original employer board";
 "Open profile" = "Open profile";
 "Open role" = "Open role";
@@ -1184,6 +1200,7 @@
 "Opportunities to review · {0}" = "Opportunities to review · {0}";
 "Opportunity" = "Opportunity";
 "Opportunity details" = "Opportunity details";
+"Opportunity saved on this phone only. The employer was not included; check the original posting before applying." = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying.";
 "Opportunity saved on this phone." = "Opportunity saved on this phone.";
 "Opportunity saved to your workspace. No application was sent." = "Opportunity saved to your workspace. No application was sent.";
 "Opportunity saved." = "Opportunity saved.";
@@ -1258,6 +1275,7 @@
 "Planning and display" = "Planning and display";
 "Planning currency" = "Planning currency";
 "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records." = "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records.";
+"Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone." = "Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone.";
 "Please wait before trying this action again." = "Please wait before trying this action again.";
 "Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices." = "Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices.";
 "Portfolio" = "Portfolio";
@@ -1292,6 +1310,7 @@
 "Preserved with the earlier assessment from your records. Historical assessments are not personalized advice for your current profile. Recheck the employer and requirements." = "Preserved with the earlier assessment from your records. Historical assessments are not personalized advice for your current profile. Recheck the employer and requirements.";
 "Preview canceled. Nothing was restored." = "Preview canceled. Nothing was restored.";
 "Previous application or attempt" = "Previous application or attempt";
+"Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search." = "Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search.";
 "Previous result · check employer" = "Previous result · check employer";
 "Previous results" = "Previous results";
 "Previous results — search again to check availability." = "Previous results — search again to check availability.";
@@ -1477,6 +1496,7 @@
 "Retry becomes available after {0}. Refresh this review when the waiting period ends." = "Retry becomes available after {0}. Refresh this review when the waiting period ends.";
 "Retry employer catalog" = "Retry employer catalog";
 "Retry employer directory" = "Retry employer directory";
+"Retry opening saved search data" = "Retry opening saved search data";
 "Retry previous search" = "Retry previous search";
 "Retry private storage" = "Retry private storage";
 "Retry review" = "Retry review";
@@ -2302,6 +2322,7 @@
 "Use 0 to 10,000,000 with at most two decimal places." = "Use 0 to 10,000,000 with at most two decimal places.";
 "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it." = "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it.";
 "Use Career Finder" = "Use Career Finder";
+"Use Find jobs from my CV on Start to check recent Saudi listings." = "Use Find jobs from my CV on Start to check recent Saudi listings.";
 "Use Language or Appearance to change how Career Finder looks on this iPhone." = "Use Language or Appearance to change how Career Finder looks on this iPhone.";
 "Use a complete public HTTPS job link." = "Use a complete public HTTPS job link.";
 "Use a filename of up to 180 characters without paths or control characters." = "Use a filename of up to 180 characters without paths or control characters.";
@@ -2400,6 +2421,8 @@
 "You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search." = "You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search.";
 "You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings." = "You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings.";
 "You can leave this screen. Receipts are saved by the service." = "You can leave this screen. Receipts are saved by the service.";
+"You can save job links and apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending." = "You can save job links and apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending.";
+"You can save job links without an account. Add your own profile when you’re ready to prepare applications." = "You can save job links without an account. Add your own profile when you’re ready to prepare applications.";
 "You can search without an account. Add your own profile when you’re ready to prepare applications." = "You can search without an account. Add your own profile when you’re ready to prepare applications.";
 "You can turn on follow-up reminders in Settings." = "You can turn on follow-up reminders in Settings.";
 "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying." = "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying.";

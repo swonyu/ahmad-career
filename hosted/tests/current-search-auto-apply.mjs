@@ -321,9 +321,9 @@ const requirementCode = ts.transpileModule(`${requirement.getText(componentTree)
   { compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 } }).outputText;
 const requirementContext = {};
 vm.createContext(requirementContext); vm.runInContext(requirementCode, requirementContext);
-function renderPanel(capture, language, workspace = null, planItems = new Map()) {
+function renderPanel(capture, language, workspace = null, planItems = new Map(), rightsScope = true) {
   const t = (key, values) => i18n.translate(key, language, values);
-  const context = { React, t, language, formatNumber: i18n.formatNumber, presentEmployerRequirement: requirementContext.present,
+  const context = { React, t, language, rightsScope, formatNumber: i18n.formatNumber, presentEmployerRequirement: requirementContext.present,
     displayTime: value => i18n.formatDateTime(value, language),
     autoSearch: capture, autoPlanItems: planItems, autoReadyCount: 0,
     autoDispositionsOpen: true, autoOpenReviews: [], setAutoDispositionsOpen() {}, setAutoOpenReviews() {},
@@ -404,11 +404,18 @@ test('actual review UI reports all zero-support dispositions in English and Arab
   const capture = { id: 'synthetic', scope: 'guest', accountId: null, workspaceId: null,
     frozen, selection, plans: [], confirmedPlanIds: [], preparedJobs: 0, phase: 'captured' };
   for (const language of ['en', 'ar']) {
-    const html = renderPanel(capture, language);
-    assert.match(html, /Synthetic role 0/);
-    assert.match(html, /Synthetic role 1/);
-    assert.match(html, new RegExp(i18n.translate('No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.', language).slice(0, 20)));
-    assert(!html.includes(i18n.translate('Approve and submit these exact reviews', language)));
+    const t = key => i18n.translate(key, language);
+    for (const rightsScope of [true, false]) {
+      const html = renderPanel(capture, language, null, new Map(), rightsScope);
+      assert.match(html, /Synthetic role 0/);
+      assert.match(html, /Synthetic role 1/);
+      assert.match(html, /https:\/\/jobs\.lever\.co\/synthetic\/0/);
+      assert(html.includes(t(rightsScope
+        ? 'No current result can be sent automatically. Use the employer links in this summary to apply directly.'
+        : 'No current result can be sent automatically. Open the original job results to apply on employer sites or save jobs for your records.')));
+      assert.equal(html.includes(t('View original search results')), !rightsScope);
+      assert(!html.includes(t('Approve and submit these exact reviews')));
+    }
   }
 });
 

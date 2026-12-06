@@ -1057,47 +1057,40 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
-    func testFreshStartAndFiveTabs() {
+    func testFreshStartAndFourTabs() {
         let app = launch()
         XCTAssertTrue(app.tabBars.buttons["Start"].isSelected)
-        XCTAssertTrue(app.buttons["home.discover"].exists)
+        XCTAssertTrue(app.buttons["home.addCV"].exists)
+        XCTAssertFalse(app.buttons["home.discover"].exists)
+        XCTAssertFalse(app.buttons["home.chooseBoards"].exists)
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
         XCTAssertFalse(app.staticTexts["Ahmad Career"].exists)
         capture("01-fresh-start", app: app)
         let language = app.descendants(matching: .any).matching(identifier: "home.language").firstMatch
         reveal(language, in: app)
         XCTAssertTrue(language.isHittable, "Language choice must be visible from Start")
-        let firstBoards = app.buttons["home.chooseBoards"]; reveal(firstBoards, in: app); firstBoards.tap()
-        let boardSheet = app.navigationBars["Employer boards"]
-        XCTAssertTrue(boardSheet.waitForExistence(timeout: 5), "Start must open the board picker")
-        XCTAssertTrue(app.buttons["Use suggested boards"].waitForExistence(timeout: 5))
-        boardSheet.buttons["Done"].tap()
-        XCTAssertEqual(waitForObservation(timeout: 5) { !boardSheet.exists }, .completed,
-                       "Closing board setup must return to Start")
         tab("Search", in: app)
-        XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["discovery.search"].exists)
+        XCTAssertTrue(app.staticTexts["discovery.sourceScope"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["discovery.keywords"].exists)
+        XCTAssertFalse(app.buttons["discovery.search"].exists)
         capture("02-discovery-empty", app: app)
         tab("Saved", in: app)
         XCTAssertTrue(app.staticTexts["No saved jobs yet"].waitForExistence(timeout: 5))
-        tab("Settings", in: app)
-        XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5))
-        app.buttons["settings.profile"].tap()
-        XCTAssertTrue(app.buttons["profile.applicationProfile"].waitForExistence(timeout: 5))
-        let settingsBack = app.navigationBars["Your profile"].buttons["Settings"]
-        XCTAssertTrue(settingsBack.waitForExistence(timeout: 5))
-        settingsBack.tap()
         tab("Apply", in: app)
         XCTAssertTrue(app.buttons["applications.profile"].waitForExistence(timeout: 5))
         let manual = app.buttons["applications.manual"]
         XCTAssertTrue(manual.exists && manual.isEnabled && manual.isHittable)
-        XCTAssertEqual(manual.label, "Search jobs")
+        XCTAssertEqual(manual.label, "Find jobs from my CV")
         XCTAssertFalse(app.staticTexts["Confirmed submissions include a provider receipt."].exists,
-                       "The search action must not repeat the manual guide’s receipt explanation")
+                       "The CV action must not repeat the manual guide’s receipt explanation")
         XCTAssertTrue(app.staticTexts["A confirmed application includes a provider receipt. Opening a job link or preparing a draft never counts as a submission."].exists)
         manual.tap()
-        XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5),
-                      "A guest can search for a job without connecting an application service")
-        tab("Apply", in: app)
+        XCTAssertTrue(app.tabBars.buttons["Start"].isSelected && app.buttons["home.addCV"].exists,
+                      "Apply takes a guest to the available CV-first path")
+        let gear = app.buttons["navigation.settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 5) && gear.isHittable)
+        gear.tap()
+        XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5))
         capture("03-application-workspace-empty", app: app)
     }
 
@@ -5140,11 +5133,11 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     func testApplicationCoverageFollowsServiceAvailability() {
         let cases: [(availability: String?, language: String, title: String, status: String?, action: String)] = [
-            (nil, "(en)", "Job links and applications", nil, "Search jobs"),
+            (nil, "(en)", "Job links and applications", nil, "Find jobs from my CV"),
             ("unverified", "(en)", "Job links and applications", "Submission availability is unverified", "Select opportunities to check"),
             ("disabled", "(en)", "Job links and applications", "Auto Apply is not activated", "Select opportunities to check"),
             ("enabled", "(en)", "Job links and applications", nil, "Select opportunities to apply"),
-            (nil, "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "البحث عن وظائف"),
+            (nil, "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "ابحث عن وظائف بسيرتي الذاتية"),
             ("unverified", "(ar)", "روابط الوظائف وطلبات التوظيف", "لم يُتحقق من إتاحة الإرسال", "اختر فرصًا للتحقق منها"),
             ("disabled", "(ar)", "روابط الوظائف وطلبات التوظيف", "التقديم التلقائي غير مفعّل", "اختر فرصًا للتحقق منها"),
             ("enabled", "(ar)", "روابط الوظائف وطلبات التوظيف", nil, "اختر فرصًا للتقديم عليها")

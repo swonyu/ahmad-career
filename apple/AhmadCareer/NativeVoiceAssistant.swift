@@ -698,6 +698,10 @@ struct NativeVoiceAssistant: View {
                     Button { open(.applicationActivity, searchRevision: nil) } label: {
                         Label(l10n("View receipts"), systemImage: "list.bullet.rectangle").frame(minHeight: 44)
                     }.accessibilityIdentifier("chat.applicationActivity")
+                } else if replyDestination == .start {
+                    Button { navigation.openTab(0) } label: {
+                        Label(l10n("Back to Start"), systemImage: "house").frame(minHeight: 44)
+                    }
                 } else if replyDestination == .search {
                     Button { navigation.openSearchForm() } label: {
                         Label(l10n("Open Search"), systemImage: "magnifyingglass").frame(minHeight: 44)
@@ -812,7 +816,7 @@ struct NativeVoiceAssistant: View {
                                 id: "compareFirst", icon: "checklist")
                 }
                 if savedJobAlertID != nil {
-                    if !searchAlerts.busy && !searchAlerts.storageProblem {
+                    if !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable && !searchAlerts.busy && !searchAlerts.storageProblem {
                         quickPrompt("Matches", command: "Check watched search now", action: .checkWatchedSearch,
                                     id: "checkWatch", icon: "arrow.clockwise")
                     }
@@ -1053,6 +1057,10 @@ struct NativeVoiceAssistant: View {
     private func stageCVSearch(_ request: DiscoveryQuery) -> String {
         deferredCVSearch = nil
         replyDestination = nil
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+            replyDestination = .start
+            return l10n("Use Find jobs from my CV on Start to check recent Saudi listings.")
+        }
         let readiness = applications.profileReadiness
         guard readiness.resumeReady else {
             deferredCVSearch = (request, applications.workspaceScope)
@@ -1078,6 +1086,10 @@ struct NativeVoiceAssistant: View {
     private func respond(to action: CareerVoiceAction?, question: String, searchRevision: UUID?) async -> String {
         switch action {
         case .search(let query):
+            if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+                replyDestination = .start
+                return l10n("In-app employer-board search is unavailable while source display rights are reviewed.")
+            }
             if discovery.isSearching { return l10n("A search is already running. Try again when it finishes.") }
             if let retry = discovery.retryAfter, retry > Date() {
                 return l10n.format("Try again after {0}.", [String(describing: l10n.time(retry))])
@@ -1114,6 +1126,9 @@ struct NativeVoiceAssistant: View {
         case .applicationStatus:
             return await describeApplicationStatus()
         case .checkWatchedSearch:
+            if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+                return l10n("In-app employer-board search is unavailable while source display rights are reviewed.")
+            }
             return await checkWatchedSearch()
         case .nextStep:
             return describeNextStep()
@@ -1188,7 +1203,12 @@ struct NativeVoiceAssistant: View {
         }
         if savedJobAlertID != nil {
             replyDestination = .manageJobAlerts
-            return l10n("Review your watched search for new jobs.")
+            return l10n(CareerDiscoveryStore.publicEmployerBoardSearchUnavailable
+                        ? "Your saved job alert is in Search." : "Review your watched search for new jobs.")
+        }
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+            replyDestination = .start
+            return l10n("Use Find jobs from my CV on Start to check recent Saudi listings.")
         }
         replyDestination = .search
         return l10n("Start a search for the jobs you want.")
@@ -1298,6 +1318,25 @@ struct NativeVoiceAssistant: View {
     }
 
     private func helpFacts(_ topic: CareerChatHelpTopic) -> [String] {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+            switch topic {
+            case .overview:
+                return [l10n("Use Find jobs from my CV on Start to check recent Saudi listings."),
+                        l10n("I can check your CV and count due follow-ups."),
+                        l10n("I can open Search, Saved, Apply, Profile, or Settings.")]
+            case .search, .freshness, .jobAlerts:
+                return [l10n("In-app employer-board search is unavailable while source display rights are reviewed."),
+                        l10n("Use Find jobs from my CV on Start to check recent Saudi listings.")]
+            case .saved:
+                return [l10n("Add a job link or save a match from your CV results."),
+                        l10n("Open a saved job to add a follow-up date.")]
+            case .apply:
+                return [l10n("In Chat, ask “Continue my application review” to pick up a prepared review."),
+                        l10n("In Chat, ask “What is my application status?” to check your receipts.")]
+            default:
+                break
+            }
+        }
         switch topic {
         case .overview:
             return [l10n("I can find jobs and explain the first result."),

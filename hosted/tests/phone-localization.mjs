@@ -42,6 +42,20 @@ function assertArabic(text) {
   assert.doesNotMatch(text, /[a-z]/i);
 }
 
+test('rights-scoped search options offer only usable actions in English and Arabic', () => {
+  const source = declarations(read('app/phone/PhoneApp.tsx'), ['RightsScopedSearchOptions']);
+  for (const language of ['en', 'ar']) {
+    const { RightsScopedSearchOptions } = execute(source + '\nexports.RightsScopedSearchOptions = RightsScopedSearchOptions;', {
+      useI18n: () => ({ t: translator(language) }),
+    });
+    const html = renderToStaticMarkup(React.createElement(RightsScopedSearchOptions, { onAdd() {}, disabled: false }));
+    assert.match(html, language === 'en' ? /search is unavailable/ : /غير متاح/);
+    assert.match(html, language === 'en' ? /Add job link/ : /إضافة رابط وظيفة/);
+    assert.doesNotMatch(html, /linkedin\.com\/jobs|Search LinkedIn|البحث (?:في|على) LinkedIn/i);
+    assert.doesNotMatch(html, /<form|<input|type="submit"|Search jobs|ابحث عن وظائف/);
+  }
+});
+
 const actualReceiptLabel = execute(declarations(read('app/phone/model.ts'), ['receiptLabel'])
   + '\nexports.receiptLabel = receiptLabel;').receiptLabel;
 function actualApplicationDetails(language) {
@@ -287,7 +301,7 @@ function renderPhoneFragment(fragment, language, additions = {}, setup = '') {
     resume: { name: mixedFile, size: 1024, sha256: '1'.repeat(64) }, linkedin: 'https://www.linkedin.com/in/synthetic', website: 'https://example.org',
     phone: '+966500000000', city: 'الرياض (Riyadh)', country: 'SA', headline: 'Synthetic headline',
     skills: ['TypeScript', 'تحليل'], targetRoles: ['QA'], targetCountries: ['SA'], workModes: ['remote'], experienceLevel: 'mid' };
-  const context = { t, language, job: mixedJob, identity: mixedJob.url, bookmarked: true, record: undefined,
+  const context = { t, language, rightsScope: false, job: mixedJob, identity: mixedJob.url, bookmarked: true, record: undefined,
     opening: [mixedJob.title, mixedJob.company, mixedJob.location].join(' · '),
     busy: '', cannotSave: false, selected: [], applied: true, profile, workspace: { profile }, searchOptions: { current: null },
     dialog: { job: mixedJob, record: { title: mixedJob.title, company: mixedJob.company } },

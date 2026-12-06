@@ -13,6 +13,14 @@ const stringify=JSON.stringify;
 const idCheck=id=>{if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))fail('invalid_identifier','The requested identifier is invalid.');return id};
 function equal(a,b){return typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b))}
 function safeResume(r){return r?{name:r.name,mime:r.mime,size:r.size,sha256:r.sha256}:null}
+function manualJobKey(address) {
+  const url=new URL(address);
+  for(const key of [...url.searchParams.keys()]){
+    if(/^utm_/i.test(key)||['gclid','fbclid'].includes(key))url.searchParams.delete(key);
+  }
+  url.searchParams.sort();
+  return 'manual:'+sha256(url.origin+url.pathname.replace(/\/$/,'')+url.search);
+}
 function recordedResumeName(resume) {
   // Historical evidence comes only from this attempt's immutable review snapshot.
   // A missing or invalid old name must never fall back to today's profile or PDF row.
@@ -407,9 +415,22 @@ export function createHostedApplicationHandler({clock=Date.now,adapterFactory=ma
         return readV2?await readReply(200,readSpec('profile'),operationAck('profile',{revision:ws.revision+1})):response(200,{ok:true,profile:publicProfile(p,ws.revision+1)});
       }
       if(route==='jobs'&&request.method==='POST'){
-        const body=object(await applicationBody(),['url','title','company','location','country']),address=publicURL(body.url),target=leverTarget(address);let job;
-        if(target)job=await adapter.posting(target);else{const canonicalURL=new URL(address);for(const key of [...canonicalURL.searchParams.keys()])if(/^utm_/i.test(key)||['gclid','fbclid'].includes(key))canonicalURL.searchParams.delete(key);canonicalURL.searchParams.sort();job={provider:'manual',key:'manual:'+sha256(canonicalURL.origin+canonicalURL.pathname.replace(/\/$/,'')+canonicalURL.search),url:address,title:text(body.title,'Job title',500,false),company:text(body.company,'Employer',250,false),location:text(body.location,'Location',500),country:country(body.country),region:null,site:null,postingId:null,workMode:'',metadataHash:null}}
-        const existing=await first('SELECT id FROM jobs WHERE workspace_id=? AND job_key=?',ws.id,job.key),id=existing?.id??randomUUID();
+        const body=object(await applicationBody(),['url','title','company','location','country']);
+        const address=publicURL(body.url),target=leverTarget(address),key=target?.key??manualJobKey(address);
+        const existing=await first('SELECT id,data_json FROM jobs WHERE workspace_id=? AND job_key=?',ws.id,key),id=existing?.id??randomUUID();
+        let job;
+        if(target&&support(target).supported){
+          job=await adapter.posting(target);
+        }else{
+          // Paired phones can save a bare Lever URL. Only reuse fields the user previously entered.
+          const previous=target&&existing?JSON.parse(existing.data_json):null;
+          const fields=previous?.provider==='manual'?{...previous,...body}:body;
+          job={
+            provider:'manual',key,url:address,title:text(fields.title,'Job title',500,Boolean(target)),
+            company:text(fields.company,'Employer',250,Boolean(target)),location:text(fields.location,'Location',500),
+            country:country(fields.country),region:null,site:null,postingId:null,workMode:'',metadataHash:null
+          };
+        }
         if(readV2) {
           // Return the canonical ID in the write itself, including an upsert
           // race. A separate view read cannot erase a successful save outcome.

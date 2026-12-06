@@ -2,6 +2,8 @@
 
 Native Kotlin / Jetpack Compose phone app for public job discovery, private career planning and the verified-applications service. English interface, system-scaled text, right-to-left layout support, light/dark green theme, bottom navigation, and touch controls of at least 48 dp. The app starts with an empty personal workspace and contains no sample vacancies or seeded identity.
 
+**Rights-scoped release candidate, 6 December 2026:** The public employer-board endpoint is disabled while display rights are reviewed. A saved discovery snapshot stays in private storage but its old rows are hidden. Android does not offer the iPhone-only Headcount CV feed. Manual job links, saved jobs and application records remain available. The former employer-board behavior below is historical.
+
 ## Product behavior
 
 - Search selected public Lever and Greenhouse employer boards without an account or résumé upload. Choose up to four catalog employers or supported custom board links, then explicitly search by role, location or an evidenced remote label.
@@ -10,7 +12,6 @@ Native Kotlin / Jetpack Compose phone app for public job discovery, private care
 - Restore the last encrypted search in the same phone/workspace context with its original check times. Previous results are labeled, startup performs no discovery request, and **Search again** starts a fresh request without reusing an old cursor. Up to 200 displayed results and 2 MiB are kept; unavailable or newer saved formats are preserved for explicit recovery.
 - Create a private phone profile, including a single-name profile with no surname, and pick the exact PDF résumé through Android's document picker.
 - Add a separate optional LinkedIn personal profile link. HTTPS links from LinkedIn's public or country hosts are canonicalized, tracking parameters removed, and Unicode names preserved. This is a saved public URL, not LinkedIn OAuth or verification of account ownership.
-- Open LinkedIn job search explicitly using only the current keyword and location fields. The LinkedIn website handles its own sign-in and applications; the handoff never creates a Career Finder receipt.
 - See first/single name, email and PDF essentials before optional experience and preferences. Select target countries with search and explicit confirmation; dismissing the selector preserves the earlier choice.
 - Keep edits, selected opportunities and explicit consent choices in an encrypted phone draft. After pairing, review and deliberately copy a saved phone profile and opportunities into the connected workspace draft; copying does not upload them.
 - Save employer links from any country or profession, with searchable role/company/location details.

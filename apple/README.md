@@ -2,6 +2,8 @@
 
 Native SwiftUI phone app for iOS 16 and newer. This candidate preserves the existing `com.ahmadalayed.career` app identity and existing local saved roles/application records, adds a native **Apply** workspace, and changes the project target to iPhone/iPhone Simulator only.
 
+**Rights-scoped release candidate, 6 December 2026:** CV matching calls only the configured Headcount Labs Saudi feed. Manual in-app employer-board search is disabled by the hosted service; previously saved search results are hidden but the original file remains exportable. The older employer-board behavior described below is historical pending source display rights. Saved personal jobs and application records remain available.
+
 The tab bar contains Start, Search, Apply, Saved and Settings. Start opens with direct actions to find jobs, add a job link, create an application profile and continue an application review. The same applicant profile is available from Start, Apply and Profile in Settings. Optional local planning notes remain separate, and the preparation checklist is accessible from Start. Earlier professional research is never silently converted into an application.
 
 ## Career Finder for every new user

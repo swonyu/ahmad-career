@@ -85,7 +85,26 @@ struct MobileApplicationCheck {
         check(sharedJob("HTTPS://JOBS.example.com:443/?gh_jid=456&utm_campaign=engineers", sourceName: nil) ==
             "مهندس برمجيات\nSynthetic Studio\nhttps://jobs.example.com/?gh_jid=456&utm_campaign=engineers",
             "Share preserves public identifiers and omits an unknown board")
+        check(sharedJob("https://jobs.example.com/posting?jobId=123", sourceName: "Headcount Labs") ==
+            "Headcount Labs (https://headcountlabs.com), ODbL 1.0\nhttps://jobs.example.com/posting?jobId=123",
+            "A Headcount share contains attribution and the public posting link without employer fields")
+        check(sharedJob("https://jobs.example.com/invitations/secret", sourceName: "Headcount Labs") == nil,
+            "A Headcount share still rejects a private link")
         check(sharedJob("https://jobs.example.com/%D9%88%D8%B8%D9%8A%D9%81%D8%A9/123") != nil, "Arabic public posting paths can be shared")
+        let contactLinks = ["%2B966-50-000-0000", "0500000000", "٠٥٠٠٠٠٠٠٠٠"].map {
+            "https://jobs.example.com/postings/role-" + $0
+        }
+        check(contactLinks.allSatisfy {
+            MobileApplicationPolicy.jobURL($0) != nil && sharedJob($0) == nil
+                && sharedJob($0, sourceName: "Headcount Labs") == nil
+        }, "Decoded Saudi phone contacts cannot be shared from new or historical posting links")
+        let contactQueries = ["jobId=0500000000", "utm_campaign=0500000000"].map {
+            "https://jobs.example.com/postings/role?" + $0
+        }
+        check(contactQueries.allSatisfy {
+            MobileApplicationPolicy.jobURL($0) != nil && sharedJob($0) == nil
+                && sharedJob($0, sourceName: "Headcount Labs") == nil
+        }, "Saudi phone contacts in posting or tracking query values cannot be shared")
         for link in [
             "https://jobs.example.com/invitations/secret", "https://jobs.example.com/%63andidates/secret",
             "https://jobs.example.com/applicants/secret", "https://jobs.example.com/password-reset/secret",

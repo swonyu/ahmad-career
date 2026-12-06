@@ -277,7 +277,9 @@ struct NativeCareerRoot: View {
         case .watchedSearch:
             notificationRoutes.identifier = nil
             navigation.openSearchForm()
-            Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
+            if !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+                Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
+            }
         case .waitingForWatch:
             break
         case .none:
@@ -286,6 +288,7 @@ struct NativeCareerRoot: View {
     }
 
     private func openSiriSearch(_ query: DiscoveryQuery) {
+        guard !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable else { return }
         discovery.attach(to: applications.workspaceScope)
         discovery.query = query
         navigation.openSearchForm()
@@ -461,7 +464,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, opportunity, boards, connection
+    case profile, opportunity, connection
     var id: String { rawValue }
 }
 
@@ -499,7 +502,7 @@ private struct NativeShortlistScreen: View {
                         .font(.title3.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(l10n("Add your CV to find recent government and private jobs."))
+                    Text(l10n("Add your CV to check recent Saudi listings available from Headcount Labs."))
                         .font(.footnote)
                         .foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -562,17 +565,6 @@ private struct NativeShortlistScreen: View {
                     .accessibilityIdentifier("home.savedSearchCV")
                 }
             }
-            Section {
-                Button { navigation.openSearchForm() } label: {
-                    Label(l10n("Search jobs"), systemImage: "magnifyingglass")
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("home.discover")
-            }
             if !isReady { signIn }
             Section(l10n("Profile and résumé")) {
                 Button { sheet = .profile } label: {
@@ -594,9 +586,6 @@ private struct NativeShortlistScreen: View {
                         Label(l10n("Continue application review"), systemImage: "paperplane")
                     }
                 }
-                Button { sheet = .boards } label: {
-                    Label(l10n("Choose employer boards"), systemImage: "building.2")
-                }.accessibilityIdentifier("home.chooseBoards")
             }
             Section {
                 Picker(l10n("Language"), selection: $language) {
@@ -633,7 +622,6 @@ private struct NativeShortlistScreen: View {
             case .profile: NativeApplicationProfileEditor(model: applications)
             case .opportunity: NativeOpportunityEditor(model: applications)
             case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
-            case .boards: NativeDiscoveryBoards()
             }
         }
     }
@@ -697,8 +685,8 @@ private struct NativeShortlistScreen: View {
                 let search = discovery.cvJobSearch(for: imported.searchProfile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
                 guard let details = imported.suggestions, search.hasCVRole else {
                     cvSearchIssue = imported.isPartial
-                        ? "Only part of this CV could be read. Choose a clearer file or search by job title."
-                        : "No job title could be identified in this CV. Choose another file or search by job title."
+                        ? "Only part of this CV could be read. Choose a clearer file."
+                        : "No job title could be identified in this CV. Choose a CV that includes a job title."
                     return
                 }
                 guard details.matchesSavedIdentity(in: original) else {
@@ -746,7 +734,7 @@ private struct NativeCriteriaSection: View {
             Text(l10n.criteriaSummary(store.workspace.profile)).font(.subheadline)
             Button(l10n("Edit criteria")) { editing = true }
         } header: { Text(l10n("Local planning preferences")) } footer: {
-            Text(l10n("These preferences stay on this device for planning notes and earlier records. Search uses the role, location, remote filter and boards you choose on the Search tab. Confirm salary and pay basis separately."))
+            Text(l10n("These separate planning notes stay on this device. They do not replace your application profile or go to employers."))
         }
         .sheet(isPresented: $editing) { NativeProfileEditor(profile: store.workspace.profile) }
     }
@@ -986,10 +974,10 @@ private struct NativeSavedScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         NativeEmpty(title: "No saved jobs yet",
-                                    message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.",
+                                    message: "Add a job link or save a match from your CV results.",
                                     icon: "heart")
-                        Button { navigation.selectedTab = 1 } label: {
-                            Label(l10n("Find opportunities"), systemImage: "magnifyingglass")
+                        Button { navigation.openTab(0) } label: {
+                            Label(l10n("Back to Start"), systemImage: "house")
                                 .font(.headline)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -1424,16 +1412,32 @@ struct NativeSavedApplicationDetail: View {
                     }
                 }
                 let posting = PhoneSavedPosting(job: job)
+                let sourceName = job["sourceName"]?.string
+                let isHeadcount = sourceName == MobileApplicationPolicy.headcountSourceName ||
+                    posting?.sourceName == MobileApplicationPolicy.headcountSourceName
                 if let posting {
                     Section(l10n("Saved posting excerpt")) {
                         Text(verbatim: posting.excerpt).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("saved.posting.excerpt")
-                        if !posting.sourceName.isEmpty {
+                        if !isHeadcount && !posting.sourceName.isEmpty {
                             LabeledContent(l10n("Employer board"), value: posting.sourceName)
                                 .accessibilityIdentifier("saved.posting.source")
                         }
-                        if let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                        if !isHeadcount, let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                            LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
+                                .accessibilityIdentifier("saved.posting.checked")
+                        }
+                    }
+                }
+                if isHeadcount {
+                    Section(l10n("Source and freshness")) {
+                        Text(NativeJobSourceCredit.headcount { l10n($0) })
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.posting.sourceCredit")
+                        if let date = ApplicationReviewPolicy.date(posting?.checkedAt ?? job["checkedAt"]?.string) {
                             LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
                                 .accessibilityIdentifier("saved.posting.checked")
                         }
@@ -1442,11 +1446,12 @@ struct NativeSavedApplicationDetail: View {
                 Section {
                     if let link = posting?.url ?? job["url"]?.string, let url = MobileApplicationPolicy.jobURL(link) {
                         Link(destination: url) {
-                            Label(l10n("Open employer posting"), systemImage: "arrow.up.right.square")
+                            Label(l10n(isHeadcount ? "Open original posting" : "Open employer posting"),
+                                  systemImage: "arrow.up.right.square")
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }.accessibilityIdentifier("saved.posting.open")
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
-                                       sourceName: job["sourceName"]?.string, link: link)
+                                       sourceName: isHeadcount ? MobileApplicationPolicy.headcountSourceName : sourceName, link: link)
                     }
                     if job["recordOnly"]?.bool == true {
                         Text(l10n("Application record · bookmark removed"))
@@ -2437,7 +2442,7 @@ private struct NativePrivacyScreen: View {
     var body: some View {
         NativeList {
             Section(l10n("Information on this phone")) {
-                Text(l10n("Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records."))
+                Text(l10n("Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone."))
                 Text(l10n("Your application workspace keeps a phone draft and your selected PDF. The same application profile is reachable from Start, Apply and Profile in Settings. Connecting does not upload that draft. Saving to a connected service sends the applicant fields and selected CV; adding opportunities and preparing reviews sends the links and choices you provide. The phone connection token is stored in Keychain."))
                 Text(l10n("Your System, Light or Dark appearance choice is saved on this phone. It is separate from your application profile and is never sent to employers."))
                 Text(l10n("A LinkedIn profile link is optional. It is saved with your application profile and appears in the details you review before sharing with an employer. Saving a link does not connect or verify a LinkedIn account, import its content or grant account access."))
@@ -2454,9 +2459,9 @@ private struct NativePrivacyScreen: View {
                 Text(l10n("Approving an eligible application permits the service to send the reviewed fields and PDF to that employer's application provider. Provider acceptance is recorded only when the provider returns a valid receipt. Employer copies remain subject to the employer's own privacy policy."))
             }
             Section(l10n("Employer searches and links")) {
-                Text(l10n("Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV."))
+                Text(l10n("Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated."))
+                Text(l10n("In-app employer-board search is unavailable while source display rights are reviewed."))
                 Text(l10n("Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider."))
-                Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
             }
             Section(l10n("Sharing and beta feedback")) {
                 Text(l10n("Exported notes include your entered professional details and tracked roles, and exclude country/city/role, planning and display preferences. They leave the app only when you choose a destination in the system share sheet. Review the content before sharing."))
@@ -2537,7 +2542,7 @@ private struct NativeProfileEditor: View {
                     if let error = draft.preferenceError, !planningPreference(error), !["Choose a country or region from the list.", "These preferences use an unsupported version. Original data is preserved.", "Use up to 100 characters for the city.", "Use up to 200 characters for role keywords."].contains(error) { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                     if let error = draft.criteriaError, draft.preferenceError == nil, !salaryCriteriaVisible { Label(l10n.message(error), systemImage: "exclamationmark.circle").font(.caption) }
                 } header: { Text(l10n("Country, city and role preferences")) } footer: {
-                    Text(l10n("These preferences are for local planning notes and earlier records. Search uses its own role, location, remote filter and employer boards. These notes do not change saved applications."))
+                    Text(l10n("These separate planning notes stay on this device. They do not replace your application profile or go to employers."))
                 }
                 Section {
                     Picker(l10n("Planning currency"), selection: Binding(get: { draft.effectiveCurrency }, set: { draft.planningCurrency = $0 })) {

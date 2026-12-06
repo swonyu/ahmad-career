@@ -1526,6 +1526,10 @@ final class NativeApplicationsStore: ObservableObject {
         guard !identity.isEmpty else { return nil }
         return jobs.first { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }
     }
+    static func needsEmployerBeforeReview(_ job: [String: ApplicationValue]) -> Bool {
+        job["localOnly"]?.bool == true && job["sourceName"]?.string == "Headcount Labs"
+            && (job["company"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
     private var markedApplicationIdentities: Set<String> {
         var identities = Set<String>()
         for record in state.applicationRecords where (record.scope == state.recordScope || record.scope.isLocal)
@@ -1550,7 +1554,8 @@ final class NativeApplicationsStore: ObservableObject {
         return !identity.isEmpty && (markedApplicationIdentities.contains(identity) || localAppliedIdentities.contains(identity))
     }
     func addJob(url: String, title: String, company: String, location: String, country: String,
-                sourceName: String? = nil, checkedAt: String? = nil, posting: PhoneSavedPosting? = nil) async -> Bool {
+                sourceName: String? = nil, checkedAt: String? = nil, posting: PhoneSavedPosting? = nil,
+                allowUnknownHeadcountEmployer: Bool = false) async -> Bool {
         guard let valid = MobileApplicationPolicy.newJobURL(url) else {
             message = MobileApplicationPolicy.invalidJobLinkMessage; return false
         }
@@ -1559,11 +1564,14 @@ final class NativeApplicationsStore: ObservableObject {
         }
         defer { finishOperation(operation) }
         let generation = sessionGeneration
+        let unknownHeadcountEmployer = allowUnknownHeadcountEmployer && sourceName == "Headcount Labs" &&
+            company.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         var fields: [String: ApplicationValue] = ["url": .string(valid.absoluteString)]
         for (key, value) in [("title", title), ("company", company), ("location", location), ("country", country.uppercased())]
             where !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             fields[key] = .string(value.trimmingCharacters(in: .whitespacesAndNewlines))
         }
+        if unknownHeadcountEmployer { fields["company"] = .string("") }
         do {
             try requireReconciledWrite()
             let identity = MobileApplicationPolicy.jobIdentity(valid.absoluteString)
@@ -1595,6 +1603,10 @@ final class NativeApplicationsStore: ObservableObject {
             if consumed { next.opportunityDraft = PhoneOpportunityDraft() }
             try persist(next); mergeJobs()
             if consumed { consumedOpportunityDraft = submitted }
+            if unknownHeadcountEmployer {
+                message = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying."
+                return true
+            }
             guard let client else { message = "Opportunity saved on this phone."; return true }
             do {
                 let response = try await client.response("jobs", method: "POST", body: fields)
@@ -1629,6 +1641,11 @@ final class NativeApplicationsStore: ObservableObject {
         }
         let searchStillCurrent = searchStillCurrent ?? ownedSearch
         guard searchStillCurrent?() ?? true else { await retireLostSearchReview(); return }
+        let chosen = jobs.filter { selected.contains($0["id"]?.string ?? "") }
+        guard !chosen.contains(where: Self.needsEmployerBeforeReview) else {
+            message = "Opportunity saved on this phone only. The employer was not included; check the original posting before applying."
+            return
+        }
         guard let client else { message = "Connect your application service to review automatic submissions."; return }
         guard !profileNeedsSync, !profileEditing else { message = "Save or close your profile draft before preparing applications."; return }
         guard profile.linkedin.isEmpty || linkedInProfileSupported == true else {
@@ -1639,7 +1656,6 @@ final class NativeApplicationsStore: ObservableObject {
         let generation = sessionGeneration
         let previousPlan = plan
         var replacementStopAcknowledged = false
-        let chosen = jobs.filter { selected.contains($0["id"]?.string ?? "") }
         let chosenAnswers = answers, chosenSelection = selected, chosenSelectionRevision = selectionRevision
         let chosenProfile = profile, chosenRevision = revision
         let chosenAppliedIdentities = localAppliedIdentities
@@ -2538,6 +2554,17 @@ final class NativeApplicationsStore: ObservableObject {
             #endif
             return output
         } catch { acceptError(error, generation: generation); return nil }
+    }
+}
+
+extension NativeApplicationsStore {
+    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
+        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
+                                                  checkedAt: job.checkedAt, url: job.url)
+        return await addJob(url: job.url, title: job.title, company: job.company,
+                            location: job.location, country: job.country ?? "",
+                            sourceName: job.sourceName, checkedAt: job.checkedAt, posting: posting,
+                            allowUnknownHeadcountEmployer: job.provider == "headcount" && job.company.isEmpty)
     }
 }
 #endif

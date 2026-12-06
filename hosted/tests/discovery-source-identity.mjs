@@ -162,7 +162,7 @@ test('the server wrapper retains its DiscoveryError class, code, status and exac
   }
 });
 
-test('canonical duplicate sources are still rejected before database or provider access',async()=>{
+test('the public rights gate refuses even duplicate sources before database or provider access',async()=>{
   for(const sources of [
     ['greenhouse:canonical',greenhouseForms[6]],
     ['lever:global:spotify',leverGlobalForms[4]],
@@ -174,8 +174,8 @@ test('canonical duplicate sources are still rejected before database or provider
     const url=new URL('/api/discovery/search',SERVICE_ORIGIN);
     for(const source of sources) url.searchParams.append('source',source);
     const response=await handler(new Request(url),env),data=await response.json();
-    assert.equal(response.status,400);
-    assert.deepEqual(data.error,{code:'invalid_query',message:'Choose each employer board only once.'});
+    assert.equal(response.status,503);
+    assert.equal(data.error.code,'source_rights_limited');
     assert.equal(fetches,0);assert.equal(databaseReads,0);
   }
 });

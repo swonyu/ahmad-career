@@ -69,6 +69,55 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
             acceptanceRoot: root)
     }
 
+    func testPausedEmployerBoardsPreserveDueWatchWithoutCheckingOrPosting() async throws {
+        let fixture = try await startedWatch()
+        let due = try makeDue(fixture)
+        let alerts = CareerSearchAlerts.shared
+        let original = try XCTUnwrap(fixture.alerts.watch)
+        var ordinaryDue = original
+        ordinaryDue.pendingSummary = nil
+        let ordinaryFile = due.directory.appendingPathComponent("ordinary.json")
+        try JSONEncoder().encode(ordinaryDue).write(to: ordinaryFile)
+        let receipt = fixture.root.appendingPathComponent("search-history-fixture.json")
+        let sourceCalls = try Data(contentsOf: receipt)
+        for file in [ordinaryFile, due.file] {
+            let watchBytes = try Data(contentsOf: file)
+            alerts.configure(file: file, service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .ab),
+                             acceptanceRoot: fixture.root)
+            XCTAssertEqual(alerts.watch?.id, original.id)
+            let delivery = DelayedDelivery()
+            alerts.useTestDelivery(delivery)
+            for permission in [SearchAlertPermission.allowed, .denied] {
+                delivery.status = permission
+                await alerts.refreshPermission()
+                let finished = await alerts.checkIfDue()
+                XCTAssertTrue(finished)
+                alerts.scheduleBackgroundRefresh()
+                await alerts.openWatchedSearch(in: fixture.discovery, watchID: original.id)
+                await alerts.startWatching(fixture.discovery)
+                guard case .incomplete = await alerts.checkNow(watchID: original.id) else {
+                    return XCTFail("A paused watch must not report a completed manual check")
+                }
+                XCTAssertEqual(try Data(contentsOf: file), watchBytes)
+                XCTAssertEqual(try Data(contentsOf: receipt), sourceCalls)
+                XCTAssertTrue(delivery.delivered.isEmpty)
+            }
+        }
+        let watchBytes = try Data(contentsOf: due.file)
+        let other = PhoneRecordScope(origin: "https://example.org", workspaceID: "another-workspace")
+        alerts.attach(to: other)
+        XCTAssertNil(alerts.watch)
+        XCTAssertFalse(alerts.canStillRestoreWatch)
+        await alerts.stopWatching()
+        alerts.clearForSearchReset()
+        XCTAssertEqual(try Data(contentsOf: due.file), watchBytes)
+        alerts.attach(to: original.scope)
+        XCTAssertEqual(alerts.watch?.id, original.id)
+        await alerts.stopWatching(id: original.id)
+        XCTAssertNil(alerts.watch)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: due.file.path))
+    }
+
     func testEachAlertRetainsItsAdvertisedRoleAfterLaterCheckAndRelaunch() async throws {
         let fixture = try await startedWatch()
         let original = try XCTUnwrap(fixture.alerts.watch)
@@ -189,17 +238,18 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         try JSONEncoder().encode(replacement).write(to: fixture.alertsFile, options: .atomic)
         let restoredDiscovery = CareerDiscoveryStore(file: fixture.root.appendingPathComponent("discovery.json"),
             service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc))
-        fixture.alerts.configure(file: fixture.alertsFile,
+        let restoredAlerts = CareerSearchAlerts.legacyTestInstance()
+        restoredAlerts.configure(file: fixture.alertsFile,
             service: AcceptanceDiscoveryHistory(root: fixture.root, sequence: .bc), acceptanceRoot: fixture.root)
         restoredDiscovery.attach(to: replacement.scope)
-        XCTAssertEqual(fixture.alerts.activeNotificationWatchID, replacement.id)
+        XCTAssertEqual(restoredAlerts.activeNotificationWatchID, replacement.id)
         let beforeCold = try Data(contentsOf: receiptFile)
 
-        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: originalNotification)
+        await restoredAlerts.openWatchedSearch(in: restoredDiscovery, notificationID: originalNotification)
         XCTAssertEqual(try Data(contentsOf: receiptFile), beforeCold,
             "A cold restored app must not open a replacement watch from an old card")
         let replacementNotification = "career.search." + replacement.id.uuidString + ".1733184000001"
-        await fixture.alerts.openWatchedSearch(in: restoredDiscovery, notificationID: replacementNotification)
+        await restoredAlerts.openWatchedSearch(in: restoredDiscovery, notificationID: replacementNotification)
         XCTAssertNotEqual(try Data(contentsOf: receiptFile), beforeCold,
             "A cold restored app opens the card for its current watch")
     }
@@ -603,7 +653,7 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
     func testManualSiriCheckRequiresAnExistingWatch() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let alerts = CareerSearchAlerts.shared
+        let alerts = CareerSearchAlerts.legacyTestInstance()
         alerts.configure(file: root.appendingPathComponent("no-watch.json"),
             service: AcceptanceDiscoveryHistory(root: root, sequence: .ab), acceptanceRoot: root)
         guard case .noSavedSearch = await alerts.checkNow() else {
@@ -677,8 +727,9 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         let discovery = CareerDiscoveryStore(file: root.appendingPathComponent("discovery.json"),
             service: AcceptanceDiscoveryHistory(root: root, sequence: .ab))
         let watchFile = root.appendingPathComponent("alerts/search-watch-v1.json")
-        let alerts = CareerSearchAlerts.shared
+        let alerts = CareerSearchAlerts.legacyTestInstance()
         alerts.configure(file: watchFile, service: AcceptanceDiscoveryHistory(root: root, sequence: .ab), acceptanceRoot: root)
+        alerts.attach(to: PhoneRecordScope())
         discovery.attach(to: PhoneRecordScope())
         await discovery.search()
         XCTAssertNotNil(discovery.watchableQuery, "The offline search must produce a watchable query. \(discovery.error ?? "")")

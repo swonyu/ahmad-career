@@ -542,9 +542,18 @@ final class CareerSearchAlerts: ObservableObject {
     private var acceptedPermissionRead = 0
     private var writeRecoveryPending = false
 
-    private init() { reload() }
+    private let employerBoardSearchUnavailable: Bool
+
+    private init(employerBoardSearchUnavailable: Bool = CareerDiscoveryStore.publicEmployerBoardSearchUnavailable) {
+        self.employerBoardSearchUnavailable = employerBoardSearchUnavailable
+        reload()
+    }
 
     #if DEBUG
+    static func legacyTestInstance() -> CareerSearchAlerts {
+        CareerSearchAlerts(employerBoardSearchUnavailable: false)
+    }
+
     func useTestDelivery(_ delivery: any SearchAlertNotificationDelivering) { self.delivery = delivery }
     #endif
 
@@ -626,12 +635,19 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     var canStillRestoreWatch: Bool {
-        watch == nil && !storageProblem && FileManager.default.fileExists(atPath: file.path)
+        !employerBoardSearchUnavailable && watch == nil && !storageProblem && FileManager.default.fileExists(atPath: file.path)
     }
 
     func attach(to scope: PhoneRecordScope) {
         guard scope.valid else { return }
-        UserDefaults.standard.set(scopeTag(scope), forKey: scopePreferenceKey)
+        let tag = scopeTag(scope)
+        let changed = UserDefaults.standard.string(forKey: scopePreferenceKey) != tag
+        UserDefaults.standard.set(tag, forKey: scopePreferenceKey)
+        if employerBoardSearchUnavailable {
+            // Inactive watches stay private until their original workspace reopens or clears them.
+            if changed { generation += 1; reload() }
+            return
+        }
         if canStillRestoreWatch { reload() }
         if let watch {
             if watch.scope != scope {
@@ -645,6 +661,7 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     func clearForSearchReset() {
+        if employerBoardSearchUnavailable && watch == nil && !storageProblem { return }
         guard watch != nil || FileManager.default.fileExists(atPath: file.path) else { return }
         discardWatch(reason: "Search alerts are off.")
     }
@@ -689,6 +706,10 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     func refreshPermission() async {
+        guard !employerBoardSearchUnavailable else {
+            SearchAlertSchedule.cancel()
+            return
+        }
         guard await readPermission() else { return }
         switch permission {
         case .denied: _ = await pauseForDeniedPermission()
@@ -698,6 +719,7 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     func startWatching(_ discovery: CareerDiscoveryStore) async {
+        guard !employerBoardSearchUnavailable else { return }
         guard !busy, let captured = discovery.watchableQuery else {
             statusKey = "Complete a successful search before turning on job alerts."
             return
@@ -774,6 +796,7 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     func stopWatching(id: UUID? = nil) async {
+        if employerBoardSearchUnavailable && watch == nil && !storageProblem { return }
         if let id, watch(id: id) == nil { return }
         generation += 1
         invalidatePermissionReads()
@@ -810,6 +833,7 @@ final class CareerSearchAlerts: ObservableObject {
     /// The notification route and the visible Search action both use the
     /// ordinary public search path, with the exact board IDs frozen in the watch.
     func openWatchedSearch(in discovery: CareerDiscoveryStore, watchID: UUID? = nil, notificationID: String? = nil) async {
+        guard !employerBoardSearchUnavailable else { return }
         let chosen: SearchAlertWatch?
         if let notificationID { chosen = watch(forNotification: notificationID) }
         else if let watchID { chosen = watch(id: watchID) }
@@ -852,7 +876,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     @discardableResult
     func checkIfDue() async -> Bool {
-        guard !busy, let first = watch, activeScopeMatches(first) else { return true }
+        guard !employerBoardSearchUnavailable, !busy, let first = watch, activeScopeMatches(first) else { return true }
         busy = true
         let ticket = generation
         defer {
@@ -956,6 +980,7 @@ final class CareerSearchAlerts: ObservableObject {
     /// An explicit check scans only the selected saved query, does not
     /// request notification permission, and commits only a complete comparison.
     func checkNow(watchID: UUID? = nil) async -> SearchAlertManualCheckOutcome {
+        guard !employerBoardSearchUnavailable else { return .incomplete }
         guard !busy else { return .busy }
         guard !storageProblem else { return .unreadable }
         if watchID == nil, watches.count > 1 { return .chooseWatch }
@@ -1081,7 +1106,7 @@ final class CareerSearchAlerts: ObservableObject {
 
     func scheduleBackgroundRefresh() {
         SearchAlertSchedule.cancel()
-        guard permission == .allowed,
+        guard !employerBoardSearchUnavailable, permission == .allowed,
               let next = watches.filter({ activeScopeMatches($0) }).map(nextCheck).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: SearchAlertSchedule.identifier)
         request.earliestBeginDate = max(next, now().addingTimeInterval(15 * 60))
