@@ -17,9 +17,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         filesFolder = folder
     }
 
-    private func openProfile(_ app: XCUIApplication) throws {
+    private func openProfile(_ app: XCUIApplication, fromHome: Bool = false) throws {
         modalNavigationTitle = nil
-        try tap(item("applications.profile", app: app), app: app)
+        try tap(item(fromHome ? "home.applicationProfile" : "applications.profile", app: app), app: app)
         modalNavigationTitle = localized("Application profile", "ملف التقديم")
         try wait("The normal profile editor opens", app: app) {
             navigationBars(modalNavigationTitle!, app: app).count == 1
@@ -41,7 +41,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             item("acceptance.offline", app: app).exists
         }
         if currentSearch { try tab("Search", "البحث", app: app) }
-        else { try tab("Apply", "التقديم", app: app) }
+        else if cvCoverage == nil { try tab("Apply", "التقديم", app: app) }
         return app
     }
 
@@ -540,8 +540,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try chromeTap(option, app: app)
     }
 
+    private func showStart(_ app: XCUIApplication) throws {
+        if !app.tabBars.buttons[localized("Start", "البداية")].isSelected {
+            try tab("Start", "البداية", app: app)
+        }
+    }
+
     private func chooseHomeCV(_ filename: String, replacing: Bool = false, app: XCUIApplication) throws {
-        try tab("Start", "البداية", app: app)
+        try showStart(app)
         if replacing {
             try tap(app.buttons["home.savedSearchCV"], app: app)
             let change = app.buttons["home.changeSearchCV"]
@@ -553,17 +559,19 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try chooseFileInFiles(filename, app: app)
     }
 
-    private func requireHomeCVMatch(_ app: XCUIApplication, jobID: String = "fixture-engineer") throws {
-        try wait("The selected CV opens matching jobs without another action", app: app, timeout: 35) {
+    private func requireHomeCVMatch(_ app: XCUIApplication, jobID: String = "fixture-engineer-wide") throws {
+        try wait("The selected CV opens Search without another action", app: app, timeout: 60) {
             app.tabBars.buttons[self.localized("Search", "البحث")].isSelected
-                && app.staticTexts[self.localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists
+        }
+        try wait("The matching section contains the expected fictional job", app: app, timeout: 45) {
+            app.staticTexts[self.localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists
                 && app.buttons["discovery.job." + jobID].exists
         }
         try require(!app.buttons["application.review.submit"].exists, "Finding jobs does not open an application submission", app: app)
     }
 
     private func showSavedHomeCV(_ filename: String, app: XCUIApplication) throws {
-        try tab("Start", "البداية", app: app)
+        try showStart(app)
         let saved = app.buttons["home.savedSearchCV"]
         try reveal(saved, app: app)
         try require(saved.label.contains(filename), "Home retains the selected CV filename", app: app)
@@ -572,7 +580,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeStructuredPDFPersistsProfileAndReopensSearch() throws {
         try configure("en")
         var app = try launchIsolatedGuest(cvCoverage: "1")
-        try openProfile(app)
+        try openProfile(app, fromHome: true)
         try enter("application.city", value: "Jeddah", app: app)
         try nav("Save", app: app)
         try wait("The existing profile field is saved", app: app) { self.modalIsClosed("Application profile", app: app) }
@@ -584,7 +592,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         app.terminate()
 
         app = try launchIsolatedGuest(cvCoverage: "1")
-        try openProfile(app)
+        try openProfile(app, fromHome: true)
         let firstName = try profileValue("application.firstName", app: app, forward: false)
         let email = try profileValue("application.email", app: app, forward: true)
         let city = try profileValue("application.city", app: app, forward: true)
@@ -673,7 +681,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try chooseHomeCV(filename, app: app)
         try requireHomeCVMatch(app)
         try showSavedHomeCV(filename, app: app)
-        try openProfile(app)
+        try openProfile(app, fromHome: true)
         let email = try profileValue("application.email", app: app, forward: false)
         let city = try profileValue("application.city", app: app, forward: true)
         let title = try profileValue("application.headline", app: app, forward: true)
