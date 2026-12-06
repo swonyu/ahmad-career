@@ -1081,7 +1081,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let partial = item("profile.cvReview.partial", app: app)
         try reveal(partial, app: app)
         try wait("The on-device Arabic review warns that only part of the PDF was read", app: app, timeout: 60) {
-            partial.exists && partial.label == "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك."
+            partial.exists && partial.label == "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف \u{2068}PDF\u{2069} بنفسك."
         }
         captureCV("corrupt-arabic-partial-warning", app: app)
         try require(try profileValue("application.email", app: app, forward: false) == "testing@example.test",
