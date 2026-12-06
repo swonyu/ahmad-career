@@ -196,6 +196,27 @@ private final class AcceptanceSearchAlertDelayedService: CareerDiscoveryServing 
         return try await base.search(query, cursor: cursor)
     }
 }
+
+/// Converts a complete synthetic response into an old cached snapshot. A watch
+/// must reject it without advancing its successful baseline or advertising jobs.
+@MainActor
+private final class AcceptanceSearchAlertStaleCachedService: CareerDiscoveryServing {
+    private let base: any CareerDiscoveryServing
+    init(base: any CareerDiscoveryServing) { self.base = base }
+    func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
+    func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        let page = try await base.search(query, cursor: cursor)
+        let sources = page.sources.map { source in
+            DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: "cached", checkedAt: "2026-11-20T18:00:00.000Z",
+                availableCount: source.availableCount, matchedCount: source.matchedCount,
+                limited: source.limited, error: source.error)
+        }
+        return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt,
+            status: page.status, jobs: page.jobs, sources: sources, nextCursor: page.nextCursor,
+            totalMatches: page.totalMatches, limited: page.limited, notice: page.notice)
+    }
+}
 #endif
 
 struct SearchAlertPendingSummary: Codable, Equatable {
@@ -352,7 +373,9 @@ final class CareerSearchAlerts: ObservableObject {
     func configure(file: URL, service: any CareerDiscoveryServing, acceptanceRoot: URL? = nil) {
         self.service = service
         #if DEBUG
-        if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PARTIAL"] == "1" {
+        if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_STALE_CACHED"] == "1" {
+            self.service = AcceptanceSearchAlertStaleCachedService(base: service)
+        } else if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PARTIAL"] == "1" {
             self.service = AcceptanceSearchAlertPartialService()
         } else if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PARALLEL_CHECKS"] == "1" {
             self.service = AcceptanceSearchAlertDelayedService(base: service)
