@@ -236,6 +236,9 @@ struct CVProfileReaderCheck {
                 : "City: Riyadh\nEmail: ordinary@example.test"
             let employment = arabic ? "الخبرة العملية\n\(occupation) | شركة مثال | ٢٠٢١–٢٠٢٤"
                 : "Work Experience\n\(occupation) at Example Systems | 2021–2024"
+            let workSection = arabic ? "الخبرة" : "Work Experience"
+            let employer = arabic ? "شركة مثال" : "Example Gulf Services"
+            let projectSection = arabic ? "المهارات\nالمشاريع" : "Projects"
             let surname = arabic ? "الاسم الكامل: ندى \(occupation)" : "Name: Avery \(occupation)"
             let references = arabic ? "المراجع\nريم مثال\n\(occupation)" : "References\nRowan Example\n\(occupation)"
             let unrelated = arabic ? "المشاريع\nأرسلت سجلات المشروع إلى \(occupation)."
@@ -243,9 +246,12 @@ struct CVProfileReaderCheck {
             let cases: [(String, String, String?)] = [
                 ("header", [name, occupation, contact].joined(separator: "\n"), occupation),
                 ("single employment", [name, contact, employment].joined(separator: "\n"), occupation),
+                ("bulleted employment", [name, contact, workSection, "• \(occupation) | \(employer)"].joined(separator: "\n"), occupation),
                 ("surname only", [surname, contact].joined(separator: "\n"), nil),
                 ("referee title", [name, contact, references].joined(separator: "\n"), nil),
-                ("unrelated body sentence", [name, contact, unrelated].joined(separator: "\n"), nil)
+                ("bulleted referee title", [name, contact, references.replacingOccurrences(of: "\n\(occupation)", with: "\n• \(occupation)")].joined(separator: "\n"), nil),
+                ("unrelated body sentence", [name, contact, unrelated].joined(separator: "\n"), nil),
+                ("bulleted project entry", [name, contact, projectSection, "• \(occupation)"].joined(separator: "\n"), nil)
             ]
             for (label, text, expected) in cases {
                 let suggestions = CVProfileSuggestions(text: text, fingerprint: "fictional-ordinary-occupation")
@@ -259,7 +265,16 @@ struct CVProfileReaderCheck {
         }
         for failure in failures { print("FAIL ordinary CV: \(failure)") }
         guard failures.isEmpty else { exit(1) }
-        print("PASS ordinary CV occupations: 3 titles, 6 positive and 9 negative fictional cases")
+        let singleTitle = CVProfileSuggestions(text: """
+            Avery Example
+            City: Riyadh
+            Work Experience
+            - Accountant | Example Gulf Services
+            """, fingerprint: "fictional-bulleted-accountant")
+        check(CVProfileReader.jobSearchProfile(from: singleTitle).headline == "Accountant"
+            && singleTitle.sections.contains { $0.text.hasPrefix("- Accountant |") },
+              "A single-word work role with a dash bullet is searchable while the printed row remains intact")
+        print("PASS ordinary CV occupations: 4 titles, 10 positive and 15 negative fictional cases")
     }
 
     static func main() async throws {
@@ -419,6 +434,10 @@ struct CVProfileReaderCheck {
             let fixtures = [
                 ("CV-Home-Mixed.md", Data(markdown.utf8)),
                 ("CV-Home-Structured.pdf", role),
+                ("CV-Home-Bulleted-Experience.pdf", renderedTextPDF(
+                    "Name: Ada Example\nEmail: ada@example.test\nCity: Riyadh\nWork Experience\n• Software Engineer | Example Gulf Services")),
+                ("CV-Home-Bulleted-Experience-Arabic.txt", Data(
+                    "الاسم: مها مثال\nالمدينة: الرياض\nالخبرة\n• مهندسة برمجيات | شركة مثال".utf8)),
                 ("CV-Home-Accountant.pdf", textPDF("Full name: Ada Example\nEmail: ada@example.test\nTarget roles: Accountant\nCity: Riyadh")),
                 ("CV-Home-Partial.pdf", paginated([role] + filler)),
                 ("CV-Home-Role-On-Page-13.pdf", paginated(filler + [role])),

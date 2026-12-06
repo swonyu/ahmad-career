@@ -1029,11 +1029,12 @@ struct CVProfileSuggestions {
                 || Self.heading($0.title).contains("الخبرة")
                 || Self.heading($0.title).contains("الخبرات")
         }.flatMap { $0.text.components(separatedBy: .newlines) }
-        if let role = professional.lazy.compactMap(Self.jobTitleFromExperience).first(where: { $0.contains(" ") }) {
+        let workRoles = professional.lazy.compactMap { Self.jobTitleFromExperience($0, allowsListMarker: true) }
+        if let role = workRoles.first(where: { $0.contains(" ") }) {
             return role
         }
         if let field = lines.lazy.compactMap(Self.jobFieldFromDegree).first { return field }
-        return lines.lazy.compactMap(Self.jobTitleFromExperience).first
+        return lines.lazy.compactMap { Self.jobTitleFromExperience($0) }.first ?? workRoles.first
     }
 
     private static func jobFieldFromDegree(_ line: String) -> String? {
@@ -1050,8 +1051,11 @@ struct CVProfileSuggestions {
         return field
     }
 
-    private static func jobTitleFromExperience(_ line: String) -> String? {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
+    private static func jobTitleFromExperience(_ line: String, allowsListMarker: Bool = false) -> String? {
+        var trimmed = line.trimmingCharacters(in: .whitespaces)
+        if allowsListMarker {
+            trimmed = trimmed.replacingOccurrences(of: #"^(?:•\s*|[-–]\s+)"#, with: "", options: .regularExpression)
+        }
         guard let initial = trimmed.first, initial.isLetter || initial.isNumber else { return nil }
         let commonTitle = #"(?i)(?:^|\s)(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|intern(?:ship)?|assistant|associate|professor|tutor|editor|biologist|facilitator|cashier|mentor|advisor|adviser|librarian|instructor|fellow|supervisor|administrator|representative|volunteer|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?|مساعد[ة]?|متدرب[ة]?|معلم[ة]?|مشرف[ة]?|منسق[ة]?)$"#
         let undated = trimmed.replacingOccurrences(of: #"^(?:19|20)\d{2}(?:\s*[-–—]\s*(?:19|20)\d{2})?\s+"#,

@@ -1769,6 +1769,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testHomeBulletedWorkHistoryFindsJobs() throws {
+        for (language, filename) in [("en", "CV-Home-Bulleted-Experience.pdf"),
+                                     ("ar", "CV-Home-Bulleted-Experience-Arabic.txt")] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "1")
+            try chooseHomeCV(filename, app: app)
+            try requireHomeCVMatch(app)
+            try showSavedHomeCV(filename, app: app)
+            app.terminate()
+        }
+    }
+
     func testHomePartialPDFSearchShowsReadWarning() throws {
         try configure("en")
         let app = try launchIsolatedGuest(cvCoverage: "1")
