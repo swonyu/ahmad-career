@@ -1621,6 +1621,9 @@ final class CVJobSearch: ObservableObject {
     var otherJobs: [DiscoveryJob] { results.filter { !$0.basis.direct }.map(\.job) }
     var canLoadMore: Bool { !nextPages.isEmpty }
     var hasCVRole: Bool { !targets.isEmpty }
+    // Navigation exposes the search before its start task runs.
+    // An interrupted attempt has coverage gaps and must keep its recovery state.
+    var isAwaitingInitialSearch: Bool { hasCVRole && !started && !incomplete }
     var incomplete: Bool { !coverageGaps.isEmpty }
     var coverageWarning: String? {
         guard incomplete else { return nil }

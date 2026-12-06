@@ -316,6 +316,38 @@ struct Observation: Codable {
             locale: Locale(identifier: "en"), useAppleIntelligence: false)
         check(imported.suggestions != nil && !imported.searchProfile.headline.isEmpty,
               "actual reader extracts the fictional Software Engineer CV")
+        // Navigation publishes this object before its owned start task runs.
+        // A valid role with no request yet is not a completed zero-result search.
+        let pendingService = FixtureService(.empty)
+        let pending = CVJobSearch(profile: imported.searchProfile, service: pendingService)
+        check(pending.hasCVRole && !pending.isLoading && !pending.canLoadMore
+            && !pending.incomplete && pendingService.calls.isEmpty,
+            "the initial recognized-role search has not requested any source")
+        let pendingCopy = observe("awaiting_initial_search", pending, service: pendingService)
+        check(pendingCopy == ["Searching employer boards…"],
+            "a search awaiting its first request presents only searching, without a zero-result conclusion")
+        var filteredPending = Presenter(search: pending)
+        filteredPending.sector = .government
+        let filteredPendingCopy = filteredPending.body.entries.map(\.text)
+        check(filteredPendingCopy == ["Searching employer boards…"],
+            "initial filters do not turn an unstarted search into a filter-empty conclusion")
+
+        // Cancellation resets the start guard. Its incomplete result must remain
+        // distinguishable from an object whose first attempt has not begun.
+        let interruptedService = FixtureService(.empty)
+        let interrupted = CVJobSearch(profile: imported.searchProfile, service: interruptedService)
+        let interruptedTask = Task { @MainActor in await interrupted.start() }
+        interruptedTask.cancel()
+        await interruptedTask.value
+        check(interrupted.incomplete && !interrupted.isLoading && !interrupted.canLoadMore,
+            "an interrupted first attempt settles with incomplete coverage")
+        let interruptedCopy = observe("interrupted_initial_search", interrupted, service: interruptedService)
+        check(interruptedCopy.contains("Some job sources could not be fully checked.")
+            && interruptedCopy.contains("Retry this search")
+            && !interruptedCopy.contains("Searching employer boards…")
+            && !interruptedCopy.contains("No matching Saudi jobs posted in the last 30 days."),
+            "interruption retains its warning and recovery instead of an initial spinner or completed zero")
+
         var signatures: [String: [String]] = [:]
         for scenario in Scenario.allCases {
             let service = FixtureService(scenario)

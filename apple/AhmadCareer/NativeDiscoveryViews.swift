@@ -221,7 +221,7 @@ struct NativeCVJobResults: View {
                 if !otherJobs.isEmpty {
                     jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
                 }
-                if search.isLoading || (visible.isEmpty && search.canLoadMore) {
+                if search.isAwaitingInitialSearch || search.isLoading || (visible.isEmpty && search.canLoadMore) {
                     ProgressView(l10n("Searching employer boards…"))
                         .accessibilityIdentifier("cvResults.loading")
                 } else {
