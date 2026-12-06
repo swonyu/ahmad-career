@@ -395,6 +395,7 @@
 "Clear phone data" = "Clear phone data";
 "Clear search" = "Clear search";
 "Clear search filters" = "Clear search filters";
+"Clear title, location and remote filter" = "Clear title, location and remote filter";
 "Clear selection" = "Clear selection";
 "Clear service address" = "Clear service address";
 "Clear this chat?" = "Clear this chat?";
@@ -1285,6 +1286,7 @@
 "Receipt or record note" = "Receipt or record note";
 "Receipts" = "Receipts";
 "Recent Saudi jobs" = "Recent Saudi jobs";
+"Add your CV to find recent government and private jobs." = "Add your CV to find recent government and private jobs.";
 "Recent cached result" = "Recent cached result";
 "Recent cached results" = "Recent cached results";
 "Recheck listed deadline" = "Recheck listed deadline";

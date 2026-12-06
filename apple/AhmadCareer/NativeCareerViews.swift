@@ -37,16 +37,16 @@ enum NativeDesign {
                            blue: CGFloat(dark & 0xff) / 255, alpha: 1)
         })
     }
-    static let accent = adaptive(light: 0x5B50CE, dark: 0xA5ACFF)
-    static let actionFill = adaptive(light: 0x5B50CE, dark: 0xA5ACFF)
-    static let actionText = adaptive(light: 0xFFFFFF, dark: 0x151936)
-    static let canvas = adaptive(light: 0xF4F5FA, dark: 0x101322)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x191E33)
-    static let accentSurface = adaptive(light: 0xECEAFF, dark: 0x2A3153)
-    static let text = adaptive(light: .label, dark: 0xF3F0E9)
+    static let accent = adaptive(light: 0x5947B5, dark: 0xB8A8FF)
+    static let actionFill = accent
+    static let actionText = adaptive(light: 0xFFFFFF, dark: 0x17112E)
+    static let canvas = adaptive(light: 0xF5F4FA, dark: 0x0B1223)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x151E32)
+    static let accentSurface = adaptive(light: 0xEEEAFA, dark: 0x231F3E)
+    static let text = adaptive(light: .label, dark: 0xF4F3FB)
     // Opaque secondary ink keeps small instructions legible on light cards.
-    static let muted = adaptive(light: 0x54545A, dark: 0xBBC3DD)
-    static let border = adaptive(light: .separator, dark: 0x3B4563)
+    static let muted = adaptive(light: 0x535367, dark: 0xB9C2D8)
+    static let border = adaptive(light: .separator, dark: 0x343F56)
     static let danger = adaptive(light: .systemRed, dark: 0xFFB5C2)
 }
 
@@ -64,9 +64,9 @@ struct NativeScrollPalette: ViewModifier {
             .foregroundStyle(colorScheme == .dark ? NativeDesign.text : Color.primary,
                              NativeDesign.muted)
             .toolbarBackground(colorScheme == .dark ? AnyShapeStyle(NativeDesign.canvas) : AnyShapeStyle(.bar),
-                               for: .navigationBar, .tabBar)
+                               for: .navigationBar)
             .toolbarBackground(colorScheme == .dark ? .visible : .automatic,
-                               for: .navigationBar, .tabBar)
+                               for: .navigationBar)
     }
 }
 
@@ -431,7 +431,6 @@ private enum NativeStartSheet: String, Identifiable {
 
 private struct NativeShortlistScreen: View {
     @NativeLocalization private var l10n
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: NativeCareerStore
     @EnvironmentObject private var applications: NativeApplicationsStore
     @EnvironmentObject private var navigation: NativeCareerNavigation
@@ -454,36 +453,51 @@ private struct NativeShortlistScreen: View {
         let isReady = readiness.nameReady && readiness.emailReady && hasCV
         NativeList {
             Section {
-                Button { choosingCV = true } label: {
-                    HStack(spacing: 14) {
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Image(systemName: "magnifyingglass").font(.title2.weight(.medium))
-                        }
-                        Text(l10n("Find jobs from my CV")).font(.title2.weight(.semibold))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(l10n("Recent Saudi jobs"))
+                        .font(.title.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(l10n("Add your CV to find recent government and private jobs."))
+                        .font(.subheadline)
+                        .foregroundStyle(NativeDesign.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { choosingCV = true } label: {
+                        Label(l10n("Find jobs from my CV"), systemImage: "doc.badge.plus")
+                            .font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Image(systemName: "arrow.forward").font(.body.weight(.semibold))
-                        }
+                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .foregroundStyle(NativeDesign.actionText)
+                            .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 14))
+                            .contentShape(Rectangle())
                     }
-                    .padding(20).frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-                    .foregroundStyle(NativeDesign.actionText)
-                    .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(readingCV).accessibilityIdentifier("home.addCV")
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                if readingCV {
-                    ProgressView(l10n("Reading your CV…")).accessibilityIdentifier("home.readingCV")
+                    .buttonStyle(.borderless)
+                    .disabled(readingCV)
+                    .opacity(readingCV ? 0.65 : 1)
+                    .accessibilityIdentifier("home.addCV")
+                    if readingCV {
+                        ProgressView(l10n("Reading your CV…")).accessibilityIdentifier("home.readingCV")
+                    }
+                    if let cvSearchIssue {
+                        Text(l10n.message(cvSearchIssue))
+                            .foregroundStyle(NativeDesign.danger)
+                            .accessibilityIdentifier("home.cvSearchIssue")
+                    }
+                    Button { navigation.openSearchForm() } label: {
+                        Label(l10n("Search jobs"), systemImage: "magnifyingglass")
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("home.discover")
                 }
-                if let cvSearchIssue {
-                    Text(l10n.message(cvSearchIssue))
-                        .foregroundStyle(NativeDesign.danger)
-                        .accessibilityIdentifier("home.cvSearchIssue")
-                }
-                Button { navigation.openSearchForm() } label: {
-                    Label(l10n("Search jobs"), systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }.accessibilityIdentifier("home.discover")
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 22))
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
             if !isReady { signIn }
             Section(l10n("Profile and résumé")) {
@@ -708,7 +722,9 @@ private struct NativeSavedScreen: View {
                 Picker(selection: $filter) {
                     ForEach(NativeSavedFilter.allCases) { Text(l10n($0.rawValue)).tag($0) }
                 } label: {
-                    if !dynamicTypeSize.isAccessibilitySize { Text(l10n("Show")) }
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Label(l10n("Show"), systemImage: "line.3.horizontal.decrease")
+                    }
                 }
                 .pickerStyle(.menu)
                 .accessibilityLabel(l10n("Show"))
@@ -717,13 +733,35 @@ private struct NativeSavedScreen: View {
             }
             if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
                 Section {
-                    NativeEmpty(title: "No saved jobs yet", message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.", icon: "heart")
-                    Button(l10n("Find opportunities")) { navigation.selectedTab = 1 }
-                    Button { adding = true } label: {
-                        Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"), systemImage: "link")
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.accessibilityIdentifier("saved.addJobLink")
+                    VStack(alignment: .leading, spacing: 4) {
+                        NativeEmpty(title: "No saved jobs yet",
+                                    message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.",
+                                    icon: "heart")
+                        Button { navigation.selectedTab = 1 } label: {
+                            Label(l10n("Find opportunities"), systemImage: "magnifyingglass")
+                                .font(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(NativeDesign.actionText)
+                                .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 13))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        Button { adding = true } label: {
+                            Label(l10n(applications.opportunityDraft.hasContent ? "Continue job draft" : "Add a job link"),
+                                  systemImage: "link")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("saved.addJobLink")
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 20))
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
             } else if let recovery = savedEmptyRecovery {
                 Section {
@@ -1925,22 +1963,27 @@ private struct NativeSettingsScreen: View {
     @AppStorage(NativeLanguage.storageKey) private var language = NativeLanguage.system.rawValue
     @State private var connectionSheet = false
     private var selectedAppearance: NativeAppearance { NativeAppearance(rawValue: appearance) ?? .system }
-    private var appearanceOptions: some View {
-        ForEach(NativeAppearance.allCases) { option in
-            Button { appearance = option.rawValue } label: {
-                Label(l10n(option.title), systemImage: option.symbol)
-                    .font(.subheadline.weight(selectedAppearance == option ? .semibold : .regular))
-                    .padding(.horizontal, 12).frame(minHeight: 44)
-                    .foregroundStyle(selectedAppearance == option ? NativeDesign.actionText : NativeDesign.text)
-                    .background(selectedAppearance == option ? NativeDesign.actionFill : NativeDesign.canvas, in: Capsule())
-            }.buttonStyle(.plain)
-                .accessibilityLabel(l10n(option.title))
-                .accessibilityAddTraits(selectedAppearance == option ? .isSelected : [])
-                .accessibilityIdentifier("settings.appearance." + option.rawValue)
-        }
-    }
     var body: some View {
         NativeList {
+            Section(l10n("Your workspace")) {
+                NavigationLink { NativeProfileScreen() } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(l10n("Profile")).font(.headline)
+                            Text(l10n("Your details, résumé and preferences"))
+                                .font(.subheadline).foregroundStyle(NativeDesign.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }.padding(.vertical, 6)
+                    } icon: {
+                        Image(systemName: "person.crop.circle").font(.title3)
+                            .foregroundStyle(NativeDesign.accent)
+                    }
+                }.accessibilityIdentifier("settings.profile")
+                Button { connectionSheet = true } label: {
+                    Label(l10n("Application connection"), systemImage: "link")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }.accessibilityIdentifier("settings.connection")
+            }
             Section {
                 ForEach(NativeLanguage.allCases) { option in
                     Button {
@@ -1961,38 +2004,29 @@ private struct NativeSettingsScreen: View {
                     .accessibilityIdentifier("settings.language." + option.rawValue)
                 }
             } header: { Text(l10n("Language")) }
-            Section {
-                NavigationLink { NativeProfileScreen() } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(l10n("Profile")).font(.headline)
-                            Text(l10n("Your details, résumé and preferences")).font(.subheadline).foregroundStyle(.secondary)
+            Section(l10n("Appearance")) {
+                ForEach(NativeAppearance.allCases) { option in
+                    let selected = selectedAppearance == option
+                    Button { appearance = option.rawValue } label: {
+                        HStack(spacing: 12) {
+                            Label(l10n(option.title), systemImage: option.symbol)
+                                .labelStyle(.titleAndIcon)
                                 .fixedSize(horizontal: false, vertical: true)
-                        }.padding(.vertical, 5)
-                    } icon: { Image(systemName: "person.crop.circle").foregroundStyle(NativeDesign.accent) }
-                }.accessibilityIdentifier("settings.profile")
-                NavigationLink {
-                    NativeList {
-                        Section {
-                            Toggle(l10n("Show employer labels in Search"), isOn: tools.employerLabels)
-                                .accessibilityIdentifier("tools.employerLabels")
-                            Toggle(l10n("Show posting analysis in job details"), isOn: tools.postingAnalysis)
-                                .accessibilityIdentifier("tools.postingAnalysis")
-                        } footer: { Text(l10n("These choices are saved for this workspace on this iPhone.")) }
-                        Section { ShortcutsLink() }
+                            Spacer(minLength: 0)
+                            if selected {
+                                Image(systemName: "checkmark").foregroundStyle(NativeDesign.accent)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .navigationTitle(l10n("Optional tools"))
-                } label: {
-                    Label(l10n("Optional tools"), systemImage: "slider.horizontal.3")
-                }.accessibilityIdentifier("settings.tools")
-
-            }
-            Section {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { appearanceOptions }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 4) { appearanceOptions }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(l10n(option.title))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("settings.appearance." + option.rawValue)
                 }
-            } header: { Text(l10n("Appearance")) }
+            }
             Section {
                 Toggle(l10n("Follow-up reminders"), isOn: Binding(get: { remind }, set: { enabled in
                     remind = enabled
@@ -2024,11 +2058,21 @@ private struct NativeSettingsScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.followUpScheduleNote")
             }
-            Section(l10n("Your workspace")) {
-                Button { connectionSheet = true } label: {
-                    Label(l10n("Application connection"), systemImage: "link")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }.accessibilityIdentifier("settings.connection")
+            Section {
+                NavigationLink {
+                    NativeList {
+                        Section {
+                            Toggle(l10n("Show employer labels in Search"), isOn: tools.employerLabels)
+                                .accessibilityIdentifier("tools.employerLabels")
+                            Toggle(l10n("Show posting analysis in job details"), isOn: tools.postingAnalysis)
+                                .accessibilityIdentifier("tools.postingAnalysis")
+                        } footer: { Text(l10n("These choices are saved for this workspace on this iPhone.")) }
+                        Section { ShortcutsLink() }
+                    }
+                    .navigationTitle(l10n("Optional tools"))
+                } label: {
+                    Label(l10n("Optional tools"), systemImage: "slider.horizontal.3")
+                }.accessibilityIdentifier("settings.tools")
                 NavigationLink { NativePhoneDataScreen(model: applications) } label: {
                     Label(l10n("Phone data and recovery"), systemImage: "externaldrive")
                 }.accessibilityIdentifier("settings.data")

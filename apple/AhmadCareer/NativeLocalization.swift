@@ -274,6 +274,18 @@ struct NativeCopy {
         formatter.timeStyle = includeTime ? .short : .none
         return formatter.string(from: date)
     }
+
+    func postingAge(_ published: Date, now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh") ?? .gmt
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: published),
+                                          to: calendar.startOfDay(for: now)).day ?? -1
+        guard (0...30).contains(days) else { return date(published) }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        return formatter.localizedString(from: DateComponents(day: -days))
+    }
 }
 
 

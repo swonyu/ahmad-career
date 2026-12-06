@@ -146,13 +146,13 @@ struct NativeCVJobResults: View {
                 let employer = [job.company, job.location].filter { !$0.isEmpty }.joined(separator: " · ")
                 let sector = DiscoveryPresentation.employerType(job)
                 let publication = DiscoveryPresentation.employerDate(job).flatMap {
-                    $0.published ? l10n.format("Published {0}", [l10n.date($0.date)]) : nil
+                    $0.published ? l10n.postingAge($0.date) : nil
                 }
                 let sectorLabel = sector.map { l10n($0 == .government ? "Government role" : "Startup") }
                 let details = [sectorLabel, publication]
                     .compactMap { $0 }.joined(separator: " · ")
 
-                NavigationLink { NativeDiscoveryJobDetail(job: job, restored: false) } label: {
+                NativeDiscoveryListingRow(job: job, restored: false) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(job.title)
                             .font(.headline)
@@ -166,11 +166,7 @@ struct NativeCVJobResults: View {
                                 .foregroundStyle(sector == nil ? NativeDesign.muted : NativeDesign.accent)
                         }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 44, alignment: .leading)
-                    .padding(.vertical, 4)
                 }
-                .accessibilityIdentifier("discovery.job.\(job.id)")
                 .listRowBackground(Color.clear)
             }
         } header: {
@@ -179,6 +175,64 @@ struct NativeCVJobResults: View {
                 .foregroundStyle(NativeDesign.muted)
                 .textCase(nil)
         }
+    }
+}
+
+private struct NativeDiscoveryListingRow<Content: View>: View {
+    @NativeLocalization private var l10n
+    @EnvironmentObject private var applications: NativeApplicationsStore
+    @State private var feedback: String?
+    let job: DiscoveryJob
+    let restored: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let saved = applications.containsOpportunity(url: job.url)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                NavigationLink { NativeDiscoveryJobDetail(job: job, restored: restored) } label: {
+                    content()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("discovery.job.\(job.id)")
+                Button {
+                    feedback = nil
+                    let scope = applications.workspaceScope
+                    Task {
+                        let persisted = await applications.saveDiscoveredOpportunity(job)
+                        guard applications.workspaceScope == scope else { return }
+                        if !persisted || (applications.connected &&
+                            applications.savedBookmark(for: job.url)?["localOnly"]?.bool == true) {
+                            feedback = applications.message
+                        }
+                    }
+                } label: {
+                    Image(systemName: saved ? "bookmark.fill" : "bookmark")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(NativeDesign.accent)
+                        .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 11))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(saved || applications.busy)
+                .accessibilityLabel(l10n(saved ? "Saved for application review" : "Save opportunity"))
+                .accessibilityAddTraits(saved ? .isSelected : [])
+                .accessibilityIdentifier("discovery.quickSave.\(job.id)")
+            }
+            if let feedback {
+                Text(l10n.message(feedback))
+                    .font(.footnote)
+                    .foregroundStyle(saved ? NativeDesign.muted : NativeDesign.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("discovery.quickSaveFeedback.\(job.id)")
+            }
+        }
+        .padding(.vertical, 7)
+        .onChange(of: applications.workspaceScope) { _ in feedback = nil }
     }
 }
 
@@ -321,15 +375,36 @@ struct NativeDiscoveryScreen: View {
                 Toggle(l10n(dynamicTypeSize.isAccessibilitySize ? "Remote" : "Remote roles only"), isOn: $discovery.query.remoteOnly)
                     .accessibilityLabel(l10n("Remote roles only"))
                     .accessibilityIdentifier("discovery.remote")
+                if !discovery.query.keywords.isEmpty || !discovery.query.location.isEmpty || discovery.query.remoteOnly {
+                    Button {
+                        focusedField = nil
+                        discovery.query = DiscoveryQuery(sources: discovery.query.sources)
+                    } label: {
+                        Label(l10n("Clear title, location and remote filter"), systemImage: "xmark.circle")
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 44, alignment: .leading)
+                    }
+                    .disabled(discovery.isSearching)
+                    .accessibilityIdentifier("discovery.clearCriteria")
+                }
                 if discovery.isSearching {
                     ProgressView(l10n("Checking your employer boards…"))
                     Button(l10n("Cancel search"), role: .cancel) { discovery.cancelSearch() }
                         .accessibilityIdentifier("discovery.cancel")
                 } else {
                     Button(action: beginSearch) {
-                        Label(searchTitle, systemImage: "magnifyingglass").font(.headline).padding(.vertical, 6)
+                        Label(searchTitle, systemImage: "magnifyingglass")
+                            .font(.headline)
+                            .padding(.horizontal, 12).padding(.vertical, 10)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .foregroundStyle(NativeDesign.actionText)
+                            .background(NativeDesign.actionFill, in: RoundedRectangle(cornerRadius: 13))
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                     .disabled(waitingForRetry)
+                    .opacity(waitingForRetry ? 0.65 : 1)
                     .accessibilityLabel(l10n("Search jobs"))
                     .accessibilityIdentifier("discovery.search")
                     if waitingForRetry, let retry = discovery.retryAfter {
@@ -588,15 +663,16 @@ struct NativeDiscoveryScreen: View {
                             NativeSearchInlineAdCard(candidate: presentedSearchAd,
                                                      onImpression: { confirmSearchAdImpression(token, session: adSession) })
                         }
-                        NavigationLink { NativeDiscoveryJobDetail(job: job, restored: showingEarlierResults) } label: {
+                        NativeDiscoveryListingRow(job: job, restored: showingEarlierResults) {
                             VStack(alignment: .leading, spacing: 7) {
+                                Text(job.title).font(.headline).foregroundStyle(NativeDesign.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(job.company).font(.subheadline).foregroundStyle(NativeDesign.muted)
                                 if discovery.newJobIDs.contains(job.id) {
                                     Label(l10n("New to this search"), systemImage: "sparkle")
                                         .font(.caption.weight(.semibold)).foregroundStyle(NativeDesign.accent)
                                         .accessibilityIdentifier("discovery.new.\(job.id)")
                                 }
-                                Text(job.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                                Text(job.company).font(.subheadline).foregroundStyle(.secondary)
                                 if tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
                                     Label(l10n(employerType.labelKey), systemImage: employerType.symbolName)
                                         .font(.caption).foregroundStyle(.secondary)
@@ -608,12 +684,12 @@ struct NativeDiscoveryScreen: View {
                                 let location = job.location.isEmpty ? l10n("Location not specified") : job.location
                                 let displayLocation = arabicResults ? "\u{2068}" + location + "\u{2069}" : location
                                 let date = DiscoveryPresentation.employerDate(job)
-                                Text(displayLocation + (date.map { " · " + l10n($0.published ? "Posted" : "Employer updated") + ": " + l10n.date($0.date) } ?? ""))
-                                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Text(displayLocation + (date.map { " · " + l10n($0.published ? "Posted" : "Employer updated") + " " + l10n.postingAge($0.date) } ?? ""))
+                                    .font(.caption).foregroundStyle(NativeDesign.muted).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.job.metadata.\(job.id)")
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
                                 if job.stale || showingEarlierResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
-                            }.padding(.vertical, 6)
+                            }
                         }
                         .background {
                             if index == 0 {
@@ -623,7 +699,6 @@ struct NativeDiscoveryScreen: View {
                                 }
                             }
                         }
-                        .accessibilityIdentifier("discovery.job.\(job.id)")
                         .id("discovery.result." + job.id)
                     }
                     if discovery.canLoadMore {
@@ -1200,8 +1275,16 @@ private struct NativeDiscoveryJobDetail: View {
     var body: some View {
         NativeList {
             Section {
-                Text(job.title).font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                Text(job.company).font(.headline)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(job.title).font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(job.company).font(.headline).foregroundStyle(NativeDesign.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
+                        .font(.subheadline).foregroundStyle(NativeDesign.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 8)
                 if tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
                     let label = l10n(employerType.labelKey)
                     Label(label, systemImage: employerType.symbolName)
@@ -1211,7 +1294,6 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityLabel(label)
                         .accessibilityIdentifier("discovery.detail.employerType")
                 }
-                Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                 if job.remote == true { Label(l10n("Remote wording found · confirm eligible locations"), systemImage: "globe") }
                 if let freshness = DiscoveryPresentation.detailFreshnessKey(stale: job.stale, restored: restored) {
                     let warning = l10n(freshness)
@@ -1221,14 +1303,21 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityLabel(warning)
                         .accessibilityIdentifier("discovery.detail.freshness")
                 }
+                if let employerDate = DiscoveryPresentation.employerDate(job) {
+                    LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
+                                   value: l10n.date(employerDate.date))
+                }
             }
-            if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
-                NativeJobPostingAnalysis(source: source, currentPosting: currentPosting)
-                    .id(source).id(l10n.locale).id(applications.workspaceScope)
-            }
-            if !job.summary.isEmpty { Section(l10n("From the employer posting")) { Text(job.summary).textSelection(.enabled) } }
             Section {
+                if let url = MobileApplicationPolicy.jobURL(job.url) {
+                    Link(destination: url) {
+                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
+                              systemImage: "arrow.up.right.square")
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("discovery.externalPosting")
+                }
                 if saved {
                     Label(savedStatus, systemImage: "checkmark.circle")
                         .accessibilityIdentifier("discovery.saved")
@@ -1256,16 +1345,24 @@ private struct NativeDiscoveryJobDetail: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("discovery.saveFeedback")
                 }
-                if let url = MobileApplicationPolicy.jobURL(job.url) {
-                    Link(destination: url) {
-                        Label(l10n(DiscoveryPresentation.detailExternalLinkKey(job: job, restored: restored)),
-                              systemImage: "arrow.up.right.square")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.accessibilityIdentifier("discovery.externalPosting")
+                if MobileApplicationPolicy.jobURL(job.url) != nil {
                     NativeJobShare(title: job.title, company: job.company, sourceName: job.sourceName, link: job.url)
                 }
             } footer: {
                 Text(l10n("Saving copies this public link and role details into your application workspace. It does not send your profile or submit an application. Confirm qualifications, pay, work authorization and location with the employer."))
+            }
+            if !job.summary.isEmpty {
+                Section(l10n("From the employer posting")) {
+                    Text(job.summary)
+                        .foregroundStyle(NativeDesign.text)
+                        .lineSpacing(4)
+                        .textSelection(.enabled)
+                }
+            }
+            if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
+                NativeJobPostingAnalysis(source: source, currentPosting: currentPosting)
+                    .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
             Section(l10n("Source and freshness")) {
                 LabeledContent(l10n("Employer board"), value: DiscoveryPresentation.directoryBoardLine(name: job.sourceName, boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar"))
@@ -1274,10 +1371,6 @@ private struct NativeDiscoveryJobDetail: View {
                 LabeledContent(l10n("Provider"), value: providers[job.provider] ?? job.sourceName)
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
                     LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
-                }
-                if let employerDate = DiscoveryPresentation.employerDate(job) {
-                    LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
-                                   value: l10n.date(employerDate.date))
                 }
                 Text(l10n("A listing may change or close after it was checked."))
                     .font(.footnote).foregroundStyle(.secondary)

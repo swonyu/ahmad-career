@@ -395,6 +395,7 @@
 "Clear phone data" = "مسح بيانات الهاتف";
 "Clear search" = "مسح البحث";
 "Clear search filters" = "مسح مرشحات البحث";
+"Clear title, location and remote filter" = "مسح المسمى والموقع وخيار العمل عن بُعد";
 "Clear selection" = "مسح الاختيار";
 "Clear service address" = "مسح عنوان الخدمة";
 "Clear this chat?" = "هل تريد مسح هذه المحادثة؟";
@@ -1285,6 +1286,7 @@
 "Receipt or record note" = "ملاحظة الإيصال أو السجل";
 "Receipts" = "إيصالات الإرسال";
 "Recent Saudi jobs" = "وظائف حديثة في السعودية";
+"Add your CV to find recent government and private jobs." = "أضف سيرتك الذاتية للعثور على وظائف حديثة في القطاعين الحكومي والخاص.";
 "Recent cached result" = "نتيجة حديثة محفوظة مؤقتًا";
 "Recent cached results" = "نتائج حديثة محفوظة مؤقتًا";
 "Recheck listed deadline" = "أعد التحقق من الموعد المذكور";

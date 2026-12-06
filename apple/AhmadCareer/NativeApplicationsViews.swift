@@ -243,7 +243,11 @@ struct NativeApplicationsScreen: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                header
+                if model.mode == "test" {
+                    Label(l10n("TEST WORKSPACE"), systemImage: "testtube.2")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(ApplyDesign.accent)
+                }
                 NativeHistoricalRecovery(model: model)
                 if let message = model.message {
                     HStack(alignment: .top, spacing: 10) {
@@ -257,8 +261,8 @@ struct NativeApplicationsScreen: View {
                     .padding(15).background(ApplyDesign.card, in: RoundedRectangle(cornerRadius: 16))
                     .accessibilityElement(children: .contain)
                 }
-                if !model.connected { manualApplicationGuide }
                 profileCard
+                if !model.connected { manualApplicationGuide }
                 if model.connected && model.mode != "test" && model.liveSubmissionEnabled != true {
                     submissionAvailability
                 }
@@ -352,7 +356,7 @@ struct NativeApplicationsScreen: View {
         .modifier(NativeScrollPalette())
         .accessibilityIdentifier("applications.content")
         .background(ApplyDesign.canvas)
-        .navigationTitle(l10n("Career Finder"))
+        .navigationTitle(l10n("Applications"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -386,21 +390,6 @@ struct NativeApplicationsScreen: View {
         .refreshable { await model.refresh() }
         .task(id: shortcutReviews.request?.id) { openShortcutReview() }
         .onChange(of: navigation.selectedTab) { _ in openShortcutReview() }
-    }
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if model.mode == "test" || !dynamicTypeSize.isAccessibilitySize {
-                HStack(spacing: 6) {
-                    Image(systemName: model.mode == "test" ? "testtube.2" : "sparkle")
-                    Text(l10n(model.mode == "test" ? "TEST WORKSPACE" : "APPLICATIONS"))
-                        .font(.caption.weight(.semibold))
-                        .tracking(l10n.locale.language.languageCode?.identifier == "ar" ? 0 : 1.8)
-                }.foregroundStyle(ApplyDesign.accent)
-            }
-            Text(l10n("Applications"))
-                .font(.system(.title, design: .default, weight: .semibold))
-                .fixedSize(horizontal: false, vertical: true)
-        }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var manualApplicationGuide: some View {
         VStack(alignment: .leading, spacing: 10) {

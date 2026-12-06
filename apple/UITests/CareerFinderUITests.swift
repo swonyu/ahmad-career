@@ -1101,7 +1101,9 @@ final class CareerFinderUITests: XCTestCase {
             cancel.element.tap()
             XCTAssertTrue(app.tabBars.buttons[language == "(ar)" ? "البداية" : "Start"].isSelected,
                           "Cancelling Files returns directly to Start")
-            XCTAssertTrue(app.buttons["home.addCV"].isHittable,
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                !files.exists && app.buttons["home.addCV"].isHittable
+            }, .completed,
                           "Cancelling selection leaves the Home CV need unchanged")
             app.terminate()
             app = launch(id: id, languages: language)
@@ -1120,6 +1122,24 @@ final class CareerFinderUITests: XCTestCase {
             reveal(discover, in: app); discover.tap()
             XCTAssertTrue(app.tabBars.buttons[searchTab].isSelected, "The first-run search action opens the native Search tab")
             XCTAssertTrue(app.textFields["discovery.keywords"].waitForExistence(timeout: 5))
+            capture("redesign-search-" + suffix, app: app)
+            tab(language == "(ar)" ? "التقديم" : "Apply", in: app)
+            XCTAssertTrue(app.buttons["applications.profile"].exists)
+            capture("redesign-apply-" + suffix, app: app)
+            tab(language == "(ar)" ? "المحفوظات" : "Saved", in: app)
+            XCTAssertTrue(element("saved.filter", app: app).exists)
+            capture("redesign-saved-" + suffix, app: app)
+            tab(language == "(ar)" ? "الإعدادات" : "Settings", in: app)
+            XCTAssertTrue(element("settings.profile", app: app).exists)
+            capture("redesign-settings-" + suffix, app: app)
+            let appearanceTitles = language == "(ar)" ? ["النظام", "فاتح", "داكن"] : ["System", "Light", "Dark"]
+            for (key, title) in zip(["system", "light", "dark"], appearanceTitles) {
+                let choice = app.buttons["settings.appearance." + key]
+                reveal(choice, in: app)
+                XCTAssertTrue(choice.isHittable)
+                XCTAssertEqual(choice.label, title)
+            }
+            capture("redesign-appearance-" + suffix, app: app)
             app.terminate()
         }
     }
@@ -2740,6 +2760,46 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(select.label.hasPrefix("Interface designer at Synthetic employer, Location: "),
                       "The discovered role, employer and location must be announced in the actual application workspace")
         capture("07-discovery-to-application-workspace", app: app)
+    }
+
+    @MainActor
+    func testDiscoveryQuickSaveAndClearingSearchFilters() {
+        let app = launch(discoveryDates: true)
+        tab("Search", in: app)
+        let remote = app.switches["discovery.remote"]
+        reveal(remote, in: app)
+        remote.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) { remote.value as? String == "1" }, .completed)
+        let clear = app.buttons["discovery.clearCriteria"]
+        reveal(clear, in: app)
+        clear.tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) {
+            remote.value as? String == "0" && !clear.exists
+        }, .completed)
+        let search = app.buttons["discovery.search"]
+        reveal(search, in: app)
+        search.tap()
+        let bookmark = app.buttons["discovery.quickSave.fixture-design"]
+        reveal(bookmark, in: app)
+        guard bookmark.isHittable else { return XCTFail("The search result's bookmark can be tapped") }
+        XCTAssertGreaterThanOrEqual(min(bookmark.frame.width, bookmark.frame.height), 44)
+        bookmark.tap()
+        XCTAssertEqual(waitForObservation(timeout: 5) {
+            bookmark.label == "Saved for application review"
+        }, .completed)
+        XCTAssertTrue(app.tabBars.buttons["Search"].isSelected)
+        XCTAssertFalse(app.navigationBars["Opportunity"].exists, "Saving from a row keeps the search open")
+        capture("redesign-search-quick-save", app: app)
+        let role = element("discovery.job.fixture-design", app: app)
+        reveal(role, in: app)
+        role.tap()
+        XCTAssertTrue(app.navigationBars["Opportunity"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("discovery.saved", app: app).exists)
+        capture("redesign-job-detail", app: app)
+        tab("Saved", in: app)
+        let saved = app.staticTexts["Interface designer"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Interface designer").count, 1)
     }
 
     @MainActor
@@ -4830,7 +4890,7 @@ final class CareerFinderUITests: XCTestCase {
         reveal(automatic, in: app); automatic.tap()
         XCTAssertTrue(automatic.isSelected)
         let profile = app.buttons["settings.profile"]
-        reveal(profile, in: app); profile.tap()
+        revealTowardTop(profile, in: app, swipes: 6); profile.tap()
         XCTAssertTrue(app.navigationBars["Your profile"].waitForExistence(timeout: 5))
         let openProfile = app.buttons["profile.applicationProfile"]
         XCTAssertTrue(openProfile.waitForExistence(timeout: 5) && openProfile.isHittable,
