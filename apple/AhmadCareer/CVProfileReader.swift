@@ -493,25 +493,49 @@ enum CVProfileReader {
         guard let pageInfo = pdfPage.dictionary,
               CGPDFDictionaryGetDictionary(pageInfo, "Resources", &resources), let resources,
               CGPDFDictionaryGetDictionary(resources, "XObject", &xObjects), let xObjects else { return false }
-        var found = false
-        CGPDFDictionaryApplyBlock(xObjects, { _, object, _ in
-            var stream: CGPDFStreamRef?
-            guard CGPDFObjectGetValue(object, .stream, &stream), let stream else { return true }
-            guard let info = CGPDFStreamGetDictionary(stream) else { return true }
-            var subtype: UnsafePointer<CChar>?
-            var width: CGPDFInteger = 0
-            var height: CGPDFInteger = 0
-            if CGPDFDictionaryGetName(info, "Subtype", &subtype),
-               subtype.map({ String(cString: $0) }) == "Image",
-               CGPDFDictionaryGetInteger(info, "Width", &width),
-               CGPDFDictionaryGetInteger(info, "Height", &height),
-               width >= 400, height >= 400 {
-                found = true
-                return false
-            }
-            return true
-        }, nil)
-        return found
+        // Exporters can wrap scanned CV sections in reusable Form XObjects.
+        // Walk their resources too; a readable page header must not hide those scans.
+        var pending = [xObjects]
+        var visitedForms: Set<CGPDFStreamRef> = []
+        var inspectedObjects = 0
+        while let objects = pending.popLast() {
+            var needsOCR = false
+            CGPDFDictionaryApplyBlock(objects, { _, object, _ in
+                inspectedObjects += 1
+                // Bound unusual resource graphs. OCR is already bounded per page,
+                // so prefer it when the resource inspection budget is exhausted.
+                guard inspectedObjects <= 256 else { needsOCR = true; return false }
+                var stream: CGPDFStreamRef?
+                guard CGPDFObjectGetValue(object, .stream, &stream), let stream,
+                      let info = CGPDFStreamGetDictionary(stream) else { return true }
+                var subtype: UnsafePointer<CChar>?
+                guard CGPDFDictionaryGetName(info, "Subtype", &subtype), let subtype else { return true }
+                switch String(cString: subtype) {
+                case "Image":
+                    var width: CGPDFInteger = 0
+                    var height: CGPDFInteger = 0
+                    if CGPDFDictionaryGetInteger(info, "Width", &width),
+                       CGPDFDictionaryGetInteger(info, "Height", &height),
+                       width >= 400, height >= 400 {
+                        needsOCR = true
+                        return false
+                    }
+                case "Form":
+                    guard visitedForms.insert(stream).inserted else { return true }
+                    var formResources: CGPDFDictionaryRef?
+                    var children: CGPDFDictionaryRef?
+                    if CGPDFDictionaryGetDictionary(info, "Resources", &formResources), let formResources,
+                       CGPDFDictionaryGetDictionary(formResources, "XObject", &children), let children {
+                        pending.append(children)
+                    }
+                default:
+                    break
+                }
+                return true
+            }, nil)
+            if needsOCR { return true }
+        }
+        return false
     }
 
     private static func render(page: PDFPage) -> CGImage? {
