@@ -22,7 +22,7 @@ final class SearchAlertWriteRecoveryTests: XCTestCase {
         XCTAssertTrue(formatted.contains("\u{2068}Finder\u{2069}"))
         XCTAssertTrue(formatted.contains("\u{2068}QA\u{2069}"))
 
-        let importedCV = "CV: Saleh Alayed — Python / SQL"
+        let importedCV = "CV: Fictional Candidate — Python / SQL"
         let employerText = "Apply via Greenhouse: https://example.test/jobs/123"
         XCTAssertEqual(copy.displayValue(.string(importedCV)), importedCV)
         XCTAssertEqual(copy.displayValue(.string(employerText)), employerText)
