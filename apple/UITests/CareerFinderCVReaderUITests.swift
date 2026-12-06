@@ -1130,6 +1130,23 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         !app.buttons["discovery.job.headcount:sa:fixture-software-tamheer"].exists,
                 "The CV gets an Arabic accounting job labeled Tamheer without other programs or occupations", app: app)
             captureCV("home-cv-tamheer-match-" + language, app: app)
+            try tap(match, app: app)
+            let detail = app.navigationBars[localized("Opportunity", "فرصة")]
+            try wait("The selected Tamheer posting opens in detail", app: app) { detail.exists }
+            let posting = item("discovery.externalPosting", app: app)
+            try reveal(posting, app: app)
+            try require(posting.label == localized("Apply on the employer’s website", "التقديم عبر موقع جهة العمل"),
+                        "The employer posting remains the application action", app: app)
+            let disclosure = app.staticTexts["discovery.detail.program.eligibility"]
+            try reveal(disclosure, app: app)
+            try require(disclosure.label.contains(localized("Tamheer", "تمهير")) &&
+                        disclosure.label.contains(localized("Your eligibility is unverified.", "لم يتم التحقق من أهليتك.")),
+                "The program title keeps personal eligibility unverified in both languages", app: app)
+            let guidance = item("discovery.detail.program.guidance", app: app)
+            try reveal(guidance, app: app)
+            try require(guidance.label == localized("Official Tamheer rules (HRDF)", "شروط تمهير الرسمية لدى هدف"),
+                        "Public program rules are a separate action", app: app)
+            captureCV("home-cv-tamheer-guidance-" + language, app: app)
             app.terminate()
         }
     }

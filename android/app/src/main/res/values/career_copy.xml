@@ -761,6 +761,7 @@
     <string name="c_4dfb09918281" formatted="false">"Graduate program"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>
+    <string name="c_11d3be013f38" formatted="false">"HRDF co-op guidance, if applicable"</string>
     <string name="c_443e8d0d3236" formatted="false">"HTTPS service address"</string>
     <string name="c_c400cce4dc9a" formatted="false">"Hays 2025 guide · page 38"</string>
     <string name="c_097154a5f88a" formatted="false">"Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges."</string>
@@ -1066,6 +1067,7 @@
     <string name="c_0cf57c63eb97" formatted="false">"Offer"</string>
     <string name="c_6016a1133036" formatted="false">"Offer received"</string>
     <string name="c_e98bf0e26046" formatted="false">"Offers"</string>
+    <string name="c_e655ba193086" formatted="false">"Official Tamheer rules (HRDF)"</string>
     <string name="c_06845b19a273" formatted="false">"Offline UI acceptance · synthetic data"</string>
     <string name="c_dc44601b3092" formatted="false">"Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new."</string>
     <string name="c_8caf315aae89" formatted="false">"On site"</string>
@@ -1119,6 +1121,7 @@
     <string name="c_c07b65a7ed7e" formatted="false">"Open jobs"</string>
     <string name="c_b7549babe3fa" formatted="false">"Open jobs in Saudi Arabia"</string>
     <string name="c_30eb75ef2add" formatted="false">"Open official application"</string>
+    <string name="c_e7658e77a55b" formatted="false">"Open official government posting"</string>
     <string name="c_f290c20c44be" formatted="false">"Open original employer board"</string>
     <string name="c_7234213a42c2" formatted="false">"Open profile"</string>
     <string name="c_09cbefa1547d" formatted="false">"Open role"</string>
@@ -2003,6 +2006,7 @@
     <string name="c_fc0bc6aaf902" formatted="false">"The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying."</string>
     <string name="c_d2f236ac3a37" formatted="false">"The suggested boards found no matches. Search Tamara\'s public board with these filters."</string>
     <string name="c_7c8dff065992" formatted="false">"The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting."</string>
+    <string name="c_878a74e40db0" formatted="false">"The title mentions {0}. Your eligibility is unverified."</string>
     <string name="c_7107257f5281" formatted="false">"The watched boards could not be checked completely. No alert was sent."</string>
     <string name="c_fcfb08ac17f7" formatted="false">"The watched search could not be checked completely. Its baseline was not changed."</string>
     <string name="c_37716ef92b1a" formatted="false">"The workspace changed during its read."</string>
