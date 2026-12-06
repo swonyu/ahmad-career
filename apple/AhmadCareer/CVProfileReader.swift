@@ -848,7 +848,7 @@ struct CVProfileSuggestions {
             let saudi = found[.country] == "SA"
             found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
         }
-        let headline = Self.labeled(header, labels: ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"])
+        let headline = Self.labeled(header, labels: Self.headlineLabels)
             ?? roleLine.map { Self.professionalHeaderHeadline(header, at: $0) ?? header[$0] }
         if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
         let skillLines = Self.explicitSkillItems(lines)
@@ -900,8 +900,11 @@ struct CVProfileSuggestions {
     }
 
     var appleSourceLines: [String] {
-        let text = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
-            .map { [$0.title, $0.text].joined(separator: "\n") }.joined(separator: "\n")
+        Self.appleSourceLines(in: sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) })
+    }
+
+    private static func appleSourceLines(in sections: ArraySlice<CVProfileSection>) -> [String] {
+        let text = sections.map { [$0.title, $0.text].joined(separator: "\n") }.joined(separator: "\n")
         var remaining = 5_000
         return text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -917,6 +920,8 @@ struct CVProfileSuggestions {
 
     func addingVerifiedAppleQuotes(_ quotes: [(field: String, line: Int, text: String)]) -> CVProfileSuggestions {
         let lines = appleSourceLines
+        let opening = sections.prefix(1).prefix { $0.title.isEmpty }
+        let headerLineCount = Self.appleSourceLines(in: opening).count
         let contactLines = Self.contactSegments(Array(lines.prefix(12))) + Self.explicitContactSegments(in: sections)
         let names = Self.labeledValues(contactLines, labels: ["Full name", "Name", "الاسم الكامل", "الاسم"])
         func continuesToken(_ character: Character) -> Bool {
@@ -938,7 +943,12 @@ struct CVProfileSuggestions {
                       Set(names).count <= 1, Self.isPossibleName(text),
                       names.contains(text) || (names.isEmpty && source == text && hasFollowingRole) else { continue }
             }
-            if quote.field == "headline", !Self.isProfessionalTitle(text), !Self.isAnchoredProfessionalSpecialty(text) { continue }
+            if quote.field == "headline" {
+                guard quote.line <= headerLineCount, text.caseInsensitiveCompare(applicantName) != .orderedSame,
+                      text == source || text == Self.labeled([source], labels: Self.headlineLabels)
+                          || text == Self.searchLinePieces(source).first,
+                      Self.isProfessionalTitle(text) || Self.isAnchoredProfessionalSpecialty(text) else { continue }
+            }
             if quote.field == "city" || quote.field == "country" {
                 let label = quote.field == "city" ? #"city\s*:|المدينة\s*:"# : #"country\s*:|الدولة\s*:"#
                 let location = #"location\s*:|based in\s|located in\s|الموقع\s*:|مقيم في\s"#
@@ -1037,7 +1047,7 @@ struct CVProfileSuggestions {
         // An unlabelled headline belongs in the opening block. A name field or an
         // occupation mentioned later in a project is not the applicant's title.
         if let opening = applicantSections.first, opening.title.isEmpty {
-            let name = [values[.firstName], values[.lastName]].compactMap { $0 }.joined(separator: " ")
+            let name = applicantName
             for line in opening.text.components(separatedBy: .newlines).prefix(12) {
                 guard let first = Self.searchLinePieces(line).first,
                       first.caseInsensitiveCompare(name) != .orderedSame,
@@ -1047,6 +1057,12 @@ struct CVProfileSuggestions {
         }
         return workRoles.first
     }
+
+    private var applicantName: String {
+        [values[.firstName], values[.lastName]].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private static let headlineLabels = ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"]
 
     private static func jobFieldFromDegree(_ line: String) -> String? {
         let degree = #"(?i)(?:^|\s)(?:bachelor(?:[’']s)?|master(?:[’']s)?|ph\.?\s*d|b\.?\s*[as]|m\.?\s*[as]|bsc|msc|بكالوريوس|ماجستير|دكتوراه)\b\.?\s*(?:of\s+(?:arts(?:\s+and\s+sciences)?|sciences?)\b\s*|of\s+)?"#

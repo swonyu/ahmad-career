@@ -290,6 +290,20 @@ struct CVProfileReaderCheck {
         check(!imported.isPartial && imported.suggestions?.values[.lastName] == "Accountant"
             && imported.searchProfile.headline.isEmpty && imported.searchProfile.targetRoleShortcuts.isEmpty,
               "A readable PDF preserves the candidate's surname without using it or their project prose to find jobs")
+        for (cv, row, quote, expected): (String, String, String, String?) in [
+            ("Accountant | Tax operations", "Accountant | Tax operations", "Accountant", "Accountant"),
+            ("مهندسة برمجيات", "مهندسة برمجيات", "مهندسة برمجيات", "مهندسة برمجيات"),
+            ("Name: Avery Accountant", "Name: Avery Accountant", "Accountant", nil),
+            ("Avery Accountant\nEmail: avery.accountant@example.test", "Avery Accountant", "Avery Accountant", nil),
+            ("Projects\nWe routed records to the Accountant.", "We routed records to the Accountant.", "Accountant", nil),
+            ("مهندسة برمجيات\nالمشاريع\nمهندسة برمجيات", "مهندسة برمجيات", "مهندسة برمجيات", nil)
+        ] {
+            let source = CVProfileSuggestions(text: cv, fingerprint: "fictional-headline-quote")
+            let index = source.appleSourceLines.lastIndex(of: row)!
+            let enriched = source.addingVerifiedAppleQuotes([("headline", index + 1, quote)])
+            check(source.values[.headline] == nil && enriched.values[.headline] == expected,
+                  "An Apple headline quote must come from the applicant's own headline row: \(row)")
+        }
         print("PASS ordinary CV occupation headers, education, work history and unrelated text")
     }
 
