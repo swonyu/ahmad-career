@@ -906,6 +906,17 @@ enum SaudiCVEmployerBoards {
     struct Snapshot {
         var jobs: [DiscoveryJob] = []
         var incomplete = false
+        // True only when no board in this snapshot could supply a usable response.
+        var unavailable = false
+        var paginationIncomplete = false
+
+        mutating func merge(_ snapshot: Snapshot) {
+            jobs.append(contentsOf: snapshot.jobs)
+            let hasOtherGap = (incomplete && !paginationIncomplete) || (snapshot.incomplete && !snapshot.paginationIncomplete)
+            paginationIncomplete = (paginationIncomplete || snapshot.paginationIncomplete) && !hasOtherGap
+            incomplete = incomplete || snapshot.incomplete
+            unavailable = unavailable && snapshot.unavailable
+        }
     }
 
     private static let workableBoards = [
@@ -1027,10 +1038,9 @@ enum SaudiCVEmployerBoards {
                                  employer: board.employer, session: session, now: now)
                 }
             }
-            var combined = Snapshot()
+            var combined = Snapshot(unavailable: true)
             for await snapshot in group {
-                combined.jobs.append(contentsOf: snapshot.jobs)
-                combined.incomplete = combined.incomplete || snapshot.incomplete
+                combined.merge(snapshot)
             }
             combined.jobs.sort { ($0.publishedAt ?? "", $0.id) > ($1.publishedAt ?? "", $1.id) }
             return combined
@@ -1055,8 +1065,9 @@ enum SaudiCVEmployerBoards {
                                location: city.isEmpty ? "Saudi Arabia" : city + ", Saudi Arabia",
                                published: row["releasedDate"], url: "https://jobs.smartrecruiters.com/\(board)/\(id)", now: now)
             }
-            return Snapshot(jobs: jobs, incomplete: total > rows.count)
-        } catch { return Snapshot(incomplete: true) }
+            let limited = total > rows.count
+            return Snapshot(jobs: jobs, incomplete: limited, paginationIncomplete: limited)
+        } catch { return Snapshot(incomplete: true, unavailable: true) }
     }
 
     private static func sap(id: String, origin: String, employer: String, keyword: String, dateFormat: String,
@@ -1112,7 +1123,10 @@ enum SaudiCVEmployerBoards {
                     }
                 }
                 if rows.count < pageSize { return snapshot }
-            } catch { break }
+            } catch {
+                snapshot.unavailable = offset == 0
+                break
+            }
         }
         snapshot.incomplete = true
         return snapshot
@@ -1137,11 +1151,15 @@ enum SaudiCVEmployerBoards {
         let anchors = try! NSRegularExpression(pattern: titlePattern)
         var paths: [String: (path: String, title: String)] = [:]
         var complete = false
+        var unavailable = false
         // Scan a finite newest-first window; remaining postings stay explicitly partial.
         for offset in sapTilePageOffsets() {
             let url = URL(string: origin + "/search/?q=&startrow=\(offset)&sortColumn=referencedate&sortDirection=desc&locale=en_GB")!
-            guard let data = try? await CareerFeed.responseData(publicRequest(url, accept: "text/html"), session: session, limit: 1_000_000),
-                  let html = String(data: data, encoding: .utf8) else { break }
+            guard let data = try? await CareerFeed.responseData(publicRequest(url, accept: "text/html"), session: session, limit: 1_000_000) else {
+                unavailable = offset == 0
+                break
+            }
+            guard let html = String(data: data, encoding: .utf8) else { break }
             if html.contains("id=\"noresults\"") && paths.isEmpty {
                 complete = true
                 break
@@ -1168,7 +1186,7 @@ enum SaudiCVEmployerBoards {
                                   source: id, employer: employer, session: session, now: now)
                 }
             }
-            var snapshot = Snapshot(incomplete: !complete)
+            var snapshot = Snapshot(incomplete: !complete, unavailable: unavailable)
             for await result in group {
                 snapshot.jobs += result.jobs
                 snapshot.incomplete = snapshot.incomplete || result.incomplete
@@ -1247,7 +1265,7 @@ enum SaudiCVEmployerBoards {
                                published: row["published_on"], url: "https://apply.workable.com/\(account)/j/\(code)/", now: now)
             }
             return Snapshot(jobs: jobs, incomplete: rows.count > maximumRows)
-        } catch { return Snapshot(incomplete: true) }
+        } catch { return Snapshot(incomplete: true, unavailable: true) }
     }
 
     // Internal so an offline URLSession fixture can exercise the production downloader.
@@ -1271,6 +1289,7 @@ enum SaudiCVEmployerBoards {
                       let total = list["TotalJobsCount"] as? Int, total >= 0,
                       let rows = list["requisitionList"] as? [[String: Any]], rows.count <= limit else {
                     snapshot.incomplete = true
+                    snapshot.paginationIncomplete = pageIndex > 0
                     break
                 }
                 let previousIDCount = observedIDs.count
@@ -1291,8 +1310,10 @@ enum SaudiCVEmployerBoards {
                 }
                 // Overlapping pages do not prove complete coverage, even when raw offsets reach the total.
                 snapshot.incomplete = snapshot.incomplete || repeatedID
+                snapshot.paginationIncomplete = snapshot.paginationIncomplete || repeatedID
                 if !rows.isEmpty && observedIDs.count == previousIDCount {
                     snapshot.incomplete = true
+                    snapshot.paginationIncomplete = true
                     return snapshot
                 }
                 switch oraclePageProgress(offset: offset, returnedCount: rows.count, total: total, limit: limit,
@@ -1303,10 +1324,13 @@ enum SaudiCVEmployerBoards {
                     offset = nextOffset
                 case .incomplete:
                     snapshot.incomplete = true
+                    snapshot.paginationIncomplete = true
                     return snapshot
                 }
             } catch {
                 snapshot.incomplete = true
+                snapshot.unavailable = pageIndex == 0
+                snapshot.paginationIncomplete = pageIndex > 0
                 return snapshot
             }
         }
@@ -1539,8 +1563,10 @@ final class CVJobSearch: ObservableObject {
         "مبيعات", "المبيعات", "تسويق", "التسويق", "تجزئة", "التجزئة"
     ]
 
+    private enum CoverageGap { case unavailable, stale, pagination, unclassified }
+
     @Published private(set) var isLoading = false
-    @Published private(set) var incomplete = false
+    @Published private var coverageGaps: Set<CoverageGap> = []
     @Published private(set) var paginationRevision = 0
     @Published private(set) var results: [Result] = []
     let cvCity: String?
@@ -1556,6 +1582,7 @@ final class CVJobSearch: ObservableObject {
     private var completedPages: [Request] = []
     private var coverage: [QueryCoverage] = []
     private var nextPages: [Request] = []
+    private var checkedCurrentSource = false
     static let postingWindowDays = 30
 
     init(profile: PhoneApplicationProfile, service: any CareerDiscoveryServing, includeSaudiBoards: Bool = false,
@@ -1583,6 +1610,22 @@ final class CVJobSearch: ObservableObject {
     var otherJobs: [DiscoveryJob] { results.filter { !$0.basis.direct }.map(\.job) }
     var canLoadMore: Bool { !nextPages.isEmpty }
     var hasCVRole: Bool { !targets.isEmpty }
+    var incomplete: Bool { !coverageGaps.isEmpty }
+    var coverageWarning: String? {
+        guard incomplete else { return nil }
+        if !checkedCurrentSource, results.allSatisfy(\.job.stale) {
+            if !results.isEmpty, coverageGaps.isSubset(of: [.unavailable, .stale]) {
+                return "Only earlier listings are available. Current openings could not be checked."
+            }
+            if coverageGaps == [.unavailable] {
+                return "No job source could be checked."
+            }
+        }
+        if coverageGaps == [.pagination] {
+            return "Some result pages could not be fully checked."
+        }
+        return "Some job sources could not be fully checked."
+    }
     func start() async {
         guard !started, !isLoading else { return }
         started = true
@@ -1599,14 +1642,15 @@ final class CVJobSearch: ObservableObject {
         defer {
             if Task.isCancelled {
                 started = false
-                incomplete = true
+                coverageGaps.insert(.unclassified)
                 results.removeAll { $0.job.provider == "headcount" }
             }
             isLoading = false
             paginationRevision += 1
         }
         nextPages = []
-        incomplete = false
+        coverageGaps = []
+        checkedCurrentSource = false
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.loadDirectBoards() }
             group.addTask { await self.loadHostedBoards() }
@@ -1632,44 +1676,49 @@ final class CVJobSearch: ObservableObject {
 
     private func recordCoverage(_ page: DiscoveryPage, query: DiscoveryQuery, cursor: String?) {
         let requested = Set(query.sources)
-        if !requested.isEmpty, requested != Set(page.sources.map(\.id)) { incomplete = true }
+        if !requested.isEmpty, requested != Set(page.sources.map(\.id)) { coverageGaps.insert(.unclassified) }
         let rawIDs = Set(page.jobs.map(\.id))
         if cursor == nil {
             coverage.removeAll { $0.query == query }
             coverage.append(QueryCoverage(query: query, totalMatches: page.totalMatches, rawIDs: rawIDs))
         } else if let index = coverage.firstIndex(where: { $0.query == query }) {
-            incomplete = incomplete || coverage[index].totalMatches != page.totalMatches
+            if coverage[index].totalMatches != page.totalMatches { coverageGaps.insert(.pagination) }
             coverage[index].rawIDs.formUnion(rawIDs)
         } else {
-            incomplete = true
+            coverageGaps.insert(.pagination)
             return
         }
         if page.nextCursor == nil, let current = coverage.first(where: { $0.query == query }),
-           current.rawIDs.count != current.totalMatches { incomplete = true }
+           current.rawIDs.count != current.totalMatches { coverageGaps.insert(.pagination) }
     }
 
     private func loadDirectBoards() async {
         guard includeSaudiBoards else { return }
         let local = await directBoards()
         guard !Task.isCancelled else { return }
-        incomplete = incomplete || local.incomplete
+        if local.unavailable { coverageGaps.insert(.unavailable) }
+        else if local.paginationIncomplete { coverageGaps.insert(.pagination) }
+        else if local.incomplete { coverageGaps.insert(.unclassified) }
+        checkedCurrentSource = checkedCurrentSource || (!local.incomplete && !local.unavailable)
+            || local.jobs.contains { !$0.stale }
         appendSaudiJobs(local.jobs)
     }
 
     private func loadLicensedFeed() async {
         do {
             guard let page = try await service.saudiCVFeed(titles: licensedSearchTitles), !Task.isCancelled else { return }
-            incomplete = incomplete || page.status != "complete" || page.limited
+            if page.status != "complete" || page.limited { coverageGaps.insert(.unclassified) }
+            checkedCurrentSource = true
             appendSaudiJobs(page.jobs)
         } catch {
-            if !Task.isCancelled { incomplete = true }
+            if !Task.isCancelled { coverageGaps.insert(.unavailable) }
         }
     }
 
     private func loadHostedBoards() async {
         let catalog = try? await service.catalog()
         guard !Task.isCancelled else { return }
-        incomplete = incomplete || catalog == nil
+        if catalog == nil { coverageGaps.insert(.unavailable) }
         let ids = catalog?.sources.map(\.id) ?? []
         let size = max(1, min(DiscoveryPolicy.maximumSources, catalog?.limits.maxSources ?? DiscoveryPolicy.maximumSources))
         func requests(_ sources: [String], keywords: String) -> [Request] {
@@ -1710,6 +1759,26 @@ final class CVJobSearch: ObservableObject {
         await start()
     }
 
+    private func recordSourceEvidence(_ page: DiscoveryPage) {
+        let stale = page.sources.contains { $0.status == "stale" } || page.jobs.contains(where: \.stale)
+        let unavailable = page.status == "unavailable" || page.sources.contains { $0.status == "unavailable" }
+        let limited = page.limited || page.sources.contains(where: \.limited)
+        let currentSources = page.sources.filter { ["fresh", "cached"].contains($0.status) && $0.error == nil }
+        if stale { coverageGaps.insert(.stale) }
+        if unavailable { coverageGaps.insert(.unavailable) }
+        if limited { coverageGaps.insert(.pagination) }
+        if page.sources.contains(where: { $0.error != nil && ["fresh", "cached"].contains($0.status) })
+            || (page.status == "partial" && !stale && !unavailable && !limited) {
+            coverageGaps.insert(.unclassified)
+        }
+        if page.status != "unavailable", currentSources.contains(where: { source in
+            let observations = page.jobs.filter { $0.sourceId == source.id && $0.provider == source.provider }
+            return observations.isEmpty || observations.contains { !$0.stale }
+        }) {
+            checkedCurrentSource = true
+        }
+    }
+
     private func fetch(_ requests: [Request]) async -> Bool {
         for (index, request) in requests.enumerated() {
             defer {
@@ -1736,26 +1805,23 @@ final class CVJobSearch: ObservableObject {
                     appendHostedPage(page)
                     if page.nextCursor == nil, results.contains(where: {
                         $0.job.stale && previewKeys.contains(Self.sourceJobKey($0.job))
-                    }) { incomplete = true }
+                    }) { coverageGaps.insert(.stale) }
                 }
                 guard !Task.isCancelled else { return false }
-                let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
-                incomplete = incomplete || page.status != "complete" || page.limited
-                    || page.sources.contains { $0.limited || $0.error != nil || weakened.contains($0.id) }
-                    || page.jobs.contains(where: \.stale)
+                recordSourceEvidence(page)
                 recordCoverage(page, query: query, cursor: request.cursor)
                 completedPages.append(Request(query: query, cursor: request.cursor))
                 if let cursor = page.nextCursor {
                     let next = Request(query: query, cursor: cursor)
                     if completedPages.contains(next) {
-                        incomplete = true
+                        coverageGaps.insert(.pagination)
                     } else if !nextPages.contains(next) {
                         nextPages.append(next)
                     }
                 }
             } catch {
                 guard !Task.isCancelled else { return false }
-                incomplete = true
+                coverageGaps.insert(request.cursor == nil ? .unavailable : .pagination)
                 if (error as? DiscoveryFailure)?.statusCode == 429 { return false }
             }
         }
@@ -1837,12 +1903,12 @@ final class CVJobSearch: ObservableObject {
                 // Preserve the first evidence instead of creating duplicate SwiftUI ids.
                 if previous.sourceId != job.sourceId || previous.provider != job.provider
                     || (previousURL != sourceURL && seen.contains(previousURL)) {
-                    incomplete = true
+                    coverageGaps.insert(.unclassified)
                     continue
                 }
                 if let matchingURL, matchingURL != matchingID, let other = rows[matchingURL],
                    !previous.stale || !other.job.stale || seen.contains(sourceURL) {
-                    incomplete = true
+                    coverageGaps.insert(.unclassified)
                     continue
                 }
             }

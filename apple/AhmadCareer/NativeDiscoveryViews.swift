@@ -160,16 +160,18 @@ struct NativeCVJobResults: View {
                         Button(l10n("Search jobs")) { navigation.openSearchForm() }
                     } else if visible.isEmpty && filtersActive {
                         Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
-                    } else if visible.isEmpty {
-                        Text(l10n(search.incomplete ? "Current openings could not be fully checked."
-                                  : "No matching Saudi jobs posted in the last 30 days."))
+                    } else if visible.isEmpty && !search.incomplete {
+                        Text(l10n("No matching Saudi jobs posted in the last 30 days."))
                             .foregroundStyle(NativeDesign.muted)
-                        Button(l10n("Search other roles")) { navigation.openSearchForm() }
                     }
-                    if search.incomplete {
-                        Label(l10n("Some job sources could not be fully checked."), systemImage: "exclamationmark.circle")
+                    if let warning = search.coverageWarning, search.hasCVRole {
+                        Label(l10n(warning), systemImage: "exclamationmark.circle")
                             .foregroundStyle(NativeDesign.muted)
+                            .accessibilityIdentifier("cvResults.coverageWarning")
                         Button(l10n("Retry this search")) { Task { await search.retry() } }
+                    }
+                    if visible.isEmpty && !filtersActive && search.hasCVRole {
+                        Button(l10n("Search other roles")) { navigation.openSearchForm() }
                     }
                 }
                 // Keep the pagination task mounted while its request holds the pending cursor.

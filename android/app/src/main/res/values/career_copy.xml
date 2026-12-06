@@ -1014,6 +1014,7 @@
     <string name="c_be928707154f" formatted="false">"No follow-ups due."</string>
     <string name="c_bb7c5884a81f" formatted="false">"No follow-ups match."</string>
     <string name="c_0e29117dbc58" formatted="false">"No follow-ups to show."</string>
+    <string name="c_099a6e3d7f6c" formatted="false">"No job source could be checked."</string>
     <string name="c_f68fbc0fddb2" formatted="false">"No job title could be identified in this CV. Choose another file or search by job title."</string>
     <string name="c_c35a02e3e4ab" formatted="false">"No jobs found from the sources checked so far."</string>
     <string name="c_ac766588cc50" formatted="false">"No loaded jobs match these filters."</string>
@@ -1084,6 +1085,7 @@
     <string name="c_e6e6702f0365" formatted="false">"Only a link saved on this phone can be removed here. Connected records are preserved."</string>
     <string name="c_93d35841b2d2" formatted="false">"Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization."</string>
     <string name="c_7717b108c454" formatted="false">"Only change this if you use another Career Finder service. Get a new code from that service’s own setup page."</string>
+    <string name="c_4bf3ad5e8cc0" formatted="false">"Only earlier listings are available. Current openings could not be checked."</string>
     <string name="c_26b16bd7a7a7" formatted="false">"Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded."</string>
     <string name="c_b40c2591a3bd" formatted="false">"Only part of this CV could be read on this device. Check details against the PDF yourself."</string>
     <string name="c_ead866ebeb6d" formatted="false">"Only part of this CV could be read. Choose a clearer file or search by job title."</string>
@@ -1724,6 +1726,7 @@
     <string name="c_f32e7c519b0f" formatted="false">"Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying."</string>
     <string name="c_35df970ec547" formatted="false">"Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first."</string>
     <string name="c_de3490ca4087" formatted="false">"Some reminders could not be scheduled. Reopen the app to retry."</string>
+    <string name="c_a7ef36aa3554" formatted="false">"Some result pages could not be fully checked."</string>
     <string name="c_547169371deb" formatted="false">"Some sources are unavailable, cached or limited. The details below explain the coverage."</string>
     <string name="c_0e570ca6fabe" formatted="false">"Source"</string>
     <string name="c_8028d72d67f3" formatted="false">"Source and freshness"</string>

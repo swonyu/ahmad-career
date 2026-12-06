@@ -1012,6 +1012,7 @@
 "No follow-ups due." = "لا توجد متابعات مستحقة.";
 "No follow-ups match." = "لا توجد متابعات مطابقة.";
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
+"No job source could be checked." = "تعذر التحقق من جميع مصادر الوظائف.";
 "No job title could be identified in this CV. Choose another file or search by job title." = "تعذر تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر ملفًا آخر أو ابحث بالمسمى الوظيفي.";
 "No jobs found from the sources checked so far." = "لم نجد وظائف في المصادر التي فحصناها حتى الآن.";
 "No loaded jobs match these filters." = "لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة.";
@@ -1082,6 +1083,7 @@
 "Only a link saved on this phone can be removed here. Connected records are preserved." = "يمكن إزالة رابط محفوظ على هذا الهاتف فقط من هنا. تبقى السجلات المتصلة محفوظة.";
 "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization." = "اختيار مسمى من ملفك في صفحة البحث يملأ حقل المسمى فقط. التفضيلات الأخرى لا تصفّي النتائج ولا تثبت حق العمل.";
 "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page." = "غيّر هذا فقط إذا كنت تستخدم خدمة Career Finder أخرى. احصل على رمز جديد من صفحة الإعداد الخاصة بتلك الخدمة.";
+"Only earlier listings are available. Current openings could not be checked." = "المتاح الآن إعلانات سابقة فقط. تعذر التحقق من الوظائف الحالية.";
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة.";
 "Only part of this CV could be read on this device. Check details against the PDF yourself." = "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك.";
 "Only part of this CV could be read. Choose a clearer file or search by job title." = "أمكن قراءة جزء من هذه السيرة الذاتية فقط. اختر ملفًا أوضح أو ابحث بالمسمى الوظيفي.";
@@ -1722,6 +1724,7 @@
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "تحتاج بعض النصوص القديمة إلى إصلاح قبل تضمينها في نسخة احتياطية قابلة للاستخدام. احتفظ بأرشيف استرداد كامل أو أصلح التفاصيل المتأثرة أولًا.";
 "Some reminders could not be scheduled. Reopen the app to retry." = "تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا.";
+"Some result pages could not be fully checked." = "تعذر التحقق من بعض صفحات النتائج بالكامل.";
 "Some sources are unavailable, cached or limited. The details below explain the coverage." = "بعض المصادر غير متاحة أو محفوظة مؤقتًا أو محدودة. توضح التفاصيل أدناه نطاق التغطية.";
 "Source" = "المصدر";
 "Source and freshness" = "المصدر وحداثة المعلومات";

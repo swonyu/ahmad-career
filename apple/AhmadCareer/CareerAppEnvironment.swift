@@ -586,6 +586,15 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cvCoverageMode == "coverage-limited" {
+            let stamp = ISO8601DateFormatter().string(from: Date())
+            let status = DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: "fresh", checkedAt: stamp,
+                availableCount: 0, matchedCount: 0, limited: true, error: nil)
+            return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "partial", jobs: [],
+                sources: [status], nextCursor: nil, totalMatches: 0, limited: true,
+                notice: "Offline synthetic CV coverage fixture.")
+        }
         if cvCoverageMode == "remote-worksites" { return try cvRemoteWorksitesPage(query, cursor: cursor) }
         if cvResultReturn {
             guard query.sources == [source.id], cursor == nil else {

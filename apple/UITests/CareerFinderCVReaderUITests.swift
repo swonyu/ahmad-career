@@ -511,6 +511,31 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testCVSectorLabelsEnglishLarge() throws { try verifyCVSectorLabels("en", largeText: true) }
     func testCVSectorLabelsArabicLarge() throws { try verifyCVSectorLabels("ar", largeText: true) }
 
+    func testCVLimitedCoverageEnglish() throws { try verifyCVLimitedCoverage("en") }
+    func testCVLimitedCoverageArabic() throws { try verifyCVLimitedCoverage("ar") }
+
+    private func verifyCVLimitedCoverage(_ language: String) throws {
+        try configure(language)
+        let app = try launchIsolatedGuest(cvCoverage: "coverage-limited")
+        defer { app.terminate() }
+        try tap(app.buttons["home.addCV"], app: app)
+        try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+
+        let warning = app.staticTexts[localized("Some result pages could not be fully checked.",
+                                               "تعذر التحقق من بعض صفحات النتائج بالكامل.")]
+        let retry = app.buttons[localized("Retry this search", "إعادة هذا البحث")]
+        try wait("Limited CV results show the localized paging warning and retry", app: app, timeout: 35) {
+            item("cvResults.list", app: app).exists && warning.exists && retry.exists
+        }
+        let generic = app.staticTexts[localized("Some job sources could not be fully checked.",
+                                               "تعذر فحص بعض مصادر الوظائف بالكامل.")]
+        let completed = app.staticTexts[localized("No matching Saudi jobs posted in the last 30 days.",
+                                                 "لا توجد وظائف مطابقة نُشرت في السعودية خلال آخر ٣٠ يومًا.")]
+        try require(!generic.exists && !completed.exists,
+                    "The limited result has a single warning and does not report a completed zero", app: app)
+        captureCV("cv-coverage-limited-" + language, app: app)
+    }
+
     private func revealSectorElement(_ element: XCUIElement, app: XCUIApplication) throws {
         // Lazy rows can disappear above or below the viewport. Try both directions
         // before recording one failure; the inherited reveal fails on its first sweep.

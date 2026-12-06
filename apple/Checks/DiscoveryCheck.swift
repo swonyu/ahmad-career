@@ -1728,6 +1728,9 @@ private final class DiscoverySuite {
                 "\(test.name): final CV results enforce Saudi location, the exact 30-day boundary, known dates and relevance")
             try check(search.incomplete == test.incomplete && !search.isLoading && !search.canLoadMore,
                 "\(test.name): direct-board coverage reaches the final CV result without another page or retry")
+            try check(snapshot.paginationIncomplete == test.incomplete && search.coverageWarning ==
+                (test.incomplete ? "Some result pages could not be fully checked." : nil),
+                "\(test.name): Oracle paging evidence reaches the final CV coverage explanation")
             print("PASS Oracle \(test.name): offsets=\(observed.offsets), downloaded=\(snapshot.jobs.count), CV matches=\(search.matchingJobs.count), incomplete=\(search.incomplete)")
             scenarios += 1
         }
