@@ -447,6 +447,12 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 try require(age.exists && !age.label.isEmpty
                             && age.label == localized("yesterday", "أمس"),
                             "Publication yesterday is rendered as a localized publication age", app: app)
+                let standaloneDivider = app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label == %@", "·"))
+                let rowWithoutSector = row.label.replacingOccurrences(of: sector.label, with: "")
+                try require(standaloneDivider.count == 0 && row.label.contains(age.label)
+                            && !rowWithoutSector.contains("·"),
+                            "The visual age divider adds no accessible element or punctuation to the row", app: app)
                 try require(match.label == localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية"),
                             "The existing CV match context remains on the card", app: app)
                 if let expected = fixture.sector {
