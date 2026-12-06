@@ -213,6 +213,7 @@ struct NativeCVJobResults: View {
         let visible = search.results.filter { sector.includes($0.employerType) && cityFilter.includes($0.job) }
         let matches = visible.filter(\.basis.direct)
         let otherJobs = visible.filter { !$0.basis.direct }
+        let searching = search.isAwaitingInitialSearch || search.isLoading || (visible.isEmpty && search.canLoadMore)
         VStack(spacing: 0) {
             if filtersActive {
                 activeFilterControls
@@ -220,6 +221,12 @@ struct NativeCVJobResults: View {
                     .padding(.vertical, 8)
             }
             NativeList {
+                if !searching, let warning = search.coverageWarning, search.hasCVRole {
+                    Label(l10n(warning), systemImage: "exclamationmark.circle")
+                        .foregroundStyle(NativeDesign.muted)
+                        .accessibilityIdentifier("cvResults.coverageWarning")
+                    Button(l10n("Retry this search")) { Task { await search.retry() } }
+                }
                 if !search.isLoading, !search.canLoadMore, matches.isEmpty, !otherJobs.isEmpty {
                     Text(l10n(noDirectMatchMessage))
                         .font(.subheadline)
@@ -232,7 +239,7 @@ struct NativeCVJobResults: View {
                 if !otherJobs.isEmpty {
                     jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
                 }
-                if search.isAwaitingInitialSearch || search.isLoading || (visible.isEmpty && search.canLoadMore) {
+                if searching {
                     ProgressView(l10n("Searching employer boards…"))
                         .accessibilityIdentifier("cvResults.loading")
                 } else {
@@ -245,12 +252,6 @@ struct NativeCVJobResults: View {
                     } else if visible.isEmpty && !search.incomplete {
                         Text(l10n("No matching Saudi jobs posted in the last 30 days."))
                             .foregroundStyle(NativeDesign.muted)
-                    }
-                    if let warning = search.coverageWarning, search.hasCVRole {
-                        Label(l10n(warning), systemImage: "exclamationmark.circle")
-                            .foregroundStyle(NativeDesign.muted)
-                            .accessibilityIdentifier("cvResults.coverageWarning")
-                        Button(l10n("Retry this search")) { Task { await search.retry() } }
                     }
                     if visible.isEmpty && !filtersActive && search.hasCVRole {
                         Button(l10n("Search other roles")) { navigation.openSearchForm() }

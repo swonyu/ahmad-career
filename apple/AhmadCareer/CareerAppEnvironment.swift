@@ -608,11 +608,19 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         if cvCoverageMode == "coverage-limited" {
             let stamp = ISO8601DateFormatter().string(from: Date())
+            let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
+            let jobs = (0..<12).map { index in
+                DiscoveryJob(id: "fixture-limited-\(index)", sourceId: source.id, sourceName: source.name,
+                    provider: source.provider, title: "Software Engineer, Example \(index)", company: "Fictional Employer",
+                    url: source.boardUrl + "/limited-\(index)", location: "Riyadh, Saudi Arabia", country: "SA",
+                    remote: nil, summary: "Offline synthetic partial coverage fixture.", publishedAt: published,
+                    updatedAt: nil, checkedAt: stamp, stale: false)
+            }
             let status = DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
                 boardUrl: source.boardUrl, status: "fresh", checkedAt: stamp,
-                availableCount: 0, matchedCount: 0, limited: true, error: nil)
-            return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "partial", jobs: [],
-                sources: [status], nextCursor: nil, totalMatches: 0, limited: true,
+                availableCount: jobs.count, matchedCount: jobs.count, limited: true, error: nil)
+            return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "partial", jobs: jobs,
+                sources: [status], nextCursor: nil, totalMatches: jobs.count, limited: true,
                 notice: "Offline synthetic CV coverage fixture.")
         }
         if cvCoverageMode == "remote-worksites" { return try cvRemoteWorksitesPage(query, cursor: cursor) }

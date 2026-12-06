@@ -625,6 +625,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try wait("Limited CV results show the localized paging warning and retry", app: app, timeout: 35) {
             item("cvResults.list", app: app).exists && warning.exists && retry.exists
         }
+        let firstJob = app.buttons["discovery.job.fixture-limited-0"]
+        try require(firstJob.exists && warning.frame.maxY < firstJob.frame.minY,
+                    "Partial coverage and retry appear before the first of many loaded jobs", app: app)
         let generic = app.staticTexts[localized("Some job sources could not be fully checked.",
                                                "تعذر فحص بعض مصادر الوظائف بالكامل.")]
         let completed = app.staticTexts[localized("No matching Saudi jobs posted in the last 30 days.",
