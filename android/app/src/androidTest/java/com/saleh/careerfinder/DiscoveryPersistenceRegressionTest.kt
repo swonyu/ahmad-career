@@ -82,7 +82,7 @@ class DiscoveryPersistenceRegressionTest {
     private fun snapshot(filters: DiscoveryFilters, result: DiscoveryPage = page()) = DiscoverySnapshotCodec.encode(DiscoverySnapshot(filters, filters.cleaned(), result)).toString()
     @After fun clear() { gates.forEach { it.complete(page()) }; scopes.forEach { it.cancel() } }
 
-    @Test fun recreatedController_restoresExactFiltersAndEvidence_withoutAnyRequestOrOldCursor() {
+    @Test fun recreatedController_preservesLegacyExportWithoutRestoringRowsSourcesOrCursor() {
         val store = MemoryStore(); val service = Service(page().copy(nextCursor = "must-not-resume")); val first = controller(service)
         suspendMain { first.attachPrivateSession(store, "search-A") }
         val filters = DiscoveryFilters("clinic & care", "São Paulo", true, listOf("greenhouse:example-board"))
@@ -93,17 +93,17 @@ class DiscoveryPersistenceRegressionTest {
         for (privateKey in listOf("profile", "resume", "token", "workspaceId", "connection", "applicationRecords")) assertFalse(JSONObject(raw).has(privateKey))
         val restoredService = Service(page()); val restored = controller(restoredService)
         suspendMain { restored.attachPrivateSession(store, "search-A") }
-        assertEquals(filters, restored.state.value.filters)
-        assertEquals(page().jobs, restored.state.value.jobs)
-        assertEquals(page().sources, restored.state.value.sources)
-        assertEquals(page().generatedAt, restored.state.value.generatedAt)
-        assertEquals(page().jobs.last().checkedAt, restored.state.value.jobs.last().checkedAt)
-        assertNull(restored.state.value.nextCursor)
-        assertTrue(restored.state.value.restoredSearch)
-        assertTrue(restoredService.searches.isEmpty()); assertEquals(0, restoredService.catalogCalls)
-        search(restored)
-        assertNull(restoredService.searches.single().second)
-        assertFalse(restored.state.value.restoredSearch)
+        assertEquals(DiscoveryUiState(filters = filters.copy(sources = emptyList())), restored.state.value)
+        assertEquals(raw, restored.exportSnapshot().toString())
+        val evidence = DiscoverySnapshotCodec.decode(restored.exportSnapshot())
+        assertEquals(filters, evidence.filters)
+        assertEquals(page().copy(nextCursor = null), evidence.page)
+        val writes = store.writes.get()
+        suspendMain { restored.saveSearchNow(); restored.stopPrivateSession(flush = true) }
+        assertEquals(raw, store.records["search-A"])
+        assertEquals(writes, store.writes.get())
+        assertTrue(restoredService.searches.isEmpty())
+        assertEquals(0, restoredService.catalogCalls)
     }
 
     @Test fun failedRefresh_keepsEarlierResultEvidence_besideNewUnsavedSearchFilters() {
@@ -247,39 +247,44 @@ class DiscoveryPersistenceRegressionTest {
         assertEquals(0, store.writes.get()); assertEquals(1, service.searches.size)
     }
 
-    @Test fun writeFailure_keepsEarlierFile_andExplicitRetrySavesCurrentResult() {
-        val store = MemoryStore(); val original = snapshot(DiscoveryFilters(query = "earlier")); store.records["search-A"] = original
-        val service = Service(page().copy(jobs = listOf(page().jobs.first().copy(title = "Fresh synthetic result"))))
+    @Test fun writeFailure_keepsEarlierDraft_andExplicitRetrySavesCurrentDraft() {
+        val earlier = DiscoverySnapshot(DiscoveryFilters(query = "earlier"), null, null)
+        val original = DiscoverySnapshotCodec.encode(earlier).toString()
+        val store = MemoryStore().apply { records["search-A"] = original }
+        val service = Service(page())
         val controller = controller(service); suspendMain { controller.attachPrivateSession(store, "search-A") }
         store.failWrites = true
-        main { controller.editFilters { it.copy(query = "current") } }; search(controller)
+        main { controller.editFilters { it.copy(query = "current") } }
         suspendMain { controller.saveSearchNow() }
         assertEquals(original, store.records["search-A"])
         assertNotNull(controller.state.value.searchStorageError)
+        assertEquals("current", controller.state.value.filters.query)
         store.failWrites = false
         main { controller.retrySavedSearch() }; await { controller.state.value.searchStorageError == null }
         val saved = DiscoverySnapshotCodec.decode(JSONObject(store.records.getValue("search-A")))
-        assertEquals("current", saved.filters.query)
-        assertEquals("Fresh synthetic result", saved.page!!.jobs.single().title)
+        assertEquals(earlier.copy(filters = DiscoveryFilters(query = "current"), searchHistory = DiscoverySearchHistory()), saved)
+        assertTrue(service.searches.isEmpty())
+        assertEquals(0, service.catalogCalls)
     }
 
     @Test fun accountChange_cancelsLateSearch_andCannotWriteAcrossPrivateScopes() {
         val store = MemoryStore(); store.records["search-B"] = snapshot(DiscoveryFilters(query = "workspace B"))
+        val originalB = store.records.getValue("search-B")
         val service = Service(page()); val controller = controller(service)
         suspendMain { controller.attachPrivateSession(store, "search-A") }
         val pending = CompletableDeferred<DiscoveryPage>(); gates += pending; service.next = pending
         main { controller.editFilters { it.copy(query = "workspace A") }; controller.search() }
         await { service.searches.size == 1 }
         suspendMain { controller.attachPrivateSession(store, "search-B") }
-        val originalB = store.records.getValue("search-B")
         pending.complete(page().copy(jobs = listOf(page().jobs.first().copy(title = "Late workspace A"))))
         await { service.lateReturned }; instrumentation.waitForIdleSync()
-        assertEquals("workspace B", controller.state.value.filters.query)
-        assertEquals(page().jobs, controller.state.value.jobs)
+        assertEquals(DiscoveryUiState(filters = DiscoveryFilters(query = "workspace B")), controller.state.value)
         assertEquals(originalB, store.records["search-B"])
+        assertEquals(originalB, controller.exportSnapshot().toString())
         assertEquals("workspace A", DiscoverySnapshotCodec.decode(JSONObject(store.records.getValue("search-A"))).filters.query)
         assertNull(DiscoverySnapshotCodec.decode(JSONObject(store.records.getValue("search-A"))).page)
         assertEquals(1, service.searches.size)
+        assertEquals(0, service.catalogCalls)
     }
 
     @Test fun paginationHasABoundedRestorableWindow_andDoesNotReuseItsCursor() {
@@ -321,46 +326,40 @@ class DiscoveryPersistenceRegressionTest {
         assertEquals(malformed, store.records["search-A"])
     }
 
-    @Test fun transientReadFailure_canBeRetriedWithoutDiscardingEarlierEvidence() {
+    @Test fun transientReadFailure_canBeRetriedWithoutSurfacingOrDiscardingLegacyEvidence() {
         val store = MemoryStore().apply { records["search-A"] = snapshot(DiscoveryFilters(query = "previous")); failReads = true }
         val original = store.records["search-A"]; val service = Service(page()); val controller = controller(service)
         suspendMain { controller.attachPrivateSession(store, "search-A") }
         assertTrue(controller.state.value.searchRestoreBlocked)
-        main { controller.editFilters { it.copy(query = "temporary") } }; search(controller)
+        main { controller.editFilters { it.copy(query = "temporary") } }
         suspendMain { controller.saveSearchNow() }; assertEquals(original, store.records["search-A"])
         store.failReads = false
         main { controller.retrySavedSearch() }
         await { !controller.state.value.restoringSearch && !controller.state.value.searchRestoreBlocked }
-        assertEquals("previous", controller.state.value.filters.query)
-        assertEquals(page().jobs, controller.state.value.jobs)
+        assertEquals(DiscoveryUiState(filters = DiscoveryFilters(query = "previous")), controller.state.value)
         assertEquals(original, store.records["search-A"])
-        assertEquals(1, service.searches.size)
+        assertEquals(original, controller.exportSnapshot().toString())
+        assertEquals(0, store.writes.get())
+        assertTrue(service.searches.isEmpty())
+        assertEquals(0, service.catalogCalls)
     }
 
-    @Test fun restoredEmptyCompletePage_staysRestoredUntilASuccessfulSearch_andRepairsEquivalentBoards() {
+    @Test fun legacyEmptyPage_preservesOriginalBoardAliasesAndDoesNotEnableSearchRetry() {
         val empty = page().copy(jobs = emptyList(), status = "complete", totalMatches = 0, nextCursor = null)
         val filters = DiscoveryFilters("saved", "", false, listOf("https://boards.greenhouse.io/example-board", "greenhouse:example-board"))
-        val store = MemoryStore(); store.records["search-A"] = snapshot(filters, empty)
+        val original = snapshot(filters, empty)
+        val store = MemoryStore().apply { records["search-A"] = original }
         val service = Service(page()); val controller = controller(service)
         suspendMain { controller.attachPrivateSession(store, "search-A") }
-        assertEquals(listOf("greenhouse:example-board"), controller.state.value.filters.sources)
-        assertEquals(listOf("greenhouse:example-board"), controller.state.value.displayedFilters?.sources)
-        assertTrue(controller.state.value.jobs.isEmpty())
-        assertEquals("complete", controller.state.value.status)
-        assertTrue(controller.state.value.restoredSearch)
-        assertEquals("Saved result from an earlier check", DiscoveryPresentation.sourceAvailabilityKey("fresh", controller.state.value.restoredSearch))
+        assertEquals(DiscoveryUiState(filters = filters.copy(sources = emptyList())), controller.state.value)
         assertFalse(controller.state.value.canRetrySubmittedSearch)
-        service.failure = java.io.IOException("Synthetic offline")
-        search(controller)
-        assertTrue(controller.state.value.jobs.isEmpty())
-        assertTrue(controller.state.value.restoredSearch)
-        assertEquals("complete", controller.state.value.status)
-        assertNotNull(controller.state.value.error)
-        assertEquals("saved", controller.state.value.displayedFilters?.query)
-        service.failure = null
-        search(controller)
-        assertFalse(controller.state.value.restoredSearch)
-        assertEquals(page().jobs, controller.state.value.jobs)
-        assertEquals(listOf("greenhouse:example-board"), controller.state.value.filters.sources)
+        val evidence = controller.exportSnapshot()
+        assertEquals(original, evidence.toString())
+        assertEquals(filters.sources, DiscoverySnapshotCodec.decode(evidence).filters.sources)
+        suspendMain { controller.saveSearchNow(); controller.stopPrivateSession(flush = true) }
+        assertEquals(original, store.records["search-A"])
+        assertEquals(0, store.writes.get())
+        assertTrue(service.searches.isEmpty())
+        assertEquals(0, service.catalogCalls)
     }
 }
