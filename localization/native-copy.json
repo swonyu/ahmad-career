@@ -2538,6 +2538,14 @@
     "Preferred experience: {0}": "الخبرة المفضلة: {0}",
     "{0} to {1}": "من {0} إلى {1}",
     "{0} – {1}": "{0} – {1}",
-    "{0} or more": "{0} فأكثر"
+    "{0} or more": "{0} فأكثر",
+    "Employer not recorded": "جهة العمل غير مسجّلة",
+    "Group by employer": "تجميع حسب جهة العمل",
+    "Grouped by employer": "مجمّعة حسب جهة العمل",
+    "Job title": "المسمى الوظيفي",
+    "No grouping": "بدون تجميع",
+    "Organize saved jobs": "تنظيم الوظائف المحفوظة",
+    "Reset organization": "إعادة ضبط التنظيم",
+    "Sort by": "ترتيب حسب"
   }
 }

@@ -51,6 +51,51 @@ enum NativeSavedFilter: String, CaseIterable, Identifiable {
     }
 }
 
+/// Read-only organization of existing Saved rows. Never use these display keys as record identities.
+enum NativeSavedSort: String, CaseIterable, Identifiable {
+    case title = "Job title", employer = "Employer"
+    var id: String { rawValue }
+}
+
+struct NativeSavedGroup<Row>: Identifiable {
+    let id: String
+    /// nil is the ungrouped list; an empty string is an employer that was not recorded.
+    let employer: String?
+    let rows: [Row]
+}
+
+enum NativeSavedOrganization {
+    static func groups<Row>(_ rows: [Row], sort: NativeSavedSort, grouped: Bool, locale: Locale,
+                            title: (Row) -> String, employer: (Row) -> String,
+                            identity: (Row) -> String) -> [NativeSavedGroup<Row>] {
+        func company(_ row: Row) -> String { employer(row).trimmingCharacters(in: .whitespacesAndNewlines) }
+        func compare(_ a: String, _ b: String) -> ComparisonResult {
+            if a.isEmpty != b.isEmpty { return a.isEmpty ? .orderedDescending : .orderedAscending }
+            return a.compare(b, options: [.caseInsensitive, .numeric, .diacriticInsensitive], locale: locale)
+        }
+        let sorted = rows.sorted { a, b in
+            let fields = sort == .employer ? [(company(a), company(b)), (title(a), title(b))]
+                : [(title(a), title(b)), (company(a), company(b))]
+            for (left, right) in fields {
+                let order = compare(left, right)
+                if order != .orderedSame { return order == .orderedAscending }
+            }
+            return identity(a) < identity(b)
+        }
+        guard grouped else {
+            return sorted.isEmpty ? [] : [NativeSavedGroup(id: "all", employer: nil, rows: sorted)]
+        }
+        let buckets = Dictionary(grouping: sorted) { NativeSavedSearch.normalized(company($0)) }
+        return buckets.keys.sorted { a, b in
+            let order = compare(a, b)
+            return order == .orderedSame ? a < b : order == .orderedAscending
+        }.map { key in
+            let members = buckets[key]!
+            return NativeSavedGroup(id: "employer:" + key, employer: company(members[0]), rows: members)
+        }
+    }
+}
+
 /// How an empty Saved list recovers. The decision reads the query and filter only.
 enum NativeSavedEmptyRecovery: Equatable {
     case noActiveJobs, noClosedJobs

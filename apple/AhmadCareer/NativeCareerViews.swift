@@ -762,6 +762,8 @@ private struct NativeSavedScreen: View {
     @EnvironmentObject private var reminders: FollowUpReminders
     @AppStorage(FollowUpReminders.storageKey) private var remind = false
     @State private var query = ""
+    @State private var sort: NativeSavedSort = .title
+    @State private var groupByEmployer = false
     @State private var adding = false
     let followUpToday: String
     @State private var filter: NativeSavedFilter
@@ -870,6 +872,42 @@ private struct NativeSavedScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("saved.comparison.controls")
     }
+    private var organizationSummary: String {
+        l10n(sort.rawValue) + " · " + l10n(groupByEmployer ? "Grouped by employer" : "No grouping")
+    }
+    private var organizationMenu: some View {
+        Menu {
+            Picker(l10n("Sort by"), selection: $sort) {
+                ForEach(NativeSavedSort.allCases) { Text(l10n($0.rawValue)).tag($0) }
+            }
+            .pickerStyle(.inline)
+            Toggle(l10n("Group by employer"), isOn: $groupByEmployer)
+            Button(l10n("Reset organization")) { sort = .title; groupByEmployer = false }
+                .disabled(sort == .title && !groupByEmployer)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(l10n(dynamicTypeSize.isAccessibilitySize ? "Sort by" : "Organize saved jobs"), systemImage: "arrow.up.arrow.down")
+                    .font(dynamicTypeSize.isAccessibilitySize ? .subheadline : .body)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(dynamicTypeSize.isAccessibilitySize
+                     ? l10n(sort.rawValue) + (groupByEmployer ? " · " + l10n("Grouped by employer") : "")
+                     : organizationSummary)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(l10n("Organize saved jobs"))
+        .accessibilityValue(organizationSummary)
+        .accessibilityIdentifier("saved.organization")
+    }
+    private func employerHeading(_ employer: String, count: Int, id: String) -> some View {
+        Text(l10n.format("{0} · {1}", [employer.isEmpty ? l10n("Employer not recorded") : employer,
+            count.formatted(.number.locale(l10n.locale))]))
+            .textCase(nil).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(id)
+    }
     var body: some View {
         if #available(iOS 26.0, *), dynamicTypeSize.isAccessibilitySize {
             savedList.searchToolbarBehavior(.minimize)
@@ -879,6 +917,13 @@ private struct NativeSavedScreen: View {
     }
     private var savedList: some View {
         let visibleRows = applicationJobs
+        // Follow-ups keeps its existing global overdue-first ordering, regardless of organization choices.
+        let visibleGroups = filter == .followUps
+            ? (visibleRows.isEmpty ? [] : [NativeSavedGroup(id: "all", employer: nil, rows: visibleRows)])
+            : NativeSavedOrganization.groups(visibleRows, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
+                title: { $0.value["title"]?.string ?? "" }, employer: { $0.value["company"]?.string ?? "" }, identity: { $0.id })
+        let earlierGroups = NativeSavedOrganization.groups(jobs, sort: sort, grouped: groupByEmployer, locale: l10n.locale,
+            title: { $0.title }, employer: { $0.company }, identity: { $0.id })
         let choices = applications.savedComparisonChoices
         let showsComparison = !choices.isEmpty && !comparisonSelection.isEmpty
         return NativeList {
@@ -894,6 +939,9 @@ private struct NativeSavedScreen: View {
                 .accessibilityLabel(l10n("Show"))
                 .accessibilityValue(l10n(filter.rawValue))
                 .accessibilityIdentifier("saved.filter")
+                if filter != .followUps && (!applications.savedOpportunities.isEmpty || !store.savedJobs.isEmpty) {
+                    organizationMenu
+                }
             }
             if applications.savedOpportunities.isEmpty && store.savedJobs.isEmpty {
                 Section {
@@ -941,9 +989,9 @@ private struct NativeSavedScreen: View {
                     .accessibilityIdentifier(recovery.resetsFilterToAll ? "saved.empty.showAll" : "saved.empty.clearQuery")
                 }
             }
-            if !visibleRows.isEmpty {
+            ForEach(visibleGroups) { group in
                 Section {
-                    ForEach(visibleRows) { row in
+                    ForEach(group.rows) { row in
                         VStack(alignment: .leading, spacing: 6) {
                         NavigationLink { NativeSavedApplicationDetail(id: row.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
@@ -971,6 +1019,7 @@ private struct NativeSavedScreen: View {
                                 }
                             }.padding(.vertical, 5)
                         }
+                        .accessibilityIdentifier("saved.row." + row.id)
                         if let key = choices[row.id] {
                             let chosen = comparisonSelection.contains(key)
                             let repeatsLink = comparisonSelection.contains { $0.applicationIdentity == key.applicationIdentity }
@@ -996,16 +1045,27 @@ private struct NativeSavedScreen: View {
                         }
                     }
                 } header: {
-                    if filter != .followUps {
+                    if let employer = group.employer {
+                        employerHeading(employer, count: group.rows.count, id: "saved.employerGroup." + group.id)
+                    } else if filter != .followUps {
                         Text(l10n.format("Application opportunities · {0}", [visibleRows.count.formatted(.number.locale(l10n.locale))]))
                     }
                 }
             }
-            if !jobs.isEmpty {
+            ForEach(earlierGroups) { group in
                 Section {
-                    ForEach(jobs) { NativeJobLink(job: $0) }
-                } header: { Text(l10n.format("Earlier planning records · {0}", [jobs.count.formatted(.number.locale(l10n.locale))])) } footer: {
-                    Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
+                    ForEach(group.rows) { NativeJobLink(job: $0) }
+                } header: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(l10n.format("Earlier planning records · {0}", [group.rows.count.formatted(.number.locale(l10n.locale))]))
+                        if let employer = group.employer {
+                            employerHeading(employer, count: group.rows.count, id: "saved.earlierEmployerGroup." + group.id)
+                        }
+                    }
+                } footer: {
+                    if group.id == earlierGroups.last?.id {
+                        Text(l10n("These original records stay on this device. Open a role to copy its public details into the application workspace; your notes and status are preserved."))
+                    }
                 }
             }
             if filter == .followUps {
@@ -1036,7 +1096,9 @@ private struct NativeSavedScreen: View {
             .onChange(of: choices) { current in
                 comparisonSelection.removeAll { current[$0.rowID] != $0 }
             }
-            .onChange(of: applications.workspaceScope) { _ in query = ""; filter = .active }
+            .onChange(of: applications.workspaceScope) { _ in
+                query = ""; filter = .active; sort = .title; groupByEmployer = false
+            }
     }
 }
 

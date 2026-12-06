@@ -643,6 +643,7 @@
     <string name="c_a5f47a07f036" formatted="false">"الموافقة على معالجة جهة العمل للبيانات"</string>
     <string name="c_13b7f11559c2" formatted="false">"رابط الوظيفة لدى جهة العمل"</string>
     <string name="c_504d15ae1d0b" formatted="false">"روابط جهات التوظيف"</string>
+    <string name="c_6e3720365e04" formatted="false">"جهة العمل غير مسجّلة"</string>
     <string name="c_0ae10b56bf3a" formatted="false">"تعذر الطلب إلى جهة العمل (HTTP {0})."</string>
     <string name="c_9467a070c309" formatted="false">"نسخة متطلبات جهة العمل"</string>
     <string name="c_d924d626acd9" formatted="false">"البحث لدى جهات العمل غير متاح. النتائج السابقة محفوظة.\n"</string>
@@ -763,6 +764,8 @@
     <string name="c_4dfb09918281" formatted="false">"برنامج الخريجين"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
+    <string name="c_8faef15c1c29" formatted="false">"تجميع حسب جهة العمل"</string>
+    <string name="c_ce2c571431e7" formatted="false">"مجمّعة حسب جهة العمل"</string>
     <string name="c_11d3be013f38" formatted="false">"إرشادات هدف للتدريب التعاوني، إن كانت تنطبق"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
     <string name="c_c400cce4dc9a" formatted="false">"دليل Hays 2025 · الصفحة 38"</string>
@@ -843,6 +846,7 @@
     <string name="c_f3143bf58872" formatted="false">"تفضيلات الوظائف"</string>
     <string name="c_9e89263cb9bb" formatted="false">"تعذّر التحقق من نتائج الوظائف. النتائج السابقة ما تزال متاحة."</string>
     <string name="c_978c6332a5ad" formatted="false">"معاينة مشاركة الوظيفة"</string>
+    <string name="c_86db80a8096b" formatted="false">"المسمى الوظيفي"</string>
     <string name="c_d9833dd3a833" formatted="false">"المسمى الوظيفي أو كلمة مفتاحية"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"المسمى الوظيفي أو المهارة"</string>
     <string name="c_2f17a0f8d518" formatted="false">"الوظائف"</string>
@@ -1017,6 +1021,7 @@
     <string name="c_be928707154f" formatted="false">"لا توجد متابعات مستحقة."</string>
     <string name="c_bb7c5884a81f" formatted="false">"لا توجد متابعات مطابقة."</string>
     <string name="c_0e29117dbc58" formatted="false">"لا توجد متابعات لعرضها."</string>
+    <string name="c_a638b9f67ff0" formatted="false">"بدون تجميع"</string>
     <string name="c_099a6e3d7f6c" formatted="false">"تعذر التحقق من جميع مصادر الوظائف."</string>
     <string name="c_f68fbc0fddb2" formatted="false">"تعذر تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر ملفًا آخر أو ابحث بالمسمى الوظيفي."</string>
     <string name="c_c35a02e3e4ab" formatted="false">"لم نجد وظائف في المصادر التي فحصناها حتى الآن."</string>
@@ -1166,6 +1171,7 @@
     <string name="c_403eaf79cb31" formatted="false">"مرجع اختياري لأدوار مختارة في السعودية. هذه الأمثلة المؤرخة ليست تقديرًا لراتب مهنتك أو بلدك أو خبرتك. تحتفظ المبالغ بوحداتها الأصلية الشهرية بعملة SAR بغض النظر عن إعدادات الحاسبة."</string>
     <string name="c_406b41f8b09f" formatted="false">"أدوات اختيارية"</string>
     <string name="c_cd7a96fbf9c8" formatted="false">"تفاصيل متابعة اختيارية تُدخلها بنفسك. اترك التاريخ فارغًا إذا لم تعرفه. يُحدَّد أحدث تاريخ مسموح به حسب اليوم في الرياض؛ ولا تغيّر المنطقة الزمنية للعرض التواريخ المسجّلة. الحفظ لا يغيّر الحالة ولا يتواصل مع أي شخص."</string>
+    <string name="c_ccdd82054cf7" formatted="false">"تنظيم الوظائف المحفوظة"</string>
     <string name="c_edccd2966acf" formatted="false">"التاريخ الأصلي غير متاح"</string>
     <string name="c_b7bce5204643" formatted="false">"صُدّرت السجلات السابقة الأصلية. يحفظ ملف الاسترداد الخاص النص والأدلة كما هي تمامًا؛ ولا يحتوي على رمز اتصال ولا يمنح موافقة على الطلبات."</string>
     <string name="c_a38b574b12af" formatted="false">"تُعرض الأحرف الأصلية غير المكتملة هنا برموز واضحة. عدّل الحقول المتأثرة أدناه قبل الحفظ لدى الخدمة."</string>
@@ -1434,6 +1440,7 @@
     <string name="c_e238651553ee" formatted="false">"الخبرة المطلوبة: {0}"</string>
     <string name="c_7666b4180d30" formatted="false">"تاريخ التحقق من البحث"</string>
     <string name="c_7eacb63efc3d" formatted="false">"تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}"</string>
+    <string name="c_8883bd86d07f" formatted="false">"إعادة ضبط التنظيم"</string>
     <string name="c_faa89e930429" formatted="false">"مراجعة تغييرات الملف الشخصي"</string>
     <string name="c_09faf63eb16f" formatted="false">"عالج تعارض الملف الشخصي الحالي قبل نسخ هذه المسودة."</string>
     <string name="c_6e38269cc3a2" formatted="false">"عالج تعارض الملف الشخصي قبل نسخ مسودة الهاتف."</string>
@@ -1737,6 +1744,7 @@
     <string name="c_de3490ca4087" formatted="false">"تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا."</string>
     <string name="c_a7ef36aa3554" formatted="false">"تعذر التحقق من بعض صفحات النتائج بالكامل."</string>
     <string name="c_547169371deb" formatted="false">"بعض المصادر غير متاحة أو محفوظة مؤقتًا أو محدودة. توضح التفاصيل أدناه نطاق التغطية."</string>
+    <string name="c_c9129025bd3f" formatted="false">"ترتيب حسب"</string>
     <string name="c_0e570ca6fabe" formatted="false">"المصدر"</string>
     <string name="c_8028d72d67f3" formatted="false">"المصدر وحداثة المعلومات"</string>
     <string name="c_75d4cf8a8850" formatted="false">"المصدر والمتطلبات الكاملة"</string>

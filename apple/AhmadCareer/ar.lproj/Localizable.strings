@@ -641,6 +641,7 @@
 "Employer data-processing consent" = "الموافقة على معالجة جهة العمل للبيانات";
 "Employer job link" = "رابط الوظيفة لدى جهة العمل";
 "Employer links" = "روابط جهات التوظيف";
+"Employer not recorded" = "جهة العمل غير مسجّلة";
 "Employer request failed (HTTP {0})." = "تعذر الطلب إلى جهة العمل (HTTP {0}).";
 "Employer requirements version" = "نسخة متطلبات جهة العمل";
 "Employer search is unavailable. Previous results are preserved.\n" = "البحث لدى جهات العمل غير متاح. النتائج السابقة محفوظة.\n";
@@ -761,6 +762,8 @@
 "Graduate program" = "برنامج الخريجين";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "صفحة وظائف Greenhouse";
+"Group by employer" = "تجميع حسب جهة العمل";
+"Grouped by employer" = "مجمّعة حسب جهة العمل";
 "HRDF co-op guidance, if applicable" = "إرشادات هدف للتدريب التعاوني، إن كانت تنطبق";
 "HTTPS service address" = "عنوان الخدمة ببروتوكول HTTPS";
 "Hays 2025 guide · page 38" = "دليل Hays 2025 · الصفحة 38";
@@ -841,6 +844,7 @@
 "Job preferences" = "تفضيلات الوظائف";
 "Job results could not be verified. Earlier results are still available." = "تعذّر التحقق من نتائج الوظائف. النتائج السابقة ما تزال متاحة.";
 "Job share preview" = "معاينة مشاركة الوظيفة";
+"Job title" = "المسمى الوظيفي";
 "Job title or keyword" = "المسمى الوظيفي أو كلمة مفتاحية";
 "Job title or skill" = "المسمى الوظيفي أو المهارة";
 "Jobs" = "الوظائف";
@@ -1015,6 +1019,7 @@
 "No follow-ups due." = "لا توجد متابعات مستحقة.";
 "No follow-ups match." = "لا توجد متابعات مطابقة.";
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
+"No grouping" = "بدون تجميع";
 "No job source could be checked." = "تعذر التحقق من جميع مصادر الوظائف.";
 "No job title could be identified in this CV. Choose another file or search by job title." = "تعذر تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر ملفًا آخر أو ابحث بالمسمى الوظيفي.";
 "No jobs found from the sources checked so far." = "لم نجد وظائف في المصادر التي فحصناها حتى الآن.";
@@ -1164,6 +1169,7 @@
 "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings." = "مرجع اختياري لأدوار مختارة في السعودية. هذه الأمثلة المؤرخة ليست تقديرًا لراتب مهنتك أو بلدك أو خبرتك. تحتفظ المبالغ بوحداتها الأصلية الشهرية بعملة SAR بغض النظر عن إعدادات الحاسبة.";
 "Optional tools" = "أدوات اختيارية";
 "Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone." = "تفاصيل متابعة اختيارية تُدخلها بنفسك. اترك التاريخ فارغًا إذا لم تعرفه. يُحدَّد أحدث تاريخ مسموح به حسب اليوم في الرياض؛ ولا تغيّر المنطقة الزمنية للعرض التواريخ المسجّلة. الحفظ لا يغيّر الحالة ولا يتواصل مع أي شخص.";
+"Organize saved jobs" = "تنظيم الوظائف المحفوظة";
 "Original date unavailable" = "التاريخ الأصلي غير متاح";
 "Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications." = "صُدّرت السجلات السابقة الأصلية. يحفظ ملف الاسترداد الخاص النص والأدلة كما هي تمامًا؛ ولا يحتوي على رمز اتصال ولا يمنح موافقة على الطلبات.";
 "Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service." = "تُعرض الأحرف الأصلية غير المكتملة هنا برموز واضحة. عدّل الحقول المتأثرة أدناه قبل الحفظ لدى الخدمة.";
@@ -1432,6 +1438,7 @@
 "Required experience: {0}" = "الخبرة المطلوبة: {0}";
 "Research checked" = "تاريخ التحقق من البحث";
 "Research checked: {0} · Employer checked: {1}" = "تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}";
+"Reset organization" = "إعادة ضبط التنظيم";
 "Resolve profile changes" = "مراجعة تغييرات الملف الشخصي";
 "Resolve the current profile conflict before copying this draft." = "عالج تعارض الملف الشخصي الحالي قبل نسخ هذه المسودة.";
 "Resolve the profile conflict before copying a phone draft." = "عالج تعارض الملف الشخصي قبل نسخ مسودة الهاتف.";
@@ -1735,6 +1742,7 @@
 "Some reminders could not be scheduled. Reopen the app to retry." = "تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا.";
 "Some result pages could not be fully checked." = "تعذر التحقق من بعض صفحات النتائج بالكامل.";
 "Some sources are unavailable, cached or limited. The details below explain the coverage." = "بعض المصادر غير متاحة أو محفوظة مؤقتًا أو محدودة. توضح التفاصيل أدناه نطاق التغطية.";
+"Sort by" = "ترتيب حسب";
 "Source" = "المصدر";
 "Source and freshness" = "المصدر وحداثة المعلومات";
 "Source and full requirements" = "المصدر والمتطلبات الكاملة";

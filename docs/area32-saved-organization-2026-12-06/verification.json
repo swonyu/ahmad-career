@@ -1,0 +1,80 @@
+{
+  "area": 32,
+  "worker": 27,
+  "base_commit": "054b9fdb0aa799b474c775008f9b667db4053126",
+  "recorded_at_utc": "2026-12-06T06:45:46.382127+00:00",
+  "lead_head_observed": "9f490fc99cacd76637df3a5d26a380617d5c2dac",
+  "lead_saved_screen_still_matches_base": true,
+  "focused_regression": {
+    "command": "bash apple/Checks/check-saved-organization.sh",
+    "exit_code": 0,
+    "fictional_rows": 121,
+    "organization_combinations": 8,
+    "existing_saved_search_cases": 21,
+    "existing_storage_bytes_unchanged": true,
+    "cold_reopen_preserved": true,
+    "network_client_created": false,
+    "application_attempts_created": false
+  },
+  "changed_app_source_typechecks": [
+    {
+      "source": "NativeCareerViews.swift",
+      "exit_code": 0
+    },
+    {
+      "source": "NativeLocalization.swift",
+      "exit_code": 0
+    },
+    {
+      "source": "AcceptanceSavedComparison.swift",
+      "exit_code": 0
+    },
+    {
+      "source": "CareerAppEnvironment.swift",
+      "exit_code": 0
+    }
+  ],
+  "ui_test_source_typecheck": {
+    "file": "apple/UITests/CareerFinderSavedComparisonUITests.swift",
+    "exit_code": 0
+  },
+  "whole_app_typecheck": {
+    "exit_code": 1,
+    "unmodified_base_reproduces": true,
+    "error_file": "apple/AhmadCareer/NativeDiscoveryViews.swift",
+    "line": 1122,
+    "error": "the compiler is unable to type-check this expression in reasonable time"
+  },
+  "simulator": {
+    "status": "pending_worker_owned_slot",
+    "executed": false,
+    "screenshots": []
+  },
+  "independent_source_review": {
+    "finding": "Legacy preservation footer repeated in every employer group",
+    "disposition": "Fixed by showing footer only after final earlier group"
+  },
+  "source_sha256": {
+    "android/app/src/main/java/com/saleh/careerfinder/NativeStringIds.kt": "15642c504890b95f55095a6e84706b2bb4d37d9b58c9753ddcf5dd904312ea1d",
+    "android/app/src/main/res/values-ar/career_copy.xml": "9e045b827fe313324453ad67192c00ce989ffc56dcb0ac49ee4e318a884155c2",
+    "android/app/src/main/res/values/career_copy.xml": "8a73f9b283ebf0e4ce0197c72f048c600cc91c1d1880262c73398671c913a013",
+    "apple/AhmadCareer/AcceptanceSavedComparison.swift": "d35d0776130f6d8da5f2d5d0f101e7a9695f89714ed1802cfbffbce45af8b4be",
+    "apple/AhmadCareer/CareerAppEnvironment.swift": "64ec002dc7c77a805229c91e221e012df2fbc7322ea1e568aa50218de5da653c",
+    "apple/AhmadCareer/NativeCareerViews.swift": "67bf4eb3e019bf305455bd3bc932d18eaf605cf64f41fc8e6ee4faad96259a71",
+    "apple/AhmadCareer/NativeLocalization.swift": "25c3ae8ba95c5b3eb79ab801f753c753eaabcb5fea4f59d4f6ac857a42f58875",
+    "apple/AhmadCareer/ar.lproj/Localizable.strings": "0f1308c815bc2257076620c3eb419b077adfea04b01f097c16aa06c1d7300a36",
+    "apple/AhmadCareer/en.lproj/Localizable.strings": "b3ff63ed947acfb2be940bb6d1cae58ed1a5c3c14a0d748376ccd9a59d5fcc82",
+    "apple/UITests/CareerFinderSavedComparisonUITests.swift": "1b6a085ae4e88bb3807db1dfd63e5a59847cb0a4ef70b483b5735b511132e96f",
+    "localization/native-copy.json": "e13bc853eccfd7aa543de66a74e9247ceb4315ed9488427f7cea75abf60151f1",
+    "apple/Checks/SavedOrganizationCheck.swift": "6e1b85ccd3a62d8933a837ee062315b249b0a5a7673a8e4dd6f9d3c164198be1",
+    "apple/Checks/check-saved-organization.sh": "0cd7c004bdef5429eea1fae2169be9982d0d023bc880c57af0309f5e8a7a1451"
+  },
+  "limits": [
+    "No rendered layout or native interaction acceptance yet",
+    "No whole-app linked build pass",
+    "No integrated 55-area win claim",
+    "No release"
+  ],
+  "compiler_version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\nTarget: arm64-apple-macosx27.3.0",
+  "simulator_sdk": "27.2"
+}

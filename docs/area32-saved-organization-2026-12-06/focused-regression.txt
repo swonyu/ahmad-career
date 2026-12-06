@@ -1,0 +1,22 @@
+Saved organization: 121 fictional rows, 8 sort/group/locale combinations passed
+Arabic search, empty search, reset, deterministic ties and missing employers passed
+Existing store bytes unchanged; record-only row, conflicting records, statuses, notes, dates and cold reopen preserved; no service or application attempts
+Saved-search comparison contract: 21 cases passed
+Nested typed display contract: app labels localized, source strings and payload preserved
+Saved stage search: visible English and Arabic stage text matches without changing stored fields
+Saved filters and empty recovery: Active, Closed, Applied and Follow-ups passed in English and Arabic
+{
+  "ok": true,
+  "mode": "check",
+  "strings_per_language": 2523,
+  "bounded_templates": 213,
+  "files": [
+    "apple/AhmadCareer/en.lproj/Localizable.strings",
+    "android/app/src/main/res/values/career_copy.xml",
+    "apple/AhmadCareer/ar.lproj/Localizable.strings",
+    "android/app/src/main/res/values-ar/career_copy.xml",
+    "apple/AhmadCareer/NativeCopyTemplates.json",
+    "android/app/src/main/res/raw/native_copy_templates.json",
+    "android/app/src/main/java/com/saleh/careerfinder/NativeStringIds.kt"
+  ]
+}
