@@ -10,6 +10,7 @@ private struct TitleCase {
     // direct, related, excluded, or notDirect (a related specialization is allowed).
     let expected: String
     let cohort: String
+    var expectedBasis: String? = nil
 }
 private struct RolePair {
     let role: String
@@ -123,6 +124,31 @@ private struct BilingualTitleMatchCheck {
             result.append(TitleCase(id: "context-guard.\(index)", role: item.0,
                 title: item.1, expected: item.2, cohort: "context-guard"))
         }
+        result.append(TitleCase(id: "lead.school-delimiter", role: "Accountant",
+            title: "مدرسة – محاسبة", expected: "direct", cohort: "lead-regression"))
+        result.append(TitleCase(id: "lead.independent-healthcare-target", role: "Accountant, Healthcare Operations",
+            title: "منسق عمليات الرعاية الصحية في قسم المحاسبة", expected: "direct", cohort: "lead-regression",
+            expectedBasis: "healthcareOperations"))
+        let adjacent: [(String, String, String, String, String?)] = [
+            ("late-delimiter", "Accountant", "مدرسة محاسبة – دوام كامل", "excluded", nil),
+            ("hyphen-delimiter", "Accountant", "مدرسة - محاسبة", "direct", nil),
+            ("pipe-delimiter", "Accountant", "مدرسة | محاسبة", "direct", nil),
+            ("training-delimiter", "Accountant", "تمهير مدرسة – محاسبة", "related", "relatedRole"),
+            ("training-teacher", "Accountant", "تمهير مدرسة محاسبة – دوام كامل", "excluded", nil),
+            ("program-prefix-teacher", "Accountant", "تمهير – مدرسة محاسبة", "excluded", nil),
+            ("program-prefix-school", "Accountant", "تمهير – مدرسة – محاسبة", "related", "relatedRole"),
+            ("healthcare-reversed", "Healthcare Operations, Accountant",
+                "منسق عمليات الرعاية الصحية في قسم المحاسبة", "direct", "healthcareOperations"),
+            ("department-only", "Accountant", "منسق عمليات الرعاية الصحية في قسم المحاسبة", "excluded", nil),
+            ("healthcare-only", "Healthcare Operations", "منسق عمليات الرعاية الصحية في قسم المحاسبة",
+                "direct", "healthcareOperations"),
+            ("healthcare-related", "Accountant, Healthcare Operations",
+                "منسق خدمات المرضى في الرعاية الصحية في قسم المحاسبة", "related", "relatedRole")
+        ]
+        for item in adjacent {
+            result.append(TitleCase(id: "lead." + item.0, role: item.1, title: item.2,
+                expected: item.3, cohort: "lead-regression", expectedBasis: item.4))
+        }
         return result
     }
     static let iso = ISO8601DateFormatter()
@@ -182,7 +208,9 @@ private struct BilingualTitleMatchCheck {
             for f in group {
                 let result = indexed[f.id]
                 let actual = result.map { $0.basis.direct ? "direct" : "related" } ?? "excluded"
+                let actualBasis = result.map { String(describing: $0.basis) }
                 let pass = expected(f.expected, actual: actual)
+                    && (f.expectedBasis == nil || f.expectedBasis == actualBasis)
                 if f.cohort == "balanced" {
                     if f.expected == "direct" { if actual == "direct" { tp += 1 } else { fn += 1 } }
                     else { if actual == "direct" { fp += 1 } else { tn += 1 } }
@@ -191,7 +219,7 @@ private struct BilingualTitleMatchCheck {
                 }
                 rows.append(["id": f.id, "role": role, "arabicTitle": f.title, "expected": f.expected,
                     "actual": actual, "pass": pass, "cohort": f.cohort,
-                    "basis": result.map { String(describing: $0.basis) } as Any? ?? NSNull()])
+                    "basis": actualBasis as Any? ?? NSNull(), "expectedBasis": f.expectedBasis as Any? ?? NSNull()])
             }
         }
         // Country/date checks use an existing reviewed role to remain independent of alias additions.
@@ -234,6 +262,7 @@ private struct BilingualTitleMatchCheck {
             controls.append(["id": "fixed-clock." + key, "pass": actual == want, "expected": want, "actual": actual])
         }
         let guardRows = rows.filter { $0["cohort"] as? String == "context-guard" }
+        let leadRows = rows.filter { $0["cohort"] as? String == "lead-regression" }
         let failedControls = controls.filter { $0["pass"] as? Bool == false }
         let summary: [String: Any] = [
             "scope": "Area 21: synthetic English-CV to Arabic-job title matching, not parsing or live coverage",
@@ -245,6 +274,8 @@ private struct BilingualTitleMatchCheck {
             "balancedPassed": balanced.count - balancedFailures, "balancedFailed": balancedFailures,
             "strictUnrelatedLeaks": strictLeaks, "contextGuards": guardRows.count,
             "contextGuardFailures": guardRows.filter { $0["pass"] as? Bool == false }.count,
+            "leadRegressionCases": leadRows.count,
+            "leadRegressionFailures": leadRows.filter { $0["pass"] as? Bool == false }.count,
             "auxiliaryChecks": controls.count, "auxiliaryFailures": failedControls.count,
             "seconds": Date().timeIntervalSince(start)
         ]
