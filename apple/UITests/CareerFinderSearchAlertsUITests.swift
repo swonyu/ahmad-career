@@ -10,6 +10,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
                         denied: Bool = false, partial: Bool = false, parallel: Bool = false,
                         staleCached: Bool = false, paginated: Bool = false, legacyWatch: Bool = false,
+                        noStore: Bool = false, changedContinuation: Bool = false,
+                        serverOffset: Int = 0, legacyStage: String? = nil,
                         failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en",
                         openSavedAlert: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
@@ -24,7 +26,11 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         if partial { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARTIAL"] = "1" }
         if parallel { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARALLEL_CHECKS"] = "1" }
         if staleCached { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_STALE_CACHED"] = "1" }
-        if paginated { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PAGINATED"] = "1" }
+        if paginated || noStore { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PAGINATED"] = "1" }
+        if noStore { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_NO_STORE"] = "1" }
+        if changedContinuation { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_CHANGED_CONTINUATION"] = "1" }
+        app.launchEnvironment["CAREER_UI_SEARCH_ALERT_SERVER_OFFSET"] = String(serverOffset)
+        if let legacyStage { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_LEGACY_STAGE"] = legacyStage }
         if legacyWatch { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_LEGACY_WATCH"] = "1" }
         if failOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_FAIL_ONCE"] = "1" }
         if acceptThenFailOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] = "1" }
@@ -71,6 +77,19 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         let shortcut = app.buttons["discovery.alerts.shortcut"]
         XCTAssertTrue(shortcut.waitForExistence(timeout: 5) && shortcut.isHittable, "Job alerts must be reachable in the toolbar")
         shortcut.tap()
+    }
+
+    private func captureAlertState(_ name: String, in app: XCUIApplication) {
+        openAlerts(in: app)
+        let identifier = app.staticTexts["discovery.alerts.newCount"].exists
+            ? "discovery.alerts.newCount" : "discovery.alerts.status"
+        let state = app.staticTexts[identifier]
+        reveal(state, in: app)
+        print("SEARCH_ALERT_USER_VISIBLE_STATE \(name): \(state.label)")
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func waitFor(_ identifier: String, containing expected: String, in app: XCUIApplication) {
@@ -172,6 +191,78 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         waitFor("discovery.alerts.status", containing: "No new matches", in: app)
         XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists,
             "Reordered pages from an already-seen board snapshot must not repeat the alert")
+    }
+
+    func testNoStorePaginationPreservesBaselineOnContentChangeAndDoesNotRepeat() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_801_000_000
+        print("SEARCH_ALERT_NO_STORE_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start, noStore: true)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        // C arrives on page one before the server rejects changed continuation content.
+        app = launch(fixture: fixture, sequence: "cb", time: start + 6 * 60 * 60,
+                     noStore: true, changedContinuation: true, serverOffset: 10)
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        captureAlertState("no-store-changed-content-keeps-baseline", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60,
+                     noStore: true, serverOffset: 20)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+        captureAlertState("no-store-one-new-match", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "cb", time: start + 13 * 60 * 60,
+                     noStore: true, serverOffset: 30)
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        captureAlertState("no-store-no-repeat", in: app)
+    }
+
+    func testLegacySourceEvidenceProgressesAcrossChecksAndAcceptsRenewedCache() {
+        let fixture = UUID().uuidString
+        let start: TimeInterval = 1_801_100_000
+        print("SEARCH_ALERT_MIGRATION_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start,
+                         legacyWatch: true, legacyStage: "baseline")
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "ab", time: start + 6 * 60 * 60, legacyStage: "checkpoint")
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        captureAlertState("legacy-cached-checkpoint-keeps-baseline", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, legacyStage: "firstFresh")
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        captureAlertState("legacy-one-board-ready-keeps-baseline", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 8 * 60 * 60, legacyStage: "failed")
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        app.terminate()
+
+        // Neither board is fresh here. The second cache was refreshed after the
+        // fixed server checkpoint, so migration must finish without another setup.
+        app = launch(fixture: fixture, sequence: "bc", time: start + 9 * 60 * 60, legacyStage: "renewed")
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+        captureAlertState("legacy-renewed-cache-one-new-match", in: app)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 15 * 60 * 60, legacyStage: "repeat")
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        captureAlertState("legacy-no-repeat", in: app)
     }
 
     func testWatchedSearchIdentifiesItsEmployerInEnglishAndArabic() {

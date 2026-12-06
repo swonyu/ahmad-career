@@ -199,6 +199,14 @@ private final class AcceptanceSearchAlertDelayedService: CareerDiscoveryServing 
     }
 }
 
+private func searchAlertFixtureJob(_ job: DiscoveryJob, checkedAt: String, stale: Bool? = nil) -> DiscoveryJob {
+    DiscoveryJob(id: job.id, sourceId: job.sourceId, sourceName: job.sourceName, provider: job.provider,
+        title: job.title, company: job.company, url: job.url, location: job.location,
+        country: job.country, remote: job.remote, summary: job.summary, publishedAt: job.publishedAt,
+        updatedAt: job.updatedAt, checkedAt: checkedAt, stale: stale ?? job.stale,
+        autoApplySupported: job.autoApplySupported, publishedPay: job.publishedPay)
+}
+
 /// A cached snapshot only one minute older than the saved server watermark.
 /// Its server-reported age is valid, so the rollback guard must preserve the baseline.
 @MainActor
@@ -215,32 +223,32 @@ private final class AcceptanceSearchAlertStaleCachedService: CareerDiscoveryServ
                 availableCount: source.availableCount, matchedCount: source.matchedCount,
                 limited: source.limited, error: source.error)
         }
-        let jobs = page.jobs.map { job in
-            DiscoveryJob(id: job.id, sourceId: job.sourceId, sourceName: job.sourceName, provider: job.provider,
-                title: job.title, company: job.company, url: job.url, location: job.location,
-                country: job.country, remote: job.remote, summary: job.summary, publishedAt: job.publishedAt,
-                updatedAt: job.updatedAt, checkedAt: checked, stale: job.stale,
-                autoApplySupported: job.autoApplySupported, publishedPay: job.publishedPay)
-        }
+        let jobs = page.jobs.map { searchAlertFixtureJob($0, checkedAt: checked) }
         return DiscoveryPage(ok: page.ok, version: page.version, generatedAt: page.generatedAt,
             status: page.status, jobs: jobs, sources: sources, nextCursor: page.nextCursor,
             totalMatches: page.totalMatches, limited: page.limited, notice: page.notice)
     }
 }
 
-/// Mirrors the hosted cacheable-board path: 50 fresh rows, then one cached
-/// row from the same board snapshot. The changed role is deliberately on page two.
+/// Mirrors hosted 50+1 paging with either cached continuation or fresh no-store
+/// observations. Its v1 cursor binds content independently of transport timestamps.
 @MainActor
 private final class AcceptanceSearchAlertPaginatedService: CareerDiscoveryServing {
     private let base: any CareerDiscoveryServing
-    private let continuation = "acceptance-search-alert-page-2"
-    init(base: any CareerDiscoveryServing) { self.base = base }
+    private let noStore: Bool
+    private let changedContinuation: Bool
+    private let serverOffset: TimeInterval
+    init(base: any CareerDiscoveryServing, noStore: Bool = false,
+         changedContinuation: Bool = false, serverOffset: TimeInterval = 0) {
+        self.base = base; self.noStore = noStore; self.changedContinuation = changedContinuation
+        self.serverOffset = serverOffset.isFinite && (0...3_600).contains(serverOffset) ? serverOffset : 0
+    }
     func catalog() async throws -> DiscoveryCatalog { try await base.catalog() }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        guard cursor == nil || cursor == continuation else { throw SearchAlertCheckFailure.incomplete }
         let page = try await base.search(query, cursor: nil)
         guard page.status == "complete", page.jobs.count == 2, page.sources.count == 1,
               let source = page.sources.first, let checked = source.checkedAt,
+              let observed = ApplicationReviewPolicy.date(checked),
               let generated = ApplicationReviewPolicy.date(page.generatedAt) else {
             throw SearchAlertCheckFailure.incomplete
         }
@@ -253,15 +261,109 @@ private final class AcceptanceSearchAlertPaginatedService: CareerDiscoveryServin
                 checkedAt: checked, stale: false)
         }
         let jobs = [page.jobs[1]] + filler + [page.jobs[0]]
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        let content = jobs.map { searchAlertFixtureJob($0, checkedAt: noStore ? "" : $0.checkedAt) }
+        let snapshot = SHA256.hash(data: try encoder.encode(content)).map { String(format: "%02x", $0) }.joined()
+        let queryHash = SHA256.hash(data: try encoder.encode(query)).map { String(format: "%02x", $0) }.joined()
+        let cursorBytes = try JSONSerialization.data(withJSONObject: ["v": 1, "o": 50, "q": queryHash, "s": snapshot], options: [.sortedKeys])
+        let continuation = cursorBytes.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        guard cursor == nil || cursor == continuation, !(cursor != nil && changedContinuation) else {
+            throw DiscoveryFailure(message: "These employer results changed. Start a new search before loading another page.", statusCode: 409)
+        }
         let laterPage = cursor != nil
+        let stamp = noStore ? observed.addingTimeInterval(serverOffset + (laterPage ? 2 : 0)) : observed
+        let sourceStamp = ISO8601DateFormatter().string(from: stamp)
+        let responseTime = noStore ? stamp : generated.addingTimeInterval(laterPage ? 1 : 0)
+        let visible = laterPage ? Array(jobs.suffix(1)) : Array(jobs.prefix(50))
         return DiscoveryPage(ok: page.ok, version: page.version,
-            generatedAt: ISO8601DateFormatter().string(from: generated.addingTimeInterval(laterPage ? 1 : 0)),
-            status: page.status, jobs: laterPage ? Array(jobs.suffix(1)) : Array(jobs.prefix(50)),
+            generatedAt: ISO8601DateFormatter().string(from: responseTime),
+            status: page.status, jobs: visible.map { searchAlertFixtureJob($0, checkedAt: sourceStamp) },
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
-                boardUrl: source.boardUrl, status: laterPage ? "cached" : "fresh", checkedAt: checked,
+                boardUrl: source.boardUrl, status: noStore || !laterPage ? "fresh" : "cached", checkedAt: sourceStamp,
                 availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: laterPage ? nil : continuation, totalMatches: jobs.count, limited: false,
-            notice: "Offline synthetic fresh-to-cached pagination. No employer requests.")
+            notice: "Offline synthetic hosted pagination. No employer requests.")
+    }
+}
+
+/// A historical two-board watch. Neither watched refresh sees both boards fresh;
+/// the second board is eventually renewed by another fictional client.
+@MainActor
+private final class AcceptanceSearchAlertMigrationService: CareerDiscoveryServing {
+    enum Stage: String { case baseline, checkpoint, firstFresh, failed, renewed, repeatCheck = "repeat" }
+    private struct Observation: Codable {
+        let stage: String
+        let sourceCheckedAt: [String: Date]?
+        let sourceEvidenceAfter: Date?
+        let lastCheckedAt: Date?
+        let seenIDs: [String]
+    }
+    private let base: any CareerDiscoveryServing
+    private let stage: Stage
+    private let root: URL
+    private let watchFile: URL
+    private let primaryID = "lever:global:synthetic-harbor-research"
+    private let secondary = DiscoverySource(id: "lever:global:synthetic-lagoon-research",
+        name: "Fictional Lagoon Research Studio", provider: "lever", region: "global",
+        board: "synthetic-lagoon-research", boardUrl: "https://jobs.lever.co/synthetic-lagoon-research")
+    var sourceIDs: [String] { [primaryID, secondary.id].sorted() }
+    init(base: any CareerDiscoveryServing, stage: Stage, root: URL, watchFile: URL) {
+        self.base = base; self.stage = stage; self.root = root; self.watchFile = watchFile
+    }
+    func catalog() async throws -> DiscoveryCatalog {
+        let catalog = try await base.catalog()
+        return DiscoveryCatalog(ok: catalog.ok, version: catalog.version, defaultSources: sourceIDs,
+            sources: catalog.sources + [secondary], limits: catalog.limits, notice: catalog.notice)
+    }
+    func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        guard cursor == nil, query.sources.sorted() == sourceIDs,
+              UUID(uuidString: root.lastPathComponent) != nil,
+              watchFile.path.hasPrefix(root.path + "/") else { throw SearchAlertCheckFailure.incomplete }
+        let saved = (try? Data(contentsOf: watchFile)).flatMap { try? JSONDecoder().decode(SearchAlertWatch.self, from: $0) }
+        let receipt = root.appendingPathComponent("search-alert-migration-evidence.json")
+        var observations = (try? Data(contentsOf: receipt)).flatMap { try? JSONDecoder().decode([Observation].self, from: $0) } ?? []
+        guard observations.count < 16 else { throw SearchAlertCheckFailure.incomplete }
+        observations.append(Observation(stage: stage.rawValue, sourceCheckedAt: saved?.sourceCheckedAt,
+            sourceEvidenceAfter: saved?.sourceEvidenceAfter, lastCheckedAt: saved?.lastCheckedAt,
+            seenIDs: saved?.history.searches.flatMap { $0.boards.flatMap(\.seenIds) }.sorted() ?? []))
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(observations).write(to: receipt, options: .atomic)
+
+        var primaryQuery = query; primaryQuery.sources = [primaryID]
+        let page = try await base.search(primaryQuery, cursor: nil)
+        guard let primary = page.sources.first, let checked = primary.checkedAt,
+              let start = ApplicationReviewPolicy.date(checked) else { throw SearchAlertCheckFailure.incomplete }
+        let times: (response: TimeInterval, primary: TimeInterval, secondary: TimeInterval)
+        switch stage {
+        case .baseline: times = (0, 0, 0)
+        case .checkpoint: times = (590, 0, 300)
+        case .firstFresh: times = (601, 601, 300)
+        case .failed: times = (901, 601, 300)
+        case .renewed: times = (966, 601, 965)
+        case .repeatCheck: times = (967, 601, 965)
+        }
+        func stamp(_ offset: TimeInterval) -> String { ISO8601DateFormatter().string(from: start.addingTimeInterval(offset)) }
+        let failing = stage == .failed
+        let posting = "20000000-0000-4000-8000-000000000201"
+        let extra = DiscoveryJob(id: secondary.id + ":" + posting, sourceId: secondary.id, sourceName: secondary.name,
+            provider: secondary.provider, title: "Fictional research assistant", company: secondary.name,
+            url: secondary.boardUrl + "/" + posting, location: "Riyadh", country: "SA", remote: false,
+            summary: "Offline migration fixture.", publishedAt: nil, updatedAt: nil,
+            checkedAt: stamp(times.secondary), stale: failing)
+        let jobs = page.jobs.map { searchAlertFixtureJob($0, checkedAt: stamp(times.primary)) } + [extra]
+        return DiscoveryPage(ok: true, version: 1, generatedAt: stamp(times.response),
+            status: failing ? "partial" : "complete", jobs: jobs,
+            sources: [
+                DiscoverySourceStatus(id: primary.id, name: primary.name, provider: primary.provider,
+                    boardUrl: primary.boardUrl, status: stage == .baseline || stage == .firstFresh ? "fresh" : "cached",
+                    checkedAt: stamp(times.primary), availableCount: page.jobs.count, matchedCount: page.jobs.count, limited: false, error: nil),
+                DiscoverySourceStatus(id: secondary.id, name: secondary.name, provider: secondary.provider,
+                    boardUrl: secondary.boardUrl, status: failing ? "stale" : stage == .baseline ? "fresh" : "cached",
+                    checkedAt: stamp(times.secondary), availableCount: 1, matchedCount: 1, limited: false,
+                    error: failing ? DiscoveryProviderIssue(code: "source_unavailable", message: "Fictional source failure.") : nil)
+            ], nextCursor: nil, totalMatches: jobs.count, limited: false,
+            notice: "Offline two-board migration fixture. No employer requests.")
     }
 }
 #endif
@@ -320,9 +422,12 @@ struct SearchAlertWatch: Codable, Equatable, Identifiable {
     var nextEligibleAt: Date
     var pendingSummary: SearchAlertPendingSummary? = nil
     var alertRecords: [SearchAlertNotificationRecord]? = nil
-    // Older watches retain their seen IDs and learn server evidence on the next
-    // complete check. Device time is used only for local scheduling and records.
+    // Older watches retain their seen IDs while learning server evidence across
+    // complete checks. Device time is used only for local scheduling and records.
     var sourceCheckedAt: [String: Date]? = nil
+    // Fixed server response time while a legacy watch learns missing board evidence.
+    // A later cache can prove a refresh after this checkpoint without reporting fresh.
+    var sourceEvidenceAfter: Date? = nil
 
     var valid: Bool {
         guard schemaVersion == 1, scope.valid, query.validationError == nil,
@@ -335,12 +440,18 @@ struct SearchAlertWatch: Codable, Equatable, Identifiable {
               lastCheckedAt.timeIntervalSince1970.isFinite, nextEligibleAt.timeIntervalSince1970.isFinite,
               lastCheckedAt.timeIntervalSince1970 >= 0, lastCheckedAt.timeIntervalSince1970 <= 253_402_300_799,
               nextEligibleAt >= lastCheckedAt else { return false }
-        if let sourceCheckedAt {
-            guard Set(sourceCheckedAt.keys) == Set(sources),
-                  sourceCheckedAt.values.allSatisfy({
-                      $0.timeIntervalSince1970.isFinite && $0.timeIntervalSince1970 >= 0
-                          && $0.timeIntervalSince1970 <= 253_402_300_799
-                  }) else { return false }
+        let learnedSources = Set(sourceCheckedAt?.keys.map { $0 } ?? [])
+        let validServerDate: (Date) -> Bool = {
+            $0.timeIntervalSince1970.isFinite && $0.timeIntervalSince1970 >= 0
+                && $0.timeIntervalSince1970 <= 253_402_300_799
+        }
+        guard learnedSources.isSubset(of: Set(sources)),
+              sourceCheckedAt?.values.allSatisfy(validServerDate) ?? true else { return false }
+        if let sourceEvidenceAfter {
+            guard validServerDate(sourceEvidenceAfter), sourceCheckedAt != nil,
+                  learnedSources != Set(sources) else { return false }
+        } else if sourceCheckedAt != nil, learnedSources != Set(sources) {
+            return false
         }
         if let pendingSummary {
             guard pendingSummary.count > 0, pendingSummary.count <= DiscoveryPolicy.maximumStoredJobs,
@@ -376,12 +487,11 @@ private struct StoredSearchAlerts: Codable {
     }
 }
 
-/// Delivery status can change from fresh to cached while paging the same board.
-/// Identity is keyed by board ID and excludes that status and response time.
+/// The hosted cursor binds board content. Delivery status and observation times
+/// can change for cached and no-store responses without changing this identity.
 private struct SearchAlertBoardSnapshot: Equatable {
     let provider: String
     let boardURL: String
-    let checkedAt: Date
     let availableCount: Int
     let matchedCount: Int
 }
@@ -391,6 +501,8 @@ private struct SearchAlertSnapshot {
     let jobs: [DiscoveryJob]
     let sources: [String]
     let sourceCheckedAt: [String: Date]
+    let freshSources: Set<String>
+    let generatedAt: Date
 }
 
 enum SearchAlertManualCheckOutcome {
@@ -441,8 +553,14 @@ final class CareerSearchAlerts: ObservableObject {
     func configure(file: URL, service: any CareerDiscoveryServing, acceptanceRoot: URL? = nil) {
         self.service = service
         #if DEBUG
-        if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PAGINATED"] == "1" {
-            self.service = AcceptanceSearchAlertPaginatedService(base: service)
+        if let root = acceptanceRoot,
+           let stage = ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_LEGACY_STAGE"].flatMap(AcceptanceSearchAlertMigrationService.Stage.init(rawValue:)) {
+            self.service = AcceptanceSearchAlertMigrationService(base: service, stage: stage, root: root, watchFile: file)
+        } else if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PAGINATED"] == "1" {
+            self.service = AcceptanceSearchAlertPaginatedService(base: service,
+                noStore: ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_NO_STORE"] == "1",
+                changedContinuation: ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_CHANGED_CONTINUATION"] == "1",
+                serverOffset: TimeInterval(ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_SERVER_OFFSET"] ?? "") ?? 0)
         } else if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_STALE_CACHED"] == "1" {
             self.service = AcceptanceSearchAlertStaleCachedService(base: service)
         } else if acceptanceRoot != nil && ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_PARTIAL"] == "1" {
@@ -609,10 +727,19 @@ final class CareerSearchAlerts: ObservableObject {
             return
         }
         do {
-            let snapshot = try await fetchComplete(query: captured, expectedSources: discovery.lastSearchSources)
+            var watchedQuery = captured
+            var expectedSources = discovery.lastSearchSources
+            #if DEBUG
+            // Seed the historical multi-board fixture through the normal watch save.
+            if let fixture = service as? AcceptanceSearchAlertMigrationService {
+                watchedQuery.sources = fixture.sourceIDs
+                expectedSources = fixture.sourceIDs
+            }
+            #endif
+            let snapshot = try await fetchComplete(query: watchedQuery, expectedSources: expectedSources)
             guard !Task.isCancelled, ticket == generation, discovery.currentScope == scope,
                   discovery.searchRevision == revision, discovery.watchableQuery == captured else { return }
-            var fixed = captured
+            var fixed = watchedQuery
             fixed.sources = snapshot.sources
             let stamp = now()
             let baseline = DiscoveryHistoryPolicy.evaluate(history: DiscoverySearchHistory(), query: fixed,
@@ -626,7 +753,7 @@ final class CareerSearchAlerts: ObservableObject {
                 sourceCheckedAt: snapshot.sourceCheckedAt)
             #if DEBUG
             // Only the UUID-scoped offline service can write a pre-upgrade fixture.
-            if service is AcceptanceSearchAlertPaginatedService,
+            if (service is AcceptanceSearchAlertPaginatedService || service is AcceptanceSearchAlertMigrationService),
                ProcessInfo.processInfo.environment["CAREER_UI_SEARCH_ALERT_LEGACY_WATCH"] == "1" {
                 added.sourceCheckedAt = nil
             }
@@ -782,9 +909,15 @@ final class CareerSearchAlerts: ObservableObject {
         statusKey = "Checking watched search for new matches…"; newCount = nil
         do {
             let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources,
-                previousSourceChecks: saved.sourceCheckedAt, requireFreshSources: saved.sourceCheckedAt == nil)
+                previousSourceChecks: saved.sourceCheckedAt)
             try Task.checkCancellation()
             guard isCurrent(saved, ticket: ticket) else { return false }
+            if let learning = awaitingSourceEvidence(saved, snapshot: snapshot, checkedAt: stamp) {
+                try save(learning)
+                newCount = nil
+                statusKey = "The watched boards could not be checked completely. No alert was sent."
+                return false
+            }
             let (checked, roles) = try updatedWatch(saved, snapshot: snapshot, checkedAt: stamp)
             var updated = checked
             if !roles.isEmpty {
@@ -839,8 +972,15 @@ final class CareerSearchAlerts: ObservableObject {
         defer { busy = false }
         do {
             let snapshot = try await fetchComplete(query: saved.query, expectedSources: saved.sources,
-                previousSourceChecks: saved.sourceCheckedAt, requireFreshSources: saved.sourceCheckedAt == nil)
+                previousSourceChecks: saved.sourceCheckedAt)
             guard !Task.isCancelled, isCurrent(saved, ticket: ticket) else { return .incomplete }
+            if let learning = awaitingSourceEvidence(saved, snapshot: snapshot, checkedAt: stamp) {
+                try save(learning)
+                newCount = nil
+                statusKey = "The watched boards could not be checked completely. No alert was sent."
+                scheduleBackgroundRefresh()
+                return .incomplete
+            }
             let (updated, roles) = try updatedWatch(saved, snapshot: snapshot, checkedAt: stamp)
             try save(updated)
             newCount = roles.count
@@ -883,6 +1023,25 @@ final class CareerSearchAlerts: ObservableObject {
         return max(watch.nextEligibleAt, serviceRetryAfter)
     }
 
+    /// Only a wholly validated cursor chain can stage migration evidence. Keep
+    /// the original job baseline until every board has a comparable server check.
+    private func awaitingSourceEvidence(_ saved: SearchAlertWatch, snapshot: SearchAlertSnapshot, checkedAt stamp: Date)
+        -> SearchAlertWatch? {
+        var learned = saved.sourceCheckedAt ?? [:]
+        for (sourceID, checkedAt) in snapshot.sourceCheckedAt {
+            if learned[sourceID] != nil || snapshot.freshSources.contains(sourceID)
+                || saved.sourceEvidenceAfter.map({ checkedAt > $0 }) == true {
+                learned[sourceID] = checkedAt
+            }
+        }
+        guard Set(learned.keys) != Set(saved.sources) else { return nil }
+        var learning = saved
+        learning.sourceCheckedAt = learned
+        learning.sourceEvidenceAfter = saved.sourceEvidenceAfter ?? snapshot.generatedAt
+        learning.nextEligibleAt = max(saved.lastCheckedAt, stamp.addingTimeInterval(SearchAlertSchedule.failedRetry))
+        return learning
+    }
+
     private func updatedWatch(_ saved: SearchAlertWatch, snapshot: SearchAlertSnapshot, checkedAt stamp: Date) throws
         -> (SearchAlertWatch, [SearchAlertAdvertisedRole]) {
         let comparison = DiscoveryHistoryPolicy.evaluate(history: saved.history, query: saved.query,
@@ -896,6 +1055,7 @@ final class CareerSearchAlerts: ObservableObject {
         var updated = saved
         updated.history = comparison.history
         updated.sourceCheckedAt = snapshot.sourceCheckedAt
+        updated.sourceEvidenceAfter = nil
         updated.lastCheckedAt = stamp
         updated.nextEligibleAt = max(saved.nextEligibleAt, stamp.addingTimeInterval(SearchAlertSchedule.interval))
         if !roles.isEmpty {
@@ -973,13 +1133,15 @@ final class CareerSearchAlerts: ObservableObject {
     }
 
     private func fetchComplete(query: DiscoveryQuery, expectedSources: [String]?,
-                               previousSourceChecks: [String: Date]? = nil,
-                               requireFreshSources: Bool = false) async throws -> SearchAlertSnapshot {
+                               previousSourceChecks: [String: Date]? = nil) async throws -> SearchAlertSnapshot {
         let outgoing = DiscoveryPolicy.serviceQuery(query)
         var cursor: String?
         var usedCursors = Set<String>()
         var firstBoards: [String: SearchAlertBoardSnapshot]?
+        var sourceChecks: [String: Date] = [:]
+        var previousFreshSources = Set<String>()
         var freshSources = Set<String>()
+        var latestGeneratedAt: Date?
         var total: Int?
         var jobs: [DiscoveryJob] = []
         var seen = Set<String>()
@@ -991,7 +1153,9 @@ final class CareerSearchAlerts: ObservableObject {
             guard page.status == "complete", !page.limited, page.totalMatches <= DiscoveryPolicy.maximumStoredJobs,
                   let generatedAt = ApplicationReviewPolicy.date(page.generatedAt),
                   page.jobs.allSatisfy({ !$0.stale }) else { throw SearchAlertCheckFailure.incomplete }
+            latestGeneratedAt = max(latestGeneratedAt ?? generatedAt, generatedAt)
             var boards: [String: SearchAlertBoardSnapshot] = [:]
+            var currentFreshSources = Set<String>()
             for source in page.sources {
                 guard ["fresh", "cached"].contains(source.status), !source.limited, source.error == nil,
                       let checkedAt = source.checkedAt.flatMap(ApplicationReviewPolicy.date),
@@ -1000,15 +1164,26 @@ final class CareerSearchAlerts: ObservableObject {
                       generatedAt.timeIntervalSince(checkedAt) <= SearchAlertSchedule.maximumSourceAge,
                       (previousSourceChecks?[source.id]).map({ checkedAt >= $0 }) ?? true
                 else { throw SearchAlertCheckFailure.incomplete }
-                if source.status == "fresh" { freshSources.insert(source.id) }
-                // Both age and rollback checks use server timestamps. Comparing
-                // against lastCheckedAt would reject healthy caches on a fast device clock.
+                if let earlier = sourceChecks[source.id], checkedAt != earlier {
+                    // No-store boards re-fetch on each page. The server validates
+                    // the incoming content-bound cursor and returns 409 if jobs change.
+                    // Cached transitions must still name the identical cached snapshot.
+                    guard cursor != nil, previousFreshSources.contains(source.id),
+                          source.status == "fresh", checkedAt > earlier else { throw SearchAlertCheckFailure.incomplete }
+                }
+                sourceChecks[source.id] = checkedAt
+                if source.status == "fresh" {
+                    currentFreshSources.insert(source.id)
+                    freshSources.insert(source.id)
+                }
+                // Age and rollback evidence use server time, never device time.
                 boards[source.id] = SearchAlertBoardSnapshot(provider: source.provider, boardURL: source.boardUrl,
-                    checkedAt: checkedAt, availableCount: source.availableCount, matchedCount: source.matchedCount)
+                    availableCount: source.availableCount, matchedCount: source.matchedCount)
             }
             guard firstBoards == nil || firstBoards == boards,
                   total == nil || total == page.totalMatches else { throw SearchAlertCheckFailure.incomplete }
             firstBoards = boards; total = page.totalMatches
+            previousFreshSources = currentFreshSources
             for job in page.jobs {
                 guard seen.insert(job.id).inserted else { throw SearchAlertCheckFailure.incomplete }
                 jobs.append(job)
@@ -1019,18 +1194,15 @@ final class CareerSearchAlerts: ObservableObject {
             guard usedCursors.insert(next).inserted else { throw SearchAlertCheckFailure.incomplete }
             cursor = next
         }
-        guard let page = finalPage, let boards = firstBoards,
+        guard let page = finalPage, let generatedAt = latestGeneratedAt,
               page.nextCursor == nil, jobs.count == page.totalMatches,
               let sources = DiscoveryHistoryPolicy.sourceIDs(for: query, defaults: page.sources.map(\.id)),
               sources == page.sources.map(\.id).sorted(),
               expectedSources == nil || expectedSources == sources,
-              // Legacy watches have no comparable server watermark. Preserve their
-              // seen IDs until every board is freshly observed somewhere in this chain.
-              !requireFreshSources || Set(sources).isSubset(of: freshSources),
               page.sources.allSatisfy({ source in jobs.filter { $0.sourceId == source.id }.count == source.matchedCount })
         else { throw SearchAlertCheckFailure.incomplete }
         return SearchAlertSnapshot(page: page, jobs: jobs, sources: sources,
-            sourceCheckedAt: boards.mapValues { $0.checkedAt })
+            sourceCheckedAt: sourceChecks, freshSources: freshSources, generatedAt: generatedAt)
     }
 
     private func postPendingSummary(_ saved: SearchAlertWatch, ticket: Int) async throws -> Bool {
