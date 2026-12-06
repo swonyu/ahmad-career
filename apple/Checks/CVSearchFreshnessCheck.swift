@@ -14,7 +14,7 @@ private enum FreshnessFixture {
     static func job(_ number: Int, source: String = a, title: String = "Software Engineer",
                     published: String? = FreshnessFixture.published, checked: String = FreshnessFixture.checked, stale: Bool = false,
                     url: String? = nil, country: String = "SA", location: String = "Riyadh, Saudi Arabia",
-                    id: String? = nil, provider: String = "greenhouse") -> DiscoveryJob {
+                    id: String? = nil, provider: String = "greenhouse", autoApplySupported: Bool = false) -> DiscoveryJob {
         let board = String(source.split(separator: ":").last!)
         return DiscoveryJob(id: id ?? source + ":" + String(number), sourceId: source,
             sourceName: "Fictional shared employer name", provider: provider, title: title,
@@ -22,7 +22,7 @@ private enum FreshnessFixture {
             url: url ?? "https://boards.greenhouse.io/\(board)/jobs/\(number)",
             location: location, country: country, remote: false, summary: "Fictional lifecycle fixture",
             publishedAt: published, updatedAt: refreshed, checkedAt: checked, stale: stale,
-            autoApplySupported: false)
+            autoApplySupported: autoApplySupported)
     }
 
     static func source(_ id: String = a, status: String = "fresh", checked: String = FreshnessFixture.checked,
@@ -63,6 +63,7 @@ private final class FreshnessProvider: CareerDiscoveryServing {
     var catalogError: Error?
     var licensed: [DiscoveryJob]?
     var licensedError: Error?
+    var licensedHandler: (() async throws -> [DiscoveryJob]?)?
     var handler: (DiscoveryQuery, String?) async throws -> DiscoveryPage
     init(_ jobs: [DiscoveryJob] = []) { handler = { _, _ in FreshnessFixture.page(jobs) } }
     func catalog() async throws -> DiscoveryCatalog {
@@ -75,7 +76,9 @@ private final class FreshnessProvider: CareerDiscoveryServing {
     }
     func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
         if let licensedError { throw licensedError }
-        return licensed.map { SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: $0, limited: false) }
+        let jobs: [DiscoveryJob]?
+        if let licensedHandler { jobs = try await licensedHandler() } else { jobs = licensed }
+        return jobs.map { SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: $0, limited: false) }
     }
 }
 
@@ -357,6 +360,59 @@ private final class FreshnessSuite {
         observe(shared, sharedCursor, "query-scoped-cursors")
     }
 
+    func independentURLProvenance() async {
+        let first = FreshnessFixture.job(180, autoApplySupported: true)
+        let second = FreshnessFixture.job(181, source: FreshnessFixture.b, url: first.url + "?utm_source=fixture")
+        let licensed = FreshnessFixture.job(182, source: "headcount:sa", url: first.url, provider: "headcount")
+        let boards = [FreshnessFixture.source(), FreshnessFixture.source(FreshnessFixture.b)]
+        for hostedOrder in [[first, second], [second, first]] {
+            let provider = FreshnessProvider()
+            provider.sourceIDs = [FreshnessFixture.a, FreshnessFixture.b]
+            provider.handler = { _, _ in FreshnessFixture.page([hostedOrder[0]], sources: boards) }
+            let search = make(provider)
+            await search.start()
+            provider.handler = { _, _ in FreshnessFixture.page([hostedOrder[1]], status: "partial", sources: boards, limited: true) }
+            await search.retry()
+            let previous = search.results.first { $0.id == hostedOrder[0].id }?.job
+            let current = search.results.first { $0.id == hostedOrder[1].id }?.job
+            check(search.results.count == 2 && previous?.id == hostedOrder[0].id && previous?.stale == true
+                    && previous?.autoApplySupported == hostedOrder[0].autoApplySupported && current == hostedOrder[1],
+                  "cross-board-url", "An identical URL on another board cannot take over the earlier row or its eligibility")
+        }
+        for licensedFirst in [false, true] {
+            let provider = FreshnessProvider()
+            let gate = FreshnessPageGate()
+            provider.handler = { query, _ in
+                if query.keywords.isEmpty { return FreshnessFixture.page([]) }
+                return licensedFirst ? try await gate.wait() : FreshnessFixture.page([first])
+            }
+            provider.licensedHandler = {
+                if !licensedFirst { _ = try await gate.wait() }
+                return [licensed]
+            }
+            let search = make(provider)
+            let task = Task { await search.start() }
+            await gate.waitUntilEntered()
+            let firstID = (licensedFirst ? licensed : first).id
+            for _ in 0..<500 {
+                if search.results.contains(where: { $0.job.id == firstID }) { break }
+                try? await Task.sleep(nanoseconds: 1_000_000)
+            }
+            check(search.results.contains(where: { $0.job.id == firstID }), "licensed-colliding-url", "Fixture observes the requested arrival order")
+            gate.finish(FreshnessFixture.page([first])); await task.value
+            check(Set(search.results.map(\.job.id)) == Set([first.id, licensed.id])
+                    && search.results.contains(where: { $0.id == first.id && $0.job == first })
+                    && search.results.contains(where: { $0.id == licensed.id && $0.job == licensed }),
+                  "licensed-colliding-url", "Licensed and cacheable observations keep their own source and eligibility in either arrival order")
+            provider.licensedHandler = nil
+            provider.licensedError = URLError(.networkConnectionLost)
+            provider.handler = { _, _ in throw URLError(.networkConnectionLost) }
+            await search.retry()
+            check(search.results.map(\.id) == [first.id] && search.results.first?.job.id == first.id && search.results.first?.job.stale == true,
+                  "licensed-colliding-url", "A failed refresh keeps only the earlier cacheable observation, with no licensed replay")
+        }
+    }
+
     func retirementCoverage() async {
         for gap in ["missing-requested-source", "unaccounted-total"] {
             let originalA = FreshnessFixture.job(90)
@@ -469,6 +525,7 @@ private final class FreshnessSuite {
         await incompletePagination()
         await sourceFreshness()
         await identities()
+        await independentURLProvenance()
         await retirementCoverage()
         await fallbackCoverage()
         await datesAndEligibility()

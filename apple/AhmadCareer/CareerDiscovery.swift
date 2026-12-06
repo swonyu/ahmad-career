@@ -1219,6 +1219,19 @@ final class CVJobSearch: ObservableObject {
         let totalMatches: Int
         var rawIDs: Set<String>
     }
+    private struct PostingSource: Hashable {
+        let id: String
+        let provider: String
+    }
+    private struct SourcePostingKey: Hashable {
+        let source: PostingSource
+        let value: String
+
+        init(_ job: DiscoveryJob, value: String) {
+            source = PostingSource(id: job.sourceId, provider: job.provider)
+            self.value = value
+        }
+    }
     private enum RoleFamily { case software, supply, healthcare }
 
     // The first two entries are the reviewed English and Arabic search phrases.
@@ -1332,7 +1345,7 @@ final class CVJobSearch: ObservableObject {
     private let includeSaudiBoards: Bool
     private let directBoards: @MainActor () async -> SaudiCVEmployerBoards.Snapshot
     private var started = false
-    private var seen = Set<String>()
+    private var seen = Set<SourcePostingKey>()
     private var completedPages: [Request] = []
     private var coverage: [QueryCoverage] = []
     private var nextPages: [Request] = []
@@ -1542,18 +1555,20 @@ final class CVJobSearch: ObservableObject {
         return true
     }
 
-    private static func sourceJobKey(_ job: DiscoveryJob) -> String { job.sourceId + "\u{0}" + job.id }
+    private static func sourceJobKey(_ job: DiscoveryJob) -> SourcePostingKey { SourcePostingKey(job, value: job.id) }
 
     private func appendHostedPage(_ page: DiscoveryPage) {
-        let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
+        let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }
+            .map { PostingSource(id: $0.id, provider: $0.provider) })
         let repeatedStale = Set(page.jobs.filter(\.stale).map(Self.sourceJobKey))
         if !weakened.isEmpty || !repeatedStale.isEmpty {
             results = results.map { result in
-                weakened.contains(result.job.sourceId) || repeatedStale.contains(Self.sourceJobKey(result.job))
+                weakened.contains(PostingSource(id: result.job.sourceId, provider: result.job.provider))
+                    || repeatedStale.contains(Self.sourceJobKey(result.job))
                     ? Self.earlierResult(result) : result
             }
         }
-        appendSaudiJobs(page.jobs.filter { !weakened.contains($0.sourceId) })
+        appendSaudiJobs(page.jobs.filter { !weakened.contains(PostingSource(id: $0.sourceId, provider: $0.provider)) })
     }
 
     private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
@@ -1563,10 +1578,10 @@ final class CVJobSearch: ObservableObject {
         let seeksGenericTraining = !targetTerms.isDisjoint(with: Self.trainingWords)
         let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
         var rows: [String: Result] = [:]
-        var rowForURL: [String: String] = [:], rowForJob: [String: String] = [:]
+        var rowForURL: [SourcePostingKey: String] = [:], rowForJob: [String: String] = [:]
         for result in results {
             rows[result.id] = result
-            rowForURL[MobileApplicationPolicy.jobIdentity(result.job.url)] = result.id
+            rowForURL[SourcePostingKey(result.job, value: MobileApplicationPolicy.jobIdentity(result.job.url))] = result.id
             rowForJob[result.job.id] = result.id
         }
         var changed = false
@@ -1601,31 +1616,32 @@ final class CVJobSearch: ObservableObject {
             }
             let identity = MobileApplicationPolicy.jobIdentity(job.url)
             guard !identity.isEmpty else { continue }
+            // A shared destination does not make separate providers' evidence interchangeable.
+            let sourceURL = SourcePostingKey(job, value: identity)
             let matchingID = rowForJob[job.id]
-            let matchingURL = rowForURL[identity]
+            let matchingURL = rowForURL[sourceURL]
             if let matchingID, let previous = rows[matchingID]?.job {
-                let previousURL = MobileApplicationPolicy.jobIdentity(previous.url)
+                let previousURL = SourcePostingKey(previous, value: MobileApplicationPolicy.jobIdentity(previous.url))
                 // A repeated row id cannot denote a second current URL or board.
                 // Preserve the first evidence instead of creating duplicate SwiftUI ids.
                 if previous.sourceId != job.sourceId || previous.provider != job.provider
-                    || (previousURL != identity && seen.contains(previousURL)) {
+                    || (previousURL != sourceURL && seen.contains(previousURL)) {
                     incomplete = true
                     continue
                 }
                 if let matchingURL, matchingURL != matchingID, let other = rows[matchingURL],
-                   !previous.stale || !other.job.stale || seen.contains(identity)
-                       || other.job.sourceId != job.sourceId || other.job.provider != job.provider {
+                   !previous.stale || !other.job.stale || seen.contains(sourceURL) {
                     incomplete = true
                     continue
                 }
             }
             let matchedRow = matchingID ?? matchingURL
-            if seen.contains(identity), let matchedRow, rows[matchedRow]?.job.stale == false { continue }
+            if seen.contains(sourceURL), let matchedRow, rows[matchedRow]?.job.stale == false { continue }
             var rowID = matchedRow ?? job.id
             if matchedRow == nil, rows[rowID] != nil { rowID = UUID().uuidString }
             for key in Set([matchingID, matchingURL].compactMap { $0 }) {
                 if let old = rows.removeValue(forKey: key) {
-                    rowForURL.removeValue(forKey: MobileApplicationPolicy.jobIdentity(old.job.url))
+                    rowForURL.removeValue(forKey: SourcePostingKey(old.job, value: MobileApplicationPolicy.jobIdentity(old.job.url)))
                     rowForJob.removeValue(forKey: old.job.id)
                 }
             }
@@ -1633,9 +1649,9 @@ final class CVJobSearch: ObservableObject {
                                  inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
                                  employerType: DiscoveryPresentation.employerType(job),
                                  program: posting.program, publishedAt: date)
-            rowForURL[identity] = rowID
+            rowForURL[sourceURL] = rowID
             rowForJob[job.id] = rowID
-            seen.insert(identity)
+            seen.insert(sourceURL)
             changed = true
         }
         if changed {
