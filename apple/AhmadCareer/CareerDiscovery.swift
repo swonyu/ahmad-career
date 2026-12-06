@@ -976,6 +976,10 @@ enum SaudiCVEmployerBoards {
             return url.percentEncodedPath.range(of: #"^/hcmUI/CandidateExperience/en/sites/CX_(?:1|7001)/job/[0-9]{1,20}/?$"#,
                                                   options: .regularExpression) != nil
         }
+        // Al-Futtaim identifies itself as privately held; its direct SAP rows have no summary.
+        if url.host == "www.afuturewithus.com", ["sap:al-futtaim", "headcount:sa"].contains(job.sourceId) {
+            return sapPostingID(url.percentEncodedPath) != nil
+        }
         return url.host == "apply.workable.com" &&
             url.percentEncodedPath.range(of: #"^/foodics/j/[A-Za-z0-9]{1,64}/?$"#, options: .regularExpression) != nil
     }

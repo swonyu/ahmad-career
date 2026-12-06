@@ -2097,7 +2097,103 @@ private final class DiscoverySuite {
         }
     }
 
+    // Fictional rows have the same empty-summary shape as the direct SAP reader.
+    // No URLSession, live provider, CV upload or application endpoint is used.
+    func runSaudiPrivateWorkflowChecks() async throws {
+        let now = Date()
+        let formatter = ISO8601DateFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        let today = calendar.startOfDay(for: now)
+        let cutoff = calendar.date(byAdding: .day, value: -29, to: today)!
+        let recent = formatter.string(from: today)
+        let origin = "https://www.afuturewithus.com"
+        func row(_ id: Int, title: String = "Software Engineer", location: String = "Riyadh, Saudi Arabia",
+                 country: String? = "SA", published: String?, stale: Bool = false,
+                 source: String = "sap:al-futtaim", url: String? = nil) -> DiscoveryJob {
+            DiscoveryJob(id: source + ":" + String(id), sourceId: source,
+                sourceName: "Fictional private workflow employer", provider: source == "headcount:sa" ? "headcount" : "sap",
+                title: title, company: "Fictional private workflow employer",
+                url: url ?? origin + "/job/Fictional-Software-Engineer/\(id)/",
+                location: location, country: country, remote: false, summary: "", publishedAt: published,
+                updatedAt: nil, checkedAt: formatter.string(from: now), stale: stale)
+        }
+        let jobs = [
+            row(1001, published: recent),
+            row(1003, location: "Dubai, UAE", country: "AE", published: recent),
+            row(1004, country: "AE", published: recent),
+            row(1005, published: formatter.string(from: cutoff.addingTimeInterval(-1))),
+            row(1006, published: nil),
+            row(1007, published: formatter.string(from: calendar.date(byAdding: .day, value: 1, to: today)!)),
+            row(1008, title: "Registered Nurse", published: recent),
+            row(1009, location: "Remote", country: nil, published: recent),
+            row(1010, published: recent, stale: true),
+            row(1090, published: recent, source: "sap:sama",
+                url: "https://careers.sama.gov.sa/job/Fictional-Software-Engineer/1090/"),
+            row(1091, published: recent, source: "sap:synthetic-board",
+                url: "https://careers.example.invalid/job/Fictional-Software-Engineer/1091/")
+        ]
+        let service = DiscoveryStub(fixture)
+        service.licensedCVJobs = [
+            row(1002, location: "Jeddah, Saudi Arabia", published: formatter.string(from: cutoff), source: "headcount:sa")
+        ]
+        let emptySources = fixture.sources.map { source in
+            DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
+                status: "fresh", checkedAt: formatter.string(from: now), availableCount: 0, matchedCount: 0,
+                limited: false, error: nil)
+        }
+        service.handle = { query, _ in
+            DiscoveryPage(ok: true, version: 1, generatedAt: formatter.string(from: now),
+                status: "complete", jobs: [], sources: emptySources.filter { query.sources.contains($0.id) },
+                nextCursor: nil, totalMatches: 0, limited: false, notice: "Fictional empty hosted boards")
+        }
+        var profile = PhoneApplicationProfile()
+        profile.headline = "Software Engineer"; profile.city = "Riyadh"
+        var directLoads = 0
+        let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
+            directLoads += 1
+            return SaudiCVEmployerBoards.Snapshot(jobs: jobs)
+        })
+        await search.start()
+        let matched = search.matchingJobs.map(\.id).sorted()
+        let privateMatches = search.results.filter { $0.employerType == .privateSector }.map(\.job.id).sorted()
+        print("Saudi private workflow: matched=\(matched), private=\(privateMatches), incomplete=\(search.incomplete)")
+        try check(matched == ["headcount:sa:1002", "sap:al-futtaim:1001", "sap:sama:1090", "sap:synthetic-board:1091"]
+            && search.otherJobs.isEmpty,
+            "Private workflow preserves Saudi location, the inclusive 30-day cutoff, known dates and CV relevance")
+        try check(privateMatches == ["headcount:sa:1002", "sap:al-futtaim:1001"],
+            "Verified Al-Futtaim CV matches remain available under the existing Private sector predicate")
+        try check(search.results.first { $0.job.id == "sap:sama:1090" }?.employerType == .government
+            && search.results.first { $0.job.id == "sap:synthetic-board:1091" }?.employerType == nil,
+            "Government and unconfirmed employers do not become private employers")
+        try check(search.results.first { $0.job.id == "sap:al-futtaim:1001" }?.inCVCity == true
+            && search.results.first { $0.job.id == "headcount:sa:1002" }?.inCVCity == false,
+            "Verified private status does not change the preferred-city evidence")
+        try check(directLoads == 1 && !search.incomplete && search.coverageWarning == nil
+            && !search.isLoading && !search.canLoadMore,
+            "One fictional direct snapshot completes automatic discovery without another page")
+        let rejected: [(source: String, url: String)] = [
+            ("sap:other", origin + "/job/Fictional-Software-Engineer/1200/"),
+            ("sap:al-futtaim", "https://www.afuturewithus.com.example.invalid/job/Fictional/1200/"),
+            ("sap:al-futtaim", "http://www.afuturewithus.com/job/Fictional/1200/"),
+            ("sap:al-futtaim", "https://user@www.afuturewithus.com/job/Fictional/1200/"),
+            ("sap:al-futtaim", "https://www.afuturewithus.com:443/job/Fictional/1200/"),
+            ("sap:al-futtaim", origin + "/search/?q=Fictional"),
+            ("sap:al-futtaim", origin + "/job/Fictional/not-a-number/"),
+            ("sap:al-futtaim", origin + "/job/Fictional%2Frole/1200/"),
+            ("sap:al-futtaim", origin + "/job/%2E%2E/1200/"),
+            ("headcount:sa", "https://careers.example.invalid/job/Fictional/1200/")
+        ]
+        for value in rejected {
+            try check(DiscoveryPresentation.employerType(row(1200, published: recent,
+                source: value.source, url: value.url)) == nil,
+                "Unverified source or posting URL cannot assert Al-Futtaim private status: " + value.url)
+        }
+        scenarios += 1
+    }
+
     func run() async throws {
+        try await runSaudiPrivateWorkflowChecks()
         try await runMatchExplanationChecks()
         try runSaudiWorksiteEvidenceChecks()
         try await runOracleDownloaderChecks()
@@ -2981,7 +3077,11 @@ struct DiscoveryCheck {
             let fixture = try JSONDecoder().decode(DiscoveryPage.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
             let suite = DiscoverySuite(fixture)
             defer { for folder in suite.folders { try? FileManager.default.removeItem(at: folder) } }
-            try await suite.run()
+            if CommandLine.arguments.dropFirst(2).contains("--saudi-private-workflow") {
+                try await suite.runSaudiPrivateWorkflowChecks()
+            } else {
+                try await suite.run()
+            }
             print("PASS \(suite.assertions) public discovery assertions across \(suite.scenarios) scenarios")
         } catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }
     }
