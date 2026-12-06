@@ -355,6 +355,28 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testHomeCVFindsTheRequestedTrainingProgram() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "tamheer")
+            try tab("Start", "البداية", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            let file = localized("CV-Reader-Tamheer.pdf", "CV-Reader-Tamheer-Ar.pdf")
+            try chooseFileInFiles(file, app: app)
+            let match = app.buttons["discovery.job.headcount:sa:fixture-accountant-tamheer"]
+            try wait("Importing a CV finds the requested program and occupation", app: app, timeout: 35) {
+                match.exists &&
+                    app.staticTexts[localized("Jobs matching your CV", "وظائف تناسب سيرتك الذاتية")].exists
+            }
+            try require(match.label.contains("محاسب") && match.label.contains(localized("Tamheer", "تمهير")) &&
+                        !app.buttons["discovery.job.headcount:sa:fixture-accountant-co-op"].exists &&
+                        !app.buttons["discovery.job.headcount:sa:fixture-software-tamheer"].exists,
+                "The CV gets an Arabic accounting job labeled Tamheer without other programs or occupations", app: app)
+            captureCV("home-cv-tamheer-match-" + language, app: app)
+            app.terminate()
+        }
+    }
+
     func testHomeCVExplainsWhenOnlyRelatedJobsAreAvailable() throws {
         for language in ["en", "ar"] {
             try configure(language)

@@ -1149,30 +1149,12 @@ final class CVJobSearch: ObservableObject {
         }
     }
 
-    enum TrainingProgram: String, CaseIterable {
-        case tamheer = "Tamheer"
-        case coOp = "Co-op"
-        case graduate = "Graduate program"
-        case internship = "Internship"
-
-        var titles: [String] {
-            switch self {
-            case .tamheer: return ["Tamheer", "تمهير"]
-            case .coOp: return ["Co-op", "تدريب تعاوني", "coop", "cooperative training"]
-            case .graduate:
-                return ["Graduate program", "برنامج الخريجين", "graduate programme", "graduate development program",
-                        "graduate development programme", "graduate trainee", "برنامج تطوير الخريجين", "برنامج حديثي التخرج"]
-            case .internship: return ["Internship", "تدريب صيفي", "intern", "internships", "متدرب", "متدربة"]
-            }
-        }
-    }
-
     struct Result: Identifiable {
         let job: DiscoveryJob
         let basis: MatchBasis
         let inCVCity: Bool
         let employerType: DiscoveryEmployerType?
-        let program: TrainingProgram?
+        let program: SaudiTrainingProgram?
         let publishedAt: Date
         var id: String { job.id }
     }
@@ -1183,7 +1165,8 @@ final class CVJobSearch: ObservableObject {
     }
     private enum RoleFamily { case software, supply, healthcare }
 
-    // Only reviewed occupational equivalents. Unlisted or specialized roles retain literal matching.
+    // The first two entries are the reviewed English and Arabic search phrases.
+    // Unlisted or specialized roles retain literal matching.
     private static let occupationalTitles = [
         ["Software Engineer", "مهندس برمجيات", "مهندسة برمجيات"],
         ["Software Developer", "مطور برمجيات", "مطورة برمجيات"],
@@ -1212,7 +1195,7 @@ final class CVJobSearch: ObservableObject {
     private struct RoleTarget {
         let label: String
         let occupation: [String]
-        let program: TrainingProgram?
+        let program: SaudiTrainingProgram?
         let aliases: [(label: String, words: [String])]
 
         init(_ label: String) {
@@ -1248,8 +1231,8 @@ final class CVJobSearch: ObservableObject {
         }
     }
 
-    private static let programPhrases = TrainingProgram.allCases.map { program in
-        (program: program, phrases: program.titles.map { aliasWords(words($0)) })
+    private static let programPhrases = SaudiTrainingProgram.allCases.map { program in
+        (program: program, phrases: program.titles.map { aliasWords(words($0)) }.sorted { $0.count > $1.count })
     }
 
     private static let healthcareWords: Set<String> = [
@@ -1581,7 +1564,7 @@ final class CVJobSearch: ObservableObject {
         return nil
     }
 
-    private static func trainingTitle(_ title: [String]) -> (program: TrainingProgram?, occupation: [String]) {
+    private static func trainingTitle(_ title: [String]) -> (program: SaudiTrainingProgram?, occupation: [String]) {
         let tokens = aliasWords(title)
         for (program, phrases) in programPhrases {
             for phrase in phrases {

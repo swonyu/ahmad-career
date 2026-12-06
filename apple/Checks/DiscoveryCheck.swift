@@ -1658,7 +1658,7 @@ private final class DiscoverySuite {
         try check(Set(professional.otherJobs.filter { $0.provider == "headcount" }.map(\.id)) ==
                     Set([tamheer, coOp, graduate, internship].map(\.id)) &&
                     professional.results.first { $0.job == accountant }?.program == nil &&
-                    Set(professional.results.compactMap(\.program)) == Set(CVJobSearch.TrainingProgram.allCases),
+                    Set(professional.results.compactMap(\.program)) == Set(SaudiTrainingProgram.allCases),
                   "Relevant training is labeled, unrelated Tamheer is hidden, and internal is not intern")
 
         for (target, expected) in [("Tamheer Accountant", tamheer), ("Accountant Co-op", coOp),

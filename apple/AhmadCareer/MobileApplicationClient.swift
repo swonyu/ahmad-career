@@ -1430,6 +1430,25 @@ struct CVProfileSection: Codable, Equatable {
     var text: String
 }
 
+enum SaudiTrainingProgram: String, CaseIterable {
+    case tamheer = "Tamheer"
+    case coOp = "Co-op"
+    case graduate = "Graduate program"
+    case internship = "Internship"
+
+    // The provider query uses the first English and Arabic phrases.
+    var titles: [String] {
+        switch self {
+        case .tamheer: return ["Tamheer", "تمهير", "Tamheer Program", "برنامج تمهير"]
+        case .coOp: return ["Co-op", "تدريب تعاوني", "التدريب التعاوني", "coop", "cooperative training"]
+        case .graduate:
+            return ["Graduate program", "برنامج الخريجين", "graduate programme", "graduate development program",
+                    "graduate development programme", "graduate trainee", "برنامج تطوير الخريجين", "برنامج حديثي التخرج"]
+        case .internship: return ["Internship", "تدريب صيفي", "intern", "internships", "متدرب", "متدربة"]
+        }
+    }
+}
+
 struct PhoneApplicationProfile: Codable, Equatable {
     var firstName = "", lastName = "", email = "", phone = "", city = "", country = ""
     var headline = "", skills = "", targetRoles = "", targetCountries = "", website = "", linkedin = ""

@@ -301,10 +301,35 @@ struct CVProfileReaderCheck {
             try textPDF(linkedInFixture).write(to: folder.appendingPathComponent("CV-Reader-LinkedIn.pdf"), options: .withoutOverwriting)
             try scanPDF(["المدينة: الرياض", "البريد: arabic@example.test"])
                 .write(to: folder.appendingPathComponent("CV-Reader-Scan.pdf"), options: .withoutOverwriting)
+            try renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nTarget roles\nAccountant — Tamheer")
+                .write(to: folder.appendingPathComponent("CV-Reader-Tamheer.pdf"), options: .withoutOverwriting)
+            try renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nالمسميات المستهدفة\nمحاسب – تمهير")
+                .write(to: folder.appendingPathComponent("CV-Reader-Tamheer-Ar.pdf"), options: .withoutOverwriting)
             print("Synthetic text and scan-only PDF fixtures created")
             return
         }
         check(PDFDocument(data: a)?.page(at: 0)?.string?.contains("ada@example.test") == true, "real PDFKit text document")
+        for (text, expected) in [
+            ("Target roles\nAccountant — Tamheer", "Accountant Tamheer"),
+            ("Job title: Tamheer Program — Accountant", "Tamheer Program Accountant"),
+            ("Target roles\nAccountant (Co-op)", "Accountant Co-op"),
+            ("Job title: Accountant — Example Employer", "Accountant")
+        ] {
+            let input = renderedTextPDF("Name: Example Applicant\nCity: Riyadh\n" + text)
+            let imported = await CVProfileReader.jobSearchProfile(input, locale: Locale(identifier: "en_SA"),
+                                                                  useAppleIntelligence: false)
+            check((imported.targetRoleShortcuts.first ?? imported.headline) == expected &&
+                  imported.firstName.isEmpty && imported.email.isEmpty,
+                  "The automatic search keeps a labeled program next to its occupation and excludes unrelated text")
+        }
+        let programArabic = renderedTextPDF("Name: Example Applicant\nCity: Riyadh\nالمسميات المستهدفة\nمحاسب – تمهير")
+        check(CVProfileReader.hasCorruptArabicTextLayer(#"اﻟﻤﺴﻤٮ.ﺎت اﻟﻤﺴٮ&ﻬﺪڡ" ﺔ ﻣﺤﺎﺳﺐ – ٮ&ﻤﻬٮ.ﺮ"#),
+              "ASCII punctuation attached to dotless glyphs identifies a damaged Arabic PDF text layer")
+        let programProfile = await CVProfileReader.jobSearchProfile(programArabic, locale: Locale(identifier: "ar_SA"),
+                                                                     useAppleIntelligence: false)
+        let programRole = programProfile.targetRoleShortcuts.first ?? programProfile.headline
+        check(programRole.contains("محاسب") && programRole.contains("تمهير"),
+              "Vision recovers enough Arabic role evidence for the automatic search")
         var initial = PhoneApplicationProfile()
         try initial.selectResume(a, filename: "A.pdf")
         let first: CVProfileSuggestions
@@ -1266,7 +1291,8 @@ struct CVProfileReaderCheck {
               "repeated Latin glyphs inside shaped Arabic words signal a damaged PDF text layer")
         check(!CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nاﻟﻤﻮﻗﻊ: اﻟﺮﻳﺎﺽ | اﻟﺒﺮﻳﺪ: testing@example.test")
               && !CVProfileReader.hasCorruptArabicTextLayer("الموقع: الرياض | الجوال: ٠٥٠ ١٢٣ ٤٥٦٧ | البريد: testing@example.test")
-              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nمهندسAبيانات"),
+              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nمهندسAبيانات")
+              && !CVProfileReader.hasCorruptArabicTextLayer("ﻣﻨﻰ ﻣﺜﺎﻝ\nاﻟﺮﻳﺎﺽ/ﺟﺪة واﻟﺮﻳﺎﺽ/ﺟﺪة"),
               "valid shaped Arabic, bilingual contact details and one mixed token do not warn")
         let saudiBarePhone = CVProfileSuggestions(text: "Muna Lab\nSoftware Engineer\nRiyadh, Saudi Arabia\ntesting@example.test | 050 123 4567",
                                                   fingerprint: "saudi-bare")

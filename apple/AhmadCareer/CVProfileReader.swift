@@ -448,12 +448,17 @@ enum CVProfileReader {
         func arabicLetter(_ scalar: Unicode.Scalar) -> Bool {
             (0x0600...0x06FF).contains(scalar.value) && CharacterSet.letters.contains(scalar)
         }
+        let dotlessLetters: Set<UInt32> = [0x066E, 0x066F, 0x06A1]
         var intrusions = 0
         for index in 1..<(scalars.count - 1) {
             let scalar = scalars[index]
+            let left = scalars[index - 1], right = scalars[index + 1]
             let inserted = scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar)
                 || "#()[]".unicodeScalars.contains(scalar))
-            if inserted && arabicLetter(scalars[index - 1]) && arabicLetter(scalars[index + 1]) {
+            // Some incorrect mappings use ASCII punctuation as stray marks on dotless letters.
+            let strayMark = ".&\"/".unicodeScalars.contains(scalar)
+                && (dotlessLetters.contains(left.value) || dotlessLetters.contains(right.value))
+            if (inserted || strayMark) && arabicLetter(left) && arabicLetter(right) {
                 intrusions += 1
                 if intrusions >= 2 { return true }
             }
@@ -990,8 +995,18 @@ struct CVProfileSuggestions {
         return separated.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
+    private static let programLabels = Set(SaudiTrainingProgram.allCases.flatMap(\.titles).map(heading))
+
     fileprivate static func cleanSearchPhrase(_ value: String) -> String? {
-        let phrase = (searchLinePieces(value).first ?? "")
+        let roleParts = searchLinePieces(value)
+        let programParts = value.contains("(")
+            ? searchLinePieces(value.replacingOccurrences(of: "(", with: "|").replacingOccurrences(of: ")", with: "|"))
+            : roleParts
+        let leading = Array(programParts.lazy.filter { !$0.isEmpty }.prefix(2))
+        let programRole = leading.count == 2 &&
+            ((programLabels.contains(heading(leading[0])) && isProfessionalTitle(leading[1])) ||
+             (programLabels.contains(heading(leading[1])) && isProfessionalTitle(leading[0])))
+        let phrase = (programRole ? leading.joined(separator: " ") : roleParts.first ?? "")
             .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".()")))
             .replacingOccurrences(of: #"(?i)\s+(?:and|or|major)$"#, with: "", options: .regularExpression)
         guard (3...64).contains(phrase.count), (1...7).contains(phrase.split(whereSeparator: \.isWhitespace).count),

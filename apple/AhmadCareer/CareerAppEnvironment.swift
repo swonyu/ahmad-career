@@ -486,7 +486,7 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let cvCoverageMode = ProcessInfo.processInfo.environment["CAREER_UI_CV_COVERAGE"]
-    private var cvCoverage: Bool { cvCoverageMode == "1" || cvCoverageMode == "related-only" }
+    private var cvCoverage: Bool { ["1", "related-only", "tamheer"].contains(cvCoverageMode ?? "") }
     private var cvUnavailableOnce = true
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
@@ -522,13 +522,21 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         guard cvCoverage, cvCoverageMode != "related-only" else { return nil }
         let stamp = ISO8601DateFormatter().string(from: Date())
         let published = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
-        let postings = [
+        let tamheer = cvCoverageMode == "tamheer"
+        let postings = tamheer ? [
+            ("fixture-accountant-tamheer", "محاسب – تمهير", "Example Employer", "https://example.org/jobs/qa-tamheer"),
+            ("fixture-accountant-co-op", "Accountant Co-op", "Example Employer", "https://example.org/jobs/qa-co-op"),
+            ("fixture-software-tamheer", "Tamheer Software Engineer", "Example Employer", "https://example.org/jobs/qa-software")
+        ] : [
             ("fixture-government", "Software Engineer, Public Services", "Example Public Agency",
              "https://careers.zatca.gov.sa/job/Fictional-role/123/"),
             ("fixture-private", "مُهندِسة البرمجيات", "Example Private Employer",
              "https://example.org/jobs/fixture-enterprise")
         ]
-        let matching = titles.contains { $0.localizedCaseInsensitiveContains("Software Engineer") }
+        let role = tamheer ? "Accountant Tamheer" : "Software Engineer"
+        let matching = titles.contains {
+            $0.localizedCaseInsensitiveContains(role) || (tamheer && $0.contains("محاسب") && $0.contains("تمهير"))
+        }
         let jobs: [DiscoveryJob] = matching ? postings.compactMap { id, title, company, url in
             let privateJob = id == "fixture-private"
             if privateJob && !titles.contains("مهندس برمجيات") { return nil }
@@ -700,7 +708,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         let exact = secondBatch ? job("fixture-engineer-wide", "Software Engineer, Platform", 2)
             : job("fixture-engineer", "Software Engineer", 1, country: nil)
         let broad = query.keywords.isEmpty
-        let roleMatches = cvCoverageMode != "related-only"
+        let roleMatches = cvCoverageMode == "1"
             && (broad || exact.title.localizedCaseInsensitiveContains(query.keywords))
         var jobs = roleMatches ? [exact] : []
         if cursor != nil {
