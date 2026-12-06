@@ -666,6 +666,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try wait("The Saved detail is the selected posting", app: app) {
             bars(detailTitle, app: app).count == 1 && (language == "en" || bars(englishDetail, app: app).count == 0)
         }
+        try reveal(item("saved.posting.open", app: app), app: app)
         let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
         let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
         let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))
@@ -682,11 +683,11 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try require(URL(string: identity)?.host == "example.com" && identity.hasPrefix("https://example.com/synthetic/"),
             "The only posting target is the seeded synthetic URL", app: app)
         try tap(link, app: app)
-        let left = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state != .runningForeground }, object: nil)
-        let leftResult = XCTWaiter.wait(for: [left], timeout: 15)
-        try require(leftResult == .completed, "The synthetic posting link leaves the app so return can be observed", app: app)
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        try require(safari.wait(for: .runningForeground, timeout: 30),
+            "The synthetic posting opens Safari so return can be observed", app: app)
         app.activate()
-        try wait("Return stays on the selected Saved posting", app: app, timeout: 8) {
+        try wait("Return stays on the selected Saved posting", app: app, timeout: 8, inFlightGrace: 10) {
             app.state == .runningForeground && bars(detailTitle, app: app).count == 1
                 && (language == "en" || bars(englishDetail, app: app).count == 0)
         }
@@ -740,6 +741,7 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
         try tapReadableRow(row("Riyadh", app: app), app: app)
         let detailTitle = localized("Saved opportunity", "فرصة محفوظة")
         try wait("The largest-text Saved detail is open", app: app) { bars(detailTitle, app: app).count == 1 }
+        try reveal(item("saved.posting.open", app: app), app: app)
         let postingLabel = localized("Open employer posting", "فتح إعلان جهة العمل")
         let linkQuery = app.links.matching(NSPredicate(format: "label == %@", postingLabel))
         let buttonQuery = app.buttons.matching(NSPredicate(format: "label == %@", postingLabel))

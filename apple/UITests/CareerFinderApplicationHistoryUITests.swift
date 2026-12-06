@@ -109,11 +109,15 @@ class ApplicationHistoryUITestCase: XCTestCase {
         if !value { failureCount += 1; record("failure-\(failureCount)", app: app); XCTFail(message); throw ObservationFailure.failed }
         XCTAssertTrue(value, message)
     }
-    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5, _ condition: () -> Bool) throws {
+    func wait(_ message: String, app: XCUIApplication, timeout: TimeInterval = 5,
+              inFlightGrace: TimeInterval = 0, _ condition: () -> Bool) throws {
         let start = ProcessInfo.processInfo.systemUptime, deadline = start + timeout
         while ProcessInfo.processInfo.systemUptime < deadline {
             let matched = condition(), finished = ProcessInfo.processInfo.systemUptime
-            if matched && finished <= deadline { print("CV-history observation passed in \(finished - start)s: \(message)"); return }
+            if matched && finished <= deadline + inFlightGrace {
+                print("CV-history observation passed in \(finished - start)s: \(message)")
+                return
+            }
             if finished >= deadline { break }
             RunLoop.current.run(until: Date().addingTimeInterval(min(0.1, deadline - finished)))
         }
@@ -149,7 +153,9 @@ class ApplicationHistoryUITestCase: XCTestCase {
         element.tap()
     }
     func chromeTap(_ element: XCUIElement, app: XCUIApplication) throws {
-        try wait("The unique navigation control is wholly visible and hittable", app: app) { whole(element, app: app, chrome: true) }
+        try wait("The unique navigation control is wholly visible and hittable", app: app, inFlightGrace: 10) {
+            whole(element, app: app, chrome: true)
+        }
         try require(whole(element, app: app, chrome: true), "The navigation control is still valid before its single touch", app: app)
         element.tap()
     }

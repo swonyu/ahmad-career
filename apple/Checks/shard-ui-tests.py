@@ -5,7 +5,6 @@ import argparse
 import hashlib
 import pathlib
 import re
-from collections import defaultdict
 
 
 TEST = re.compile(r"CareerFinderUITests/[A-Za-z_]\w*/test[A-Za-z_]\w*\(\)")
@@ -30,16 +29,13 @@ def inventory(path):
 def select(args):
     if not 0 <= args.index < args.count:
         raise ValueError("Shard index is outside the shard count")
-    classes = defaultdict(list)
-    for test in inventory(args.input):
-        classes[test.split("/")[1]].append(test)
-    selected = [test for name in sorted(classes) for offset, test in enumerate(sorted(classes[name]))
-                if offset % args.count == args.index]
+    tests = sorted(inventory(args.input))
+    selected = tests[args.index::args.count]
     if not selected:
         raise ValueError("Selected UI shard is empty")
     args.output.write_text("\n".join(selected) + "\n")
     digest = hashlib.sha256("\n".join(selected).encode()).hexdigest()
-    print(f"UI shard {args.index + 1}/{args.count}: {len(selected)} of {sum(map(len, classes.values()))} tests; SHA256 {digest}")
+    print(f"UI shard {args.index + 1}/{args.count}: {len(selected)} of {len(tests)} tests; SHA256 {digest}")
 
 
 def verify(args):

@@ -340,7 +340,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3","cv-files"]') }}
+        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3","4","cv-files"]') }}
     runs-on: xcode-27
     # Each full shard gets its own fresh simulator and preserves result export time.
     timeout-minutes: 125
@@ -494,7 +494,7 @@ jobs:
                 > "$RUNNER_TEMP/career-iphone-ui-inventory.log" 2>&1
               python3 apple/Checks/shard-ui-tests.py select \
                 --input "$RUNNER_TEMP/career-iphone-ui-inventory.log" \
-                --index "$CAREER_UI_SHARD" --count 4 --output "$RUNNER_TEMP/career-ui-selected.txt"
+                --index "$CAREER_UI_SHARD" --count 5 --output "$RUNNER_TEMP/career-ui-selected.txt"
               selection+=("-only-testing:@$RUNNER_TEMP/career-ui-selected.txt")
               ;;
             iphone-ui)

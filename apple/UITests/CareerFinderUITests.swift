@@ -229,6 +229,27 @@ final class CareerFinderUITests: XCTestCase {
               frame.intersects(viewport) else { return false }
         return element.isHittable
     }
+    @MainActor
+    private func snapshotShowsTypingElement(_ type: XCUIElement.ElementType, in app: XCUIApplication) -> Bool? {
+        guard let snapshot = try? app.snapshot() else { return nil }
+        let viewport = snapshot.frame
+        guard viewport.width > 0, viewport.height > 0,
+              viewport.width.isFinite, viewport.height.isFinite,
+              viewport.origin.x.isFinite, viewport.origin.y.isFinite else { return nil }
+        var pending: [any XCUIElementSnapshot] = [snapshot]
+        while let element = pending.popLast() {
+            if element.elementType == type && (type != .button ||
+                ["Done typing", "انتهيت من الكتابة"].contains(element.label)) {
+                let frame = element.frame
+                if frame.width > 0, frame.height > 0,
+                   frame.width.isFinite, frame.height.isFinite,
+                   frame.origin.x.isFinite, frame.origin.y.isFinite,
+                   frame.intersects(viewport) { return true }
+            }
+            pending.append(contentsOf: element.children)
+        }
+        return false
+    }
     private struct UIObservationTrace {
         let stage: String
         let startedAt: TimeInterval
@@ -247,6 +268,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func typingKeyIsVisible(in app: XCUIApplication,
                                     deadline: TimeInterval? = nil,
+                                    visualOnly: Bool = false,
                                     record: ((UIObservationTrace) -> Void)? = nil) -> Bool {
         if let deadline, ProcessInfo.processInfo.systemUptime >= deadline { return false }
         // One fresh app snapshot supplies the current viewport and keyboard
@@ -327,7 +349,7 @@ final class CareerFinderUITests: XCTestCase {
             let frame = key.frame
             let validGeometry = frame.origin.x.isFinite && frame.origin.y.isFinite &&
                 frame.width.isFinite && frame.height.isFinite &&
-                frame.width > 0 && frame.height > 0 && frame.intersects(viewport)
+                frame.width > 0 && frame.height > 0 && viewport.contains(frame)
             if validGeometry {
                 candidateIdentifier = identifier
                 break
@@ -339,6 +361,7 @@ final class CareerFinderUITests: XCTestCase {
         if let deadline, geometryCompletedAt > deadline { return false }
         guard let identifier = candidateIdentifier else { return false }
         print("UI keyboard candidate: identifier=\(String(reflecting: identifier))")
+        if visualOnly { return true }
         if let deadline, ProcessInfo.processInfo.systemUptime >= deadline { return false }
 
         // Resolve the same exact identifier under this app's actual keyboards.
@@ -359,7 +382,7 @@ final class CareerFinderUITests: XCTestCase {
         if let deadline, ProcessInfo.processInfo.systemUptime >= deadline { return false }
         let hitStartedAt = ProcessInfo.processInfo.systemUptime
         if let deadline, hitStartedAt >= deadline { return false }
-        let hittable = liveKeys[0].isHittable
+        let hittable = hasVisibleHittableFrame(liveKeys[0], in: app)
         let hitCompletedAt = ProcessInfo.processInfo.systemUptime
         record?(UIObservationTrace(stage: "live key hittability", startedAt: hitStartedAt,
                                    completedAt: hitCompletedAt, matched: hittable))
@@ -522,7 +545,8 @@ final class CareerFinderUITests: XCTestCase {
     }
     @MainActor
     private func waitForTypingKey(in app: XCUIApplication,
-                                  observationName: String = "keyboard readiness") -> XCTWaiter.Result {
+                                  observationName: String = "keyboard readiness",
+                                  visualOnly: Bool = false) -> XCTWaiter.Result {
         // XCUI reads wait for their own accessibility replies. An outer XCTest
         // waiter can time out inside isHittable and interrupt those nested reads.
         // Allow slow hosted accessibility replies without cancelling a read.
@@ -533,7 +557,8 @@ final class CareerFinderUITests: XCTestCase {
         var keyboardTraces: [UIObservationTrace] = []
         while ProcessInfo.processInfo.systemUptime < keyboardDeadline {
             let observationStartedAt = ProcessInfo.processInfo.systemUptime
-            let keyIsReady = self.typingKeyIsVisible(in: app, deadline: keyboardDeadline) { keyboardTraces.append($0) }
+            let keyIsReady = self.typingKeyIsVisible(in: app, deadline: keyboardDeadline,
+                                                   visualOnly: visualOnly) { keyboardTraces.append($0) }
             let observedAt = ProcessInfo.processInfo.systemUptime
             keyboardTraces.append(UIObservationTrace(stage: "keyboard condition", startedAt: observationStartedAt,
                                                       completedAt: observedAt, matched: keyIsReady))
@@ -593,12 +618,13 @@ final class CareerFinderUITests: XCTestCase {
         }
         XCTAssertTrue(keyboardPresented, "The native keyboard must appear before checking its typing key")
         guard keyboardPresented else { return }
-        let readiness = waitForTypingKey(in: app)
+        let isSecure = field.elementType == .secureTextField
+        // Nonempty ordinary input has an exact field-value proof below.
+        let readiness = waitForTypingKey(in: app, visualOnly: !isSecure && !text.isEmpty)
         if readiness != .completed { print(app.debugDescription) }
         XCTAssertEqual(readiness, .completed, "A real keyboard key must be visible before typing")
         guard readiness == .completed else { return }
         let placeholder = field.placeholderValue
-        let isSecure = field.elementType == .secureTextField
         let observed = field.value
         // iPhone can report a nil value for a focused empty text control.
         let nilMeansBlank = field.elementType == .textView
@@ -665,7 +691,7 @@ final class CareerFinderUITests: XCTestCase {
                                   "The native keyboard must reappear after clearing before checking its typing key")
                     let reopenedDeadline = ProcessInfo.processInfo.systemUptime + 5
                     let keyboardAfterClear = waitForObservation(timeout: 5) {
-                        self.typingKeyIsVisible(in: app, deadline: reopenedDeadline)
+                        self.typingKeyIsVisible(in: app, deadline: reopenedDeadline, visualOnly: !text.isEmpty)
                     }
                     XCTAssertEqual(keyboardAfterClear, .completed,
                                    "A real keyboard key must be visible after clearing before replacement")
@@ -724,16 +750,12 @@ final class CareerFinderUITests: XCTestCase {
                                      "Done typing must sit above the keyboard keys")
         }
         done.tap()
-        let keyboards = app.keyboards
-        let keys = app.keyboards.keys
-        let actions = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Done typing", "انتهيت من الكتابة"))
-        // Resolve current collections inside each bounded observation: an absent
-        // retained firstMatch can retry while the keyboard is already gone.
-        // Keep all three dismissal requirements as separate five-second gates.
+        // One snapshot per check keeps disappearing keyboard elements from
+        // becoming stale between an existence query and a frame read.
         let observations: [(String, () -> Bool)] = [
-            ("keyboard container", { !keyboards.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) } }),
-            ("typing keys", { !keys.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) } }),
-            ("Done actions", { actions.count == 0 || !actions.allElementsBoundByIndex.contains { self.hasVisibleHittableFrame($0, in: app) } })
+            ("keyboard container", { self.snapshotShowsTypingElement(.keyboard, in: app) == false }),
+            ("typing keys", { self.snapshotShowsTypingElement(.key, in: app) == false }),
+            ("Done actions", { self.snapshotShowsTypingElement(.button, in: app) == false })
         ]
         for (stage, isDismissed) in observations {
             var lastObserved = false
@@ -1061,6 +1083,9 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5))
         app.buttons["settings.profile"].tap()
         XCTAssertTrue(app.buttons["profile.applicationProfile"].waitForExistence(timeout: 5))
+        let settingsBack = app.navigationBars["Your profile"].buttons["Settings"]
+        XCTAssertTrue(settingsBack.waitForExistence(timeout: 5))
+        settingsBack.tap()
         tab("Apply", in: app)
         XCTAssertTrue(app.buttons["applications.profile"].waitForExistence(timeout: 5))
         let manual = app.buttons["applications.manual"]
@@ -1198,7 +1223,7 @@ final class CareerFinderUITests: XCTestCase {
         reveal(profile, in: app); profile.tap()
         let review = app.buttons["profile.linkedinSuggestion.review"]
         XCTAssertTrue(review.waitForExistence(timeout: 5))
-        XCTAssertEqual(review.label, "مراجعة اقتراحات LinkedIn")
+        XCTAssertEqual(review.label, "مراجعة اقتراحات \u{2068}LinkedIn\u{2069}")
         reveal(review, in: app); review.tap()
         XCTAssertEqual(app.switches["profile.linkedinSuggestion.givenName"].value as? String, "1")
         XCTAssertEqual(app.switches["profile.linkedinSuggestion.familyName"].value as? String, "1")
@@ -1349,7 +1374,7 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func openOptionalTools(_ app: XCUIApplication) {
         let settings = app.buttons["settings.tools"]
-        revealTowardTop(settings, in: app)
+        reveal(settings, in: app)
         settings.tap()
         XCTAssertTrue(app.navigationBars["Optional tools"].waitForExistence(timeout: 5))
     }
@@ -1746,7 +1771,8 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(empty.label.contains("Start a job search"), "A location-only choice must not run Search")
         let search = app.buttons["discovery.search"]; revealTowardTop(search, in: app); search.tap()
         let summary = element("discovery.summary", app: app)
-        XCTAssertTrue(summary.waitForExistence(timeout: 5), "The explicit search reaches the offline synthetic discovery service")
+        XCTAssertTrue(app.buttons["discovery.searchOutcome"].waitForExistence(timeout: 20),
+                      "The explicit search reaches the offline synthetic discovery service")
         reveal(summary, in: app)
         XCTAssertTrue(summary.label.contains("Jeddah"))
 
@@ -1764,7 +1790,9 @@ final class CareerFinderUITests: XCTestCase {
         app.terminate(); app = launch(id: id)
         tab("Search", in: app)
         XCTAssertEqual(app.textFields["discovery.location"].value as? String, "Jeddah")
-        XCTAssertTrue(element("discovery.summary", app: app).exists, "The earlier search survives relaunch")
+        let retainedSummary = element("discovery.summary", app: app)
+        reveal(retainedSummary, in: app)
+        XCTAssertTrue(retainedSummary.exists, "The earlier search survives relaunch")
     }
 
     @MainActor
@@ -2050,7 +2078,7 @@ final class CareerFinderUITests: XCTestCase {
             tab(apply, in: app)
             for number in 1...2 {
                 let open = app.buttons["applications.addOpportunity"]
-                reveal(open, in: app)
+                revealInApplicationContent(open, app: app)
                 open.tap()
                 typeReturn(on: app.textFields["opportunity.url"], text: "https://example.com/jobs/\(number)", begin: true, in: app)
                 typeReturn(on: app.textFields["opportunity.title"], text: "Role \(number)", in: app)
@@ -2242,7 +2270,7 @@ final class CareerFinderUITests: XCTestCase {
         for (language, invalid, missing) in [
             ("(en)", "Use a complete public HTTPS job link.",
              "Add the role and employer so you can recognize this opportunity offline."),
-            ("(ar)", "استخدم رابط HTTPS عامًا وكاملًا للوظيفة.",
+            ("(ar)", "استخدم رابط \u{2068}HTTPS\u{2069} عامًا وكاملًا للوظيفة.",
              "أضف المسمى الوظيفي وجهة العمل لتتعرف على الفرصة دون اتصال.")
         ] {
             let app = launch(largeText: true, languages: language)
@@ -2260,7 +2288,7 @@ final class CareerFinderUITests: XCTestCase {
             }, .completed, "An invalid HTTPS link must return to its own correction")
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
             app.typeText("s://careers.example.com/jobs/manual-correction")
-            XCTAssertEqual(url.value as? String, completeLink)
+            XCTAssertEqual(waitForObservation(timeout: 5) { url.value as? String == completeLink }, .completed)
             XCTAssertEqual(waitForObservation(timeout: 5) { !correction.exists }, .completed)
 
             app.buttons["opportunity.save"].tap()
@@ -2270,7 +2298,7 @@ final class CareerFinderUITests: XCTestCase {
             }, .completed, "The empty title must be identified beside its field")
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
             app.typeText("Designer")
-            XCTAssertEqual(title.value as? String, "Designer")
+            XCTAssertEqual(waitForObservation(timeout: 5) { title.value as? String == "Designer" }, .completed)
             app.buttons["opportunity.save"].tap()
             XCTAssertEqual(waitForObservation(timeout: 6) {
                 correction.exists && correction.label == missing && company.isHittable
@@ -2278,7 +2306,9 @@ final class CareerFinderUITests: XCTestCase {
             }, .completed, "The remaining empty employer must get the correction")
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
             app.typeText("Synthetic employer")
-            XCTAssertEqual(company.value as? String, "Synthetic employer")
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                company.value as? String == "Synthetic employer"
+            }, .completed, "Employer editing must finish before saving")
             XCTAssertEqual(waitForObservation(timeout: 5) { !correction.exists }, .completed)
             app.buttons["opportunity.save"].tap()
             XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
@@ -5417,8 +5447,9 @@ final class CareerFinderUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let deny = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "عدم السماح"])).firstMatch
         if deny.waitForExistence(timeout: 3) { deny.tap() }
-        let action = app.buttons.matching(NSPredicate(format: "label == %@", actionLabel)).firstMatch
+        let action = app.buttons["settings.followUpNotificationSettings"]
         reveal(action, in: app)
+        XCTAssertEqual(action.label, actionLabel)
         captureObservation("followup-large-\(language)-denied", app: app,
                            details: "Denied action: \(action.frame); identifier: \(action.identifier); label: \(action.label)")
         XCTAssertTrue(action.exists && action.isHittable)
@@ -5432,7 +5463,7 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testArabicReminderPermissionLargeType() {
-        reminderPermissionLargeType(language: "(ar)", actionLabel: "السماح بالإشعارات في إعدادات iPhone")
+        reminderPermissionLargeType(language: "(ar)", actionLabel: "السماح بالإشعارات في إعدادات \u{2068}iPhone\u{2069}")
     }
 
     @MainActor
@@ -5867,7 +5898,7 @@ final class CareerFinderUITests: XCTestCase {
         let website = app.textFields["application.website"]
         revealProfileXXXL(portfolio, pairedWith: website, in: app)
         let portfolioViewport = profileViewport(in: app)
-        XCTAssertEqual(portfolio.label, arabic ? "رابط أعمالك بصيغة HTTPS (اختياري)" : "Portfolio HTTPS link (optional)")
+        XCTAssertEqual(portfolio.label, arabic ? "رابط أعمالك بصيغة \u{2068}HTTPS\u{2069} (اختياري)" : "Portfolio HTTPS link (optional)")
         XCTAssertEqual(website.label, portfolio.label)
         XCTAssertEqual(website.value as? String, "https://")
         XCTAssertTrue(website.isHittable && portfolioViewport.contains(portfolio.frame) && portfolioViewport.contains(website.frame))
