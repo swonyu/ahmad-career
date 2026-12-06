@@ -1164,6 +1164,21 @@ final class NativeApplicationsStore: ObservableObject {
     func disconnect() async {
         if let retired = detachLocally() { retireRemotely(retired, reportWhenDisconnected: true) }
     }
+    /// Malformed provider evidence remains explicitly unverified in the last-known
+    /// display cache. Raw live attempts and every other cache validation stay intact.
+    private static func historyDisplayProjection(_ attempts: [[String: ApplicationValue]]) -> [[String: ApplicationValue]] {
+        attempts.map { attempt in
+            guard PhoneApplicationHistoryEntry(projecting: attempt) == nil,
+                  MobileApplicationPolicy.displayState(attempt) == "uncertain" else { return attempt }
+            var display = attempt
+            for key in ["applicationId", "dispatchedAt", "confirmedAt"] { display.removeValue(forKey: key) }
+            // Validate the original state and all remaining metadata first. Changing
+            // the state must not repair an invalid identity, CV, scope or recovery field.
+            guard PhoneApplicationHistoryEntry(projecting: display) != nil else { return attempt }
+            display["state"] = .string("uncertain")
+            return display
+        }
+    }
     @discardableResult
     func refresh(onVerifiedStoppedReviewUpdate: ((String) -> Void)? = nil) async -> Bool {
         guard !busy, continuationTicket == nil else { return false }
@@ -1190,7 +1205,7 @@ final class NativeApplicationsStore: ObservableObject {
             next.historicalWorkspaceProjectionSHA256 = value.document?.needsRecovery == true ? value.document?.sha256 : nil
             var history = next.credentialAccount.flatMap { account in
                 PhoneApplicationHistoryCache(scope: next.recordScope, credentialAccount: account,
-                    attempts: snapshot.attempts, savedAt: ISO8601DateFormatter().string(from: Date()))
+                    attempts: Self.historyDisplayProjection(snapshot.attempts), savedAt: ISO8601DateFormatter().string(from: Date()))
             }
             // Keep the actual saved-snapshot time while unchanged reads avoid needless disk writes.
             if let existing = next.savedApplicationHistory, let candidate = history,
