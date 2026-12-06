@@ -566,7 +566,7 @@ struct NativeApplicationsScreen: View {
                             }
                         }
                     }
-                    if model.isMarkedApplied(job) {
+                    if model.hasVisibleAppliedRecord(job) {
                         Label(l10n("You marked this as applied"), systemImage: "person.crop.circle.badge.checkmark")
                             .font(.caption).foregroundStyle(.secondary)
                     }
