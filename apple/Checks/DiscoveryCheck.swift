@@ -8,8 +8,11 @@ private final class DiscoveryStatusProtocol: URLProtocol {
     override func startLoading() {
         guard let url = request.url, request.httpMethod == "GET",
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              url.absoluteString.hasPrefix(MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/search?"),
-              let query = parts.queryItems?.first(where: { $0.name == "q" })?.value else {
+              url.absoluteString.hasPrefix(MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/"),
+              ["/api/discovery/search", "/api/discovery/saudi-cv"].contains(parts.path),
+              let query = parts.queryItems?.first(where: {
+                  $0.name == (parts.path.hasSuffix("/saudi-cv") ? "title" : "q")
+              })?.value else {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
@@ -28,6 +31,10 @@ private final class DiscoveryStatusProtocol: URLProtocol {
             status = 503; body = Data(#"{"error":{"code":"discovery_changed"}}"#.utf8)
         case "Server search quota":
             status = 429; body = Data(); headers["Retry-After"] = "120"
+        case "Server licensed feed quota" where parts.path.hasSuffix("/saudi-cv"):
+            status = 429; body = Data(); headers["Retry-After"] = "300"
+        case "Synthetic licensed feed" where parts.path.hasSuffix("/saudi-cv"):
+            status = 200; body = Data(#"{"ok":true,"version":1,"status":"complete","jobs":[],"limited":false}"#.utf8)
         case "Server search quota with no header":
             status = 429; body = Data()
         case "Server search quota with no wait":
@@ -219,6 +226,33 @@ private final class DiscoverySuite {
         } catch let error as URLError {
             try check(error.code == .unsupportedURL, "The source directory can still reach its transport during the search cooldown")
         }
+
+        let licensed = try await relaunched.saudiCVFeed(titles: ["Synthetic licensed feed"])
+        try check(licensed?.status == "complete", "The public search hold does not stop the licensed feed")
+        let licensedStarted = Date()
+        let licensedDeadline: Date
+        do {
+            _ = try await relaunched.saudiCVFeed(titles: ["Server licensed feed quota"])
+            throw DiscoveryFailure(message: "The licensed fixture should return HTTP 429.")
+        } catch let issue as DiscoveryFailure {
+            guard issue.statusCode == 429, let retry = issue.retryAfter else { throw issue }
+            licensedDeadline = retry
+        }
+        try check(licensedDeadline >= licensedStarted.addingTimeInterval(300), "The licensed feed retains its own provider deadline")
+        let reopenedBoth = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        do {
+            _ = try await reopenedBoth.saudiCVFeed(titles: ["Synthetic licensed feed"])
+            throw DiscoveryFailure(message: "The licensed hold should prevent the successful transport fixture.")
+        } catch let issue as DiscoveryFailure {
+            try check(issue.statusCode == 429 && issue.retryAfter == licensedDeadline,
+                      "A different CV still honors the original licensed-feed deadline after reopening")
+        }
+        let stillPublic = try await failure("Temporary service failure", using: reopenedBoth)
+        try check(stillPublic.retryAfter == deadline, "The longer licensed-feed hold never extends the public search hold")
+        defaults.set(Date().addingTimeInterval(-1), forKey: "career.discovery.saudiCV.retryAfter")
+        let afterLicensedHold = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self], cooldownDefaults: defaults)
+        let resumed = try await afterLicensedHold.saudiCVFeed(titles: ["Synthetic licensed feed"])
+        try check(resumed?.status == "complete", "The licensed feed reaches the service again after its deadline")
 
         let separate = CareerDiscoveryClient(protocolClasses: [DiscoveryStatusProtocol.self])
         let zero = try await failure("Server search quota with no wait", using: separate)

@@ -1620,10 +1620,14 @@ private final class DiscoveryNoRedirect: NSObject, URLSessionTaskDelegate {
 }
 @MainActor
 final class CareerDiscoveryClient: CareerDiscoveryServing {
-    private static let searchCooldownKey = "career.discovery.search.retryAfter"
+    private enum Endpoint: String {
+        case search, saudiCV
+        var cooldownKey: String { "career.discovery.\(rawValue).retryAfter" }
+    }
+
     private let session: URLSession
     private let cooldownDefaults: UserDefaults?
-    private var searchRetryAfter: Date?
+    private var retryAfter: [Endpoint: Date] = [:]
     #if DEBUG
     private var nativeJourneyTransport: NativeJourneyTransport?
     convenience init(nativeJourneyTransport: NativeJourneyTransport) {
@@ -1669,6 +1673,7 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
         try DiscoveryPolicy.validate(result); return result
     }
     func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        try requireReady(.saudiCV)
         var parts = URLComponents(string: MobileApplicationPolicy.hostedServiceOrigin + "/api/discovery/saudi-cv")!
         if !titles.isEmpty { parts.queryItems = titles.map { URLQueryItem(name: "title", value: $0) } }
         guard let url = parts.url else { return nil }
@@ -1687,35 +1692,45 @@ final class CareerDiscoveryClient: CareerDiscoveryServing {
                 throw DiscoveryFailure(message: "The Saudi listings response could not be read.")
             }
             return page.status == "unconfigured" ? nil : page
-        } catch let failure as DiscoveryFailure where failure.statusCode == 404 {
-            return nil
+        } catch let failure as DiscoveryFailure {
+            if failure.statusCode == 404 { return nil }
+            throw recordingCooldown(failure, for: .saudiCV)
         }
     }
+
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        if let deadline = activeSearchCooldown(at: Date()) {
-            throw DiscoveryFailure(message: DiscoveryFailure.searchBusyMessage, statusCode: 429, retryAfter: deadline)
-        }
+        try requireReady(.search)
         do {
             let result = try await fetch(DiscoveryPolicy.request(route: "search", query: query, cursor: cursor), as: DiscoveryPage.self)
             try DiscoveryPolicy.validate(result)
             return result
         } catch let failure as DiscoveryFailure {
-            let stamp = Date()
-            guard let retry = failure.searchCooldownDeadline(at: stamp) else { throw failure }
-            let deadline = max(retry, activeSearchCooldown(at: stamp) ?? .distantPast)
-            if deadline > stamp {
-                searchRetryAfter = deadline
-                cooldownDefaults?.set(deadline, forKey: Self.searchCooldownKey)
-            }
-            throw DiscoveryFailure(message: failure.message, statusCode: failure.statusCode, retryAfter: deadline)
+            throw recordingCooldown(failure, for: .search)
         }
     }
 
-    private func activeSearchCooldown(at stamp: Date) -> Date? {
-        // The search endpoint shares request budgets across queries. Keep the
-        // longest server deadline when overlapping requests return out of order.
-        let saved = cooldownDefaults?.object(forKey: Self.searchCooldownKey) as? Date
-        let deadline = max(searchRetryAfter ?? .distantPast, saved ?? .distantPast)
+    private func requireReady(_ endpoint: Endpoint) throws {
+        if let deadline = activeCooldown(for: endpoint, at: Date()) {
+            throw DiscoveryFailure(message: DiscoveryFailure.searchBusyMessage, statusCode: 429, retryAfter: deadline)
+        }
+    }
+
+    private func recordingCooldown(_ failure: DiscoveryFailure, for endpoint: Endpoint) -> DiscoveryFailure {
+        let stamp = Date()
+        guard let retry = failure.searchCooldownDeadline(at: stamp) else { return failure }
+        let deadline = max(retry, activeCooldown(for: endpoint, at: stamp) ?? .distantPast)
+        if deadline > stamp {
+            retryAfter[endpoint] = deadline
+            cooldownDefaults?.set(deadline, forKey: endpoint.cooldownKey)
+        }
+        return DiscoveryFailure(message: failure.message, statusCode: failure.statusCode, retryAfter: deadline)
+    }
+
+    private func activeCooldown(for endpoint: Endpoint, at stamp: Date) -> Date? {
+        // The two endpoints have separate budgets. Keep the longest deadline
+        // for each when overlapping results arrive out of order.
+        let saved = cooldownDefaults?.object(forKey: endpoint.cooldownKey) as? Date
+        let deadline = max(retryAfter[endpoint] ?? .distantPast, saved ?? .distantPast)
         return deadline > stamp ? deadline : nil
     }
 }
