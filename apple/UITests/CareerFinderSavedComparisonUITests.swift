@@ -820,12 +820,20 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         var app = try launch()
         try require(whole(button("saved.organization", app: app), app: app), "Organization is reachable without setup", app: app)
         try require(organizationValue(app).contains(localized("Job title", "المسمى الوظيفي")), "Default is title order", app: app)
-        try wait("The naturally sorted first saved role remains present", app: app) { savedRow(0, app: app).exists }
+        try wait("Both title-sorted saved roles are present", app: app) {
+            savedRow(0, app: app).exists && savedRow(1, app: app).exists
+        }
+        try require(savedRow(0, app: app).frame.minY < savedRow(1, app: app).frame.minY,
+            "Title order puts Accountant 2 before Accountant 10", app: app)
         snapshot("default-title", app: app)
 
         try organize(localized("Employer", "جهة العمل"), app: app)
         try wait("Employer sort is visible", app: app) { organizationValue(app).contains(localized("Employer", "جهة العمل")) }
-        try wait("Employer order puts the Beacon role before Cedar", app: app) { savedRow(1, app: app).exists }
+        try wait("Both employer-sorted saved roles are present", app: app) {
+            savedRow(0, app: app).exists && savedRow(1, app: app).exists
+        }
+        try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY,
+            "Employer order puts Beacon before Cedar and reverses the title order", app: app)
         try require(normalized(savedRow(1, app: app).label).contains("Accountant 10"), "Sort preserves original title", app: app)
         snapshot("employer-sort", app: app)
 
@@ -844,10 +852,11 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         }
         try selectSavedFilter(localized("Follow-ups", "المتابعات"), app: app)
         try require(!button("saved.organization", app: app).exists, "Follow-ups preserves its date-first view", app: app)
-        try wait("The earliest follow-up remains first", app: app) { savedRow(1, app: app).exists }
-        if savedRow(0, app: app).exists {
-            try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY, "Follow-up dates take priority over title order", app: app)
+        try wait("Both dated follow-ups are present", app: app) {
+            savedRow(0, app: app).exists && savedRow(1, app: app).exists
         }
+        try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY,
+            "Follow-up dates take priority over title order", app: app)
         snapshot("follow-up-order", app: app)
         try selectSavedFilter(localized("All", "الكل"), app: app)
 
