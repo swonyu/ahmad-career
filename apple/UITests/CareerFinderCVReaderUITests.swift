@@ -1354,13 +1354,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         "At accessibility size the card uses the available width and Save stays tappable below it", app: app)
             captureCV("home-cv-save-below-row-accessibility", app: app)
             try selectCVFilter(app.buttons[localized("Jeddah", "جدة")], from: filters, app: app, isCityToggle: true)
-            try wait("Two selected Saudi cities stay in a compact largest-text control", app: app) {
-                let names = city.value as? String ?? ""
-                let visible = city.staticTexts.firstMatch.label.replacingOccurrences(of: "\u{2068}", with: "")
-                    .replacingOccurrences(of: "\u{2069}", with: "")
-                return visible == localized("Cities: 2", "المدن: ٢")
-                    && names.contains(localized("Riyadh", "الرياض"))
-                    && names.contains(localized("Jeddah", "جدة"))
+            let selectedCities = localized("Riyadh · Jeddah", "الرياض · جدة")
+            let cityNames = city.staticTexts[selectedCities]
+            try wait("Every selected city is visible by name without opening the large-text filter menu", app: app) {
+                (city.value as? String) == selectedCities && cityNames.exists && whole(cityNames, app: app) &&
+                    city.frame.contains(cityNames.frame) && filters.isHittable && clear.isHittable
             }
             try checkPinnedCVFilters(app)
             captureCV("home-cv-multiple-cities-accessibility-" + language, app: app)

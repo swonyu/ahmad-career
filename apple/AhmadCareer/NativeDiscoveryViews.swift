@@ -209,6 +209,7 @@ struct NativeCVJobResults: View {
     @NativeLocalization private var l10n
     @State private var sector = Sector.all
     @State private var cityFilter = NativeCVResultCityFilter()
+    @State private var maxFilterHeight: CGFloat?
     private var filtersActive: Bool { sector != .all || cityFilter.isActive }
 
     var body: some View {
@@ -218,9 +219,14 @@ struct NativeCVJobResults: View {
         let searching = search.isAwaitingInitialSearch || search.isLoading || (visible.isEmpty && search.canLoadMore)
         VStack(spacing: 0) {
             if filtersActive {
-                activeFilterControls
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                ViewThatFits(in: .vertical) {
+                    activeFilterControls
+                    ScrollView { activeFilterControls }
+                }
+                .frame(maxHeight: maxFilterHeight)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
             NativeList {
                 if !searching, let warning = search.coverageWarning, search.hasCVRole {
@@ -284,6 +290,9 @@ struct NativeCVJobResults: View {
             }
             .scrollContentBackground(.hidden)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            maxFilterHeight = height * 0.45
+        }
         .background(NativeDesign.canvas)
         .navigationTitle(l10n("Saudi jobs"))
         .navigationBarTitleDisplayMode(.inline)
@@ -307,12 +316,6 @@ struct NativeCVJobResults: View {
     private var selectedCityNames: String {
         cityFilter.isActive ? cityFilter.selectedCities.map { l10n($0) }.joined(separator: " · ")
             : l10n("All Saudi cities")
-    }
-
-    private var citySummary: String {
-        guard cityFilter.selectedCities.count > 2 ||
-                (cityFilter.selectedCities.count > 1 && dynamicTypeSize.isAccessibilitySize) else { return selectedCityNames }
-        return l10n.format("Cities: {0}", [cityFilter.selectedCities.count.formatted(.number.locale(l10n.locale))])
     }
 
     private var filterSummary: String {
@@ -375,11 +378,10 @@ struct NativeCVJobResults: View {
     @ViewBuilder
     private var activeFilterButtons: some View {
         if cityFilter.isActive {
-            activeFilterButton("City", value: citySummary, identifier: "cvResults.removeCityFilter",
+            activeFilterButton("City", value: selectedCityNames, identifier: "cvResults.removeCityFilter",
                                showsCaption: cityFilter.selectedCities.count == 1) {
                 cityFilter = NativeCVResultCityFilter()
             }
-            .accessibilityValue(selectedCityNames)
         }
         if sector != .all {
             activeFilterButton("Employer sector", value: l10n(sector.rawValue),
