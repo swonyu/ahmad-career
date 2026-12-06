@@ -227,6 +227,7 @@ struct CVProfileReaderCheck {
     }
 
     private static func checkOrdinaryCVOccupations() async {
+        checkSearchEvidenceLayouts()
         let occupations = ["Legal Counsel", "Fitness Trainer", "Accountant", "Software Engineer", "محاسبة", "مهندسة برمجيات", "ممثل خدمة العملاء"]
         var failures: [String] = []
         for occupation in occupations {
@@ -330,6 +331,43 @@ struct CVProfileReaderCheck {
                   "An Apple headline quote must come from the applicant's own headline row: \(row)")
         }
         print("PASS ordinary CV occupation headers, education, work history and unrelated text")
+    }
+
+    private static func checkSearchEvidenceLayouts() {
+        let job = "**• منسقة لوجستيات | شركة مثال | ٢٠٢٣–الآن**"
+        let markdown = CVProfileSuggestions(text: "## الخبرة العملية ##\n\(job)\n## المراجع ##\n**ممرضة**",
+                                             fingerprint: "fictional-markdown-job")
+        check(CVProfileReader.jobSearchProfile(from: markdown).headline == "منسقة لوجستيات"
+            && markdown.sections.first?.text == job, "Markdown work evidence retains its printed spelling in review")
+        let arabic = CVProfileSuggestions(text: "الاسم: مها مثال\nالمدينة: الرياض\nالدولة: السعودية\nالمسمى الوظيفي:\nمحلل مالي",
+                                          fingerprint: "fictional-wrapped-title-city")
+        let location = CVProfileReader.jobSearchProfile(from: arabic)
+        check(location.headline == "محلل مالي" && location.city == "الرياض" && location.country == "SA",
+              "An Arabic headline on the next line keeps the separately labeled residence")
+        let mali = CVProfileSuggestions(text: "الاسم: مها مثال\nالموقع: باماكو، مالي\nالمسمى الوظيفي:\nمحلل مالي",
+                                        fingerprint: "fictional-wrapped-title-mali")
+        let maliProfile = CVProfileReader.jobSearchProfile(from: mali)
+        check(maliProfile.headline == "محلل مالي" && maliProfile.city == "باماكو" && maliProfile.country == "ML",
+              "Mali remains a valid country on the candidate's location line")
+        let oldest = "Accountant | Example Group | 2012–2016"
+        let cases = [
+            ("Professional headline:\nDirector of Operations\nWork Experience\n\(oldest)", "Director of Operations"),
+            ("Headline:\nProjects\nSoftware Engineer", ""),
+            ("Headline:\nWe routed records to the Accountant", ""),
+            ("Education\n**Bachelor in**\n**Computer Science**", "Computer Science"),
+            ("التعليم\nبكالوريوس في\nعلوم الحاسب", "علوم الحاسب"),
+            ("Education\nBachelor in\nProjects\nData Analysis", ""),
+            ("Education\nBachelor in\nCity: Riyadh", ""),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group | 2021–Present", "Software Engineer"),
+            ("الخبرة العملية\n\(oldest)\nممرضة | شركة مثال | ٢٠٢٣–حتى الآن", "ممرضة"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Present Technologies | 2018–2020", "Accountant"),
+            ("Work Experience\n\(oldest)\nProjects\nSoftware Engineer | Example Group | 2021–Present", "Accountant")
+        ]
+        for (text, expected) in cases {
+            let source = CVProfileSuggestions(text: text, fingerprint: "fictional-search-layout")
+            check(CVProfileReader.jobSearchProfile(from: source).headline == expected,
+                  "Expected \(expected.debugDescription) for fictional CV \(text.debugDescription)")
+        }
     }
 
     static func main() async throws {

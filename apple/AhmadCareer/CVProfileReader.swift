@@ -726,9 +726,10 @@ struct CVProfileSuggestions {
             let prefix = line.prefix { $0 != ":" && $0 != "：" }
             return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
         })
-        let sectionTitles: Set<String> = ["summary", "profile summary", "professional summary", "experience", "work experience",
-                                          "education", "skills", "projects", "الملخص", "الخبرة", "الخبرات", "التعليم", "المهارات"]
-        let header = Array(lines.prefix { !sectionTitles.contains(Self.heading($0)) && !Self.skillsHeadings.contains(Self.heading($0)) }.prefix(12))
+        let header = Array(lines.prefix { line in
+            let title = Self.heading(String(line.prefix { $0 != ":" && $0 != "：" }))
+            return !Self.sectionHeadings.contains(title) && !Self.skillsHeadings.contains(title)
+        }.prefix(12))
         let headerText = header.joined(separator: "\n")
         let contactHeader = Self.contactSegments(header)
         let laterContact = Self.explicitContactSegments(in: parsedSections)
@@ -786,6 +787,19 @@ struct CVProfileSuggestions {
                 && Self.unlabeledPhone(in: Self.contactSegments(adjacentContact), saudi: false) != nil
         }
         let roleLine = namedRoleLine ?? pairedSpecialtyLine ?? anchoredSpecialtyLine
+        // Contact fields and wrapped titles both end at the first non-contact section.
+        let openingHeader = header.enumerated().prefix { index, line in
+            guard let section = Self.sectionTitle(in: line, index: index) else { return true }
+            let title = Self.heading(section.title)
+            return Self.candidateContactSectionHeadings.contains(title)
+                || (!Self.sectionHeadings.contains(title) && Self.headerLocation([line]) != nil)
+        }
+        let wrappedHeadlineLine = openingHeader.dropFirst().first { index, title in
+            let label = header[index - 1]
+            return (label.last == ":" || label.last == "：") && Self.headlineLabels.contains(where: { Self.heading($0) == Self.heading(label) })
+                && !Self.beginsWithPersonalPronoun(title)
+                && (Self.professionalHeaderHeadline(header, at: index) != nil || Self.jobTitleFromExperience(title, inWorkHistory: true) == title)
+        }?.offset
         let nameFromLayout = roleLine.map { Self.headerIdentityLine(header[$0 - 1]) }
         let inferredHeaderName = headerName ?? nameFromLayout
         let fullNameParts = labeledName?.split(whereSeparator: { $0.isWhitespace }).map(String.init) ?? []
@@ -818,13 +832,7 @@ struct CVProfileSuggestions {
         }
         // Restrict location to applicant contact. Work sections can list someone
         // else's city, and a professional title can end in a country code like QA.
-        let locationHeader = header.enumerated().prefix { index, line in
-            guard let section = Self.sectionTitle(in: line, index: index) else { return true }
-            let title = Self.heading(section.title)
-            // The section guess also recognizes uppercase multiword lines.
-            return Self.candidateContactSectionHeadings.contains(title)
-                || (!Self.sectionHeadings.contains(title) && Self.headerLocation([line]) != nil)
-        }.compactMap { index, line in roleLine == index ? nil : line }
+        let locationHeader = openingHeader.compactMap { index, line in roleLine == index || wrappedHeadlineLine == index ? nil : line }
         let headerLocationSegments = Self.contactSegments(locationHeader)
         let locationContact = headerLocationSegments + laterContact
         let locationValues = Self.labeledValues(locationContact, labels: ["Location", "الموقع"])
@@ -849,6 +857,7 @@ struct CVProfileSuggestions {
             found[.phone] = Self.unlabeledPhone(in: contactHeader, saudi: saudi)
         }
         let headline = Self.labeled(header, labels: Self.headlineLabels)
+            ?? wrappedHeadlineLine.map { header[$0] }
             ?? roleLine.map { Self.professionalHeaderHeadline(header, at: $0) ?? header[$0] }
         if let headline, (3...500).contains(headline.count) { found[.headline] = headline }
         let skillLines = Self.explicitSkillItems(lines)
@@ -1032,22 +1041,38 @@ struct CVProfileSuggestions {
     // Search can use work and education evidence without treating past jobs as stated preferences.
     fileprivate var suggestedJobSearchTerms: String? {
         let applicantSections = sections.prefix { !Self.referenceSectionHeadings.contains(Self.heading($0.title)) }
-        let lines = applicantSections.flatMap { [$0.title] + $0.text.components(separatedBy: .newlines) }
+            .map { (title: $0.title, lines: $0.text.components(separatedBy: .newlines).map(Self.markdownFieldText)) }
         let professional = applicantSections.filter {
             Self.intentHistoryHeadings.contains(Self.heading($0.title))
                 || Self.heading($0.title).hasSuffix(" experience")
                 || Self.heading($0.title).contains("الخبرة")
                 || Self.heading($0.title).contains("الخبرات")
-        }.flatMap { $0.text.components(separatedBy: .newlines) }
-        if let role = professional.lazy.compactMap({ Self.jobTitleFromExperience($0, inWorkHistory: true) }).first {
-            return role
+        }.flatMap(\.lines)
+        var firstWorkRole: String?
+        for line in professional {
+            let current = line.range(of: #"(?i)(?<![\p{L}\d])\d{4}\s*[-–—]\s*(?:present|current|now|الآن|الان|حتى الآن|حتى الان|حتى اليوم)(?=\s*(?:$|[|;,،]))"#,
+                                     options: .regularExpression) != nil
+            guard firstWorkRole == nil || current, let role = Self.jobTitleFromExperience(line, inWorkHistory: true) else { continue }
+            if current { return role }
+            firstWorkRole = role
         }
-        if let field = lines.lazy.compactMap(Self.jobFieldFromDegree).first { return field }
+        if let firstWorkRole { return firstWorkRole }
+        for section in applicantSections {
+            let lines = [section.title] + section.lines
+            for (index, line) in lines.enumerated() {
+                if let field = Self.jobFieldFromDegree(line) { return field }
+                if Self.educationHeadings.contains(Self.heading(section.title)), index + 1 < lines.count,
+                   line.range(of: #"(?i)\s(?:in|في)$"#, options: .regularExpression) != nil,
+                   !Self.contactHeadings.contains(Self.heading(lines[index + 1])),
+                   Self.cleanSearchPhrase(lines[index + 1]) == lines[index + 1],
+                   let field = Self.jobFieldFromDegree(line + " " + lines[index + 1]) { return field }
+            }
+        }
         // An unlabelled headline belongs in the opening block. A name field or an
         // occupation mentioned later in a project is not the applicant's title.
         if let opening = applicantSections.first, opening.title.isEmpty {
             let name = applicantName
-            for line in opening.text.components(separatedBy: .newlines).prefix(12) {
+            for line in opening.lines.prefix(12) {
                 guard let first = Self.searchLinePieces(line).first,
                       first.caseInsensitiveCompare(name) != .orderedSame,
                       let role = Self.jobTitleFromExperience(line), role == first else { continue }
@@ -1062,6 +1087,14 @@ struct CVProfileSuggestions {
     }
 
     private static let headlineLabels = ["Professional headline", "Headline", "Job title", "المسمى المهني", "المسمى الوظيفي"]
+    private static let educationHeadings: Set<String> = [
+        "education", "academic background", "qualifications", "academic qualifications", "education and languages",
+        "التعليم", "المؤهلات", "المؤهلات العلمية", "التحصيل العلمي"
+    ]
+
+    private static func beginsWithPersonalPronoun(_ line: String) -> Bool {
+        ["i", "we", "أنا", "نحن"].contains(line.prefix { !$0.isWhitespace }.lowercased())
+    }
 
     private static func jobFieldFromDegree(_ line: String) -> String? {
         let degree = #"(?i)(?:^|\s)(?:bachelor(?:[’']s)?|master(?:[’']s)?|ph\.?\s*d|b\.?\s*[as]|m\.?\s*[as]|bsc|msc|بكالوريوس|ماجستير|دكتوراه)\b\.?\s*(?:of\s+(?:arts(?:\s+and\s+sciences)?|sciences?)\b\s*|of\s+)?"#
@@ -1088,7 +1121,7 @@ struct CVProfileSuggestions {
             }
         }
         guard let initial = trimmed.first, initial.isLetter || initial.isNumber else { return nil }
-        guard !["i", "we", "أنا", "نحن"].contains(trimmed.prefix { !$0.isWhitespace }.lowercased()) else { return nil }
+        guard !beginsWithPersonalPronoun(trimmed) else { return nil }
         let commonTitle = #"(?i)(?:^|\s)(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|intern(?:ship)?|assistant|associate|professor|tutor|editor|biologist|facilitator|cashier|mentor|advisor|adviser|librarian|instructor|fellow|supervisor|administrator|representative|volunteer|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?|مساعد[ة]?|متدرب[ة]?|معلم[ة]?|مشرف[ة]?|منسق[ة]?)$"#
         let undated = trimmed.replacingOccurrences(of: #"^(?:19|20)\d{2}(?:\s*[-–—]\s*(?:19|20)\d{2})?\s+"#,
                                                   with: "", options: .regularExpression)
@@ -1161,7 +1194,7 @@ struct CVProfileSuggestions {
         // Support both **City: Riyadh** and **City:** Riyadh without removing punctuation inside field values.
         if suffix.isEmpty {
             // Keep literal identifiers such as __init__ intact.
-            if first == "#" || emphasized.contains(":") || emphasized.contains("：")
+            if first == "#" || marker == "**" || emphasized.contains(where: \.isWhitespace) || emphasized.contains(":") || emphasized.contains("：")
                 || sectionHeadings.contains(heading(String(emphasized))) {
                 return String(emphasized)
             }
@@ -1213,7 +1246,6 @@ struct CVProfileSuggestions {
         "competencies", "technologies", "expertise", "areas of expertise",
         "experience", "professional experience", "work experience", "employment", "employment history",
         "work history", "career history", "clinical experience", "leadership experience",
-        "education", "academic background", "qualifications", "academic qualifications",
         "training", "certifications", "certificates", "licenses", "licences", "professional licenses",
         "languages", "language skills", "projects", "research", "publications", "awards", "achievements",
         "volunteering", "volunteer experience", "community service", "additional information", "other information",
@@ -1221,17 +1253,17 @@ struct CVProfileSuggestions {
         "الملف الشخصي", "الملخص", "الملخص المهني", "نبذة شخصية", "نبذة مهنية", "الهدف المهني",
         "المهارات", "المهارات الأساسية", "المهارات الرئيسية", "المهارات الفنية", "المهارات التقنية",
         "الخبرة", "الخبرات", "الخبرات المهنية", "الخبرة العملية", "الخبرات العملية", "التاريخ الوظيفي",
-        "التعليم", "المؤهلات", "المؤهلات العلمية", "التحصيل العلمي", "التدريب", "الدورات",
+        "التدريب", "الدورات",
         "الشهادات", "التراخيص", "اللغات", "المشاريع", "الأبحاث", "المنشورات", "الإنجازات",
         "التطوع", "المعلومات الإضافية", "معلومات إضافية", "الاهتمامات", "المراجع"
-    ]).union(professionalSectionHeadings).union(capabilityHeadings)
+    ]).union(educationHeadings).union(professionalSectionHeadings).union(capabilityHeadings)
 
-    private static let contactHeadings: Set<String> = [
+    private static let contactHeadings: Set<String> = Set([
         "name", "full name", "first name", "last name", "email", "e-mail", "phone", "mobile", "telephone",
         "city", "country", "location", "address", "website", "portfolio", "linkedin", "job title",
         "الاسم", "الاسم الكامل", "الاسم الأول", "اسم العائلة", "البريد", "البريد الإلكتروني",
         "الهاتف", "الجوال", "المدينة", "الدولة", "الموقع", "العنوان", "المسمى الوظيفي"
-    ]
+    ]).union(headlineLabels.map(heading))
 
     private static let candidateContactSectionHeadings: Set<String> = [
         "contact information", "contact details", "personal contact information", "personal information", "personal details",
