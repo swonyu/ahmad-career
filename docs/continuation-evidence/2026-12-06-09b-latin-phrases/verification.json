@@ -1,0 +1,246 @@
+{
+  "base_commit": "4ba7df2d9d55193e3af2722c41ae4c1742367d3f",
+  "branch": "chatgpt/career-dec6-09b-localization",
+  "scope": "App-owned NativeCopy Latin phrases; imported payload bytes stay original.",
+  "baseline": {
+    "source_commit": "4ba7df2d9d55193e3af2722c41ae4c1742367d3f",
+    "source_sha256": "33fdea1400f67a7a2e061958349dd3657e6e743c2bf22b6c5a129c0650c224da",
+    "test_sha256": "bc007fb6259c244022d8bb20261e905a9e14b8c596a5a44c4a440744216c3518",
+    "command": [
+      "xcodebuild",
+      "test",
+      "-quiet",
+      "-project",
+      "apple/AhmadCareer.xcodeproj",
+      "-scheme",
+      "AhmadCareer",
+      "-destination",
+      "platform=iOS Simulator,id=0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+      "-only-testing:SearchAlertWriteRecoveryTests/SearchAlertWriteRecoveryTests/testArabicNativeCopyKeepsLatinPhrasesTogetherAndPunctuationOutside",
+      "-parallel-testing-enabled",
+      "NO",
+      "-jobs",
+      "2",
+      "-resultBundlePath",
+      "/private/tmp/career-dec6-09b-latin-phrases/baseline-4ba7df2d.xcresult",
+      "CODE_SIGNING_ALLOWED=NO"
+    ],
+    "exit_code": 65,
+    "started_at": "2026-12-06T05:05:30.001027+00:00",
+    "finished_at": "2026-12-06T05:06:21.473342+00:00",
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+            "deviceName": "iPhone 17",
+            "modelName": "iPhone 17",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 1,
+          "passedTests": 0,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "AhmadCareer \u00b7 Built with macOS 27.3",
+      "expectedFailures": 0,
+      "failedTests": 1,
+      "finishTime": 1796533580.3,
+      "passedTests": 0,
+      "result": "Failed",
+      "runtimeWarnings": [],
+      "skippedTests": 0,
+      "startTime": 1796533533.204,
+      "statistics": [],
+      "testFailures": [
+        {
+          "failureText": "XCTAssertEqual failed: (\"\u0644\u0639\u0631\u0636 \u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a \u2068LinkedIn\u2069\u060c \u0627\u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062a\u0641 \u0628\u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644 \u0641\u064a \u2068Career\u2069 \u2068Finder.\u2069 \u062a\u0628\u0642\u0649 \u062e\u062f\u0645\u062a\u0643 \u0627\u0644\u0645\u062e\u0635\u0635\u0629 \u0648\u0645\u0644\u0641\u0647\u0627 \u0627\u0644\u0634\u062e\u0635\u064a \u0645\u0646\u0641\u0635\u0644\u064a\u0646.\") is not equal to (\"\u0644\u0639\u0631\u0636 \u0627\u0642\u062a\u0631\u0627\u062d\u0627\u062a \u2068LinkedIn\u2069\u060c \u0627\u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062a\u0641 \u0628\u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644 \u0641\u064a \u2068Career Finder\u2069. \u062a\u0628\u0642\u0649 \u062e\u062f\u0645\u062a\u0643 \u0627\u0644\u0645\u062e\u0635\u0635\u0629 \u0648\u0645\u0644\u0641\u0647\u0627 \u0627\u0644\u0634\u062e\u0635\u064a \u0645\u0646\u0641\u0635\u0644\u064a\u0646.\")",
+          "targetName": "SearchAlertWriteRecoveryTests",
+          "testIdentifier": 1,
+          "testIdentifierString": "SearchAlertWriteRecoveryTests/testArabicNativeCopyKeepsLatinPhrasesTogetherAndPunctuationOutside()",
+          "testIdentifierURL": "test://com.apple.xcode/AhmadCareer/SearchAlertWriteRecoveryTests/SearchAlertWriteRecoveryTests/testArabicNativeCopyKeepsLatinPhrasesTogetherAndPunctuationOutside",
+          "testName": "testArabicNativeCopyKeepsLatinPhrasesTogetherAndPunctuationOutside()"
+        }
+      ],
+      "title": "Test - AhmadCareer",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  },
+  "baseline_test_note": "Before final passing runs, the synthetic CV label changed from Example Candidate to Fictional Candidate. Directional assertions were unchanged.",
+  "host": {
+    "base_commit": "4ba7df2d9d55193e3af2722c41ae4c1742367d3f",
+    "source_sha256": {
+      "apple/AhmadCareer/NativeLocalization.swift": "257b82c28f0f8782c2194c6ef7220bf4c172f5096b61429a2f1902fabf81c6e9",
+      "apple/WriteRecoveryTests/SearchAlertWriteRecoveryTests.swift": "5c0996d9b25a3fd4e775c2191ea89d14f1180d5a628053a8ffbb6681df5dda81",
+      "apple/UITests/CareerFinderCVReaderUITests.swift": "a996ec03191a5201f71a467dec2f4e43f2f200c71b0d991b59a2158db34b2cc4"
+    },
+    "command": [
+      "xcodebuild",
+      "test",
+      "-project",
+      "apple/AhmadCareer.xcodeproj",
+      "-scheme",
+      "AhmadCareer",
+      "-destination",
+      "platform=iOS Simulator,id=0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+      "-only-testing:SearchAlertWriteRecoveryTests/SearchAlertWriteRecoveryTests/testArabicNativeCopyKeepsLatinPhrasesTogetherAndPunctuationOutside",
+      "-parallel-testing-enabled",
+      "NO",
+      "-jobs",
+      "2",
+      "-resultBundlePath",
+      "/private/tmp/career-dec6-09b-latin-phrases/host-fixed.xcresult",
+      "CODE_SIGNING_ALLOWED=NO"
+    ],
+    "exit_code": 0,
+    "started_at": "2026-12-06T05:13:02.062952+00:00",
+    "finished_at": "2026-12-06T05:13:19.586859+00:00",
+    "summary": {
+      "result": "Passed",
+      "totalTestCount": 1,
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+            "deviceName": "iPhone 17",
+            "modelName": "iPhone 17",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ]
+    }
+  },
+  "ui": {
+    "base_commit": "4ba7df2d9d55193e3af2722c41ae4c1742367d3f",
+    "source_sha256": {
+      "apple/AhmadCareer/NativeLocalization.swift": "257b82c28f0f8782c2194c6ef7220bf4c172f5096b61429a2f1902fabf81c6e9",
+      "apple/WriteRecoveryTests/SearchAlertWriteRecoveryTests.swift": "5c0996d9b25a3fd4e775c2191ea89d14f1180d5a628053a8ffbb6681df5dda81",
+      "apple/UITests/CareerFinderCVReaderUITests.swift": "a996ec03191a5201f71a467dec2f4e43f2f200c71b0d991b59a2158db34b2cc4"
+    },
+    "command": [
+      "xcodebuild",
+      "test",
+      "-project",
+      "apple/AhmadCareer.xcodeproj",
+      "-scheme",
+      "CareerFinderAcceptance",
+      "-destination",
+      "platform=iOS Simulator,id=0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+      "-only-testing:CareerFinderUITests/CareerFinderCVReaderUITests/testArabicProfileRendersMultiwordBrandsAndSentencePunctuation",
+      "-parallel-testing-enabled",
+      "NO",
+      "-jobs",
+      "2",
+      "-resultBundlePath",
+      "/private/tmp/career-dec6-09b-latin-phrases/arabic-profile.xcresult",
+      "CODE_SIGNING_ALLOWED=NO"
+    ],
+    "exit_code": 0,
+    "started_at": "2026-12-06T05:13:19.589618+00:00",
+    "finished_at": "2026-12-06T05:13:56.346377+00:00",
+    "summary": {
+      "result": "Passed",
+      "totalTestCount": 1,
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+            "deviceName": "iPhone 17",
+            "modelName": "iPhone 17",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ]
+    }
+  },
+  "screenshot": {
+    "file": "arabic-profile.png",
+    "sha256": "117bdcafb25f0b082b85fb59dd0aa8e81faf22af3ff154115a5f561632e33933",
+    "captured_at_riyadh": "2026-12-06T08:13:48.941000+03:00",
+    "attachment": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "0479FFF0-8EF0-4F30-94C1-3100EC10D6BE",
+      "deviceName": "iPhone 17",
+      "exportedFileName": "EBEB96C7-A500-4CF5-9F88-664D60B937CB.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "cv-history-ar-mixed-script-arabic-mixed-script-profile_0_1719D960-CDA2-4828-A6EF-CD09722FA70C.png",
+      "timestamp": 1796534028.941
+    },
+    "test_identifier": "CareerFinderCVReaderUITests/testArabicProfileRendersMultiwordBrandsAndSentencePunctuation()"
+  },
+  "visual_review": {
+    "reviewed_actual_png": true,
+    "observations": [
+      "Upper paragraph shows Career Finder in correct left-to-right order on one line; Arabic comma remains outside.",
+      "Target notice wraps Career at the end of line one and Finder at the start of line two in correct reading order.",
+      "The sentence period is immediately left of Finder on the Arabic sentence-ending side.",
+      "The complete target notice is visible without clipping."
+    ],
+    "limit": "Directional grouping is verified; ordinary line wrapping remains allowed."
+  },
+  "localization_suite": {
+    "parent": {
+      "baseline_commit": "53ab8644da5ebbc8fca23da14ef47014f6a32c29",
+      "command": [
+        "python3",
+        "scripts/test-native-localization.py"
+      ],
+      "exit_code": 1,
+      "source_sha256": {
+        "scripts/test-native-localization.py": "a923427d0b5fc0bbe7b94ab2773f2a1c2a946cb57b29e9a73b017a1810f72ac8",
+        "scripts/generate-native-localization.py": "80b146d3cc4e251315c42ce4033f96d06d6828f4b56ec94d519c40fd5745c7ee",
+        "localization/native-copy.json": "3a653f2dfe8505f8890dfcbfed81621244059430901f77fd20ecb6adde6e6866",
+        "apple/AhmadCareer/en.lproj/Localizable.strings": "d1710e0179442154705084d87832d2285d6cfc2e80a6b2e9ea9594d936ea4793",
+        "apple/AhmadCareer/ar.lproj/Localizable.strings": "2f90b74743e78fad8dbe6169036c62925921c7e7669df9d4c072a3ac70c3667f",
+        "apple/AhmadCareer/NativeCopyTemplates.json": "c1f16e21ee50fa3eebdcf3b3d74beef8dd5ba562cd222974d3b142d01b1c7bd0",
+        "android/app/src/main/res/values/career_copy.xml": "b581e4a97a054f461d132b5261d1f025d359516770518893076a94100ffa4d97",
+        "android/app/src/main/res/values-ar/career_copy.xml": "72819a79351d31fb713d5c9782c2fd9d0980eda69248f482dd25549d27491a42",
+        "android/app/src/main/res/raw/native_copy_templates.json": "c1f16e21ee50fa3eebdcf3b3d74beef8dd5ba562cd222974d3b142d01b1c7bd0",
+        "android/app/src/main/java/com/saleh/careerfinder/NativeStringIds.kt": "bd7ba29add95efe07b686034706a8a74b761142d360e9fe304c1d8fa2b4ca96a",
+        "hosted/app/i18n/messages.ar.json": "a82cecf35c068f5c0afb91fd451ec2dc14ac672fc4d19cf7513621df689c78c6"
+      }
+    },
+    "current_exit_code": 1,
+    "current_result": "9 tests, 1 failure in test_checked_in_artifacts_are_current_and_protocol_keys_are_excluded, en.lproj/Localizable.strings",
+    "current_en_sha256": "d1710e0179442154705084d87832d2285d6cfc2e80a6b2e9ea9594d936ea4793"
+  },
+  "fixture_hygiene": "Fictional Candidate in host check; UI fixture uses Synthetic Applicant and synthetic@example.invalid. No personal CV was accessed.",
+  "constraints": "Isolated 09b worktree; owned shared build lock only; no Qwen, physical phone, merge, push or release."
+}

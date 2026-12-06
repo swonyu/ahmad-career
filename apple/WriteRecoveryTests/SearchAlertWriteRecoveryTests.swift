@@ -5,27 +5,53 @@ import XCTest
 /// The acceptance sink records posts in the fixture folder. No system notification is sent.
 @MainActor
 final class SearchAlertWriteRecoveryTests: XCTestCase {
-    func testArabicNativeCopyIsolatesMultipleLatinTokensAndFormattedArguments() {
+    func testArabicNativeCopyKeepsLatinPhrasesTogetherAndPunctuationOutside() {
         let copy = NativeCopy(locale: Locale(identifier: "ar"))
-        let direct = copy("The hosted service offers ChatGPT sign-in and, when configured, direct Google or LinkedIn sign-in to create or recover your workspace. It stores the provider identifier, provider-asserted account email, saved profile and CV, opportunities, review choices and submission results. Matching emails do not merge accounts. A one-time code connects this phone to the selected workspace.")
-        for token in ["ChatGPT", "Google", "LinkedIn"] {
-            XCTAssertTrue(direct.contains("\u{2068}" + token + "\u{2069}"), "Expected isolated token: " + token)
+        let profileKey = "LinkedIn profile suggestions require a paired Career Finder workspace. Your custom service and its profile stay separate."
+        XCTAssertEqual(copy(profileKey),
+            "لعرض اقتراحات \u{2068}LinkedIn\u{2069}، اربط الهاتف بمساحة عمل في \u{2068}Career Finder\u{2069}. تبقى خدمتك المخصصة وملفها الشخصي منفصلين.")
+        XCTAssertEqual(copy("Career Finder"), "\u{2068}Career Finder\u{2069}")
+
+        XCTAssertEqual(copy("The latest saved PDF will be used: CV.pdf"),
+            "سيُستخدم أحدث ملف \u{2068}PDF\u{2069} محفوظ: \u{2068}CV.pdf\u{2069}")
+        XCTAssertEqual(copy.format("Career Finder · {0}", ["مراجعة الملف"]),
+            "\u{2068}Career Finder\u{2069} · \u{2068}مراجعة الملف\u{2069}")
+
+        // Punctuation belongs to the surrounding sentence, not to the Latin phrase.
+        for punctuation in [".", ",", ":", ";", "!", "?", "،", "؛", "؟", "…"] {
+            XCTAssertEqual(copy.format("قبل Career Finder\(punctuation) بعد", []),
+                "قبل \u{2068}Career Finder\u{2069}\(punctuation) بعد", punctuation)
+        }
+        XCTAssertEqual(copy.format("راجع (Career Finder) و«Google Mobile Ads».", []),
+            "راجع (\u{2068}Career Finder\u{2069}) و«\u{2068}Google Mobile Ads\u{2069}».")
+        XCTAssertEqual(copy.format("راجع Node.js وملف CV.pdf. ثم iOS 27.2: {0}", ["Team {1}.pdf"]),
+            "راجع \u{2068}Node.js\u{2069} وملف \u{2068}CV.pdf\u{2069}. ثم \u{2068}iOS 27.2\u{2069}: \u{2068}Team {1}.pdf\u{2069}")
+
+        for space in [" ", "  ", "\u{00A0}", "\u{202F}"] {
+            XCTAssertEqual(copy.format("قبل Career\(space)Finder بعد", []),
+                "قبل \u{2068}Career\(space)Finder\u{2069} بعد")
+        }
+        for separator in ["\n", "\t"] {
+            XCTAssertEqual(copy.format("قبل Career\(separator)Finder بعد", []),
+                "قبل \u{2068}Career\u{2069}\(separator)\u{2068}Finder\u{2069} بعد")
         }
 
-        let template = copy("The latest saved PDF will be used: CV.pdf")
-        XCTAssertTrue(template.contains("\u{2068}PDF\u{2069}"))
-        XCTAssertTrue(template.contains("\u{2068}CV.pdf\u{2069}"))
-        XCTAssertTrue(template.contains("سيُستخدم أحدث ملف"))
-
-        let formatted = copy.format("Career Finder · {0}", ["QA"])
-        XCTAssertTrue(formatted.contains("\u{2068}Career\u{2069}"))
-        XCTAssertTrue(formatted.contains("\u{2068}Finder\u{2069}"))
-        XCTAssertTrue(formatted.contains("\u{2068}QA\u{2069}"))
-
-        let importedCV = "CV: Fictional Candidate — Python / SQL"
-        let employerText = "Apply via Greenhouse: https://example.test/jobs/123"
-        XCTAssertEqual(copy.displayValue(.string(importedCV)), importedCV)
-        XCTAssertEqual(copy.displayValue(.string(employerText)), employerText)
+        // Compare bytes: Swift String equality alone permits canonical normalization.
+        let payloads = [
+            "CV: Fictional Candidate — Cafe\u{0301} / SQL\r\nالسيرة الذاتية",
+            "Employer: Career Finder. Apply via https://example.test/jobs/123?q=C%2B%2B",
+            "Original \u{2068}Career Finder\u{2069} and {1}.",
+            "Career Finder",
+            "The latest saved PDF will be used: CV.pdf"
+        ]
+        for payload in payloads {
+            XCTAssertEqual(Array(copy.displayValue(.string(payload)).utf8), Array(payload.utf8))
+            XCTAssertEqual(Array(copy.format("Role words: {0}", [payload]).utf8),
+                Array(("كلمات الوظيفة: \u{2068}" + payload + "\u{2069}").utf8))
+        }
+        let english = NativeCopy(locale: Locale(identifier: "en"))
+        XCTAssertEqual(english(profileKey), profileKey)
+        XCTAssertEqual(english.format("Career Finder · {0}", ["QA.pdf"]), "Career Finder · QA.pdf")
     }
 
     private struct Fixture {

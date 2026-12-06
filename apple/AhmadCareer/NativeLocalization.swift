@@ -206,16 +206,19 @@ struct NativeCopy {
         }
         return result
     }
-    /// Keep Latin product names and acronyms in Arabic app copy in their own bidi isolate.
-    /// This applies only to localized app-owned text, never imported CV or employer payloads.
+    /// Keep each Latin phrase in one isolate so multiword names retain their word order.
+    /// Only internal token punctuation is included; sentence punctuation stays outside.
+    /// This applies only to localized app-owned text, before inserting original payloads.
     private func isolateLatinRuns(_ text: String) -> String {
-        let expression = try! NSRegularExpression(pattern: "[A-Za-z][A-Za-z0-9._+-]*")
+        // Join ordinary/nonbreaking spaces, but never placeholders, tabs or newlines.
+        let expression = try! NSRegularExpression(
+            pattern: #"[A-Za-z][A-Za-z0-9]*(?:[._+-][A-Za-z0-9]+)*(?:[ \u00A0\u202F]+[A-Za-z0-9]+(?:[._+-][A-Za-z0-9]+)*)*"#)
         let matches = expression.matches(in: text, range: NSRange(text.startIndex..., in: text))
         var result = text
         for match in matches.reversed() {
             guard let range = Range(match.range, in: result) else { continue }
-            let token = String(result[range])
-            result.replaceSubrange(range, with: "\u{2068}" + token + "\u{2069}")
+            let phrase = String(result[range])
+            result.replaceSubrange(range, with: "\u{2068}" + phrase + "\u{2069}")
         }
         return result
     }
