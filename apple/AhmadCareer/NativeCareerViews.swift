@@ -1412,16 +1412,32 @@ struct NativeSavedApplicationDetail: View {
                     }
                 }
                 let posting = PhoneSavedPosting(job: job)
+                let sourceName = job["sourceName"]?.string
+                let isHeadcount = sourceName == MobileApplicationPolicy.headcountSourceName ||
+                    posting?.sourceName == MobileApplicationPolicy.headcountSourceName
                 if let posting {
                     Section(l10n("Saved posting excerpt")) {
                         Text(verbatim: posting.excerpt).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("saved.posting.excerpt")
-                        if !posting.sourceName.isEmpty {
+                        if !isHeadcount && !posting.sourceName.isEmpty {
                             LabeledContent(l10n("Employer board"), value: posting.sourceName)
                                 .accessibilityIdentifier("saved.posting.source")
                         }
-                        if let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                        if !isHeadcount, let date = ApplicationReviewPolicy.date(posting.checkedAt) {
+                            LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
+                                .accessibilityIdentifier("saved.posting.checked")
+                        }
+                    }
+                }
+                if isHeadcount {
+                    Section(l10n("Source and freshness")) {
+                        Text(NativeJobSourceCredit.headcount { l10n($0) })
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("saved.posting.sourceCredit")
+                        if let date = ApplicationReviewPolicy.date(posting?.checkedAt ?? job["checkedAt"]?.string) {
                             LabeledContent(l10n("Checked"), value: l10n.date(date, includeTime: true))
                                 .accessibilityIdentifier("saved.posting.checked")
                         }
@@ -1434,7 +1450,7 @@ struct NativeSavedApplicationDetail: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }.accessibilityIdentifier("saved.posting.open")
                         NativeJobShare(title: job["title"]?.string ?? "", company: job["company"]?.string ?? "",
-                                       sourceName: job["sourceName"]?.string, link: link)
+                                       sourceName: isHeadcount ? MobileApplicationPolicy.headcountSourceName : sourceName, link: link)
                     }
                     if job["recordOnly"]?.bool == true {
                         Text(l10n("Application record · bookmark removed"))

@@ -85,6 +85,11 @@ struct MobileApplicationCheck {
         check(sharedJob("HTTPS://JOBS.example.com:443/?gh_jid=456&utm_campaign=engineers", sourceName: nil) ==
             "مهندس برمجيات\nSynthetic Studio\nhttps://jobs.example.com/?gh_jid=456&utm_campaign=engineers",
             "Share preserves public identifiers and omits an unknown board")
+        check(sharedJob("https://jobs.example.com/posting?jobId=123", sourceName: "Headcount Labs") ==
+            "Headcount Labs (https://headcountlabs.com), ODbL 1.0\nhttps://jobs.example.com/posting?jobId=123",
+            "A Headcount share contains attribution and the public posting link without employer fields")
+        check(sharedJob("https://jobs.example.com/invitations/secret", sourceName: "Headcount Labs") == nil,
+            "A Headcount share still rejects a private link")
         check(sharedJob("https://jobs.example.com/%D9%88%D8%B8%D9%8A%D9%81%D8%A9/123") != nil, "Arabic public posting paths can be shared")
         for link in [
             "https://jobs.example.com/invitations/secret", "https://jobs.example.com/%63andidates/secret",

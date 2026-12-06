@@ -75,6 +75,7 @@ enum MobileApplicationPolicy {
     static let maximumResumeBytes = 5 * 1024 * 1024
     static let maximumSearchCVBytes = 12 * 1024 * 1024
     static let hostedServiceOrigin = "https://career-finder-service.jazzy-drake-8323.chatgpt.site"
+    static let headcountSourceName = "Headcount Labs"
     /// English and Arabic keyboards use different commas for the same profile lists.
     static func profileListItems(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0 == "،" })
@@ -138,6 +139,9 @@ enum MobileApplicationPolicy {
         parts.scheme = "https"; parts.host = host; parts.port = nil; parts.fragment = nil
         if parts.path.isEmpty { parts.path = "/" }
         guard let address = parts.url?.absoluteString, address.utf16.count <= 2_048 else { return nil }
+        if sourceName == headcountSourceName {
+            return "\(headcountSourceName) (https://headcountlabs.com), ODbL 1.0\n\(address)"
+        }
         let fields = [title, company, sourceName ?? ""].map {
             $0.replacingOccurrences(of: #"[\r\n\t]+"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
