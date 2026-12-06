@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       acceptance_scope:
-        description: Full release checks or one focused Android or iPhone run
+        description: Shipping checks or a focused run (search-history and documents are legacy)
         required: true
         default: full
         type: choice
@@ -335,12 +335,12 @@ jobs:
           retention-days: 7
 
   iphone-ui:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-saved-removal' && 'PARTIAL iPhone Saved removal' || inputs.acceptance_scope == 'iphone-search-history' && 'PARTIAL iPhone search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('PARTIAL iPhone document picker ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }} (${{ matrix.shard }})
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-connection' && 'PARTIAL iPhone connection regression' || inputs.acceptance_scope == 'iphone-regressions' && 'PARTIAL iPhone history and keyboard regressions' || inputs.acceptance_scope == 'iphone-saved-actions' && 'PARTIAL iPhone Saved actions' || inputs.acceptance_scope == 'iphone-saved-removal' && 'PARTIAL iPhone Saved removal' || inputs.acceptance_scope == 'iphone-search-history' && 'LEGACY iPhone manual board search history' || inputs.acceptance_scope == 'iphone-arabic-profile' && 'PARTIAL iPhone Arabic profile' || inputs.acceptance_scope == 'iphone-ui' && 'PARTIAL iPhone UI acceptance' || startsWith(inputs.acceptance_scope, 'iphone-documents-') && format('LEGACY iPhone documents and manual board search ({0})', inputs.acceptance_scope) || 'iPhone native interface acceptance' }} (${{ matrix.shard }})
     if: ${{ github.event_name != 'workflow_dispatch' || (!startsWith(inputs.acceptance_scope, 'android') && inputs.acceptance_scope != 'iphone-release-build') }}
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3","4","cv-files"]') }}
+        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-ui' && '["0","1","2","3","4"]' || github.event_name == 'workflow_dispatch' && inputs.acceptance_scope != 'full' && '["single"]' || '["0","1","2","3","4","cv-files","write-recovery"]') }}
     runs-on: xcode-27
     # Each full shard gets its own fresh simulator and preserves result export time.
     timeout-minutes: 125
@@ -463,29 +463,48 @@ jobs:
         if: startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-')
         working-directory: hosted
         run: npm run install:ci
-      - name: Exercise the actual iPhone document picker and recovery workflow
+      - name: Legacy document and board-search journey (manual dispatch only)
         if: startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-')
         shell: bash
         timeout-minutes: 46
         run: python3 apple/Checks/run-ci-document-journey.py "${CAREER_UI_ACCEPTANCE_SCOPE##*-}"
-      - name: Exercise staged CV Files import and automatic search
+      - name: Exercise required staged synthetic CV Files and Headcount search
         if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'full' && matrix.shard == 'cv-files' }}
         shell: bash
         timeout-minutes: 110
         run: |
           python3 apple/Checks/run-cv-reader-acceptance.py \
             --device "$CAREER_UI_DEVICE" --output "$RUNNER_TEMP/career-cv-files" --simulator-only
+      - name: Exercise SearchAlertWriteRecoveryTests including paused-board preservation
+        if: matrix.shard == 'write-recovery'
+        shell: bash
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          command=(xcodebuild -project apple/AhmadCareer.xcodeproj -scheme AhmadCareer -configuration Debug
+            -destination "platform=iOS Simulator,id=$CAREER_UI_DEVICE,arch=$CAREER_UI_ARCH"
+            -derivedDataPath "$RUNNER_TEMP/career-unit-derived" -only-testing:SearchAlertWriteRecoveryTests
+            -parallel-testing-enabled NO ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
+          "${command[@]}" -enumerate-tests -test-enumeration-style flat -test-enumeration-format text test \
+            > "$RUNNER_TEMP/career-unit-inventory.log" 2>&1
+          python3 apple/Checks/shard-ui-tests.py select --target SearchAlertWriteRecoveryTests \
+            --input "$RUNNER_TEMP/career-unit-inventory.log" --index 0 --count 1 \
+            --output "$RUNNER_TEMP/career-unit-selected.txt" --report "$RUNNER_TEMP/career-unit-policy.json"
+          "${command[@]}" -resultBundlePath "$RUNNER_TEMP/CareerFinderUnit.xcresult" test 2>&1 \
+            | tee "$RUNNER_TEMP/career-unit.log"
+          python3 apple/Checks/shard-ui-tests.py verify \
+            --selection "$RUNNER_TEMP/career-unit-selected.txt" --log "$RUNNER_TEMP/career-unit.log"
       - name: Exercise native phone flows with isolated synthetic data
         id: native-ui-run
-        if: ${{ !startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && matrix.shard != 'cv-files' }}
+        if: ${{ !startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && matrix.shard != 'cv-files' && matrix.shard != 'write-recovery' }}
         shell: bash
         timeout-minutes: 110
         run: |
-          set -o pipefail
+          set -euo pipefail
           cases=()
           selection=()
           case "$CAREER_UI_ACCEPTANCE_SCOPE" in
-            full)
+            full|iphone-ui)
               xcodebuild -project apple/AhmadCareer.xcodeproj -scheme CareerFinderAcceptance \
                 -configuration Debug -destination "platform=iOS Simulator,id=$CAREER_UI_DEVICE,arch=$CAREER_UI_ARCH" \
                 -derivedDataPath "$RUNNER_TEMP/career-ui-derived" \
@@ -494,11 +513,9 @@ jobs:
                 > "$RUNNER_TEMP/career-iphone-ui-inventory.log" 2>&1
               python3 apple/Checks/shard-ui-tests.py select \
                 --input "$RUNNER_TEMP/career-iphone-ui-inventory.log" \
-                --index "$CAREER_UI_SHARD" --count 5 --output "$RUNNER_TEMP/career-ui-selected.txt"
+                --index "$CAREER_UI_SHARD" --count 5 --output "$RUNNER_TEMP/career-ui-selected.txt" \
+                --report "$RUNNER_TEMP/career-ui-policy.json"
               selection+=("-only-testing:@$RUNNER_TEMP/career-ui-selected.txt")
-              ;;
-            iphone-ui)
-              echo 'PARTIAL CI scope: all default iPhone UI tests.'
               ;;
             iphone-connection)
               cases=(CareerFinderUITests/testProfileReadinessAndSimpleConnectionSetup)
@@ -507,9 +524,9 @@ jobs:
             iphone-regressions)
               cases=(CareerFinderApplicationHistoryUITests/testEnglishApplicationHistoryAcceptance
                 CareerFinderApplicationHistoryUITests/testArabicApplicationHistoryAcceptance
-                CareerFinderSearchHistoryUITests/testArabicSearchHistoryAcceptance
-                CareerFinderSearchHistoryUITests/testEnglishSearchHistoryAcceptance
-                CareerFinderUITests/testDiscoverySaveFlowsIntoSavedAndApply
+                CareerFinderCVReaderUITests/testNewProfileOffersCVBeforeManualEntry
+                CareerFinderCVReaderUITests/testArabicProfileRendersMultiwordBrandsAndSentencePunctuation
+                CareerFinderUITests/testFourTabsKeepJobSearchAndSettingsReachableInBothLanguages
                 CareerFinderUITests/testPrivateApplicationRecordPersistsAndCorrectionIsExplicit
                 CareerFinderUITests/testSavedSearchFindsArabicNotesAndKeepsOriginalText)
               ;;
@@ -532,7 +549,7 @@ jobs:
             *) echo 'Unsupported acceptance scope'; exit 1 ;;
           esac
           if (( ${#cases[@]} )); then
-            printf '%s\n' "${cases[@]}" > "$RUNNER_TEMP/career-expected-ui-cases"
+            printf 'CareerFinderUITests/%s\n' "${cases[@]}" > "$RUNNER_TEMP/career-ui-selected.txt"
             for chosen in "${cases[@]}"; do selection+=("-only-testing:CareerFinderUITests/$chosen"); done
           fi
           xcodebuild -project apple/AhmadCareer.xcodeproj -scheme CareerFinderAcceptance \
@@ -542,19 +559,9 @@ jobs:
             -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
             ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             "${selection[@]}" test 2>&1 | tee "$RUNNER_TEMP/career-iphone-ui.log"
-      - name: Verify full UI shard coverage
-        if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'full' && matrix.shard != 'cv-files' }}
+      - name: Verify every selected UI test passed once
+        if: steps.native-ui-run.outcome == 'success'
         run: python3 apple/Checks/shard-ui-tests.py verify --selection "$RUNNER_TEMP/career-ui-selected.txt" --log "$RUNNER_TEMP/career-iphone-ui.log"
-      - name: Verify every selected regression ran once
-        if: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' }}
-        shell: python
-        run: |
-          import os, pathlib, re
-          log = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'career-iphone-ui.log').read_text()
-          observed = re.findall(r"Test Case '-\[CareerFinderUITests\.(\w+) (test\w+)\]' (passed|failed) \(", log)
-          expected = (pathlib.Path(os.environ['RUNNER_TEMP']) / 'career-expected-ui-cases').read_text().splitlines()
-          assert sorted((f'{cls}/{method}', status) for cls, method, status in observed) == sorted((case, 'passed') for case in expected), observed
-          print(f'{len(expected)} selected iPhone regression cases passed.')
       - name: Retain bounded DEBUG browser lifecycle diagnostics
         if: ${{ always() && env.CAREER_UI_DEVICE != '' }}
         shell: bash
@@ -596,7 +603,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' && 'PARTIAL-iphone-connection-regression' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' && 'PARTIAL-iphone-history-keyboard' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' && 'PARTIAL-iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' && 'PARTIAL-iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' && 'PARTIAL-iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' && 'PARTIAL-iphone-arabic-profile' || startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && env.CAREER_UI_ACCEPTANCE_SCOPE || 'iphone-ui-acceptance' }}-${{ github.run_id }}-${{ matrix.shard }}
+          name: ${{ env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-connection' && 'PARTIAL-iphone-connection-regression' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-regressions' && 'PARTIAL-iphone-history-keyboard' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-actions' && 'PARTIAL-iphone-saved-actions' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-saved-removal' && 'PARTIAL-iphone-saved-removal' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-search-history' && 'LEGACY-iphone-search-history' || env.CAREER_UI_ACCEPTANCE_SCOPE == 'iphone-arabic-profile' && 'PARTIAL-iphone-arabic-profile' || startsWith(env.CAREER_UI_ACCEPTANCE_SCOPE, 'iphone-documents-') && env.CAREER_UI_ACCEPTANCE_SCOPE || 'iphone-ui-acceptance' }}-${{ github.run_id }}-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/career-iphone-selection.json
             ${{ runner.temp }}/career-iphone-input-configuration.json
@@ -607,6 +614,12 @@ jobs:
             ${{ runner.temp }}/career-iphone-ui.log
             ${{ runner.temp }}/career-iphone-ui-inventory.log
             ${{ runner.temp }}/career-ui-selected.txt
+            ${{ runner.temp }}/career-ui-policy.json
+            ${{ runner.temp }}/career-unit-inventory.log
+            ${{ runner.temp }}/career-unit-selected.txt
+            ${{ runner.temp }}/career-unit-policy.json
+            ${{ runner.temp }}/career-unit.log
+            ${{ runner.temp }}/CareerFinderUnit.xcresult
             ${{ runner.temp }}/career-document-journey.json
             ${{ runner.temp }}/career-browser-lifecycle
             ${{ runner.temp }}/career-focus-lifecycle
