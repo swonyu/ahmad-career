@@ -255,6 +255,56 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
+    func testHomeCVRemoteRowsRespectSaudiWorksites() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            phase = "remote-worksites"
+            let app = try launchIsolatedGuest(cvCoverage: "remote-worksites")
+            defer { app.terminate() }
+            try require(app.tabBars.buttons[localized("Start", "البداية")].isSelected,
+                        "The isolated guest starts on Home", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            try chooseFileInFiles(localized("CV-Reader-Realistic.pdf", "CV-Reader-Publication-Ar.pdf"), app: app)
+
+            let remote = "fixture-cv-remote-saudi"
+            let neutral = "fixture-cv-remote-unknown"
+            let contradicted = "fixture-cv-remote-uae-only"
+            let remoteRow = app.buttons["discovery.job." + remote]
+            let neutralRow = app.buttons["discovery.job." + neutral]
+            let rejectedRow = app.buttons["discovery.job." + contradicted]
+            try wait("The Files import opens completed Saudi results", app: app, timeout: 45) {
+                app.tabBars.buttons[localized("Search", "البحث")].isSelected
+                    && item("cvResults.list", app: app).exists && (neutralRow.exists || remoteRow.exists)
+                    && !item("cvResults.loading", app: app).exists
+            }
+
+            let neutralLocation = app.staticTexts["cvResults.job.city." + neutral]
+            let neutralMarker = item("cvResults.job.remote." + neutral, app: app)
+            try revealCVResult(neutralRow, app: app)
+            try require(neutralLocation.exists && neutralLocation.label == "Riyadh, Saudi Arabia" && !neutralMarker.exists,
+                        "An eligible Riyadh posting with an unknown provider flag has no remote marker", app: app)
+            try require(!rejectedRow.exists, "The UAE-only posting cannot use the conflicting Saudi country flag", app: app)
+            captureCV("area23-remote-unknown-" + language, app: app)
+
+            let remoteLocation = app.staticTexts["cvResults.job.city." + remote]
+            let remoteMarker = item("cvResults.job.remote." + remote, app: app)
+            try revealCVResult(remoteRow, app: app)
+            try require(remoteLocation.exists && remoteLocation.label == "Remote within Saudi Arabia"
+                        && remoteMarker.exists && cvResultsViewport(app).contains(remoteMarker.frame)
+                        && remoteMarker.label.contains(localized("Remote wording found", "عُثر على إشارة للعمل عن بُعد")),
+                        "The explicit Saudi remote posting has a visible localized wording marker", app: app)
+            captureCV("area23-remote-saudi-" + language, app: app)
+            try require(!rejectedRow.exists, "Only Saudi-eligible postings appear around the remote result", app: app)
+
+            // Check below the visible cards in case an ineligible row is mounted lazily.
+            for _ in 0..<3 {
+                try scroll(170, app: app, precise: true)
+                try require(!rejectedRow.exists && !item("cvResults.job.remote." + contradicted, app: app).exists,
+                            "The provider remote flag does not admit a UAE-only posting", app: app)
+            }
+        }
+    }
+
     func testHomeCVPublicationBoundaryEnglish() throws { try verifyHomeCVPublicationBoundary("en") }
     func testHomeCVPublicationBoundaryArabic() throws { try verifyHomeCVPublicationBoundary("ar") }
 

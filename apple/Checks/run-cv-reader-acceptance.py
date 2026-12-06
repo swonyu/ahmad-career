@@ -12,6 +12,7 @@ TEST_SUITE = "CareerFinderCVReaderUITests"
 CORRUPT_ARABIC_CASE = "testArabicCorruptTextPDFWarnsWithoutInventingContactDetails"
 CV_FORMAT_CASE = "testHomeCVSearchReadsWordPhotoAndText"
 NESTED_RASTER_CASE = "testHomeNestedRasterPDFFindsRole"
+REMOTE_WORKSITE_CASE = "testHomeCVRemoteRowsRespectSaudiWorksites"
 PUBLICATION_BOUNDARY_CASES = ("testHomeCVPublicationBoundaryEnglish", "testHomeCVPublicationBoundaryArabic")
 RESULT_EVIDENCE_CASES = ("testCVResultCardFactsRemainSourceBacked",
                          "testCVSectorLabelsEnglishNormal",
@@ -57,7 +58,8 @@ def main():
     mode.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     mode.add_argument("--simulator-only", action="store_true",
                       help="Run Files journeys without the separate Mac profile-reader validation")
-    parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + ("testCVSectionWordingAndEditingSurviveReopening",
+    parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
+                                                     "testCVSectionWordingAndEditingSurviveReopening",
                                                      "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
                                                      "testChooseCVValueForAnExistingFieldAndUndo",
                                                      CORRUPT_ARABIC_CASE),
@@ -135,7 +137,7 @@ def main():
         with TemporaryDirectory(prefix="Career Finder CV QA ", dir=storage) as directory:
             folder = Path(directory)
             subprocess.run([str(binary), "--emit-files", str(folder)], check=True)
-            if any(case in PUBLICATION_BOUNDARY_CASES for case in cases):
+            if REMOTE_WORKSITE_CASE in cases or any(case in PUBLICATION_BOUNDARY_CASES for case in cases):
                 subprocess.run([str(binary), "--emit-publication-boundary-file", str(folder)], check=True)
             if CV_FORMAT_CASE in cases:
                 subprocess.run([str(binary), "--emit-search-formats", str(folder)], check=True)
