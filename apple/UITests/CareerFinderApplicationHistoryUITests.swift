@@ -367,11 +367,13 @@ class ApplicationHistoryUITestCase: XCTestCase {
         self.language = language; self.phase = phase; fixtureID = UUID().uuidString
         if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait }
         print("CV-history fixture \(fixtureID), \(language), \(phase)")
+        let manualApplied = phase == "manual-applied"
         let value: [String: Any] = ["schemaVersion": 1, "fixtureID": fixtureID, "language": language, "phase": phase,
-            "expectedWorkspaceReads": phase == "before" ? 1 : 2, "expectedRejectedRequests": 0,
+            "expectedWorkspaceReads": phase == "before" || manualApplied ? 1 : 2, "expectedRejectedRequests": 0,
             "fixtureNetworkImplementation": false, "receiptFile": "cv-history-fixture.json", "receiptVerificationRequired": true,
             "expectedCurrentResumeName": "CV-B.pdf", "expectedCurrentRevision": 8,
-            "expectedSavedManualName": phase == "before" ? NSNull() as Any : "Manual-CV-A.pdf", "expectedSavedAppliedMark": false,
+            "expectedSavedManualName": phase == "before" ? NSNull() as Any : (manualApplied ? "Unfinished-CV-B.pdf" : "Manual-CV-A.pdf"),
+            "expectedSavedAppliedMark": manualApplied,
             "expectedRemainingDrafts": phase == "before" ? 1 : 0,
             "note": "Original fixture receipts and phone-draft bytes must be verified separately. Confirmed is only a synthetic classification example, never real employer evidence."]
         let bytes = try! JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
@@ -471,10 +473,10 @@ final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase 
     func testArabicApplicationHistoryAcceptance() throws { try after(language: "ar") }
 
     func testEnglishManualAppliedRecordIsNotSubmissionReceipt() throws {
-        begin(language: "en", phase: "after")
+        begin(language: "en", phase: "manual-applied")
         let app = try launch()
         try openManual(app)
-        try chromeTap(item("record.edit", app: app), app: app)
+        try tap(item("record.edit", app: app), app: app)
         let editorTitle = localized("Your application record", "سجل تقديمك")
         modalNavigationTitle = editorTitle
         try wait("The manual record editor is open before changing its stage", app: app) {
@@ -491,14 +493,28 @@ final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase 
         }
         modalNavigationTitle = nil
         try tab("Apply", "التقديم", app: app)
+        let notice = item("applications.message", app: app)
+        try wait("Saving a private applied record explicitly says no employer was contacted", app: app) {
+            whole(notice, app: app)
+                && notice.label == "Your application record is saved on this phone. No employer was contacted."
+        }
         let marked = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You marked this as applied")).firstMatch
-        try wait("The opportunity row reflects its private applied record", app: app) { marked.exists }
-        let activity = app.buttons.matching(NSPredicate(format: "label == %@", "Activity")).firstMatch
-        try chromeTap(activity, app: app)
+        try reveal(marked, app: app)
+        let fixedReview = item("applications.review", app: app)
+        for _ in 0..<4 {
+            if !fixedReview.exists || marked.frame.maxY < fixedReview.frame.minY - 20 { break }
+            try scroll(170, app: app, precise: true)
+        }
+        try require(whole(marked, app: app)
+            && (!fixedReview.exists || marked.frame.maxY < fixedReview.frame.minY - 20),
+            "The private applied marker is visible above the fixed review bar", app: app)
+        record("manual-applied-opportunity", app: app, anchor: marked)
+        try activity(app)
         let manualReceipt = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", manualTitle)).firstMatch
         try wait("The manual applied record is excluded from provider submission receipts", app: app) {
-            !manualReceipt.exists
+            item("applications.receipts", app: app).exists && !manualReceipt.exists
         }
+        try capture("manual-applied-receipts", anchor: item("applications.receipts", app: app), app: app)
         app.terminate()
     }
 
