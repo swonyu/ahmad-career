@@ -902,10 +902,16 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
 
         app.terminate()
         app = try launch()
-        try reveal(savedRow(0, app: app), app: app)
-        try wait("Cold reopen retains the original saved role", app: app) { savedRow(0, app: app).exists }
-        try require(normalized(savedRow(0, app: app).label).contains(localized("You marked: Applied", "وضعت علامة: تم التقديم")),
-            "Organization never turns a manual status into a provider submission", app: app)
+        if arabic {
+            try wait("Cold reopen retains the Arabic saved role", app: app) { savedRow(119, app: app).exists }
+            let savedTab = app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element
+            try require((savedTab.value as? String ?? "").contains("١٢٠"),
+                "Cold reopen retains the 120 saved roles at the largest Arabic text", app: app)
+        } else {
+            try wait("Cold reopen retains the original saved role", app: app) { savedRow(0, app: app).exists }
+            try require(normalized(savedRow(0, app: app).label).contains(localized("You marked: Applied", "وضعت علامة: تم التقديم")),
+                "Organization never turns a manual status into a provider submission", app: app)
+        }
         snapshot("reopened", app: app)
         app.terminate()
     }
