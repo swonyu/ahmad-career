@@ -115,6 +115,7 @@ class NativeLocalizationAcceptanceTest {
             compose.onNodeWithTag("jobs-discover-tab").performClick()
             compose.onNodeWithTag("discovery.sourceScope").assertTextEquals(notice)
             compose.onNodeWithText(strings(language)("Search jobs")).assertDoesNotExist()
+            compose.onNodeWithText(strings(language)("Search LinkedIn")).assertDoesNotExist()
             compose.onNodeWithText(strings(language)("Open Saved")).performClick()
             compose.onNodeWithTag("jobs-saved-tab").assertIsSelected()
             compose.onNodeWithText(strings(language)("Add a job link")).assertExists()
