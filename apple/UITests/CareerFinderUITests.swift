@@ -2920,6 +2920,7 @@ final class CareerFinderUITests: XCTestCase {
                 !city.exists && count.label.compactMap(\.wholeNumberValue) == [2] &&
                     title.exists && remote.exists && pending.exists && update.exists
             }, .completed, "Removing a single filter keeps the other two and marks the old results")
+            XCTAssertTrue(count.label.hasPrefix(arabic ? "تغييرات المرشحات المعلّقة" : "Pending filter changes"))
             XCTAssertTrue(designer.exists && !engineer.exists)
             reveal(update, in: app)
             XCTAssertEqual(update.label, arabic ? "تحديث النتائج" : "Update results")

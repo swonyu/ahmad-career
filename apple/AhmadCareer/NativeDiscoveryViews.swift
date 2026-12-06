@@ -1315,7 +1315,8 @@ struct NativeDiscoveryScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 12) {
                 let count = CurrentSearchApplicationPolicy.countText(resultFilterCount, locale: l10n.locale)
-                Text("\(l10n("Search filters")) (\(count))")
+                let title = l10n(discovery.criteriaChanged ? "Pending filter changes" : "Search filters")
+                Text("\(title) (\(count))")
                     .font(.subheadline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("discovery.resultFilters.count")
