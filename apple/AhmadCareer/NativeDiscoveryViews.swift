@@ -1917,7 +1917,6 @@ private struct NativeDiscoveryJobDetail: View {
     var cvMatch: CVJobSearch.MatchBasis? = nil
     var cvCity: String? = nil
     @State private var postingEvidence: (job: DiscoveryJob, facts: [JobPostingAnalysis.PostingFact])?
-    @State private var loadedDescription: (jobID: String, text: String)?
     @State private var saveMessage: String?
     @State private var saveFailed = false
     @State private var saveFocusRequest = 0
@@ -1930,9 +1929,6 @@ private struct NativeDiscoveryJobDetail: View {
     private var currentPosting: Bool {
         !job.stale && !restored && discovery.currentScope == applications.workspaceScope
             && discovery.currentSearchQuery != nil && discovery.jobs.contains(job)
-    }
-    private var postingDescription: String {
-        job.summary.isEmpty && loadedDescription?.jobID == job.id ? loadedDescription?.text ?? "" : job.summary
     }
     var body: some View {
         NativeList {
@@ -2001,9 +1997,9 @@ private struct NativeDiscoveryJobDetail: View {
                         .accessibilityIdentifier("discovery.detail.facts")
                 }
             }
-            if !postingDescription.isEmpty {
+            if !job.summary.isEmpty {
                 Section(l10n("From the employer posting")) {
-                    Text(postingDescription)
+                    Text(job.summary)
                         .foregroundStyle(NativeDesign.text)
                         .lineSpacing(4)
                         .textSelection(.enabled)
@@ -2075,8 +2071,8 @@ private struct NativeDiscoveryJobDetail: View {
                     }
                 }
             }
-            if tools.postingAnalysis.wrappedValue && !postingDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: postingDescription)
+            if tools.postingAnalysis.wrappedValue && !job.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let source = JobPostingAnalysis.Source(title: job.title, employer: job.company, description: job.summary)
                 NativeJobPostingAnalysis(source: source, currentPosting: currentPosting)
                     .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
@@ -2108,18 +2104,8 @@ private struct NativeDiscoveryJobDetail: View {
                 }
             }
             .task(id: job) {
-                let source: String
-                if job.summary.isEmpty && !CareerAppEnvironment.isUIAcceptance {
-                    switch job.provider {
-                    case "smartrecruiters": source = await SaudiCVEmployerBoards.smartRecruitersDescription(for: job) ?? ""
-                    case "workable": source = await SaudiCVEmployerBoards.workableDescription(for: job) ?? ""
-                    default: source = ""
-                    }
-                } else {
-                    source = job.summary
-                }
-                guard !Task.isCancelled else { return }
-                loadedDescription = (job.id, source)
+                // Employer-board results without a feed summary stay metadata-only.
+                let source = job.summary
                 guard !source.isEmpty else { postingEvidence = nil; return }
                 // The public Lever adapter returns at most 300 Unicode scalars of the description.
                 let limit = job.provider == "lever" ? 300 : nil
@@ -2166,7 +2152,7 @@ private struct NativeDiscoveryJobDetail: View {
     }
 
     private func saveCurrentJob() async {
-        let succeeded = await applications.saveDiscoveredOpportunity(job, excerpt: postingDescription)
+        let succeeded = await applications.saveDiscoveredOpportunity(job)
         let feedback = applications.message
         guard succeeded || feedback != nil else { return }
         saveFailed = !succeeded
@@ -2178,8 +2164,8 @@ private struct NativeDiscoveryJobDetail: View {
 }
 
 extension NativeApplicationsStore {
-    func saveDiscoveredOpportunity(_ job: DiscoveryJob, excerpt: String? = nil) async -> Bool {
-        let posting = PhoneSavedPosting.capturing(excerpt: excerpt ?? job.summary, sourceName: job.sourceName,
+    func saveDiscoveredOpportunity(_ job: DiscoveryJob) async -> Bool {
+        let posting = PhoneSavedPosting.capturing(excerpt: job.summary, sourceName: job.sourceName,
                                                   checkedAt: job.checkedAt, url: job.url)
         return await addJob(url: job.url, title: job.title, company: job.company,
                             location: job.location, country: job.country ?? "",

@@ -23,7 +23,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, homeSignInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil, adMobDemo: Bool = false, postingFacts: String? = nil) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, homeSignInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil, adMobDemo: Bool = false, postingFacts: String? = nil, saudiMetadataJSON: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -52,6 +52,9 @@ final class CareerFinderUITests: XCTestCase {
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
         if profileComparison { app.launchEnvironment["CAREER_UI_PROFILE_COMPARISON"] = "1" }
         if let postingFacts { app.launchEnvironment["CAREER_UI_DISCOVERY_POSTING_FACTS"] = postingFacts }
+        if let saudiMetadataJSON {
+            app.launchEnvironment["CAREER_UI_SAUDI_METADATA_ROWS"] = saudiMetadataJSON
+        }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if let applicationHistory { app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = applicationHistory }
         if let appleIntelligenceReason { app.launchEnvironment["CAREER_UI_APPLE_INTELLIGENCE_REASON"] = appleIntelligenceReason }
@@ -4244,6 +4247,65 @@ final class CareerFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["discovery.saveOpportunity"].isHittable,
                       "Closing the employer page returns to the same unsaved opportunity")
         app.terminate()
+    }
+
+    @MainActor
+    func testSaudiEmployerBoardDetailsRemainMetadataOnly() throws {
+        for (provider, host, path) in [
+            ("smartrecruiters", "jobs.smartrecruiters.com", "/CareerFinderFictionalQA/900000000000000001"),
+            ("workable", "apply.workable.com", "/career-finder-fictional-qa/j/FAKE68/")
+        ] {
+            let id = "fixture-" + provider
+            let title = "Software Engineer, Fictional Studio"
+            let recent = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-86_400))
+            let url = "https://" + host + path
+            let payload: [[String: Any]] = [[
+                "id": id, "sourceId": provider + ":career-finder-fictional-qa", "sourceName": "Fictional Studio",
+                "provider": provider, "title": title, "company": "Fictional Studio", "url": url,
+                "location": "Riyadh, Saudi Arabia", "country": "SA", "summary": "", "stale": false,
+                "checkedAt": recent, "publishedAt": recent, "publishedEmploymentType": "Full-time"
+            ]]
+            let json = try JSONSerialization.data(withJSONObject: payload)
+            let fixtureID = UUID().uuidString
+            let app = launch(id: fixtureID, savedSaudiCity: "Riyadh", savedCVSearch: true,
+                             saudiMetadataJSON: String(decoding: json, as: UTF8.self))
+            defer { app.terminate() }
+            app.buttons["home.addCV"].tap()
+            let role = app.collectionViews["cvResults.list"].buttons["discovery.job." + id]
+            XCTAssertTrue(role.waitForExistence(timeout: 15))
+            reveal(role, in: app)
+            role.tap()
+
+            XCTAssertTrue(app.staticTexts[title].exists)
+            XCTAssertEqual(app.staticTexts["discovery.detail.employment." + id].label, "Full-time")
+            XCTAssertTrue(app.staticTexts["discovery.detail.cvMatch"].exists)
+            let posting = element("discovery.externalPosting", app: app)
+            reveal(posting, in: app)
+            XCTAssertFalse(app.staticTexts["discovery.detail.description"].exists)
+            XCTAssertFalse(app.staticTexts["discovery.detail.facts"].exists)
+            posting.tap()
+            let close = app.buttons["Close"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 10))
+            XCTAssertTrue((app.buttons["URL"].value as? String)?.contains(host) == true,
+                          "The in-app Safari sheet shows the selected employer board")
+            XCTAssertEqual(app.state, .runningForeground)
+            close.tap()
+            let save = app.buttons["discovery.saveOpportunity"]
+            reveal(save, in: app)
+            save.tap()
+            XCTAssertTrue(element("discovery.saved", app: app).waitForExistence(timeout: 5))
+            app.terminate()
+
+            let relaunched = launch(id: fixtureID)
+            defer { relaunched.terminate() }
+            tab("Saved", in: relaunched)
+            let saved = relaunched.staticTexts[title]
+            XCTAssertTrue(saved.waitForExistence(timeout: 5))
+            saved.tap()
+            XCTAssertTrue(relaunched.navigationBars["Saved opportunity"].waitForExistence(timeout: 5))
+            reveal(element("saved.posting.open", app: relaunched), in: relaunched)
+            XCTAssertFalse(relaunched.staticTexts["saved.posting.excerpt"].exists)
+        }
     }
 
     @MainActor

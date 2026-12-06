@@ -45,6 +45,16 @@ def main():
 
     views = read(VIEWS)
     detail = block(views, "private struct NativeDiscoveryJobDetail: View")
+    discovery = read("apple/AhmadCareer/CareerDiscovery.swift")
+    assert all(name not in views + discovery for name in (
+        "smartRecruitersDescription", "workableDescription",
+    )), "Opening SmartRecruiters or Workable results must not fetch employer prose"
+    detail_task = detail.split(".task(id: job) {", 1)[1].split(".onChange", 1)[0]
+    assert "let source = job.summary" in detail_task and "await Task.detached" in detail_task
+    save = block(views, "func saveDiscoveredOpportunity(")
+    assert "PhoneSavedPosting.capturing(excerpt: job.summary," in save
+    assert "NativeSafariBrowser(url: url)" in detail
+    print("PASS detail facts and saved excerpts use only feed summaries; in-app employer link retained", flush=True)
     overview = detail.split("var body: some View {", 1)[1].split("if let cvMatch {", 1)[0]
     invocation = "NativePublishedJobTerms(job: job, presentation: .detail)"
     assert invocation in overview, (
@@ -55,7 +65,6 @@ def main():
     print("PASS detail overview wiring independent of description; result invocation retained", flush=True)
 
     component = block(views, "private struct NativePublishedJobTerms: View")
-    discovery = read("apple/AhmadCareer/CareerDiscovery.swift")
     models = discovery[discovery.index("struct DiscoveryJob:"):discovery.index("enum DiscoveryEmployerType:")]
     localization = read("apple/AhmadCareer/NativeLocalization.swift")
     copy = localization[localization.index("struct NativeCopy {"):
@@ -74,7 +83,7 @@ def main():
     fixtures = subprocess.check_output(
         ["node", str(ROOT / "apple/Checks/Fixtures/published-job-terms.mjs")], cwd=ROOT)
     jobs = json.loads(fixtures)
-    assert len(jobs) == 3 and all(job["summary"] == "" for job in jobs)
+    assert len(jobs) == 4 and all(job["summary"] == "" for job in jobs), "Card fixtures must stay metadata-only"
     (output / "fictional-jobs.json").write_bytes(fixtures)
 
     adapters = r"""
@@ -131,6 +140,7 @@ private enum NativeDesign {
              ["Full-time", "Minimum experience: 3 years"],
              ["دوام كامل", "الحد الأدنى للخبرة: ٣ سنوات"]),
             ("absent terms", jobs[2], [nil, nil], [nil, nil]),
+            ("contract card", jobs[3], ["Contract", nil], ["عقد", nil]),
             ("required stays required", required,
              ["Part-time", "Required experience: 3 years"],
              ["دوام جزئي", "الخبرة المطلوبة: ٣ سنوات"]),

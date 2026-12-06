@@ -317,6 +317,10 @@ enum CareerAppEnvironment {
                                 state.profile.skills = "Swift, أتمتة الاختبارات، SQL"
                             }
                             try state.profile.selectResume(AcceptanceCVPDF.onePage, filename: "Example CV.pdf")
+                            if ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_METADATA_ROWS"] != nil {
+                                state.searchCV = PhoneSearchCV(filename: "Example CV.pdf", bytes: AcceptanceCVPDF.onePage,
+                                    profile: state.profile, isPartial: false)
+                            }
                         }
                         do { try JSONEncoder().encode(state).write(to: path, options: .withoutOverwriting) }
                         catch let error as CocoaError where error.code == .fileWriteFileExists { }
@@ -525,6 +529,10 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
     }
     func saudiCVFeed(titles: [String]) async throws -> SaudiCVFeedPage? {
+        if let staged = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_METADATA_ROWS"] {
+            let jobs = try JSONDecoder().decode([DiscoveryJob].self, from: Data(staged.utf8))
+            return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
+        }
         if cvResultReturn { return try cvResultReturnFeed(titles: titles) }
         guard cvCoverage, cvCoverageMode != "related-only" else { return nil }
         let stamp = ISO8601DateFormatter().string(from: Date())
