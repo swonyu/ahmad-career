@@ -11,9 +11,21 @@ enum JobPostingAnalysis {
         let description: String
     }
 
+    enum PostingFactKind: String, Hashable, Sendable {
+        case experience
+        case workArrangement
+        case eligibility
+    }
+
+    struct PostingFact: Hashable, Sendable {
+        let kind: PostingFactKind
+        let excerpt: String
+    }
+
     struct Result: Sendable {
         let excerpts: [String]
         let skillEvidence: [SkillEvidence]
+        let postingFacts: [PostingFact]
         let usedModel: Bool
     }
 
@@ -25,6 +37,7 @@ enum JobPostingAnalysis {
     static func analyze(_ source: Source, locale: Locale, comparing skills: [String] = [], useAppleIntelligence: Bool = true) async -> Result {
         let excerpts = candidateExcerpts(from: source.description)
         let evidence = exactSkillEvidence(skills, in: excerpts)
+        let facts = extractPostingFacts(from: excerpts)
         let quoted = Set(evidence.map(\.excerpt))
         let remaining = excerpts.filter { !quoted.contains($0) }
         #if os(iOS) && canImport(FoundationModels)
@@ -32,10 +45,29 @@ enum JobPostingAnalysis {
         if #available(iOS 26.0, *), useAppleIntelligence, remaining.count > 1,
            let selection = await modelSelection(source, excerpts: remaining, locale: locale),
            let highlights = validatedSelection(selection, from: remaining) {
-            return Result(excerpts: highlights, skillEvidence: evidence, usedModel: true)
+            return Result(excerpts: highlights, skillEvidence: evidence, postingFacts: facts, usedModel: true)
         }
         #endif
-        return Result(excerpts: fallback(from: remaining), skillEvidence: evidence, usedModel: false)
+        return Result(excerpts: fallback(from: remaining), skillEvidence: evidence, postingFacts: facts, usedModel: false)
+    }
+
+    static func extractPostingFacts(from excerpts: [String]) -> [PostingFact] {
+        let patterns: [(PostingFactKind, String)] = [
+            (.experience, #"(?:\b\d{1,2}\s*\+?\s*(?:-|to)\s*\d{1,2}\s+years?\b|\b\d{1,2}\s*\+?\s+years?\s+(?:of\s+)?experience\b|\bexperience\s+(?:of\s+)?(?:at\s+least\s+)?\d{1,2}\s*\+?\s+years?\b|\bminimum\s+of\s+\d{1,2}\s+years?\b|\d{1,2}\s*\+?\s*سنوات?\s+(?:من\s+)?الخبرة|خبرة\s+لا\s+تقل\s+عن\s+\d{1,2})"#),
+            (.workArrangement, #"(?:\bremote\b|\bwork\s+from\s+home\b|\bhybrid\b|\bon[ -]?site\b|\bin[ -]?office\b|عن\s+بعد|هجين|حضوري|من\s+المكتب)"#),
+            (.eligibility, #"(?:\bsaudi\s+nationals?\s+only\b|\bsaudi\s+citizens?\s+only\b|\bnationality\s+requirement\b|\bcitizenship\s+required\b|\bwork\s+authori[sz]ation\b|\bvalid\s+(?:work\s+)?visa\b|\bvisa\s+sponsorship\b|\bmust\s+be\s+authorized\s+to\s+work\b|\btamheer\b|\bstudents?\s+only\b|\brecent\s+graduates?\b|للسعوديين\s+فقط|سعودي\s+الجنسية|يشترط\s+الجنسية\s+السعودية|تصريح\s+عمل|إقامة\s+سارية|تمهير|للطلاب\s+فقط|حديثي\s+التخرج)"#)
+        ]
+        var facts: [PostingFact] = []
+        var seen: Set<PostingFact> = []
+        for excerpt in excerpts {
+            for (kind, pattern) in patterns {
+                guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+                      regex.firstMatch(in: excerpt, range: NSRange(excerpt.startIndex..., in: excerpt)) != nil else { continue }
+                let fact = PostingFact(kind: kind, excerpt: excerpt)
+                if seen.insert(fact).inserted { facts.append(fact) }
+            }
+        }
+        return facts
     }
 
     static func exactSkillEvidence(_ skills: [String], in excerpts: [String]) -> [SkillEvidence] {

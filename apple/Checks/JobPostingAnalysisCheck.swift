@@ -67,6 +67,19 @@ enum JobPostingAnalysisCheck {
                                                        locale: Locale(identifier: "en"), comparing: ["Swift", "Bachelor's degree"], useAppleIntelligence: false)
         precondition(missing.skillEvidence.isEmpty && missing.excerpts == ["Work with the product team."],
                      "Missing degree and skill requirements stay unknown")
+        let englishFacts = JobPostingAnalysis.extractPostingFacts(from: JobPostingAnalysis.candidateExcerpts(from: "Requires 3+ years of experience. This role is hybrid. Saudi nationals only; valid work authorization required."))
+        precondition(englishFacts.contains(.init(kind: .experience, excerpt: "Requires 3+ years of experience.")))
+        precondition(englishFacts.contains(.init(kind: .workArrangement, excerpt: "This role is hybrid.")))
+        precondition(englishFacts.contains(.init(kind: .eligibility, excerpt: "Saudi nationals only; valid work authorization required.")))
+
+        let arabicFacts = JobPostingAnalysis.extractPostingFacts(from: JobPostingAnalysis.candidateExcerpts(from: "يشترط خبرة لا تقل عن ٥ سنوات. العمل عن بعد. للسعوديين فقط."))
+        precondition(arabicFacts.contains(.init(kind: .experience, excerpt: "يشترط خبرة لا تقل عن ٥ سنوات.")))
+        precondition(arabicFacts.contains(.init(kind: .workArrangement, excerpt: "العمل عن بعد.")))
+        precondition(arabicFacts.contains(.init(kind: .eligibility, excerpt: "للسعوديين فقط.")))
+
+        let unknownFacts = JobPostingAnalysis.extractPostingFacts(from: JobPostingAnalysis.candidateExcerpts(from: "Join our growing team. Competitive environment and exciting projects."))
+        precondition(unknownFacts.isEmpty, "Unstated experience, arrangement and eligibility remain unknown")
+        print("PASS explicit posting facts: English, Arabic and unknown cases; source excerpts preserved verbatim")
         print("PASS job-posting fallback, bilingual source excerpts, model selection validation, empty input and byte bounds")
         print("PASS exact skill evidence, Arabic diacritics, distinct technical terms, duplicate suppression and clipped-word rejection")
     }
