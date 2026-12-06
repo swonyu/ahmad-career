@@ -727,7 +727,7 @@ struct CVProfileSuggestions {
             return !Self.referenceSectionHeadings.contains(Self.heading(String(prefix)))
         })
         let header = Array(lines.prefix { line in
-            let title = Self.heading(String(line.prefix { $0 != ":" && $0 != "：" }))
+            let title = Self.heading(line)
             return !Self.sectionHeadings.contains(title) && !Self.skillsHeadings.contains(title)
         }.prefix(12))
         let headerText = header.joined(separator: "\n")
