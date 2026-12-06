@@ -154,7 +154,8 @@ struct NativeCVJobResults: View {
                     Button(l10n("Retry this search")) { Task { await search.retry() } }
                 }
             }
-            if search.canLoadMore {
+            // Keep the task owner mounted while its request holds the pending cursor.
+            if search.canLoadMore || search.isLoading {
                 Color.clear.frame(height: 1)
                     .accessibilityHidden(true)
                     .listRowInsets(EdgeInsets())

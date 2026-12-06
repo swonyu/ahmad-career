@@ -1201,13 +1201,13 @@ final class CVJobSearch: ObservableObject {
     }
 
     struct Result: Identifiable {
+        let id: String
         let job: DiscoveryJob
         let basis: MatchBasis
         let inCVCity: Bool
         let employerType: DiscoveryEmployerType?
         let program: SaudiTrainingProgram?
         let publishedAt: Date
-        var id: String { job.id }
     }
 
     private struct Request: Equatable {
@@ -1377,7 +1377,10 @@ final class CVJobSearch: ObservableObject {
         completedPages = []
         coverage = []
         defer {
-            if Task.isCancelled { started = false }
+            if Task.isCancelled {
+                started = false
+                results.removeAll { $0.job.provider == "headcount" }
+            }
             isLoading = false
             paginationRevision += 1
         }
@@ -1397,7 +1400,7 @@ final class CVJobSearch: ObservableObject {
     private static func earlierResult(_ result: Result) -> Result {
         var job = result.job
         job.stale = true
-        return Result(job: job, basis: result.basis, inCVCity: result.inCVCity,
+        return Result(id: result.id, job: job, basis: result.basis, inCVCity: result.inCVCity,
                       employerType: result.employerType, program: result.program, publishedAt: result.publishedAt)
     }
 
@@ -1435,7 +1438,7 @@ final class CVJobSearch: ObservableObject {
     private func loadLicensedFeed() async {
         do {
             guard let page = try await service.saudiCVFeed(titles: licensedSearchTitles), !Task.isCancelled else { return }
-            incomplete = incomplete || page.limited
+            incomplete = incomplete || page.status != "complete" || page.limited
             appendSaudiJobs(page.jobs)
         } catch {
             if !Task.isCancelled { incomplete = true }
@@ -1498,25 +1501,28 @@ final class CVJobSearch: ObservableObject {
                 let query = DiscoveryPolicy.serviceQuery(request.query)
                 var page = try await service.search(query, cursor: request.cursor)
                 try DiscoveryPolicy.validate(page)
+                guard !Task.isCancelled else { return false }
+                // Publish the useful first page while a partial source is retried.
+                appendHostedPage(page)
                 if request.cursor == nil, page.status != "complete", !page.limited, !Task.isCancelled,
                    let recovered = try? await service.search(query, cursor: nil),
                    (try? DiscoveryPolicy.validate(recovered)) != nil,
                    recovered.status == "complete" || recovered.jobs.count > page.jobs.count {
+                    guard !Task.isCancelled else { return false }
+                    let previewKeys = Set(page.jobs.filter { !$0.stale }.map(Self.sourceJobKey))
+                    results = results.map { previewKeys.contains(Self.sourceJobKey($0.job)) ? Self.earlierResult($0) : $0 }
                     page = recovered
+                    appendHostedPage(page)
+                    if page.nextCursor == nil, results.contains(where: {
+                        $0.job.stale && previewKeys.contains(Self.sourceJobKey($0.job))
+                    }) { incomplete = true }
                 }
                 guard !Task.isCancelled else { return false }
                 let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
-                let repeatedStale = Set(page.jobs.filter(\.stale).map { $0.sourceId + "\u{0}" + $0.id })
-                results = results.map { result in
-                    weakened.contains(result.job.sourceId)
-                        || repeatedStale.contains(result.job.sourceId + "\u{0}" + result.job.id)
-                        ? Self.earlierResult(result) : result
-                }
                 incomplete = incomplete || page.status != "complete" || page.limited
                     || page.sources.contains { $0.limited || $0.error != nil || weakened.contains($0.id) }
-                    || !repeatedStale.isEmpty
+                    || page.jobs.contains(where: \.stale)
                 recordCoverage(page, query: query, cursor: request.cursor)
-                appendSaudiJobs(page.jobs.filter { !weakened.contains($0.sourceId) })
                 completedPages.append(Request(query: query, cursor: request.cursor))
                 if let cursor = page.nextCursor {
                     let next = Request(query: query, cursor: cursor)
@@ -1535,17 +1541,32 @@ final class CVJobSearch: ObservableObject {
         return true
     }
 
+    private static func sourceJobKey(_ job: DiscoveryJob) -> String { job.sourceId + "\u{0}" + job.id }
+
+    private func appendHostedPage(_ page: DiscoveryPage) {
+        let weakened = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
+        let repeatedStale = Set(page.jobs.filter(\.stale).map(Self.sourceJobKey))
+        if !weakened.isEmpty || !repeatedStale.isEmpty {
+            results = results.map { result in
+                weakened.contains(result.job.sourceId) || repeatedStale.contains(Self.sourceJobKey(result.job))
+                    ? Self.earlierResult(result) : result
+            }
+        }
+        appendSaudiJobs(page.jobs.filter { !weakened.contains($0.sourceId) })
+    }
+
     private func appendSaudiJobs(_ jobs: [DiscoveryJob]) {
         let now = Date()
         let healthcareTarget = healthcareOperationsTarget || healthcareSupplyTarget
         let targetTerms = Set(targets.flatMap(\.occupation))
         let seeksGenericTraining = !targetTerms.isDisjoint(with: Self.trainingWords)
         let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
-        var merged = results
-        var byURL: [String: Int] = [:], byID: [String: Int] = [:]
-        for (index, result) in merged.enumerated() {
-            byURL[MobileApplicationPolicy.jobIdentity(result.job.url)] = index
-            byID[result.id] = index
+        var rows: [String: Result] = [:]
+        var rowForURL: [String: String] = [:], rowForJob: [String: String] = [:]
+        for result in results {
+            rows[result.id] = result
+            rowForURL[MobileApplicationPolicy.jobIdentity(result.job.url)] = result.id
+            rowForJob[result.job.id] = result.id
         }
         var changed = false
         for job in jobs {
@@ -1579,40 +1600,45 @@ final class CVJobSearch: ObservableObject {
             }
             let identity = MobileApplicationPolicy.jobIdentity(job.url)
             guard !identity.isEmpty else { continue }
-            if let index = byID[job.id] {
-                let previous = merged[index].job
+            let matchingID = rowForJob[job.id]
+            let matchingURL = rowForURL[identity]
+            if let matchingID, let previous = rows[matchingID]?.job {
                 let previousURL = MobileApplicationPolicy.jobIdentity(previous.url)
                 // A repeated row id cannot denote a second current URL or board.
                 // Preserve the first evidence instead of creating duplicate SwiftUI ids.
                 if previous.sourceId != job.sourceId || previous.provider != job.provider
-                    || (previousURL != identity && seen.contains(previousURL))
-                    || (byURL[identity] != nil && byURL[identity] != index) {
+                    || (previousURL != identity && seen.contains(previousURL)) {
+                    incomplete = true
+                    continue
+                }
+                if let matchingURL, matchingURL != matchingID, let other = rows[matchingURL],
+                   !previous.stale || !other.job.stale || seen.contains(identity)
+                       || other.job.sourceId != job.sourceId || other.job.provider != job.provider {
                     incomplete = true
                     continue
                 }
             }
-            let index = byURL[identity] ?? byID[job.id]
-            if seen.contains(identity), let index, !merged[index].job.stale { continue }
-            let current = Result(job: job, basis: basis,
+            let matchedRow = matchingID ?? matchingURL
+            if seen.contains(identity), let matchedRow, rows[matchedRow]?.job.stale == false { continue }
+            var rowID = matchedRow ?? job.id
+            if matchedRow == nil, rows[rowID] != nil { rowID = UUID().uuidString }
+            for key in Set([matchingID, matchingURL].compactMap { $0 }) {
+                if let old = rows.removeValue(forKey: key) {
+                    rowForURL.removeValue(forKey: MobileApplicationPolicy.jobIdentity(old.job.url))
+                    rowForJob.removeValue(forKey: old.job.id)
+                }
+            }
+            rows[rowID] = Result(id: rowID, job: job, basis: basis,
                                  inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
                                  employerType: DiscoveryPresentation.employerType(job),
                                  program: posting.program, publishedAt: date)
-            if let index {
-                byURL.removeValue(forKey: MobileApplicationPolicy.jobIdentity(merged[index].job.url))
-                byID.removeValue(forKey: merged[index].id)
-                merged[index] = current
-                byURL[identity] = index
-                byID[job.id] = index
-            } else {
-                byURL[identity] = merged.count
-                byID[job.id] = merged.count
-                merged.append(current)
-            }
+            rowForURL[identity] = rowID
+            rowForJob[job.id] = rowID
             seen.insert(identity)
             changed = true
         }
         if changed {
-            results = merged.sorted { first, second in
+            results = rows.values.sorted { first, second in
                 if first.inCVCity != second.inCVCity { return first.inCVCity }
                 if first.publishedAt != second.publishedAt { return first.publishedAt > second.publishedAt }
                 return first.id < second.id

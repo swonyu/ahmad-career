@@ -11,8 +11,6 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-LANE = Path("/Users/saleh/.codex/career-feature-audit-20261206/lane-19").resolve()
-CACHE = LANE / "run-r1" / "module-cache"
 SOURCES = [
     "apple/AhmadCareer/MobileApplicationClient.swift",
     "apple/AhmadCareer/MobileApplicationState.swift",
@@ -30,11 +28,9 @@ def git(*args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("output_directory", help="New evidence directory inside lane 19")
+    parser.add_argument("output_directory", help="New evidence directory")
     args = parser.parse_args()
     output = Path(args.output_directory).resolve()
-    if not output.is_relative_to(LANE) or output == LANE:
-        raise SystemExit("Output must be a new directory inside lane 19")
     output.mkdir(parents=True, exist_ok=False)
     temporary = output / "temporary"
     temporary.mkdir()
@@ -76,7 +72,7 @@ def main():
     receipt["toolchain"] = subprocess.check_output([compiler, "--version"], stderr=subprocess.STDOUT, text=True).strip()
     executable = output / "cv-search-freshness-check"
     command = [compiler, "-swift-version", "5", "-Onone", "-sdk", sdk,
-               "-module-cache-path", str(CACHE)]
+               "-module-cache-path", str(output / "module-cache")]
     command += [str(snapshot / relative) for relative in SOURCES]
     command += ["-o", str(executable)]
     receipt["compile_command"] = command
