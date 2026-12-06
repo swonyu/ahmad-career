@@ -302,12 +302,14 @@ enum MobileApplicationPolicy {
         let value = error as NSError
         return value.domain == NSCocoaErrorDomain && value.code == NSUserCancelledError
     }
+    private static let receiptModes: Set<String> = ["live", "test"]
+
     static func isVerified(_ value: [String: ApplicationValue]) -> Bool {
         value["state"]?.string == "confirmed"
             && value["_careerHistoricalApplicationId"]?.bool != true
             && value["provider"]?.string == "lever"
-            && ["live", "test"].contains(value["evidenceMode"]?.string ?? "")
-            && !(value["applicationId"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            && receiptModes.contains(value["evidenceMode"]?.string ?? "")
+            && (value["applicationId"]?.string).map(validProviderReceiptID) == true
             && !hasMalformedReceiptEvidence(value)
     }
     /// Presentation only: unsupported receipt evidence cannot establish a confirmation or a safe stop.
@@ -420,13 +422,33 @@ enum MobileApplicationPolicy {
         if value["_careerHistoricalApplicationId"]?.bool == true { return false }
         return filledReceiptText(value["applicationId"])
     }
+    /// Provider IDs are opaque. Keep legacy punctuation and Unicode, but never
+    /// treat controls or a wholly invisible value as receipt evidence.
+    static func validProviderReceiptID(_ id: String) -> Bool {
+        let scalars = id.unicodeScalars
+        return !scalars.contains { $0.properties.generalCategory == .control }
+            && scalars.contains {
+                !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint
+                    && $0.properties.generalCategory != .format
+            }
+    }
+
     private static func hasMalformedReceiptEvidence(_ value: [String: ApplicationValue]) -> Bool {
+        let mode = value["mode"] ?? .null
+        let evidenceMode = value["evidenceMode"] ?? .null
+        if mode != .null && !receiptModes.contains(mode.string ?? "") { return true }
+        if evidenceMode != .null && !receiptModes.contains(evidenceMode.string ?? "") { return true }
+        if mode != .null && evidenceMode != .null && mode != evidenceMode { return true }
         for key in ["dispatchedAt", "confirmedAt"] {
             guard let field = value[key], field != .null else { continue }
             guard let text = field.string else { return true }
             if !text.isEmpty && date(text) == nil { return true }
         }
-        if let field = value["applicationId"], field != .null, field.string == nil { return true }
+        if let field = value["applicationId"], field != .null {
+            guard let id = field.string else { return true }
+            // An old blank field can mean that no receipt ID was supplied.
+            if !id.unicodeScalars.allSatisfy({ $0.properties.isWhitespace }), !validProviderReceiptID(id) { return true }
+        }
         return false
     }
     private static func filledReceiptText(_ value: ApplicationValue?) -> Bool {
