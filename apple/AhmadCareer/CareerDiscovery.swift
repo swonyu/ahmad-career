@@ -681,20 +681,62 @@ extension CareerDiscoveryServing {
 }
 
 enum SaudiJobLocation {
+    private static let cityAliases = [
+        "riyadh|الرياض", "j[ie]ddah|جدة", "dammam|الدمام", "(?:al[ -])?khobar|الخبر",
+        "dhahran|الظهران", "makkah|mecca|مكة", "madinah|المدينة المنورة", "taif|الطائف",
+        "tabuk|تبوك", "abha|ابها", "jubail|الجبيل", "yanbu|ينبع", "qassim|القصيم",
+        "buraidah|بريدة", "hail|حائل|حايل", "j[ai]zan|جازان", "najran|نجران",
+        "hofuf|الهفوف", "al[ -]?ahsa|الاحساء", "al[ -]?ula|العلا", "al[ -]?kharj|الخرج",
+        "neom|نيوم", "khafji|الخفجي", "hafar al batin|حفر الباطن"
+    ]
+    private static let worksitePattern = bounded("saudi arabia|ksa|sau|"
+        + cityAliases.joined(separator: "|") + "|السعودية")
+
     static func containsSaudiWorksite(_ location: String, country: String?) -> Bool {
-        let text = location.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let places = #"(?<![\p{L}\p{N}])(?:saudi arabia|ksa|sau|riyadh|jeddah|jiddah|dammam|(?:al )?khobar|dhahran|makkah|mecca|madinah|taif|tabuk|abha|jubail|yanbu|qassim|buraidah|hail|j[ai]zan|najran|hofuf|al[ -]?ahsa|al[ -]?ula|al[ -]?kharj|neom|khafji|hafar al batin|العلا|الخرج|نيوم|الخفجي|حفر الباطن|السعودية|الرياض|جدة|الدمام|الخبر|الظهران|مكة|المدينة المنورة|الطائف|تبوك|ابها|الجبيل|ينبع|القصيم|بريدة|حائل|حايل|جازان|نجران|الهفوف|الاحساء)(?![\p{L}\p{N}])"#
+        let text = normalized(location)
         let exclusions = #"(?:outside|except|excluding)\s+(?:of\s+)?(?:saudi arabia|ksa|riyadh)|(?:خارج|باستثناء)\s+(?:السعودية|الرياض|المملكة)"#
         guard text.range(of: exclusions, options: .regularExpression) == nil else { return false }
         if let country, !country.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return isSaudiCountry(country)
         }
-        return text.range(of: places, options: .regularExpression) != nil
+        return text.range(of: worksitePattern, options: .regularExpression) != nil
     }
 
     static func isSaudiCountry(_ country: String) -> Bool {
         ["sa", "sau", "ksa", "saudi arabia", "kingdom of saudi arabia", "السعودية", "المملكة العربية السعودية"]
             .contains(country.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    static func preferredCityMatcher(for city: String?) -> NSRegularExpression? {
+        let city = normalized(city ?? "")
+        guard !city.isEmpty else { return nil }
+        let aliases = cityAliases.filter { city.range(of: bounded($0), options: .regularExpression) != nil }
+        let terms = aliases.isEmpty ? NSRegularExpression.escapedPattern(for: city) : aliases.joined(separator: "|")
+        let prefix = #"(?<!منطقة )(?<!محافظة )(?<!اقليم )(?<!خارج )(?<!باستثناء )(?<!except )(?<!excluding )(?<!outside )(?<!outside of )"#
+        let suffix = #"(?! (?:region|province|governorate)(?![\p{L}\p{N}]))"#
+        return try? NSRegularExpression(pattern: prefix + bounded(terms) + suffix)
+    }
+
+    static func matchesCity(_ location: String, using matcher: NSRegularExpression) -> Bool {
+        let text = normalized(location)
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return matcher.firstMatch(in: text, range: range) != nil
+    }
+
+    private static func bounded(_ terms: String) -> String {
+        #"(?<![\p{L}\p{N}])(?:"# + terms + #")(?![\p{L}\p{N}])"#
+    }
+
+    private static func normalized(_ value: String) -> String {
+        let folded = value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let scalars = folded.unicodeScalars.compactMap { scalar -> Unicode.Scalar? in
+            switch scalar.value {
+            case 0x0622, 0x0623, 0x0625, 0x0671: return "ا"
+            case 0x064B...0x065F, 0x0670: return nil
+            default: return scalar
+            }
+        }
+        return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
 
@@ -1090,7 +1132,7 @@ final class CVJobSearch: ObservableObject {
     @Published private(set) var paginationRevision = 0
     @Published private var matches: [DiscoveryJob] = []
     @Published private var otherOpenings: [DiscoveryJob] = []
-    private let preferredCity: String
+    private let preferredCity: NSRegularExpression?
     private let role: String
     private let alternativeRole: String?
     private let roleTerms: [String]
@@ -1114,7 +1156,7 @@ final class CVJobSearch: ObservableObject {
             !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords)
         }
         healthcareSupplyTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.supplyWords) }
-        preferredCity = profile.searchCity ?? ""
+        preferredCity = SaudiJobLocation.preferredCityMatcher(for: profile.searchCity)
         self.service = service
         self.includeSaudiBoards = includeSaudiBoards
     }
@@ -1366,8 +1408,8 @@ final class CVJobSearch: ObservableObject {
 
     private func prioritized(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
         let positions = jobs.map { job in
-            (job: job, nearby: !preferredCity.isEmpty && job.location.localizedCaseInsensitiveContains(preferredCity),
-             date: job.publishedAt.flatMap(CareerFeed.parsedDate) ?? .distantPast)
+            let nearby = preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false
+            return (job: job, nearby: nearby, date: job.publishedAt.flatMap(CareerFeed.parsedDate) ?? .distantPast)
         }
         return positions.sorted { first, second in
             if first.nearby != second.nearby { return first.nearby }

@@ -1515,6 +1515,33 @@ private final class DiscoverySuite {
                   "A closed listing disappears when the licensed source returns a fresh empty page")
         scenarios += 1
     }
+    private func runBilingualCVLocationRankingCheck() async throws {
+        let service = DiscoveryStub(fixture)
+        let now = Date()
+        func job(_ id: String, _ location: String, age: TimeInterval) -> DiscoveryJob {
+            let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-age))
+            return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: "Software Engineer", company: "Example", url: "https://example.org/jobs/" + id,
+                location: location, country: "SA", remote: nil, summary: "", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+        }
+        let riyadh = job("riyadh", "Riyadh, Saudi Arabia", age: 7_200)
+        let jeddah = job("jeddah", "جِدَّة، السعودية", age: 3_600)
+        let province = job("kharj", "Al Kharj, Riyadh Province, Saudi Arabia", age: 1_800)
+        service.licensedCVJobs = [province, jeddah, riyadh]
+
+        var profile = PhoneApplicationProfile()
+        profile.headline = "Software Engineer"
+        for (city, expected) in [("الرياض", riyadh), ("Jeddah", jeddah)] {
+            profile.city = city
+            let search = CVJobSearch(profile: profile, service: service)
+            await search.start()
+            let ranked = search.matchingJobs.filter { $0.provider == "headcount" }
+            try check(ranked.first == expected && ranked.count == 3,
+                      "The CV city is prioritized across languages while matches from other Saudi cities remain visible")
+        }
+        scenarios += 1
+    }
     private func runHealthcareCVChecks() async throws {
         let service = DiscoveryStub(fixture)
         let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
@@ -1565,6 +1592,7 @@ private final class DiscoverySuite {
         try await runHealthcareCVChecks()
         try runSaudiPostingChecks()
         try await runLicensedRefreshCheck()
+        try await runBilingualCVLocationRankingCheck()
         var profile = PhoneApplicationProfile()
         try check(DiscoveryQuery().fillingFromProfile(profile) == nil,
                   "A saved-profile search needs a role instead of silently searching every job")
