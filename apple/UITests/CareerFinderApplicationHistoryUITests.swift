@@ -572,7 +572,9 @@ final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase 
 
     private func manualOutcome(_ app: XCUIApplication, captureName: String) throws {
         let stage = item("record.stageSummary", app: app)
-        try reveal(stage, app: app, forward: false)
+        // On a cold open, the List may not instantiate this row until we scroll down.
+        // Once it exists, reveal still chooses direction from its current geometry.
+        try reveal(stage, app: app)
         try require(whole(stage, app: app) && normalized(stage.label) == localized(
             "You marked: Applied", "وضعت علامة: تم التقديم"),
             "The private stage is explicitly the user's Applied mark", app: app)
