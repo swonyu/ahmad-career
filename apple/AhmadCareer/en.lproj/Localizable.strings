@@ -1012,6 +1012,7 @@
 "No follow-ups due." = "No follow-ups due.";
 "No follow-ups match." = "No follow-ups match.";
 "No follow-ups to show." = "No follow-ups to show.";
+"No job source could be checked." = "No job source could be checked.";
 "No job title could be identified in this CV. Choose another file or search by job title." = "No job title could be identified in this CV. Choose another file or search by job title.";
 "No jobs found from the sources checked so far." = "No jobs found from the sources checked so far.";
 "No loaded jobs match these filters." = "No loaded jobs match these filters.";
@@ -1082,6 +1083,7 @@
 "Only a link saved on this phone can be removed here. Connected records are preserved." = "Only a link saved on this phone can be removed here. Connected records are preserved.";
 "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization." = "Only a role you choose on Search fills the job-title field. Other preferences do not filter results or establish work authorization.";
 "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page." = "Only change this if you use another Career Finder service. Get a new code from that service’s own setup page.";
+"Only earlier listings are available. Current openings could not be checked." = "Only earlier listings are available. Current openings could not be checked.";
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded.";
 "Only part of this CV could be read on this device. Check details against the PDF yourself." = "Only part of this CV could be read on this device. Check details against the PDF yourself.";
 "Only part of this CV could be read. Choose a clearer file or search by job title." = "Only part of this CV could be read. Choose a clearer file or search by job title.";
@@ -1722,6 +1724,7 @@
 "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying." = "Some older text is shown as character codes because it could not be read correctly. The original is kept in a recovery file. Repair the affected details before applying.";
 "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first." = "Some older text needs repair before it can be included in a usable backup. Keep a complete recovery archive, or repair the affected details first.";
 "Some reminders could not be scheduled. Reopen the app to retry." = "Some reminders could not be scheduled. Reopen the app to retry.";
+"Some result pages could not be fully checked." = "Some result pages could not be fully checked.";
 "Some sources are unavailable, cached or limited. The details below explain the coverage." = "Some sources are unavailable, cached or limited. The details below explain the coverage.";
 "Source" = "Source";
 "Source and freshness" = "Source and freshness";

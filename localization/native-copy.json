@@ -2521,6 +2521,9 @@
     "Match": "مطابقة",
     "Related": "ذات صلة",
     "Current openings could not be fully checked.": "تعذر التحقق الكامل من الوظائف المتاحة حاليًا.",
-    "Some job sources could not be fully checked.": "تعذر فحص بعض مصادر الوظائف بالكامل."
+    "Some job sources could not be fully checked.": "تعذر فحص بعض مصادر الوظائف بالكامل.",
+    "No job source could be checked.": "تعذر التحقق من جميع مصادر الوظائف.",
+    "Only earlier listings are available. Current openings could not be checked.": "المتاح الآن إعلانات سابقة فقط. تعذر التحقق من الوظائف الحالية.",
+    "Some result pages could not be fully checked.": "تعذر التحقق من بعض صفحات النتائج بالكامل."
   }
 }

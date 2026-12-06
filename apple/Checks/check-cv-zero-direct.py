@@ -173,9 +173,11 @@ struct Navigation { func openSearchForm() {} }
 enum Scenario: String, CaseIterable {
     case related = "zero_direct_with_related", empty = "zero_direct_without_related"
     case failed = "failed_sources", limited = "incomplete_without_failure_claim", mixed = "related_with_source_failure"
+    case stale = "stale_only", cycled = "cycled_pagination", ambiguous = "ambiguous_coverage"
 }
 @MainActor final class FixtureService: CareerDiscoveryServing {
-    let scenario: Scenario
+    var scenario: Scenario
+    var replayStale = false
     var calls: [String] = []
     let board = DiscoverySource(id: "greenhouse:fictional-area29", name: "Fictional Employer", provider: "greenhouse",
         region: "global", board: "fictional-area29", boardUrl: "https://job-boards.greenhouse.io/fictional-area29", employerCountry: "SA")
@@ -200,21 +202,27 @@ enum Scenario: String, CaseIterable {
             updatedAt: nil, checkedAt: formatter.string(from: Date()), stale: false)
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
-        calls.append(query.keywords.isEmpty ? "search:fallback" : "search:role")
+        calls.append(cursor != nil ? "search:next" : query.keywords.isEmpty ? "search:fallback" : "search:role")
         if scenario == .failed { throw DiscoveryFailure(message: "Fictional source outage", statusCode: 503) }
         let jobs: [DiscoveryJob]
         if query.keywords.isEmpty && (scenario == .related || scenario == .mixed) {
             jobs = [posting("related", title: "Backend Engineer"), posting("foreign", title: "Backend Engineer", country: "AE"),
                     posting("old", title: "Backend Engineer", age: 40 * 86_400)]
         } else if query.keywords.isEmpty && scenario == .empty { jobs = [posting("unrelated", title: "Accountant")] }
+        else if scenario == .stale {
+            var job = posting("prior", title: "Software Engineer")
+            job.stale = replayStale
+            jobs = [job]
+        }
         else { jobs = [] }
         let stamp = ISO8601DateFormatter().string(from: Date())
         let limited = scenario == .limited
         let status = DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider,
-            boardUrl: board.boardUrl, status: "fresh", checkedAt: stamp,
+            boardUrl: board.boardUrl, status: replayStale ? "stale" : "fresh", checkedAt: stamp,
             availableCount: jobs.count, matchedCount: jobs.count, limited: limited, error: nil)
-        return DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: limited ? "partial" : "complete",
-            jobs: jobs, sources: [status], nextCursor: nil, totalMatches: jobs.count,
+        return DiscoveryPage(ok: true, version: 1, generatedAt: stamp,
+            status: limited || replayStale || scenario == .ambiguous ? "partial" : "complete",
+            jobs: jobs, sources: [status], nextCursor: scenario == .cycled ? "fictional-cycle" : nil, totalMatches: jobs.count,
             limited: limited, notice: "Fictional area 29 fixture")
     }
 }
@@ -268,6 +276,14 @@ struct Observation: Codable {
         let arabicCopy = arabic.body.entries
         check(copy.allSatisfy { resources["en"]?[$0.text] != nil && resources["ar"]?[$0.text]?.isEmpty == false },
               id + " has English and Arabic resources for every displayed message and action")
+        let warnings = copy.filter { $0.kind == "label" }
+        if let warning = search.coverageWarning {
+            let translated = resources["ar"]?[warning]
+            check(translated != nil && warnings.map(\.text) == [warning]
+                && arabicCopy.filter { $0.kind == "label" }.map(\.text).first == translated
+                && arabicCopy.contains { $0.text == resources["ar"]?["Retry this search"] },
+                id + " presents one warning and the Retry action in both languages")
+        }
         observations.append(.init(scenario: id, incomplete: search.incomplete, canLoadMore: search.canLoadMore,
             hasCVRole: search.hasCVRole, directMatches: search.matchingJobs.count,
             relatedJobIDs: search.otherJobs.map(\.id), calls: service.calls, copy: copy,
@@ -277,6 +293,23 @@ struct Observation: Codable {
         return copy.map(\.text)
     }
     func run() async {
+        var aggregate = SaudiCVEmployerBoards.Snapshot(unavailable: true)
+        let failure = SaudiCVEmployerBoards.Snapshot(incomplete: true, unavailable: true)
+        aggregate.merge(failure)
+        aggregate.merge(failure)
+        check(aggregate.incomplete && aggregate.unavailable,
+              "the direct-board aggregate preserves all-source outage evidence")
+        aggregate.merge(.init())
+        check(aggregate.incomplete && !aggregate.unavailable,
+              "a successful empty direct board disproves a full outage")
+        var paged = SaudiCVEmployerBoards.Snapshot(unavailable: true)
+        paged.merge(.init(incomplete: true, paginationIncomplete: true))
+        paged.merge(.init())
+        check(paged.incomplete && paged.paginationIncomplete && !paged.unavailable,
+              "successful direct boards preserve the separately proven paging gap")
+        paged.merge(failure)
+        check(paged.incomplete && !paged.paginationIncomplete && !paged.unavailable,
+              "mixed direct-board failure and pagination leave the reason unclassified")
         let imported = await CVProfileReader.importForJobSearch(
             pdfBytes: fictionalPDF(["Fictional Candidate", "Software Engineer", "Riyadh, Saudi Arabia",
                                    "Skills: Python, Swift", "fictional.candidate@example.org"]),
@@ -287,9 +320,20 @@ struct Observation: Codable {
         for scenario in Scenario.allCases {
             let service = FixtureService(scenario)
             let search = CVJobSearch(profile: imported.searchProfile, service: service, includeSaudiBoards: true,
-                directBoards: { SaudiCVEmployerBoards.Snapshot(incomplete: scenario == .failed || scenario == .mixed) })
+                directBoards: {
+                    if service.scenario == .failed || service.replayStale {
+                        return SaudiCVEmployerBoards.Snapshot(incomplete: true, unavailable: true)
+                    }
+                    return .init(incomplete: service.scenario == .mixed)
+                })
             check(startImportIssue(imported, search: search) == nil, scenario.rawValue + " passes the actual Start import guard")
             await search.start()
+            if scenario == .stale {
+                check(search.matchingJobs.count == 1 && search.coverageWarning == nil,
+                      "stale fixture starts with one current direct match")
+                service.replayStale = true
+                await search.retry()
+            }
             check(!search.isLoading && !search.canLoadMore, scenario.rawValue + " completes the bounded fixture")
             let strings = observe(scenario.rawValue, search, service: service)
             signatures[scenario.rawValue] = strings
@@ -317,15 +361,43 @@ struct Observation: Codable {
                 check(strings.contains("No matching Saudi jobs posted in the last 30 days.") &&
                       strings.contains("Search other roles") && !strings.contains("Retry this search"),
                       "completed zero has its own empty state and manual search recovery")
-            case .failed, .limited:
+            case .failed, .limited, .cycled, .ambiguous:
+                let expected: String
+                switch scenario {
+                case .failed: expected = "No job source could be checked."
+                case .limited, .cycled: expected = "Some result pages could not be fully checked."
+                default: expected = "Some job sources could not be fully checked."
+                }
                 check(search.matchingJobs.isEmpty && search.otherJobs.isEmpty && search.incomplete,
                       scenario.rawValue + " remains incomplete with zero accepted jobs")
-                check(strings.contains("Current openings could not be fully checked.") &&
-                      strings.contains("Some job sources could not be fully checked.") &&
+                check(strings.contains(expected) &&
                       strings.contains("Retry this search") &&
                       !strings.contains("No matching Saudi jobs posted in the last 30 days.") &&
                       !strings.contains("Some job sources returned partial results."),
                       scenario.rawValue + " cannot imply a completed zero or invented returned results")
+                if scenario == .cycled {
+                    check(service.calls.filter { $0 == "search:next" }.count == 2,
+                          "one repeated cursor per role and fallback query terminates both pagination chains")
+                }
+                if scenario == .failed {
+                    service.scenario = .empty
+                    await search.retry()
+                    let recovered = observe("recovery_complete_empty", search, service: service)
+                    check(!search.incomplete && recovered.contains("No matching Saudi jobs posted in the last 30 days.")
+                        && !recovered.contains(expected) && !recovered.contains("Retry this search"),
+                        "Retry clears prior outage evidence only after a complete empty response")
+                }
+            case .stale:
+                let warning = "Only earlier listings are available. Current openings could not be checked."
+                check(search.matchingJobs.count == 1 && search.matchingJobs.allSatisfy(\.stale) && strings.contains(warning),
+                      "a stale-only response keeps the earlier row and gives a dedicated warning")
+                service.replayStale = false
+                await search.retry()
+                let recovered = observe("recovery_current_row", search, service: service)
+                check(!search.incomplete && search.matchingJobs.count == 1
+                    && search.matchingJobs.allSatisfy { !$0.stale } && !recovered.contains(warning)
+                    && !recovered.contains("Retry this search"),
+                    "Retry restores the same current row and clears the stale-only warning")
             }
         }
         let contactOnly = await CVProfileReader.importForJobSearch(

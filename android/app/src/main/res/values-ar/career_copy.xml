@@ -1014,6 +1014,7 @@
     <string name="c_be928707154f" formatted="false">"لا توجد متابعات مستحقة."</string>
     <string name="c_bb7c5884a81f" formatted="false">"لا توجد متابعات مطابقة."</string>
     <string name="c_0e29117dbc58" formatted="false">"لا توجد متابعات لعرضها."</string>
+    <string name="c_099a6e3d7f6c" formatted="false">"تعذر التحقق من جميع مصادر الوظائف."</string>
     <string name="c_f68fbc0fddb2" formatted="false">"تعذر تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر ملفًا آخر أو ابحث بالمسمى الوظيفي."</string>
     <string name="c_c35a02e3e4ab" formatted="false">"لم نجد وظائف في المصادر التي فحصناها حتى الآن."</string>
     <string name="c_ac766588cc50" formatted="false">"لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة."</string>
@@ -1084,6 +1085,7 @@
     <string name="c_e6e6702f0365" formatted="false">"يمكن إزالة رابط محفوظ على هذا الهاتف فقط من هنا. تبقى السجلات المتصلة محفوظة."</string>
     <string name="c_93d35841b2d2" formatted="false">"اختيار مسمى من ملفك في صفحة البحث يملأ حقل المسمى فقط. التفضيلات الأخرى لا تصفّي النتائج ولا تثبت حق العمل."</string>
     <string name="c_7717b108c454" formatted="false">"غيّر هذا فقط إذا كنت تستخدم خدمة Career Finder أخرى. احصل على رمز جديد من صفحة الإعداد الخاصة بتلك الخدمة."</string>
+    <string name="c_4bf3ad5e8cc0" formatted="false">"المتاح الآن إعلانات سابقة فقط. تعذر التحقق من الوظائف الحالية."</string>
     <string name="c_26b16bd7a7a7" formatted="false">"لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة."</string>
     <string name="c_b40c2591a3bd" formatted="false">"أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك."</string>
     <string name="c_ead866ebeb6d" formatted="false">"أمكن قراءة جزء من هذه السيرة الذاتية فقط. اختر ملفًا أوضح أو ابحث بالمسمى الوظيفي."</string>
@@ -1724,6 +1726,7 @@
     <string name="c_f32e7c519b0f" formatted="false">"تظهر بعض النصوص القديمة على شكل رموز لتعذر قراءتها بشكل صحيح. النص الأصلي محفوظ في ملف استرداد. أصلح التفاصيل المتأثرة قبل التقديم."</string>
     <string name="c_35df970ec547" formatted="false">"تحتاج بعض النصوص القديمة إلى إصلاح قبل تضمينها في نسخة احتياطية قابلة للاستخدام. احتفظ بأرشيف استرداد كامل أو أصلح التفاصيل المتأثرة أولًا."</string>
     <string name="c_de3490ca4087" formatted="false">"تعذّرت جدولة بعض التذكيرات. أعد فتح التطبيق للمحاولة مجددًا."</string>
+    <string name="c_a7ef36aa3554" formatted="false">"تعذر التحقق من بعض صفحات النتائج بالكامل."</string>
     <string name="c_547169371deb" formatted="false">"بعض المصادر غير متاحة أو محفوظة مؤقتًا أو محدودة. توضح التفاصيل أدناه نطاق التغطية."</string>
     <string name="c_0e570ca6fabe" formatted="false">"المصدر"</string>
     <string name="c_8028d72d67f3" formatted="false">"المصدر وحداثة المعلومات"</string>
