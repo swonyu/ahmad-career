@@ -85,7 +85,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let location = app.cells.matching(NSPredicate(format: "label IN %@", phoneNames)).element
         if !folderHeader.exists {
             // Back can return to Locations while Files remembers a previous picker folder.
-            let folder = contents.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ",")).element
+            let folder = contents.cells.matching(NSPredicate(format: "label BEGINSWITH %@", filesFolder + ","))
             let back = files.buttons.matching(NSPredicate(format: "identifier IN %@",
                 ["BackButton", "DOC.navBarButton.backInHistory"])).element
             for _ in 0..<4 {
@@ -99,41 +99,65 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(atPhoneRoot(), "Files must reach the local folder list", app: app)
             // Tap the icon above the caption to avoid Files inline Rename.
-            let icon = folder.images.element
-            try revealFilesItem(folder, target: icon, below: files, above: tabs, app: app)
-            try require(icon.exists && folder.frame.contains(icon.frame), "The folder icon is visible", app: app)
-            folder.coordinate(withNormalizedOffset: .zero).withOffset(
-                CGVector(dx: icon.frame.midX - folder.frame.minX, dy: icon.frame.midY - folder.frame.minY)).tap()
+            try tapFilesEntry(folder, in: contents, below: files, above: tabs, app: app, iconOnly: true)
         }
         try wait("The synthetic CV folder opens", app: app, timeout: 20) { folderHeader.exists }
         let url = URL(fileURLWithPath: filename)
         let stem = url.deletingPathExtension().lastPathComponent
-        let file = contents.cells.matching(identifier: stem + ", " + url.pathExtension).element
-        try revealFilesItem(file, below: files, above: tabs, app: app)
-        file.tap()
+        let file = contents.cells.matching(identifier: stem + ", " + url.pathExtension)
+        try tapFilesEntry(file, in: contents, below: files, above: tabs, app: app)
     }
 
-    private func revealFilesItem(_ item: XCUIElement, target: XCUIElement? = nil,
-                                 below bar: XCUIElement, above tabs: XCUIElement, app: XCUIApplication) throws {
-        let target = target ?? item
-        for attempt in 0..<12 {
+    private func tapFilesEntry(_ matches: XCUIElementQuery, in contents: XCUIElement,
+                               below bar: XCUIElement, above tabs: XCUIElement,
+                               app: XCUIApplication, iconOnly: Bool = false) throws {
+        for attempt in 0..<40 {
             let window = app.frame
             let top = max(window.minY, bar.frame.maxY) + 8
             let bottom = min(window.maxY, tabs.frame.minY) - 8
-            try require(bottom - top > 100, "Files has an unobstructed content area", app: app)
             let viewport = CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
-            let frame = target.exists ? target.frame : .null
-            if !frame.isNull, viewport.contains(frame), item.isHittable { return }
-            let fallbackOffset = attempt < 3 ? -viewport.height : viewport.height
-            let offset = frame.isNull ? fallbackOffset : frame.midY - viewport.midY
-            let distance = min(viewport.height * 0.45, max(28, abs(offset)))
+                .intersection(contents.frame)
+            try require(!viewport.isNull && !viewport.isInfinite && viewport.width > 44 && viewport.height > 100,
+                        "Files has an unobstructed collection between its navigation and tab bars", app: app)
+            let item = matches.element
+            var targetFrame = CGRect.null
+            if matches.count == 1 {
+                let frame = item.frame
+                if !iconOnly, viewport.contains(frame), !frame.isEmpty, item.isHittable {
+                    item.tap()
+                    return
+                }
+                let icons = item.images
+                if icons.count == 1 {
+                    let icon = icons.element.frame
+                    if frame.contains(icon), !icon.isEmpty {
+                        targetFrame = icon
+                        // At accessibility sizes the caption inflates the cell. Touch
+                        // only the visible thumbnail inside this exact cell's frame.
+                        if viewport.contains(icon), item.isHittable {
+                            item.coordinate(withNormalizedOffset: .zero).withOffset(
+                                CGVector(dx: icon.midX - frame.minX, dy: icon.midY - frame.minY)).tap()
+                            return
+                        }
+                    }
+                }
+                if targetFrame.isNull && !frame.isInfinite { targetFrame = frame }
+            }
+            // Files remembers the previous scroll position. Cover later rows first,
+            // then sweep back for an earlier item whose accessibility node is absent.
+            let fallbackOffset = attempt < 20 ? viewport.height : -viewport.height
+            let offset = targetFrame.isNull ? fallbackOffset : targetFrame.midY - viewport.midY
+            let distance = min(viewport.height * 0.8, max(28, abs(offset)))
             let half = (offset < 0 ? -distance : distance) / 2
+            // Keep both endpoints inside a column rather than on the grid's gutter.
+            let x = viewport.minX + viewport.width * 0.25 - window.minX
+            let center = viewport.midY - window.minY
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let from = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY + half))
-            let to = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.midY - half))
+            let from = origin.withOffset(CGVector(dx: x, dy: center + half))
+            let to = origin.withOffset(CGVector(dx: x, dy: center - half))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        try require(false, "The staged Files entry must be fully visible above the Files tab bar", app: app)
+        try require(false, "The unique staged Files entry needs a visible tap target inside the picker", app: app)
     }
 
     func testLinkedInProfilePDFAddsHistoryAndKeepsApplicationCV() throws {
