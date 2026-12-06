@@ -484,20 +484,22 @@ private struct NativeShortlistScreen: View {
                             .foregroundStyle(NativeDesign.danger)
                             .accessibilityIdentifier("home.cvSearchIssue")
                     }
-                    Button { navigation.openSearchForm() } label: {
-                        Label(l10n("Search jobs"), systemImage: "magnifyingglass")
-                            .font(.subheadline.weight(.semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("home.discover")
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 22))
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
+            Section {
+                Button { navigation.openSearchForm() } label: {
+                    Label(l10n("Search jobs"), systemImage: "magnifyingglass")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("home.discover")
             }
             if !isReady { signIn }
             Section(l10n("Profile and résumé")) {

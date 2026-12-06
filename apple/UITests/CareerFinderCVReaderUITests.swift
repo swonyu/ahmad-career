@@ -256,11 +256,36 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeCVFindsJobsWithoutAnotherAction() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: "1")
-            try tab("Start", "البداية", app: app)
+            modalNavigationTitle = nil
+            let app = XCUIApplication()
+            let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
+            app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+            app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+            app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = "1"
+            app.launch()
             let choose = app.buttons["home.addCV"]
-            try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية"),
-                        "Start advertises the result of choosing a CV", app: app)
+            try wait("A fresh isolated guest opens directly on Start", app: app, timeout: 15) {
+                item("acceptance.offline", app: app).exists
+                    && app.tabBars.buttons[localized("Start", "البداية")].isSelected && choose.exists
+            }
+            try require(choose.label == localized("Find jobs from my CV", "ابحث عن وظائف بسيرتي الذاتية")
+                        && choose.isEnabled && whole(choose, app: app)
+                        && min(choose.frame.width, choose.frame.height) >= 44,
+                        "The complete localized CV action is reachable before scrolling or navigating", app: app)
+            let cvCard = app.cells.containing(.button, identifier: "home.addCV").firstMatch
+            let manualSearch = app.buttons["home.discover"]
+            try require(cvCard.exists && cvCard.buttons.count == 1 && manualSearch.exists
+                        && !cvCard.buttons["home.discover"].exists && manualSearch.frame.minY >= cvCard.frame.maxY,
+                        "The primary CV card has one action; manual search stays in a separate row below it", app: app)
+            let expectedTabs = language == "ar" ? ["البداية", "البحث", "التقديم", "المحفوظات"]
+                                                : ["Start", "Search", "Apply", "Saved"]
+            try require(app.tabBars.buttons.count == expectedTabs.count
+                        && expectedTabs.allSatisfy { app.tabBars.buttons[$0].exists }
+                        && !app.navigationBars[localized("Application profile", "ملف التقديم")].exists
+                        && !item("application.firstName", app: app).exists,
+                        "First launch has the four existing tabs without Chat or a profile form", app: app)
+            captureCV("home-cv-first-launch-" + language, app: app)
             try tap(choose, app: app)
             try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
             let searchTab = app.tabBars.buttons[localized("Search", "البحث")]
