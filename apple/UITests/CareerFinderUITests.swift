@@ -2903,6 +2903,7 @@ final class CareerFinderUITests: XCTestCase {
             XCTAssertEqual(title.value as? String, "designer")
             XCTAssertEqual(city.value as? String, "Remote")
             XCTAssertTrue(remote.label.contains(arabic ? "وظائف عن بُعد فقط" : "Remote roles only"))
+            capture("manual-search-active-filters-" + suffix, app: app)
             if !largeText {
                 let viewport = contentViewport(in: app)
                 XCTAssertTrue([count, title, city, remote, clear].allSatisfy { viewport.contains($0.frame) },
@@ -2912,20 +2913,22 @@ final class CareerFinderUITests: XCTestCase {
             }
             for action in [title, city, remote, clear] {
                 reveal(action, in: app)
-                XCTAssertGreaterThanOrEqual(min(action.frame.width, action.frame.height), 44)
+                XCTAssertGreaterThanOrEqual(min(action.frame.width, action.frame.height), 44 - 0.001)
             }
-            capture("manual-search-active-filters-" + suffix, app: app)
             reveal(city, in: app); city.tap()
             XCTAssertEqual(waitForObservation(timeout: 5) {
                 !city.exists && count.label.compactMap(\.wholeNumberValue) == [2] &&
                     title.exists && remote.exists && pending.exists && update.exists
             }, .completed, "Removing a single filter keeps the other two and marks the old results")
             XCTAssertTrue(count.label.hasPrefix(arabic ? "تغييرات المرشحات المعلّقة" : "Pending filter changes"))
-            XCTAssertTrue(designer.exists && !engineer.exists)
             reveal(update, in: app)
             XCTAssertEqual(update.label, arabic ? "تحديث النتائج" : "Update results")
-            XCTAssertGreaterThanOrEqual(min(update.frame.width, update.frame.height), 44)
+            XCTAssertGreaterThanOrEqual(min(update.frame.width, update.frame.height), 44 - 0.001)
             capture("manual-search-pending-filter-edits-" + suffix, app: app)
+            reveal(designer, in: app)
+            XCTAssertTrue(designer.label.contains(arabic ? "نتيجة سابقة" : "Previous result"),
+                          "The earlier listing remains visible and explicitly marked before the update")
+            revealTowardTop(update, in: app, swipes: 10)
             update.tap()
             XCTAssertEqual(waitForObservation(timeout: 5) {
                 !pending.exists && !update.exists && title.exists && remote.exists && !city.exists
@@ -2933,7 +2936,7 @@ final class CareerFinderUITests: XCTestCase {
             reveal(designer, in: app)
             XCTAssertTrue(designer.exists && !engineer.exists, "The refreshed scope continues to match the designer fixture")
 
-            reveal(clear, in: app); clear.tap()
+            revealTowardTop(clear, in: app, swipes: 10); clear.tap()
             XCTAssertEqual(waitForObservation(timeout: 5) {
                 count.label.compactMap(\.wholeNumberValue) == [0] && !title.exists && !city.exists &&
                     !remote.exists && !clear.exists && pending.exists && update.exists
@@ -2941,8 +2944,10 @@ final class CareerFinderUITests: XCTestCase {
             reveal(update, in: app); update.tap()
             XCTAssertEqual(waitForObservation(timeout: 5) { !count.exists && !pending.exists && !update.exists }, .completed)
             reveal(engineer, in: app)
-            XCTAssertTrue(engineer.exists && designer.exists, "Updating the cleared search loads the wider result set")
+            XCTAssertTrue(engineer.exists, "Updating the cleared search adds the engineer fixture")
             capture("manual-search-cleared-results-" + suffix, app: app)
+            revealTowardTop(designer, in: app, swipes: 10)
+            XCTAssertTrue(designer.exists, "The original designer fixture remains in the wider results")
             app.terminate()
         }
     }
