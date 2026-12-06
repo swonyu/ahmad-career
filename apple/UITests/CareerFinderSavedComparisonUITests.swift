@@ -870,6 +870,12 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         try require(!savedRow(0, app: app).exists && !savedRow(1, app: app).exists, "The query filters only the displayed collection", app: app)
         snapshot("find-old-row", app: app)
 
+        try tapReadableRow(savedRow(119, app: app), app: app)
+        try wait("The older saved job opens its real detail", app: app) { button("record.edit", app: app).exists }
+        snapshot("opened-old-row", app: app)
+        try chromeTap(app.navigationBars.buttons.firstMatch, app: app)
+        try wait("Back returns to the matching Saved job", app: app) { savedRow(119, app: app).exists }
+
         app.terminate()
         app = try launch()
         try wait("Cold reopen retains the original saved role", app: app) { savedRow(0, app: app).exists }
