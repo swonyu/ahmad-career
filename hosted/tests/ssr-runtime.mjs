@@ -115,6 +115,19 @@ test("public copy describes the rights-scoped CV feed and external application p
     }
   }
 });
+test("hosted pages save external job links without promoting or linking to LinkedIn jobs", async () => {
+  for (const language of ["en", "ar"]) {
+    for (const route of ["/phone", "/support", "/privacy"]) {
+      const { html } = await fetchPage(route, { "Accept-Language": language });
+      assert.doesNotMatch(html, /linkedin\.com\/jobs|Search (?:on )?LinkedIn|البحث (?:في|على) LinkedIn/i);
+      if (route !== "/privacy") assert(html.includes(language === "ar" ? "إضافة رابط وظيفة" : "Add job link"));
+    }
+  }
+  const clientAsset = Object.keys(manifest.assets).find(url => /^\/_career\/client-[a-f0-9]+\.js$/.test(url));
+  assert(clientAsset, "built phone client asset is missing");
+  const clientBundle = await readFile(path.join(root, "dist/client", clientAsset.slice(1)), "utf8");
+  assert.doesNotMatch(clientBundle, /linkedin\.com\/jobs\/search/i);
+});
 test("packaged privacy notice scopes iPhone ads and Google data choices in both languages", async () => {
   const links = [
     "https://adssettings.google.com/",
