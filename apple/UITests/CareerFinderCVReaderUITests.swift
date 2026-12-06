@@ -1249,14 +1249,18 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                               forward: Bool = true) throws {
         try showStart(app)
         if replacing {
-            try tap(app.buttons["home.savedSearchCV"], app: app)
-            let change = app.buttons["home.changeSearchCV"]
-            try wait("The saved CV menu offers a replacement", app: app) { change.exists && change.isHittable }
-            try chromeTap(change, app: app)
+            try openHomeCVReplacement(app)
         } else {
             try tap(app.buttons["home.addCV"], app: app, forward: forward)
         }
         try chooseFileInFiles(filename, app: app)
+    }
+
+    private func openHomeCVReplacement(_ app: XCUIApplication) throws {
+        try tap(app.buttons["home.savedSearchCV"], app: app)
+        let change = app.buttons["home.changeSearchCV"]
+        try wait("The saved CV menu offers a replacement", app: app) { change.exists && change.isHittable }
+        try chromeTap(change, app: app)
     }
 
     private func requireHomeCVMatch(_ app: XCUIApplication, jobID: String = "fixture-engineer-wide") throws {
@@ -1312,6 +1316,51 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
                     "The saved search opens results without picking the PDF again", app: app)
         app.terminate()
+    }
+
+    func testHomeSavedCVCancelsFilesReplacementAcrossRelaunch() throws {
+        for locale in ["en", "ar"] {
+            try configure(locale)
+            let filename = "CV-Home-Structured.pdf"
+            var app = try launchIsolatedGuest(cvCoverage: "1")
+            defer { app.terminate() }
+            try chooseHomeCV(filename, app: app)
+            try requireHomeCVMatch(app, jobID: "fixture-engineer-wide")
+            try showSavedHomeCV(filename, app: app)
+            try openHomeCVReplacement(app)
+            try dismissFilesPicker(app)
+
+            let files = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            try wait("Files Cancel returns to Start without starting a new CV read", app: app, timeout: 15) {
+                !files.exists && app.tabBars.buttons[localized("Start", "البداية")].isSelected
+                    && app.buttons["home.savedSearchCV"].exists
+                    && !item("home.readingCV", app: app).exists
+                    && !item("home.cvSearchIssue", app: app).exists
+            }
+            try showSavedHomeCV(filename, app: app)
+            captureCV("home-files-cancel-retained-cv", app: app)
+            app.terminate()
+
+            app = try launchIsolatedGuest(cvCoverage: "1")
+            try openProfile(app, fromHome: true)
+            let firstName = try profileValue("application.firstName", app: app, forward: false)
+            let email = try profileValue("application.email", app: app, forward: true)
+            let resume = item("application.resume.currentFilename", app: app)
+            try reveal(resume, app: app)
+            try require(firstName == "Ada" && email == "ada@example.test" && resume.label == filename,
+                        "The original CV and profile survive Files Cancel and a cold relaunch", app: app)
+            let profileTitle = localized("Application profile", "ملف التقديم")
+            try nav(localized("Cancel", "إلغاء"), app: app)
+            try wait("The unchanged profile closes", app: app) { self.modalIsClosed(profileTitle, app: app) }
+            modalNavigationTitle = nil
+
+            try showSavedHomeCV(filename, app: app, forward: false)
+            try tap(app.buttons["home.addCV"], app: app, forward: false)
+            try requireHomeCVMatch(app, jobID: "fixture-engineer-wide")
+            try require(!app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists,
+                        "The persisted Software Engineer CV still opens its match without choosing another file", app: app)
+            captureCV("home-files-cancel-retained-match-after-relaunch", app: app)
+        }
     }
 
     func testHomePartialPDFSearchShowsReadWarning() throws {
@@ -1426,15 +1475,22 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     private func cancelPicker(_ app: XCUIApplication) throws {
         let choose = item("application.resume.picker", app: app)
         try tap(choose, app: app)
+        try dismissFilesPicker(app)
+    }
+
+    private func dismissFilesPicker(_ app: XCUIApplication) throws {
         let files = app.navigationBars.matching(identifier: "FullDocumentManagerViewControllerNavigationBar").element
         let tabs = app.tabBars.matching(identifier: "DOC.browsingModeTabBar").element
         let recents = tabs.buttons.matching(NSPredicate(format: "label == %@", localized("Recents", "الحديثة"))).element
-        try wait("Files Recents is available", app: app, timeout: 20) { files.exists && recents.isHittable }
+        try wait("Files Recents is available", app: app, timeout: 20) { files.exists && whole(recents, app: app, chrome: true) }
         recents.tap()
         let cancel = files.buttons.matching(NSPredicate(format: "label == %@", localized("Cancel", "إلغاء"))).element
-        try wait("Files Cancel is available", app: app, timeout: 20) { cancel.exists && cancel.isHittable }
+        try wait("The exact Files Cancel is wholly visible and hittable", app: app, timeout: 20) {
+            whole(cancel, app: app, chrome: true)
+        }
+        try require(whole(cancel, app: app, chrome: true), "Only the real Files Cancel can close the picker", app: app)
         cancel.tap()
-        try wait("Picker cancellation returns to the same profile", app: app, timeout: 10) { !files.exists }
+        try wait("The OS Files picker closes after Cancel", app: app, timeout: 10) { !files.exists }
     }
 
     private func enter(_ id: String, value: String, app: XCUIApplication) throws {

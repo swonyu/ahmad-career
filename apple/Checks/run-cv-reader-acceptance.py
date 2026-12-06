@@ -62,6 +62,7 @@ def main():
     parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
                                                      "testCVResultOpensExactPostingAndReturnsToItsRow",
                                                      "testCVSectionWordingAndEditingSurviveReopening",
+                                                     "testHomeSavedCVCancelsFilesReplacementAcrossRelaunch",
                                                      "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
                                                      "testChooseCVValueForAnExistingFieldAndUndo",
                                                      CORRUPT_ARABIC_CASE),
