@@ -261,13 +261,20 @@ private final class LoadingChecks {
         check(subject.results.map(\.job) == [refreshed] && subject.incomplete,
               "limited licensed refresh shows only rows observed in this attempt")
 
-        let gate = LoadingGate<DiscoveryPage>()
-        service.searchHandler = { _, _ in try await gate.wait() }
-        let task = Task { await subject.retry() }
-        try await waitUntil { gate.entered && subject.results.count == 1 }
-        task.cancel()
-        gate.finish(page([])); await task.value
-        check(subject.results.isEmpty, "cancelling the search discards its transient licensed payload")
+        for reentered in [false, true] {
+            let gate = LoadingGate<DiscoveryPage>()
+            service.searchHandler = { _, _ in try await gate.wait() }
+            let task = Task { await subject.retry() }
+            try await waitUntil { gate.entered && subject.results.count == 1 }
+            let requests = service.requests.count
+            task.cancel()
+            if reentered { await subject.start() }
+            gate.finish(page([])); await task.value
+            check(subject.results.isEmpty, "cancelling the search discards its transient licensed payload")
+            let action = reentered ? "re-entering during cancellation" : "cancelling without re-entering"
+            check(!subject.isLoading && subject.incomplete && service.requests.count == requests,
+                  "\(action) leaves a retry state without a completed zero or a duplicate search")
+        }
 
         let first = job("identity-a"), second = job("identity-b")
         service.feedHandler = { nil }
