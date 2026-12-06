@@ -729,6 +729,7 @@
 "Find jobs, add your CV, or check follow-ups." = "ابحث عن وظائف، أضف سيرتك الذاتية، أو تحقّق من المتابعات.";
 "Find my next step" = "حدّد خطوتي التالية";
 "Find opportunities" = "البحث عن فرص";
+"Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated." = "يرسل البحث عن وظائف من سيرتك الذاتية المسميات المهنية المستخرجة فقط إلى خدمة Career Finder، التي تبحث عبر Headcount Labs عن وظائف سعودية حديثة. لا يُرسل ملف السيرة الذاتية أو اسمك أو بريدك الإلكتروني أو رمز حسابك لهذا البحث. قد تكون النتائج محدودة أو قديمة.";
 "Finish editing your profile before changing the saved CV." = "أكمل تعديل ملفك الشخصي قبل تغيير السيرة الذاتية المحفوظة.";
 "Finish or stop this opportunity's application review before removing the saved link." = "أكمل مراجعة التقديم لهذه الفرصة أو أوقفها قبل إزالة الرابط المحفوظ.";
 "First or single name" = "الاسم الأول أو الاسم الوحيد";
@@ -1273,6 +1274,7 @@
 "Planning and display" = "التخطيط والعرض";
 "Planning currency" = "عملة التخطيط";
 "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records." = "تبقى ملاحظات التخطيط وسجلات المتابعة السابقة التي أدخلتها بنفسك وخطوات التحضير على هذا الجهاز. يحتفظ «البحث» بخيارات لوحات الوظائف وحقول البحث والنتائج العامة محليًا. وتعرض «المحفوظات» فرص التقديم وأي سجلات محلية سابقة.";
+"Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone." = "تبقى ملاحظات التخطيط وسجلات المتابعة السابقة وخطوات التحضير على هذا الهاتف. تعرض المحفوظات فرص التقديم والسجلات المحلية. تُقرأ السيرة الذاتية المضافة للبحث عن وظائف على هذا الهاتف.";
 "Please wait before trying this action again." = "انتظر قبل محاولة هذا الإجراء مجددًا.";
 "Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices." = "حُدّثت السياسة في ٣ ديسمبر ٢٠٢٦. توضّح السياسة المنشورة للخدمة المتصلة ممارسات بياناتها المستضافة.";
 "Portfolio" = "ملف الأعمال";

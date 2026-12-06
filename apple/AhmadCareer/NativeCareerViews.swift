@@ -464,7 +464,7 @@ struct NativeCareerRoot: View {
 }
 
 private enum NativeStartSheet: String, Identifiable {
-    case profile, opportunity, boards, connection
+    case profile, opportunity, connection
     var id: String { rawValue }
 }
 
@@ -565,17 +565,6 @@ private struct NativeShortlistScreen: View {
                     .accessibilityIdentifier("home.savedSearchCV")
                 }
             }
-            Section {
-                Button { navigation.openSearchForm() } label: {
-                    Label(l10n("Job search options"), systemImage: "magnifyingglass")
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("home.discover")
-            }
             if !isReady { signIn }
             Section(l10n("Profile and résumé")) {
                 Button { sheet = .profile } label: {
@@ -597,9 +586,6 @@ private struct NativeShortlistScreen: View {
                         Label(l10n("Continue application review"), systemImage: "paperplane")
                     }
                 }
-                Button { sheet = .boards } label: {
-                    Label(l10n("Choose employer boards"), systemImage: "building.2")
-                }.accessibilityIdentifier("home.chooseBoards")
             }
             Section {
                 Picker(l10n("Language"), selection: $language) {
@@ -636,7 +622,6 @@ private struct NativeShortlistScreen: View {
             case .profile: NativeApplicationProfileEditor(model: applications)
             case .opportunity: NativeOpportunityEditor(model: applications)
             case .connection: NativeApplicationConnection(model: applications, showCodeFirst: true)
-            case .boards: NativeDiscoveryBoards()
             }
         }
     }
@@ -2440,7 +2425,7 @@ private struct NativePrivacyScreen: View {
     var body: some View {
         NativeList {
             Section(l10n("Information on this phone")) {
-                Text(l10n("Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records."))
+                Text(l10n("Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone."))
                 Text(l10n("Your application workspace keeps a phone draft and your selected PDF. The same application profile is reachable from Start, Apply and Profile in Settings. Connecting does not upload that draft. Saving to a connected service sends the applicant fields and selected CV; adding opportunities and preparing reviews sends the links and choices you provide. The phone connection token is stored in Keychain."))
                 Text(l10n("Your System, Light or Dark appearance choice is saved on this phone. It is separate from your application profile and is never sent to employers."))
                 Text(l10n("A LinkedIn profile link is optional. It is saved with your application profile and appears in the details you review before sharing with an employer. Saving a link does not connect or verify a LinkedIn account, import its content or grant account access."))
@@ -2457,9 +2442,9 @@ private struct NativePrivacyScreen: View {
                 Text(l10n("Approving an eligible application permits the service to send the reviewed fields and PDF to that employer's application provider. Provider acceptance is recorded only when the provider returns a valid receipt. Employer copies remain subject to the employer's own privacy policy."))
             }
             Section(l10n("Employer searches and links")) {
-                Text(l10n("Search sends role words, location, remote filter and selected board IDs to Career Finder's public discovery service, with normal connection information. It fetches and caches public Greenhouse or Lever jobs by board ID, then filters them. Role words, location and remote filter are not sent to those boards. Search fields and board IDs may appear in ordinary hosting request logs. Search sends no application token, account cookie, email, applicant profile or CV."))
+                Text(l10n("Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated."))
+                Text(l10n("In-app employer-board search is unavailable while source display rights are reviewed."))
                 Text(l10n("Opening an employer, LinkedIn or salary-source link takes you to an external website governed by its own privacy policy. Any application or account you create there is managed by that provider."))
-                Text(l10n("Search LinkedIn opens its public job search with only the keyword and location text you entered. No application profile, CV or Career Finder connection token is included in that link. Applications completed on LinkedIn remain manual records in Career Finder unless a supported employer provider independently returns a receipt."))
             }
             Section(l10n("Sharing and beta feedback")) {
                 Text(l10n("Exported notes include your entered professional details and tracked roles, and exclude country/city/role, planning and display preferences. They leave the app only when you choose a destination in the system share sheet. Review the content before sharing."))

@@ -731,6 +731,7 @@
     <string name="c_8603801d557c" formatted="false">"Find jobs, add your CV, or check follow-ups."</string>
     <string name="c_43a54e4ffc7d" formatted="false">"Find my next step"</string>
     <string name="c_4622feb5d8e0" formatted="false">"Find opportunities"</string>
+    <string name="c_3bbe91838a96" formatted="false">"Finding jobs from your CV sends only extracted role titles to Career Finder\'s service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated."</string>
     <string name="c_081799b4c69b" formatted="false">"Finish editing your profile before changing the saved CV."</string>
     <string name="c_a39024eeb019" formatted="false">"Finish or stop this opportunity\'s application review before removing the saved link."</string>
     <string name="c_551d6bdb4270" formatted="false">"First or single name"</string>
@@ -1275,6 +1276,7 @@
     <string name="c_39ea20b51219" formatted="false">"Planning and display"</string>
     <string name="c_0e6b14dde4cd" formatted="false">"Planning currency"</string>
     <string name="c_bbf9817a413a" formatted="false">"Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records."</string>
+    <string name="c_f08b294d8cb2" formatted="false">"Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone."</string>
     <string name="c_d80071e63f55" formatted="false">"Please wait before trying this action again."</string>
     <string name="c_f54fda58e3eb" formatted="false">"Policy updated 3 December 2026. The connected service\'s published policy describes its hosted data practices."</string>
     <string name="c_1853eb2e9e5e" formatted="false">"Portfolio"</string>

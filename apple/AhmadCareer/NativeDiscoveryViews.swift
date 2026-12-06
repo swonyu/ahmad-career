@@ -907,10 +907,6 @@ struct NativeDiscoveryScreen: View {
                     Button { navigation.openSaved() } label: {
                         Label(l10n("Open Saved"), systemImage: "bookmark")
                     }
-                    if let url = MobileApplicationPolicy.linkedInJobSearchURL(keywords: "", location: "") {
-                        Link(destination: url) { Label(l10n("Search LinkedIn"), systemImage: "arrow.up.right.square") }
-                            .accessibilityIdentifier("discovery.linkedin")
-                    }
                     if let notice = discovery.storageNotice {
                         Text(l10n(notice)).font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("discovery.storageNotice")

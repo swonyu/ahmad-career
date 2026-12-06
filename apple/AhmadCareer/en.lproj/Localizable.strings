@@ -729,6 +729,7 @@
 "Find jobs, add your CV, or check follow-ups." = "Find jobs, add your CV, or check follow-ups.";
 "Find my next step" = "Find my next step";
 "Find opportunities" = "Find opportunities";
+"Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated." = "Finding jobs from your CV sends only extracted role titles to Career Finder's service, which searches Headcount Labs for recent Saudi listings. The CV file, your name, email and account token are not sent for this search. Results can be limited or outdated.";
 "Finish editing your profile before changing the saved CV." = "Finish editing your profile before changing the saved CV.";
 "Finish or stop this opportunity's application review before removing the saved link." = "Finish or stop this opportunity's application review before removing the saved link.";
 "First or single name" = "First or single name";
@@ -1273,6 +1274,7 @@
 "Planning and display" = "Planning and display";
 "Planning currency" = "Planning currency";
 "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records." = "Planning notes, earlier self-entered tracking records and preparation steps stay on this device. Search keeps your board choices, search fields and public results locally. Saved shows both your application opportunities and any earlier local records.";
+"Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone." = "Planning notes, earlier tracking records and preparation steps stay on this phone. Saved shows your application opportunities and local records. A CV added for job search is read on this phone.";
 "Please wait before trying this action again." = "Please wait before trying this action again.";
 "Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices." = "Policy updated 3 December 2026. The connected service's published policy describes its hosted data practices.";
 "Portfolio" = "Portfolio";
