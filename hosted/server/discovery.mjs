@@ -156,6 +156,19 @@ function headcountPostingURL(raw) {
   } catch { return null; }
 }
 
+function publishedSaudiPay(posting, location) {
+  if (posting.pay?.state !== 'known' || location?.country !== 'SA' ||
+      (Array.isArray(location.alternatives) && location.alternatives.some(place => place?.country !== 'SA'))) return null;
+  const value = posting.pay.value;
+  if (!value || typeof value !== 'object' || (Array.isArray(value.ranges) && value.ranges.length > 1)) return null;
+  const {min, max, currency, interval} = (Array.isArray(value.ranges) ? value.ranges[0] : null) ?? value;
+  const amount = number => Number.isFinite(number) && number >= 0 && number <= Number.MAX_SAFE_INTEGER;
+  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency) || !['hour', 'month', 'year'].includes(interval) ||
+      (min == null && max == null) || (min != null && !amount(min)) || (max != null && !amount(max)) ||
+      (min != null && max != null && min > max)) return null;
+  return {min: min ?? null, max: max ?? null, currency, interval};
+}
+
 function headcountJobs(data, now) {
   if (!Array.isArray(data?.data) || data.data.length > HEADCOUNT_PAGE_SIZE ||
       (data.next_cursor != null && (typeof data.next_cursor !== 'string' || data.next_cursor.length > 8192))) {
@@ -180,14 +193,19 @@ function headcountJobs(data, now) {
       if (!location) continue;
       const publishedAt = timestamp(posting.source_posted_at, now);
       if (!publishedAt || Date.parse(publishedAt) < since || Date.parse(publishedAt) > now) continue;
+      const check = posting.latest_application_check;
+      const lastCheck = timestamp(check?.checked_at, now);
+      if (lastCheck && lastCheck >= publishedAt && ['closed', 'broken'].includes(check.result)) continue;
       const url = headcountPostingURL(posting.posting_url?.value);
       if (!url || (candidate && candidate.publishedAt >= publishedAt)) continue;
       if (posting.attribution?.required === true) { needsAttribution = true; continue; }
       const city = plain(location.city, 150);
+      const pay = publishedSaudiPay(posting, primary);
       candidate = {id: SAUDI_CV_SOURCE + ':' + row.job_id.toLowerCase(), sourceId: SAUDI_CV_SOURCE,
         sourceName: 'Headcount Labs', provider: 'headcount', title, company, url,
         location: city ? city + ', Saudi Arabia' : 'Saudi Arabia', country: 'SA',
         remote: typeof location.remote === 'boolean' ? location.remote : null, summary: '',
+        ...(pay ? {publishedPay: pay} : {}),
         publishedAt, updatedAt: null, checkedAt, stale: false, autoApplySupported: false};
     }
     if (candidate && (!jobs.has(candidate.id) || jobs.get(candidate.id).publishedAt < candidate.publishedAt)) {

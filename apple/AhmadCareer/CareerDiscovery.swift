@@ -67,15 +67,32 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     let checkedAt: String
     var stale: Bool
     var autoApplySupported: Bool? = nil
+    var publishedPay: PublishedPostingPay? = nil
+}
+
+struct PublishedPostingPay: Codable, Equatable {
+    let min: Double?
+    let max: Double?
+    let currency: String
+    let interval: String
 }
 
 enum DiscoveryEmployerType: Equatable {
-    case startup, government
+    case startup, government, privateSector
 
     var labelKey: String {
         switch self {
         case .startup: return "Startup · employer posting"
         case .government: return "Government employer · employer posting"
+        case .privateSector: return "Private employer · employer posting"
+        }
+    }
+
+    var shortLabelKey: String {
+        switch self {
+        case .startup: return "Startup"
+        case .government: return "Government role"
+        case .privateSector: return "Private sector"
         }
     }
 
@@ -83,6 +100,7 @@ enum DiscoveryEmployerType: Equatable {
         switch self {
         case .startup: return "building.2"
         case .government: return "building.columns"
+        case .privateSector: return "building.2"
         }
     }
 }
@@ -231,9 +249,10 @@ struct DiscoveryBoardIdentity: Identifiable, Equatable {
 }
 
 enum DiscoveryPresentation {
-    /// Use an official public-sector board or the employer’s description of itself.
+    /// Use a verified employer board or the employer’s description of itself.
     static func employerType(_ job: DiscoveryJob) -> DiscoveryEmployerType? {
         if SaudiCVEmployerBoards.isGovernmentPosting(job) { return .government }
+        if SaudiCVEmployerBoards.isPrivatePosting(job) { return .privateSector }
         let text = String(job.summary.prefix(1_000))
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         guard !text.isEmpty else { return nil }
@@ -268,8 +287,14 @@ enum DiscoveryPresentation {
             #"\b(?:employer|organization|organisation) type\s*[:：]\s*(?:government\s+(?:agency|department|entity|body|authority)|government)\b"#,
             #"(?:نحن\s+(?:جهة|هيئة|مؤسسة)\s+حكومية|نوع\s+جهة\s+العمل\s*[:：]\s*(?:جهة|هيئة|مؤسسة)\s+حكومية)(?:\s|[.,،؛]|$)"#
         ], unlessDenied: #"\bnot\s+(?:an?\s+|the\s+)?government\s+(?:agency|department|entity|body|authority|organization|organisation)\b|\b(?:aren['’]t|isn['’]t)\s+(?:an?\s+)?government\s+(?:agency|department|entity|body|authority)\b|لسنا\s+(?:جهة|هيئة|مؤسسة)\s+حكومية"#)
-        guard startup != government else { return nil }
-        return startup ? .startup : .government
+        let privateSector = says([
+            #"\b(?:we are|we['’]re|our (?:company|organization|organisation|employer) is)\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b"#,
+            #"\b(?:employer|organization|organisation) type\s*[:：]\s*private(?:[ -]sector)?(?:\s+(?:company|employer|business))?[ \t]*(?=[.,;|\n]|$)"#,
+            #"(?:نحن\s+(?:شركة|جهة|مؤسسة)\s+خاصة|نوع\s+جهة\s+العمل\s*[:：]\s*(?:القطاع\s+الخاص|شركة\s+خاصة))(?:\s|[.,،؛]|$)"#
+        ], unlessDenied: #"\bnot\s+(?:an?\s+)?(?:privately held|private[ -]sector)\s+(?:company|employer|organization|organisation|business)\b|لسنا\s+(?:شركة|جهة|مؤسسة)\s+خاصة"#)
+        if government { return startup || privateSector ? nil : .government }
+        if privateSector { return .privateSector }
+        return startup ? .startup : nil
     }
 
     static func employerDate(_ job: DiscoveryJob, now: Date = Date()) -> (date: Date, published: Bool)? {
@@ -779,6 +804,17 @@ enum SaudiCVEmployerBoards {
               (job.sourceId == "headcount:sa" && governmentBoards.values.contains(host)) else { return false }
         return url.port == nil && url.user == nil && url.password == nil && url.path.hasPrefix("/job/")
     }
+
+    /// Foodics and Tamara link to these employer boards. A name alone is not evidence.
+    static func isPrivatePosting(_ job: DiscoveryJob) -> Bool {
+        guard let url = URLComponents(string: job.url), url.scheme == "https",
+              url.port == nil, url.user == nil, url.password == nil else { return false }
+        if DiscoveryPolicy.canonicalBoard(job.url)?.id == "greenhouse:tamara" {
+            return url.path.range(of: #"(?i)^/tamara/jobs/[0-9]+/?$"#, options: .regularExpression) != nil
+        }
+        return url.host == "apply.workable.com" &&
+            url.percentEncodedPath.range(of: #"^/foodics/j/[A-Za-z0-9]{1,64}/?$"#, options: .regularExpression) != nil
+    }
     private static let oracleBoards = [
         (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
         (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
@@ -1102,6 +1138,26 @@ enum SaudiCVEmployerBoards {
 
 @MainActor
 final class CVJobSearch: ObservableObject {
+    enum MatchBasis: Equatable {
+        case title(String), healthcareOperations, healthcareSupply, relatedRole, saudiOpening
+
+        var direct: Bool {
+            switch self {
+            case .title, .healthcareOperations, .healthcareSupply: return true
+            case .relatedRole, .saudiOpening: return false
+            }
+        }
+    }
+
+    struct Result: Identifiable {
+        let job: DiscoveryJob
+        let basis: MatchBasis
+        let inCVCity: Bool
+        let employerType: DiscoveryEmployerType?
+        let publishedAt: Date
+        var id: String { job.id }
+    }
+
     private struct Request {
         let query: DiscoveryQuery
         var cursor: String? = nil
@@ -1130,8 +1186,8 @@ final class CVJobSearch: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var incomplete = false
     @Published private(set) var paginationRevision = 0
-    @Published private var matches: [DiscoveryJob] = []
-    @Published private var otherOpenings: [DiscoveryJob] = []
+    @Published private(set) var results: [Result] = []
+    let cvCity: String?
     private let preferredCity: NSRegularExpression?
     private let role: String
     private let alternativeRole: String?
@@ -1156,13 +1212,15 @@ final class CVJobSearch: ObservableObject {
             !$0.isDisjoint(with: Self.operationWords) && $0.isDisjoint(with: Self.supplyWords)
         }
         healthcareSupplyTarget = healthcareTracks.contains { !$0.isDisjoint(with: Self.supplyWords) }
-        preferredCity = SaudiJobLocation.preferredCityMatcher(for: profile.searchCity)
+        let cityMatcher = SaudiJobLocation.preferredCityMatcher(for: profile.searchCity)
+        preferredCity = cityMatcher
+        cvCity = cityMatcher == nil ? nil : profile.searchCity
         self.service = service
         self.includeSaudiBoards = includeSaudiBoards
     }
 
-    var matchingJobs: [DiscoveryJob] { prioritized(matches) }
-    var otherJobs: [DiscoveryJob] { prioritized(otherOpenings) }
+    var matchingJobs: [DiscoveryJob] { results.filter(\.basis.direct).map(\.job) }
+    var otherJobs: [DiscoveryJob] { results.filter { !$0.basis.direct }.map(\.job) }
     var canLoadMore: Bool { !nextPages.isEmpty }
     var hasCVRole: Bool { !roleTerms.isEmpty }
     func start() async {
@@ -1171,9 +1229,8 @@ final class CVJobSearch: ObservableObject {
         isLoading = true
         let now = Date()
         // Each licensed page is a current observation and must be refreshed before showing it again.
-        matches.removeAll { $0.provider == "headcount" || !Self.recentlyPosted($0, now: now) }
-        otherOpenings.removeAll { $0.provider == "headcount" || !Self.recentlyPosted($0, now: now) }
-        seen = Set((matches + otherOpenings).map { MobileApplicationPolicy.jobIdentity($0.url) })
+        results.removeAll { $0.job.provider == "headcount" || !Self.recentlyPosted($0.job, now: now) }
+        seen = Set(results.map { MobileApplicationPolicy.jobIdentity($0.job.url) })
         defer {
             if Task.isCancelled { started = false }
             isLoading = false
@@ -1223,10 +1280,10 @@ final class CVJobSearch: ObservableObject {
         }
         let saudiIDs = catalog?.sources.filter { $0.employerCountry == "SA" }.map(\.id) ?? []
         let fallbackIDs = saudiIDs.isEmpty ? ids : saudiIDs
-        if let alternativeRole, alternateTerms != roleTerms, !alternateTerms.isEmpty, matches.count < 20 {
+        if let alternativeRole, alternateTerms != roleTerms, !alternateTerms.isEmpty, results.lazy.filter(\.basis.direct).count < 20 {
             guard await fetch(requests(fallbackIDs, keywords: alternativeRole)) else { return }
         }
-        if matches.count < 20 {
+        if results.lazy.filter(\.basis.direct).count < 20 {
             _ = await fetch(requests(fallbackIDs, keywords: ""))
         }
     }
@@ -1289,22 +1346,43 @@ final class CVJobSearch: ObservableObject {
         let targetTerms = Set(roleTerms + alternateTerms)
         let seeksTraining = Self.isTrainingRole(targetTerms)
         let seeksCommercialRole = !targetTerms.isDisjoint(with: Self.nonOperationalWords)
-        for job in jobs where SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country)
-            && Self.recentlyPosted(job, now: now) {
+        var incoming: [Result] = []
+        for job in jobs {
+            guard SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country),
+                  let date = Self.recentPublicationDate(job, now: now) else { continue }
             let title = Self.words(job.title)
             let terms = Set(title)
             let healthcare = healthcareTarget && isHealthcareJob(job, title: terms)
             let training = healthcare && Self.isTrainingRole(terms)
             if training && !seeksTraining { continue }
             if healthcare && !seeksCommercialRole && !terms.isDisjoint(with: Self.nonOperationalWords) { continue }
-            let matchesRole = Self.contains(roleTerms, in: title) || Self.contains(alternateTerms, in: title)
-                || (healthcare && (!seeksTraining || training) && matchesHealthcareFunction(terms))
-            let related = (!healthcareSupplyTarget || healthcare)
-                && relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare)
-            guard matchesRole || !hasCVRole || related,
-                  seen.insert(MobileApplicationPolicy.jobIdentity(job.url)).inserted else { continue }
-            if matchesRole { matches.append(job) }
-            else { otherOpenings.append(job) }
+            let basis: MatchBasis
+            if Self.contains(roleTerms, in: title) {
+                basis = .title(role)
+            } else if let alternativeRole, Self.contains(alternateTerms, in: title) {
+                basis = .title(alternativeRole)
+            } else if healthcare && (!seeksTraining || training), let function = healthcareFunction(terms) {
+                basis = function
+            } else if !hasCVRole {
+                basis = .saudiOpening
+            } else if (!healthcareSupplyTarget || healthcare) &&
+                relatedRole(title, sourceID: job.sourceId, healthcareEmployer: healthcare) {
+                basis = .relatedRole
+            } else {
+                continue
+            }
+            let identity = MobileApplicationPolicy.jobIdentity(job.url)
+            guard !identity.isEmpty, seen.insert(identity).inserted else { continue }
+            incoming.append(Result(job: job, basis: basis,
+                                   inCVCity: preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false,
+                                   employerType: DiscoveryPresentation.employerType(job), publishedAt: date))
+        }
+        if !incoming.isEmpty {
+            results = (results + incoming).sorted { first, second in
+                if first.inCVCity != second.inCVCity { return first.inCVCity }
+                if first.publishedAt != second.publishedAt { return first.publishedAt > second.publishedAt }
+                return first.id < second.id
+            }
         }
     }
 
@@ -1321,10 +1399,12 @@ final class CVJobSearch: ObservableObject {
         return Self.hasHealthcareContext(title) || Self.hasHealthcareContext(Set(Self.words(job.company)))
     }
 
-    private func matchesHealthcareFunction(_ title: Set<String>) -> Bool {
-        if healthcareSupplyTarget && !title.isDisjoint(with: Self.supplyWords) { return true }
-        return healthcareOperationsTarget && !title.isDisjoint(with: Self.operationWords)
-            && Self.hasHealthcareContext(title)
+    private func healthcareFunction(_ title: Set<String>) -> MatchBasis? {
+        if healthcareSupplyTarget && !title.isDisjoint(with: Self.supplyWords) { return .healthcareSupply }
+        if healthcareOperationsTarget && !title.isDisjoint(with: Self.operationWords) && Self.hasHealthcareContext(title) {
+            return .healthcareOperations
+        }
+        return nil
     }
 
     private var roleFamily: RoleFamily? {
@@ -1398,24 +1478,16 @@ final class CVJobSearch: ObservableObject {
     }
 
     static func recentlyPosted(_ job: DiscoveryJob, now: Date) -> Bool {
-        guard !job.stale, let published = job.publishedAt.flatMap(CareerFeed.parsedDate), published <= now else { return false }
+        recentPublicationDate(job, now: now) != nil
+    }
+
+    private static func recentPublicationDate(_ job: DiscoveryJob, now: Date) -> Date? {
+        guard !job.stale, let published = job.publishedAt.flatMap(CareerFeed.parsedDate), published <= now else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
         guard let firstDay = calendar.date(byAdding: .day, value: 1 - postingWindowDays,
-                                           to: calendar.startOfDay(for: now)) else { return false }
-        return published >= firstDay
-    }
-
-    private func prioritized(_ jobs: [DiscoveryJob]) -> [DiscoveryJob] {
-        let positions = jobs.map { job in
-            let nearby = preferredCity.map { SaudiJobLocation.matchesCity(job.location, using: $0) } ?? false
-            return (job: job, nearby: nearby, date: job.publishedAt.flatMap(CareerFeed.parsedDate) ?? .distantPast)
-        }
-        return positions.sorted { first, second in
-            if first.nearby != second.nearby { return first.nearby }
-            if first.date != second.date { return first.date > second.date }
-            return first.job.id < second.job.id
-        }.map(\.job)
+                                           to: calendar.startOfDay(for: now)), published >= firstDay else { return nil }
+        return published
     }
 }
 

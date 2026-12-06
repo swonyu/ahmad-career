@@ -82,27 +82,62 @@ private struct NativeSearchInlineAdCard: View {
 }
 
 struct NativeCVJobResults: View {
+    private enum Sector: String, CaseIterable {
+        case all = "All sectors"
+        case government = "Government"
+        case privateSector = "Private sector"
+
+        func includes(_ employer: DiscoveryEmployerType?) -> Bool {
+            switch self {
+            case .all: return true
+            case .government: return employer == .government
+            case .privateSector: return employer == .privateSector
+            }
+        }
+    }
+
     @ObservedObject var search: CVJobSearch
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
+    @State private var sector = Sector.all
+    @State private var cityOnly = false
+    private var filtersActive: Bool { sector != .all || cityOnly }
 
     var body: some View {
-        let matches = search.matchingJobs
-        let otherJobs = search.otherJobs
+        let visible = search.results.filter { sector.includes($0.employerType) && (!cityOnly || $0.inCVCity) }
+        let matches = visible.filter(\.basis.direct)
+        let otherJobs = visible.filter { !$0.basis.direct }
         NativeList {
+            if filtersActive {
+                Label(filterSummary, systemImage: "line.3.horizontal.decrease")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(NativeDesign.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("cvResults.activeFilters")
+            }
             if !matches.isEmpty { jobs(matches, title: "Jobs matching your CV") }
             if !otherJobs.isEmpty {
                 jobs(otherJobs, title: search.hasCVRole ? "Related jobs in Saudi Arabia" : "Open jobs in Saudi Arabia")
             }
-            if search.isLoading || (matches.isEmpty && otherJobs.isEmpty && search.canLoadMore) {
+            if search.isLoading || (visible.isEmpty && search.canLoadMore) {
                 ProgressView(l10n("Searching employer boards…"))
-            } else if search.incomplete {
-                Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.secondary)
-                Button(l10n("Retry this search")) { Task { await search.retry() } }
-            } else if matches.isEmpty && otherJobs.isEmpty {
-                Text(l10n("No matching Saudi jobs posted in the last 30 days."))
-                    .foregroundStyle(.secondary)
+            } else {
+                if visible.isEmpty && filtersActive {
+                    Text(l10n("No loaded jobs match these filters.")).foregroundStyle(NativeDesign.muted)
+                    Button(l10n("Clear search filters"), action: clearFilters)
+                        .accessibilityIdentifier("cvResults.clearFilters")
+                } else if visible.isEmpty && !search.incomplete {
+                    Text(l10n("No matching Saudi jobs posted in the last 30 days."))
+                        .foregroundStyle(NativeDesign.muted)
+                }
+                if search.incomplete {
+                    Label(l10n("Some job sources returned partial results."), systemImage: "exclamationmark.circle")
+                        .foregroundStyle(NativeDesign.muted)
+                    Button(l10n("Retry this search")) { Task { await search.retry() } }
+                }
             }
             if search.canLoadMore {
                 Color.clear.frame(height: 1)
@@ -112,8 +147,7 @@ struct NativeCVJobResults: View {
                     .listRowSeparator(.hidden)
                     .task(id: search.paginationRevision) { await search.loadMore() }
             }
-            if matches.contains(where: { $0.provider == "headcount" }) ||
-                otherJobs.contains(where: { $0.provider == "headcount" }) {
+            if visible.contains(where: { $0.job.provider == "headcount" }) {
                 Text(l10n("Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"))
                     .font(.caption)
                     .foregroundStyle(NativeDesign.muted)
@@ -131,28 +165,62 @@ struct NativeCVJobResults: View {
         .navigationTitle(l10n("Recent Saudi jobs"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarLeading) {
                 Button { navigation.openSearchForm() } label: {
                     Image(systemName: "magnifyingglass")
                 }.accessibilityLabel(l10n("Search jobs"))
+                filters
             }
         }
         .task { await search.start() }
     }
 
-    private func jobs(_ results: [DiscoveryJob], title: String) -> some View {
-        Section {
-            ForEach(results) { job in
-                let employer = [job.company, job.location].filter { !$0.isEmpty }.joined(separator: " · ")
-                let sector = DiscoveryPresentation.employerType(job)
-                let publication = DiscoveryPresentation.employerDate(job).flatMap {
-                    $0.published ? l10n.postingAge($0.date) : nil
+    private var filterSummary: String {
+        [l10n(sector.rawValue), cityOnly ? search.cvCity : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var filters: some View {
+        Menu {
+            Section(l10n("Employer sector")) {
+                ForEach(Sector.allCases, id: \.self) { option in
+                    Button { sector = option } label: {
+                        if sector == option { Label(l10n(option.rawValue), systemImage: "checkmark") }
+                        else { Text(l10n(option.rawValue)) }
+                    }
                 }
-                let sectorLabel = sector.map { l10n($0 == .government ? "Government role" : "Startup") }
-                let details = [sectorLabel, publication]
+            }
+            if let city = search.cvCity {
+                let title = l10n.format("Only show {0}", [city])
+                Button { cityOnly.toggle() } label: {
+                    if cityOnly { Label(title, systemImage: "checkmark") }
+                    else { Text(title) }
+                }
+            }
+            if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
+        } label: {
+            Label(l10n("Search filters"), systemImage: filtersActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+                .labelStyle(.iconOnly)
+        }
+        .accessibilityValue(filterSummary)
+        .accessibilityIdentifier("cvResults.filters")
+    }
+
+    private func clearFilters() {
+        sector = .all
+        cityOnly = false
+    }
+
+    private func jobs(_ results: [CVJobSearch.Result], title: String) -> some View {
+        Section {
+            ForEach(results) { result in
+                let job = result.job
+                let employer = [job.company, job.location].filter { !$0.isEmpty }.joined(separator: " · ")
+                let sector = result.employerType
+                let details = [sector.map { l10n($0.shortLabelKey) }, l10n.postingAge(result.publishedAt)]
                     .compactMap { $0 }.joined(separator: " · ")
 
-                NativeDiscoveryListingRow(job: job, restored: false) {
+                NativeDiscoveryListingRow(job: job, restored: false, cvMatch: result.basis,
+                                          cvCity: result.inCVCity ? search.cvCity : nil) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(job.title)
                             .font(.headline)
@@ -160,10 +228,14 @@ struct NativeCVJobResults: View {
                         Text(employer)
                             .font(.subheadline)
                             .foregroundStyle(NativeDesign.muted)
-                        if !details.isEmpty {
-                            Text(details)
+                        Text(details)
+                            .font(.caption)
+                            .foregroundStyle(sector == nil ? NativeDesign.muted : NativeDesign.accent)
+                        if let pay = l10n.publishedPay(job.publishedPay) {
+                            Label(pay, systemImage: "banknote")
                                 .font(.caption)
-                                .foregroundStyle(sector == nil ? NativeDesign.muted : NativeDesign.accent)
+                                .foregroundStyle(NativeDesign.muted)
+                                .accessibilityIdentifier("cvResults.pay.\(job.id)")
                         }
                     }
                 }
@@ -184,13 +256,15 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
     @State private var feedback: String?
     let job: DiscoveryJob
     let restored: Bool
+    var cvMatch: CVJobSearch.MatchBasis? = nil
+    var cvCity: String? = nil
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let saved = applications.containsOpportunity(url: job.url)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
-                NavigationLink { NativeDiscoveryJobDetail(job: job, restored: restored) } label: {
+                NavigationLink { NativeDiscoveryJobDetail(job: job, restored: restored, cvMatch: cvMatch, cvCity: cvCity) } label: {
                     content()
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -1260,6 +1334,8 @@ private struct NativeDiscoveryJobDetail: View {
     /// The whole visible search was kept from an earlier check. Individual rows
     /// stay unmarked unless their own board was weakened.
     let restored: Bool
+    var cvMatch: CVJobSearch.MatchBasis? = nil
+    var cvCity: String? = nil
     @State private var saveMessage: String?
     @State private var saveFailed = false
     @State private var saveFocusRequest = 0
@@ -1285,7 +1361,7 @@ private struct NativeDiscoveryJobDetail: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, 8)
-                if tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
+                if cvMatch != nil || tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
                     let label = l10n(employerType.labelKey)
                     Label(label, systemImage: employerType.symbolName)
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -1306,6 +1382,22 @@ private struct NativeDiscoveryJobDetail: View {
                 if let employerDate = DiscoveryPresentation.employerDate(job) {
                     LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
                                    value: l10n.date(employerDate.date))
+                }
+                if let pay = l10n.publishedPay(job.publishedPay) {
+                    LabeledContent(l10n("Published pay"), value: pay)
+                        .accessibilityIdentifier("discovery.detail.publishedPay")
+                }
+            }
+            if let cvMatch {
+                Section(l10n("Why this job")) {
+                    Text(matchExplanation(cvMatch))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.detail.cvMatch")
+                    if let cvCity {
+                        Text(l10n.format("In your CV city, {0}.", [cvCity]))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.detail.cvCity")
+                    }
                 }
             }
             Section {
@@ -1383,6 +1475,16 @@ private struct NativeDiscoveryJobDetail: View {
                     saveFocused = true
                 }
             }
+    }
+
+    private func matchExplanation(_ reason: CVJobSearch.MatchBasis) -> String {
+        switch reason {
+        case .title(let role): return l10n.format("The job title matches role words from your CV, {0}.", [role])
+        case .healthcareOperations: return l10n("Healthcare operations matches a role in your CV.")
+        case .healthcareSupply: return l10n("Healthcare supply work matches a role in your CV.")
+        case .relatedRole: return l10n("The job title is related to a role in your CV.")
+        case .saudiOpening: return l10n("This is a recent opening in Saudi Arabia.")
+        }
     }
 
     private func saveCurrentJob() async {

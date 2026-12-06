@@ -1401,9 +1401,10 @@ private final class DiscoverySuite {
     }
     private func runEmployerTypeChecks() throws {
         let sample = fixture.jobs[0]
-        func posting(_ summary: String, title: String = "Fictional role", company: String = "Fictional employer") -> DiscoveryJob {
+        func posting(_ summary: String, title: String = "Fictional role", company: String = "Fictional employer",
+                     url: String? = nil) -> DiscoveryJob {
             DiscoveryJob(id: sample.id, sourceId: sample.sourceId, sourceName: sample.sourceName,
-                provider: sample.provider, title: title, company: company, url: sample.url,
+                provider: sample.provider, title: title, company: company, url: url ?? sample.url,
                 location: sample.location, country: sample.country, remote: sample.remote, summary: summary,
                 publishedAt: sample.publishedAt, updatedAt: sample.updatedAt, checkedAt: sample.checkedAt, stale: sample.stale)
         }
@@ -1427,6 +1428,18 @@ private final class DiscoverySuite {
             try check(DiscoveryPresentation.employerType(posting(summary)) == .government,
                 "An explicit employer government statement in the posting supplies the government label")
         }
+        for summary in [
+            "We are a privately held company with a Riyadh office.",
+            "Employer type: private-sector company.",
+            "نحن شركة خاصة مقرّها الرياض."
+        ] {
+            try check(DiscoveryPresentation.employerType(posting(summary)) == .privateSector,
+                      "An explicit private-sector claim supplies the private label")
+        }
+        for url in ["https://job-boards.greenhouse.io/tamara/jobs/12345", "https://apply.workable.com/foodics/j/FA123/"] {
+            try check(DiscoveryPresentation.employerType(posting("", url: url)) == .privateSector,
+                      "A verified private employer's own board supplies evidence without a description")
+        }
         for candidate in [
             posting("The employer posted an opening.", title: "Government Relations", company: "Startup Government Agency"),
             posting("We serve government clients and startup founders."),
@@ -1439,6 +1452,10 @@ private final class DiscoverySuite {
             posting("In this industry, another employer says \"we are a government agency\"."),
             posting("We are not a startup. Later our client says we are a startup."),
             posting("We are not a government agency; another employer says we are a government agency."),
+            posting("Employer type: private-sector client, agencies only."),
+            posting("We serve a private-sector employer."),
+            posting("We are a government agency. We are a privately held company."),
+            posting("", company: "Foodics", url: "https://careers.example.org/foodics/j/FA123/"),
             posting("We are a startup building software. We are a government agency serving citizens."),
             posting("")
         ] {
@@ -1504,7 +1521,13 @@ private final class DiscoverySuite {
         service.licensedCVJobs = [previous]
         await search.start()
         try check(search.matchingJobs.contains(previous), "A current licensed listing appears automatically from the CV")
-        let replacement = job("https://example.org/jobs/replacement")
+        let original = try JSONEncoder().encode(job("https://example.org/jobs/replacement"))
+        var wire = try JSONSerialization.jsonObject(with: original) as! [String: Any]
+        wire["publishedPay"] = ["min": 12_000, "max": 16_000, "currency": "SAR", "interval": "month"]
+        let replacement = try JSONDecoder().decode(DiscoveryJob.self, from: JSONSerialization.data(withJSONObject: wire))
+        try check(previous.publishedPay == nil &&
+                    replacement.publishedPay == PublishedPostingPay(min: 12_000, max: 16_000, currency: "SAR", interval: "month"),
+                  "Existing feeds and the additive published pay field both decode on the phone")
         service.licensedCVJobs = [replacement]
         await search.retry()
         try check(search.matchingJobs.filter { $0.provider == "headcount" } == [replacement],
@@ -1539,6 +1562,8 @@ private final class DiscoverySuite {
             let ranked = search.matchingJobs.filter { $0.provider == "headcount" }
             try check(ranked.first == expected && ranked.count == 3,
                       "The CV city is prioritized across languages while matches from other Saudi cities remain visible")
+            try check(search.results.contains { $0.job == expected && $0.inCVCity && $0.basis == .title("Software Engineer") },
+                      "The matching city and title are independently available to the job detail")
         }
         scenarios += 1
     }
@@ -1570,6 +1595,9 @@ private final class DiscoverySuite {
         let direct = Set(operations.matchingJobs.map { $0.id })
         try check(direct == Set([director.id, arabic.id]) && operations.otherJobs == [genericOperations],
                   "Clinical role equivalents match in both languages, while generic hospital operations stays related")
+        try check(operations.results.allSatisfy {
+            $0.basis == ($0.job == genericOperations ? .relatedRole : .healthcareOperations)
+        }, "Related openings and healthcare-equivalent matches keep distinct explanations")
 
         profile.targetRoles = "Healthcare Supply Operations"
         let supply = CVJobSearch(profile: profile, service: service)

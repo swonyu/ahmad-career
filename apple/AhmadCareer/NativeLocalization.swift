@@ -286,6 +286,28 @@ struct NativeCopy {
         formatter.dateTimeStyle = .named
         return formatter.localizedString(from: DateComponents(day: -days))
     }
+
+    func publishedPay(_ pay: PublishedPostingPay?) -> String? {
+        guard let pay, pay.currency.count == 3,
+              pay.currency.utf8.allSatisfy({ (65...90).contains($0) }) else { return nil }
+        let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...3)).locale(locale)
+        let amounts = [pay.min, pay.max].compactMap { $0 }
+        guard !amounts.isEmpty, amounts.allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
+        let amount: String
+        switch (pay.min, pay.max) {
+        case let (lower?, upper?) where lower <= upper:
+            amount = lower == upper ? lower.formatted(number) : lower.formatted(number) + "–" + upper.formatted(number)
+        case let (lower?, nil): amount = format("From {0}", [lower.formatted(number)])
+        case let (nil, upper?): amount = format("Up to {0}", [upper.formatted(number)])
+        default: return nil
+        }
+        switch pay.interval {
+        case "hour": return format("{0} {1} per hour", [amount, pay.currency])
+        case "month": return format("{0} {1} per month", [amount, pay.currency])
+        case "year": return format("{0} {1} per year", [amount, pay.currency])
+        default: return nil
+        }
+    }
 }
 
 

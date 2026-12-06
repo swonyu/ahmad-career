@@ -292,9 +292,49 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(government.label.contains(localized("Government role", "وظيفة حكومية")),
                 "A verified government posting has its bilingual sector label", app: app)
+            try require(privateSector.label.contains(localized("Private sector", "القطاع الخاص")),
+                "An explicitly private posting has its bilingual sector label", app: app)
             try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
                 "The CV results do not send jobseekers to external search screens", app: app)
             captureCV("home-cv-first-screen-" + language, app: app)
+            let filters = app.buttons["cvResults.filters"]
+            let activeFilters = app.staticTexts["cvResults.activeFilters"]
+            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
+            try wait("Government narrows the loaded jobs immediately", app: app) {
+                government.exists && !privateSector.exists &&
+                    activeFilters.exists && activeFilters.label.contains(localized("Government", "القطاع الحكومي"))
+            }
+            try selectCVFilter(app.buttons[localized("Private sector", "القطاع الخاص")], from: filters, app: app)
+            try wait("Private jobs exclude government and unconfirmed employers", app: app) {
+                privateSector.exists && !government.exists && !matchingJob.exists
+            }
+            try require(privateSector.label.contains("SAR"), "The card has the employer's published currency", app: app)
+            captureCV("home-cv-sector-filter-" + language, app: app)
+            try tap(privateSector, app: app)
+            let matchReason = app.staticTexts["discovery.detail.cvMatch"]
+            try reveal(matchReason, app: app)
+            try require(matchReason.label.localizedCaseInsensitiveContains("Software Engineer"),
+                "The detail names the CV role that matched the listing title", app: app)
+            let cityReason = app.staticTexts["discovery.detail.cvCity"]
+            try require(cityReason.exists, "The matched city is identified separately from the role", app: app)
+            let pay = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                "discovery.detail.publishedPay", "SAR")).firstMatch
+            try require(pay.exists,
+                "The exact posting's published pay is available in the app", app: app)
+            captureCV("home-cv-match-reason-" + language, app: app)
+            try chromeTap(app.navigationBars[localized("Opportunity", "فرصة")].buttons.firstMatch, app: app)
+            try selectCVFilter(app.buttons[localized("All sectors", "كل القطاعات")], from: filters, app: app)
+            let cityOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
+            try selectCVFilter(cityOption, from: filters, app: app)
+            try wait("The CV city filter keeps Riyadh and removes a job in Jeddah", app: app) {
+                activeFilters.exists && activeFilters.label.contains("Riyadh") &&
+                    privateSector.exists && widerJob.exists && !matchingJob.exists
+            }
+            try selectCVFilter(app.buttons[localized("Clear search filters", "مسح مرشحات البحث")], from: filters, app: app)
+            try wait("Clearing filters restores both sectors and other cities", app: app) {
+                government.exists && privateSector.exists && matchingJob.exists
+            }
             // The prefetched match makes the list longer. Scroll only after asserting it was loaded.
             try reveal(otherJob, app: app)
             try require(app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
@@ -307,6 +347,11 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             captureCV("home-cv-results-" + language, app: app)
             app.terminate()
         }
+    }
+
+    private func selectCVFilter(_ option: XCUIElement, from menu: XCUIElement, app: XCUIApplication) throws {
+        try chromeTap(menu, app: app)
+        try chromeTap(option, app: app)
     }
 
     func testHomeCVSearchReadsWordPhotoAndText() throws {

@@ -528,11 +528,13 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
              "https://example.org/jobs/fixture-enterprise")
         ]
         let matching = titles.contains { $0.localizedCaseInsensitiveContains("Software Engineer") }
-        let jobs = matching ? postings.map { id, title, company, url in
-            DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
+        let jobs: [DiscoveryJob] = matching ? postings.map { id, title, company, url in
+            let privateJob = id == "fixture-private"
+            return DiscoveryJob(id: "headcount:sa:" + id, sourceId: "headcount:sa", sourceName: "Headcount Labs",
                 provider: "headcount", title: title, company: company, url: url, location: "Riyadh, Saudi Arabia",
-                country: "SA", remote: nil, summary: "", publishedAt: published, updatedAt: nil, checkedAt: stamp,
-                stale: false, autoApplySupported: false)
+                country: "SA", remote: nil, summary: privateJob ? "We are a private-sector employer." : "",
+                publishedAt: published, updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false,
+                publishedPay: privateJob ? PublishedPostingPay(min: 12_000, max: 16_000, currency: "SAR", interval: "month") : nil)
         } : []
         return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
     }

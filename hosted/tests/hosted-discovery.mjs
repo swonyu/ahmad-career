@@ -87,8 +87,10 @@ try{
       employer_name: {state: 'known', value: 'Synthetic company'}, description: {value: 'Do not return the description'},
       postings: [{...posting, ...overrides}]
     });
+    const pay = {state: 'known', value: {min: 12000, max: 16000, currency: 'SAR', interval: 'month'}};
+    const recentCheck = {result: 'closed', checked_at: new Date(base - 3_600_000).toISOString()};
     const rows = [
-      job(1), job(1),
+      job(1, {pay}), job(1),
       job(2, {source_posted_at: new Date(base - 30 * 86_400_000).toISOString()}),
       job(3, {source_posted_at: null, first_seen_at: goodDate}),
       job(4, {location: {state: 'known', value: {country: 'AE', city: 'Dubai'}}}),
@@ -101,8 +103,14 @@ try{
       job(11, {attribution: {required: true}}),
       job(12, {
         posting_url: {state: 'known', value: 'https://careers.example.com/jobs/12'},
-        location: {state: 'known', value: {country: 'AE', city: 'Dubai', alternatives: [{country: 'SA', city: 'Jeddah'}]}}
-      })
+        location: {state: 'known', value: {country: 'AE', city: 'Dubai', alternatives: [{country: 'SA', city: 'Jeddah'}]}},
+        pay
+      }),
+      job(13, {latest_application_check: recentCheck, pay}),
+      job(14, {latest_application_check: {...recentCheck, result: 'broken'}, pay}),
+      job(15, {latest_application_check: {...recentCheck, checked_at: new Date(base - 2 * 86_400_000).toISOString()},
+        pay: {...pay, value: {...pay.value, min: 17000}}}),
+      job(16, {pay: {...pay, value: {...pay.value, ranges: [pay.value, {...pay.value, currency: 'USD'}]}}})
     ];
     let providerCalls = 0;
     const key = 'synthetic-headcount-key-for-fixture';
@@ -141,9 +149,15 @@ try{
     assert.match(active.headers.get('Link'), /rel="license"/);
     assert.equal(active.data.status, 'complete');
     assert.equal(active.data.limited, true);
-    assert.equal(active.data.jobs.length, 2);
+    assert.equal(active.data.jobs.length, 4);
     assert.equal(active.data.jobs[0].publishedAt, goodDate);
-    assert(active.data.jobs.some(job => job.location === 'Jeddah, Saudi Arabia'));
+    assert.deepEqual(active.data.jobs[0].publishedPay, pay.value);
+    const jeddah = active.data.jobs.find(job => job.location === 'Jeddah, Saudi Arabia');
+    assert(jeddah);
+    assert.equal(jeddah.publishedPay, undefined, 'Do not attribute cross-country pay to a Saudi worksite');
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000015'))?.publishedPay, undefined);
+    assert.equal(active.data.jobs.find(job => job.id.endsWith('000016'))?.publishedPay, undefined);
+    assert(!active.data.jobs.some(job => /00001[34]$/.test(job.id)), 'Omit postings with fresh closed or broken applications');
     assert.equal(active.data.jobs[0].autoApplySupported, false);
     assert.equal(active.data.jobs[0].summary, '');
     assert(!JSON.stringify(active.data).includes(key));
