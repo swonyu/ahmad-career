@@ -152,12 +152,27 @@ function headcountRequest(titles, now) {
   return {url, limited: selected.length < titles.length};
 }
 
+function hasPublicContact(value) {
+  return /@|(?:\+966|0)\s*5(?:[\s.-]?\d){8}/u.test(value);
+}
+
 function headcountPostingURL(raw) {
   if (typeof raw !== 'string' || raw.length > 2048 || /[\s\\\x00-\x1f\x7f]/.test(raw)) return null;
   try {
     const url = new URL(raw), host = url.hostname;
     if (url.protocol !== 'https:' || url.username || url.password || url.port || !/^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/.test(host) ||
         host === 'linkedin.com' || host.endsWith('.linkedin.com') || /\.(?:local|internal|localhost)$/.test(host)) return null;
+    const privatePath = /^(?:invites?|invitations?|candidates?|applicants?|auth|session|reset|verify|magic-link|personal-invite|password[-_]reset)(?:[-_].*)?$/i;
+    for (const rawPart of url.pathname.split('/')) {
+      const part = decodeURIComponent(rawPart);
+      if (part === '.' || part === '..' || /[@%/\\]/u.test(part) || privatePath.test(part)) return null;
+    }
+    const postingKeys = new Set(['jobid', 'ghjid', 'job', 'postingid', 'requisitionid', 'reqid', 'positionid', 'vacancyid', 'jobreqid', 'source', 'leversource', 'leverorigin']);
+    for (const [key, value] of url.searchParams) {
+      const normalized = key.toLowerCase().replace(/[_-]/g, '');
+      if ((!postingKeys.has(normalized) && !/^utm_(?:source|medium|campaign|term|content|id)$/i.test(key)) ||
+          !/^[a-z0-9._~-]{1,150}$/i.test(value) || hasPublicContact(value)) return null;
+    }
     url.hash = '';
     return url.href;
   } catch { return null; }
@@ -193,7 +208,7 @@ function headcountJobs(data, now) {
         row.currentness !== 'current' || row.stale !== false || !Array.isArray(row.postings) ||
         row.title?.state !== 'known') continue;
     const title = plain(row.title?.value, 250);
-    if (!title) continue;
+    if (!title || hasPublicContact(title)) continue;
     let candidate;
     for (const posting of row.postings.slice(0, 40)) {
       if (posting?.posting_status !== 'listed' || posting.location?.state !== 'known' ||
@@ -211,6 +226,7 @@ function headcountJobs(data, now) {
       if (!url || (candidate && candidate.publishedAt >= publishedAt)) continue;
       if (posting.attribution?.required === true) { needsAttribution = true; continue; }
       const city = plain(location.city, 150);
+      if (hasPublicContact(city)) continue;
       const pay = publishedSaudiPay(posting, primary);
       candidate = {id: SAUDI_CV_SOURCE + ':' + row.job_id.toLowerCase(), sourceId: SAUDI_CV_SOURCE,
         sourceName: 'Headcount Labs', provider: 'headcount', attribution: HEADCOUNT_ATTRIBUTION,

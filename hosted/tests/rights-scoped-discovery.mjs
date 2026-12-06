@@ -86,6 +86,32 @@ test('configured feed returns only recent Saudi source links without excluded em
   assert.equal(seen[0].options.headers.Authorization, 'Bearer fictional-fixture-key');
 });
 
+test('contact-bearing Headcount records and private posting links stay out of the public feed', async () => {
+  const recent = new Date(now - 86_400_000).toISOString();
+  const emailTitle = row(11, recent);
+  emailTitle.title.value = 'Email fictional@example.org about this role';
+  const emailLink = row(12, recent);
+  emailLink.postings[0].posting_url.value = 'https://careers.example.org/jobs/12?contactEmail=fictional%40example.org';
+  const inviteLink = row(13, recent);
+  inviteLink.postings[0].posting_url.value = 'https://careers.example.org/invite/13';
+  const phoneTitle = row(15, recent);
+  phoneTitle.title.value = 'Call +966 50 123 4567 for this role';
+  const emailCity = row(16, recent);
+  emailCity.postings[0].location.value.city = 'fictional@example.org';
+  const encodedContact = row(17, recent);
+  encodedContact.postings[0].posting_url.value = 'https://careers.example.org/jobs/%2540fictional';
+  const clean = row(14, recent);
+  clean.postings[0].posting_url.value = 'https://careers.example.org/jobs/14?jobId=14';
+  const handler = createDiscoveryHandler({clock: () => now,
+    fetchImpl: async () => Response.json({data: [emailTitle, emailLink, inviteLink, phoneTitle, emailCity, encodedContact, clean], next_cursor: null})});
+  const response = await request(handler, '/api/discovery/saudi-cv?title=Software+Engineer',
+    {DB: db, CAREER_HEADCOUNT_API_KEY: 'fictional-fixture-key'});
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.jobs.map(job => job.url), ['https://careers.example.org/jobs/14?jobId=14']);
+  assert(!JSON.stringify(result).includes('fictional@example.org'));
+});
+
 test('provider quota pause surfaces a retry state instead of zero jobs', async () => {
   const handler = createDiscoveryHandler({clock: () => now, fetchImpl: async () =>
     Response.json({error: 'fixture quota'}, {status: 429, headers: {'Retry-After': '120'}})});
