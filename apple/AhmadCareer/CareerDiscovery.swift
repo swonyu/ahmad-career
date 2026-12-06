@@ -831,6 +831,26 @@ enum SaudiCVEmployerBoards {
         stride(from: 0, to: sapTilePageSize * sapTileMaximumPages, by: sapTilePageSize).map { $0 }
     }
 
+    enum OraclePageProgress: Equatable {
+        case next(Int)
+        case complete
+        case incomplete
+    }
+
+    /// Oracle can return fewer rows than the requested page size while its nested
+    /// TotalJobsCount still advertises more matches. Advance by rows actually
+    /// returned, not by the requested limit, and keep the request count bounded.
+    static func oraclePageProgress(offset: Int, returnedCount: Int, total: Int, limit: Int,
+                                   hasRemainingPageBudget: Bool) -> OraclePageProgress {
+        guard offset >= 0, returnedCount >= 0, total >= 0, limit > 0, returnedCount <= limit else {
+            return .incomplete
+        }
+        let nextOffset = offset + returnedCount
+        if nextOffset >= total { return .complete }
+        guard returnedCount > 0, nextOffset > offset, hasRemainingPageBudget else { return .incomplete }
+        return .next(nextOffset)
+    }
+
     private static let oracleBoards = [
         (id: "tamer", origin: "https://eenp.fa.em3.oraclecloud.com", site: "CX_1", employer: "Tamer Group"),
         (id: "aramco-digital", origin: "https://fa-exrn-saasfaprod1.fa.ocs.oraclecloud.com", site: "CX_5001", employer: "Aramco Digital"),
@@ -1098,7 +1118,9 @@ enum SaudiCVEmployerBoards {
                                session: URLSession, now: Date) async -> Snapshot {
         var snapshot = Snapshot()
         let limit = 100
-        for offset in stride(from: 0, to: 300, by: limit) {
+        let maximumPages = 3
+        var offset = 0
+        for pageIndex in 0..<maximumPages {
             var url = URLComponents(string: origin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions")!
             url.queryItems = [
                 URLQueryItem(name: "onlyData", value: "true"),
@@ -1123,9 +1145,20 @@ enum SaudiCVEmployerBoards {
                                    title: row["Title"], location: location.isEmpty ? "Saudi Arabia" : location,
                                    published: row["PostedDate"], url: origin + "/hcmUI/CandidateExperience/en/sites/\(site)/job/\(id)", now: now)
                 }
-                if offset + rows.count >= total { return snapshot }
-                if rows.count < limit { break }
-            } catch { break }
+                switch oraclePageProgress(offset: offset, returnedCount: rows.count, total: total, limit: limit,
+                                          hasRemainingPageBudget: pageIndex + 1 < maximumPages) {
+                case .complete:
+                    return snapshot
+                case .next(let nextOffset):
+                    offset = nextOffset
+                case .incomplete:
+                    snapshot.incomplete = true
+                    return snapshot
+                }
+            } catch {
+                snapshot.incomplete = true
+                return snapshot
+            }
         }
         snapshot.incomplete = true
         return snapshot
