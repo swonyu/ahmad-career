@@ -1592,6 +1592,27 @@ private final class DiscoverySuite {
             "An older result without employer-type evidence remains readable and unlabeled")
         scenarios += 1
     }
+    private func runSaudiWorksiteEvidenceChecks() throws {
+        let fixtures: [(String, String?, Bool)] = [
+            ("Dubai, United Arab Emirates", "SA", false), ("دبي، الإمارات العربية المتحدة", "SA", false),
+            ("Lyon, France", "SA", false), ("Port of Spain, Trinidad and Tobago", "SA", false), ("Riyadh, UAE", "SA", false), ("Dubai", "SA", false),
+            ("Outside Riyadh, Saudi Arabia", "SA", true), ("خارج الرياض، السعودية", nil, true),
+            ("Outside Riyadh", nil, false), ("Outside of the Kingdom of Saudi Arabia", "SA", false),
+            ("خارج المملكة العربية السعودية", "SA", false), ("Remote within Saudi Arabia", "SA", true),
+            ("Riyadh or Dubai, UAE", nil, true), ("Dubai, UAE / Jeddah", "SA", true),
+            ("Riyadh, Saudi Arabia", "AE", false), ("Remote", nil, false), ("Olaya", "SA", true),
+            ("Bahrain Causeway, Khobar", "SA", true)
+        ]
+        for (location, country, expected) in fixtures {
+            try check(SaudiJobLocation.containsSaudiWorksite(location, country: country) == expected,
+                      "Saudi worksite evidence agrees with the fictional posting at " + location)
+        }
+        let riyadh = SaudiJobLocation.preferredCityMatcher(for: "Riyadh")
+        try check(riyadh.map { !SaudiJobLocation.matchesCity("Outside Riyadh, Saudi Arabia", using: $0) &&
+                  !SaudiJobLocation.matchesCity("خارج الرياض، السعودية", using: $0) } == true,
+                  "Excluding a city keeps a Saudi-wide posting outside the city filter")
+        scenarios += 1
+    }
     private func runOracleDownloaderChecks() async throws {
         let now = Date()
         let formatter = ISO8601DateFormatter()
@@ -1663,10 +1684,15 @@ private final class DiscoverySuite {
             defer { session.invalidateAndCancel() }
 
             let service = DiscoveryStub(fixture)
-            service.handle = { _, _ in
+            let emptySources = fixture.sources.map { source in
+                DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
+                    status: "fresh", checkedAt: formatter.string(from: now), availableCount: 0, matchedCount: 0,
+                    limited: false, error: nil)
+            }
+            service.handle = { query, _ in
                 DiscoveryPage(ok: true, version: 1, generatedAt: formatter.string(from: now),
-                    status: "complete", jobs: [], sources: [], nextCursor: nil, totalMatches: 0,
-                    limited: false, notice: "Fictional empty hosted boards")
+                    status: "complete", jobs: [], sources: emptySources.filter { query.sources.contains($0.id) },
+                    nextCursor: nil, totalMatches: 0, limited: false, notice: "Fictional empty hosted boards")
             }
             var profile = PhoneApplicationProfile()
             profile.headline = "Software Engineer"; profile.city = "Riyadh"
@@ -1959,6 +1985,7 @@ private final class DiscoverySuite {
     }
 
     func run() async throws {
+        try runSaudiWorksiteEvidenceChecks()
         try await runOracleDownloaderChecks()
         try runEmployerTypeChecks()
         try await runHealthcareCVChecks()

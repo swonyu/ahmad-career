@@ -717,17 +717,46 @@ enum SaudiJobLocation {
         "hofuf|الهفوف", "al[ -]?ahsa|الاحساء", "al[ -]?ula|العلا", "al[ -]?kharj|الخرج",
         "neom|نيوم", "khafji|الخفجي", "hafar al batin|حفر الباطن"
     ]
-    private static let worksitePattern = bounded("saudi arabia|ksa|sau|"
-        + cityAliases.joined(separator: "|") + "|السعودية")
+    private static let countryTerms = "saudi arabia|kingdom of saudi arabia|ksa|sau|السعودية|المملكة العربية السعودية"
+    private static let exclusion = #"(?:outside(?: of)?|except|excluding|خارج|باستثناء)\s+(?:the\s+)?"#
+    private static let worksitePattern = bounded(countryTerms + "|" + cityAliases.joined(separator: "|"))
+    private static let excludedCountryPattern = bounded(exclusion + "(?:" + countryTerms + "|المملكة)")
+    private static let excludedCityPattern = bounded(exclusion + "(?:" + cityAliases.joined(separator: "|") + ")")
+
+    // Board metadata can say SA while a complete address field names another country.
+    // Compare complete fields so names inside a street or employer are not country evidence.
+    private static let foreignAddressFields: Set<String> = {
+        let locales = [Locale(identifier: "en"), Locale(identifier: "ar")]
+        var fields = Set(["uae", "u.a.e.", "الامارات", "uk", "usa", "dubai", "دبي", "abu dhabi", "ابو ظبي",
+                          "doha", "الدوحة", "manama", "المنامة", "muscat", "مسقط"])
+        for region in Locale.Region.isoRegions where region.identifier != "SA" && region.identifier.count == 2 {
+            for locale in locales {
+                if let name = locale.localizedString(forRegionCode: region.identifier) { fields.insert(normalized(name)) }
+            }
+        }
+        return fields
+    }()
+    private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]")
 
     static func containsSaudiWorksite(_ location: String, country: String?) -> Bool {
+        let hasCountry = !(country ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if hasCountry && !isSaudiCountry(country ?? "") { return false }
         let text = normalized(location)
-        let exclusions = #"(?:outside|except|excluding)\s+(?:of\s+)?(?:saudi arabia|ksa|riyadh)|(?:خارج|باستثناء)\s+(?:السعودية|الرياض|المملكة)"#
-        guard text.range(of: exclusions, options: .regularExpression) == nil else { return false }
-        if let country, !country.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return isSaudiCountry(country)
+        // Evaluate alternative worksites individually. A location such as "Riyadh, UAE"
+        // conflicts within one address, while "Riyadh or Dubai, UAE" offers a Saudi site.
+        let alternatives = text.replacingOccurrences(of: #"\s+(?:or|او)\s+|[;/|؛]"#, with: "\n", options: .regularExpression)
+        var hasContradiction = false
+        for part in alternatives.components(separatedBy: "\n") {
+            let fields = part.components(separatedBy: addressDelimiters).map { $0.trimmingCharacters(in: .whitespaces) }
+            if part.range(of: excludedCountryPattern, options: .regularExpression) != nil ||
+                fields.contains(where: foreignAddressFields.contains) {
+                hasContradiction = true
+                continue
+            }
+            let positive = part.replacingOccurrences(of: excludedCityPattern, with: "", options: .regularExpression)
+            if positive.range(of: worksitePattern, options: .regularExpression) != nil { return true }
         }
-        return text.range(of: worksitePattern, options: .regularExpression) != nil
+        return hasCountry && !hasContradiction
     }
 
     static func isSaudiCountry(_ country: String) -> Bool {
