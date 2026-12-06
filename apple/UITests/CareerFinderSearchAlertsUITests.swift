@@ -9,7 +9,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
 
     private func launch(fixture: String, sequence: String, time: TimeInterval, connected: Bool = false,
                         denied: Bool = false, partial: Bool = false, parallel: Bool = false,
-                        staleCached: Bool = false, failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en",
+                        staleCached: Bool = false, paginated: Bool = false, legacyWatch: Bool = false,
+                        failOnce: Bool = false, acceptThenFailOnce: Bool = false, language: String = "en",
                         openSavedAlert: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
@@ -23,6 +24,8 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         if partial { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARTIAL"] = "1" }
         if parallel { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PARALLEL_CHECKS"] = "1" }
         if staleCached { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_STALE_CACHED"] = "1" }
+        if paginated { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_PAGINATED"] = "1" }
+        if legacyWatch { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_LEGACY_WATCH"] = "1" }
         if failOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_FAIL_ONCE"] = "1" }
         if acceptThenFailOnce { app.launchEnvironment["CAREER_UI_SEARCH_ALERT_ACCEPT_THEN_FAIL_ONCE"] = "1" }
         if openSavedAlert { app.launchEnvironment["CAREER_UI_OPEN_SAVED_SEARCH_ALERT"] = "1" }
@@ -140,6 +143,35 @@ final class CareerFinderSearchAlertsUITests: XCTestCase {
         waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
         XCTAssertTrue(app.staticTexts["discovery.alerts.newCount"].exists,
             "The unchanged baseline must still detect the role after a fresh complete source check")
+    }
+
+    func testFreshToCachedPaginationUsesServerClockAndDoesNotRepeat() {
+        let fixture = UUID().uuidString
+        // Intentionally ahead of the fictional server's 2026-11-21 timestamp.
+        let start: TimeInterval = 1_800_900_000
+        print("SEARCH_ALERT_PAGINATION_FIXTURE=\(fixture)")
+        var app = launch(fixture: fixture, sequence: "ab", time: start, paginated: true, legacyWatch: true)
+        tap("discovery.search", in: app)
+        tap("discovery.alerts.enable", in: app)
+        waitFor("discovery.alerts.status", containing: "Earlier matches will not trigger", in: app)
+        app.terminate()
+
+        // A pre-upgrade watch must retain its baseline until fresh server evidence arrives.
+        app = launch(fixture: fixture, sequence: "bc", time: start + 6 * 60 * 60, staleCached: true)
+        waitFor("discovery.alerts.status", containing: "No alert was sent", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists)
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "bc", time: start + 7 * 60 * 60, paginated: true)
+        waitFor("discovery.alerts.newCount", containing: "One new match", in: app)
+        XCTAssertTrue(app.staticTexts["discovery.alerts.newCount"].exists,
+            "The new role on the cached second page must survive a device clock ahead of the server")
+        app.terminate()
+
+        app = launch(fixture: fixture, sequence: "cb", time: start + 13 * 60 * 60, paginated: true)
+        waitFor("discovery.alerts.status", containing: "No new matches", in: app)
+        XCTAssertFalse(app.staticTexts["discovery.alerts.newCount"].exists,
+            "Reordered pages from an already-seen board snapshot must not repeat the alert")
     }
 
     func testWatchedSearchIdentifiesItsEmployerInEnglishAndArabic() {
