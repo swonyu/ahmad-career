@@ -1305,6 +1305,7 @@ final class CVJobSearch: ObservableObject {
         "assistant", "manager", "director", "head", "supervisor", "trainee", "apprentice",
         "مساعد", "مساعدة", "مدير", "مديرة", "رئيس", "رئيسة", "مشرف", "مشرفة"
     ]
+    private static let recruiterTerms: Set<String> = ["recruiter", "recruiters"]
 
     // A leading occupation can make a later Arabic alias its subject or department:
     // "مدرس محاسبة" is a teacher, while "محاسبة في مدرسة" is an accountant.
@@ -1336,7 +1337,10 @@ final class CVJobSearch: ObservableObject {
             return [aliases[arabic ? 0 : 1].label]
         }
 
-        func hasConflictingArabicContext(_ title: [String], rawTitle: String) -> Bool {
+        func hasConflictingContext(_ title: [String], rawTitle: String) -> Bool {
+            // In “Accountant Recruiter”, accountant is the recruiting specialty.
+            if CVJobSearch.recruiterTerms.isDisjoint(with: title)
+                != CVJobSearch.recruiterTerms.isDisjoint(with: occupation) { return true }
             let tokens = CVJobSearch.aliasWords(title)
             for head in CVJobSearch.arabicContextHeads where tokens.starts(with: head) {
                 let subject = Array(tokens.dropFirst(head.count))
@@ -1364,14 +1368,13 @@ final class CVJobSearch: ObservableObject {
 
         func match(_ title: [String], rawTitle: String) -> MatchBasis? {
             if CVJobSearch.isSoftwareEducationField(occupation)
-                || hasConflictingArabicContext(title, rawTitle: rawTitle) { return nil }
+                || hasConflictingContext(title, rawTitle: rawTitle) { return nil }
             if occupation.isEmpty { return program == nil ? nil : .title(label) }
-            if aliases.isEmpty {
-                return CVJobSearch.contains(occupation, in: title) ? .title(label) : nil
-            }
             let tokens = CVJobSearch.aliasWords(title)
             let qualifiers = CVJobSearch.titleQualifiers.intersection(tokens)
             let exact = CVJobSearch.aliasWords(occupation)
+            // Unlisted occupations use a complete phrase, like listed aliases.
+            // Prefix overlap would treat “nursery” as “nurse” or “accounting” as “account”.
             if CVJobSearch.phraseRange(exact, in: tokens) != nil, qualifiers.isSubset(of: exact) {
                 return .title(label)
             }
@@ -1399,6 +1402,7 @@ final class CVJobSearch: ObservableObject {
     private static let trainingWords: Set<String> = ["trainee", "apprentice", "intern", "internship", "graduate", "تدريب", "متدرب", "متدربة"]
     private static let nonSoftwareDevelopment = [
         "business developer", "business development", "property developer", "real estate developer", "sales developer",
+        "content developer", "curriculum developer",
         "مطور أعمال", "مطورة أعمال", "تطوير أعمال", "مطور عقاري", "مطورة عقارية",
         "مطور محتوى", "مطورة محتوى", "مطور مناهج", "مطورة مناهج"
     ].map { aliasWords(words($0)) }
@@ -1675,7 +1679,7 @@ final class CVJobSearch: ObservableObject {
             let posting = Self.trainingTitle(title)
             let eligible = targets.filter { $0.program == posting.program }
             let fallbackTargets = eligible.filter {
-                !$0.hasConflictingArabicContext(posting.occupation, rawTitle: job.title)
+                !$0.hasConflictingContext(posting.occupation, rawTitle: job.title)
             }
             if posting.program == nil && !seeksGenericTraining && !terms.isDisjoint(with: Self.trainingWords) { continue }
             if (healthcare || healthcareSupplyTarget) && !seeksCommercialRole &&

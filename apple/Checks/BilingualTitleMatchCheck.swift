@@ -149,6 +149,29 @@ private struct BilingualTitleMatchCheck {
             result.append(TitleCase(id: "lead." + item.0, role: item.1, title: item.2,
                 expected: item.3, cohort: "lead-regression", expectedBasis: item.4))
         }
+        let precision = [
+            ("accountant-recruiter", "Accountant", "Accountant Recruiter", "excluded"),
+            ("nurse-recruiter", "Nurse", "Nurse Recruiter", "excluded"),
+            ("data-recruiter", "Data Engineer", "Data Engineering Recruiter", "excluded"),
+            ("software-recruiter", "Software Engineer", "Backend Developer Recruiter", "excluded"),
+            ("recruiter-target", "Software Engineer, Recruiter", "Software Engineer Recruiter", "direct"),
+            ("recruiter-fallback", "Software Engineer Recruiter", "Backend Developer", "excluded"),
+            ("curriculum-developer", "Software Engineer", "Curriculum Developer", "excluded"),
+            ("content-developer", "Software Engineer", "Training Content Developer", "excluded"),
+            ("content-platform", "Software Engineer", "Software Developer – Content Platform", "related"),
+            ("software-specialty", "Software Engineer", "Business Intelligence Developer", "related"),
+            ("nursery-prefix", "Nurse", "Nursery Teacher", "excluded"),
+            ("nursing-specialty", "Nurse", "Nurse – Emergency Department", "direct"),
+            ("unlisted-head", "Nurse", "Head Nurse", "excluded"),
+            ("unlisted-manager", "Data Engineer", "Data Engineer Manager", "excluded"),
+            ("unlisted-manager-target", "Data Engineer Manager", "Data Engineer Manager", "direct"),
+            ("unlisted-specialty", "Data Engineer", "Senior Data Engineer – Analytics Platform", "direct"),
+            ("accounting-prefix", "Account Manager", "Accounting Manager", "excluded")
+        ]
+        for (id, role, title, expectation) in precision {
+            result.append(TitleCase(id: "precision." + id, role: role, title: title,
+                expected: expectation, cohort: "role-precision"))
+        }
         return result
     }
     static let iso = ISO8601DateFormatter()
@@ -263,6 +286,7 @@ private struct BilingualTitleMatchCheck {
         }
         let guardRows = rows.filter { $0["cohort"] as? String == "context-guard" }
         let leadRows = rows.filter { $0["cohort"] as? String == "lead-regression" }
+        let precisionRows = rows.filter { $0["cohort"] as? String == "role-precision" }
         let failedControls = controls.filter { $0["pass"] as? Bool == false }
         let summary: [String: Any] = [
             "scope": "Area 21: synthetic English-CV to Arabic-job title matching, not parsing or live coverage",
@@ -276,6 +300,8 @@ private struct BilingualTitleMatchCheck {
             "contextGuardFailures": guardRows.filter { $0["pass"] as? Bool == false }.count,
             "leadRegressionCases": leadRows.count,
             "leadRegressionFailures": leadRows.filter { $0["pass"] as? Bool == false }.count,
+            "rolePrecisionCases": precisionRows.count,
+            "rolePrecisionFailures": precisionRows.filter { $0["pass"] as? Bool == false }.count,
             "auxiliaryChecks": controls.count, "auxiliaryFailures": failedControls.count,
             "seconds": Date().timeIntervalSince(start)
         ]
