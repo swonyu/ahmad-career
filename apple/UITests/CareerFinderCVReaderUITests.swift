@@ -1453,8 +1453,16 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
                 "Menu scrolling uses its visible popup bounds", app: app)
-            if bounds.contains(option.frame) && whole(option, app: app, chrome: true) {
-                try chromeTap(option, app: app)
+            if bounds.contains(option.frame) && app.frame.contains(option.frame) {
+                if option.isHittable {
+                    try chromeTap(option, app: app)
+                } else {
+                    // A visible system Menu row can lose isHittable after the List scrolls.
+                    let frame = option.frame
+                    app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: frame.midX - app.frame.minX,
+                                             dy: frame.midY - app.frame.minY)).tap()
+                }
                 return
             }
             let frame = option.frame
