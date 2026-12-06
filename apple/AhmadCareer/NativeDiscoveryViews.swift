@@ -559,7 +559,10 @@ struct NativeCVJobResults: View {
 }
 
 private struct NativePublishedJobTerms: View {
+    enum Presentation: Equatable { case result, detail }
+
     let job: DiscoveryJob
+    var presentation: Presentation = .result
     @NativeLocalization private var l10n
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -579,12 +582,16 @@ private struct NativePublishedJobTerms: View {
         }
     }
 
+    private var accessibilityPrefix: String {
+        presentation == .detail ? "discovery.detail" : "cvResults.job"
+    }
+
     @ViewBuilder private var terms: some View {
         if let employment {
-            Text(verbatim: employment).accessibilityIdentifier("cvResults.job.employment." + job.id)
+            Text(verbatim: employment).accessibilityIdentifier(accessibilityPrefix + ".employment." + job.id)
         }
         if let experience {
-            Text(verbatim: experience).accessibilityIdentifier("cvResults.job.experience." + job.id)
+            Text(verbatim: experience).accessibilityIdentifier(accessibilityPrefix + ".experience." + job.id)
         }
     }
 
@@ -594,17 +601,19 @@ private struct NativePublishedJobTerms: View {
 
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                stacked
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { terms }.fixedSize()
+            if employment != nil || experience != nil {
+                if presentation == .detail || dynamicTypeSize.isAccessibilitySize {
                     stacked
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { terms }.fixedSize()
+                        stacked
+                    }
                 }
             }
         }
-        .font(.caption)
-        .foregroundStyle(NativeDesign.muted)
+        .font(presentation == .detail ? .body : .caption)
+        .foregroundStyle(presentation == .detail ? NativeDesign.text : NativeDesign.muted)
     }
 }
 
@@ -1887,6 +1896,9 @@ private struct NativeDiscoveryJobDetail: View {
                 if let pay = l10n.publishedPay(job.publishedPay) {
                     LabeledContent(l10n("Published pay"), value: pay)
                         .accessibilityIdentifier("discovery.detail.publishedPay")
+                }
+                if job.publishedEmploymentType != nil || job.publishedExperience != nil {
+                    NativePublishedJobTerms(job: job, presentation: .detail)
                 }
             }
             if let cvMatch {
