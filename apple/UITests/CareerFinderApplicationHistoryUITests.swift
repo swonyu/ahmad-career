@@ -470,6 +470,38 @@ final class CareerFinderApplicationHistoryUITests: ApplicationHistoryUITestCase 
     func testEnglishApplicationHistoryAcceptance() throws { try after(language: "en") }
     func testArabicApplicationHistoryAcceptance() throws { try after(language: "ar") }
 
+    func testEnglishManualAppliedRecordIsNotSubmissionReceipt() throws {
+        begin(language: "en", phase: "after")
+        let app = try launch()
+        try openManual(app)
+        try chromeTap(item("record.edit", app: app), app: app)
+        let editorTitle = localized("Your application record", "سجل تقديمك")
+        modalNavigationTitle = editorTitle
+        try wait("The manual record editor is open before changing its stage", app: app) {
+            navigationBars(editorTitle, app: app).count == 1
+        }
+        try tap(item("record.stage", app: app), app: app)
+        let applied = app.buttons.matching(NSPredicate(format: "label == %@", "Applied")).element
+        try wait("The Applied stage option is available", app: app) { applied.exists && applied.isHittable }
+        try tap(applied, app: app)
+        let save = navigationBars(editorTitle, app: app).buttons.matching(NSPredicate(format: "identifier == %@", "record.save")).element
+        try chromeTap(save, app: app)
+        try wait("The saved record editor closes", app: app) {
+            modalIsClosed(editorTitle, app: app) && item("record.edit", app: app).exists
+        }
+        modalNavigationTitle = nil
+        try tab("Apply", "التقديم", app: app)
+        let marked = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You marked this as applied")).firstMatch
+        try wait("The opportunity row reflects its private applied record", app: app) { marked.exists }
+        let activity = app.buttons.matching(NSPredicate(format: "label == %@", "Activity")).firstMatch
+        try chromeTap(activity, app: app)
+        let manualReceipt = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", manualTitle)).firstMatch
+        try wait("The manual applied record is excluded from provider submission receipts", app: app) {
+            !manualReceipt.exists
+        }
+        app.terminate()
+    }
+
     private func hiddenReceipt(language: String) throws {
         begin(language: language, phase: "after")
         var app = try launch()
