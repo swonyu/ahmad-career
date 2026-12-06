@@ -1379,6 +1379,7 @@ final class CVJobSearch: ObservableObject {
         defer {
             if Task.isCancelled {
                 started = false
+                incomplete = true
                 results.removeAll { $0.job.provider == "headcount" }
             }
             isLoading = false
