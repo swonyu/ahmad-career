@@ -17,6 +17,8 @@ enum JobPostingAnalysis {
         case eligibility
     }
 
+    // Display the whole excerpt, including conditions or negation, under its category.
+    // An absent category has no recognized evidence in the analyzed text.
     struct PostingFact: Hashable, Sendable {
         let kind: PostingFactKind
         let excerpt: String
@@ -37,7 +39,8 @@ enum JobPostingAnalysis {
     static func analyze(_ source: Source, locale: Locale, comparing skills: [String] = [], useAppleIntelligence: Bool = true) async -> Result {
         let excerpts = candidateExcerpts(from: source.description)
         let evidence = exactSkillEvidence(skills, in: excerpts)
-        let facts = extractPostingFacts(from: excerpts)
+        // Classifications need complete source context; a preview can end inside a qualifier.
+        let facts = extractPostingFacts(from: factExcerpts(from: source.description))
         let quoted = Set(evidence.map(\.excerpt))
         let remaining = excerpts.filter { !quoted.contains($0) }
         #if os(iOS) && canImport(FoundationModels)
@@ -52,17 +55,31 @@ enum JobPostingAnalysis {
     }
 
     static func extractPostingFacts(from excerpts: [String]) -> [PostingFact] {
+        // Recognize a statement about this job, not duties involving remote teams or hybrid technology.
+        let mode = #"(?:remote|hybrid|on[ -]?site|in[ -]?office)"#
+        let modifiers = #"(?:(?:not|fully|entirely|primarily|mostly)\s+){0,2}"#
+        let englishTail = #"(?=$|[.,;:!?]|\s+(?:only|during|after|before|until|with|in|from|within|but|and|or|subject\s+to)\b)"#
+        let arabicMode = #"(?:عن\s+بعد|هجين(?:ة)?|حضوري(?:ة|ا)?|من\s+المنزل|من\s+المكتب)"#
+        let arabicTail = #"(?=$|[.,;:!?،؛؟]|\s+(?:فقط|خلال|بعد|قبل|حتى|في|مع|او|داخل|اثناء)\b)"#
+        let arrangements = [
+            #"(?:(?:this|the)\s+)?(?:role|job|position)\s+is\s+"# + modifiers + mode + englishTail,
+            #"(?:work(?:ing)?\s+(?:arrangement|mode|model|location)|workplace\s+type)\s*:\s*"# + modifiers + mode + englishTail,
+            #"you\s+will\s+work\s+(?:remotely|from\s+home|on[ -]?site|in\s+the\s+office)"# + englishTail,
+            #"(?:(?:نمط|نظام|طبيعة|مكان)\s+العمل\s*:\s*|العمل\s+(?:(?:هو|يكون|سيكون)\s+)?|(?:هذه\s+)?الوظيفة\s+(?:هي\s+)?)(?:(?:ليس|غير)\s+)?"# + arabicMode + arabicTail
+        ].joined(separator: "|")
         let patterns: [(PostingFactKind, String)] = [
             (.experience, #"(?:\b\d{1,2}\s*\+?\s*(?:-|to)\s*\d{1,2}\s+years?\b|\b\d{1,2}\s*\+?\s+years?\s+(?:of\s+)?experience\b|\bexperience\s+(?:of\s+)?(?:at\s+least\s+)?\d{1,2}\s*\+?\s+years?\b|\bminimum\s+of\s+\d{1,2}\s+years?\b|\d{1,2}\s*\+?\s*سنوات?\s+(?:من\s+)?الخبرة|خبرة\s+لا\s+تقل\s+عن\s+\d{1,2})"#),
-            (.workArrangement, #"(?:\bremote\b|\bwork\s+from\s+home\b|\bhybrid\b|\bon[ -]?site\b|\bin[ -]?office\b|عن\s+بعد|هجين|حضوري|من\s+المكتب)"#),
+            (.workArrangement, #"^(?:[-*•]\s*)?(?:"# + arrangements + ")"),
             (.eligibility, #"(?:\bsaudi\s+nationals?\s+only\b|\bsaudi\s+citizens?\s+only\b|\bnationality\s+requirement\b|\bcitizenship\s+required\b|\bwork\s+authori[sz]ation\b|\bvalid\s+(?:work\s+)?visa\b|\bvisa\s+sponsorship\b|\bmust\s+be\s+authorized\s+to\s+work\b|\btamheer\b|\bstudents?\s+only\b|\brecent\s+graduates?\b|للسعوديين\s+فقط|سعودي\s+الجنسية|يشترط\s+الجنسية\s+السعودية|تصريح\s+عمل|إقامة\s+سارية|تمهير|للطلاب\s+فقط|حديثي\s+التخرج)"#)
         ]
         var facts: [PostingFact] = []
         var seen: Set<PostingFact> = []
         for excerpt in excerpts {
             for (kind, pattern) in patterns {
+                // Fold Arabic vowel marks for recognition only; the displayed evidence stays verbatim.
+                let text = kind == .workArrangement ? normalizedSkillText(excerpt) : excerpt
                 guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
-                      regex.firstMatch(in: excerpt, range: NSRange(excerpt.startIndex..., in: excerpt)) != nil else { continue }
+                      regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil else { continue }
                 let fact = PostingFact(kind: kind, excerpt: excerpt)
                 if seen.insert(fact).inserted { facts.append(fact) }
             }
@@ -98,13 +115,40 @@ enum JobPostingAnalysis {
         return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    private static func factExcerpts(from description: String) -> [String] {
+        let prefix = bounded(description, to: 2_400)
+        let wasClipped = prefix.utf8.count < description.utf8.count
+        let text = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = text
+        var excerpts: [String] = []
+        var seen: Set<String> = []
+        var pendingStart: String.Index?
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in
+            let start = pendingStart ?? range.lowerBound
+            let isFinal = range.upperBound == text.endIndex
+            // A clipped sentence can hide a qualifier even if the last visible byte is whitespace.
+            if wasClipped && isFinal { return false }
+            let excerpt = text[start..<range.upperBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            // NLTokenizer splits at line breaks. Keep wrapped qualifiers in the same source excerpt.
+            if !isFinal, let last = excerpt.last, !".!?؟".contains(last) {
+                pendingStart = start
+                return true
+            }
+            pendingStart = nil
+            if !excerpt.isEmpty, seen.insert(excerpt).inserted { excerpts.append(excerpt) }
+            return excerpts.count < 14
+        }
+        return excerpts
+    }
+
     static func candidateExcerpts(from description: String) -> [String] {
         let tokenizer = NLTokenizer(unit: .sentence)
         var excerpts: [String] = []
         var seen: Set<String> = []
         var text = bounded(description, to: 2_400)
         if text.utf8.count < description.utf8.count, text.last?.isWhitespace == false {
-            // Never present a byte-truncated final word or sentence as complete employer evidence.
+            // A byte limit can cut a longer word into a false exact match in a preview.
             text = text.lastIndex(where: \.isWhitespace).map { String(text[..<$0]) } ?? ""
         }
         for line in text.split(whereSeparator: \.isNewline) {
