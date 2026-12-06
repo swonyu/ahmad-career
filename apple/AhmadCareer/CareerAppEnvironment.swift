@@ -488,6 +488,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let cvCoverageMode = ProcessInfo.processInfo.environment["CAREER_UI_CV_COVERAGE"]
     private var cvCoverage: Bool { ["1", "related-only", "tamheer"].contains(cvCoverageMode ?? "") }
     private var cvUnavailableOnce = true
+    private var cvPublicationBoundary: Bool { cvCoverageMode == "publication-boundary" }
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
     private let saudiEmployerChoice = ProcessInfo.processInfo.environment["CAREER_UI_SAUDI_EMPLOYER_CHOICE"] == "1"
@@ -582,6 +583,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cvPublicationBoundary { return try cvPublicationBoundaryPage(query, cursor: cursor) }
         if cvCoverage { return try cvCoveragePage(query, cursor: cursor) }
         if retainedStaleRows {
             guard cursor == nil || cursor == "retained-next" else { throw DiscoveryFailure(message: "Unexpected synthetic cursor") }
@@ -700,6 +702,38 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
             sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
                 status: "fresh", checkedAt: checked, availableCount: all.count, matchedCount: jobs.count, limited: false, error: nil)],
+            nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
+    }
+
+    private func cvPublicationBoundaryPage(_ query: DiscoveryQuery, cursor: String?) throws -> DiscoveryPage {
+        guard query.sources == [source.id], query.location.isEmpty, cursor == nil else {
+            throw DiscoveryFailure(message: "Unexpected publication boundary fixture criteria")
+        }
+        let now = Date()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        let today = calendar.startOfDay(for: now)
+        let firstIncluded = calendar.date(byAdding: .day, value: -29, to: today)!
+        let lastExcluded = firstIncluded.addingTimeInterval(-1)
+        let formatter = ISO8601DateFormatter()
+        let checked = formatter.string(from: now)
+        func job(_ id: String, _ number: Int, published: Date?) -> DiscoveryJob {
+            DiscoveryJob(id: "fixture-cv-publication-" + id, sourceId: source.id, sourceName: source.name,
+                provider: source.provider, title: "Software Engineer", company: source.name,
+                url: source.boardUrl + "/53333333-3333-4333-8333-33333333333\(number)",
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
+                summary: "Offline synthetic publication boundary.",
+                publishedAt: published.map(formatter.string(from:)), updatedAt: checked, checkedAt: checked, stale: false)
+        }
+        let jobs = [
+            job("first-included", 1, published: firstIncluded),
+            job("last-excluded", 2, published: lastExcluded),
+            job("unknown", 3, published: nil)
+        ]
+        return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+            sources: [DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,
+                boardUrl: source.boardUrl, status: "fresh", checkedAt: checked,
+                availableCount: jobs.count, matchedCount: jobs.count, limited: false, error: nil)],
             nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Offline synthetic fixture; no employer requests.")
     }
 
