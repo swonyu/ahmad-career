@@ -532,20 +532,23 @@ try{
       [{name: 'Employment type', value: 'PART_TIME'}],
       [{name: 'Employment type', value: 'possibly_part_time'}],
       [{name: 'Required experience', value: '3\u2028years'}],
-      [{name: 'Required experience', value: '3\u2029years'}]
+      [{name: 'Required experience', value: '3\u2029years'}],
+      [{name: 'Required experience', value: '۱۲+ ماه'}],
+      [{name: 'Required experience', value: '۱۲+ أشهر'}]
     ];
     records.set('greenhouse:synthetic', rows.map((metadata, i) => ({...gh(i + 1, 'Full-time Senior Engineer', 'Riyadh'), metadata})));
     const jobs = (await call()).data.jobs;
     const job = n => jobs.find(row => row.id === 'greenhouse:synthetic:' + n);
     assert.equal(job(1).publishedEmploymentType, 'Part-time');
-    assert.deepEqual(job(1).publishedExperience, {kind: 'preferred', value: '3–5 years'});
+    assert.deepEqual(job(1).publishedExperience, {kind: 'preferred', value: '3–5 years', quantity: 3, upperQuantity: 5, unit: 'year'});
     assert.equal(job(2).publishedEmploymentType, 'Full-time');
-    assert.deepEqual(job(2).publishedExperience, {kind: 'minimum', value: '٣ سنوات'});
-    for (const n of [3, 4, 5, 6, 7, 9, 11, 12, 13]) {
+    assert.deepEqual(job(2).publishedExperience, {kind: 'minimum', value: '٣ سنوات', quantity: 3, unit: 'year'});
+    for (const n of [3, 4, 5, 6, 7, 9, 11, 12, 13, 14]) {
       assert.equal(job(n).publishedExperience, undefined);
       assert.equal(job(n).publishedEmploymentType, undefined);
     }
-    assert.deepEqual(job(8).publishedExperience, {kind: 'required', value: '12 months'});
+    assert.deepEqual(job(8).publishedExperience, {kind: 'required', value: '12 months', quantity: 12, unit: 'month'});
+    assert.deepEqual(job(15).publishedExperience, {kind: 'required', value: '۱۲+ أشهر', quantity: 12, unit: 'month', atLeast: true});
     assert.equal(job(10).publishedEmploymentType, 'Part-time');
     assert(!JSON.stringify(jobs).includes('person@example.invalid'));
     const employer = lever(7, 'Seasonal project engineer', 'Riyadh');

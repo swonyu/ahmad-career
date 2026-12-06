@@ -35,7 +35,7 @@
       "remote": "true for explicit remote evidence; false for explicit on-site/hybrid evidence; otherwise null. Not proof of geographic work eligibility.",
       "summary": "Plain public summary, possibly empty; string. No HTML is returned.",
       "publishedEmploymentType": "Optional. Full-time, Part-time, Contract, Temporary, Seasonal, Internship or Permanent, from an explicit public employer field.",
-      "publishedExperience": "Optional. An object with kind (minimum, required or preferred) and value (the published duration or range). Only explicit, unambiguous Greenhouse metadata supplies this field.",
+      "publishedExperience": "Optional. kind (minimum, required or preferred) and value (the original published duration). quantity and unit (year or month) allow localization. A range also includes upperQuantity; a trailing plus includes atLeast: true. Only explicit, unambiguous Greenhouse metadata supplies this field.",
       "publishedAt": "Provider-supplied publication timestamp or null.",
       "updatedAt": "Provider-supplied update timestamp or null; never relabeled as publication time.",
       "checkedAt": "ISO timestamp of the last successful source response, unchanged for stale fallback.",

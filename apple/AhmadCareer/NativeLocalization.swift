@@ -305,6 +305,35 @@ struct NativeCopy {
         return formatter.localizedString(from: DateComponents(day: -days))
     }
 
+    func publishedExperience(_ fact: PublishedPostingExperience) -> String? {
+        guard !fact.value.isEmpty, fact.value.count <= 50 else { return nil }
+        // Earlier responses carried only the original value.
+        guard let quantity = fact.quantity, let unit = fact.unit else { return fact.value }
+        guard (0...99).contains(quantity), unit == "month" || unit == "year" else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = unit == "year" ? .year : .month
+        formatter.zeroFormattingBehavior = .pad
+        func duration(_ number: Int) -> String? {
+            formatter.string(from: unit == "year" ? DateComponents(year: number) : DateComponents(month: number))
+        }
+        guard let lower = duration(quantity) else { return nil }
+        if let upper = fact.upperQuantity {
+            guard (quantity...99).contains(upper), fact.atLeast != true, let upperText = duration(upper) else { return nil }
+            if upper == quantity { return lower }
+            // Arabic singular and dual may omit the numeral. Retain the whole unit in that case.
+            let numbers = IntegerFormatStyle<Int>.number.locale(locale)
+            if upperText.contains(upper.formatted(numbers)) {
+                return format("{0} to {1}", [quantity.formatted(numbers), upperText])
+            }
+            return format("{0} – {1}", [lower, upperText])
+        }
+        return fact.atLeast == true ? format("{0} or more", [lower]) : lower
+    }
+
     func publishedPay(_ pay: PublishedPostingPay?) -> String? {
         guard let pay, pay.currency.count == 3,
               pay.currency.utf8.allSatisfy({ (65...90).contains($0) }) else { return nil }

@@ -2533,6 +2533,9 @@
     "Permanent": "دائم",
     "Required experience: {0}": "الخبرة المطلوبة: {0}",
     "Minimum experience: {0}": "الحد الأدنى للخبرة: {0}",
-    "Preferred experience: {0}": "الخبرة المفضلة: {0}"
+    "Preferred experience: {0}": "الخبرة المفضلة: {0}",
+    "{0} to {1}": "من {0} إلى {1}",
+    "{0} – {1}": "{0} – {1}",
+    "{0} or more": "{0} فأكثر"
   }
 }

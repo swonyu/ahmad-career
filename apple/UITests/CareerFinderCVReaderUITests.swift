@@ -418,9 +418,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             let cases = [
                 ("901", localized("Part-time", "دوام جزئي"),
-                 localized("Preferred experience: 3–5 years", "الخبرة المفضلة: 3–5 years")),
+                 localized("Preferred experience: 3 to 5 years", "الخبرة المفضلة: من ٣ إلى ٥ سنوات")),
                 ("902", localized("Full-time", "دوام كامل"),
-                 localized("Minimum experience: ٣ سنوات", "الحد الأدنى للخبرة: ٣ سنوات"))
+                 localized("Minimum experience: 3 years", "الحد الأدنى للخبرة: ٣ سنوات"))
             ]
             for (suffix, employment, experience) in cases {
                 let id = "greenhouse:card-fixture:" + suffix

@@ -2501,6 +2501,7 @@
     <string name="c_cf446aa7787a" formatted="false">"{0} of {1} preparation steps complete"</string>
     <string name="c_d06c59a5a557" formatted="false">"{0} of {1} selected"</string>
     <string name="c_126813912ddb" formatted="false">"{0} of {1} shown"</string>
+    <string name="c_71a860ae92d2" formatted="false">"{0} or more"</string>
     <string name="c_5afa9d80a0d9" formatted="false">"{0} private records"</string>
     <string name="c_588647c006cd" formatted="false">"{0} remain"</string>
     <string name="c_bb0eaaf4848f" formatted="false">"{0} role new to this search"</string>
@@ -2509,6 +2510,7 @@
     <string name="c_0f65d8b990e8" formatted="false">"{0} saved jobs · {1} private application records · {2} unfinished record edits"</string>
     <string name="c_fa312e6443ff" formatted="false">"{0} saved links"</string>
     <string name="c_5559ea344fac" formatted="false">"{0} sign-in is currently unavailable."</string>
+    <string name="c_c1e3e989e9fc" formatted="false">"{0} to {1}"</string>
     <string name="c_3cdf28a07f8d" formatted="false">"{0} with verified Auto Apply support"</string>
     <string name="c_3e4abd1e090b" formatted="false">"{0} without PDF bytes"</string>
     <string name="c_9a834471910f" formatted="false">"{0} {1} per hour"</string>
@@ -2524,6 +2526,7 @@
     <string name="c_02898fd37173" formatted="false">"{0} · unfinished; saved status unchanged"</string>
     <string name="c_cda300621627" formatted="false">"{0} · your record"</string>
     <string name="c_cd55a9d95751" formatted="false">"{0} · {1}"</string>
+    <string name="c_bcfa736711c4" formatted="false">"{0} – {1}"</string>
     <string name="c_071865fbf4b0" formatted="false">"{0}\'s application profile"</string>
     <string name="c_a293e93f204c" formatted="false">"{0}–{1}"</string>
     <string name="c_8351c62c5230" formatted="false">"ابحث عن وظائف باستخدام \\(.applicationName)"</string>

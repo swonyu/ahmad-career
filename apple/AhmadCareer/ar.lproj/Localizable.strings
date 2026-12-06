@@ -2499,6 +2499,7 @@
 "{0} of {1} preparation steps complete" = "اكتملت {0} من أصل {1} خطوات التحضير";
 "{0} of {1} selected" = "تم اختيار {0} من {1}";
 "{0} of {1} shown" = "المعروض: {0} من {1}";
+"{0} or more" = "{0} فأكثر";
 "{0} private records" = "{0} سجل خاص";
 "{0} remain" = "المتبقي · {0}";
 "{0} role new to this search" = "فرصة جديدة في هذا البحث: {0}";
@@ -2507,6 +2508,7 @@
 "{0} saved jobs · {1} private application records · {2} unfinished record edits" = "الوظائف المحفوظة: {0} · سجلات التقديم الخاصة: {1} · تعديلات السجلات غير المكتملة: {2}";
 "{0} saved links" = "{0} رابط محفوظ";
 "{0} sign-in is currently unavailable." = "تسجيل الدخول باستخدام {0} غير متاح حاليًا.";
+"{0} to {1}" = "من {0} إلى {1}";
 "{0} with verified Auto Apply support" = "تدعم التقديم التلقائي عبر جهة التوظيف · {0}";
 "{0} without PDF bytes" = "{0} دون بيانات ملفات PDF";
 "{0} {1} per hour" = "{0} {1} في الساعة";
@@ -2522,6 +2524,7 @@
 "{0} · unfinished; saved status unchanged" = "{0} · غير مكتمل؛ الحالة المحفوظة لم تتغير";
 "{0} · your record" = "{0} · سجلك";
 "{0} · {1}" = "{0} · {1}";
+"{0} – {1}" = "{0} – {1}";
 "{0}'s application profile" = "ملف التقديم الخاص بـ {0}";
 "{0}–{1}" = "من {0} إلى {1}";
 "ابحث عن وظائف باستخدام \\(.applicationName)" = "ابحث عن وظائف باستخدام \\(.applicationName)";

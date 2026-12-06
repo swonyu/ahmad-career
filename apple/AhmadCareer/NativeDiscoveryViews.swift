@@ -472,11 +472,11 @@ private struct NativePublishedJobTerms: View {
     }
 
     private var experience: String? {
-        guard let fact = job.publishedExperience, !fact.value.isEmpty, fact.value.count <= 50 else { return nil }
+        guard let fact = job.publishedExperience, let duration = l10n.publishedExperience(fact) else { return nil }
         switch fact.kind {
-        case "required": return l10n.format("Required experience: {0}", [fact.value])
-        case "preferred": return l10n.format("Preferred experience: {0}", [fact.value])
-        case "minimum": return l10n.format("Minimum experience: {0}", [fact.value])
+        case "required": return l10n.format("Required experience: {0}", [duration])
+        case "preferred": return l10n.format("Preferred experience: {0}", [duration])
+        case "minimum": return l10n.format("Minimum experience: {0}", [duration])
         default: return nil
         }
     }

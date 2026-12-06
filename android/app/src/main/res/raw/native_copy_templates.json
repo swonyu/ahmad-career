@@ -1740,6 +1740,14 @@
     "arguments": 1
   },
   {
+    "key": "{0} or more",
+    "parts": [
+      "",
+      " or more"
+    ],
+    "arguments": 1
+  },
+  {
     "key": "Choose {0}",
     "parts": [
       "Choose ",

@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-06T09:49:52.461Z",
+  "observedAt": "2026-12-06T09:54:52.495Z",
   "status": "passed",
   "groups": 64,
   "checks": [
@@ -76,13 +76,13 @@
   "sourceHashes": {
     "server/discovery.mjs": "43d496395d2a67adf91d3183346cc4aae704c1c36a276646d1e0ee624a4116dd",
     "server/discovery-keywords.mjs": "5f17f4dc4d1a039216ba1dec390d1e01f0751f608e91f4e58b7d97132b2aee05",
-    "shared/published-job-terms.mjs": "ee909a6dd51b025ded3ee8545ffe5729f0008411709696bba17eeaa8b7d209e2",
-    "server/discovery-contract.json": "aa8d7aefdef1dbbd6d08039ea7f9c186f8c138cdff3dc97c2254b2148698de60",
-    "app/phone/model.ts": "9806fb5a8df4bbbfed03f6ea2b561f6cb977202bd9e2b1c599b6b8e8369d4dc8",
+    "shared/published-job-terms.mjs": "1f999ac698eaee155b8d721ae7439a59561f22b695cf13622352aeed3e37704d",
+    "server/discovery-contract.json": "a278f2473e064a115137413287a68b7c68d9c9fb8a977f4d4d9d24095ca56223",
+    "app/phone/model.ts": "112be6b104e6225e79fab1af5c37bfda40bc51e318e90e3b83f8d447ea00925c",
     "tests/fixtures/discovery-search-v1.json": "1db518dfb2dfefdfa1c6bad2de9f7b6e27831eaadc3c60e7ae9184fb680b30a7",
     "worker/index.ts": "4795705d3d17f1529f27d0934f48fe2839d320598f5ef1b116701b4c26243c79",
     "db/schema.ts": "853562864d7d963d97ca60dee30010b97bd0b1ba5eed8a41ac9d465a8baa3946",
-    "tests/hosted-discovery.mjs": "c9176355e787c4a9e8c8e7ba6905e7c08bb6748a29b5bbd0e7bae507db3a10e4",
+    "tests/hosted-discovery.mjs": "2d9e66ddc32d2651658cd16cf26ccfcc15ed30ab5c15666d3394ca6bf4a56cbc",
     "drizzle/0000_busy_plazm.sql": "5b1e4c5a7ddb05c71a53c112a57daaf9b4a15f58fa38e4b12df8d551bd9e7118",
     "drizzle/0001_smiling_maelstrom.sql": "d0e1b4cbea14b7dca1c1078911fa94c39db7960778bea637341d7bbee4ef9ef6",
     "drizzle/0002_concerned_inhumans.sql": "78823cf83e72da525ffd44e8ec76c524a813ff6eb278cbf6465e8a63fbc05fed",

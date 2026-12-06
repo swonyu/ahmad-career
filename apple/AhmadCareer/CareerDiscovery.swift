@@ -75,6 +75,10 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
 struct PublishedPostingExperience: Codable, Equatable {
     let kind: String
     let value: String
+    let quantity: Int?
+    let upperQuantity: Int?
+    let unit: String?
+    let atLeast: Bool?
 }
 
 struct PublishedPostingPay: Codable, Equatable {

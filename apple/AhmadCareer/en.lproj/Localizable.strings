@@ -2499,6 +2499,7 @@
 "{0} of {1} preparation steps complete" = "{0} of {1} preparation steps complete";
 "{0} of {1} selected" = "{0} of {1} selected";
 "{0} of {1} shown" = "{0} of {1} shown";
+"{0} or more" = "{0} or more";
 "{0} private records" = "{0} private records";
 "{0} remain" = "{0} remain";
 "{0} role new to this search" = "{0} role new to this search";
@@ -2507,6 +2508,7 @@
 "{0} saved jobs · {1} private application records · {2} unfinished record edits" = "{0} saved jobs · {1} private application records · {2} unfinished record edits";
 "{0} saved links" = "{0} saved links";
 "{0} sign-in is currently unavailable." = "{0} sign-in is currently unavailable.";
+"{0} to {1}" = "{0} to {1}";
 "{0} with verified Auto Apply support" = "{0} with verified Auto Apply support";
 "{0} without PDF bytes" = "{0} without PDF bytes";
 "{0} {1} per hour" = "{0} {1} per hour";
@@ -2522,6 +2524,7 @@
 "{0} · unfinished; saved status unchanged" = "{0} · unfinished; saved status unchanged";
 "{0} · your record" = "{0} · your record";
 "{0} · {1}" = "{0} · {1}";
+"{0} – {1}" = "{0} – {1}";
 "{0}'s application profile" = "{0}'s application profile";
 "{0}–{1}" = "{0}–{1}";
 "ابحث عن وظائف باستخدام \\(.applicationName)" = "ابحث عن وظائف باستخدام \\(.applicationName)";
