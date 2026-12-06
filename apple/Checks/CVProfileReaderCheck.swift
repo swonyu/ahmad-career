@@ -377,6 +377,14 @@ struct CVProfileReaderCheck {
             check(CVProfileReader.jobSearchProfile(from: source).headline == expected,
                   "Expected \(expected.debugDescription) for fictional CV \(text.debugDescription)")
         }
+        let education = "Diploma in Network Support\nUniversity coursework in Computer Systems, no degree completed"
+        let noDegree = CVProfileSuggestions(
+            text: "Work Experience\n\(oldest)\nSoftware Engineer | Example Group\n2021–Present\nEducation\n\(education)",
+            fingerprint: "fictional-diploma-and-coursework")
+        let search = CVProfileReader.jobSearchProfile(from: noDegree)
+        check(search.headline == "Software Engineer" && search.targetRoleShortcuts.isEmpty
+            && noDegree.sections.filter { $0.title == "Education" }.map(\.text) == [education],
+              "A diploma and unfinished coursework stay as written while current work drives the search")
     }
 
     static func main() async throws {
