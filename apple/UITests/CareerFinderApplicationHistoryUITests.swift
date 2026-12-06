@@ -306,6 +306,10 @@ class ApplicationHistoryUITestCase: XCTestCase {
         try require(whole(filename, app: app) && normalized(filename.label) == "CV-B.pdf",
                     "The actual current profile holds CV-B while older activity uses CV-A", app: app)
         if phase == "after" {
+            let pdfDetails = app.buttons.matching(NSPredicate(format: "label CONTAINS %@",
+                localized("PDF details", "تفاصيل ملف"))).element
+            try tap(pdfDetails, app: app)
+            try require(normalized(pdfDetails.label).contains("PDF"), "The opened disclosure belongs to the CV", app: app)
             let size = text(sizeText(), app: app)
             try reveal(size, app: app)
             try require(whole(size, app: app), "The current CV size uses the selected language's digits", app: app)
