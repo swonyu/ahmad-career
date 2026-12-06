@@ -1091,13 +1091,7 @@ enum SaudiCVEmployerBoards {
     }
 
     static func smartRecruitersCardTerms(_ row: [String: Any]) -> (employment: String?, seniority: String?) {
-        let label = (row["typeOfEmployment"] as? [String: Any])?["label"] as? String
-        let employment: String?
-        switch label {
-        case "Full-time", "Part-time", "Contract", "Temporary", "Seasonal", "Internship", "Permanent":
-            employment = label
-        default: employment = nil
-        }
+        let employment = cardEmployment((row["typeOfEmployment"] as? [String: Any])?["label"] as? String)
         let level = (row["experienceLevel"] as? [String: Any])?["id"] as? String
         let seniority: String?
         switch level {
@@ -1110,6 +1104,28 @@ enum SaudiCVEmployerBoards {
         default: seniority = nil
         }
         return (employment, seniority)
+    }
+
+    static func workableCardTerms(_ row: [String: Any]) -> (employment: String?, seniority: String?) {
+        let employment = cardEmployment(row["employment_type"] as? String)
+        let seniority: String?
+        switch row["experience"] as? String {
+        case "Entry level": seniority = "Entry level"
+        case "Associate": seniority = "Associate level"
+        case "Mid-Senior level": seniority = "Mid to senior"
+        case "Director": seniority = "Director level"
+        case "Executive": seniority = "Executive level"
+        case "Internship": seniority = "Internship"
+        default: seniority = nil
+        }
+        return (employment, seniority)
+    }
+
+    private static func cardEmployment(_ label: String?) -> String? {
+        switch label {
+        case "Full-time", "Part-time", "Contract", "Temporary", "Seasonal", "Internship", "Permanent": return label
+        default: return nil
+        }
     }
 
     static func smartRecruitersDescription(for job: DiscoveryJob, session: URLSession? = nil) async -> String? {
@@ -1395,9 +1411,13 @@ enum SaudiCVEmployerBoards {
                 }
                 guard !cityNames.isEmpty else { return nil }
                 let location = Array(Set(cityNames.filter { !$0.isEmpty })).sorted() + ["Saudi Arabia"]
-                return posting(id: code, source: "workable:\(account)", employer: employer, provider: "workable",
-                               title: row["title"], location: location.joined(separator: ", "),
-                               published: row["published_on"], url: "https://apply.workable.com/\(account)/j/\(code)/", now: now)
+                guard var job = posting(id: code, source: "workable:\(account)", employer: employer, provider: "workable",
+                                        title: row["title"], location: location.joined(separator: ", "),
+                                        published: row["published_on"], url: "https://apply.workable.com/\(account)/j/\(code)/", now: now) else { return nil }
+                let terms = workableCardTerms(row)
+                job.publishedEmploymentType = terms.employment
+                job.publishedSeniority = terms.seniority
+                return job
             }
             return Snapshot(jobs: jobs, incomplete: rows.count > maximumRows)
         } catch { return Snapshot(incomplete: true, unavailable: true) }

@@ -2235,6 +2235,28 @@ private final class DiscoverySuite {
         scenarios += 1
     }
 
+    func runWorkableCardTermsChecks() throws {
+        let examples = [
+            ("Full-time", "Entry level", "Full-time", "Entry level"),
+            ("Contract", "Mid-Senior level", "Contract", "Mid to senior"),
+            ("Part-time", "Associate", "Part-time", "Associate level"),
+            ("Full-time", "Director", "Full-time", "Director level"),
+            ("Full-time", "Executive", "Full-time", "Executive level"),
+            ("Internship", "Internship", "Internship", "Internship")
+        ]
+        for (type, level, expectedType, expectedLevel) in examples {
+            let terms = SaudiCVEmployerBoards.workableCardTerms(["employment_type": type, "experience": level])
+            try check(terms.employment == expectedType && terms.seniority == expectedLevel,
+                      "Workable published card terms retain their provider meaning")
+        }
+        let unknown = SaudiCVEmployerBoards.workableCardTerms([
+            "employment_type": "Unstated", "experience": "Not Applicable"
+        ])
+        try check(unknown.employment == nil && unknown.seniority == nil,
+                  "Workable inapplicable metadata is not invented on a card")
+        scenarios += 1
+    }
+
     func runSmartRecruitersDescriptionChecks() async throws {
         let job = DiscoveryJob(id: "smartrecruiters:devoteam:123456", sourceId: "smartrecruiters:devoteam",
             sourceName: "Devoteam", provider: "smartrecruiters", title: "Software Engineer", company: "Devoteam",
@@ -2308,6 +2330,7 @@ private final class DiscoverySuite {
     func run() async throws {
         try await runSaudiPrivateWorkflowChecks()
         try runSmartRecruitersCardTermsChecks()
+        try runWorkableCardTermsChecks()
         try await runSmartRecruitersDescriptionChecks()
         try await runWorkableDescriptionChecks()
         try await runMatchExplanationChecks()
