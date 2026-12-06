@@ -2320,6 +2320,7 @@ private fun nativeCopyIds14(): Map<String, Int> = mapOf(
 
 private fun nativeCopyIds15(): Map<String, Int> = mapOf(
     "Update application record" to R.string.c_1d20b9e458e4,
+    "Update results" to R.string.c_561568a8e0b2,
     "Update review with my choices" to R.string.c_2eff5414e244,
     "Update to iOS 26 or later for more Chat features. Quick prompts still work." to R.string.c_ab278039171c,
     "Use 0 to 1,000,000 with at most two decimal places." to R.string.c_ab21975e2b55,
@@ -2468,10 +2469,10 @@ private fun nativeCopyIds15(): Map<String, Int> = mapOf(
     "Your draft is stored privately on this phone. Connect an application service when you are ready to submit." to R.string.c_cdba4f033366,
     "Your draft is stored privately on this phone. You can copy these details when applying on an employer’s website." to R.string.c_81b567896b31,
     "Your edited fields are kept as a private draft. Review the résumé, then save when ready." to R.string.c_6a76421b5535,
-    "Your edited fields are safe on this phone. Compare them with saved version " to R.string.c_245a87c6693e,
 )
 
 private fun nativeCopyIds16(): Map<String, Int> = mapOf(
+    "Your edited fields are safe on this phone. Compare them with saved version " to R.string.c_245a87c6693e,
     "Your edited fields are safe on this phone. Compare them with saved version {0}" to R.string.c_7e2a2df2ab89,
     "Your edited fields are safe on this phone. Compare them with saved version {0} before choosing what to keep." to R.string.c_028f3e0d3e50,
     "Your experience" to R.string.c_52aae266a739,

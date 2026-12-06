@@ -2250,6 +2250,7 @@
 "Up to 5 MiB. The exact file and fingerprint appear in the application review." = "حتى 5 MiB. يظهر الملف المحدد وبصمته في مراجعة التقديم.";
 "Up to {0}" = "حتى {0}";
 "Update application record" = "تحديث سجل التقديم";
+"Update results" = "تحديث النتائج";
 "Update review with my choices" = "تحديث المراجعة باختياراتي";
 "Update to iOS 26 or later for more Chat features. Quick prompts still work." = "حدّث إلى iOS 26 أو أحدث لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة.";
 "Use 0 to 1,000,000 with at most two decimal places." = "استخدم مبلغًا من 0 إلى 1,000,000 بمنزلتين عشريتين كحد أقصى.";

@@ -2252,6 +2252,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"حتى 5 MiB. يظهر الملف المحدد وبصمته في مراجعة التقديم."</string>
     <string name="c_4900db854bad" formatted="false">"حتى {0}"</string>
     <string name="c_1d20b9e458e4" formatted="false">"تحديث سجل التقديم"</string>
+    <string name="c_561568a8e0b2" formatted="false">"تحديث النتائج"</string>
     <string name="c_2eff5414e244" formatted="false">"تحديث المراجعة باختياراتي"</string>
     <string name="c_ab278039171c" formatted="false">"حدّث إلى iOS 26 أو أحدث لاستخدام مزيد من ميزات المحادثة. الطلبات الجاهزة متاحة."</string>
     <string name="c_ab21975e2b55" formatted="false">"استخدم مبلغًا من 0 إلى 1,000,000 بمنزلتين عشريتين كحد أقصى."</string>

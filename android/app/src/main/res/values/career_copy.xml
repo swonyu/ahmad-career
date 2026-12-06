@@ -2252,6 +2252,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"Up to 5 MiB. The exact file and fingerprint appear in the application review."</string>
     <string name="c_4900db854bad" formatted="false">"Up to {0}"</string>
     <string name="c_1d20b9e458e4" formatted="false">"Update application record"</string>
+    <string name="c_561568a8e0b2" formatted="false">"Update results"</string>
     <string name="c_2eff5414e244" formatted="false">"Update review with my choices"</string>
     <string name="c_ab278039171c" formatted="false">"Update to iOS 26 or later for more Chat features. Quick prompts still work."</string>
     <string name="c_ab21975e2b55" formatted="false">"Use 0 to 1,000,000 with at most two decimal places."</string>

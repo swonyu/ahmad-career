@@ -666,8 +666,7 @@ struct NativeDiscoveryScreen: View {
                     .accessibilityIdentifier("discovery.remote")
                 if !discovery.query.keywords.isEmpty || !discovery.query.location.isEmpty || discovery.query.remoteOnly {
                     Button {
-                        focusedField = nil
-                        discovery.query = DiscoveryQuery(sources: discovery.query.sources)
+                        clearResultCriteria()
                     } label: {
                         Label(l10n("Clear title, location and remote filter"), systemImage: "xmark.circle")
                             .font(.subheadline)
@@ -710,7 +709,11 @@ struct NativeDiscoveryScreen: View {
                         Button {
                             focusedField = nil
                             if complete {
-                                openSearchResults(in: scroll)
+                                if showsResultFilters && !discovery.jobs.isEmpty {
+                                    scroll.scrollTo("discovery.resultFilters", anchor: .top)
+                                } else {
+                                    openSearchResults(in: scroll)
+                                }
                             } else {
                                 coverageExpanded = true
                                 scroll.scrollTo("discovery.coverageStart", anchor: .top)
@@ -886,6 +889,10 @@ struct NativeDiscoveryScreen: View {
                 }
             }
             Section {
+                if showsResultFilters {
+                    resultFilters
+                        .id("discovery.resultFilters")
+                }
                 if discovery.jobs.isEmpty {
                     emptyState.id("discovery.resultsStart")
                     if let choice = discovery.suggestedSaudiEmployerChoice {
@@ -1296,6 +1303,123 @@ struct NativeDiscoveryScreen: View {
     }
     private var boardLabel: String {
         discovery.query.sources.isEmpty ? "Employer boards · suggested selection" : "Employer boards · \(discovery.query.sources.count) selected"
+    }
+    private var resultFilterCount: Int {
+        [!discovery.query.keywords.isEmpty, !discovery.query.location.isEmpty, discovery.query.remoteOnly]
+            .filter { $0 }.count
+    }
+    private var showsResultFilters: Bool {
+        discovery.lastQuery != nil && (resultFilterCount > 0 || discovery.criteriaChanged)
+    }
+    private var resultFilters: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                let count = CurrentSearchApplicationPolicy.countText(resultFilterCount, locale: l10n.locale)
+                Text("\(l10n("Search filters")) (\(count))")
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("discovery.resultFilters.count")
+                if resultFilterCount > 0 {
+                    Spacer(minLength: 0)
+                    Button(action: clearResultCriteria) {
+                        Text(l10n.format("Clear {0}", [l10n("All")]))
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(NativeDesign.accent)
+                    .disabled(discovery.isSearching)
+                    .accessibilityLabel(l10n("Clear title, location and remote filter"))
+                    .accessibilityIdentifier("discovery.resultFilters.clear")
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    resultTextFilters
+                    resultRemoteFilter
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 6) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { resultTextFilters }
+                            .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 6) { resultTextFilters }
+                    }
+                    resultRemoteFilter
+                }
+            }
+            if discovery.criteriaChanged {
+                Text(l10n("Previous search — update the search to use your current fields."))
+                    .font(.footnote)
+                    .foregroundStyle(NativeDesign.muted)
+                    .accessibilityIdentifier("discovery.resultFilters.pending")
+                Button(action: beginSearch) {
+                    Text(l10n("Update results"))
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(discovery.isSearching || waitingForRetry)
+                .accessibilityIdentifier("discovery.resultFilters.update")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    @ViewBuilder
+    private var resultTextFilters: some View {
+        if !discovery.query.keywords.isEmpty {
+            resultFilterButton("Job title or keyword", value: discovery.query.keywords, id: "keywords") {
+                discovery.query.keywords = ""
+            }
+        }
+        if !discovery.query.location.isEmpty {
+            resultFilterButton("Location", value: discovery.query.location, id: "location") {
+                discovery.query.location = ""
+            }
+        }
+    }
+    @ViewBuilder
+    private var resultRemoteFilter: some View {
+        if discovery.query.remoteOnly {
+            resultFilterButton("Remote roles only", id: "remote") {
+                discovery.query.remoteOnly = false
+            }
+        }
+    }
+    private func resultFilterButton(_ key: String, value: String? = nil, id: String,
+                                    action: @escaping () -> Void) -> some View {
+        Button {
+            focusedField = nil
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let value {
+                        Text(l10n(key)).font(.caption).foregroundStyle(NativeDesign.muted)
+                        Text(value).font(.subheadline.weight(.semibold))
+                    } else {
+                        Text(l10n(key)).font(.subheadline.weight(.semibold))
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                Image(systemName: "xmark").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(minWidth: 44, minHeight: 44)
+            .foregroundStyle(NativeDesign.accent)
+            .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(discovery.isSearching)
+        .accessibilityLabel(l10n.format("Clear {0}", [l10n(key)]))
+        .accessibilityValue(value ?? "")
+        .accessibilityIdentifier("discovery.resultFilters." + id)
+    }
+    private func clearResultCriteria() {
+        focusedField = nil
+        discovery.query = DiscoveryQuery(sources: discovery.query.sources)
     }
     private func handleWrappedKeywordEdit(_ value: String, previous: String) {
         guard dynamicTypeSize.isAccessibilitySize, focusedField == .keywords, value.contains(where: \.isNewline) else { return }
