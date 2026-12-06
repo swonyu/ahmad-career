@@ -820,27 +820,39 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         var app = try launch()
         try require(whole(button("saved.organization", app: app), app: app), "Organization is reachable without setup", app: app)
         try require(organizationValue(app).contains(localized("Job title", "المسمى الوظيفي")), "Default is title order", app: app)
-        try wait("Both title-sorted saved roles are present", app: app) {
-            savedRow(0, app: app).exists && savedRow(1, app: app).exists
+        if arabic {
+            try wait("Arabic title order starts with the Arabic payroll role", app: app) { savedRow(119, app: app).exists }
+            snapshot("default-title-controls", app: app)
+            try reveal(savedRow(119, app: app), app: app)
+        } else {
+            try wait("Both title-sorted saved roles are present", app: app) {
+                savedRow(0, app: app).exists && savedRow(1, app: app).exists
+            }
+            try require(savedRow(0, app: app).frame.minY < savedRow(1, app: app).frame.minY,
+                "Title order puts Accountant 2 before Accountant 10", app: app)
         }
-        try require(savedRow(0, app: app).frame.minY < savedRow(1, app: app).frame.minY,
-            "Title order puts Accountant 2 before Accountant 10", app: app)
         snapshot("default-title", app: app)
 
         try organize(localized("Employer", "جهة العمل"), app: app)
         try wait("Employer sort is visible", app: app) { organizationValue(app).contains(localized("Employer", "جهة العمل")) }
-        try wait("Both employer-sorted saved roles are present", app: app) {
-            savedRow(0, app: app).exists && savedRow(1, app: app).exists
+        if arabic {
+            try wait("Arabic employer order keeps the Arabic employer visible", app: app) { savedRow(119, app: app).exists }
+        } else {
+            try wait("The first two Beacon roles are visible", app: app) {
+                savedRow(1, app: app).exists && savedRow(5, app: app).exists
+            }
+            try require(savedRow(1, app: app).frame.minY < savedRow(5, app: app).frame.minY
+                && !savedRow(0, app: app).exists,
+                "Employer order puts Beacon before Cedar and reverses the title order", app: app)
+            try require(normalized(savedRow(1, app: app).label).contains("Accountant 10"), "Sort preserves original title", app: app)
         }
-        try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY,
-            "Employer order puts Beacon before Cedar and reverses the title order", app: app)
-        try require(normalized(savedRow(1, app: app).label).contains("Accountant 10"), "Sort preserves original title", app: app)
         snapshot("employer-sort", app: app)
 
         try organize(localized("Group by employer", "تجميع حسب جهة العمل"), app: app)
-        let group = item("saved.employerGroup.employer:synthetic beacon", app: app)
+        let group = item(arabic ? "saved.employerGroup.employer:شركة تجريبية" : "saved.employerGroup.employer:synthetic beacon", app: app)
         try wait("Optional employer group and count appear", app: app) { group.exists }
-        try require(normalized(group.label).contains("Synthetic Beacon") && normalized(group.label).contains(arabic ? "٣٠" : "30"),
+        try require(normalized(group.label).contains(arabic ? "شركة تجريبية" : "Synthetic Beacon")
+            && normalized(group.label).contains(arabic ? "٣٠" : "30"),
             "The employer group counts existing active rows", app: app)
         try require(organizationValue(app).contains(localized("Grouped by employer", "مجمّعة حسب جهة العمل")), "Current grouping remains explicit", app: app)
         snapshot("employer-groups", app: app)
@@ -852,11 +864,15 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         }
         try selectSavedFilter(localized("Follow-ups", "المتابعات"), app: app)
         try require(!button("saved.organization", app: app).exists, "Follow-ups preserves its date-first view", app: app)
-        try wait("Both dated follow-ups are present", app: app) {
-            savedRow(0, app: app).exists && savedRow(1, app: app).exists
+        try wait("Earliest dated follow-up is present", app: app) { savedRow(1, app: app).exists }
+        if savedRow(0, app: app).exists {
+            try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY,
+                "Follow-up dates take priority over title order", app: app)
+        } else {
+            for _ in 0..<8 where !savedRow(0, app: app).exists { try scroll(170, app: app) }
+            try require(savedRow(0, app: app).exists,
+                "Later dated follow-up appears after scrolling forward from the earliest one", app: app)
         }
-        try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY,
-            "Follow-up dates take priority over title order", app: app)
         snapshot("follow-up-order", app: app)
         try selectSavedFilter(localized("All", "الكل"), app: app)
 

@@ -886,9 +886,13 @@ private struct NativeSavedScreen: View {
                 .disabled(sort == .title && !groupByEmployer)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Label(l10n("Organize saved jobs"), systemImage: "arrow.up.arrow.down")
+                Label(l10n(dynamicTypeSize.isAccessibilitySize ? "Sort by" : "Organize saved jobs"), systemImage: "arrow.up.arrow.down")
+                    .font(dynamicTypeSize.isAccessibilitySize ? .subheadline : .body)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(organizationSummary).font(.caption).foregroundStyle(.secondary)
+                Text(dynamicTypeSize.isAccessibilitySize
+                     ? l10n(sort.rawValue) + (groupByEmployer ? " · " + l10n("Grouped by employer") : "")
+                     : organizationSummary)
+                    .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
