@@ -1224,16 +1224,21 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         phase = "cv-reader"
         fixtureID = UUID().uuidString
         let app = try launchIsolatedGuest()
+        defer { app.terminate() }
         try tab("Start", "البداية", app: app)
         let action = app.buttons["home.addCV"]
-        let description = "أضف سيرتك الذاتية للعثور على وظائف حديثة في القطاعين الحكومي والخاص."
+        let heading = app.staticTexts["وظائف حديثة في السعودية"]
+        let sourceNotice = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "Headcount Labs")).element
+        let description = "أضف سيرتك الذاتية لفحص الوظائف السعودية الحديثة المتاحة من Headcount Labs."
         let actionLabel = "ابحث عن وظائف بسيرتي الذاتية"
-        try wait("The Arabic Start screen presents the CV import action", app: app) {
-            action.exists && action.label.contains(actionLabel)
-                && app.staticTexts[description].exists
+        try wait("Arabic Start shows the Saudi jobs heading, its source, and the primary CV action", app: app) {
+            heading.exists && sourceNotice.exists && action.exists && whole(action, app: app)
+                && viewport(app).contains(sourceNotice.frame)
         }
-        try require(action.label.contains(actionLabel) && app.staticTexts[description].exists,
-                    "The primary CV action and supporting description are localized in Arabic", app: app)
+        try require(normalized(action.label) == actionLabel && normalized(sourceNotice.label) == description,
+                    "The visible Arabic CV action identifies Headcount Labs as the source of the recent Saudi listings", app: app)
+        captureCV("arabic-start-cv-source", app: app)
     }
 
     func testArabicProfileRendersMultiwordBrandsAndSentencePunctuation() throws {
@@ -1706,7 +1711,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     func testHomeUnreadableRoleStaysOnStartWithoutSaving() throws {
         for language in ["en", "ar"] {
             try configure(language)
-            let app = try launchIsolatedGuest(cvCoverage: "1")
+            let app = try launchIsolatedGuest(cvCoverage: "result-return-redacted")
             try tab("Search", "البحث", app: app)
             let notice = item("discovery.sourceScope", app: app)
             try wait("Manual search offers only available paths", app: app) {
@@ -1721,7 +1726,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                     issue.exists && issue.label.contains(localized("Choose a clearer file.", "اختر ملفًا أوضح."))
                         && app.tabBars.buttons[localized("Start", "البداية")].isSelected
                 }
-                try require(!app.buttons["home.savedSearchCV"].exists && !app.buttons["discovery.job.fixture-engineer"].exists,
+                try require(!app.buttons["home.savedSearchCV"].exists && !item("cvResults.list", app: app).exists,
                             "A CV without a recognized role is neither saved nor shown as a match", app: app)
                 captureCV("home-unreadable-role-" + language + "-" + filename, app: app)
             }
