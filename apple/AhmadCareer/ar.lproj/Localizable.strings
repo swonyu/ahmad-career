@@ -759,6 +759,7 @@
 "Graduate program" = "برنامج الخريجين";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "صفحة وظائف Greenhouse";
+"HRDF co-op guidance, if applicable" = "إرشادات هدف للتدريب التعاوني، إن كانت تنطبق";
 "HTTPS service address" = "عنوان الخدمة ببروتوكول HTTPS";
 "Hays 2025 guide · page 38" = "دليل Hays 2025 · الصفحة 38";
 "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges." = "Hays 2025: إجمالي الأجر الثابت الشهري، بما فيه البدلات الثابتة، استنادًا إلى بيانات الربع الرابع من 2024 للسوق السعودية عمومًا. هذه ليست نطاقات للراتب الأساسي.";
@@ -1064,6 +1065,7 @@
 "Offer" = "عرض وظيفي";
 "Offer received" = "تم استلام عرض وظيفي";
 "Offers" = "العروض";
+"Official Tamheer rules (HRDF)" = "شروط تمهير الرسمية لدى هدف";
 "Offline UI acceptance · synthetic data" = "قبول واجهة المستخدم دون اتصال · بيانات اصطناعية";
 "Older search history reached this phone’s limit. A fresh baseline is kept without marking old openings as new." = "بلغ سجل البحث الأقدم حد التخزين على هذا الهاتف. حُفظت نقطة بداية جديدة دون اعتبار الفرص القديمة جديدة.";
 "On site" = "في مقر العمل";
@@ -1117,6 +1119,7 @@
 "Open jobs" = "الوظائف المتاحة";
 "Open jobs in Saudi Arabia" = "الوظائف المتاحة في السعودية";
 "Open official application" = "فتح صفحة التقديم الرسمية";
+"Open official government posting" = "فتح الإعلان الحكومي الرسمي";
 "Open original employer board" = "فتح صفحة وظائف جهة العمل الأصلية";
 "Open profile" = "افتح الملف الشخصي";
 "Open role" = "متاحة";
@@ -2001,6 +2004,7 @@
 "The service saved your profile, but this phone could not save the confirmation. Your draft is preserved; refresh before applying." = "حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم.";
 "The suggested boards found no matches. Search Tamara's public board with these filters." = "لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات.";
 "The suggested boards found no matches. This searches the listed employer boards while keeping your words, location and remote setting." = "لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد.";
+"The title mentions {0}. Your eligibility is unverified." = "يذكر المسمى {0}. لم يتم التحقق من أهليتك.";
 "The watched boards could not be checked completely. No alert was sent." = "تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه.";
 "The watched search could not be checked completely. Its baseline was not changed." = "تعذر التحقق الكامل من البحث المحفوظ. لم نحدّث خط الأساس.";
 "The workspace changed during its read." = "تغيّرت مساحة العمل أثناء قراءتها.";

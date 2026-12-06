@@ -1769,6 +1769,12 @@ private final class DiscoverySuite {
         try check(current.jobs.count == 1 && !current.incomplete &&
             current.jobs.first.map { DiscoveryPresentation.employerType($0) == .government && CVJobSearch.recentlyPosted($0, now: now) } == true,
             "A current Saudi job on the official government feed is recognized and dated")
+        var earlier = current.jobs[0]
+        earlier.stale = true
+        try check(DiscoveryPresentation.detailExternalLinkKey(job: current.jobs[0], restored: false) == "Open official government posting"
+            && DiscoveryPresentation.detailExternalLinkKey(job: current.jobs[0], restored: true) == "Open employer posting"
+            && DiscoveryPresentation.detailExternalLinkKey(job: earlier, restored: false) == "Open employer posting",
+            "The verified government action names its official origin only for current results")
         try check(posting("Dubai, AE").jobs.isEmpty &&
             posting("Riyadh, SA", deadline: "Sat Dec 05 21:00:00 UTC 2026").jobs.isEmpty &&
             posting("Riyadh, SA", posted: "unknown").jobs.isEmpty,
@@ -1782,6 +1788,13 @@ private final class DiscoverySuite {
         try check(posting("Riyadh, SA", host: "https://careers.zatca.gov.sa.example.org").jobs.first
             .map(SaudiCVEmployerBoards.isGovernmentPosting) == false,
             "A matching source label cannot confer government status on a different host")
+        let selfClaim = DiscoveryJob(id: "fictional-government-claim", sourceId: "sap:zatca", sourceName: "Fictional government board",
+            provider: "sap", title: "Examiner", company: "Fictional employer", url: "https://careers.zatca.gov.sa.example.org/job/Example/1/",
+            location: "Riyadh", country: "SA", remote: false, summary: "We are a government agency.",
+            publishedAt: nil, updatedAt: nil, checkedAt: fixture.generatedAt, stale: false)
+        try check(DiscoveryPresentation.employerType(selfClaim) == .government &&
+            DiscoveryPresentation.detailExternalLinkKey(job: selfClaim, restored: false) == "Apply on the employer’s website",
+            "The employer's government self-description cannot give its action an official label")
         scenarios += 1
     }
     private func runLicensedRefreshCheck() async throws {
@@ -1905,6 +1918,46 @@ private final class DiscoverySuite {
                     professional.results.first { $0.job == accountant }?.program == nil &&
                     Set(professional.results.compactMap(\.program)) == Set(SaudiTrainingProgram.allCases),
                   "Relevant training is labeled, unrelated Tamheer is hidden, and internal is not intern")
+
+        let board = fixture.sources[0]
+        func sharedPosting(_ number: Int, _ title: String, inSaudi: Bool = true) -> DiscoveryJob {
+            DiscoveryJob(id: "shared-training-\(number)", sourceId: board.id, sourceName: board.name, provider: board.provider,
+                title: title, company: "Fictional employer", url: board.boardUrl + "/jobs/\(number)",
+                location: inSaudi ? "Riyadh" : "Dubai, UAE", country: inSaudi ? "SA" : "AE", remote: false,
+                summary: "Prior Tamheer experience preferred.", publishedAt: stamp, updatedAt: nil, checkedAt: stamp, stale: false)
+        }
+        let shared: [(DiscoveryJob, SaudiTrainingProgram?)] = [(sharedPosting(2001, accountant.title), nil),
+            (sharedPosting(2002, tamheer.title), .tamheer), (sharedPosting(2003, coOp.title), .coOp),
+            (sharedPosting(2004, graduate.title), .graduate), (sharedPosting(2005, internship.title), .internship)]
+        let foreign = sharedPosting(2006, "Accountant Co-op", inSaudi: false)
+        let sharedRows = shared.map(\.0) + [foreign]
+        let boardStatus = DiscoverySourceStatus(id: board.id, name: board.name, provider: board.provider, boardUrl: board.boardUrl,
+            status: "fresh", checkedAt: stamp, availableCount: sharedRows.count, matchedCount: sharedRows.count, limited: false, error: nil)
+        let hostedPage = DiscoveryPage(ok: true, version: 1, generatedAt: stamp, status: "complete", jobs: sharedRows,
+            sources: [boardStatus], nextCursor: nil, totalMatches: sharedRows.count, limited: false, notice: "Fictional programs")
+        let manualService = DiscoveryStub(hostedPage)
+        let (manual, _) = store(manualService)
+        manual.query.keywords = "Accountant"
+        await manual.search()
+        let sharedCV = CVJobSearch(profile: profile, service: manualService)
+        await sharedCV.start()
+        for (expectedJob, program) in shared {
+            let manualJob = manual.jobs.first { $0.id == expectedJob.id }
+            let cvJob = sharedCV.results.first { $0.job.id == expectedJob.id }
+            try check(manualJob == expectedJob && cvJob?.job == expectedJob && cvJob?.program == program &&
+                      manualJob.flatMap(CVJobSearch.trainingProgram(for:)) == program,
+                      "Manual Search and CV results supply the same title program for \(expectedJob.id)")
+        }
+        try check(manual.jobs.contains(foreign) && CVJobSearch.trainingProgram(for: foreign) == nil &&
+                  !sharedCV.results.contains(where: { $0.job.id == foreign.id }),
+                  "A foreign co-op from manual Search has no Saudi-program disclosure")
+        try check(DiscoveryPresentation.trainingGuidance(for: .tamheer)?.url.absoluteString ==
+                    "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/graduate-development/" &&
+                  DiscoveryPresentation.trainingGuidance(for: .coOp)?.url.absoluteString ==
+                    "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/cooperative-training/" &&
+                  DiscoveryPresentation.trainingGuidance(for: .graduate) == nil &&
+                  DiscoveryPresentation.trainingGuidance(for: .internship) == nil,
+                  "Only the relevant programs offer their fixed public HRDF guidance")
 
         for (target, expected) in [("Tamheer Accountant", tamheer), ("Accountant Co-op", coOp),
                                    ("Accountant Graduate Programme", graduate), ("Accountant Internship", internship)] {

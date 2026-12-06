@@ -353,10 +353,25 @@ enum DiscoveryPresentation {
         return nil
     }
     static func detailExternalLinkKey(job: DiscoveryJob, restored: Bool) -> String {
-        if !restored && !job.stale && !CurrentSearchApplicationPolicy.canPrepare(job) {
+        guard !restored, !job.stale else { return "Open employer posting" }
+        if SaudiCVEmployerBoards.isGovernmentPosting(job) { return "Open official government posting" }
+        if !CurrentSearchApplicationPolicy.canPrepare(job) {
             return "Apply on the employer’s website"
         }
         return "Open employer posting"
+    }
+
+    static func trainingGuidance(for program: SaudiTrainingProgram) -> (titleKey: String, url: URL)? {
+        switch program {
+        case .tamheer:
+            return ("Official Tamheer rules (HRDF)",
+                    URL(string: "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/graduate-development/")!)
+        case .coOp:
+            return ("HRDF co-op guidance, if applicable",
+                    URL(string: "https://www.hrdf.org.sa/products-and-services/programs/individuals/training/cooperative-training/")!)
+        case .graduate, .internship:
+            return nil
+        }
     }
     /// Identifies one incomplete result. The page time is not enough: a later
     /// page can reuse it while the hits or board states change.
@@ -1977,6 +1992,11 @@ final class CVJobSearch: ObservableObject {
             }
         }
         return (nil, title)
+    }
+
+    static func trainingProgram(for job: DiscoveryJob) -> SaudiTrainingProgram? {
+        guard SaudiJobLocation.containsSaudiWorksite(job.location, country: job.country) else { return nil }
+        return trainingTitle(words(job.title)).program
     }
 
     private static func contains(_ phrase: [String], in title: [String]) -> Bool {

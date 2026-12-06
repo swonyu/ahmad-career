@@ -393,6 +393,14 @@
     "arguments": 1
   },
   {
+    "key": "The title mentions {0}. Your eligibility is unverified.",
+    "parts": [
+      "The title mentions ",
+      ". Your eligibility is unverified."
+    ],
+    "arguments": 1
+  },
+  {
     "key": "{0} Qiddiya searches failed; results may be incomplete.",
     "parts": [
       "",

@@ -1646,6 +1646,20 @@ private struct NativeDiscoveryJobDetail: View {
             } footer: {
                 Text(l10n("Saving copies this public link and role details into your application workspace. It does not send your profile or submit an application. Confirm qualifications, pay, work authorization and location with the employer."))
             }
+            if let program = CVJobSearch.trainingProgram(for: job) {
+                Section {
+                    Text(l10n.format("The title mentions {0}. Your eligibility is unverified.", [l10n(program.rawValue)]))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.detail.program.eligibility")
+                    if let guidance = DiscoveryPresentation.trainingGuidance(for: program) {
+                        Link(destination: guidance.url) {
+                            Label(l10n(guidance.titleKey), systemImage: "arrow.up.right.square")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }.accessibilityIdentifier("discovery.detail.program.guidance")
+                    }
+                }
+            }
             if !job.summary.isEmpty {
                 Section(l10n("From the employer posting")) {
                     Text(job.summary)

@@ -761,6 +761,7 @@
     <string name="c_4dfb09918281" formatted="false">"برنامج الخريجين"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"صفحة وظائف Greenhouse"</string>
+    <string name="c_11d3be013f38" formatted="false">"إرشادات هدف للتدريب التعاوني، إن كانت تنطبق"</string>
     <string name="c_443e8d0d3236" formatted="false">"عنوان الخدمة ببروتوكول HTTPS"</string>
     <string name="c_c400cce4dc9a" formatted="false">"دليل Hays 2025 · الصفحة 38"</string>
     <string name="c_097154a5f88a" formatted="false">"Hays 2025: إجمالي الأجر الثابت الشهري، بما فيه البدلات الثابتة، استنادًا إلى بيانات الربع الرابع من 2024 للسوق السعودية عمومًا. هذه ليست نطاقات للراتب الأساسي."</string>
@@ -1066,6 +1067,7 @@
     <string name="c_0cf57c63eb97" formatted="false">"عرض وظيفي"</string>
     <string name="c_6016a1133036" formatted="false">"تم استلام عرض وظيفي"</string>
     <string name="c_e98bf0e26046" formatted="false">"العروض"</string>
+    <string name="c_e655ba193086" formatted="false">"شروط تمهير الرسمية لدى هدف"</string>
     <string name="c_06845b19a273" formatted="false">"قبول واجهة المستخدم دون اتصال · بيانات اصطناعية"</string>
     <string name="c_dc44601b3092" formatted="false">"بلغ سجل البحث الأقدم حد التخزين على هذا الهاتف. حُفظت نقطة بداية جديدة دون اعتبار الفرص القديمة جديدة."</string>
     <string name="c_8caf315aae89" formatted="false">"في مقر العمل"</string>
@@ -1119,6 +1121,7 @@
     <string name="c_c07b65a7ed7e" formatted="false">"الوظائف المتاحة"</string>
     <string name="c_b7549babe3fa" formatted="false">"الوظائف المتاحة في السعودية"</string>
     <string name="c_30eb75ef2add" formatted="false">"فتح صفحة التقديم الرسمية"</string>
+    <string name="c_e7658e77a55b" formatted="false">"فتح الإعلان الحكومي الرسمي"</string>
     <string name="c_f290c20c44be" formatted="false">"فتح صفحة وظائف جهة العمل الأصلية"</string>
     <string name="c_7234213a42c2" formatted="false">"افتح الملف الشخصي"</string>
     <string name="c_09cbefa1547d" formatted="false">"متاحة"</string>
@@ -2003,6 +2006,7 @@
     <string name="c_fc0bc6aaf902" formatted="false">"حفظت الخدمة ملفك الشخصي، لكن تعذر حفظ التأكيد على هذا الهاتف. احتُفظ بمسودتك؛ حدّث الحالة قبل التقديم."</string>
     <string name="c_d2f236ac3a37" formatted="false">"لم يجد البحث في اللوحات المقترحة وظائف مطابقة. ابحث في لوحة تمارا العامة باستخدام هذه المرشحات."</string>
     <string name="c_7c8dff065992" formatted="false">"لم يُظهر البحث في اللوحات المقترحة وظائف مطابقة. سيبحث هذا الخيار في لوحات جهات العمل المذكورة مع الإبقاء على كلمات البحث والموقع وخيار العمل عن بُعد."</string>
+    <string name="c_878a74e40db0" formatted="false">"يذكر المسمى {0}. لم يتم التحقق من أهليتك."</string>
     <string name="c_7107257f5281" formatted="false">"تعذر فحص لوحات الوظائف التي تراقبها بالكامل. لم يُرسل أي تنبيه."</string>
     <string name="c_fcfb08ac17f7" formatted="false">"تعذر التحقق الكامل من البحث المحفوظ. لم نحدّث خط الأساس."</string>
     <string name="c_37716ef92b1a" formatted="false">"تغيّرت مساحة العمل أثناء قراءتها."</string>
