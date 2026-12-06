@@ -110,7 +110,11 @@ try{
       job(14, {latest_application_check: {...recentCheck, result: 'broken'}, pay}),
       job(15, {latest_application_check: {...recentCheck, checked_at: new Date(base - 2 * 86_400_000).toISOString()},
         pay: {...pay, value: {...pay.value, min: 17000}}}),
-      job(16, {pay: {...pay, value: {...pay.value, ranges: [pay.value, {...pay.value, currency: 'USD'}]}}})
+      job(16, {pay: {...pay, value: {...pay.value, ranges: [pay.value, {...pay.value, currency: 'USD'}]}}}),
+      job(17, {
+        location: {state: 'known', value: {country: 'SA', city: 'Riyadh', alternatives: [{country: 'AE', city: 'Dubai'}]}},
+        pay, source_data: {employment_type: 'Permanent'}
+      })
     ];
     let providerCalls = 0;
     const key = 'synthetic-headcount-key-for-fixture';
@@ -150,7 +154,7 @@ try{
     assert.match(active.headers.get('Link'), /rel="license"/);
     assert.equal(active.data.status, 'complete');
     assert.equal(active.data.limited, true);
-    assert.equal(active.data.jobs.length, 4);
+    assert.equal(active.data.jobs.length, 5);
     assert.equal(active.data.jobs[0].publishedAt, goodDate);
     assert.deepEqual(active.data.jobs[0].publishedPay, pay.value);
     assert.equal(active.data.jobs[0].publishedEmploymentType, 'Full-time');
@@ -160,6 +164,10 @@ try{
     assert.equal(jeddah.publishedEmploymentType, undefined, 'Do not attribute another worksite’s terms to a Saudi alternative');
     assert.equal(active.data.jobs.find(job => job.id.endsWith('000015'))?.publishedPay, undefined);
     assert.equal(active.data.jobs.find(job => job.id.endsWith('000016'))?.publishedPay, undefined);
+    const multipleCountries = active.data.jobs.find(job => job.id.endsWith('000017'));
+    assert(multipleCountries);
+    assert.equal(multipleCountries.publishedPay, undefined);
+    assert.equal(multipleCountries.publishedEmploymentType, undefined);
     assert(!active.data.jobs.some(job => /00001[34]$/.test(job.id)), 'Omit postings with fresh closed or broken applications');
     assert.equal(active.data.jobs[0].autoApplySupported, false);
     assert.equal(active.data.jobs[0].summary, '');
@@ -171,6 +179,54 @@ try{
     const needsCredit = await call({path, requestHandler, environment});
     assert.deepEqual(needsCredit.data.jobs, []);
     assert.equal(needsCredit.data.limited, true);
+  });
+  await check('Optional posting terms can be omitted without losing eligible Saudi jobs or relaxing provider holds', async () => {
+    const run = async (mode, client, headers = {}) => {
+      const addresses = [];
+      const requestHandler = createDiscoveryHandler({clock: () => time, fetchImpl: async address => {
+        const url = new URL(address);
+        addresses.push(url);
+        if (url.searchParams.has('include')) {
+          if (mode === 'large') return new Response('{}', {headers: {
+            'Content-Type':'application/json', 'Content-Length':String(DISCOVERY_LIMITS.maxResponseBytes + 1)
+          }});
+          return Response.json({}, {status: mode});
+        }
+        const continuation = url.searchParams.has('cursor');
+        return Response.json({data:[{
+          job_id: '00000000-0000-4000-8000-00000000000' + (continuation ? '2' : '1'),
+          currentness:'current', stale:false, employer_name:{state:'known', value:'Fictional Studio'},
+          title:{state:'known', value:'Software Engineer'},
+          postings:[{posting_status:'listed', source:'workable', source_posted_at:new Date(base - 86400000).toISOString(),
+            posting_url:{state:'known', value:'https://jobs.example.com/' + (continuation ? '2' : '1')},
+            location:{state:'known', value:{country:'SA', city:'Riyadh'}}}]
+        }], next_cursor:continuation ? null : 'fictional-cursor'});
+      }});
+      const response = await call({path:'/api/discovery/saudi-cv?title=Software+Engineer',
+        requestHandler, environment:{DB:db, CAREER_HEADCOUNT_API_KEY:'synthetic-projection-key'},
+        headers:{'cf-connecting-ip':client,...headers}});
+      return {response,addresses};
+    };
+    for (const [mode, client] of [[422, '192.0.2.10'], ['large', '192.0.2.11']]) {
+      const {response,addresses} = await run(mode, client, {'X-Career-Saudi-CV-Pages':'2'});
+      assert.equal(response.status, 200);
+      assert.equal(response.data.limited, false);
+      assert.equal(response.data.jobs.length, 2);
+      assert(response.data.jobs.every(job => job.country === 'SA' && !('publishedEmploymentType' in job)));
+      assert.equal(response.headers.get('Cache-Control'),'no-store');
+      assert.equal(addresses.length, 3);
+      assert.equal(addresses[0].searchParams.get('include'), 'source_data');
+      assert(!addresses[1].searchParams.has('include'));
+      assert.equal(addresses[2].searchParams.get('cursor'), 'fictional-cursor');
+      addresses[0].searchParams.delete('include');
+      addresses[2].searchParams.delete('cursor');
+      assert.equal(addresses[0].href, addresses[1].href);
+      assert.equal(addresses[2].href, addresses[1].href);
+    }
+    const forbidden = await run(403, '192.0.2.12');
+    assert.equal(forbidden.addresses.length, 1);
+    assert.notEqual(forbidden.response.status, 200);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM discovery_cache').first()).n, 0);
   });
   await check('Saudi CV continuation is opt-in, bounded, filtered and resilient', async () => {
     const cursor = 'opaque+cursor/with=padding';
@@ -474,7 +530,9 @@ try{
       [{name: 'Required experience', value: '12 months'}],
       [{name: 'Contact email', value: 'person@example.invalid'}, {name: 'Experience level', value: 'Fictional Person'}],
       [{name: 'Employment type', value: 'PART_TIME'}],
-      [{name: 'Employment type', value: 'possibly_part_time'}]
+      [{name: 'Employment type', value: 'possibly_part_time'}],
+      [{name: 'Required experience', value: '3\u2028years'}],
+      [{name: 'Required experience', value: '3\u2029years'}]
     ];
     records.set('greenhouse:synthetic', rows.map((metadata, i) => ({...gh(i + 1, 'Full-time Senior Engineer', 'Riyadh'), metadata})));
     const jobs = (await call()).data.jobs;
@@ -483,7 +541,7 @@ try{
     assert.deepEqual(job(1).publishedExperience, {kind: 'preferred', value: '3–5 years'});
     assert.equal(job(2).publishedEmploymentType, 'Full-time');
     assert.deepEqual(job(2).publishedExperience, {kind: 'minimum', value: '٣ سنوات'});
-    for (const n of [3, 4, 5, 6, 7, 9, 11]) {
+    for (const n of [3, 4, 5, 6, 7, 9, 11, 12, 13]) {
       assert.equal(job(n).publishedExperience, undefined);
       assert.equal(job(n).publishedEmploymentType, undefined);
     }

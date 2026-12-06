@@ -161,9 +161,13 @@ function headcountPostingURL(raw) {
   } catch { return null; }
 }
 
+function onlySaudiWorksites(location) {
+  return location?.country === 'SA' &&
+    (!Array.isArray(location.alternatives) || location.alternatives.every(place => place?.country === 'SA'));
+}
+
 function publishedSaudiPay(posting, location) {
-  if (posting.pay?.state !== 'known' || location?.country !== 'SA' ||
-      (Array.isArray(location.alternatives) && location.alternatives.some(place => place?.country !== 'SA'))) return null;
+  if (posting.pay?.state !== 'known' || !onlySaudiWorksites(location)) return null;
   const value = posting.pay.value;
   if (!value || typeof value !== 'object' || (Array.isArray(value.ranges) && value.ranges.length > 1)) return null;
   const {min, max, currency, interval} = (Array.isArray(value.ranges) ? value.ranges[0] : null) ?? value;
@@ -206,7 +210,7 @@ function headcountJobs(data, now) {
       if (posting.attribution?.required === true) { needsAttribution = true; continue; }
       const city = plain(location.city, 150);
       const pay = publishedSaudiPay(posting, primary);
-      const employment = primary?.country === 'SA' ? employmentLabel(posting.source_data?.employment_type) : undefined;
+      const employment = onlySaudiWorksites(primary) ? employmentLabel(posting.source_data?.employment_type) : undefined;
       candidate = {id: SAUDI_CV_SOURCE + ':' + row.job_id.toLowerCase(), sourceId: SAUDI_CV_SOURCE,
         sourceName: 'Headcount Labs', provider: 'headcount', title, company, url,
         location: city ? city + ', Saudi Arabia' : 'Saudi Arabia', country: 'SA',
@@ -321,7 +325,15 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
             headers.Authorization = 'Bearer ' + env.CAREER_HEADCOUNT_API_KEY;
           }
           let response;try{response=await fetchImpl(address,{method:'GET',headers,redirect:'manual',signal:controller.signal})}catch{throw sourceError('source_unavailable','The employer board could not be reached.')}
-          if(response.status!==200){void response.body?.cancel().catch(()=>{});if([404,410].includes(response.status))throw sourceError('board_missing','This employer board is unavailable or has moved.',600);if(response.status===429)throw sourceError('source_rate_limited','The employer board requested a pause. Try again later.',retrySeconds(response.headers.get('retry-after'),now()));if(response.status>=300&&response.status<400)throw sourceError('source_redirected','This employer board moved. Choose its current supported board URL.',600);throw sourceError('source_unavailable','The employer board could not be refreshed.')}
+          if(response.status!==200){
+            void response.body?.cancel().catch(()=>{});
+            if(cvFeed && [400,413,422].includes(response.status) && new URL(address).searchParams.has('include'))
+              throw sourceError('source_fields_unavailable','The provider could not return the optional posting fields.');
+            if([404,410].includes(response.status))throw sourceError('board_missing','This employer board is unavailable or has moved.',600);
+            if(response.status===429)throw sourceError('source_rate_limited','The employer board requested a pause. Try again later.',retrySeconds(response.headers.get('retry-after'),now()));
+            if(response.status>=300&&response.status<400)throw sourceError('source_redirected','This employer board moved. Choose its current supported board URL.',600);
+            throw sourceError('source_unavailable','The employer board could not be refreshed.');
+          }
           return {data:await readJSON(response,controller.signal),cacheable:!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(response.headers.get('cache-control')??'')};
         })();
         try{return await Promise.race([work,timeout])}finally{clearTimeout(timer)}
@@ -330,13 +342,27 @@ export function createDiscoveryHandler({fetchImpl=fetch,clock=Date.now}={}){
         // The vendor returns private, no-store. Keep each result transient and cap free quota consumption.
         const stamp = now();
         const search = headcountRequest(titles, stamp);
-        const fetchPage = async address => {
+        const requestPage = async address => {
           // A known hold should not consume page or upstream quota.
           await checkHeadcountPause();
           await budget('headcount:global', 8);
           await budget('headcount:' + client, 3);
           const {data} = await getJSON(address.href, cvDeadline, {id: SAUDI_CV_SOURCE});
           return headcountJobs(data, now());
+        };
+        let includeSourceData = true;
+        const fetchPage = async address => {
+          if (!includeSourceData) address.searchParams.delete('include');
+          try {
+            return await requestPage(address);
+          } catch (error) {
+            if (!includeSourceData || !['source_fields_unavailable', 'source_response_large'].includes(error?.code) ||
+                request.signal.aborted || cvDeadline - now() < 1_000) throw error;
+            // Keep the same titles, cursor and age window. Both requests share the original quota and deadline.
+            includeSourceData = false;
+            address.searchParams.delete('include');
+            return requestPage(address);
+          }
         };
         const recordPause = async error => {
           const until = Math.min(8_640_000_000_000_000, now() + error.retrySeconds * 1_000);

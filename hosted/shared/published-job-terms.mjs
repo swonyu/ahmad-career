@@ -30,7 +30,7 @@ export function publicGreenhouseTerms(metadata) {
     // A qualification must fit in full. Free-form prose and mixed or ambiguous requirements stay in the posting.
     const numeric = value.replace(/[٠-٩۰-۹]/gu, digit => String(digit.charCodeAt(0) % 16));
     const duration = /^(\d{1,2})\s*(?:(?:[-–—]|to|إلى)\s*(\d{1,2})|\+)?\s*(?:years?|months?|سنوات|سنة|أشهر|شهور|شهر)$/iu;
-    const parsed = value.length <= 50 && !/[\r\n\t]/.test(value) ? duration.exec(numeric) : null;
+    const parsed = value.length <= 50 && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/u.test(value) ? duration.exec(numeric) : null;
     if (parsed && (parsed[2] === undefined || Number(parsed[1]) <= Number(parsed[2]))) {
       terms.publishedExperience = {kind: experienceFields.get(experience[0].name), value};
     }
