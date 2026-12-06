@@ -27,12 +27,13 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
     }
 
-    private func launchIsolatedGuest(currentSearch: Bool = false, cvCoverage: String? = nil) throws -> XCUIApplication {
+    private func launchIsolatedGuest(currentSearch: Bool = false, cvCoverage: String? = nil,
+                                     contentSize: String = "UICTContentSizeCategoryL") throws -> XCUIApplication {
         modalNavigationTitle = nil
         let app = XCUIApplication()
         let locale = language == "ar" ? ("ar", "ar_JO") : ("en", "en_US")
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(locale.0))", "-AppleLocale", locale.1,
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+            "-UIPreferredContentSizeCategoryName", contentSize]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         if currentSearch { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
         if let cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = cvCoverage }
@@ -303,7 +304,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             let matchingJob = app.buttons["discovery.job.fixture-engineer"]
             let widerJob = app.buttons["discovery.job.fixture-engineer-wide"]
             let otherJob = app.buttons["discovery.job.fixture-cv-other"]
-            let saudiResults = app.navigationBars[localized("Recent Saudi jobs", "وظائف حديثة في السعودية")]
+            let saudiResults = app.navigationBars[localized("Saudi jobs", "وظائف السعودية")]
             try wait("Choosing the PDF recovers the unavailable board and shows Saudi jobs", app: app, timeout: 35) {
                 searchTab.isSelected && saudiResults.exists && widerJob.exists
             }
@@ -339,6 +340,9 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try require(governmentSector.exists && governmentSector.label.contains(localized("Government role", "وظيفة حكومية")) &&
                         privateSectorLabel.exists && privateSectorLabel.label.contains(localized("Private sector", "القطاع الخاص")),
                 "Verified government and private-sector signals remain explicit on their rows", app: app)
+            try require(governmentSector.frame.width >= 44 && privateSectorLabel.frame.width >= 44 &&
+                        government.frame.height < 180 && privateSector.frame.height < 200,
+                "Sector text stays visible and the standard-size fixture rows stay compact", app: app)
             let governmentEmployer = app.staticTexts["cvResults.job.employer.headcount:sa:fixture-government"]
             let governmentCity = app.staticTexts["cvResults.job.city.headcount:sa:fixture-government"]
             let governmentAge = app.staticTexts["cvResults.job.postingAge.headcount:sa:fixture-government"]
@@ -346,19 +350,30 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 "Employer, city and posting age have separate readable row fields", app: app)
             try require(!item("cvResults.linkedin", app: app).exists && !item("cvResults.externalBoards", app: app).exists,
                 "The CV results do not send jobseekers to external search screens", app: app)
+            try checkCVResultsTitle(app)
             captureCV("home-cv-first-screen-" + language, app: app)
             let filters = app.buttons["cvResults.filters"]
-            let activeFilters = app.staticTexts["cvResults.activeFilters"]
+            let cityFilter = app.buttons["cvResults.removeCityFilter"]
+            let sectorFilter = app.buttons["cvResults.removeSectorFilter"]
+            let clearFilters = app.buttons["cvResults.clearFilters"]
+            try require(!cityFilter.exists && !sectorFilter.exists && !clearFilters.exists,
+                "Inactive filters do not crowd the results", app: app)
             try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
             try wait("Government narrows the loaded jobs immediately", app: app) {
-                government.exists && !privateSector.exists &&
-                    activeFilters.exists && activeFilters.label.contains(localized("Government", "القطاع الحكومي"))
+                government.exists && !privateSector.exists && sectorFilter.exists &&
+                    (sectorFilter.value as? String) == localized("Government", "القطاع الحكومي")
             }
             try selectCVFilter(app.buttons[localized("Private sector", "القطاع الخاص")], from: filters, app: app)
             try wait("Private jobs exclude government and unconfirmed employers", app: app) {
                 privateSector.exists && !government.exists && !matchingJob.exists
             }
             try require(privateSector.label.contains("SAR"), "The card has the employer's published currency", app: app)
+            let rowPay = app.staticTexts["cvResults.pay.headcount:sa:fixture-private"]
+            try revealCVResult(privateSector, app: app)
+            try require(whole(privateSector, app: app) && whole(rowPay, app: app) &&
+                        cvResultsViewport(app).contains(privateSector.frame) && cvResultsViewport(app).contains(rowPay.frame),
+                "The complete private result and its pay fit between the active filters and glass tab bar", app: app)
+            try checkPinnedCVFilters(app)
             captureCV("home-cv-sector-filter-" + language, app: app)
             try tap(privateSector, app: app)
             let availability = app.staticTexts[localized("Application availability unverified",
@@ -386,23 +401,189 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
             try selectCVFilter(cityOption, from: filters, app: app)
             try wait("The CV city filter keeps Riyadh and removes a job in Jeddah", app: app) {
-                activeFilters.exists && activeFilters.label.contains("Riyadh") &&
-                    privateSector.exists && widerJob.exists && !matchingJob.exists
+                cityFilter.exists && (cityFilter.value as? String) == "Riyadh" &&
+                    !sectorFilter.exists && privateSector.exists && widerJob.exists && !matchingJob.exists
             }
-            try selectCVFilter(app.buttons[localized("Clear search filters", "مسح مرشحات البحث")], from: filters, app: app)
-            try wait("Clearing filters restores both sectors and other cities", app: app) {
-                government.exists && privateSector.exists && widerJob.exists
+            let pinnedCityFrames = try checkPinnedCVFilters(app)
+            let cityFilteredCredit = app.staticTexts["cvResults.sourceCredit"]
+            try require(cityFilteredCredit.exists, "The city-filtered list exposes its content anchor", app: app)
+            let creditBeforeScroll = cityFilteredCredit.frame.minY
+            try revealCVResult(cityFilteredCredit, app: app)
+            try require(creditBeforeScroll - cityFilteredCredit.frame.minY > 30 &&
+                        (cityFilter.value as? String) == "Riyadh",
+                "The normal-size jobs really scroll while the selected city remains readable", app: app)
+            try checkPinnedCVFilters(app, unchangedFrom: pinnedCityFrames)
+            captureCV("home-cv-city-filter-scrolled-" + language, app: app)
+            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
+            try wait("Both active filters are visible beside the government results", app: app) {
+                cityFilter.exists && sectorFilter.exists && clearFilters.exists &&
+                    government.exists && !privateSector.exists
+            }
+            try require(cityFilter.label.hasPrefix(localized("Clear", "مسح")) &&
+                        cityFilter.label.contains(localized("City", "المدينة")) &&
+                        sectorFilter.label.hasPrefix(localized("Clear", "مسح")) &&
+                        sectorFilter.label.contains(localized("Employer sector", "قطاع جهة العمل")) &&
+                        clearFilters.label == localized("Clear search filters", "مسح مرشحات البحث") &&
+                        (cityFilter.value as? String) == "Riyadh" &&
+                        (sectorFilter.value as? String) == localized("Government", "القطاع الحكومي"),
+                "Each active filter names its removal action and selected value in the current language", app: app)
+            let controls = [cityFilter, sectorFilter, clearFilters]
+            try require(controls.allSatisfy {
+                whole($0, app: app) && $0.frame.width >= 44 && $0.frame.height >= 44 &&
+                    $0.frame.maxY <= government.frame.minY
+            }, "Filter controls have whole 44-point targets above the jobs on a narrow screen", app: app)
+            try require(!cityFilter.frame.intersects(sectorFilter.frame) &&
+                        !cityFilter.frame.intersects(clearFilters.frame) &&
+                        !sectorFilter.frame.intersects(clearFilters.frame),
+                "Independent filter controls do not overlap", app: app)
+            if abs(cityFilter.frame.midY - sectorFilter.frame.midY) < 1 {
+                try require(language == "ar" ? cityFilter.frame.midX > sectorFilter.frame.midX
+                                            : cityFilter.frame.midX < sectorFilter.frame.midX,
+                    "Side-by-side filters follow the current reading direction", app: app)
+            }
+            try checkPinnedCVFilters(app)
+            captureCV("home-cv-active-filters-" + language, app: app)
+            try tap(sectorFilter, app: app)
+            try wait("Removing only the sector keeps the CV city active", app: app) {
+                cityFilter.exists && !sectorFilter.exists && clearFilters.exists &&
+                    government.exists && privateSector.exists && widerJob.exists
+            }
+            try selectCVFilter(app.buttons[localized("Government", "القطاع الحكومي")], from: filters, app: app)
+            try tap(cityFilter, app: app)
+            try wait("Removing only the city keeps the government sector active", app: app) {
+                !cityFilter.exists && sectorFilter.exists && clearFilters.exists &&
+                    government.exists && !privateSector.exists
+            }
+            try selectCVFilter(cityOption, from: filters, app: app)
+            try require(cityFilter.exists && sectorFilter.exists, "Both filters are active before clearing", app: app)
+            try tap(clearFilters, app: app)
+            try wait("One clear action removes both filters and restores the loaded results", app: app) {
+                !cityFilter.exists && !sectorFilter.exists && !clearFilters.exists &&
+                    government.exists && privateSector.exists && widerJob.exists
             }
             // The prefetched match makes the list longer. Scroll only after asserting it was loaded.
             try reveal(otherJob, app: app)
-            try require(app.staticTexts[localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية")].exists,
-                "Browsing the loaded list reveals the labeled related results", app: app)
+            let relatedMatch = app.staticTexts["cvResults.job.match.fixture-cv-other"]
+            try require(relatedMatch.exists &&
+                        relatedMatch.label == localized("Related jobs in Saudi Arabia", "وظائف ذات صلة في السعودية"),
+                "The short related badge retains its full localized accessibility label", app: app)
             let attribution = app.staticTexts["cvResults.sourceCredit"]
             try reveal(attribution, app: app)
             try require(attribution.label.contains("Headcount Labs") &&
                          attribution.frame.maxY <= app.tabBars.firstMatch.frame.minY + 1,
                 "Provider credit can be read above the floating tab bar", app: app)
             captureCV("home-cv-results-" + language, app: app)
+            app.terminate()
+        }
+        try checkCVResultsWithLargeText()
+    }
+
+    private func cvResultsViewport(_ app: XCUIApplication) -> CGRect {
+        let lists = app.collectionViews.matching(identifier: "cvResults.list")
+        guard lists.count == 1 else { return .null }
+        return viewport(app).intersection(lists.element.frame)
+    }
+
+    @discardableResult
+    private func checkPinnedCVFilters(_ app: XCUIApplication, unchangedFrom previous: [CGRect]? = nil) throws -> [CGRect] {
+        let controls = ["cvResults.removeCityFilter", "cvResults.removeSectorFilter", "cvResults.clearFilters"]
+            .map { app.buttons[$0] }.filter(\.exists)
+        let bounds = cvResultsViewport(app)
+        try require(controls.count >= 2 && bounds.height > 120 && controls.allSatisfy {
+            whole($0, app: app) && $0.frame.width >= 44 && $0.frame.height >= 44 &&
+                $0.frame.maxY <= bounds.minY
+        }, "All active filter actions fit together above a separate usable results viewport", app: app)
+        let frames = controls.map(\.frame)
+        for index in frames.indices {
+            try require(frames.dropFirst(index + 1).allSatisfy { !frames[index].intersects($0) },
+                "Pinned filter actions remain separate touch targets", app: app)
+        }
+        if let previous {
+            try require(previous.count == frames.count && zip(previous, frames).allSatisfy { pair in
+                abs(pair.0.minX - pair.1.minX) < 1 && abs(pair.0.minY - pair.1.minY) < 1 &&
+                    abs(pair.0.width - pair.1.width) < 1 && abs(pair.0.height - pair.1.height) < 1
+            }, "Selected filter values stay in place while the job content actually scrolls", app: app)
+        }
+        return frames
+    }
+
+    private func revealCVResult(_ element: XCUIElement, app: XCUIApplication) throws {
+        for _ in 0..<24 {
+            let bounds = cvResultsViewport(app)
+            try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
+                "Result scrolling stays below active filters and above the glass tab bar", app: app)
+            if whole(element, app: app) && bounds.contains(element.frame) { return }
+            let frame = element.exists ? element.frame : .null
+            let offset = frame.isNull ? bounds.height : frame.midY - bounds.midY
+            let distance = min(180, min(bounds.height * 0.45, max(28, abs(offset)))) * (offset < 0 ? -1 : 1)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let from = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
+                                                  dy: bounds.midY - app.frame.minY + distance / 2))
+            let to = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
+                                                dy: bounds.midY - app.frame.minY - distance / 2))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        try require(false, "The result field must be wholly readable inside the results viewport", app: app)
+    }
+
+    private func checkCVResultsTitle(_ app: XCUIApplication) throws {
+        let title = localized("Saudi jobs", "وظائف السعودية")
+        let navigation = app.navigationBars[title]
+        let heading = navigation.staticTexts[title]
+        try require(heading.exists && navigation.frame.contains(heading.frame) &&
+                    navigation.buttons.allElementsBoundByIndex.allSatisfy { !$0.frame.intersects(heading.frame) },
+            "The understandable results title stays inside its bar without overlapping controls", app: app)
+    }
+
+    private func checkCVResultsWithLargeText() throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "1",
+                                             contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+            try tab("Start", "البداية", app: app)
+            try tap(app.buttons["home.addCV"], app: app)
+            try chooseFileInFiles("CV-Reader-Realistic.pdf", app: app)
+            let filters = app.buttons["cvResults.filters"]
+            try wait("Fictional CV import still opens jobs automatically at the largest text size", app: app, timeout: 35) {
+                app.tabBars.buttons[localized("Search", "البحث")].isSelected && filters.exists
+            }
+            try checkCVResultsTitle(app)
+            try selectCVFilter(app.buttons[localized("Private sector", "القطاع الخاص")], from: filters, app: app)
+            let cityOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                localized("Only show", "عرض وظائف"), "Riyadh")).firstMatch
+            try selectCVFilter(cityOption, from: filters, app: app)
+            let city = app.buttons["cvResults.removeCityFilter"]
+            let sector = app.buttons["cvResults.removeSectorFilter"]
+            let clear = app.buttons["cvResults.clearFilters"]
+            try wait("Both selected values remain explicit at the largest text size", app: app) {
+                city.exists && sector.exists && (city.value as? String) == "Riyadh" &&
+                    (sector.value as? String) == localized("Private sector", "القطاع الخاص")
+            }
+            let pinnedFrames = try checkPinnedCVFilters(app)
+            let title = app.staticTexts["cvResults.job.title.headcount:sa:fixture-private"]
+            try revealCVResult(title, app: app)
+            let pay = app.staticTexts["cvResults.pay.headcount:sa:fixture-private"]
+            try require(pay.exists, "The large-text row exposes its published-pay anchor", app: app)
+            let payBeforeScroll = pay.frame.minY
+            captureCV("home-cv-active-filters-accessibility", app: app)
+            for field in ["title", "employer", "city", "match", "sector", "postingAge"] {
+                let value = app.staticTexts["cvResults.job." + field + ".headcount:sa:fixture-private"]
+                try revealCVResult(value, app: app)
+                try require(!value.label.isEmpty && whole(value, app: app) && cvResultsViewport(app).contains(value.frame),
+                    "The large-text row keeps its readable " + field, app: app)
+            }
+            try revealCVResult(pay, app: app)
+            try require(pay.label.contains("SAR") && whole(pay, app: app) && cvResultsViewport(app).contains(pay.frame),
+                "Published pay remains fully reachable between the pinned filters and glass tab bar at large text", app: app)
+            try require(payBeforeScroll - pay.frame.minY > 30 && (city.value as? String) == "Riyadh" &&
+                        (sector.value as? String) == localized("Private sector", "القطاع الخاص"),
+                "Large-text job content really scrolls while both selected filter values remain readable", app: app)
+            try checkPinnedCVFilters(app, unchangedFrom: pinnedFrames)
+            captureCV("home-cv-row-accessibility", app: app)
+            try tap(clear, app: app, forward: false)
+            try wait("Clear remains a single action at the largest text size", app: app) {
+                !city.exists && !sector.exists && !clear.exists
+            }
             app.terminate()
         }
     }
@@ -426,7 +607,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         }
         try tap(choose, app: app)
         try chooseFileInFiles("Ahmad Operations CV.pdf", app: app)
-        let resultsTitle = app.navigationBars[localized("Recent Saudi jobs", "وظائف حديثة في السعودية")]
+        let resultsTitle = app.navigationBars[localized("Saudi jobs", "وظائف السعودية")]
         let listings = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "discovery.job."))
         try wait("The production app searches live Saudi listings after the CV is chosen", app: app, timeout: 60) {
             resultsTitle.exists && app.descendants(matching: .any)
@@ -537,7 +718,38 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
     private func selectCVFilter(_ option: XCUIElement, from menu: XCUIElement, app: XCUIApplication) throws {
         try chromeTap(menu, app: app)
-        try chromeTap(option, app: app)
+        try wait("The filter menu exposes the requested option", app: app) { option.exists }
+        let label = option.label
+        let popup = app.collectionViews.containing(.button, identifier: label)
+        try require(popup.count == 1, "The filter option belongs to one system menu", app: app)
+        for _ in 0..<12 {
+            // The menu's collection can extend below its clipped popup at large text.
+            var bounds = popup.element.frame.intersection(app.frame)
+            for ancestor in app.otherElements.containing(.button, identifier: label).allElementsBoundByIndex {
+                let frame = ancestor.frame
+                if [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite),
+                   frame.width > 0, frame.height > 0 {
+                    bounds = bounds.intersection(frame)
+                }
+            }
+            try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
+                "Menu scrolling uses its visible popup bounds", app: app)
+            if bounds.contains(option.frame) && whole(option, app: app, chrome: true) {
+                try chromeTap(option, app: app)
+                return
+            }
+            let frame = option.frame
+            let upward = frame.maxY > bounds.maxY
+            let overflow = upward ? frame.maxY - bounds.maxY : bounds.minY - frame.minY
+            let distance = min(180, min(bounds.height * 0.45, max(60, overflow + 12))) * (upward ? 1 : -1)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let from = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
+                                                  dy: bounds.midY - app.frame.minY + distance / 2))
+            let to = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
+                                                dy: bounds.midY - app.frame.minY - distance / 2))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        try require(false, "The filter option must be wholly visible inside its menu before tapping", app: app)
     }
 
     private func showStart(_ app: XCUIApplication) throws {
