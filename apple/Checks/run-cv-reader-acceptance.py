@@ -20,15 +20,19 @@ RESULT_EVIDENCE_CASES = ("testCVResultCardFactsRemainSourceBacked",
                          "testCVSectorLabelsArabicNormal",
                          "testCVSectorLabelsEnglishLarge",
                          "testCVSectorLabelsArabicLarge")
-HOME_IMPORT_CASES = ("testHomeStructuredPDFPersistsProfileAndReopensSearch",
+HOME_IMPORT_CASES = ("testCVEmptyResultsRecoveryEnglishAndArabic",
+                     "testHomeStructuredPDFPersistsProfileAndReopensSearch",
                      "testHomeBulletedWorkHistoryFindsJobs",
                      "testHomeSavedCVCancelsFilesReplacementAcrossRelaunch",
-                     "testHomeCVReplacementKeepsOnlyNewRoleWhileOldSearchPending",
+                     "testHomeCVReplacementKeepsOnlyNewRoleAcrossRelaunch",
                      "testHomePartialPDFSearchShowsReadWarning",
                      "testHomeUnreadableRoleStaysOnStartWithoutSaving",
                      "testHomeRejectedPDFReplacementPreservesOriginal",
                      "testHomeArabicScannedCVFindsAndRetainsTrainingSearch",
                      "testHomeMarkdownCVUsesCandidateFieldsForSearch")
+# Retired: testCurrentSearchVerifiesTheExactSavedCVFromFiles and
+# testManualSearchRowsKeepTheirOwnAccessibilityLabels use the unavailable board Search.
+# The required manual-link journey in Apply verifies the chosen PDF enters an unapproved review.
 CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
             "testWrappedExpertisePDFSkillsSurvivePrimarySave",
@@ -44,7 +48,6 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             CV_FORMAT_CASE,
             *HOME_IMPORT_CASES,
             NESTED_RASTER_CASE,
-            "testCurrentSearchVerifiesTheExactSavedCVFromFiles",
             "testCVDetailSaveFirstFoldEnglishAndArabic",
             "testCVDetailSaveAtLargestTextEnglishAndArabic")
 
@@ -71,7 +74,6 @@ def main():
                       help="Run Files journeys without the separate Mac profile-reader validation")
     parser.add_argument("--case", choices=CV_CASES + ("testCVResultsCityChoiceAndReset", "testCVLimitedCoverageEnglish", "testCVLimitedCoverageArabic") + CARD_TERMS_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
                                                      "testCVResultOpensExactPostingAndReturnsToItsRow",
-                                                     "testManualSearchRowsKeepTheirOwnAccessibilityLabels",
                                                      "testCVFirstViewportSectorAndAgeEnglish",
                                                      "testCVFirstViewportSectorAndAgeArabic",
                                                      "testCVSectionWordingAndEditingSurviveReopening",
