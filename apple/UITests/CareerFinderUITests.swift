@@ -2654,6 +2654,20 @@ final class CareerFinderUITests: XCTestCase {
     @MainActor
     private func verifySearchResultEmployerDates(arabic: Bool) {
         let app = launch(largeText: true, languages: arabic ? "(ar)" : "(en)", discoveryDates: true)
+        func checkDetailDate(below title: String, label: String) {
+            let titleText = app.staticTexts[title]
+            let date = app.staticTexts["discovery.detail.employerDate"]
+            let link = app.buttons["discovery.externalPosting"]
+            XCTAssertTrue(titleText.exists && date.exists && date.label.hasPrefix(label))
+            XCTAssertGreaterThanOrEqual(date.frame.minY, titleText.frame.maxY)
+            XCTAssertTrue(contentViewport(in: app).contains(date.frame),
+                          "The employer date is readable alongside the title on arrival")
+            if link.exists {
+                XCTAssertLessThanOrEqual(date.frame.maxY, link.frame.minY)
+            }
+            reveal(link, in: app)
+            reveal(app.buttons["discovery.saveOpportunity"], in: app)
+        }
         tab(arabic ? "البحث" : "Search", in: app)
         let search = app.buttons["discovery.search"]; reveal(search, in: app); search.tap()
         let posted = element("discovery.job.fixture-design", app: app)
@@ -2667,10 +2681,7 @@ final class CareerFinderUITests: XCTestCase {
         tapVisibleText(app.staticTexts["Interface designer"], in: app)
         let detailTitle = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
         XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The result opens its detail")
-        let publishedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "تاريخ النشر" : "Published")).firstMatch
-        for _ in 0..<15 where !publishedDetail.exists { app.swipeUp() }
-        XCTAssertTrue(publishedDetail.exists,
-            "The posting detail retains its employer publication date")
+        checkDetailDate(below: "Interface designer", label: arabic ? "تاريخ النشر" : "Published")
         detailTitle.buttons.firstMatch.tap()
 
         let updated = element("discovery.job.fixture-engineer", app: app)
@@ -2683,10 +2694,7 @@ final class CareerFinderUITests: XCTestCase {
         capture(arabic ? "search-updated-large-ar" : "search-updated-large-en", app: app)
         tapVisibleText(app.staticTexts["Software engineer"], in: app)
         XCTAssertTrue(detailTitle.waitForExistence(timeout: 5), "The updated result opens its detail")
-        let updatedDetail = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", arabic ? "آخر تحديث من جهة العمل" : "Employer updated")).firstMatch
-        for _ in 0..<15 where !updatedDetail.exists { app.swipeUp() }
-        XCTAssertTrue(updatedDetail.exists,
-            "The posting detail uses the same update evidence")
+        checkDetailDate(below: "Software engineer", label: arabic ? "آخر تحديث من جهة العمل" : "Employer updated")
         detailTitle.buttons.firstMatch.tap()
 
         for (id, city) in [("fixture-no-date", "Jeddah"), ("fixture-invalid-date", "Riyadh")] {

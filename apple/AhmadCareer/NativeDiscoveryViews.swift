@@ -1965,6 +1965,13 @@ private struct NativeDiscoveryJobDetail: View {
                     Label(job.location.isEmpty ? l10n("Location not specified") : job.location, systemImage: "mappin")
                         .font(.subheadline).foregroundStyle(NativeDesign.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let employerDate = DiscoveryPresentation.employerDate(job) {
+                        let label = l10n(employerDate.published ? "Published" : "Employer updated")
+                        Text(verbatim: label + " · " + l10n.date(employerDate.date))
+                            .font(.caption).foregroundStyle(NativeDesign.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("discovery.detail.employerDate")
+                    }
                 }
                 .padding(.vertical, 8)
                 if cvMatch != nil || tools.employerLabels.wrappedValue, let employerType = DiscoveryPresentation.employerType(job) {
@@ -2001,10 +2008,6 @@ private struct NativeDiscoveryJobDetail: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.accessibilityIdentifier("discovery.externalPosting")
-                }
-                if let employerDate = DiscoveryPresentation.employerDate(job) {
-                    LabeledContent(l10n(employerDate.published ? "Published" : "Employer updated"),
-                                   value: l10n.date(employerDate.date))
                 }
                 if saved {
                     Label(savedStatus, systemImage: "checkmark.circle")
