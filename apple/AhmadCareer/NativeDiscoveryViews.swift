@@ -1,3 +1,26 @@
+import Foundation
+
+/// Keep the translated credit and its direction controls intact while making
+/// the data provider and licence available from both results and job details.
+enum NativeJobSourceCredit {
+    static let key = "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"
+
+    static func headcount(localize: (String) -> String) -> AttributedString {
+        var credit = AttributedString(localize(key))
+        let destinations = [
+            ("Headcount Labs", "https://headcountlabs.com/"),
+            ("headcountlabs.com", "https://headcountlabs.com/"),
+            ("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")
+        ]
+        for (label, address) in destinations {
+            if let range = credit.range(of: label), let url = URL(string: address) {
+                credit[range].link = url
+            }
+        }
+        return credit
+    }
+}
+
 /// Localize app-owned defaults only. Explicit search text is user content, even
 /// when it happens to equal an English label used for an empty field.
 func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String) -> String {
@@ -158,7 +181,7 @@ struct NativeCVJobResults: View {
                         .task(id: search.paginationRevision) { await search.loadMore() }
                 }
                 if visible.contains(where: { $0.job.provider == "headcount" }) {
-                    Text(l10n("Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"))
+                    Text(NativeJobSourceCredit.headcount { l10n($0) })
                         .font(.caption)
                         .foregroundStyle(NativeDesign.muted)
                         .listRowBackground(Color.clear)
@@ -1622,10 +1645,19 @@ private struct NativeDiscoveryJobDetail: View {
                     .id(source).id(l10n.locale).id(applications.workspaceScope)
             }
             Section(l10n("Source and freshness")) {
-                LabeledContent(l10n("Employer board"), value: DiscoveryPresentation.directoryBoardLine(name: job.sourceName, boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar"))
+                if job.provider != "headcount" {
+                    LabeledContent(l10n("Employer board"), value: DiscoveryPresentation.directoryBoardLine(name: job.sourceName, boardUrl: job.url, isolate: l10n.locale.language.languageCode?.identifier == "ar"))
+                }
                 let providers = ["greenhouse": "Greenhouse", "lever": "Lever", "workable": "Workable", "oracle": "Oracle",
                                  "smartrecruiters": "SmartRecruiters", "sap": "SAP SuccessFactors"]
                 LabeledContent(l10n("Provider"), value: providers[job.provider] ?? job.sourceName)
+                if job.provider == "headcount" {
+                    Text(NativeJobSourceCredit.headcount { l10n($0) })
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("discovery.detail.sourceCredit")
+                }
                 if let checked = ApplicationReviewPolicy.date(job.checkedAt) {
                     LabeledContent(l10n("Checked"), value: l10n.date(checked, includeTime: true))
                 }
