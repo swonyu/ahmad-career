@@ -1,0 +1,27 @@
+PASS Saudi-wide default retains 11 recent relevant accepted jobs across cities and region-only locations
+PASS a Riyadh CV does not discard other Saudi cities
+PASS foreign, old, stale, undated and unrelated fixtures stay rejected before city filtering
+PASS actual CV search queries remain Saudi-wide without transmitting a city restriction
+PASS city choices include Jeddah and Dammam beyond the CV city without bilingual duplicates
+PASS choosing Jeddah retains English Arabic alias and multi-city matches plus its related role
+PASS city selection preserves direct versus related classification
+PASS city restriction rejects exclusions and partial word lookalikes
+PASS switching to Riyadh uses exact bilingual city evidence
+PASS region or governorate text does not become an exact city match
+PASS optional city selection leaves CV city ranking evidence intact
+PASS reset restores the exact accepted ordered result identities and match explanations
+PASS nationwide and region-only text do not invent selectable cities
+PASS a cityless CV still finds the same Saudi-wide accepted jobs
+PASS a cityless CV can choose every same loaded city
+PASS a cityless CV can restrict to Jeddah without manual search or account setup
+PASS Arabic CV city and Jeddah spelling variants share canonical choices
+PASS an existing Arar CV-city restriction survives outside the app-owned city label catalog
+PASS an existing Arabic CV-city restriction also survives outside the label catalog
+PASS actual CV acceptance retains the two eligible mixed-worksite fixtures and rejects a country veto
+PASS foreign and excluded alternatives cannot introduce Jeddah into the city menu
+PASS Jeddah selection cannot match a foreign or explicitly excluded segment of an accepted posting
+PASS each mixed posting stays reachable under its actual eligible Saudi city
+PASS known and combined CV-city aliases use canonical choices without raw duplicate labels
+PASS a foreign CV city does not become a Saudi city choice
+PASS reset restores both accepted mixed-worksite results without changing eligibility
+RESULT area20 assertions=26 passed=26 failed=0 accepted=11 jeddah=4 riyadh=3

@@ -1,0 +1,37 @@
+{
+  "baseCommit": "7bd0199b63d5487411640fc15d6a74cb72f9b941",
+  "sourceCommit": "6ae8373b0085e2fece59686c7aa17968f1b7f920",
+  "sourceSHA256": {
+    "apple/AhmadCareer/MobileApplicationClient.swift": "e8d06f6aaa4678ab4aba51671293fa38d400ffa345cee4fae04cf260e7a8311e",
+    "apple/AhmadCareer/MobileApplicationState.swift": "b94917d55d0d4baa276764a1172acd048997058388046830083dab4b1bc7052a",
+    "apple/AhmadCareer/CareerFeed.swift": "1fa99f8239edd770fd7e7fffcb468816e38a20790b99844264c977054737eb57",
+    "apple/AhmadCareer/CareerDiscovery.swift": "a06e9a8b1cbbf779bd1ae1b3bec42aa7c948edd49bbab69dcb385b68535f1f0e",
+    "apple/AhmadCareer/NativeDiscoveryViews.swift": "6ef6b630d707e2dac666185fcd37fa5f65fb88926ebc96df008ad34629d6764b"
+  },
+  "checkSHA256": {
+    "apple/Checks/CVCityControlsCheck.swift": "e542cf7803963aa98a0baf8787534f43efb357bc4995d12dd8d264d3f05a4960",
+    "apple/Checks/check-cv-city-controls.py": "fb1e409db23bce6521f6e08c140da4c32faa1b2ab11540b71414f747f16b7007"
+  },
+  "mode": "host compile of actual production model and native filter; in-memory fictional fixtures",
+  "simulator": "not exercised by this check",
+  "command": [
+    "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+    "-swift-version",
+    "5",
+    "-Onone",
+    "-parse-as-library",
+    "-sdk",
+    "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk",
+    "-module-cache-path",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/BuildLogs/worker-22-area20-7bd/host/module-cache",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/apple/AhmadCareer/MobileApplicationClient.swift",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/apple/AhmadCareer/MobileApplicationState.swift",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/apple/AhmadCareer/CareerFeed.swift",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/apple/AhmadCareer/CareerDiscovery.swift",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/apple/AhmadCareer/NativeDiscoveryViews.swift",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/apple/Checks/CVCityControlsCheck.swift",
+    "-o",
+    "/Users/saleh/.codex/worktrees/career-area20-city-switch-7bd0199-worker22-dec6/BuildLogs/worker-22-area20-7bd/host/city-check"
+  ],
+  "exitCode": 0
+}
