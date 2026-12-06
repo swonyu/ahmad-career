@@ -320,7 +320,7 @@ struct NativeCVJobResults: View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 8) {
                 activeFilterButtons
-                clearFiltersButton
+                filterActions
             }
             .fixedSize(horizontal: true, vertical: false)
             VStack(alignment: .leading, spacing: 2) {
@@ -329,13 +329,39 @@ struct NativeCVJobResults: View {
                         .fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 8) { activeFilterButtons }
                 }
-                clearFiltersButton
+                filterActions
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cvResults.activeFilters")
+    }
+
+    private var filterActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                editFiltersButton
+                clearFiltersButton
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                editFiltersButton
+                clearFiltersButton
+            }
+        }
+    }
+
+    private var editFiltersButton: some View {
+        Menu { filterOptions } label: {
+            Label(l10n("Edit"), systemImage: "slider.horizontal.3")
+                .font(.subheadline)
+                .foregroundStyle(NativeDesign.accent)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+        }
+        .accessibilityLabel(l10n("Edit search filters"))
+        .accessibilityValue(filterSummary)
+        .accessibilityIdentifier("cvResults.editFilters")
     }
 
     @ViewBuilder
@@ -400,38 +426,41 @@ struct NativeCVJobResults: View {
     }
 
     private var filters: some View {
-        Menu {
-            Section(l10n("Employer sector")) {
-                ForEach(Sector.allCases, id: \.self) { option in
-                    Button { sector = option } label: {
-                        if sector == option { Label(l10n(option.rawValue), systemImage: "checkmark") }
-                        else { Text(l10n(option.rawValue)) }
-                    }
-                }
-            }
-            Section(l10n("City")) {
-                Button { cityFilter = NativeCVResultCityFilter() } label: {
-                    if !cityFilter.isActive { Label(l10n("All Saudi cities"), systemImage: "checkmark") }
-                    else { Text(l10n("All Saudi cities")) }
-                }
-                .accessibilityIdentifier("cvResults.city.all")
-                ForEach(cityChoices, id: \.self) { city in
-                    let selected = cityFilter.selectedCities.contains(city)
-                    let option = Button { cityFilter.toggle(city) } label: {
-                        if selected { Label(l10n(city), systemImage: "checkmark") }
-                        else { Text(l10n(city)) }
-                    }
-                    .accessibilityIdentifier("cvResults.city." + city)
-                    option
-                }
-            }
-            if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
-        } label: {
+        Menu { filterOptions } label: {
             Label(l10n("Search filters"), systemImage: filtersActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
                 .labelStyle(.iconOnly)
         }
         .accessibilityLabel(l10n("Search filters") + " · " + filterSummary)
         .accessibilityIdentifier("cvResults.filters")
+    }
+
+    @ViewBuilder
+    private var filterOptions: some View {
+        Section(l10n("Employer sector")) {
+            ForEach(Sector.allCases, id: \.self) { option in
+                Button { sector = option } label: {
+                    if sector == option { Label(l10n(option.rawValue), systemImage: "checkmark") }
+                    else { Text(l10n(option.rawValue)) }
+                }
+            }
+        }
+        Section(l10n("City")) {
+            Button { cityFilter = NativeCVResultCityFilter() } label: {
+                if !cityFilter.isActive { Label(l10n("All Saudi cities"), systemImage: "checkmark") }
+                else { Text(l10n("All Saudi cities")) }
+            }
+            .accessibilityIdentifier("cvResults.city.all")
+            ForEach(cityChoices, id: \.self) { city in
+                let selected = cityFilter.selectedCities.contains(city)
+                let option = Button { cityFilter.toggle(city) } label: {
+                    if selected { Label(l10n(city), systemImage: "checkmark") }
+                    else { Text(l10n(city)) }
+                }
+                .accessibilityIdentifier("cvResults.city." + city)
+                option
+            }
+        }
+        if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
     }
 
     private var cityChoices: [String] {

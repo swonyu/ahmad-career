@@ -1140,7 +1140,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
     @discardableResult
     private func checkPinnedCVFilters(_ app: XCUIApplication, unchangedFrom previous: [CGRect]? = nil) throws -> [CGRect] {
-        let controls = ["cvResults.removeCityFilter", "cvResults.removeSectorFilter", "cvResults.clearFilters"]
+        let controls = ["cvResults.removeCityFilter", "cvResults.removeSectorFilter", "cvResults.editFilters", "cvResults.clearFilters"]
             .map { app.buttons[$0] }.filter(\.exists)
         let bounds = cvResultsViewport(app)
         try require(controls.count >= 2 && bounds.height > 120 && controls.allSatisfy {
@@ -1360,7 +1360,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             try wait("Selecting Jeddah narrows the loaded Saudi results", app: app) {
                 (city.value as? String) == localized("Jeddah", "جدة") && jeddah.exists && !riyadh.exists
             }
-            try selectCVFilter(riyadhOption, from: filters, app: app, isCityToggle: true)
+            let edit = app.buttons["cvResults.editFilters"]
+            try require(edit.exists && edit.label == localized("Edit search filters", "تعديل مرشحات البحث"),
+                        "The active city filter offers a visible edit action", app: app)
+            try selectCVFilter(riyadhOption, from: edit, app: app, isCityToggle: true)
             try chromeTap(filters, app: app)
             try wait("Both canonical city choices show native checkmarks", app: app) {
                 jeddahOption.images["checkmark"].exists && riyadhOption.images["checkmark"].exists
