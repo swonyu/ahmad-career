@@ -23,7 +23,7 @@ enum JobPostingAnalysis {
     }
 
     static func analyze(_ source: Source, locale: Locale, comparing skills: [String] = [], useAppleIntelligence: Bool = true) async -> Result {
-        let excerpts = candidateExcerpts(from: source.description, omitClippedTail: !skills.isEmpty)
+        let excerpts = candidateExcerpts(from: source.description)
         let evidence = exactSkillEvidence(skills, in: excerpts)
         let quoted = Set(evidence.map(\.excerpt))
         let remaining = excerpts.filter { !quoted.contains($0) }
@@ -66,13 +66,13 @@ enum JobPostingAnalysis {
         return String(String.UnicodeScalarView(scalars)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    static func candidateExcerpts(from description: String, omitClippedTail: Bool = false) -> [String] {
+    static func candidateExcerpts(from description: String) -> [String] {
         let tokenizer = NLTokenizer(unit: .sentence)
         var excerpts: [String] = []
         var seen: Set<String> = []
         var text = bounded(description, to: 2_400)
-        if omitClippedTail, text.utf8.count < description.utf8.count, text.last?.isWhitespace == false {
-            // A byte limit can cut a longer word into a false exact match.
+        if text.utf8.count < description.utf8.count, text.last?.isWhitespace == false {
+            // Never present a byte-truncated final word or sentence as complete employer evidence.
             text = text.lastIndex(where: \.isWhitespace).map { String(text[..<$0]) } ?? ""
         }
         for line in text.split(whereSeparator: \.isNewline) {

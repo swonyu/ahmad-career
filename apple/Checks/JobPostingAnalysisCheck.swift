@@ -36,7 +36,7 @@ enum JobPostingAnalysisCheck {
         precondition(unavailable.excerpts.isEmpty && !unavailable.usedModel)
         let long = String(repeating: "ن", count: 2_000) + "\nA misleading appended requirement."
         let bounded = JobPostingAnalysis.candidateExcerpts(from: long)
-        precondition(bounded.count == 1 && bounded[0].utf8.count == 2_400 && long.hasPrefix(bounded[0]))
+        precondition(bounded.isEmpty, "A byte-truncated word without a safe sentence boundary is omitted")
         let technologies = ["We use JavaScript, Pythonista and NoSQL.", "The tools are C++, C#, and .NET."]
         let tech = JobPostingAnalysis.exactSkillEvidence(["Java", "Python", "SQL", "C", "C++", "C#", ".NET"], in: technologies)
         precondition(tech.map(\.skill) == ["C++", "C#", ".NET"])
@@ -52,6 +52,21 @@ enum JobPostingAnalysisCheck {
         let partial = await JobPostingAnalysis.analyze(.init(title: "Engineer", employer: "Example Studio", description: clipped),
                                                        locale: Locale(identifier: "en"), comparing: ["Java"])
         precondition(partial.skillEvidence.isEmpty, "A clipped longer word is not a match")
+
+        // Ordinary posting analysis must also omit clipped qualification text, even without a CV comparison.
+        let clippedRequirement = String(repeating: "Context ", count: 299) + "Bachelor's degree required"
+        let ordinary = await JobPostingAnalysis.analyze(.init(title: "Analyst", employer: "Example Studio", description: clippedRequirement),
+                                                        locale: Locale(identifier: "en"), useAppleIntelligence: false)
+        precondition(!ordinary.excerpts.contains(where: { $0.contains("Bachelor") }), "An incomplete final qualification must not be presented as evidence")
+
+        // Related evidence remains literal; absent requirements remain unknown rather than inferred.
+        let related = await JobPostingAnalysis.analyze(.init(title: "Engineer", employer: "Example Studio", description: "Swift experience required. Other duties include testing."),
+                                                       locale: Locale(identifier: "en"), comparing: ["Swift"], useAppleIntelligence: false)
+        precondition(related.skillEvidence == [.init(skill: "Swift", excerpt: "Swift experience required.")])
+        let missing = await JobPostingAnalysis.analyze(.init(title: "Engineer", employer: "Example Studio", description: "Work with the product team."),
+                                                       locale: Locale(identifier: "en"), comparing: ["Swift", "Bachelor's degree"], useAppleIntelligence: false)
+        precondition(missing.skillEvidence.isEmpty && missing.excerpts == ["Work with the product team."],
+                     "Missing degree and skill requirements stay unknown")
         print("PASS job-posting fallback, bilingual source excerpts, model selection validation, empty input and byte bounds")
         print("PASS exact skill evidence, Arabic diacritics, distinct technical terms, duplicate suppression and clipped-word rejection")
     }
