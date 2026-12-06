@@ -167,7 +167,7 @@ struct NativeApplicationsScreen: View {
         return model.preparationProfileSetup
     }
     private var reviewActionTitle: String {
-        guard model.connected else { return l10n(hasSavedOpportunities ? "Open saved jobs" : "Search jobs") }
+        guard model.connected else { return l10n(hasSavedOpportunities ? "Open saved jobs" : "Find jobs from my CV") }
         if model.mode != "test" && model.liveSubmissionEnabled != true {
             return l10n(model.selected.isEmpty ? "Select opportunities to check" : "Check application options")
         }
@@ -185,7 +185,7 @@ struct NativeApplicationsScreen: View {
         let disabled = model.busy || model.connected && model.selected.isEmpty
         return VStack(spacing: 8) {
             Button {
-                if !model.connected { navigation.selectedTab = hasSavedOpportunities ? 3 : 1 }
+                if !model.connected { navigation.selectedTab = hasSavedOpportunities ? 3 : 0 }
                 else if let currentSetup = reviewProfileSetup { profileSheet = currentSetup.choosePDF ? .pdf : .editor }
                 else { Task { await model.prepare(manualAppliedURLs: appliedURLs); reviewSheet = model.plan != nil } }
             } label: {
