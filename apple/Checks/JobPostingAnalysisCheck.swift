@@ -81,6 +81,7 @@ enum JobPostingAnalysisCheck {
         precondition(unknownFacts.isEmpty, "Unstated experience, arrangement and eligibility remain unknown")
         await checkPostingFactRegressions()
         await checkApplicantFactRegressions()
+        await checkEmployerRequirementProvenance()
         print("PASS explicit posting facts: English, Arabic and unknown cases; source excerpts preserved verbatim")
         print("PASS job-posting fallback, bilingual source excerpts, model selection validation, empty input and byte bounds")
         print("PASS exact skill evidence, Arabic diacritics, distinct technical terms, duplicate suppression and clipped-word rejection")
@@ -316,5 +317,51 @@ enum JobPostingAnalysisCheck {
             exit(1)
         }
         print("PASS applicant-fact regressions: \(checks) checks; EN/AR applicant context, exact integration negatives and verbatim quotes")
+    }
+
+    private static func checkEmployerRequirementProvenance() async {
+        // The real details path supplies employer text separately from fictional profile skills.
+        let cases: [(String, JobPostingAnalysis.PostingFactKind?, String)] = [
+            ("en", .experience, "Applicants must have 3 years of experience."),
+            ("ar", .experience, "يشترط للمتقدم خبرة لا تقل عن ٣ سنوات."),
+            ("en", .experience, "This role requires 3 years of experience."),
+            ("ar", .eligibility, "يشترط أن يكون المتقدم سعودي الجنسية."),
+            ("en", .eligibility, "Applicants must be recent graduates."),
+            ("en", nil, "Our company plans infrastructure for the next 3 to 5 years."),
+            ("en", nil, "This role helps recent graduates find work."),
+            ("en", nil, "You will mentor Tamheer trainees."),
+            ("en", nil, "This role requires planning the next 3 to 5 years."),
+            ("en", nil, "This role requires helping recent graduates find work."),
+            ("en", nil, "I have 12 years of experience. I am eligible for Tamheer."),
+            ("ar", nil, "لدي خبرة لا تقل عن ١٢ سنة. أنا مؤهل لتمهير.")
+        ]
+        let profileClaims = ["12 years of experience", "Recent graduate", "Saudi nationals only", "تمهير"]
+        var failures: [String] = []
+        var checks = 0
+        func expect(_ condition: Bool, _ name: String) {
+            checks += 1
+            if !condition { failures.append(name) }
+        }
+        for (locale, kind, description) in cases {
+            let source = JobPostingAnalysis.Source(title: "Fictional Saudi Analyst",
+                                                   employer: "Example Studio", description: description)
+            let result = await JobPostingAnalysis.analyze(source, locale: Locale(identifier: locale),
+                                                          useAppleIntelligence: false)
+            let expected = kind.map { [JobPostingAnalysis.PostingFact(kind: $0, excerpt: description)] } ?? []
+            expect(result.postingFacts == expected, "employer requirement: \(description)")
+            let compared = await JobPostingAnalysis.analyze(source, locale: Locale(identifier: locale),
+                                                            comparing: profileClaims, useAppleIntelligence: false)
+            expect(compared.postingFacts == result.postingFacts,
+                   "profile claims cannot change employer facts: \(description)")
+            let quotes = result.excerpts + compared.excerpts + compared.skillEvidence.map(\.excerpt)
+            expect(quotes.allSatisfy { description.contains($0) },
+                   "detail excerpts come only from employer text: \(description)")
+        }
+        for failure in failures { print("FAIL employer provenance: \(failure)") }
+        guard failures.isEmpty else {
+            print("FAIL employer-requirement provenance: \(failures.count) of \(checks) checks")
+            exit(1)
+        }
+        print("PASS employer-requirement provenance: \(checks) checks; 12 EN/AR postings, adversarial applicant claims and verbatim employer quotes")
     }
 }
