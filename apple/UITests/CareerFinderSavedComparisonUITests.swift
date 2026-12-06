@@ -892,7 +892,10 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
         snapshot("find-old-row", app: app)
 
         try tapReadableRow(savedRow(119, app: app), app: app)
-        try wait("The older saved job opens its real detail", app: app) { button("record.edit", app: app).exists }
+        try wait("The older saved job opens its real detail", app: app) {
+            app.navigationBars[localized("Saved opportunity", "فرصة محفوظة")].exists
+                && app.staticTexts["محاسب الرواتب Payroll"].exists
+        }
         snapshot("opened-old-row", app: app)
         try chromeTap(app.navigationBars.buttons.firstMatch, app: app)
         try wait("Back returns to the matching Saved job", app: app) { savedRow(119, app: app).exists }
