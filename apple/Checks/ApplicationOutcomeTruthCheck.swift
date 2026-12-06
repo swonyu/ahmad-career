@@ -82,6 +82,9 @@ struct ApplicationOutcomeTruthCheck {
                 ("bad-dispatched-date", "confirmed", "dispatchedAt", .string("not-a-date")),
                 ("numeric-provider-id", "confirmed", "applicationId", .number(42)),
                 ("blank-provider-id", "confirmed", "applicationId", .string("   ")),
+                ("nul-provider-id", "confirmed", "applicationId", .string("\u{0000}")),
+                ("control-in-provider-id", "confirmed", "applicationId", .string("older-\u{0007}receipt")),
+                ("invisible-provider-id", "confirmed", "applicationId", .string("\u{200B}\u{FE0F}\u{2066}\u{2069}")),
                 ("malformed-rejection", "rejected", "confirmedAt", .string("not-a-date")),
                 ("malformed-stop", "cancelled", "dispatchedAt", .string("not-a-date"))
             ]
@@ -112,6 +115,9 @@ struct ApplicationOutcomeTruthCheck {
                 check(store.attempts == rows, name + ": raw fresh receipt evidence is unchanged")
                 check(store.displayConfirmedApplicationCount == 1 && store.displayUncertainApplicationCount == 1,
                     name + ": only the valid provider fixture contributes to confirmed count")
+                check(!MobileApplicationPolicy.receiptIsSettled(malformed)
+                    && !MobileApplicationPolicy.stoppedBeforeSend(malformed),
+                    name + ": malformed fresh evidence cannot settle or prove an unsent stop")
                 guard let context = store.recordEditContext(for: job) else { throw CocoaError(.coderInvalidValue) }
                 var draft = PhoneRecordDraft()
                 draft.stage = .applied; draft.manualResumeName = "Self-entered-CV-A.pdf"
@@ -156,7 +162,9 @@ struct ApplicationOutcomeTruthCheck {
                 ("empty-state", "state", .string("")),
                 ("oversized-state", "state", .string(String(repeating: "x", count: 41))),
                 ("invalid-created-date", "createdAt", .string("not-a-date")),
-                ("inconsistent-mode", "mode", .string("test")),
+                ("test-request-live-evidence", "mode", .string("test")),
+                ("live-request-test-evidence", "evidenceMode", .string("test")),
+                ("invalid-mode-type", "mode", .bool(true)),
                 ("invalid-recovery-proof", "_careerHistoricalText", .bool(true))
             ]
             for (name, field, invalid) in invalidMetadata {
@@ -168,7 +176,13 @@ struct ApplicationOutcomeTruthCheck {
                 let file = folder.appendingPathComponent("phone-draft.json")
                 try JSONEncoder().encode(initial).write(to: file)
                 var malformed = attempt("malformed", state: "confirmed")
-                malformed["confirmedAt"] = .string("not-a-date"); malformed[field] = invalid
+                let modeField = field == "mode" || field == "evidenceMode"
+                if modeField {
+                    malformed["mode"] = .string("live")
+                } else {
+                    malformed["confirmedAt"] = .string("not-a-date")
+                }
+                malformed[field] = invalid
                 let snapshot: [String: ApplicationValue] = ["ok": .bool(true), "workspaceId": .string("offline-area10-workspace"),
                     "profile": .object(profile), "jobs": .array([.object(job)]), "attempts": .array([.object(malformed)]),
                     "recoverablePlans": .array([]), "activePlanIds": .array([]), "mode": .string("test"),
@@ -179,6 +193,13 @@ struct ApplicationOutcomeTruthCheck {
                     clientFactory: { _, token in service.token = token; return service })
                 let read = await store.refresh()
                 check(read && store.attempts == [malformed], name + ": fresh source remains unchanged")
+                if modeField {
+                    check(labels(store.displayAttempts) == ["malformed": "Needs verification"]
+                        && store.displayConfirmedApplicationCount == 0 && store.displayUncertainApplicationCount == 1,
+                        name + ": contradictory or invalid mode remains unverified and uncounted")
+                    check(!MobileApplicationPolicy.receiptIsSettled(malformed),
+                        name + ": contradictory or invalid mode cannot settle an application batch")
+                }
                 let saved = try JSONDecoder().decode(PhoneApplicationState.self, from: Data(contentsOf: file))
                 check(saved.savedApplicationHistory == nil, name + ": unrelated invalid metadata is not repaired by receipt fallback")
                 let reopened = NativeApplicationsStore(folder: folder, credentials: tokens,
@@ -186,11 +207,23 @@ struct ApplicationOutcomeTruthCheck {
                 check(reopened.displayAttempts.isEmpty && !reopened.showingSavedApplicationHistory && !reopened.canExportApplicationReceipts,
                     name + ": invalid cache gains no display or export authority")
             }
+            let compatibleIDs = ["receipt/legacy:73", "طلب-٢٤٦-ت\u{200D}ي"]
+            for id in compatibleIDs {
+                var legacy = attempt("legacy", state: "confirmed")
+                legacy["applicationId"] = .string(id)
+                legacy["mode"] = .null
+                legacy.removeValue(forKey: "dispatchedAt")
+                legacy.removeValue(forKey: "confirmedAt")
+                check(MobileApplicationPolicy.isVerified(legacy) && MobileApplicationPolicy.receiptIsSettled(legacy),
+                    "An opaque legacy ID still supports a receipt without explicit mode or timestamps")
+                check(PhoneApplicationHistoryEntry(projecting: legacy)?.value["applicationId"] == .string(id),
+                    "The offline cache preserves opaque legacy ID bytes")
+            }
             let value: [String: Any] = ["result": failures.isEmpty ? "PASS" : "FAIL", "assertions": assertions,
-                "scenarios": corruptions.count + invalidMetadata.count, "failures": failures, "observations": observations,
+                "scenarios": corruptions.count + invalidMetadata.count + compatibleIDs.count, "failures": failures, "observations": observations,
                 "scope": "Fictional provider-classification fixtures only. No real receipt, CV upload or application submission."]
             try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]).write(to: report)
-            print("\(failures.isEmpty ? "PASS" : "FAIL") \(assertions) application-outcome assertions across \(corruptions.count + invalidMetadata.count) outcome and validation scenarios; failures=\(failures.count)")
+            print("\(failures.isEmpty ? "PASS" : "FAIL") \(assertions) application-outcome assertions across \(corruptions.count + invalidMetadata.count + compatibleIDs.count) outcome and validation scenarios; failures=\(failures.count)")
             if !failures.isEmpty { exit(1) }
         } catch {
             fputs("FAIL \(error)\n", stderr); exit(1)

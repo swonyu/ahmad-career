@@ -980,7 +980,7 @@ struct PhoneApplicationHistoryEntry: Codable, Equatable {
             if let date = value[key]?.string, ApplicationReviewPolicy.date(date) == nil { return false }
         }
         if let applicationID = value["applicationId"]?.string,
-           applicationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
+           !MobileApplicationPolicy.validProviderReceiptID(applicationID) { return false }
         return true
     }
     init?(projecting source: [String: ApplicationValue]) {
