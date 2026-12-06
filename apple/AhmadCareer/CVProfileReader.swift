@@ -1050,16 +1050,28 @@ struct CVProfileSuggestions {
                 || Self.heading($0.title).hasSuffix(" experience")
                 || Self.heading($0.title).contains("الخبرة")
                 || Self.heading($0.title).contains("الخبرات")
-        }.flatMap(\.lines)
-        var firstWorkRole: String?
-        for line in professional {
-            let current = line.range(of: #"(?i)(?<![\p{L}\d])\d{4}\s*[-–—]\s*(?:present|current|now|الآن|الان|حتى الآن|حتى الان|حتى اليوم)(?=\s*(?:$|[|;,،]))"#,
-                                     options: .regularExpression) != nil
-            guard firstWorkRole == nil || current, let role = Self.jobTitleFromExperience(line, inWorkHistory: true) else { continue }
-            if current { return role }
-            firstWorkRole = role
         }
-        if let firstWorkRole { return firstWorkRole }
+        let openEndedDates = #"\d{4}\s*[-–—]\s*(?:present|current|now|الآن|الان|حتى الآن|حتى الان|حتى اليوم)"#
+        var firstWorkRole: String?
+        var roleWithFollowingDates: String?
+        for section in professional {
+            for (index, line) in section.lines.enumerated() {
+                let current = line.range(of: #"(?i)(?<![\p{L}\d])\#(openEndedDates)(?=\s*(?:$|[|;,،]))"#,
+                                         options: .regularExpression) != nil
+                // A standalone date directly below an undated title can belong to that job.
+                // Keep it inside the same work section and prefer explicit dates on a title row.
+                let next = index + 1
+                let following = roleWithFollowingDates == nil && section.lines.indices.contains(next)
+                    && section.lines[next].range(of: #"(?i)^\#(openEndedDates)$"#, options: .regularExpression) != nil
+                    && line.range(of: #"\d{4}"#, options: .regularExpression) == nil
+                guard firstWorkRole == nil || current || following,
+                      let role = Self.jobTitleFromExperience(line, inWorkHistory: true) else { continue }
+                if current { return role }
+                if following { roleWithFollowingDates = role }
+                if firstWorkRole == nil { firstWorkRole = role }
+            }
+        }
+        if let role = roleWithFollowingDates ?? firstWorkRole { return role }
         for section in applicantSections {
             let lines = [section.title] + section.lines
             for (index, line) in lines.enumerated() {

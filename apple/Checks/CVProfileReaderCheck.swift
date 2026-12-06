@@ -364,6 +364,11 @@ struct CVProfileReaderCheck {
             ("Education\nBachelor in\nCity: Riyadh", ""),
             ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group | 2021–Present", "Software Engineer"),
             ("الخبرة العملية\n\(oldest)\nممرضة | شركة مثال | ٢٠٢٣–حتى الآن", "ممرضة"),
+            ("Work Experience\nAccountant | Example Group\n2012–2016\nSoftware Engineer | Example Group\n2021–Present", "Software Engineer"),
+            ("الخبرة العملية\nمحاسبة | شركة مثال\n٢٠١٢–٢٠١٦\nممرضة | شركة مثال\n٢٠٢٣–حتى الآن", "ممرضة"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group\nCustomer project 2021–Present", "Accountant"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group | 2018–2020\n2021–Present", "Accountant"),
+            ("Work Experience\n\(oldest)\nSoftware Engineer | Example Group\nProjects\n2021–Present", "Accountant"),
             ("Work Experience\n\(oldest)\nSoftware Engineer | Present Technologies | 2018–2020", "Accountant"),
             ("Work Experience\n\(oldest)\nProjects\nSoftware Engineer | Example Group | 2021–Present", "Accountant")
         ]
