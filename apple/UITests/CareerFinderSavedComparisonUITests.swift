@@ -922,6 +922,58 @@ final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
     }
     func testEnglishSavedOrganization() throws { try runOrganization(arabic: false, accessible: false) }
     func testArabicLargestTextSavedOrganization() throws { try runOrganization(arabic: true, accessible: true) }
+    func testSaudiCityNarrowsTheLargeSavedListAndPreservesSearch() throws {
+        for locale in ["en", "ar"] {
+            language = locale; largeText = locale == "ar"
+            fixtureID = UUID().uuidString; phase = "saved-city"
+            let app = try launch()
+            defer { app.terminate() }
+            let riyadh = localized("Riyadh", "الرياض")
+            let jeddah = localized("Jeddah", "جدة")
+            let payroll = savedRow(119, app: app)
+            let count = item("saved.opportunityCount", app: app)
+            try selectSavedFilter(localized("All", "الكل"), app: app)
+            try wait("All 120 jobs are available before choosing a city", app: app) {
+                count.exists && count.label.contains(self.localized("120", "١٢٠"))
+            }
+            func selectCity(_ name: String) throws {
+                try organize(localized("City", "المدينة"), app: app)
+                let option = app.buttons.matching(NSPredicate(format: "label == %@", name)).element
+                try wait("The city menu contains \(name)", app: app) { option.exists }
+                for _ in 0..<6 where !whole(option, app: app, chrome: true) { try scroll(170, app: app) }
+                try chromeTap(option, app: app)
+                try wait("The organizer exposes the selected city", app: app) { organizationValue(app).contains(name) }
+            }
+
+            try selectCity(riyadh)
+            try wait("Riyadh narrows the list to 60 jobs", app: app) {
+                count.exists && count.label.contains(self.localized("60", "٦٠"))
+            }
+            let searchButton = app.navigationBars.buttons[localized("Search", "بحث")]
+            if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+            let field = app.searchFields.firstMatch
+            try require(field.waitForExistence(timeout: 5) && field.isHittable, "Saved search still works after the city choice", app: app)
+            field.tap(); field.typeText("Payroll\n")
+            let clearCity = button("saved.empty.clearCity", app: app)
+            try wait("The Jeddah role is outside the Riyadh selection", app: app) { clearCity.exists && !payroll.exists }
+            try tap(clearCity, app: app)
+            try wait("Clearing the city retains the search and restores the matching job", app: app) {
+                payroll.exists && !organizationValue(app).contains(riyadh) && !savedRow(0, app: app).exists
+            }
+
+            try selectCity(jeddah)
+            try tapReadableRow(payroll, app: app)
+            try wait("The matching Saved detail opens", app: app) { app.staticTexts["محاسب الرواتب Payroll"].exists }
+            try chromeTap(app.navigationBars.buttons.firstMatch, app: app)
+            try wait("Back restores the selected city and the matching job", app: app) {
+                payroll.exists && organizationValue(app).contains(jeddah)
+            }
+            try organize(localized("Reset organization", "إعادة ضبط التنظيم"), app: app)
+            try wait("Reset clears the city without changing the search", app: app) {
+                payroll.exists && !organizationValue(app).contains(jeddah) && !savedRow(0, app: app).exists
+            }
+        }
+    }
     func testTrackingStageSortEnglishAndArabic() throws {
         for locale in ["en", "ar"] {
             language = locale; largeText = false; fixtureID = UUID().uuidString; phase = "area32-stage"

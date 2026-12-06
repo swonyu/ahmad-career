@@ -74,8 +74,12 @@ struct NativeCVResultCityFilter {
     }
 
     func includes(_ job: DiscoveryJob) -> Bool {
+        includes(location: job.location, country: job.country)
+    }
+
+    func includes(location: String, country: String?) -> Bool {
         guard isActive else { return true }
-        return includes(worksites: SaudiJobLocation.saudiWorksites(job.location, country: job.country))
+        return includes(worksites: SaudiJobLocation.saudiWorksites(location, country: country))
     }
 
     private func includes(worksites: [String]) -> Bool {
@@ -90,9 +94,17 @@ struct NativeCVResultCityFilter {
     ].map { NativeCVResultCityFilter(city: $0) }
 
     static func choices(jobs: [DiscoveryJob], cvCity: String?) -> [String] {
+        choices(locations: jobs.map { ($0.location, $0.country) }, cvCity: cvCity)
+    }
+
+    static func choices(locations: [(location: String, country: String?)], cvCity: String? = nil) -> [String] {
         // Derive options from the same eligible worksite segments used by CV matching.
         // A foreign or excluded alternative in an accepted posting must not add a city.
-        let worksites = jobs.flatMap { SaudiJobLocation.saudiWorksites($0.location, country: $0.country) }
+        var seen: [String: Set<String>] = [:]
+        let worksites = locations.flatMap { entry -> [String] in
+            guard seen[entry.location, default: []].insert(entry.country ?? "").inserted else { return [] }
+            return SaudiJobLocation.saudiWorksites(entry.location, country: entry.country)
+        }
         let cvWorksites = cvCity.map { SaudiJobLocation.saudiWorksites($0, country: "SA") } ?? []
         let cvMatcher = cvWorksites.isEmpty ? nil : SaudiJobLocation.preferredCityMatcher(for: cvCity)
         func isCVCity(_ name: String) -> Bool {
