@@ -725,12 +725,16 @@ private struct NativeDiscoveryListingRow<Content: View>: View {
                         }
                     }
                 } label: {
-                    Image(systemName: saved ? "bookmark.fill" : "bookmark")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(NativeDesign.accent)
-                        .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 11))
-                        .contentShape(Rectangle())
+                    VStack(spacing: 1) {
+                        Image(systemName: saved ? "bookmark.fill" : "bookmark")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text(l10n(saved ? "Saved status" : "Save"))
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .foregroundStyle(NativeDesign.accent)
+                    .background(NativeDesign.accentSurface, in: RoundedRectangle(cornerRadius: 11))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .disabled(saved || applications.busy)
