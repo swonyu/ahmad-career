@@ -744,6 +744,10 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
                 checkedAt: checked, stale: false)
         ]
         if resultDates {
+            all[0].publishedEmploymentType = "Part-time"
+            all[0].publishedExperience = PublishedPostingExperience(
+                kind: "preferred", value: "3–5 years", quantity: 3, upperQuantity: 5,
+                unit: "year", atLeast: nil)
             all += [
                 DiscoveryJob(id: "fixture-no-date", sourceId: source.id, sourceName: source.name, provider: "lever",
                     title: "No date role", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/33333333-3333-4333-8333-333333333333",

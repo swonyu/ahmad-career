@@ -628,7 +628,7 @@ struct NativeCVJobResults: View {
 }
 
 private struct NativePublishedJobTerms: View {
-    enum Presentation: Equatable { case result, detail }
+    enum Presentation: Equatable { case result, manualResult, detail }
 
     let job: DiscoveryJob
     var presentation: Presentation = .result
@@ -658,7 +658,11 @@ private struct NativePublishedJobTerms: View {
     }
 
     private var accessibilityPrefix: String {
-        presentation == .detail ? "discovery.detail" : "cvResults.job"
+        switch presentation {
+        case .result: "cvResults.job"
+        case .manualResult: "discovery.job"
+        case .detail: "discovery.detail"
+        }
     }
 
     @ViewBuilder private var terms: some View {
@@ -1232,6 +1236,7 @@ struct NativeDiscoveryScreen: View {
                                 Text(displayLocation + (date.map { " · " + l10n($0.published ? "Posted" : "Employer updated") + " " + l10n.postingAge($0.date) } ?? ""))
                                     .font(.caption).foregroundStyle(NativeDesign.muted).fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier("discovery.job.metadata.\(job.id)")
+                                NativePublishedJobTerms(job: job, presentation: .manualResult)
                                 if job.remote == true { Label(l10n("Remote wording found"), systemImage: "globe").font(.caption) }
                                 if job.stale || showingEarlierResults { Label(l10n("Previous result · check employer"), systemImage: "clock").font(.caption).foregroundStyle(.secondary) }
                             }

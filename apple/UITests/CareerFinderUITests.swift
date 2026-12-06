@@ -2702,6 +2702,35 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testManualSearchShowsOnlyPublishedJobTermsAtLargestText() {
+        for (language, searchTab, employment, experience) in [
+            ("en", "Search", "Part-time", "Preferred experience: 3 to 5 years"),
+            ("ar", "البحث", "دوام جزئي", "الخبرة المفضلة: من ٣ إلى ٥ سنوات")
+        ] {
+            let app = launch(largeText: true, languages: "(\(language))", discoveryDates: true)
+            defer { app.terminate() }
+            tab(searchTab, in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app)
+            search.tap()
+
+            let published = element("discovery.job.fixture-design", app: app)
+            reveal(published, in: app)
+            let label = published.label.replacingOccurrences(of: "\u{2068}", with: "")
+                .replacingOccurrences(of: "\u{2069}", with: "")
+            XCTAssertTrue(label.contains(employment), label)
+            XCTAssertTrue(label.contains(experience), label)
+            capture("manual-job-terms-largest-" + language, app: app)
+
+            let missing = element("discovery.job.fixture-engineer", app: app)
+            reveal(missing, in: app)
+            XCTAssertTrue(missing.label.contains("Software engineer"), missing.label)
+            XCTAssertFalse(missing.label.contains(employment), missing.label)
+            XCTAssertFalse(missing.label.contains(language == "ar" ? "الخبرة" : "experience"), missing.label)
+        }
+    }
+
+    @MainActor
     func testSearchResultEmployerDatesLargeTextEnglish() { verifySearchResultEmployerDates(arabic: false) }
 
     @MainActor
