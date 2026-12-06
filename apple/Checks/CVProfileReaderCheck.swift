@@ -281,6 +281,31 @@ struct CVProfileReaderCheck {
                                            fingerprint: "fictional-education-role")
         check(CVProfileReader.jobSearchProfile(from: degree).headline == "Computer Science",
               "A named degree field stays searchable when no professional title is given")
+        for role in ["منسقة لوجستيات", "معلم رياضيات", "مشرفة موقع", "مشرف مبيعات التجزئة", "منسق أبحاث سريرية",
+                     "مشرف مخزون", "ممرضة", "محاسبة", "Accountant"] {
+            let history = "Work Experience\n• \(role) | Example Group | 2022–2025\nRecruitment Specialist | Example Group | 2019–2021"
+            let decoy = "Name: Avery \(role)\nProjects\n\(role) | Example Group"
+            let cases = [(history, role), (decoy, ""), ("Headline: Data Analyst\n" + history, "Data Analyst")]
+            for (text, expected) in cases {
+                let details = CVProfileSuggestions(text: text, fingerprint: "fictional-work-role")
+                check(CVProfileReader.jobSearchProfile(from: details).headline == expected,
+                      "Expected search headline \(expected.debugDescription) for fictional CV \(text.debugDescription)")
+            }
+        }
+        let requested = CVProfileSuggestions(text: "Target roles: Software Engineer\nWork Experience\nAccountant",
+                                             fingerprint: "fictional-explicit-target")
+        check(CVProfileReader.jobSearchProfile(from: requested).targetRoleShortcuts == ["Software Engineer"],
+              "An inferred work title keeps the candidate's stated target roles intact")
+        let mention = CVProfileSuggestions(text: "الخبرة العملية\nأرسلت السجلات إلى منسقة لوجستيات",
+                                           fingerprint: "fictional-third-party-occupation")
+        check(CVProfileReader.jobSearchProfile(from: mention).headline.isEmpty,
+              "A coordinator mentioned inside an Arabic work sentence is not a coordinator title at the start of the row")
+        for decoy in ["Worked with Accountant", "We routed records to the Accountant.", "Name: Avery Accountant"] {
+            let cv = CVProfileSuggestions(text: "Work Experience\n\(decoy)\nExample Group | Software Engineer | 2020–2024",
+                                          fingerprint: "fictional-employer-first")
+            check(CVProfileReader.jobSearchProfile(from: cv).headline == "Software Engineer",
+                  "A work duty or contact field cannot outrank a genuine employer-first job row: \(decoy)")
+        }
         let imported = await CVProfileReader.importForJobSearch(pdfBytes: textPDF("""
             Avery Accountant
             Email: avery.accountant@example.test

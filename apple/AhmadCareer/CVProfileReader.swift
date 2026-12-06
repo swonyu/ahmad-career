@@ -1039,8 +1039,7 @@ struct CVProfileSuggestions {
                 || Self.heading($0.title).contains("الخبرة")
                 || Self.heading($0.title).contains("الخبرات")
         }.flatMap { $0.text.components(separatedBy: .newlines) }
-        let workRoles = professional.lazy.compactMap { Self.jobTitleFromExperience($0, allowsListMarker: true) }
-        if let role = workRoles.first(where: { $0.contains(" ") }) {
+        if let role = professional.lazy.compactMap({ Self.jobTitleFromExperience($0, inWorkHistory: true) }).first {
             return role
         }
         if let field = lines.lazy.compactMap(Self.jobFieldFromDegree).first { return field }
@@ -1055,7 +1054,7 @@ struct CVProfileSuggestions {
                 return role
             }
         }
-        return workRoles.first
+        return nil
     }
 
     private var applicantName: String {
@@ -1078,25 +1077,37 @@ struct CVProfileSuggestions {
         return field
     }
 
-    private static func jobTitleFromExperience(_ line: String, allowsListMarker: Bool = false) -> String? {
+    private static func jobTitleFromExperience(_ line: String, inWorkHistory: Bool = false) -> String? {
         var trimmed = line.trimmingCharacters(in: .whitespaces)
-        if allowsListMarker {
+        if inWorkHistory {
             trimmed = trimmed.replacingOccurrences(of: #"^(?:•\s*|[-–]\s+)"#, with: "", options: .regularExpression)
+            if let colon = trimmed.firstIndex(where: { $0 == ":" || $0 == "：" }),
+               contactHeadings.contains(heading(String(trimmed[..<colon]))) {
+                guard let title = labeled([trimmed], labels: headlineLabels) else { return nil }
+                trimmed = title
+            }
         }
         guard let initial = trimmed.first, initial.isLetter || initial.isNumber else { return nil }
+        guard !["i", "we", "أنا", "نحن"].contains(trimmed.prefix { !$0.isWhitespace }.lowercased()) else { return nil }
         let commonTitle = #"(?i)(?:^|\s)(?:engineer|developer|specialist|designer|manager|director|analyst|accountant|nurse|technician|consultant|officer|architect|coordinator|scientist|teacher|researcher|intern(?:ship)?|assistant|associate|professor|tutor|editor|biologist|facilitator|cashier|mentor|advisor|adviser|librarian|instructor|fellow|supervisor|administrator|representative|volunteer|مهندس[ة]?|مطور[ة]?|أخصائي[ة]?|مصمم[ة]?|مدير[ة]?|محلل[ة]?|محاسب[ة]?|ممرض[ة]?|فني[ة]?|استشاري[ة]?|مسؤول[ة]?|باحث[ة]?|مساعد[ة]?|متدرب[ة]?|معلم[ة]?|مشرف[ة]?|منسق[ة]?)$"#
         let undated = trimmed.replacingOccurrences(of: #"^(?:19|20)\d{2}(?:\s*[-–—]\s*(?:19|20)\d{2})?\s+"#,
                                                   with: "", options: .regularExpression)
-        return searchLinePieces(undated).lazy.compactMap(Self.cleanSearchPhrase).first {
-            completeOccupationNames.contains(heading($0)) || $0.range(of: commonTitle, options: .regularExpression) != nil
-                || ($0.range(of: #"^[\p{Script=Arabic}]"#, options: .regularExpression) != nil && isProfessionalTitle($0))
+        return searchLinePieces(undated, columnsOnly: inWorkHistory).lazy.compactMap(Self.cleanSearchPhrase).first { phrase in
+            if completeOccupationNames.contains(heading(phrase)) || phrase.range(of: commonTitle, options: .regularExpression) != nil {
+                return true
+            }
+            guard phrase.range(of: #"^[\p{Script=Arabic}]"#, options: .regularExpression) != nil else { return false }
+            let firstWord = phrase.prefix { !$0.isWhitespace }
+            return isProfessionalTitle(phrase) || (inWorkHistory && firstWord.range(of: commonTitle, options: .regularExpression) != nil)
         }
     }
 
-    private static func searchLinePieces(_ line: String) -> [String] {
-        let separated = line.replacingOccurrences(
-            of: #"(?i)(?:\t+|\s{2,}|\s*[|•—–·;,،:]\s*|\s+(?:with|at|for|seeking|focused on|specializing in|minor|expected|double major|university|college|class of|gpa)\b|\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember|t)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?(?=\s*(?:[-–—/]|(?:19|20)(?:\d{2}|xx)|$))|\s+(?:19|20)(?:\d{2}|xx)\b)"#,
-            with: "|", options: .regularExpression)
+    private static func searchLinePieces(_ line: String, columnsOnly: Bool = false) -> [String] {
+        let columns = #"\t+|\s{2,}|\s*[|•—–·;,،:]\s*"#
+        // Qualifiers end a title within its column. The text after "with" or "for" is not another work-history title.
+        let qualifiers = #"\s+(?:with|at|for|seeking|focused on|specializing in|minor|expected|double major|university|college|class of|gpa)\b|\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember|t)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?(?=\s*(?:[-–—/]|(?:19|20)(?:\d{2}|xx)|$))|\s+(?:19|20)(?:\d{2}|xx)\b"#
+        let separated = line.replacingOccurrences(of: "(?i)" + (columnsOnly ? columns : columns + "|" + qualifiers),
+                                                 with: "|", options: .regularExpression)
         return separated.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
