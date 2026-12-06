@@ -88,6 +88,7 @@
     <string name="c_054696cfe0d8" formatted="false">"Add Saudi employers"</string>
     <string name="c_f5661c85b5bc" formatted="false">"Add a follow-up date in an application record to see it here."</string>
     <string name="c_2e75f140234b" formatted="false">"Add a job link"</string>
+    <string name="c_fd8bda657dd0" formatted="false">"Add a job link or save a match from your CV results."</string>
     <string name="c_ac84451914a8" formatted="false">"Add a target role or headline to your profile first."</string>
     <string name="c_685af5fe025d" formatted="false">"Add an application date"</string>
     <string name="c_07b352283740" formatted="false">"Add an employer board"</string>
@@ -104,6 +105,7 @@
     <string name="c_46cab158834c" formatted="false">"Add the role and employer so you can recognize this opportunity offline."</string>
     <string name="c_23396229be0b" formatted="false">"Add the role title and employer so the saved opportunity is clear."</string>
     <string name="c_fc1f33cd32de" formatted="false">"Add this board"</string>
+    <string name="c_b0feccafc745" formatted="false">"Add your CV to check recent Saudi listings available from Headcount Labs."</string>
     <string name="c_96def90a16ae" formatted="false">"Add your CV to find recent government and private jobs."</string>
     <string name="c_40583275e35a" formatted="false">"Add your application record"</string>
     <string name="c_fcdcc9c0caf0" formatted="false">"Add your email"</string>
@@ -253,6 +255,7 @@
     <string name="c_40e4d88a090b" formatted="false">"Awaiting outcome"</string>
     <string name="c_76900f1bfd16" formatted="false">"Back"</string>
     <string name="c_b58f8a0c81ec" formatted="false">"Back to Saved"</string>
+    <string name="c_3bcc2370a38b" formatted="false">"Back to Start"</string>
     <string name="c_4260dc24395a" formatted="false">"Backup merged privately. Other workspaces and the original file are kept. Review conflicting notes and drafts in phone data settings. Imported receipt copies are unverified; refresh service receipts to recover evidence."</string>
     <string name="c_b26283df17bf" formatted="false">"Basic pay for chosen period"</string>
     <string name="c_4583faeacd89" formatted="false">"Basic pay for chosen period, "</string>
@@ -271,6 +274,8 @@
     <string name="c_a468d99ab09b" formatted="false">"CV filename (optional)"</string>
     <string name="c_c55adff0356e" formatted="false">"CV fingerprint"</string>
     <string name="c_c6bfdb73164d" formatted="false">"CV in your profile"</string>
+    <string name="c_e5a3b0f81dbd" formatted="false">"CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited."</string>
+    <string name="c_9306e9e560c6" formatted="false">"CV matching is available only in the iPhone app. You can still save a job link yourself."</string>
     <string name="c_02ec5f9a81c0" formatted="false">"CV not recorded"</string>
     <string name="c_6df55059ecb6" formatted="false">"CV preview"</string>
     <string name="c_717168f07236" formatted="false">"CV sections"</string>
@@ -323,6 +328,7 @@
     <string name="c_6397eac6f6b0" formatted="false">"Checked now"</string>
     <string name="c_2d5f61dd0708" formatted="false">"Checked {0}"</string>
     <string name="c_1619b6d5fd2a" formatted="false">"Checking LinkedIn sign-in availability"</string>
+    <string name="c_c3d1e5a3882c" formatted="false">"Checking Saudi job listings…"</string>
     <string name="c_ef10d729b417" formatted="false">"Checking application status…"</string>
     <string name="c_9b9010c87a0c" formatted="false">"Checking employer boards…"</string>
     <string name="c_2ed1f33d4119" formatted="false">"Checking sign-in availability…"</string>
@@ -662,6 +668,7 @@
     <string name="c_34858c36b4b8" formatted="false">"Employer search was cancelled."</string>
     <string name="c_7a5c0d660620" formatted="false">"Employer searches and links"</string>
     <string name="c_90ad69385cf2" formatted="false">"Employer sector"</string>
+    <string name="c_029e6a16d75e" formatted="false">"Employer shown on original posting"</string>
     <string name="c_df8da7c06d86" formatted="false">"Employer type unconfirmed in this posting."</string>
     <string name="c_4e32735e0792" formatted="false">"Employer updated"</string>
     <string name="c_01b54baade0a" formatted="false">"Employer website"</string>
@@ -840,6 +847,8 @@
     <string name="c_a5d719a2fe7b" formatted="false">"In Chat, ask “Save the first job” to review and save it."</string>
     <string name="c_746aab909ceb" formatted="false">"In Chat, ask “What is my application status?” to check your receipts."</string>
     <string name="c_bdcd5fc251da" formatted="false">"In your CV city, {0}."</string>
+    <string name="c_e5fb3715c1a9" formatted="false">"In-app employer-board search is unavailable while source display rights are reviewed."</string>
+    <string name="c_83ebed9ccb0e" formatted="false">"In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself."</string>
     <string name="c_22c74836100a" formatted="false">"Include PDF résumé bytes"</string>
     <string name="c_fc5b4dd36319" formatted="false">"Include what changed, over what period, and your own contribution. Avoid confidential employer data."</string>
     <string name="c_7d13bc7f6d92" formatted="false">"Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust."</string>
@@ -862,6 +871,7 @@
     <string name="c_ef6ae418ee17" formatted="false">"Job posting text"</string>
     <string name="c_f3143bf58872" formatted="false">"Job preferences"</string>
     <string name="c_9e89263cb9bb" formatted="false">"Job results could not be verified. Earlier results are still available."</string>
+    <string name="c_c7c934761d32" formatted="false">"Job search options"</string>
     <string name="c_978c6332a5ad" formatted="false">"Job share preview"</string>
     <string name="c_86db80a8096b" formatted="false">"Job title"</string>
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
@@ -943,6 +953,7 @@
     <string name="c_dd84425b72da" formatted="false">"LinkedIn"</string>
     <string name="c_b062479ba792" formatted="false">"LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft."</string>
     <string name="c_8e997cef819c" formatted="false">"LinkedIn filled missing contact details. Check your profile before Save."</string>
+    <string name="c_7c01041f1765" formatted="false">"LinkedIn manages its own sign-in and applications."</string>
     <string name="c_77c5521ee11b" formatted="false">"LinkedIn profile"</string>
     <string name="c_3b3fa8fc7cbf" formatted="false">"LinkedIn profile (optional)"</string>
     <string name="c_64ad3e377a03" formatted="false">"LinkedIn profile link"</string>
@@ -1047,6 +1058,7 @@
     <string name="c_0e29117dbc58" formatted="false">"No follow-ups to show."</string>
     <string name="c_a638b9f67ff0" formatted="false">"No grouping"</string>
     <string name="c_099a6e3d7f6c" formatted="false">"No job source could be checked."</string>
+    <string name="c_18b03b31ddbd" formatted="false">"No job title could be identified in this CV. Choose a CV that includes a job title."</string>
     <string name="c_f68fbc0fddb2" formatted="false">"No job title could be identified in this CV. Choose another file or search by job title."</string>
     <string name="c_c35a02e3e4ab" formatted="false">"No jobs found from the sources checked so far."</string>
     <string name="c_ac766588cc50" formatted="false">"No loaded jobs match these filters."</string>
@@ -1121,6 +1133,7 @@
     <string name="c_26b16bd7a7a7" formatted="false">"Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded."</string>
     <string name="c_b40c2591a3bd" formatted="false">"Only part of this CV could be read on this device. Check details against the PDF yourself."</string>
     <string name="c_ead866ebeb6d" formatted="false">"Only part of this CV could be read. Choose a clearer file or search by job title."</string>
+    <string name="c_ebb9463db3c4" formatted="false">"Only part of this CV could be read. Choose a clearer file."</string>
     <string name="c_cbac18f78ee3" formatted="false">"Only part of this board was included."</string>
     <string name="c_c05c81d19b6d" formatted="false">"Only part of your CV could be read. Matches use the details found."</string>
     <string name="c_6c06962f3043" formatted="false">"Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing."</string>
@@ -1135,6 +1148,7 @@
     <string name="c_3be8c0d20d74" formatted="false">"Open Apply to confirm and prepare your selected applications."</string>
     <string name="c_d3c2659c1d9f" formatted="false">"Open Apply to review drafts and application status."</string>
     <string name="c_20ada6493009" formatted="false">"Open LinkedIn profile"</string>
+    <string name="c_a805c982de24" formatted="false">"Open Saved"</string>
     <string name="c_9c3451e933c5" formatted="false">"Open Search"</string>
     <string name="c_7a4db1295369" formatted="false">"Open Search and enter a role or city."</string>
     <string name="c_6870441ad36f" formatted="false">"Open Search to recover your saved search."</string>
@@ -1186,6 +1200,7 @@
     <string name="c_d7c7de5b56bb" formatted="false">"Opportunities to review · {0}"</string>
     <string name="c_e969f85c47ca" formatted="false">"Opportunity"</string>
     <string name="c_cf3d01f4c53e" formatted="false">"Opportunity details"</string>
+    <string name="c_469f74de8f3f" formatted="false">"Opportunity saved on this phone only. The employer was not included; check the original posting before applying."</string>
     <string name="c_db677aa5908f" formatted="false">"Opportunity saved on this phone."</string>
     <string name="c_0aa51e6fef02" formatted="false">"Opportunity saved to your workspace. No application was sent."</string>
     <string name="c_1a49eee22ad2" formatted="false">"Opportunity saved."</string>
@@ -1294,6 +1309,7 @@
     <string name="c_0110229df4fc" formatted="false">"Preserved with the earlier assessment from your records. Historical assessments are not personalized advice for your current profile. Recheck the employer and requirements."</string>
     <string name="c_eaac172efebe" formatted="false">"Preview canceled. Nothing was restored."</string>
     <string name="c_d4c241747c6c" formatted="false">"Previous application or attempt"</string>
+    <string name="c_aa07342fa5b3" formatted="false">"Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search."</string>
     <string name="c_0b4245306a36" formatted="false">"Previous result · check employer"</string>
     <string name="c_f6bcc7909eb7" formatted="false">"Previous results"</string>
     <string name="c_41fb96e5a3e5" formatted="false">"Previous results — search again to check availability."</string>
@@ -1479,6 +1495,7 @@
     <string name="c_9a23f8a730f9" formatted="false">"Retry becomes available after {0}. Refresh this review when the waiting period ends."</string>
     <string name="c_c59807cf2990" formatted="false">"Retry employer catalog"</string>
     <string name="c_460450c1855e" formatted="false">"Retry employer directory"</string>
+    <string name="c_ba98419b27c5" formatted="false">"Retry opening saved search data"</string>
     <string name="c_61eef6eea09e" formatted="false">"Retry previous search"</string>
     <string name="c_f55281c12499" formatted="false">"Retry private storage"</string>
     <string name="c_ba805b089799" formatted="false">"Retry review"</string>
@@ -2304,6 +2321,7 @@
     <string name="c_1c5655861af6" formatted="false">"Use 0 to 10,000,000 with at most two decimal places."</string>
     <string name="c_689ef2a43f25" formatted="false">"Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it."</string>
     <string name="c_c11ceb0fc87c" formatted="false">"Use Career Finder"</string>
+    <string name="c_b9b7468c9a58" formatted="false">"Use Find jobs from my CV on Start to check recent Saudi listings."</string>
     <string name="c_e6202f04740d" formatted="false">"Use Language or Appearance to change how Career Finder looks on this iPhone."</string>
     <string name="c_b0532421f357" formatted="false">"Use a complete public HTTPS job link."</string>
     <string name="c_4c97b72587f2" formatted="false">"Use a filename of up to 180 characters without paths or control characters."</string>
@@ -2402,6 +2420,8 @@
     <string name="c_ae3e3b5e7d10" formatted="false">"You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search."</string>
     <string name="c_0ddc8578c575" formatted="false">"You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings."</string>
     <string name="c_b24900e771b5" formatted="false">"You can leave this screen. Receipts are saved by the service."</string>
+    <string name="c_8a0a4b8f8b74" formatted="false">"You can save job links and apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending."</string>
+    <string name="c_1372757d33aa" formatted="false">"You can save job links without an account. Add your own profile when you’re ready to prepare applications."</string>
     <string name="c_8a3896630080" formatted="false">"You can search without an account. Add your own profile when you’re ready to prepare applications."</string>
     <string name="c_2380383b1b13" formatted="false">"You can turn on follow-up reminders in Settings."</string>
     <string name="c_c09386038125" formatted="false">"You entered fewer relevant years than the {0}+ requested. Review eligibility before applying."</string>
@@ -2574,6 +2594,4 @@
     <string name="c_f311e67d37f9" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d4867b2c895b" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_1164340e9445" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
-    <string name="c_rights_scope_heading" formatted="false">In-app employer-board search is unavailable while source display rights are reviewed.</string>
-    <string name="c_rights_scope_notice" formatted="false">In-app employer-board search is unavailable while source display rights are reviewed. CV matching is available only in the iPhone app. You can still save a job link yourself.</string>
 </resources>

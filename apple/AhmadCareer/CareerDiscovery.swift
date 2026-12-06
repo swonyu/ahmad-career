@@ -2517,6 +2517,7 @@ private struct DiscoverySavedState: Codable {
 
 @MainActor
 final class CareerDiscoveryStore: ObservableObject {
+    nonisolated static let publicEmployerBoardSearchUnavailable = true
     @Published var query = DiscoveryQuery() { didSet { if !restoring { persist() } } }
     /// Stays stable across pages. The revision still changes for each request.
     @Published private(set) var searchSessionID = UUID()

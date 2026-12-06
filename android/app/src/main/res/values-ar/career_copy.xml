@@ -88,6 +88,7 @@
     <string name="c_054696cfe0d8" formatted="false">"إضافة جهات عمل سعودية"</string>
     <string name="c_f5661c85b5bc" formatted="false">"أضف تاريخ متابعة في سجل تقديم ليظهر هنا."</string>
     <string name="c_2e75f140234b" formatted="false">"إضافة رابط وظيفة"</string>
+    <string name="c_fd8bda657dd0" formatted="false">"أضف رابط وظيفة أو احفظ وظيفة مطابقة من نتائج سيرتك الذاتية."</string>
     <string name="c_ac84451914a8" formatted="false">"أضف أولًا وظيفة مستهدفة أو عنوانًا مهنيًا إلى ملفك."</string>
     <string name="c_685af5fe025d" formatted="false">"إضافة تاريخ تقديم"</string>
     <string name="c_07b352283740" formatted="false">"إضافة صفحة وظائف لجهة عمل"</string>
@@ -104,6 +105,7 @@
     <string name="c_46cab158834c" formatted="false">"أضف المسمى الوظيفي وجهة العمل لتتعرف على الفرصة دون اتصال."</string>
     <string name="c_23396229be0b" formatted="false">"أضف المسمى الوظيفي وجهة العمل لتكون الفرصة المحفوظة واضحة."</string>
     <string name="c_fc1f33cd32de" formatted="false">"إضافة هذه الصفحة"</string>
+    <string name="c_b0feccafc745" formatted="false">"أضف سيرتك الذاتية لفحص الوظائف السعودية الحديثة المتاحة من Headcount Labs."</string>
     <string name="c_96def90a16ae" formatted="false">"أضف سيرتك الذاتية للعثور على وظائف حديثة في القطاعين الحكومي والخاص."</string>
     <string name="c_40583275e35a" formatted="false">"إضافة سجل تقديمك"</string>
     <string name="c_fcdcc9c0caf0" formatted="false">"أضف بريدك الإلكتروني"</string>
@@ -253,6 +255,7 @@
     <string name="c_40e4d88a090b" formatted="false">"بانتظار النتيجة"</string>
     <string name="c_76900f1bfd16" formatted="false">"رجوع"</string>
     <string name="c_b58f8a0c81ec" formatted="false">"العودة إلى المحفوظات"</string>
+    <string name="c_3bcc2370a38b" formatted="false">"العودة إلى البداية"</string>
     <string name="c_4260dc24395a" formatted="false">"تم دمج النسخة الاحتياطية بشكل خاص. مساحات العمل الأخرى والملف الأصلي محفوظة. راجع الملاحظات والمسودات المتعارضة في إعدادات بيانات الهاتف. نسخ إيصالات الإرسال المستوردة غير متحقق منها؛ حدّث إيصالات الخدمة لاسترجاع الأدلة."</string>
     <string name="c_b26283df17bf" formatted="false">"الأجر الأساسي للفترة المختارة"</string>
     <string name="c_4583faeacd89" formatted="false">"الأجر الأساسي للفترة المختارة، "</string>
@@ -271,6 +274,8 @@
     <string name="c_a468d99ab09b" formatted="false">"اسم ملف السيرة الذاتية (اختياري)"</string>
     <string name="c_c55adff0356e" formatted="false">"بصمة السيرة الذاتية"</string>
     <string name="c_c6bfdb73164d" formatted="false">"السيرة الذاتية في ملفك الشخصي"</string>
+    <string name="c_e5a3b0f81dbd" formatted="false">"مطابقة السيرة الذاتية تفحص فقط الوظائف السعودية الحديثة التي يعيدها Headcount Labs عند توفره. المصادر الأخرى غير متاحة، وقد تكون التغطية محدودة."</string>
+    <string name="c_9306e9e560c6" formatted="false">"مطابقة السيرة الذاتية متاحة في تطبيق iPhone فقط. لا يزال بإمكانك حفظ رابط وظيفة بنفسك."</string>
     <string name="c_02ec5f9a81c0" formatted="false">"لم يُسجّل ملف السيرة الذاتية"</string>
     <string name="c_6df55059ecb6" formatted="false">"معاينة السيرة الذاتية"</string>
     <string name="c_717168f07236" formatted="false">"أقسام السيرة الذاتية"</string>
@@ -323,6 +328,7 @@
     <string name="c_6397eac6f6b0" formatted="false">"تم التحقق الآن"</string>
     <string name="c_2d5f61dd0708" formatted="false">"تم التحقق {0}"</string>
     <string name="c_1619b6d5fd2a" formatted="false">"جارٍ التحقق من توفر تسجيل الدخول عبر LinkedIn"</string>
+    <string name="c_c3d1e5a3882c" formatted="false">"جارٍ فحص وظائف السعودية…"</string>
     <string name="c_ef10d729b417" formatted="false">"جارٍ التحقق من حالة التقديم…"</string>
     <string name="c_9b9010c87a0c" formatted="false">"جارٍ التحقق من صفحات وظائف جهات العمل…"</string>
     <string name="c_2ed1f33d4119" formatted="false">"جارٍ التحقق من توفر تسجيل الدخول…"</string>
@@ -662,6 +668,7 @@
     <string name="c_34858c36b4b8" formatted="false">"أُلغي البحث لدى جهات العمل."</string>
     <string name="c_7a5c0d660620" formatted="false">"عمليات البحث لدى جهات العمل والروابط"</string>
     <string name="c_90ad69385cf2" formatted="false">"قطاع جهة العمل"</string>
+    <string name="c_029e6a16d75e" formatted="false">"اسم جهة العمل موجود في الإعلان الأصلي"</string>
     <string name="c_df8da7c06d86" formatted="false">"نوع جهة العمل غير مؤكد في هذا الإعلان."</string>
     <string name="c_4e32735e0792" formatted="false">"آخر تحديث من جهة العمل"</string>
     <string name="c_01b54baade0a" formatted="false">"موقع جهة العمل"</string>
@@ -840,6 +847,8 @@
     <string name="c_a5d719a2fe7b" formatted="false">"في «المحادثة»، اكتب «احفظ أول وظيفة» لمراجعتها وحفظها."</string>
     <string name="c_746aab909ceb" formatted="false">"اكتب «ما حالة طلباتي؟» في المحادثة للتحقّق من إيصالات التقديم."</string>
     <string name="c_bdcd5fc251da" formatted="false">"هذه الوظيفة في المدينة المذكورة في سيرتك الذاتية، {0}."</string>
+    <string name="c_e5fb3715c1a9" formatted="false">"البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر."</string>
+    <string name="c_83ebed9ccb0e" formatted="false">"البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر. استخدم «ابحث عن وظائف من سيرتي الذاتية» لوظائف السعودية من Headcount Labs، أو احفظ رابط وظيفة بنفسك."</string>
     <string name="c_22c74836100a" formatted="false">"تضمين بيانات السيرة الذاتية بصيغة PDF"</string>
     <string name="c_fc5b4dd36319" formatted="false">"اذكر ما تغيّر، والفترة الزمنية، ومساهمتك الشخصية. تجنّب بيانات جهة العمل السرية."</string>
     <string name="c_7d13bc7f6d92" formatted="false">"تتضمن ملفك الشخصي والوظائف المحفوظة والملاحظات والتواريخ وسجل التغييرات والتعديلات غير المكتملة ونسخ إيصالات الإرسال والبحث الأخير. يمكن لأي شخص بحوزته ملف JSON هذا قراءته. احفظه في مكان تثق به."</string>
@@ -862,6 +871,7 @@
     <string name="c_ef6ae418ee17" formatted="false">"نص إعلان الوظيفة"</string>
     <string name="c_f3143bf58872" formatted="false">"تفضيلات الوظائف"</string>
     <string name="c_9e89263cb9bb" formatted="false">"تعذّر التحقق من نتائج الوظائف. النتائج السابقة ما تزال متاحة."</string>
+    <string name="c_c7c934761d32" formatted="false">"خيارات البحث عن وظائف"</string>
     <string name="c_978c6332a5ad" formatted="false">"معاينة مشاركة الوظيفة"</string>
     <string name="c_86db80a8096b" formatted="false">"المسمى الوظيفي"</string>
     <string name="c_d9833dd3a833" formatted="false">"المسمى الوظيفي أو كلمة مفتاحية"</string>
@@ -943,6 +953,7 @@
     <string name="c_dd84425b72da" formatted="false">"LinkedIn"</string>
     <string name="c_b062479ba792" formatted="false">"بعد ربط مساحة عملك في Career Finder، يمكنك مراجعة الاسم والبريد الإلكتروني المؤكّد من LinkedIn وإضافتهما إلى مسودتك."</string>
     <string name="c_8e997cef819c" formatted="false">"أكمل LinkedIn بيانات التواصل الناقصة. راجع ملفك قبل الحفظ."</string>
+    <string name="c_7c01041f1765" formatted="false">"يدير LinkedIn تسجيل الدخول وطلبات التقديم الخاصة به."</string>
     <string name="c_77c5521ee11b" formatted="false">"الملف الشخصي على LinkedIn"</string>
     <string name="c_3b3fa8fc7cbf" formatted="false">"ملف LinkedIn (اختياري)"</string>
     <string name="c_64ad3e377a03" formatted="false">"رابط الملف الشخصي على LinkedIn"</string>
@@ -1047,6 +1058,7 @@
     <string name="c_0e29117dbc58" formatted="false">"لا توجد متابعات لعرضها."</string>
     <string name="c_a638b9f67ff0" formatted="false">"بدون تجميع"</string>
     <string name="c_099a6e3d7f6c" formatted="false">"تعذر التحقق من جميع مصادر الوظائف."</string>
+    <string name="c_18b03b31ddbd" formatted="false">"لم نتمكن من تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر سيرة ذاتية تتضمن مسمى وظيفيًا."</string>
     <string name="c_f68fbc0fddb2" formatted="false">"تعذر تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر ملفًا آخر أو ابحث بالمسمى الوظيفي."</string>
     <string name="c_c35a02e3e4ab" formatted="false">"لم نجد وظائف في المصادر التي فحصناها حتى الآن."</string>
     <string name="c_ac766588cc50" formatted="false">"لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة."</string>
@@ -1121,6 +1133,7 @@
     <string name="c_26b16bd7a7a7" formatted="false">"لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة."</string>
     <string name="c_b40c2591a3bd" formatted="false">"أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك."</string>
     <string name="c_ead866ebeb6d" formatted="false">"أمكن قراءة جزء من هذه السيرة الذاتية فقط. اختر ملفًا أوضح أو ابحث بالمسمى الوظيفي."</string>
+    <string name="c_ebb9463db3c4" formatted="false">"لم نتمكن إلا من قراءة جزء من هذه السيرة الذاتية. اختر ملفًا أوضح."</string>
     <string name="c_cbac18f78ee3" formatted="false">"تم تضمين جزء من هذه الصفحة فقط."</string>
     <string name="c_c05c81d19b6d" formatted="false">"أمكن قراءة جزء من سيرتك الذاتية فقط. تعتمد النتائج على التفاصيل التي أمكن قراءتها."</string>
     <string name="c_6c06962f3043" formatted="false">"تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة."</string>
@@ -1135,6 +1148,7 @@
     <string name="c_3be8c0d20d74" formatted="false">"افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة."</string>
     <string name="c_d3c2659c1d9f" formatted="false">"افتح التقديم لمراجعة المسودات وحالة طلبات التقديم."</string>
     <string name="c_20ada6493009" formatted="false">"فتح الملف الشخصي على LinkedIn"</string>
+    <string name="c_a805c982de24" formatted="false">"فتح المحفوظات"</string>
     <string name="c_9c3451e933c5" formatted="false">"افتح البحث"</string>
     <string name="c_7a4db1295369" formatted="false">"افتح البحث وأدخل المسمى الوظيفي أو المدينة."</string>
     <string name="c_6870441ad36f" formatted="false">"افتح البحث لاستعادة بحثك المحفوظ."</string>
@@ -1186,6 +1200,7 @@
     <string name="c_d7c7de5b56bb" formatted="false">"فرص للمراجعة · {0}"</string>
     <string name="c_e969f85c47ca" formatted="false">"فرصة"</string>
     <string name="c_cf3d01f4c53e" formatted="false">"تفاصيل الفرصة"</string>
+    <string name="c_469f74de8f3f" formatted="false">"حُفظت الوظيفة على هذا الهاتف فقط. لم يُدرج اسم جهة العمل؛ تحقق من الإعلان الأصلي قبل التقديم."</string>
     <string name="c_db677aa5908f" formatted="false">"حُفظت الفرصة على هذا الهاتف."</string>
     <string name="c_0aa51e6fef02" formatted="false">"تم حفظ الفرصة في مساحة عملك. لم يُرسل أي طلب تقديم."</string>
     <string name="c_1a49eee22ad2" formatted="false">"حُفظت الفرصة."</string>
@@ -1294,6 +1309,7 @@
     <string name="c_0110229df4fc" formatted="false">"محفوظ مع التقييم السابق من سجلاتك. لا تمثل التقييمات السابقة نصيحة مخصصة لملفك الشخصي الحالي. تحقّق مجددًا من جهة العمل والمتطلبات."</string>
     <string name="c_eaac172efebe" formatted="false">"أُلغيت المعاينة. لم تُستعَد أي بيانات."</string>
     <string name="c_d4c241747c6c" formatted="false">"طلب أو محاولة تقديم سابقة"</string>
+    <string name="c_aa07342fa5b3" formatted="false">"بيانات البحث السابقة في صفحات جهات العمل مخفية أثناء مراجعة حقوق عرض المصادر. تحتفظ النسخة الاحتياطية لمساحة العمل بالبحث المحفوظ الأصلي. حقول البحث للقراءة فقط، ومسح مساحة العمل من هذا الهاتف يزيل البحث المحفوظ."</string>
     <string name="c_0b4245306a36" formatted="false">"نتيجة سابقة · تحقق لدى جهة العمل"</string>
     <string name="c_f6bcc7909eb7" formatted="false">"النتائج السابقة"</string>
     <string name="c_41fb96e5a3e5" formatted="false">"نتائج سابقة — ابحث مجددًا للتحقق من التوفر."</string>
@@ -1479,6 +1495,7 @@
     <string name="c_9a23f8a730f9" formatted="false">"تتاح إعادة المحاولة بعد {0}. حدّث هذه المراجعة عند انتهاء فترة الانتظار."</string>
     <string name="c_c59807cf2990" formatted="false">"إعادة محاولة تحميل دليل جهات العمل"</string>
     <string name="c_460450c1855e" formatted="false">"إعادة محاولة تحميل دليل جهات العمل"</string>
+    <string name="c_ba98419b27c5" formatted="false">"إعادة محاولة فتح بيانات البحث المحفوظة"</string>
     <string name="c_61eef6eea09e" formatted="false">"إعادة محاولة البحث السابق"</string>
     <string name="c_f55281c12499" formatted="false">"إعادة محاولة الوصول إلى التخزين الخاص"</string>
     <string name="c_ba805b089799" formatted="false">"أعد محاولة المراجعة"</string>
@@ -2304,6 +2321,7 @@
     <string name="c_1c5655861af6" formatted="false">"استخدم مبلغًا من 0 إلى 10,000,000 بمنزلتين عشريتين كحد أقصى."</string>
     <string name="c_689ef2a43f25" formatted="false">"استخدم «إلغاء» لحفظ مسودة على الهاتف، أو متابعة التحرير، أو تجاهل التغييرات. الانتقال إلى تطبيق آخر يحتفظ بمسودة محلية من دون رفعها."</string>
     <string name="c_c11ceb0fc87c" formatted="false">"استخدام Career Finder"</string>
+    <string name="c_b9b7468c9a58" formatted="false">"استخدم «ابحث عن وظائف بسيرتي الذاتية» في البداية للاطلاع على وظائف السعودية الحديثة."</string>
     <string name="c_e6202f04740d" formatted="false">"استخدم اللغة أو المظهر لتغيير طريقة عرض Career Finder على هذا الـ iPhone."</string>
     <string name="c_b0532421f357" formatted="false">"استخدم رابط HTTPS عامًا وكاملًا للوظيفة."</string>
     <string name="c_4c97b72587f2" formatted="false">"استخدم اسم ملف لا يزيد على 180 حرفًا، دون مسارات أو محارف تحكم."</string>
@@ -2402,6 +2420,8 @@
     <string name="c_ae3e3b5e7d10" formatted="false">"يمكنك تعديل حقول الملف الشخصي أو مسحها، وإزالة الوظائف المحفوظة، وإعادة ضبط حالات المتابعة الفردية داخل التطبيق. وقد تبقى تفاصيل الوظائف المحفوظة أو التي تتبعها محليًا بعد اختفاء الوظيفة من نتائج البحث."</string>
     <string name="c_0ddc8578c575" formatted="false">"يمكنك ترك تاريخ التقديم فارغًا. يبقى موعد المتابعة في اليوم الذي اخترته حتى عند السفر. تجد المواعيد في المحفوظات ويمكنك تفعيل التذكيرات من الإعدادات."</string>
     <string name="c_b24900e771b5" formatted="false">"يمكنك مغادرة هذه الشاشة. تحفظ الخدمة إيصالات الإرسال."</string>
+    <string name="c_8a0a4b8f8b74" formatted="false">"يمكنك حفظ روابط الوظائف والتقديم مباشرةً على موقع كل جهة عمل. تتطلب الخدمة المخصصة ربطًا مفعّلًا ومصرّحًا به مع جهة العمل وموافقتك على التفاصيل بعد مراجعتها. تجهيز المراجعة لا يفعّل الإرسال التلقائي."</string>
+    <string name="c_1372757d33aa" formatted="false">"يمكنك حفظ روابط الوظائف دون حساب. أضف ملفك الشخصي عندما تكون جاهزًا لتجهيز طلبات التقديم."</string>
     <string name="c_8a3896630080" formatted="false">"يمكنك البحث دون حساب. أضف ملفك الشخصي عندما تكون مستعدًا لإعداد طلبات التقديم."</string>
     <string name="c_2380383b1b13" formatted="false">"يمكنك تفعيل تذكيرات المتابعة من الإعدادات."</string>
     <string name="c_c09386038125" formatted="false">"عدد سنوات الخبرة ذات الصلة الذي أدخلته أقل من المطلوب ({0} سنوات فأكثر). راجع شروط الأهلية قبل التقديم."</string>
@@ -2574,6 +2594,4 @@
     <string name="c_f311e67d37f9" formatted="false">"جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)"</string>
     <string name="c_d4867b2c895b" formatted="false">"حلل إعلان وظيفة باستخدام \\(.applicationName)"</string>
     <string name="c_1164340e9445" formatted="false">"فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)"</string>
-    <string name="c_rights_scope_heading" formatted="false">البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر.</string>
-    <string name="c_rights_scope_notice" formatted="false">البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر. مطابقة السيرة الذاتية متاحة في تطبيق iPhone فقط. لا يزال بإمكانك حفظ رابط وظيفة بنفسك.</string>
 </resources>

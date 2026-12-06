@@ -277,7 +277,9 @@ struct NativeCareerRoot: View {
         case .watchedSearch:
             notificationRoutes.identifier = nil
             navigation.openSearchForm()
-            Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
+            if !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable {
+                Task { await searchAlerts.openWatchedSearch(in: discovery, notificationID: id) }
+            }
         case .waitingForWatch:
             break
         case .none:
@@ -286,6 +288,7 @@ struct NativeCareerRoot: View {
     }
 
     private func openSiriSearch(_ query: DiscoveryQuery) {
+        guard !CareerDiscoveryStore.publicEmployerBoardSearchUnavailable else { return }
         discovery.attach(to: applications.workspaceScope)
         discovery.query = query
         navigation.openSearchForm()
@@ -564,7 +567,7 @@ private struct NativeShortlistScreen: View {
             }
             Section {
                 Button { navigation.openSearchForm() } label: {
-                    Label(l10n("Search jobs"), systemImage: "magnifyingglass")
+                    Label(l10n("Job search options"), systemImage: "magnifyingglass")
                         .font(.subheadline.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -697,8 +700,8 @@ private struct NativeShortlistScreen: View {
                 let search = discovery.cvJobSearch(for: imported.searchProfile, includeSaudiBoards: !CareerAppEnvironment.isUIAcceptance)
                 guard let details = imported.suggestions, search.hasCVRole else {
                     cvSearchIssue = imported.isPartial
-                        ? "Only part of this CV could be read. Choose a clearer file or search by job title."
-                        : "No job title could be identified in this CV. Choose another file or search by job title."
+                        ? "Only part of this CV could be read. Choose a clearer file."
+                        : "No job title could be identified in this CV. Choose a CV that includes a job title."
                     return
                 }
                 guard details.matchesSavedIdentity(in: original) else {
@@ -986,10 +989,10 @@ private struct NativeSavedScreen: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         NativeEmpty(title: "No saved jobs yet",
-                                    message: "Save a role from Search or add a job link. Saving keeps it for review; it does not apply.",
+                                    message: "Add a job link or save a match from your CV results.",
                                     icon: "heart")
-                        Button { navigation.selectedTab = 1 } label: {
-                            Label(l10n("Find opportunities"), systemImage: "magnifyingglass")
+                        Button { navigation.openTab(0) } label: {
+                            Label(l10n("Back to Start"), systemImage: "house")
                                 .font(.headline)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 12).padding(.vertical, 8)

@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
-private const val PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE = true
+internal const val PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE = true
 
 @Composable
 internal fun JobsScreen(state: CareerUiState, model: CareerViewModel, add: () -> Unit, review: () -> Unit,
@@ -63,18 +63,23 @@ private fun DiscoveryScreen(workspace: CareerUiState, model: CareerViewModel, pr
     if (PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE) {
         LazyColumn(Modifier.fillMaxSize().testTag("discovery-list"), contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { Heading("Search jobs", "In-app employer-board search is unavailable while source display rights are reviewed.") }
-            item { Panel { Text(l10n("In-app employer-board search is unavailable while source display rights are reviewed. CV matching is available only in the iPhone app. You can still save a job link yourself."),
-                modifier = Modifier.testTag("discovery.sourceScope")) } }
-            if (state.searchStorageError != null) item {
+            item { Heading("Job search options", "In-app employer-board search is unavailable while source display rights are reviewed.") }
+            item { Panel {
+                Text(l10n("CV matching is available only in the iPhone app. You can still save a job link yourself."),
+                    modifier = Modifier.testTag("discovery.sourceScope"))
+                OutlinedButton(onClick = saved, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(l10n("Open Saved"))
+                }
+            } }
+            if (state.searchRestoreBlocked && state.searchStorageError != null) item {
                 Panel {
                     Text(l10n.message(state.searchStorageError.orEmpty()), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = controller::retrySavedSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(l10n("Retry previous search"))
+                        Text(l10n("Retry opening saved search data"))
                     }
                 }
             }
-            item { LinkedInSearchAction(state.filters.query, state.filters.location) { openLink(context, it) } }
+            item { LinkedInSearchAction("", "") { openLink(context, it) } }
         }
         return
     }
@@ -309,7 +314,8 @@ internal fun LinkedInSearchAction(keywords: String, location: String, open: (Str
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(onClick = { destination?.let(open) }, enabled = destination != null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Search LinkedIn")) }
-        Text(l10n("Opens LinkedIn with your keywords and location. LinkedIn manages its own sign-in and applications; opening a search does not submit an application."),
+        Text(l10n(if (keywords.isBlank() && location.isBlank()) "LinkedIn manages its own sign-in and applications."
+            else "Opens LinkedIn with your keywords and location. LinkedIn manages its own sign-in and applications; opening a search does not submit an application."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (destination == null) Text(l10n("Shorten the keywords or location to open LinkedIn search."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,

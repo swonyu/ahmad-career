@@ -1893,20 +1893,29 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
     }
 
     func testHomeUnreadableRoleStaysOnStartWithoutSaving() throws {
-        try configure("en")
-        let app = try launchIsolatedGuest(cvCoverage: "1")
-        for (filename, expected) in [("CV-Home-Role-On-Page-13.pdf", "Only part of this CV could be read"),
-                                     ("CV-Home-Blank.pdf", "Choose a clearer file or search by job title")] {
-            try chooseHomeCV(filename, app: app)
-            let issue = app.staticTexts["home.cvSearchIssue"]
-            try wait("An unreadable role keeps Start open: " + filename, app: app, timeout: 35) {
-                issue.exists && issue.label.contains(expected) && app.tabBars.buttons["Start"].isSelected
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "1")
+            try tab("Search", "البحث", app: app)
+            let notice = item("discovery.sourceScope", app: app)
+            try wait("Manual search offers only available paths", app: app) {
+                notice.exists && notice.label.contains(localized("search is unavailable", "غير متاح"))
+                    && !item("discovery.search", app: app).exists
             }
-            try require(!app.buttons["home.savedSearchCV"].exists && !app.buttons["discovery.job.fixture-engineer"].exists,
-                        "A CV without a recognized role is neither saved nor shown as a match", app: app)
-            captureCV("home-unreadable-role-" + filename, app: app)
+            try tap(app.buttons[localized("Back to Start", "العودة إلى البداية")], app: app)
+            for filename in ["CV-Home-Role-On-Page-13.pdf", "CV-Home-Blank.pdf"] {
+                try chooseHomeCV(filename, app: app)
+                let issue = app.staticTexts["home.cvSearchIssue"]
+                try wait("An unreadable role keeps Start open: " + filename, app: app, timeout: 35) {
+                    issue.exists && issue.label.contains(localized("Choose a clearer file.", "اختر ملفًا أوضح."))
+                        && app.tabBars.buttons[localized("Start", "البداية")].isSelected
+                }
+                try require(!app.buttons["home.savedSearchCV"].exists && !app.buttons["discovery.job.fixture-engineer"].exists,
+                            "A CV without a recognized role is neither saved nor shown as a match", app: app)
+                captureCV("home-unreadable-role-" + language + "-" + filename, app: app)
+            }
+            app.terminate()
         }
-        app.terminate()
     }
 
     func testHomeRejectedPDFReplacementPreservesOriginal() throws {

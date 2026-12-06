@@ -606,7 +606,15 @@ internal fun SavedJobsScreen(state: CareerUiState, model: CareerViewModel, add: 
                 if (filter == SavedOpportunityFilter.FOLLOW_UP) Text(l10n("Dates you set in your private records. Closed applications are hidden here."), style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (!hasRecords) item { EmptyState("No saved jobs yet", "Save a role from Discover, or add an employer link from anywhere. Saving never sends an application.", action = "Discover jobs", onClick = discover) }
+        if (!hasRecords) item {
+            if (PUBLIC_EMPLOYER_BOARD_SEARCH_UNAVAILABLE) {
+                EmptyState("No saved jobs yet", "Save a job link from any industry or country to review it later.",
+                    action = "Add a job link", onClick = add)
+            } else {
+                EmptyState("No saved jobs yet", "Save a role from Discover, or add an employer link from anywhere. Saving never sends an application.",
+                    action = "Discover jobs", onClick = discover)
+            }
+        }
         else if (filtered.isEmpty()) item { EmptyState(if (filter == SavedOpportunityFilter.FOLLOW_UP) "No follow-ups match." else "No saved opportunities match.",
             if (filter == SavedOpportunityFilter.FOLLOW_UP) "Add a follow-up date in an application record to see it here." else "Your saved roles are still here. Clear the search to see them again.",
             action = "Show all saved opportunities", onClick = { query = ""; filter = SavedOpportunityFilter.ALL }) }
@@ -771,7 +779,7 @@ private fun ApplyScreen(state: CareerUiState, model: CareerViewModel, connect: (
         if (state.connection != null && !state.requiresPairing && !state.liveEnabled && !state.testService) item {
             Panel {
                 StatusPill("Automatic sending is not enabled", true, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                Text(l10n("You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending."))
+                Text(l10n("You can save job links and apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending."))
                 OutlinedButton(onClick = jobs, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Open saved opportunities")) }
             }
         }
@@ -1005,7 +1013,7 @@ internal fun GettingStartedPanel(state: CareerUiState, profile: () -> Unit, conn
     if (state.profile.essentialsComplete && state.connection != null) return
     Panel {
         Text(l10n("Prepare your profile"), style = MaterialTheme.typography.titleMedium)
-        Text(l10n("You can search without an account. Add your own profile when you’re ready to prepare applications."), style = MaterialTheme.typography.bodyMedium)
+        Text(l10n("You can save job links without an account. Add your own profile when you’re ready to prepare applications."), style = MaterialTheme.typography.bodyMedium)
         ProfileEssentials(state.profile)
         OutlinedButton(onClick = profile, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(l10n("Set up my profile")) }
         if (state.connection == null) TextButton(onClick = connect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

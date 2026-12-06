@@ -86,6 +86,7 @@
 "Add Saudi employers" = "إضافة جهات عمل سعودية";
 "Add a follow-up date in an application record to see it here." = "أضف تاريخ متابعة في سجل تقديم ليظهر هنا.";
 "Add a job link" = "إضافة رابط وظيفة";
+"Add a job link or save a match from your CV results." = "أضف رابط وظيفة أو احفظ وظيفة مطابقة من نتائج سيرتك الذاتية.";
 "Add a target role or headline to your profile first." = "أضف أولًا وظيفة مستهدفة أو عنوانًا مهنيًا إلى ملفك.";
 "Add an application date" = "إضافة تاريخ تقديم";
 "Add an employer board" = "إضافة صفحة وظائف لجهة عمل";
@@ -102,6 +103,7 @@
 "Add the role and employer so you can recognize this opportunity offline." = "أضف المسمى الوظيفي وجهة العمل لتتعرف على الفرصة دون اتصال.";
 "Add the role title and employer so the saved opportunity is clear." = "أضف المسمى الوظيفي وجهة العمل لتكون الفرصة المحفوظة واضحة.";
 "Add this board" = "إضافة هذه الصفحة";
+"Add your CV to check recent Saudi listings available from Headcount Labs." = "أضف سيرتك الذاتية لفحص الوظائف السعودية الحديثة المتاحة من Headcount Labs.";
 "Add your CV to find recent government and private jobs." = "أضف سيرتك الذاتية للعثور على وظائف حديثة في القطاعين الحكومي والخاص.";
 "Add your application record" = "إضافة سجل تقديمك";
 "Add your email" = "أضف بريدك الإلكتروني";
@@ -251,6 +253,7 @@
 "Awaiting outcome" = "بانتظار النتيجة";
 "Back" = "رجوع";
 "Back to Saved" = "العودة إلى المحفوظات";
+"Back to Start" = "العودة إلى البداية";
 "Backup merged privately. Other workspaces and the original file are kept. Review conflicting notes and drafts in phone data settings. Imported receipt copies are unverified; refresh service receipts to recover evidence." = "تم دمج النسخة الاحتياطية بشكل خاص. مساحات العمل الأخرى والملف الأصلي محفوظة. راجع الملاحظات والمسودات المتعارضة في إعدادات بيانات الهاتف. نسخ إيصالات الإرسال المستوردة غير متحقق منها؛ حدّث إيصالات الخدمة لاسترجاع الأدلة.";
 "Basic pay for chosen period" = "الأجر الأساسي للفترة المختارة";
 "Basic pay for chosen period, " = "الأجر الأساسي للفترة المختارة، ";
@@ -269,6 +272,8 @@
 "CV filename (optional)" = "اسم ملف السيرة الذاتية (اختياري)";
 "CV fingerprint" = "بصمة السيرة الذاتية";
 "CV in your profile" = "السيرة الذاتية في ملفك الشخصي";
+"CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited." = "مطابقة السيرة الذاتية تفحص فقط الوظائف السعودية الحديثة التي يعيدها Headcount Labs عند توفره. المصادر الأخرى غير متاحة، وقد تكون التغطية محدودة.";
+"CV matching is available only in the iPhone app. You can still save a job link yourself." = "مطابقة السيرة الذاتية متاحة في تطبيق iPhone فقط. لا يزال بإمكانك حفظ رابط وظيفة بنفسك.";
 "CV not recorded" = "لم يُسجّل ملف السيرة الذاتية";
 "CV preview" = "معاينة السيرة الذاتية";
 "CV sections" = "أقسام السيرة الذاتية";
@@ -321,6 +326,7 @@
 "Checked now" = "تم التحقق الآن";
 "Checked {0}" = "تم التحقق {0}";
 "Checking LinkedIn sign-in availability" = "جارٍ التحقق من توفر تسجيل الدخول عبر LinkedIn";
+"Checking Saudi job listings…" = "جارٍ فحص وظائف السعودية…";
 "Checking application status…" = "جارٍ التحقق من حالة التقديم…";
 "Checking employer boards…" = "جارٍ التحقق من صفحات وظائف جهات العمل…";
 "Checking sign-in availability…" = "جارٍ التحقق من توفر تسجيل الدخول…";
@@ -660,6 +666,7 @@
 "Employer search was cancelled." = "أُلغي البحث لدى جهات العمل.";
 "Employer searches and links" = "عمليات البحث لدى جهات العمل والروابط";
 "Employer sector" = "قطاع جهة العمل";
+"Employer shown on original posting" = "اسم جهة العمل موجود في الإعلان الأصلي";
 "Employer type unconfirmed in this posting." = "نوع جهة العمل غير مؤكد في هذا الإعلان.";
 "Employer updated" = "آخر تحديث من جهة العمل";
 "Employer website" = "موقع جهة العمل";
@@ -838,6 +845,8 @@
 "In Chat, ask “Save the first job” to review and save it." = "في «المحادثة»، اكتب «احفظ أول وظيفة» لمراجعتها وحفظها.";
 "In Chat, ask “What is my application status?” to check your receipts." = "اكتب «ما حالة طلباتي؟» في المحادثة للتحقّق من إيصالات التقديم.";
 "In your CV city, {0}." = "هذه الوظيفة في المدينة المذكورة في سيرتك الذاتية، {0}.";
+"In-app employer-board search is unavailable while source display rights are reviewed." = "البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر.";
+"In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself." = "البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر. استخدم «ابحث عن وظائف من سيرتي الذاتية» لوظائف السعودية من Headcount Labs، أو احفظ رابط وظيفة بنفسك.";
 "Include PDF résumé bytes" = "تضمين بيانات السيرة الذاتية بصيغة PDF";
 "Include what changed, over what period, and your own contribution. Avoid confidential employer data." = "اذكر ما تغيّر، والفترة الزمنية، ومساهمتك الشخصية. تجنّب بيانات جهة العمل السرية.";
 "Includes your profile, saved jobs, notes, dates, history, unfinished edits, receipt copies and last search. This JSON file is readable by anyone who has it. Store it somewhere you trust." = "تتضمن ملفك الشخصي والوظائف المحفوظة والملاحظات والتواريخ وسجل التغييرات والتعديلات غير المكتملة ونسخ إيصالات الإرسال والبحث الأخير. يمكن لأي شخص بحوزته ملف JSON هذا قراءته. احفظه في مكان تثق به.";
@@ -860,6 +869,7 @@
 "Job posting text" = "نص إعلان الوظيفة";
 "Job preferences" = "تفضيلات الوظائف";
 "Job results could not be verified. Earlier results are still available." = "تعذّر التحقق من نتائج الوظائف. النتائج السابقة ما تزال متاحة.";
+"Job search options" = "خيارات البحث عن وظائف";
 "Job share preview" = "معاينة مشاركة الوظيفة";
 "Job title" = "المسمى الوظيفي";
 "Job title or keyword" = "المسمى الوظيفي أو كلمة مفتاحية";
@@ -941,6 +951,7 @@
 "LinkedIn" = "LinkedIn";
 "LinkedIn can suggest your name and verified email after you connect its Career Finder workspace. Review the details before adding them to your draft." = "بعد ربط مساحة عملك في Career Finder، يمكنك مراجعة الاسم والبريد الإلكتروني المؤكّد من LinkedIn وإضافتهما إلى مسودتك.";
 "LinkedIn filled missing contact details. Check your profile before Save." = "أكمل LinkedIn بيانات التواصل الناقصة. راجع ملفك قبل الحفظ.";
+"LinkedIn manages its own sign-in and applications." = "يدير LinkedIn تسجيل الدخول وطلبات التقديم الخاصة به.";
 "LinkedIn profile" = "الملف الشخصي على LinkedIn";
 "LinkedIn profile (optional)" = "ملف LinkedIn (اختياري)";
 "LinkedIn profile link" = "رابط الملف الشخصي على LinkedIn";
@@ -1045,6 +1056,7 @@
 "No follow-ups to show." = "لا توجد متابعات لعرضها.";
 "No grouping" = "بدون تجميع";
 "No job source could be checked." = "تعذر التحقق من جميع مصادر الوظائف.";
+"No job title could be identified in this CV. Choose a CV that includes a job title." = "لم نتمكن من تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر سيرة ذاتية تتضمن مسمى وظيفيًا.";
 "No job title could be identified in this CV. Choose another file or search by job title." = "تعذر تحديد مسمى وظيفي في هذه السيرة الذاتية. اختر ملفًا آخر أو ابحث بالمسمى الوظيفي.";
 "No jobs found from the sources checked so far." = "لم نجد وظائف في المصادر التي فحصناها حتى الآن.";
 "No loaded jobs match these filters." = "لا توجد وظائف مطابقة لهذه المرشحات ضمن النتائج المتاحة.";
@@ -1119,6 +1131,7 @@
 "Only live provider acceptance with a receipt ID is counted. Test results and uncertain requests are excluded." = "لا يُحتسب إلا قبول مزوّد الخدمة الفعلي للطلب مع معرّف إيصال إرسال. تُستبعد نتائج الاختبار والطلبات غير المؤكدة.";
 "Only part of this CV could be read on this device. Check details against the PDF yourself." = "أمكن قراءة جزء فقط من هذه السيرة الذاتية على هذا الجهاز. تحقق من التفاصيل بمقارنتها بملف PDF بنفسك.";
 "Only part of this CV could be read. Choose a clearer file or search by job title." = "أمكن قراءة جزء من هذه السيرة الذاتية فقط. اختر ملفًا أوضح أو ابحث بالمسمى الوظيفي.";
+"Only part of this CV could be read. Choose a clearer file." = "لم نتمكن إلا من قراءة جزء من هذه السيرة الذاتية. اختر ملفًا أوضح.";
 "Only part of this board was included." = "تم تضمين جزء من هذه الصفحة فقط.";
 "Only part of your CV could be read. Matches use the details found." = "أمكن قراءة جزء من سيرتك الذاتية فقط. تعتمد النتائج على التفاصيل التي أمكن قراءتها.";
 "Only selected fields change in this phone draft. Your PDF and other details stay as they are; tap Save after reviewing." = "تتغير الحقول التي تختارها فقط في مسودة هذا الهاتف. يبقى ملف PDF وبقية التفاصيل كما هي. اضغط على «حفظ» بعد المراجعة.";
@@ -1133,6 +1146,7 @@
 "Open Apply to confirm and prepare your selected applications." = "افتح قسم «التقديم» لتأكيد تحضير الطلبات المحددة.";
 "Open Apply to review drafts and application status." = "افتح التقديم لمراجعة المسودات وحالة طلبات التقديم.";
 "Open LinkedIn profile" = "فتح الملف الشخصي على LinkedIn";
+"Open Saved" = "فتح المحفوظات";
 "Open Search" = "افتح البحث";
 "Open Search and enter a role or city." = "افتح البحث وأدخل المسمى الوظيفي أو المدينة.";
 "Open Search to recover your saved search." = "افتح البحث لاستعادة بحثك المحفوظ.";
@@ -1184,6 +1198,7 @@
 "Opportunities to review · {0}" = "فرص للمراجعة · {0}";
 "Opportunity" = "فرصة";
 "Opportunity details" = "تفاصيل الفرصة";
+"Opportunity saved on this phone only. The employer was not included; check the original posting before applying." = "حُفظت الوظيفة على هذا الهاتف فقط. لم يُدرج اسم جهة العمل؛ تحقق من الإعلان الأصلي قبل التقديم.";
 "Opportunity saved on this phone." = "حُفظت الفرصة على هذا الهاتف.";
 "Opportunity saved to your workspace. No application was sent." = "تم حفظ الفرصة في مساحة عملك. لم يُرسل أي طلب تقديم.";
 "Opportunity saved." = "حُفظت الفرصة.";
@@ -1292,6 +1307,7 @@
 "Preserved with the earlier assessment from your records. Historical assessments are not personalized advice for your current profile. Recheck the employer and requirements." = "محفوظ مع التقييم السابق من سجلاتك. لا تمثل التقييمات السابقة نصيحة مخصصة لملفك الشخصي الحالي. تحقّق مجددًا من جهة العمل والمتطلبات.";
 "Preview canceled. Nothing was restored." = "أُلغيت المعاينة. لم تُستعَد أي بيانات.";
 "Previous application or attempt" = "طلب أو محاولة تقديم سابقة";
+"Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search." = "بيانات البحث السابقة في صفحات جهات العمل مخفية أثناء مراجعة حقوق عرض المصادر. تحتفظ النسخة الاحتياطية لمساحة العمل بالبحث المحفوظ الأصلي. حقول البحث للقراءة فقط، ومسح مساحة العمل من هذا الهاتف يزيل البحث المحفوظ.";
 "Previous result · check employer" = "نتيجة سابقة · تحقق لدى جهة العمل";
 "Previous results" = "النتائج السابقة";
 "Previous results — search again to check availability." = "نتائج سابقة — ابحث مجددًا للتحقق من التوفر.";
@@ -1477,6 +1493,7 @@
 "Retry becomes available after {0}. Refresh this review when the waiting period ends." = "تتاح إعادة المحاولة بعد {0}. حدّث هذه المراجعة عند انتهاء فترة الانتظار.";
 "Retry employer catalog" = "إعادة محاولة تحميل دليل جهات العمل";
 "Retry employer directory" = "إعادة محاولة تحميل دليل جهات العمل";
+"Retry opening saved search data" = "إعادة محاولة فتح بيانات البحث المحفوظة";
 "Retry previous search" = "إعادة محاولة البحث السابق";
 "Retry private storage" = "إعادة محاولة الوصول إلى التخزين الخاص";
 "Retry review" = "أعد محاولة المراجعة";
@@ -2302,6 +2319,7 @@
 "Use 0 to 10,000,000 with at most two decimal places." = "استخدم مبلغًا من 0 إلى 10,000,000 بمنزلتين عشريتين كحد أقصى.";
 "Use Cancel to save a phone draft, keep editing, or discard changes. Backgrounding the app keeps a local draft without uploading it." = "استخدم «إلغاء» لحفظ مسودة على الهاتف، أو متابعة التحرير، أو تجاهل التغييرات. الانتقال إلى تطبيق آخر يحتفظ بمسودة محلية من دون رفعها.";
 "Use Career Finder" = "استخدام Career Finder";
+"Use Find jobs from my CV on Start to check recent Saudi listings." = "استخدم «ابحث عن وظائف بسيرتي الذاتية» في البداية للاطلاع على وظائف السعودية الحديثة.";
 "Use Language or Appearance to change how Career Finder looks on this iPhone." = "استخدم اللغة أو المظهر لتغيير طريقة عرض Career Finder على هذا الـ iPhone.";
 "Use a complete public HTTPS job link." = "استخدم رابط HTTPS عامًا وكاملًا للوظيفة.";
 "Use a filename of up to 180 characters without paths or control characters." = "استخدم اسم ملف لا يزيد على 180 حرفًا، دون مسارات أو محارف تحكم.";
@@ -2400,6 +2418,8 @@
 "You can edit or clear profile fields, remove saved roles and reset individual tracking statuses in the app. Saved or tracked job details may remain locally after a job disappears from a search." = "يمكنك تعديل حقول الملف الشخصي أو مسحها، وإزالة الوظائف المحفوظة، وإعادة ضبط حالات المتابعة الفردية داخل التطبيق. وقد تبقى تفاصيل الوظائف المحفوظة أو التي تتبعها محليًا بعد اختفاء الوظيفة من نتائج البحث.";
 "You can leave the application date blank. Follow-up dates keep the day you selected when you travel. Find them in Saved or turn on reminders in Settings." = "يمكنك ترك تاريخ التقديم فارغًا. يبقى موعد المتابعة في اليوم الذي اخترته حتى عند السفر. تجد المواعيد في المحفوظات ويمكنك تفعيل التذكيرات من الإعدادات.";
 "You can leave this screen. Receipts are saved by the service." = "يمكنك مغادرة هذه الشاشة. تحفظ الخدمة إيصالات الإرسال.";
+"You can save job links and apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending." = "يمكنك حفظ روابط الوظائف والتقديم مباشرةً على موقع كل جهة عمل. تتطلب الخدمة المخصصة ربطًا مفعّلًا ومصرّحًا به مع جهة العمل وموافقتك على التفاصيل بعد مراجعتها. تجهيز المراجعة لا يفعّل الإرسال التلقائي.";
+"You can save job links without an account. Add your own profile when you’re ready to prepare applications." = "يمكنك حفظ روابط الوظائف دون حساب. أضف ملفك الشخصي عندما تكون جاهزًا لتجهيز طلبات التقديم.";
 "You can search without an account. Add your own profile when you’re ready to prepare applications." = "يمكنك البحث دون حساب. أضف ملفك الشخصي عندما تكون مستعدًا لإعداد طلبات التقديم.";
 "You can turn on follow-up reminders in Settings." = "يمكنك تفعيل تذكيرات المتابعة من الإعدادات.";
 "You entered fewer relevant years than the {0}+ requested. Review eligibility before applying." = "عدد سنوات الخبرة ذات الصلة الذي أدخلته أقل من المطلوب ({0} سنوات فأكثر). راجع شروط الأهلية قبل التقديم.";
@@ -2572,10 +2592,3 @@
 "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)" = "جهّز طلبات الوظائف المحددة باستخدام \\(.applicationName)";
 "حلل إعلان وظيفة باستخدام \\(.applicationName)" = "حلل إعلان وظيفة باستخدام \\(.applicationName)";
 "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)" = "فعّل تذكيرات متابعة الوظائف باستخدام \\(.applicationName)";
-"CV matching checks only recent Saudi listings returned by Headcount Labs when configured. Other sources are unavailable, and coverage may be limited." = "مطابقة السيرة الذاتية تفحص فقط الوظائف السعودية الحديثة التي يعيدها Headcount Labs عند توفره. المصادر الأخرى غير متاحة، وقد تكون التغطية محدودة.";
-"Checking Saudi job listings…" = "جارٍ فحص وظائف السعودية…";
-"In-app employer-board search is unavailable while source display rights are reviewed. Use Find jobs from my CV for Headcount Labs Saudi listings, or save a job link yourself." = "البحث داخل التطبيق في صفحات جهات العمل غير متاح أثناء مراجعة حقوق عرض المصادر. استخدم «ابحث عن وظائف من سيرتي الذاتية» لوظائف السعودية من Headcount Labs، أو احفظ رابط وظيفة بنفسك.";
-"Previous employer-board search data is hidden while source display rights are reviewed. A workspace backup retains the original saved search. Search fields are read-only; clearing this phone workspace removes that saved search." = "بيانات البحث السابقة في صفحات جهات العمل مخفية أثناء مراجعة حقوق عرض المصادر. تحتفظ النسخة الاحتياطية لمساحة العمل بالبحث المحفوظ الأصلي. حقول البحث للقراءة فقط، ومسح مساحة العمل من هذا الهاتف يزيل البحث المحفوظ.";
-"Add your CV to check recent Saudi listings available from Headcount Labs." = "أضف سيرتك الذاتية لفحص الوظائف السعودية الحديثة المتاحة من Headcount Labs.";
-"Employer shown on original posting" = "اسم جهة العمل موجود في الإعلان الأصلي";
-"Opportunity saved on this phone only. The employer was not included; check the original posting before applying." = "حُفظت الوظيفة على هذا الهاتف فقط. لم يُدرج اسم جهة العمل؛ تحقق من الإعلان الأصلي قبل التقديم.";

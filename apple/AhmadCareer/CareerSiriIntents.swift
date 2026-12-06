@@ -79,6 +79,7 @@ struct SearchJobsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable { throw CareerAutomationSearch.rightsUnavailable }
         do {
             let result = try await CareerAutomationSearch.run(
                 role: role, city: city, service: CareerAppEnvironment.discoveryServiceForIntent())
@@ -107,6 +108,7 @@ struct SearchInCareerFinderIntent: ShowInAppSearchResultsIntent, TargetContentPr
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable { throw CareerAutomationSearch.rightsUnavailable }
         do { _ = try validatedQuery() }
         catch {
             let locale = CareerAutomationSearch.locale
@@ -124,6 +126,7 @@ struct CheckWatchedSearchIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        if CareerDiscoveryStore.publicEmployerBoardSearchUnavailable { throw CareerAutomationSearch.rightsUnavailable }
         switch await CareerSearchAlerts.shared.checkNow() {
         case .noSavedSearch:
             throw CareerIntentLocalizedFailure(message: CareerAutomationFailure.noSavedSearch.localizedMessage(locale: CareerAutomationSearch.locale),
@@ -185,6 +188,10 @@ struct AnalyzeJobPostingIntent: AppIntent {
 
 extension CareerAutomationSearch {
     static func localeCopy(_ text: String) -> String { NativeCopy(locale: locale)(text) }
+    static var rightsUnavailable: CareerIntentLocalizedFailure {
+        CareerIntentLocalizedFailure(message: localeCopy(
+            "In-app employer-board search is unavailable while source display rights are reviewed."), locale: locale)
+    }
 }
 
 struct CareerFinderShortcuts: AppShortcutsProvider {
