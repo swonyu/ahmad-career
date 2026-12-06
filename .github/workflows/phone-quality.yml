@@ -234,7 +234,7 @@ jobs:
           retention-days: 7
 
   cv-ocr-probe:
-    name: Diagnostic Arabic OCR on macOS 26
+    name: Diagnostic full iPhone host checks on macOS 26
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_scope == 'iphone-release-build' }}
     runs-on: macos-26
     timeout-minutes: 10
@@ -243,17 +243,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Run the exact synthetic Arabic CV OCR check
+      - name: Run the exact production host checks including Arabic CV OCR
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          xcrun swiftc -swift-version 5 -Onone \
-            apple/AhmadCareer/MobileApplicationClient.swift \
-            apple/AhmadCareer/CVProfileReader.swift \
-            apple/Checks/CVProfileReaderCorruptArabicCheck.swift \
-            -o "$RUNNER_TEMP/career-cv-ocr-probe"
-          "$RUNNER_TEMP/career-cv-ocr-probe"
+          bash apple/Checks/check-mobile.sh
 
   iphone-policy:
     name: iPhone logic and unsigned build
