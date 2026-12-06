@@ -2121,8 +2121,7 @@ private final class DiscoverySuite {
         }
     }
 
-    // Fictional rows have the same empty-summary shape as the direct SAP reader.
-    // No URLSession, live provider, CV upload or application endpoint is used.
+    // Fictional rows have the same redacted shape as the licensed CV feed.
     func runSaudiPrivateWorkflowChecks() async throws {
         let now = Date()
         let formatter = ISO8601DateFormatter()
@@ -2134,16 +2133,20 @@ private final class DiscoverySuite {
         let origin = "https://www.afuturewithus.com"
         func row(_ id: Int, title: String = "Software Engineer", location: String = "Riyadh, Saudi Arabia",
                  country: String? = "SA", published: String?, stale: Bool = false,
-                 source: String = "sap:al-futtaim", url: String? = nil) -> DiscoveryJob {
-            DiscoveryJob(id: source + ":" + String(id), sourceId: source,
-                sourceName: "Fictional private workflow employer", provider: source == "headcount:sa" ? "headcount" : "sap",
-                title: title, company: "Fictional private workflow employer",
+                 source: String = "headcount:sa", url: String? = nil) -> DiscoveryJob {
+            let licensed = source == "headcount:sa"
+            return DiscoveryJob(id: source + ":" + String(id), sourceId: source,
+                sourceName: licensed ? "Headcount Labs" : "Fictional private workflow employer",
+                provider: licensed ? "headcount" : "sap", title: title,
+                company: licensed ? "" : "Fictional private workflow employer",
                 url: url ?? origin + "/job/Fictional-Software-Engineer/\(id)/",
                 location: location, country: country, remote: false, summary: "", publishedAt: published,
                 updatedAt: nil, checkedAt: formatter.string(from: now), stale: stale)
         }
-        let jobs = [
+        let service = DiscoveryStub(fixture)
+        let licensedJobs = [
             row(1001, published: recent),
+            row(1002, location: "Jeddah, Saudi Arabia", published: formatter.string(from: cutoff)),
             row(1003, location: "Dubai, UAE", country: "AE", published: recent),
             row(1004, country: "AE", published: recent),
             row(1005, published: formatter.string(from: cutoff.addingTimeInterval(-1))),
@@ -2151,51 +2154,49 @@ private final class DiscoverySuite {
             row(1007, published: formatter.string(from: calendar.date(byAdding: .day, value: 1, to: today)!)),
             row(1008, title: "Registered Nurse", published: recent),
             row(1009, location: "Remote", country: nil, published: recent),
-            row(1010, published: recent, stale: true),
+            row(1091, published: recent, url: "https://careers.example.invalid/job/Fictional-Software-Engineer/1091/")
+        ]
+        service.licensedCVJobs = licensedJobs
+        let legacyJobs = [
             row(1090, published: recent, source: "sap:sama",
                 url: "https://careers.sama.gov.sa/job/Fictional-Software-Engineer/1090/"),
-            row(1091, published: recent, source: "sap:synthetic-board",
-                url: "https://careers.example.invalid/job/Fictional-Software-Engineer/1091/")
+            row(1092, published: recent, source: "sap:al-futtaim")
         ]
-        let service = DiscoveryStub(fixture)
-        service.licensedCVJobs = [
-            row(1002, location: "Jeddah, Saudi Arabia", published: formatter.string(from: cutoff), source: "headcount:sa")
-        ]
-        let emptySources = fixture.sources.map { source in
-            DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider, boardUrl: source.boardUrl,
-                status: "fresh", checkedAt: formatter.string(from: now), availableCount: 0, matchedCount: 0,
-                limited: false, error: nil)
-        }
-        service.handle = { query, _ in
-            DiscoveryPage(ok: true, version: 1, generatedAt: formatter.string(from: now),
-                status: "complete", jobs: [], sources: emptySources.filter { query.sources.contains($0.id) },
-                nextCursor: nil, totalMatches: 0, limited: false, notice: "Fictional empty hosted boards")
-        }
         var profile = PhoneApplicationProfile()
         profile.headline = "Software Engineer"; profile.city = "Riyadh"
         var directLoads = 0
         let search = CVJobSearch(profile: profile, service: service, includeSaudiBoards: true, directBoards: {
             directLoads += 1
-            return SaudiCVEmployerBoards.Snapshot(jobs: jobs)
+            return SaudiCVEmployerBoards.Snapshot(jobs: legacyJobs)
         })
         await search.start()
         let matched = search.matchingJobs.map(\.id).sorted()
         let privateMatches = search.results.filter { $0.employerType == .privateSector }.map(\.job.id).sorted()
         print("Saudi private workflow: matched=\(matched), private=\(privateMatches), incomplete=\(search.incomplete)")
-        try check(matched == ["headcount:sa:1002", "sap:al-futtaim:1001", "sap:sama:1090", "sap:synthetic-board:1091"]
+        try check(matched == ["headcount:sa:1001", "headcount:sa:1002", "headcount:sa:1091"]
             && search.otherJobs.isEmpty,
-            "Private workflow preserves Saudi location, the inclusive 30-day cutoff, known dates and CV relevance")
-        try check(privateMatches == ["headcount:sa:1002", "sap:al-futtaim:1001"],
-            "Verified Al-Futtaim CV matches remain available under the existing Private sector predicate")
-        try check(search.results.first { $0.job.id == "sap:sama:1090" }?.employerType == .government
-            && search.results.first { $0.job.id == "sap:synthetic-board:1091" }?.employerType == nil,
-            "Government and unconfirmed employers do not become private employers")
-        try check(search.results.first { $0.job.id == "sap:al-futtaim:1001" }?.inCVCity == true
+            "Licensed first run preserves Saudi location, the inclusive 30-day cutoff, known dates and CV relevance")
+        try check(privateMatches == ["headcount:sa:1001", "headcount:sa:1002"],
+            "Verified posting links support private status while an unconfirmed employer remains unclassified")
+        try check(search.results.first { $0.job.id == "headcount:sa:1001" }?.inCVCity == true
             && search.results.first { $0.job.id == "headcount:sa:1002" }?.inCVCity == false,
             "Verified private status does not change the preferred-city evidence")
-        try check(directLoads == 1 && !search.incomplete && search.coverageWarning == nil
-            && !search.isLoading && !search.canLoadMore,
-            "One fictional direct snapshot completes automatic discovery without another page")
+        try check(directLoads == 0 && service.catalogCalls == 0 && service.calls.isEmpty
+            && service.latestLicensedTitles.first == "Software Engineer",
+            "First run requests the CV role from the licensed feed without opening other boards")
+        try check(!search.incomplete && search.coverageWarning == nil && !search.isLoading && !search.canLoadMore,
+            "A complete licensed response finishes automatic discovery without another page")
+        try check(DiscoveryPresentation.employerType(legacyJobs[0]) == .government
+            && DiscoveryPresentation.employerType(legacyJobs[1]) == .privateSector,
+            "Verified legacy posting links retain their standalone employer classification")
+
+        service.licensedCVJobs = licensedJobs + legacyJobs + [row(1010, published: recent, stale: true)]
+        let mixedSearch = CVJobSearch(profile: profile, service: service)
+        await mixedSearch.start()
+        try check(mixedSearch.matchingJobs.map(\.id).sorted() == matched && mixedSearch.otherJobs.isEmpty
+            && mixedSearch.incomplete,
+            "Unexpected legacy and stale feed rows stay hidden and mark source coverage incomplete")
+
         let rejected: [(source: String, url: String)] = [
             ("sap:other", origin + "/job/Fictional-Software-Engineer/1200/"),
             ("sap:al-futtaim", "https://www.afuturewithus.com.example.invalid/job/Fictional/1200/"),
