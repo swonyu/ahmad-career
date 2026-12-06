@@ -14,6 +14,7 @@ CV_FORMAT_CASE = "testHomeCVSearchReadsWordPhotoAndText"
 NESTED_RASTER_CASE = "testHomeNestedRasterPDFFindsRole"
 REMOTE_WORKSITE_CASE = "testHomeCVRemoteRowsRespectSaudiWorksites"
 PUBLICATION_BOUNDARY_CASES = ("testHomeCVPublicationBoundaryEnglish", "testHomeCVPublicationBoundaryArabic")
+CARD_TERMS_CASES = ("testPublishedJobTermsEnglishAndArabic", "testPublishedJobTermsAtLargestText")
 RESULT_EVIDENCE_CASES = ("testCVResultCardFactsRemainSourceBacked",
                          "testCVSectorLabelsEnglishNormal",
                          "testCVSectorLabelsArabicNormal",
@@ -59,7 +60,7 @@ def main():
     mode.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
     mode.add_argument("--simulator-only", action="store_true",
                       help="Run Files journeys without the separate Mac profile-reader validation")
-    parser.add_argument("--case", choices=CV_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
+    parser.add_argument("--case", choices=CV_CASES + CARD_TERMS_CASES + RESULT_EVIDENCE_CASES + PUBLICATION_BOUNDARY_CASES + (REMOTE_WORKSITE_CASE,
                                                      "testCVResultOpensExactPostingAndReturnsToItsRow",
                                                      "testManualSearchRowsKeepTheirOwnAccessibilityLabels",
                                                      "testCVFirstViewportSectorAndAgeEnglish",
@@ -157,6 +158,10 @@ def main():
                 subprocess.run([str(corrupt_arabic_check), corrupt_mode,
                                 str(folder / "CV-Reader-Corrupt-Ar.pdf")], check=True)
             target.setdefault("EnvironmentVariables", {})["CAREER_CV_READER_FILES_FOLDER"] = folder.name
+            if any(case in CARD_TERMS_CASES for case in cases):
+                target["EnvironmentVariables"]["CAREER_UI_CARD_TERMS_JSON"] = subprocess.check_output(
+                    ["node", str(root / "apple/Checks/Fixtures/published-job-terms.mjs")], text=True
+                ).strip()
             with generated.open("xb") as file:
                 plistlib.dump(settings, file)
             command = ["xcodebuild", "test-without-building", "-xctestrun", str(generated),

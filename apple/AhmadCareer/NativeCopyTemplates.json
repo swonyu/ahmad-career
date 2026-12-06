@@ -980,6 +980,14 @@
     "arguments": 1
   },
   {
+    "key": "Preferred experience: {0}",
+    "parts": [
+      "Preferred experience: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
     "key": "View saved versions ({0})",
     "parts": [
       "View saved versions (",
@@ -999,6 +1007,14 @@
     "key": "\nNext-action notice: {0}",
     "parts": [
       "\nNext-action notice: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Required experience: {0}",
+    "parts": [
+      "Required experience: ",
       ""
     ],
     "arguments": 1
@@ -1031,6 +1047,14 @@
     "key": "Earlier assessment: {0}",
     "parts": [
       "Earlier assessment: ",
+      ""
+    ],
+    "arguments": 1
+  },
+  {
+    "key": "Minimum experience: {0}",
+    "parts": [
+      "Minimum experience: ",
       ""
     ],
     "arguments": 1

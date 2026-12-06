@@ -2524,6 +2524,15 @@
     "Some job sources could not be fully checked.": "تعذر فحص بعض مصادر الوظائف بالكامل.",
     "No job source could be checked.": "تعذر التحقق من جميع مصادر الوظائف.",
     "Only earlier listings are available. Current openings could not be checked.": "المتاح الآن إعلانات سابقة فقط. تعذر التحقق من الوظائف الحالية.",
-    "Some result pages could not be fully checked.": "تعذر التحقق من بعض صفحات النتائج بالكامل."
+    "Some result pages could not be fully checked.": "تعذر التحقق من بعض صفحات النتائج بالكامل.",
+    "Full-time": "دوام كامل",
+    "Part-time": "دوام جزئي",
+    "Contract": "عقد",
+    "Temporary": "مؤقت",
+    "Seasonal": "موسمي",
+    "Permanent": "دائم",
+    "Required experience: {0}": "الخبرة المطلوبة: {0}",
+    "Minimum experience: {0}": "الحد الأدنى للخبرة: {0}",
+    "Preferred experience: {0}": "الخبرة المفضلة: {0}"
   }
 }

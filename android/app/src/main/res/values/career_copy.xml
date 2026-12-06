@@ -495,6 +495,7 @@
     <string name="c_60c3270e3e86" formatted="false">"Continue this opportunity"</string>
     <string name="c_be75ee14dcac" formatted="false">"Continue to Auto Apply"</string>
     <string name="c_2b5d46bc55a4" formatted="false">"Continue your saved job draft"</string>
+    <string name="c_a6f5b0e592fa" formatted="false">"Contract"</string>
     <string name="c_ccca18175753" formatted="false">"Conversation"</string>
     <string name="c_304211d30166" formatted="false">"Copied into a private workspace draft. Save the profile and sync each opportunity when ready. Nothing was sent to employers."</string>
     <string name="c_3c2eb4aace48" formatted="false">"Copied on this phone. Review the saved record versions in Saved; all were kept."</string>
@@ -747,6 +748,7 @@
     <string name="c_7a602673817a" formatted="false">"From the employer posting"</string>
     <string name="c_6cef8efc5471" formatted="false">"From {0}"</string>
     <string name="c_29d63f65adca" formatted="false">"From {0} · {1}"</string>
+    <string name="c_fb2ed58e2ce8" formatted="false">"Full-time"</string>
     <string name="c_22b1f0b71453" formatted="false">"Future contact permission"</string>
     <string name="c_9c5a56630255" formatted="false">"Future opportunities"</string>
     <string name="c_5c75b0d307df" formatted="false">"Future opportunities: "</string>
@@ -967,6 +969,7 @@
     <string name="c_76df0c6db32d" formatted="false">"Mid"</string>
     <string name="c_d90d18d54cfb" formatted="false">"Mid level"</string>
     <string name="c_6f94dfc99701" formatted="false">"Minimum SAR {0}/month"</string>
+    <string name="c_c4ed0c630377" formatted="false">"Minimum experience: {0}"</string>
     <string name="c_9bbe461d64af" formatted="false">"Minimum monthly pay in SAR"</string>
     <string name="c_a245a3a52bcb" formatted="false">"Minimum monthly pay, SAR"</string>
     <string name="c_9b11f6b707d2" formatted="false">"Monthly"</string>
@@ -1193,6 +1196,7 @@
     <string name="c_fa70032ea9d5" formatted="false">"Pair a workspace before copying a phone draft."</string>
     <string name="c_e7a6f37657cc" formatted="false">"Pair this phone with your service to prepare an application."</string>
     <string name="c_53f2c3a7049b" formatted="false">"Part of the LinkedIn PDF could be read. Check the draft against your export."</string>
+    <string name="c_d3db42c62378" formatted="false">"Part-time"</string>
     <string name="c_dce4462c2cb8" formatted="false">"Partial results from selected boards"</string>
     <string name="c_c48a0cecc98c" formatted="false">"Past listed deadline"</string>
     <string name="c_715177eceecc" formatted="false">"Past listed deadline — verify employer status"</string>
@@ -1200,6 +1204,7 @@
     <string name="c_92f3c1be8415" formatted="false">"Paste a public Greenhouse or Lever employer board URL."</string>
     <string name="c_9b087c5bcc63" formatted="false">"Paste some job-posting text to analyze."</string>
     <string name="c_331551b0de41" formatted="false">"Pending"</string>
+    <string name="c_455a95491f40" formatted="false">"Permanent"</string>
     <string name="c_63dceb8800b2" formatted="false">"Phone"</string>
     <string name="c_35878f0bd6c1" formatted="false">"Phone (optional)"</string>
     <string name="c_b7ee6f35cf19" formatted="false">"Phone connection options"</string>
@@ -1232,6 +1237,7 @@
     <string name="c_b3245b8fe64f" formatted="false">"Posting analysis"</string>
     <string name="c_7189ae0c996d" formatted="false">"Preferences help describe your search. They do not confirm work authorization or employer eligibility."</string>
     <string name="c_a212566e6237" formatted="false">"Preferred city text, optional"</string>
+    <string name="c_c8206c100856" formatted="false">"Preferred experience: {0}"</string>
     <string name="c_2612d3d490bb" formatted="false">"Prepare a fresh review before applying."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"Prepare application review"</string>
     <string name="c_bd4504736ffe" formatted="false">"Prepare applications ({0})"</string>
@@ -1424,6 +1430,7 @@
     <string name="c_3cc811399161" formatted="false">"Replace this workspace\'s last search"</string>
     <string name="c_a166ee284511" formatted="false">"Report ad"</string>
     <string name="c_59ec4253ccab" formatted="false">"Report ad opens Google\'s report form in this app. Search and profile details are not added to its link; review what you submit to Google."</string>
+    <string name="c_e238651553ee" formatted="false">"Required experience: {0}"</string>
     <string name="c_7666b4180d30" formatted="false">"Research checked"</string>
     <string name="c_7eacb63efc3d" formatted="false">"Research checked: {0} · Employer checked: {1}"</string>
     <string name="c_faa89e930429" formatted="false">"Resolve profile changes"</string>
@@ -1649,6 +1656,7 @@
     <string name="c_a8fa8ee37ff5" formatted="false">"Search without job title or keywords"</string>
     <string name="c_fdc7ef4c67fa" formatted="false">"Searches titles, employers and available summaries."</string>
     <string name="c_3005b9f6a1d3" formatted="false">"Searching employer boards…"</string>
+    <string name="c_7237db5b67a1" formatted="false">"Seasonal"</string>
     <string name="c_c1057c94555b" formatted="false">"Select Saudi employers only"</string>
     <string name="c_3449dd46da72" formatted="false">"Select at least one synced opportunity."</string>
     <string name="c_294d95d1eefc" formatted="false">"Select for Auto Apply review"</string>
@@ -1801,6 +1809,7 @@
     <string name="c_bddcbc4dddf7" formatted="false">"Target country codes (optional)"</string>
     <string name="c_127ae561cafa" formatted="false">"Target roles"</string>
     <string name="c_d7b46b810a8d" formatted="false">"Target roles, separated by commas"</string>
+    <string name="c_a29c13b95838" formatted="false">"Temporary"</string>
     <string name="c_532eaabd9574" formatted="false">"Test"</string>
     <string name="c_53fc8f9e6853" formatted="false">"Test evidence only. No real employer application is claimed."</string>
     <string name="c_3929d99995c8" formatted="false">"Test receipt"</string>

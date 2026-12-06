@@ -90,7 +90,7 @@ try{
     const pay = {state: 'known', value: {min: 12000, max: 16000, currency: 'SAR', interval: 'month'}};
     const recentCheck = {result: 'closed', checked_at: new Date(base - 3_600_000).toISOString()};
     const rows = [
-      job(1, {pay}), job(1),
+      job(1, {pay, source_data: {employment_type: 'Full-time'}}), job(1),
       job(2, {source_posted_at: new Date(base - 30 * 86_400_000).toISOString()}),
       job(3, {source_posted_at: null, first_seen_at: goodDate}),
       job(4, {location: {state: 'known', value: {country: 'AE', city: 'Dubai'}}}),
@@ -104,7 +104,7 @@ try{
       job(12, {
         posting_url: {state: 'known', value: 'https://careers.example.com/jobs/12'},
         location: {state: 'known', value: {country: 'AE', city: 'Dubai', alternatives: [{country: 'SA', city: 'Jeddah'}]}},
-        pay
+        pay, source_data: {employment_type: 'Part-time'}
       }),
       job(13, {latest_application_check: recentCheck, pay}),
       job(14, {latest_application_check: {...recentCheck, result: 'broken'}, pay}),
@@ -119,6 +119,7 @@ try{
       const url = new URL(address);
       assert.equal(url.origin + url.pathname, 'https://api.headcountlabs.com/v1/jobs');
       assert.equal(url.searchParams.get('country'), 'SA');
+      assert.equal(url.searchParams.get('include'), 'source_data');
       assert.equal(url.searchParams.get('title_advanced'), '"Software Engineer" OR "Backend Engineer"');
       assert.equal(url.searchParams.get('currentness'), 'current');
       assert.equal(url.searchParams.get('stale'), 'false');
@@ -152,9 +153,11 @@ try{
     assert.equal(active.data.jobs.length, 4);
     assert.equal(active.data.jobs[0].publishedAt, goodDate);
     assert.deepEqual(active.data.jobs[0].publishedPay, pay.value);
+    assert.equal(active.data.jobs[0].publishedEmploymentType, 'Full-time');
     const jeddah = active.data.jobs.find(job => job.location === 'Jeddah, Saudi Arabia');
     assert(jeddah);
     assert.equal(jeddah.publishedPay, undefined, 'Do not attribute cross-country pay to a Saudi worksite');
+    assert.equal(jeddah.publishedEmploymentType, undefined, 'Do not attribute another worksite’s terms to a Saudi alternative');
     assert.equal(active.data.jobs.find(job => job.id.endsWith('000015'))?.publishedPay, undefined);
     assert.equal(active.data.jobs.find(job => job.id.endsWith('000016'))?.publishedPay, undefined);
     assert(!active.data.jobs.some(job => /00001[34]$/.test(job.id)), 'Omit postings with fresh closed or broken applications');
@@ -458,6 +461,37 @@ try{
     for(const job of ghResult.data.jobs){assert.equal(job.country,null);assert(job.url.startsWith('https://job-boards.greenhouse.io/synthetic/jobs/'));assert(!job.title.includes('<'));assert.equal(job.publishedAt,null)}assert.equal(ghResult.data.jobs.find(j=>j.id.endsWith(':3')).updatedAt,null);
     records.set('lever:eu:synthetic',[{...lever(7,'Support specialist','Berlin'),country:'DE',workplaceType:'remote',descriptionPlain:'<script>bad()</script><b>Help</b> &amp; support',createdAt:time}]);
     const lv=await call({sources:['lever:eu:synthetic']});assert.equal(lv.data.jobs[0].remote,true);assert.equal(lv.data.jobs[0].country,'DE');assert.equal(lv.data.jobs[0].summary,'Help & support');assert.equal(lv.data.jobs[0].publishedAt,null);assert(lv.data.jobs[0].url.startsWith('https://jobs.eu.lever.co/synthetic/'));assert(calls.at(-1).url.startsWith('https://api.eu.lever.co/'));
+  });
+  await check('Published employment and experience keep only explicit whole fields on the correct job', async () => {
+    const rows = [
+      [{name: 'Employment type', value: 'Part-time'}, {name: 'Preferred experience', value: '3–5 years'}],
+      [{name: 'نوع العقد', value: 'دوام كامل'}, {name: 'الحد الأدنى للخبرة', value: '٣ سنوات'}],
+      [{name: 'Team experience', value: '8 years'}, {name: 'Employment type', value: 'Not full-time'}],
+      [{name: 'Employment type', value: 'Full-time'}, {name: 'Contract type', value: 'Part-time'}],
+      [{name: 'Preferred experience', value: '5–3 years'}],
+      [{name: 'Required experience', value: '2 years or equivalent education'}],
+      [{name: 'Preferred experience', value: '2 years'}, {name: 'Minimum experience', value: '5 years'}],
+      [{name: 'Required experience', value: '12 months'}],
+      [{name: 'Contact email', value: 'person@example.invalid'}, {name: 'Experience level', value: 'Fictional Person'}]
+    ];
+    records.set('greenhouse:synthetic', rows.map((metadata, i) => ({...gh(i + 1, 'Full-time Senior Engineer', 'Riyadh'), metadata})));
+    const jobs = (await call()).data.jobs;
+    const job = n => jobs.find(row => row.id === 'greenhouse:synthetic:' + n);
+    assert.equal(job(1).publishedEmploymentType, 'Part-time');
+    assert.deepEqual(job(1).publishedExperience, {kind: 'preferred', value: '3–5 years'});
+    assert.equal(job(2).publishedEmploymentType, 'Full-time');
+    assert.deepEqual(job(2).publishedExperience, {kind: 'minimum', value: '٣ سنوات'});
+    for (const n of [3, 4, 5, 6, 7, 9]) {
+      assert.equal(job(n).publishedExperience, undefined);
+      assert.equal(job(n).publishedEmploymentType, undefined);
+    }
+    assert.deepEqual(job(8).publishedExperience, {kind: 'required', value: '12 months'});
+    assert(!JSON.stringify(jobs).includes('person@example.invalid'));
+    const employer = lever(7, 'Seasonal project engineer', 'Riyadh');
+    records.set('lever:global:synthetic', [{...employer, categories: {...employer.categories, commitment: 'internship'}}]);
+    const [leverJob] = (await call({sources:['lever:global:synthetic']})).data.jobs;
+    assert.equal(leverJob.publishedEmploymentType, 'Internship');
+    assert.equal(leverJob.publishedAt, null, 'A commitment is not evidence of publication');
   });
   await check('Arabic remote evidence filters cached public jobs without overriding structured workplace metadata',async()=>{
     const rows=[
@@ -839,7 +873,7 @@ try{
     const tokenless=await request('/api/discovery/search?source=greenhouse:runtime',{headers:{Authorization:'Bearer synthetic-not-a-session'}});assert.equal(tokenless.status,'complete');
     assert.equal((await runtimeDB.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);groups.push('Actual bundled workerd runs eight public discovery requests with real D1 and no account or R2');console.log('PASS',groups.at(-1));
   }finally{await runtime.dispose()}
-  const paths=['server/discovery.mjs','server/discovery-keywords.mjs','server/discovery-contract.json','app/phone/model.ts','tests/fixtures/discovery-search-v1.json','worker/index.ts','db/schema.ts','tests/hosted-discovery.mjs',...(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort().map(f=>'drizzle/'+f)],sourceHashes={};
+  const paths=['server/discovery.mjs','server/discovery-keywords.mjs','shared/published-job-terms.mjs','server/discovery-contract.json','app/phone/model.ts','tests/fixtures/discovery-search-v1.json','worker/index.ts','db/schema.ts','tests/hosted-discovery.mjs',...(await readdir(new URL('../drizzle/',import.meta.url))).filter(f=>f.endsWith('.sql')).sort().map(f=>'drizzle/'+f)],sourceHashes={};
   for(const path of paths)sourceHashes[path]=createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex');
   await writeFile(new URL('./hosted-discovery-verification.json',import.meta.url),JSON.stringify({observedAt:new Date().toISOString(),status:'passed',groups:groups.length,checks:groups,actualWorkerdRequests:workerdRequests,clientSchemaResponses,publicProviderRequests:0,applicationSubmissions:0,scope:'Local D1, the production discovery handler, and bundled workerd with synthetic provider GETs. The hosted phone schema validates catalog and search responses; separate assertions verify the licensed Saudi feed. No live provider checks.',sourceHashes},null,2)+'\n');
   console.log(JSON.stringify({result:'PASS',groups:groups.length,actualWorkerdRequests:workerdRequests,clientSchemaResponses,employerApplicationPosts:0}));

@@ -38,6 +38,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
         if currentSearch { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = "cv-file-verification" }
         if let cvCoverage { app.launchEnvironment["CAREER_UI_CV_COVERAGE"] = cvCoverage }
+        if cvCoverage == "card-terms" {
+            app.launchEnvironment["CAREER_UI_CARD_TERMS_JSON"] = try XCTUnwrap(
+                ProcessInfo.processInfo.environment["CAREER_UI_CARD_TERMS_JSON"], "Stage the public-metadata card fixtures")
+        }
         app.launch()
         try wait("The fresh guest uses isolated offline acceptance", app: app, timeout: 15) {
             item("acceptance.offline", app: app).exists
@@ -397,6 +401,56 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
 
     /// Area 3 only: actual CV upload, source-backed card facts, and compact metadata.
     /// All postings and the staged PDF are offline fictional fixtures.
+    func testPublishedJobTermsEnglishAndArabic() throws { try verifyPublishedJobTerms(large: false) }
+    func testPublishedJobTermsAtLargestText() throws { try verifyPublishedJobTerms(large: true) }
+
+    private func verifyPublishedJobTerms(large: Bool) throws {
+        for language in ["en", "ar"] {
+            try configure(language)
+            let app = try launchIsolatedGuest(cvCoverage: "card-terms",
+                contentSize: large ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL")
+            defer { app.terminate() }
+            try chooseHomeCV("CV-Reader-Realistic.pdf", app: app)
+            let list = app.collectionViews["cvResults.list"]
+            try wait("A fictional CV opens the Saudi results", app: app, timeout: 35) {
+                list.exists && !item("cvResults.loading", app: app).exists
+                    && list.buttons["discovery.job.greenhouse:card-fixture:901"].exists
+            }
+            let cases = [
+                ("901", localized("Part-time", "دوام جزئي"),
+                 localized("Preferred experience: 3–5 years", "الخبرة المفضلة: 3–5 years")),
+                ("902", localized("Full-time", "دوام كامل"),
+                 localized("Minimum experience: ٣ سنوات", "الحد الأدنى للخبرة: ٣ سنوات"))
+            ]
+            for (suffix, employment, experience) in cases {
+                let id = "greenhouse:card-fixture:" + suffix
+                let row = list.buttons["discovery.job." + id]
+                let term = app.staticTexts["cvResults.job.employment." + id]
+                let qualification = app.staticTexts["cvResults.job.experience." + id]
+                try revealCVResult(term, app: app)
+                try require(term.label == employment && row.label.contains(employment),
+                            "The employer's job type is visible and accessible on its own row", app: app)
+                try revealCVResult(qualification, app: app)
+                let label = qualification.label.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+                try require(label == experience && row.label.contains(qualification.label)
+                            && !app.staticTexts["cvResults.pay." + id].exists,
+                            "The card keeps the employer's quantity and qualification without inventing a salary", app: app)
+                if large {
+                    try require(term.frame.maxY <= qualification.frame.minY + 1,
+                                "At the largest text size the two terms stack without overlap", app: app)
+                }
+                captureCV("area03-published-terms-" + (large ? "xxxl-" : "regular-") + suffix, app: app)
+            }
+            let missing = "greenhouse:card-fixture:903"
+            let missingTitle = list.staticTexts["cvResults.job.title." + missing]
+            try revealCVResult(missingTitle, app: app)
+            try require(missingTitle.label == "Software Engineer, Platform"
+                        && !list.staticTexts["cvResults.job.employment." + missing].exists
+                        && !list.staticTexts["cvResults.job.experience." + missing].exists,
+                        "Team experience and unspecified employment do not become applicant facts", app: app)
+        }
+    }
+
     func testCVResultCardFactsRemainSourceBacked() throws {
         var wrappedSectors: [String] = []
         for language in ["en", "ar"] {

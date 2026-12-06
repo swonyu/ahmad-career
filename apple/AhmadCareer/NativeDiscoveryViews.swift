@@ -427,6 +427,9 @@ struct NativeCVJobResults: View {
                                     .accessibilityIdentifier("cvResults.job.postingAge.\(job.id)")
                             }
                         }
+                        if job.publishedEmploymentType != nil || job.publishedExperience != nil {
+                            NativePublishedJobTerms(job: job)
+                        }
                         if job.stale {
                             Text(l10n("Earlier result · confirm the posting is still open"))
                                 .font(.caption)
@@ -454,6 +457,56 @@ struct NativeCVJobResults: View {
         } header: {
             if !dynamicTypeSize.isAccessibilitySize { heading }
         }
+    }
+}
+
+private struct NativePublishedJobTerms: View {
+    let job: DiscoveryJob
+    @NativeLocalization private var l10n
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var employment: String? {
+        guard let type = job.publishedEmploymentType,
+              ["Full-time", "Part-time", "Contract", "Temporary", "Seasonal", "Internship", "Permanent"].contains(type) else { return nil }
+        return l10n(type)
+    }
+
+    private var experience: String? {
+        guard let fact = job.publishedExperience, !fact.value.isEmpty, fact.value.count <= 50 else { return nil }
+        switch fact.kind {
+        case "required": return l10n.format("Required experience: {0}", [fact.value])
+        case "preferred": return l10n.format("Preferred experience: {0}", [fact.value])
+        case "minimum": return l10n.format("Minimum experience: {0}", [fact.value])
+        default: return nil
+        }
+    }
+
+    @ViewBuilder private var terms: some View {
+        if let employment {
+            Text(verbatim: employment).accessibilityIdentifier("cvResults.job.employment." + job.id)
+        }
+        if let experience {
+            Text(verbatim: experience).accessibilityIdentifier("cvResults.job.experience." + job.id)
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) { terms }.fixedSize(horizontal: false, vertical: true)
+    }
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { terms }.fixedSize()
+                    stacked
+                }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(NativeDesign.muted)
     }
 }
 

@@ -3,6 +3,7 @@ import {sha256,countryCodes,leverTarget} from './validation.mjs';
 import {loadConfiguration,connectorFor} from './provider.mjs';
 import {SERVICE_ORIGIN} from './applications.mjs';
 import {createDiscoveryKeywordMatcher,DISCOVERY_KEYWORD_MATCHING_VERSION} from './discovery-keywords.mjs';
+import {employmentLabel,publicGreenhouseTerms} from '../shared/published-job-terms.mjs';
 import {sourceRecord,parseDiscoverySourceIdentity} from '../shared/discovery-source-identity.mjs';
 
 export const DISCOVERY_LIMITS=Object.freeze({maxSources:4,pageSize:50,maxJobsPerSource:500,maxCachedSources:128,maxCustomCachedSources:96,maxCacheBytes:512*1024,maxResponseBytes:4*1024*1024,freshMilliseconds:10*60000,staleMilliseconds:24*3600000,sourceMilliseconds:10000,requestMilliseconds:5000,leaseMilliseconds:20000,requestsPerMinute:120,customRequestsPerMinute:60,requestsPerClientMinute:20,unknownClientRequestsPerMinute:6,upstreamRequestsPerMinute:60,customUpstreamRequestsPerMinute:30,refreshesPerClientMinute:8});
@@ -111,7 +112,10 @@ export function normalizeDiscoveryJob(raw,source,now=Date.now()){
     publishedAt=timestamp(raw.first_published,now);updatedAt=timestamp(raw.updated_at,now);url=source.boardUrl+'/jobs/'+id;
   }
   if(!title)return null;
-  return {id:source.id+':'+id,sourceId:source.id,sourceName:source.name,provider:source.provider,title,company:source.name,url,location,country,remote:remoteValue(raw,source.provider,location),summary,publishedAt,updatedAt};
+  const terms = source.provider === 'greenhouse' ? publicGreenhouseTerms(raw.metadata) : {};
+  const commitment = source.provider === 'lever' ? employmentLabel(raw.categories?.commitment) : undefined;
+  if (commitment) terms.publishedEmploymentType = commitment;
+  return {...terms,id:source.id+':'+id,sourceId:source.id,sourceName:source.name,provider:source.provider,title,company:source.name,url,location,country,remote:remoteValue(raw,source.provider,location),summary,publishedAt,updatedAt};
 }
 
 function cvFeedTitles(url) {
@@ -133,7 +137,7 @@ function headcountRequest(titles, now) {
   url.search = new URLSearchParams({
     country: 'SA', currentness: 'current', stale: 'false', posting_status: 'listed',
     posted_since: new Date(saudiPostingWindowStart(now)).toISOString(),
-    fields: 'job_id,currentness,stale,employer_name,title,postings',
+    fields: 'job_id,currentness,stale,employer_name,title,postings', include: 'source_data',
     limit: String(HEADCOUNT_PAGE_SIZE)
   });
   const selected = [];
@@ -202,11 +206,12 @@ function headcountJobs(data, now) {
       if (posting.attribution?.required === true) { needsAttribution = true; continue; }
       const city = plain(location.city, 150);
       const pay = publishedSaudiPay(posting, primary);
+      const employment = primary?.country === 'SA' ? employmentLabel(posting.source_data?.employment_type) : undefined;
       candidate = {id: SAUDI_CV_SOURCE + ':' + row.job_id.toLowerCase(), sourceId: SAUDI_CV_SOURCE,
         sourceName: 'Headcount Labs', provider: 'headcount', title, company, url,
         location: city ? city + ', Saudi Arabia' : 'Saudi Arabia', country: 'SA',
         remote: typeof location.remote === 'boolean' ? location.remote : null, summary: '',
-        ...(pay ? {publishedPay: pay} : {}),
+        ...(pay ? {publishedPay: pay} : {}), ...(employment ? {publishedEmploymentType: employment} : {}),
         publishedAt, updatedAt: null, checkedAt, stale: false, autoApplySupported: false};
     }
     if (candidate && (!jobs.has(candidate.id) || jobs.get(candidate.id).publishedAt < candidate.publishedAt)) {

@@ -493,6 +493,7 @@
 "Continue this opportunity" = "متابعة هذه الفرصة";
 "Continue to Auto Apply" = "المتابعة إلى التقديم التلقائي";
 "Continue your saved job draft" = "متابعة مسودة الوظيفة المحفوظة";
+"Contract" = "عقد";
 "Conversation" = "سجل المحادثة";
 "Copied into a private workspace draft. Save the profile and sync each opportunity when ready. Nothing was sent to employers." = "تم النسخ إلى مسودة خاصة بمساحة العمل. احفظ الملف الشخصي وزامن كل فرصة عندما تكون مستعدًا. لم يُرسل شيء إلى جهات العمل.";
 "Copied on this phone. Review the saved record versions in Saved; all were kept." = "تم النسخ على هذا الهاتف. راجع نسخ السجلات المحفوظة في «المحفوظات»؛ تم الاحتفاظ بها جميعًا.";
@@ -745,6 +746,7 @@
 "From the employer posting" = "من إعلان جهة العمل";
 "From {0}" = "ابتداءً من {0}";
 "From {0} · {1}" = "من {0} · {1}";
+"Full-time" = "دوام كامل";
 "Future contact permission" = "الإذن بالتواصل مستقبلًا";
 "Future opportunities" = "فرص مستقبلية";
 "Future opportunities: " = "الفرص المستقبلية: ";
@@ -965,6 +967,7 @@
 "Mid" = "متوسط";
 "Mid level" = "مستوى متوسط";
 "Minimum SAR {0}/month" = "الحد الأدنى بالريال السعودي شهريًا: {0}";
+"Minimum experience: {0}" = "الحد الأدنى للخبرة: {0}";
 "Minimum monthly pay in SAR" = "الحد الأدنى للأجر الشهري بعملة SAR";
 "Minimum monthly pay, SAR" = "الحد الأدنى للأجر الشهري، SAR";
 "Monthly" = "شهري";
@@ -1191,6 +1194,7 @@
 "Pair a workspace before copying a phone draft." = "اربط مساحة عمل قبل نسخ مسودة الهاتف.";
 "Pair this phone with your service to prepare an application." = "اربط هذا الهاتف بخدمتك لإعداد طلب تقديم.";
 "Part of the LinkedIn PDF could be read. Check the draft against your export." = "أمكنت قراءة جزء من ملف LinkedIn. قارن المسودة بالملف المصدَّر.";
+"Part-time" = "دوام جزئي";
 "Partial results from selected boards" = "نتائج جزئية من الصفحات المختارة";
 "Past listed deadline" = "الموعد النهائي المنشور قد مضى";
 "Past listed deadline — verify employer status" = "انقضى الموعد المذكور — تحقق من حالة الإعلان لدى جهة العمل";
@@ -1198,6 +1202,7 @@
 "Paste a public Greenhouse or Lever employer board URL." = "ألصق الرابط العام للوحة وظائف جهة عمل على Greenhouse أو Lever.";
 "Paste some job-posting text to analyze." = "ألصق نص إعلان الوظيفة لتحليله.";
 "Pending" = "معلّق";
+"Permanent" = "دائم";
 "Phone" = "الهاتف";
 "Phone (optional)" = "الهاتف (اختياري)";
 "Phone connection options" = "خيارات اتصال الهاتف";
@@ -1230,6 +1235,7 @@
 "Posting analysis" = "تحليل إعلان الوظيفة";
 "Preferences help describe your search. They do not confirm work authorization or employer eligibility." = "تساعد التفضيلات في وصف بحثك. لا تؤكد امتلاك تصريح عمل أو استيفاء متطلبات جهة العمل.";
 "Preferred city text, optional" = "اسم المدينة المفضلة، اختياري";
+"Preferred experience: {0}" = "الخبرة المفضلة: {0}";
 "Prepare a fresh review before applying." = "أعدّ مراجعة جديدة قبل التقديم.";
 "Prepare application review" = "إعداد مراجعة التقديم";
 "Prepare applications ({0})" = "تجهيز الطلبات ({0})";
@@ -1422,6 +1428,7 @@
 "Replace this workspace's last search" = "استبدال البحث الأخير لمساحة العمل هذه";
 "Report ad" = "الإبلاغ عن الإعلان";
 "Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google." = "يفتح «الإبلاغ عن الإعلان» نموذج الإبلاغ لدى Google داخل التطبيق. لا تُضاف تفاصيل البحث أو الملف الشخصي إلى رابط النموذج؛ راجع ما ترسله إلى Google.";
+"Required experience: {0}" = "الخبرة المطلوبة: {0}";
 "Research checked" = "تاريخ التحقق من البحث";
 "Research checked: {0} · Employer checked: {1}" = "تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}";
 "Resolve profile changes" = "مراجعة تغييرات الملف الشخصي";
@@ -1647,6 +1654,7 @@
 "Search without job title or keywords" = "البحث دون مسمى وظيفي أو كلمات مفتاحية";
 "Searches titles, employers and available summaries." = "يشمل البحث المسميات وجهات العمل والملخصات المتاحة.";
 "Searching employer boards…" = "جارٍ البحث في صفحات وظائف جهات العمل…";
+"Seasonal" = "موسمي";
 "Select Saudi employers only" = "اختيار جهات العمل السعودية فقط";
 "Select at least one synced opportunity." = "اختر فرصة واحدة تمت مزامنتها على الأقل.";
 "Select for Auto Apply review" = "اختيار لمراجعة التقديم التلقائي";
@@ -1799,6 +1807,7 @@
 "Target country codes (optional)" = "رموز البلدان المستهدفة (اختياري)";
 "Target roles" = "الوظائف المستهدفة";
 "Target roles, separated by commas" = "الوظائف المستهدفة، مفصولة بفواصل";
+"Temporary" = "مؤقت";
 "Test" = "اختبار";
 "Test evidence only. No real employer application is claimed." = "أدلة اختبار فقط. لا يُدّعى تقديم أي طلب فعلي إلى جهة عمل.";
 "Test receipt" = "إيصال اختباري";

@@ -495,6 +495,7 @@
     <string name="c_60c3270e3e86" formatted="false">"متابعة هذه الفرصة"</string>
     <string name="c_be75ee14dcac" formatted="false">"المتابعة إلى التقديم التلقائي"</string>
     <string name="c_2b5d46bc55a4" formatted="false">"متابعة مسودة الوظيفة المحفوظة"</string>
+    <string name="c_a6f5b0e592fa" formatted="false">"عقد"</string>
     <string name="c_ccca18175753" formatted="false">"سجل المحادثة"</string>
     <string name="c_304211d30166" formatted="false">"تم النسخ إلى مسودة خاصة بمساحة العمل. احفظ الملف الشخصي وزامن كل فرصة عندما تكون مستعدًا. لم يُرسل شيء إلى جهات العمل."</string>
     <string name="c_3c2eb4aace48" formatted="false">"تم النسخ على هذا الهاتف. راجع نسخ السجلات المحفوظة في «المحفوظات»؛ تم الاحتفاظ بها جميعًا."</string>
@@ -747,6 +748,7 @@
     <string name="c_7a602673817a" formatted="false">"من إعلان جهة العمل"</string>
     <string name="c_6cef8efc5471" formatted="false">"ابتداءً من {0}"</string>
     <string name="c_29d63f65adca" formatted="false">"من {0} · {1}"</string>
+    <string name="c_fb2ed58e2ce8" formatted="false">"دوام كامل"</string>
     <string name="c_22b1f0b71453" formatted="false">"الإذن بالتواصل مستقبلًا"</string>
     <string name="c_9c5a56630255" formatted="false">"فرص مستقبلية"</string>
     <string name="c_5c75b0d307df" formatted="false">"الفرص المستقبلية: "</string>
@@ -967,6 +969,7 @@
     <string name="c_76df0c6db32d" formatted="false">"متوسط"</string>
     <string name="c_d90d18d54cfb" formatted="false">"مستوى متوسط"</string>
     <string name="c_6f94dfc99701" formatted="false">"الحد الأدنى بالريال السعودي شهريًا: {0}"</string>
+    <string name="c_c4ed0c630377" formatted="false">"الحد الأدنى للخبرة: {0}"</string>
     <string name="c_9bbe461d64af" formatted="false">"الحد الأدنى للأجر الشهري بعملة SAR"</string>
     <string name="c_a245a3a52bcb" formatted="false">"الحد الأدنى للأجر الشهري، SAR"</string>
     <string name="c_9b11f6b707d2" formatted="false">"شهري"</string>
@@ -1193,6 +1196,7 @@
     <string name="c_fa70032ea9d5" formatted="false">"اربط مساحة عمل قبل نسخ مسودة الهاتف."</string>
     <string name="c_e7a6f37657cc" formatted="false">"اربط هذا الهاتف بخدمتك لإعداد طلب تقديم."</string>
     <string name="c_53f2c3a7049b" formatted="false">"أمكنت قراءة جزء من ملف LinkedIn. قارن المسودة بالملف المصدَّر."</string>
+    <string name="c_d3db42c62378" formatted="false">"دوام جزئي"</string>
     <string name="c_dce4462c2cb8" formatted="false">"نتائج جزئية من الصفحات المختارة"</string>
     <string name="c_c48a0cecc98c" formatted="false">"الموعد النهائي المنشور قد مضى"</string>
     <string name="c_715177eceecc" formatted="false">"انقضى الموعد المذكور — تحقق من حالة الإعلان لدى جهة العمل"</string>
@@ -1200,6 +1204,7 @@
     <string name="c_92f3c1be8415" formatted="false">"ألصق الرابط العام للوحة وظائف جهة عمل على Greenhouse أو Lever."</string>
     <string name="c_9b087c5bcc63" formatted="false">"ألصق نص إعلان الوظيفة لتحليله."</string>
     <string name="c_331551b0de41" formatted="false">"معلّق"</string>
+    <string name="c_455a95491f40" formatted="false">"دائم"</string>
     <string name="c_63dceb8800b2" formatted="false">"الهاتف"</string>
     <string name="c_35878f0bd6c1" formatted="false">"الهاتف (اختياري)"</string>
     <string name="c_b7ee6f35cf19" formatted="false">"خيارات اتصال الهاتف"</string>
@@ -1232,6 +1237,7 @@
     <string name="c_b3245b8fe64f" formatted="false">"تحليل إعلان الوظيفة"</string>
     <string name="c_7189ae0c996d" formatted="false">"تساعد التفضيلات في وصف بحثك. لا تؤكد امتلاك تصريح عمل أو استيفاء متطلبات جهة العمل."</string>
     <string name="c_a212566e6237" formatted="false">"اسم المدينة المفضلة، اختياري"</string>
+    <string name="c_c8206c100856" formatted="false">"الخبرة المفضلة: {0}"</string>
     <string name="c_2612d3d490bb" formatted="false">"أعدّ مراجعة جديدة قبل التقديم."</string>
     <string name="c_c6ddeeaa54e1" formatted="false">"إعداد مراجعة التقديم"</string>
     <string name="c_bd4504736ffe" formatted="false">"تجهيز الطلبات ({0})"</string>
@@ -1424,6 +1430,7 @@
     <string name="c_3cc811399161" formatted="false">"استبدال البحث الأخير لمساحة العمل هذه"</string>
     <string name="c_a166ee284511" formatted="false">"الإبلاغ عن الإعلان"</string>
     <string name="c_59ec4253ccab" formatted="false">"يفتح «الإبلاغ عن الإعلان» نموذج الإبلاغ لدى Google داخل التطبيق. لا تُضاف تفاصيل البحث أو الملف الشخصي إلى رابط النموذج؛ راجع ما ترسله إلى Google."</string>
+    <string name="c_e238651553ee" formatted="false">"الخبرة المطلوبة: {0}"</string>
     <string name="c_7666b4180d30" formatted="false">"تاريخ التحقق من البحث"</string>
     <string name="c_7eacb63efc3d" formatted="false">"تاريخ التحقق من البحث: {0} · تاريخ التحقق من جهة العمل: {1}"</string>
     <string name="c_faa89e930429" formatted="false">"مراجعة تغييرات الملف الشخصي"</string>
@@ -1649,6 +1656,7 @@
     <string name="c_a8fa8ee37ff5" formatted="false">"البحث دون مسمى وظيفي أو كلمات مفتاحية"</string>
     <string name="c_fdc7ef4c67fa" formatted="false">"يشمل البحث المسميات وجهات العمل والملخصات المتاحة."</string>
     <string name="c_3005b9f6a1d3" formatted="false">"جارٍ البحث في صفحات وظائف جهات العمل…"</string>
+    <string name="c_7237db5b67a1" formatted="false">"موسمي"</string>
     <string name="c_c1057c94555b" formatted="false">"اختيار جهات العمل السعودية فقط"</string>
     <string name="c_3449dd46da72" formatted="false">"اختر فرصة واحدة تمت مزامنتها على الأقل."</string>
     <string name="c_294d95d1eefc" formatted="false">"اختيار لمراجعة التقديم التلقائي"</string>
@@ -1801,6 +1809,7 @@
     <string name="c_bddcbc4dddf7" formatted="false">"رموز البلدان المستهدفة (اختياري)"</string>
     <string name="c_127ae561cafa" formatted="false">"الوظائف المستهدفة"</string>
     <string name="c_d7b46b810a8d" formatted="false">"الوظائف المستهدفة، مفصولة بفواصل"</string>
+    <string name="c_a29c13b95838" formatted="false">"مؤقت"</string>
     <string name="c_532eaabd9574" formatted="false">"اختبار"</string>
     <string name="c_53fc8f9e6853" formatted="false">"أدلة اختبار فقط. لا يُدّعى تقديم أي طلب فعلي إلى جهة عمل."</string>
     <string name="c_3929d99995c8" formatted="false">"إيصال اختباري"</string>

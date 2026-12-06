@@ -493,6 +493,7 @@
 "Continue this opportunity" = "Continue this opportunity";
 "Continue to Auto Apply" = "Continue to Auto Apply";
 "Continue your saved job draft" = "Continue your saved job draft";
+"Contract" = "Contract";
 "Conversation" = "Conversation";
 "Copied into a private workspace draft. Save the profile and sync each opportunity when ready. Nothing was sent to employers." = "Copied into a private workspace draft. Save the profile and sync each opportunity when ready. Nothing was sent to employers.";
 "Copied on this phone. Review the saved record versions in Saved; all were kept." = "Copied on this phone. Review the saved record versions in Saved; all were kept.";
@@ -745,6 +746,7 @@
 "From the employer posting" = "From the employer posting";
 "From {0}" = "From {0}";
 "From {0} · {1}" = "From {0} · {1}";
+"Full-time" = "Full-time";
 "Future contact permission" = "Future contact permission";
 "Future opportunities" = "Future opportunities";
 "Future opportunities: " = "Future opportunities: ";
@@ -965,6 +967,7 @@
 "Mid" = "Mid";
 "Mid level" = "Mid level";
 "Minimum SAR {0}/month" = "Minimum SAR {0}/month";
+"Minimum experience: {0}" = "Minimum experience: {0}";
 "Minimum monthly pay in SAR" = "Minimum monthly pay in SAR";
 "Minimum monthly pay, SAR" = "Minimum monthly pay, SAR";
 "Monthly" = "Monthly";
@@ -1191,6 +1194,7 @@
 "Pair a workspace before copying a phone draft." = "Pair a workspace before copying a phone draft.";
 "Pair this phone with your service to prepare an application." = "Pair this phone with your service to prepare an application.";
 "Part of the LinkedIn PDF could be read. Check the draft against your export." = "Part of the LinkedIn PDF could be read. Check the draft against your export.";
+"Part-time" = "Part-time";
 "Partial results from selected boards" = "Partial results from selected boards";
 "Past listed deadline" = "Past listed deadline";
 "Past listed deadline — verify employer status" = "Past listed deadline — verify employer status";
@@ -1198,6 +1202,7 @@
 "Paste a public Greenhouse or Lever employer board URL." = "Paste a public Greenhouse or Lever employer board URL.";
 "Paste some job-posting text to analyze." = "Paste some job-posting text to analyze.";
 "Pending" = "Pending";
+"Permanent" = "Permanent";
 "Phone" = "Phone";
 "Phone (optional)" = "Phone (optional)";
 "Phone connection options" = "Phone connection options";
@@ -1230,6 +1235,7 @@
 "Posting analysis" = "Posting analysis";
 "Preferences help describe your search. They do not confirm work authorization or employer eligibility." = "Preferences help describe your search. They do not confirm work authorization or employer eligibility.";
 "Preferred city text, optional" = "Preferred city text, optional";
+"Preferred experience: {0}" = "Preferred experience: {0}";
 "Prepare a fresh review before applying." = "Prepare a fresh review before applying.";
 "Prepare application review" = "Prepare application review";
 "Prepare applications ({0})" = "Prepare applications ({0})";
@@ -1422,6 +1428,7 @@
 "Replace this workspace's last search" = "Replace this workspace's last search";
 "Report ad" = "Report ad";
 "Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google." = "Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google.";
+"Required experience: {0}" = "Required experience: {0}";
 "Research checked" = "Research checked";
 "Research checked: {0} · Employer checked: {1}" = "Research checked: {0} · Employer checked: {1}";
 "Resolve profile changes" = "Resolve profile changes";
@@ -1647,6 +1654,7 @@
 "Search without job title or keywords" = "Search without job title or keywords";
 "Searches titles, employers and available summaries." = "Searches titles, employers and available summaries.";
 "Searching employer boards…" = "Searching employer boards…";
+"Seasonal" = "Seasonal";
 "Select Saudi employers only" = "Select Saudi employers only";
 "Select at least one synced opportunity." = "Select at least one synced opportunity.";
 "Select for Auto Apply review" = "Select for Auto Apply review";
@@ -1799,6 +1807,7 @@
 "Target country codes (optional)" = "Target country codes (optional)";
 "Target roles" = "Target roles";
 "Target roles, separated by commas" = "Target roles, separated by commas";
+"Temporary" = "Temporary";
 "Test" = "Test";
 "Test evidence only. No real employer application is claimed." = "Test evidence only. No real employer application is claimed.";
 "Test receipt" = "Test receipt";

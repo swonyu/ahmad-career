@@ -486,6 +486,9 @@ private final class AcceptanceApplicationAvailability: MobileApplicationServing 
 @MainActor
 private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private let cvCoverageMode = ProcessInfo.processInfo.environment["CAREER_UI_CV_COVERAGE"]
+    private let cardFixtureSource = DiscoverySource(id: "greenhouse:card-fixture", name: "Fictional Studio",
+        provider: "greenhouse", region: "global", board: "card-fixture", boardUrl: "https://job-boards.greenhouse.io/card-fixture")
+
     private var cvCoverage: Bool { ["1", "related-only", "tamheer"].contains(cvCoverageMode ?? "") }
     private var cvUnavailableOnce = true
     private var cvPublicationBoundary: Bool { cvCoverageMode == "publication-boundary" }
@@ -553,6 +556,10 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         return SaudiCVFeedPage(ok: true, version: 1, status: "complete", jobs: jobs, limited: false)
     }
     func catalog() async throws -> DiscoveryCatalog {
+        if cvCoverageMode == "card-terms" {
+            return DiscoveryCatalog(ok: true, version: 1, defaultSources: [cardFixtureSource.id], sources: [cardFixtureSource],
+                limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 50), notice: "Fictional card facts")
+        }
         if cvCoverage {
             return DiscoveryCatalog(ok: true, version: 1, defaultSources: defaultRiyadhSources.map(\.id),
                 sources: defaultRiyadhSources + [retainedA],
@@ -586,6 +593,19 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             limits: DiscoveryLimits(maxSources: 4, pageSize: 50, maxJobsPerSource: 500), notice: "Offline synthetic UI acceptance. No employer requests.")
     }
     func search(_ query: DiscoveryQuery, cursor: String?) async throws -> DiscoveryPage {
+        if cvCoverageMode == "card-terms" {
+            guard query.sources == [cardFixtureSource.id], cursor == nil,
+                  let staged = ProcessInfo.processInfo.environment["CAREER_UI_CARD_TERMS_JSON"] else {
+                throw DiscoveryFailure(message: "Missing staged job card fixtures")
+            }
+            let jobs = try JSONDecoder().decode([DiscoveryJob].self, from: Data(staged.utf8))
+            let checked = ISO8601DateFormatter().string(from: Date())
+            let status = DiscoverySourceStatus(id: cardFixtureSource.id, name: cardFixtureSource.name, provider: cardFixtureSource.provider,
+                boardUrl: cardFixtureSource.boardUrl, status: "fresh", checkedAt: checked, availableCount: jobs.count,
+                matchedCount: jobs.count, limited: false, error: nil)
+            return DiscoveryPage(ok: true, version: 1, generatedAt: checked, status: "complete", jobs: jobs,
+                sources: [status], nextCursor: nil, totalMatches: jobs.count, limited: false, notice: "Fictional card facts")
+        }
         if cvCoverageMode == "coverage-limited" {
             let stamp = ISO8601DateFormatter().string(from: Date())
             let status = DiscoverySourceStatus(id: source.id, name: source.name, provider: source.provider,

@@ -68,6 +68,13 @@ struct DiscoveryJob: Codable, Identifiable, Equatable {
     var stale: Bool
     var autoApplySupported: Bool? = nil
     var publishedPay: PublishedPostingPay? = nil
+    var publishedEmploymentType: String? = nil
+    var publishedExperience: PublishedPostingExperience? = nil
+}
+
+struct PublishedPostingExperience: Codable, Equatable {
+    let kind: String
+    let value: String
 }
 
 struct PublishedPostingPay: Codable, Equatable {
