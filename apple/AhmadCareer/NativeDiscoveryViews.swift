@@ -1316,10 +1316,16 @@ struct NativeDiscoveryScreen: View {
             HStack(alignment: .center, spacing: 12) {
                 let count = CurrentSearchApplicationPolicy.countText(resultFilterCount, locale: l10n.locale)
                 let title = l10n(discovery.criteriaChanged ? "Pending filter changes" : "Search filters")
-                Text("\(title) (\(count))")
-                    .font(.subheadline.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("discovery.resultFilters.count")
+                HStack(spacing: 5) {
+                    Text(title)
+                    Text("(\(count))").fixedSize()
+                }
+                .font(.subheadline.weight(.semibold))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(title)
+                .accessibilityValue(count)
+                .accessibilityAddTraits([.isStaticText, .isHeader])
+                .accessibilityIdentifier("discovery.resultFilters.count")
                 if resultFilterCount > 0 {
                     Spacer(minLength: 0)
                     Button(action: clearResultCriteria) {
