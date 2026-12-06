@@ -746,6 +746,7 @@ enum SaudiJobLocation {
         }
         return fields
     }()
+    private static let longestForeignField = foreignAddressFields.map { $0.split(separator: " ").count }.max() ?? 1
     private static let foreignRegionCodes = Set(Locale.Region.isoRegions.map { $0.identifier.lowercased() }).subtracting(["sa"])
     private static let addressDelimiters = CharacterSet(charactersIn: ",،()[]–—")
 
@@ -757,7 +758,7 @@ enum SaudiJobLocation {
                foreignRegionCodes.contains(String(code)) { return true }
             // Accept a country at the end of an address field, with or without a comma.
             // An initial street name such as Bahrain Causeway is not an address suffix.
-            for first in words.indices where foreignAddressFields.contains(words[first...].joined(separator: " ")) { return true }
+            for first in words.indices.suffix(longestForeignField) where foreignAddressFields.contains(words[first...].joined(separator: " ")) { return true }
         }
         return false
     }
