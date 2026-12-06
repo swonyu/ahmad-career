@@ -321,6 +321,10 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                 "discovery.detail.publishedPay", "SAR")).firstMatch
             try require(pay.exists,
                 "The exact posting's published pay is available in the app", app: app)
+            if language == "ar" {
+                try require(pay.label.contains("من") && pay.label.contains("إلى"),
+                    "Arabic explicitly distinguishes the low and high amounts", app: app)
+            }
             captureCV("home-cv-match-reason-" + language, app: app)
             try chromeTap(app.navigationBars[localized("Opportunity", "فرصة")].buttons.firstMatch, app: app)
             try selectCVFilter(app.buttons[localized("All sectors", "كل القطاعات")], from: filters, app: app)

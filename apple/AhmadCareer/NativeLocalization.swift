@@ -296,7 +296,8 @@ struct NativeCopy {
         let amount: String
         switch (pay.min, pay.max) {
         case let (lower?, upper?) where lower <= upper:
-            amount = lower == upper ? lower.formatted(number) : lower.formatted(number) + "–" + upper.formatted(number)
+            amount = lower == upper ? lower.formatted(number) :
+                format("{0}–{1}", [lower.formatted(number), upper.formatted(number)])
         case let (lower?, nil): amount = format("From {0}", [lower.formatted(number)])
         case let (nil, upper?): amount = format("Up to {0}", [upper.formatted(number)])
         default: return nil
