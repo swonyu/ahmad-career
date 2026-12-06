@@ -92,3 +92,9 @@ The integration head advanced during this work. Its intervening `NativeCareerVie
 The data check establishes preservation for the named fictional workspace. It does not establish rendered layout, native menu interaction, VoiceOver, a physical device, network-provider behavior or a release. Sorting is by existing title/employer values; no saved-date order is invented where a reliable date is absent. Grouping preferences are not persisted across relaunch.
 
 No private CV, physical phone, Qwen, Good-spender, paid access, employer submission, merge, push or release was used. The integration lead owns combined-source review and the eventual simulator acceptance decision. No ongoing background monitoring is claimed.
+
+## Later integration acceptance
+
+The worker evidence above records the original handoff. The candidate was subsequently merged with the manual filters and card facts at app source commit `9d17a20ac9b187e362e585eadc1e43ec4129a03f`. The exact merged `CareerFinderAcceptance` build succeeded on an iPhone 18 Pro simulator with iOS 27.2. English Saved organization, Arabic Saved organization at Accessibility XXXL, standard bilingual filters, and largest-text bilingual filters passed **4/4**, with zero failures and zero skips. The result bundle is `/tmp/career-integration-saved-9d17.xcresult`; the independent receipt is `/Users/saleh/.codex/career-feature-audit-20261206/coordination/integration-9d17a20a-receipt.json`.
+
+The Saved test exports include dark-mode screenshots and accessibility hierarchies. The Arabic default-control capture shows the compact organization row before the test scrolls to an older role. This is simulator acceptance, not physical-device or production evidence. Teal and Huntr still lead scorecard area 32 for documented organization breadth until a paired comparison supports a different result.
