@@ -2796,24 +2796,61 @@ final class CareerDiscoveryStore: ObservableObject {
         }
         await execute(captured: query, more: false, ignoreDraftEdits: false)
     }
-    /// A later page can weaken a board that supplied a first-page row. Keep
-    /// the row's original evidence and update only its freshness marker.
-    private func mergedJobs(existing: [DiscoveryJob], page: DiscoveryPage) -> [DiscoveryJob] {
-        struct Key: Hashable { let sourceId: String; let id: String }
-        let weakenedSources = Set(page.sources.filter { ["stale", "unavailable"].contains($0.status) }.map(\.id))
-        let repeatedStale = Set(page.jobs.filter(\.stale).map { Key(sourceId: $0.sourceId, id: $0.id) })
-        var merged = existing.map { job in
-            guard !job.stale, weakenedSources.contains(job.sourceId)
-                    || repeatedStale.contains(Key(sourceId: job.sourceId, id: job.id)) else { return job }
+    private struct PostingIdentity: Hashable {
+        let id: String
+        let sourceID: String
+        let provider: String
+        let destination: String
+
+        init(_ job: DiscoveryJob) {
+            id = job.id
+            sourceID = job.sourceId
+            provider = job.provider
+            destination = MobileApplicationPolicy.jobIdentity(job.url)
+        }
+    }
+
+    /// A partial refresh cannot retire an earlier match from a failed source.
+    /// Keep only that source's unverified rows from the same submitted search.
+    private func retainedJobs(captured: DiscoveryQuery, page: DiscoveryPage) -> [DiscoveryJob] {
+        guard lastQuery == captured, page.status == "partial" else { return [] }
+        let current = Set(page.jobs.filter { !$0.stale }.map(PostingIdentity.init))
+        return jobs.compactMap { job in
+            guard let source = page.sources.first(where: { $0.id == job.sourceId && $0.provider == job.provider }),
+                  ["stale", "unavailable"].contains(source.status) || source.error != nil || source.limited else { return nil }
+            if ["fresh", "cached"].contains(source.status), current.contains(PostingIdentity(job)) { return nil }
             var retained = job
             retained.stale = true
             return retained
         }
-        var ids = Set(merged.map(\.id))
-        for job in page.jobs where ids.insert(job.id).inserted {
+    }
+    /// A later page can weaken a board that supplied a first-page row. Keep
+    /// the row's original evidence until a current observation replaces it.
+    private func mergedJobs(existing: [DiscoveryJob], page: DiscoveryPage) -> [DiscoveryJob] {
+        let weakenedSources = page.sources.filter { ["stale", "unavailable"].contains($0.status) }
+        func weakened(_ job: DiscoveryJob) -> Bool {
+            weakenedSources.contains { $0.id == job.sourceId && $0.provider == job.provider }
+        }
+        let repeatedStale = Set(page.jobs.filter(\.stale).map(PostingIdentity.init))
+        var ids = Set<String>()
+        var merged = existing.filter { ids.insert($0.id).inserted }.map { job in
+            guard !job.stale, weakened(job) || repeatedStale.contains(PostingIdentity(job)) else { return job }
+            var retained = job
+            retained.stale = true
+            return retained
+        }
+        var indices = Dictionary(uniqueKeysWithValues: merged.enumerated().map { ($0.element.id, $0.offset) })
+        for job in page.jobs {
             var added = job
-            if weakenedSources.contains(job.sourceId) { added.stale = true }
-            merged.append(added)
+            if weakened(job) { added.stale = true }
+            if let index = indices[job.id] {
+                if merged[index].stale, !added.stale, PostingIdentity(merged[index]) == PostingIdentity(added) {
+                    merged[index] = added
+                }
+            } else {
+                indices[job.id] = merged.count
+                merged.append(added)
+            }
         }
         return merged
     }
@@ -2842,6 +2879,9 @@ final class CareerDiscoveryStore: ObservableObject {
             guard requestID == ticket else { return }
             try Task.checkCancellation()
             try DiscoveryPolicy.validate(result)
+            if result.status == "partial", !Set(outgoing.sources).isSubset(of: Set(result.sources.map(\.id))) {
+                throw DiscoveryFailure(message: "The search response was incomplete. Previous results are still available.")
+            }
             if !ignoreDraftEdits && query != captured {
                 isSearching = false; requestID = nil; requestTask = nil
                 error = "Your search changed. Search again to use the current fields; previous results are kept."; return
@@ -2853,12 +2893,33 @@ final class CareerDiscoveryStore: ObservableObject {
                 error = "The selected boards could not be checked. Previous results are kept; start a new search when the service is available."
                 return
             }
-            let merged = mergedJobs(existing: more ? jobs : [], page: result)
+            let retained = more ? jobs : retainedJobs(captured: captured, page: result)
+            var merged = mergedJobs(existing: retained, page: result)
+            let returned = Set(result.jobs.map(PostingIdentity.init))
+            let accepted = Dictionary(uniqueKeysWithValues: merged.map { (PostingIdentity($0), $0) })
+            if !more, !retained.isEmpty {
+                merged = result.jobs.compactMap { accepted[PostingIdentity($0)] }
+                    + merged.filter { !returned.contains(PostingIdentity($0)) }
+            }
             guard merged.count <= DiscoveryPolicy.maximumStoredJobs else { throw DiscoveryFailure(message: "This search reached its result limit. Narrow the role or location and search again.") }
+            // A successful later page does not verify rows retained from an earlier outage.
+            // Keep retry and complete-search guards aligned with the visible evidence.
+            let retainedIdentities = Set(retained.map(PostingIdentity.init))
+            let keepsEarlierRows = merged.contains { $0.stale && retainedIdentities.contains(PostingIdentity($0)) }
+            // The public/UI job ID stays unique. An incompatible observation with
+            // that same ID must not appear in the cached page or verify the older row.
+            let admitted = result.jobs.filter { accepted[PostingIdentity($0)] != nil }
+            let droppedObservation = admitted.count != result.jobs.count
+            let displayedPage = droppedObservation || (result.status == "complete" && keepsEarlierRows)
+                ? DiscoveryPage(ok: result.ok, version: result.version, generatedAt: result.generatedAt,
+                    status: result.status == "complete" ? "partial" : result.status,
+                    jobs: admitted, sources: result.sources, nextCursor: result.nextCursor,
+                    totalMatches: result.totalMatches, limited: result.limited || droppedObservation, notice: result.notice)
+                : result
             let previousHistory = searchHistory
-            let familiarity = DiscoveryHistoryPolicy.evaluate(history: searchHistory, query: captured, page: result, jobs: merged,
+            let familiarity = DiscoveryHistoryPolicy.evaluate(history: searchHistory, query: captured, page: displayedPage, jobs: merged,
                 now: Int64(Date().timeIntervalSince1970 * 1_000), previous: more ? searchNewResult : nil)
-            jobs = merged; page = result; lastQuery = captured; restoredResults = false; needsNewSearch = false
+            jobs = merged; page = displayedPage; lastQuery = captured; restoredResults = false; needsNewSearch = false
             if !more { showNewOnly = false }
             if let result = familiarity.result {
                 searchHistory = familiarity.history; searchNewResult = result; lastSearchSourceIds = familiarity.sources
