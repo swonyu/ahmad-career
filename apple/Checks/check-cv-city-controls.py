@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the production CV matcher and native city filter against fictional jobs."""
+"""Compile the production CV matcher and native multi-city filter against fictional jobs."""
 import hashlib
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 root = Path(__file__).resolve().parents[2]
-output = root / "BuildLogs/worker-22-area20-7bd/host"
+output = root / "BuildLogs/worker-22-area20-multicity-991/host"
 output.mkdir(parents=True, exist_ok=True)
 sources = ["MobileApplicationClient.swift", "MobileApplicationState.swift", "CareerFeed.swift",
            "CareerDiscovery.swift", "NativeDiscoveryViews.swift"]
@@ -30,7 +30,7 @@ if compiled.returncode:
 result = subprocess.run([str(output / "city-check")], text=True, capture_output=True)
 (output / "result.log").write_text(result.stdout + result.stderr)
 print(result.stdout + result.stderr, end="")
-receipt = {"baseCommit": "7bd0199b63d5487411640fc15d6a74cb72f9b941",
+receipt = {"baseCommit": "991c6351683c70602abefecf6f1b31d7630fb4f3",
            "sourceCommit": subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip(),
            "sourceSHA256": {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths},
            "checkSHA256": {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in

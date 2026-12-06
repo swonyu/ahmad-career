@@ -36,11 +36,11 @@ struct CVCityControlsCheck {
         let now = Date(), formatter = ISO8601DateFormatter()
         func job(_ id: String, _ location: String, title: String = "Software Engineer",
                  country: String = "SA", age: TimeInterval = 3600, stale: Bool = false,
-                 dated: Bool = true) -> DiscoveryJob {
+                 dated: Bool = true, summary: String = "Fictional original posting for local regression only") -> DiscoveryJob {
             DiscoveryJob(id: "fictional:" + id, sourceId: "workable:fictional-city", sourceName: "Fictional city employer",
                 provider: "workable", title: title, company: "Fictional city employer",
                 url: "https://apply.workable.com/fictional-city/j/" + id + "/", location: location,
-                country: country, remote: false, summary: "Fictional original posting for local regression only",
+                country: country, remote: false, summary: summary,
                 publishedAt: dated ? formatter.string(from: now.addingTimeInterval(-age)) : nil,
                 updatedAt: nil, checkedAt: formatter.string(from: now), stale: stale, autoApplySupported: false)
         }
@@ -70,7 +70,7 @@ struct CVCityControlsCheck {
         let original = search.results.map(\.id)
         let originalBasis = search.results.map(\.basis)
         var filter = NativeCVResultCityFilter()
-        check(filter.city == nil && ids(selected(filter)) == expectedAll,
+        check(!filter.isActive && filter.selectedCities.isEmpty && ids(selected(filter)) == expectedAll,
               "Saudi-wide default retains 11 recent relevant accepted jobs across cities and region-only locations")
         check(Set(["riyadh-en", "jeddah-en", "dammam"]).isSubset(of: ids(search.results)),
               "a Riyadh CV does not discard other Saudi cities")
@@ -153,9 +153,93 @@ struct CVCityControlsCheck {
               "a foreign CV city does not become a Saudi city choice")
         check(ids(mixed.results.filter { NativeCVResultCityFilter().includes($0.job) }) == ids(mixed.results),
               "reset restores both accepted mixed-worksite results without changing eligibility")
+        // Continue through the same optional menu state: any selected city may match.
+        let queriesBefore = service.queries
+        let sourceEvidence = search.results.map { [$0.job.id, $0.job.sourceId, $0.job.provider, $0.job.url] }
+        let expectedPair: Set<String> = ["riyadh-en", "riyadh-ar", "jeddah-en", "jeddah-ar", "multi", "related"]
+        let pairInOriginalOrder = search.results.filter {
+            expectedPair.contains($0.job.id.replacingOccurrences(of: "fictional:", with: ""))
+        }
+        filter.toggle("Jeddah")
+        check(filter.selectedCities == ["Jeddah"] &&
+              ids(selected(filter)) == ["jeddah-en", "jeddah-ar", "multi", "related"],
+              "toggling a first city keeps the existing optional single-city behavior")
+        filter.toggle("Riyadh")
+        let pair = selected(filter)
+        check(filter.selectedCities == ["Jeddah", "Riyadh"] && ids(pair) == expectedPair &&
+              pair.count == 6 && pair.filter { $0.job.id == "fictional:multi" }.count == 1 &&
+              pair.map(\.id) == pairInOriginalOrder.map(\.id) &&
+              pair.map(\.basis) == pairInOriginalOrder.map(\.basis),
+              "adding Riyadh to Jeddah returns the ordered six-job union with the shared posting exactly once")
+        check(pair.filter(\.basis.direct).count == 5 && pair.filter { !$0.basis.direct }.count == 1,
+              "multi-city selection preserves the direct and related job explanations")
+        let duplicateSelection = NativeCVResultCityFilter(cities: ["Riyadh", "Jeddah", "Riyadh"])
+        check(duplicateSelection.selectedCities == ["Riyadh", "Jeddah"] &&
+              selected(duplicateSelection).map(\.id) == pair.map(\.id),
+              "canonical duplicate choices are counted once and selection order does not reorder jobs")
+        filter.toggle("Dammam")
+        check(ids(selected(filter)) == expectedPair.union(["dammam"]) && selected(filter).count == 7,
+              "adding a third city broadens only to that city without admitting nationwide or region-only jobs")
+        filter.toggle("Jeddah")
+        check(filter.selectedCities == ["Riyadh", "Dammam"] &&
+              ids(selected(filter)) == ["riyadh-en", "riyadh-ar", "multi", "dammam"],
+              "removing one city leaves both other selected cities and their eligible matches")
+        filter.toggle("Dammam")
+        let keptRiyadh = filter.selectedCities == ["Riyadh"] &&
+            ids(selected(filter)) == ["riyadh-en", "riyadh-ar", "multi"]
+        filter.toggle("Riyadh")
+        check(keptRiyadh && !filter.isActive && selected(filter).map(\.id) == original &&
+              selected(filter).map(\.basis) == originalBasis,
+              "removing the last selected city restores the exact Saudi-wide result order and explanations")
+        filter = NativeCVResultCityFilter(cities: ["Jeddah", "Riyadh"])
+        filter = NativeCVResultCityFilter()
+        check(selected(filter).map(\.id) == original &&
+              selected(filter).map { [$0.job.id, $0.job.sourceId, $0.job.provider, $0.job.url] } == sourceEvidence &&
+              service.queries == queriesBefore && search.cvCity == "Riyadh" &&
+              search.results.filter(\.inCVCity).count == 3,
+              "explicit multi-city reset preserves source links CV ranking evidence and Saudi-wide provider queries")
+        let twoCities = NativeCVResultCityFilter(cities: ["Riyadh", "Jeddah"])
+        check(ids(cityless.results.filter { twoCities.includes($0.job) }) == expectedPair &&
+              citylessService.queries.allSatisfy { $0.location.isEmpty },
+              "a cityless CV can select multiple cities without changing automatic discovery")
+        let arabicChoices = NativeCVResultCityFilter.choices(jobs: search.results.map(\.job), cvCity: "الرياض")
+        let arabicSelection = NativeCVResultCityFilter(cities: Array(arabicChoices.prefix(2)))
+        check(arabicSelection.selectedCities == ["Riyadh", "Jeddah"] &&
+              ids(selected(arabicSelection)) == expectedPair,
+              "Arabic CV and posting aliases keep canonical identities across multi-city selection")
+        check(ids(arar.results.filter { NativeCVResultCityFilter(cities: ["Arar", "Jeddah"]).includes($0.job) })
+              == ["arar", "jeddah-en"],
+              "the existing raw CV-city fallback can be combined with a canonical loaded city")
+        check(ids(mixed.results.filter { twoCities.includes($0.job) }) == ["mixed-country"] &&
+              ids(mixed.results.filter { NativeCVResultCityFilter(cities: ["Jeddah", "Dammam"]).includes($0.job) })
+              == ["excluded-cities"],
+              "any-city matching still rejects foreign and excluded alternatives in mixed-worksite postings")
+
+        let sectorSearch = CVJobSearch(profile: profile, service: CityService(), includeSaudiBoards: true,
+            directBoards: { SaudiCVEmployerBoards.Snapshot(jobs: [
+                job("gov-riyadh", "Riyadh", summary: "We are a government agency. Fictional regression only."),
+                job("gov-jeddah", "جدة", summary: "We are a government agency. Fictional regression only."),
+                job("gov-dammam", "Dammam", summary: "We are a government agency. Fictional regression only."),
+                job("private-riyadh", "Riyadh", summary: "We are a private-sector company. Fictional regression only."),
+                job("private-jeddah", "Jeddah", summary: "We are a private-sector company. Fictional regression only."),
+                job("unknown-riyadh", "Riyadh")
+            ], incomplete: false) })
+        await sectorSearch.start()
+        let government = sectorSearch.results.filter { $0.employerType == .government && twoCities.includes($0.job) }
+        let privateSector = sectorSearch.results.filter { $0.employerType == .privateSector && twoCities.includes($0.job) }
+        check(ids(government) == ["gov-riyadh", "gov-jeddah"] &&
+              ids(privateSector) == ["private-riyadh", "private-jeddah"],
+              "the existing sector predicate intersects selected cities without admitting unconfirmed employers")
+        check(ids(sectorSearch.results.filter { $0.employerType == .government && NativeCVResultCityFilter().includes($0.job) })
+              == ["gov-riyadh", "gov-jeddah", "gov-dammam"] &&
+              ids(sectorSearch.results.filter { twoCities.includes($0.job) })
+              == ["gov-riyadh", "gov-jeddah", "private-riyadh", "private-jeddah", "unknown-riyadh"] &&
+              twoCities.selectedCities == ["Riyadh", "Jeddah"],
+              "clearing either restriction preserves the other city or sector selection")
+        let unionCount = selected(twoCities).count
         let jeddahCount = selected(NativeCVResultCityFilter(city: "Jeddah")).count
         let riyadhCount = selected(NativeCVResultCityFilter(city: "Riyadh")).count
-        print("RESULT area20 assertions=\(assertions) passed=\(assertions - failures) failed=\(failures) accepted=\(search.results.count) jeddah=\(jeddahCount) riyadh=\(riyadhCount)")
+        print("RESULT area20 assertions=\(assertions) passed=\(assertions - failures) failed=\(failures) accepted=\(search.results.count) jeddah=\(jeddahCount) riyadh=\(riyadhCount) riyadhOrJeddah=\(unionCount)")
         exit(failures == 0 ? 0 : 1)
     }
 }

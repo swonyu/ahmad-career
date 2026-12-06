@@ -50,27 +50,38 @@ func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String
 }
 
 /// An optional restriction over already accepted Saudi CV results. The CV city
-/// still affects ranking only; nil keeps every accepted Saudi location visible.
+/// still affects ranking only; no selected cities keeps every accepted Saudi location visible.
 struct NativeCVResultCityFilter {
-    let city: String?
-    private let matcher: NSRegularExpression?
+    let selectedCities: [String]
+    private let matchers: [NSRegularExpression]
+    var isActive: Bool { !selectedCities.isEmpty }
 
     init(city: String? = nil) {
-        self.city = city
-        matcher = SaudiJobLocation.preferredCityMatcher(for: city)
+        self.init(cities: city.map { [$0] } ?? [])
+    }
+
+    init(cities: [String]) {
+        var seen = Set<String>()
+        selectedCities = cities.filter { seen.insert($0).inserted }
+        matchers = selectedCities.compactMap { SaudiJobLocation.preferredCityMatcher(for: $0) }
+    }
+
+    mutating func toggle(_ city: String) {
+        self = Self(cities: selectedCities.contains(city)
+            ? selectedCities.filter { $0 != city } : selectedCities + [city])
     }
 
     func includes(_ job: DiscoveryJob) -> Bool {
-        guard city != nil else { return true }
+        guard isActive else { return true }
         return includes(worksites: SaudiJobLocation.saudiWorksites(job.location, country: job.country))
     }
 
     private func includes(worksites: [String]) -> Bool {
-        matcher.map { SaudiJobLocation.matchesCity(worksites, using: $0) } ?? false
+        matchers.contains { SaudiJobLocation.matchesCity(worksites, using: $0) }
     }
 
     // City labels only: province/region and nationwide postings stay under All Saudi cities.
-    private static let cities = [
+    private static let cityOptions = [
         "Riyadh", "Jeddah", "Dammam", "Khobar", "Dhahran", "Makkah", "Madinah", "Taif",
         "Tabuk", "Abha", "Jubail", "Yanbu", "Buraidah", "Hail", "Jazan", "Najran",
         "Hofuf", "Al Ula", "Al Kharj", "Khafji", "Hafar Al Batin"
@@ -87,13 +98,13 @@ struct NativeCVResultCityFilter {
                 SaudiJobLocation.matchesCity(SaudiJobLocation.saudiWorksites(name, country: "SA"), using: $0)
             } ?? false
         }
-        var choices = cities.compactMap { choice -> String? in
-            guard let name = choice.city else { return nil }
+        var choices = cityOptions.compactMap { choice -> String? in
+            guard let name = choice.selectedCities.first else { return nil }
             return choice.includes(worksites: worksites) || isCVCity(name) ? name : nil
         }
         // Keep an existing raw CV-city action such as Arar without guessing cities
         // from a job's region text. Known/combined CV aliases use canonical choices.
-        if let cvCity, cvMatcher != nil, !cities.compactMap(\.city).contains(where: isCVCity) {
+        if let cvCity, cvMatcher != nil, !cityOptions.compactMap({ $0.selectedCities.first }).contains(where: isCVCity) {
             choices.insert(cvCity, at: 0)
         }
         return choices
@@ -196,7 +207,7 @@ struct NativeCVJobResults: View {
     @NativeLocalization private var l10n
     @State private var sector = Sector.all
     @State private var cityFilter = NativeCVResultCityFilter()
-    private var filtersActive: Bool { sector != .all || cityFilter.city != nil }
+    private var filtersActive: Bool { sector != .all || cityFilter.isActive }
 
     var body: some View {
         let visible = search.results.filter { sector.includes($0.employerType) && cityFilter.includes($0.job) }
@@ -290,8 +301,18 @@ struct NativeCVJobResults: View {
         return "No direct CV matches posted in the last 30 days."
     }
 
+    private var selectedCityNames: String {
+        cityFilter.isActive ? cityFilter.selectedCities.map { l10n($0) }.joined(separator: " · ")
+            : l10n("All Saudi cities")
+    }
+
+    private var citySummary: String {
+        guard cityFilter.selectedCities.count > 1 else { return selectedCityNames }
+        return l10n.format("Cities: {0}", [cityFilter.selectedCities.count.formatted(.number.locale(l10n.locale))])
+    }
+
     private var filterSummary: String {
-        [l10n(sector.rawValue), l10n(cityFilter.city ?? "All Saudi cities")].joined(separator: " · ")
+        [l10n(sector.rawValue), selectedCityNames].joined(separator: " · ")
     }
 
     private var activeFilterControls: some View {
@@ -318,10 +339,12 @@ struct NativeCVJobResults: View {
 
     @ViewBuilder
     private var activeFilterButtons: some View {
-        if let city = cityFilter.city {
-            activeFilterButton("City", value: l10n(city), identifier: "cvResults.removeCityFilter") {
+        if cityFilter.isActive {
+            activeFilterButton("City", value: citySummary, identifier: "cvResults.removeCityFilter",
+                               showsCaption: cityFilter.selectedCities.count == 1) {
                 cityFilter = NativeCVResultCityFilter()
             }
+            .accessibilityValue(selectedCityNames)
         }
         if sector != .all {
             activeFilterButton("Employer sector", value: l10n(sector.rawValue),
@@ -332,11 +355,11 @@ struct NativeCVJobResults: View {
     }
 
     private func activeFilterButton(_ title: String, value: String, identifier: String,
-                                    action: @escaping () -> Void) -> some View {
+                                    showsCaption: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !dynamicTypeSize.isAccessibilitySize {
+                    if showsCaption && !dynamicTypeSize.isAccessibilitySize {
                         Text(l10n(title)).font(.caption).foregroundStyle(NativeDesign.muted)
                     }
                     Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
@@ -387,17 +410,23 @@ struct NativeCVJobResults: View {
             }
             Section(l10n("City")) {
                 Button { cityFilter = NativeCVResultCityFilter() } label: {
-                    if cityFilter.city == nil { Label(l10n("All Saudi cities"), systemImage: "checkmark") }
+                    if !cityFilter.isActive { Label(l10n("All Saudi cities"), systemImage: "checkmark") }
                     else { Text(l10n("All Saudi cities")) }
                 }
                 .accessibilityIdentifier("cvResults.city.all")
                 ForEach(cityChoices, id: \.self) { city in
-                    let title = l10n.format("Only show {0}", [l10n(city)])
-                    Button { cityFilter = NativeCVResultCityFilter(city: city) } label: {
-                        if cityFilter.city == city { Label(title, systemImage: "checkmark") }
-                        else { Text(title) }
+                    let selected = cityFilter.selectedCities.contains(city)
+                    let option = Button { cityFilter.toggle(city) } label: {
+                        if selected { Label(l10n(city), systemImage: "checkmark") }
+                        else { Text(l10n(city)) }
                     }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("cvResults.city." + city)
+                    if #available(iOS 16.4, *) {
+                        option.menuActionDismissBehavior(.disabled)
+                    } else {
+                        option
+                    }
                 }
             }
             if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
@@ -411,7 +440,7 @@ struct NativeCVJobResults: View {
 
     private var cityChoices: [String] {
         var choices = NativeCVResultCityFilter.choices(jobs: search.results.map(\.job), cvCity: search.cvCity)
-        if let selected = cityFilter.city, !choices.contains(selected) { choices.append(selected) }
+        for selected in cityFilter.selectedCities where !choices.contains(selected) { choices.append(selected) }
         return choices
     }
 
