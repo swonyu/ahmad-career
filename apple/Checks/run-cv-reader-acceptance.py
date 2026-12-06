@@ -44,7 +44,9 @@ CV_CASES = ("testTextPDFAutoFillReplaceCancelAndSavedMetadata",
             CV_FORMAT_CASE,
             *HOME_IMPORT_CASES,
             NESTED_RASTER_CASE,
-            "testCurrentSearchVerifiesTheExactSavedCVFromFiles")
+            "testCurrentSearchVerifiesTheExactSavedCVFromFiles",
+            "testCVDetailSaveFirstFoldEnglishAndArabic",
+            "testCVDetailSaveAtLargestTextEnglishAndArabic")
 
 
 def observed_cases(report):
