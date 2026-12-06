@@ -448,6 +448,25 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
                         && !list.staticTexts["cvResults.job.employment." + missing].exists
                         && !list.staticTexts["cvResults.job.experience." + missing].exists,
                         "Team experience and unspecified employment do not become applicant facts", app: app)
+
+            let selected = "greenhouse:card-fixture:901"
+            let selectedTerm = list.staticTexts["cvResults.job.employment." + selected]
+            try revealCVResult(selectedTerm, app: app, forward: false)
+            selectedTerm.tap()
+            try wait("The selected job opens its own detail", app: app) {
+                app.navigationBars[localized("Opportunity", "فرصة")].exists
+            }
+            let employment = app.staticTexts["discovery.detail.employment." + selected]
+            let experience = app.staticTexts["discovery.detail.experience." + selected]
+            try reveal(employment, app: app)
+            try require(employment.label == localized("Part-time", "دوام جزئي"),
+                        "The employer's published job type stays visible in detail", app: app)
+            try reveal(experience, app: app)
+            let detailExperience = experience.label.replacingOccurrences(of: "\u{2068}", with: "")
+                .replacingOccurrences(of: "\u{2069}", with: "")
+            try require(detailExperience == localized("Preferred experience: 3 to 5 years", "الخبرة المفضلة: من ٣ إلى ٥ سنوات"),
+                        "The published experience stays visible in detail", app: app)
+            captureCV("area55-detail-terms-" + (large ? "xxxl-" : "regular-") + language, app: app)
         }
     }
 
@@ -1144,14 +1163,14 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         return frames
     }
 
-    private func revealCVResult(_ element: XCUIElement, app: XCUIApplication) throws {
+    private func revealCVResult(_ element: XCUIElement, app: XCUIApplication, forward: Bool = true) throws {
         for _ in 0..<24 {
             let bounds = cvResultsViewport(app)
             try require(!bounds.isNull && bounds.width > 44 && bounds.height > 120,
                 "Result scrolling stays below active filters and above the glass tab bar", app: app)
             if whole(element, app: app) && bounds.contains(element.frame) { return }
             let frame = element.exists ? element.frame : .null
-            let offset = frame.isNull ? bounds.height : frame.midY - bounds.midY
+            let offset = frame.isNull ? bounds.height * (forward ? 1 : -1) : frame.midY - bounds.midY
             let distance = min(180, min(bounds.height * 0.45, max(28, abs(offset)))) * (offset < 0 ? -1 : 1)
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let from = origin.withOffset(CGVector(dx: bounds.midX - app.frame.minX,
