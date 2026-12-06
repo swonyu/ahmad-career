@@ -82,7 +82,7 @@ enum JobPostingAnalysis {
         let arabicYears = #"(?:من\s+)?"# + numberRange + #"\s+(?:سنوات|سنة|[اأ]عوام|عاما?)\b"#
         let arabicExperience = #"خبرة\s+(?:لا\s+تقل\s+عن\s+|لمدة\s+)?"# + arabicYears
         let experiences = [
-            #"(?:requires?|we\s+require)\s+"# + experienceAmount,
+            #"(?:requires?|we\s+require|(?:(?:this|the)\s+)?(?:role|job|position)\s+requires)\s+"# + experienceAmount,
             applicant + #"\s+(?:must|should)\s+have\s+"# + experienceAmount,
             experienceAmount + #"\s+(?:is\s+)?(?:required|preferred)\b"#,
             #"(?:experience(?:\s+(?:required|preferred))?|minimum\s+experience)\s*:\s*"# + years,
