@@ -1990,7 +1990,58 @@ private final class DiscoverySuite {
         scenarios += 1
     }
 
+    func runMatchExplanationChecks() async throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("AhmadCareer")
+        func copy(_ language: String) throws -> [String: String] {
+            let data = try Data(contentsOf: resources.appendingPathComponent(language + ".lproj/Localizable.strings"))
+            return try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: String]
+        }
+        let english = try copy("en"), arabic = try copy("ar")
+        let matching = "Jobs matching your CV", related = "Related jobs in Saudi Arabia", open = "Open jobs in Saudi Arabia"
+        let cases: [(String, String, CVJobSearch.MatchBasis, String, String, String, String)] = [
+            ("Software Engineer", "Software Engineer", .title("Software Engineer"), matching, "وظائف تناسب سيرتك الذاتية", "Match", "مطابقة"),
+            ("مهندس برمجيات", "Software Engineer", .equivalentTitle("مهندس برمجيات"), matching, "وظائف تناسب سيرتك الذاتية", "Match", "مطابقة"),
+            ("Software Engineer", "Backend Engineer", .relatedRole, related, "وظائف ذات صلة في السعودية", "Related", "ذات صلة"),
+            ("Computer Science", "Software Engineer", .relatedRole, related, "وظائف ذات صلة في السعودية", "Related", "ذات صلة"),
+            ("علوم الحاسب", "Software Engineer", .relatedRole, related, "وظائف ذات صلة في السعودية", "Related", "ذات صلة"),
+            ("", "Payroll Analyst", .saudiOpening, open, "الوظائف المتاحة في السعودية", "Open role", "متاحة")
+        ]
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3_600))
+        for (target, title, basis, key, arabicLabel, englishCaption, arabicCaption) in cases {
+            let service = DiscoveryStub(fixture)
+            let empty = page(jobs: [], status: "complete")
+            service.handle = { _, _ in empty }
+            let job = DiscoveryJob(id: "headcount:sa:explanation", sourceId: "headcount:sa", sourceName: "Headcount Labs",
+                provider: "headcount", title: title, company: "Fictional Employer", url: "https://example.org/jobs/explanation",
+                location: "Riyadh, Saudi Arabia", country: "SA", remote: nil,
+                summary: "A doctoral degree and five years of experience are required.", publishedAt: stamp,
+                updatedAt: nil, checkedAt: stamp, stale: false, autoApplySupported: false)
+            service.licensedCVJobs = [job]
+            var profile = PhoneApplicationProfile()
+            profile.targetRoles = target
+            let search = CVJobSearch(profile: profile, service: service)
+            await search.start()
+            try check(search.results.count == 1, "The fictional current Saudi posting is retained for \(target)")
+            let result = search.results[0]
+            try check(result.basis == basis && result.basis.direct == basis.direct,
+                      "The role basis stays separate from unverified degree requirements for \(target)")
+            let label = result.basis.labelKey
+            print("MATCH_EXPLANATION target=\(target.isEmpty ? "<no role>" : target) direct=\(result.basis.direct) label=\(label) caption=\(english[result.basis.shortLabelKey, default: ""])/\(arabic[result.basis.shortLabelKey, default: ""])")
+            try check(label == key && english[label] == key,
+                      "The English row explains \(target.isEmpty ? "an opening with no CV role" : target) accurately")
+            try check(arabic[label] == arabicLabel,
+                      "The Arabic row explains \(target.isEmpty ? "an opening with no CV role" : target) accurately")
+            try check(english[result.basis.shortLabelKey, default: ""] == englishCaption,
+                      "The English visible badge agrees with its match explanation for \(target.isEmpty ? "an opening with no CV role" : target)")
+            try check(arabic[result.basis.shortLabelKey, default: ""] == arabicCaption,
+                      "The Arabic visible badge agrees with its match explanation for \(target.isEmpty ? "an opening with no CV role" : target)")
+            scenarios += 1
+        }
+    }
+
     func run() async throws {
+        try await runMatchExplanationChecks()
         try runSaudiWorksiteEvidenceChecks()
         try await runOracleDownloaderChecks()
         try runEmployerTypeChecks()

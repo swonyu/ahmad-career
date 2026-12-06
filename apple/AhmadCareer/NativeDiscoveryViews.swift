@@ -336,8 +336,8 @@ struct NativeCVJobResults: View {
             ForEach(results) { result in
                 let job = result.job
                 let sector = result.employerType
-                let matchLabel = l10n(result.basis.direct ? "Jobs matching your CV" : "Related jobs in Saudi Arabia")
-                let matchCaption = l10n(result.basis.direct ? "Match" : "Related")
+                let matchLabel = l10n(result.basis.labelKey)
+                let matchCaption = l10n(result.basis.shortLabelKey)
                 let postingAge = l10n.postingAge(result.publishedAt)
                 let sectorBadge = Label(l10n(sector?.shortLabelKey ?? "Employer type unconfirmed in this posting."),
                                         systemImage: sector?.symbolName ?? "questionmark.circle")

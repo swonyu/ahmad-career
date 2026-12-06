@@ -1254,6 +1254,23 @@ final class CVJobSearch: ObservableObject {
     enum MatchBasis: Equatable {
         case title(String), equivalentTitle(String), healthcareOperations, healthcareSupply, relatedRole, saudiOpening
 
+        var labelKey: String {
+            switch self {
+            case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply:
+                return "Jobs matching your CV"
+            case .relatedRole: return "Related jobs in Saudi Arabia"
+            case .saudiOpening: return "Open jobs in Saudi Arabia"
+            }
+        }
+
+        var shortLabelKey: String {
+            switch self {
+            case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply: return "Match"
+            case .relatedRole: return "Related"
+            case .saudiOpening: return "Open role"
+            }
+        }
+
         var direct: Bool {
             switch self {
             case .title, .equivalentTitle, .healthcareOperations, .healthcareSupply: return true
