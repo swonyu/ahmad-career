@@ -496,7 +496,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
     private var cvCoverage: Bool { ["1", "related-only", "tamheer"].contains(cvCoverageMode ?? "") }
     private var cvUnavailableOnce = true
     private var cvPublicationBoundary: Bool { cvCoverageMode == "publication-boundary" }
-    private var cvResultReturn: Bool { ["result-return", "result-return-pending"].contains(cvCoverageMode ?? "") }
+    private var cvResultReturn: Bool { ["result-return", "result-return-pending", "result-return-redacted"].contains(cvCoverageMode ?? "") }
     private var cvResultReturnFeedReads = 0
     private let resultDates = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_DATES"] == "1"
     private let riyadhSuggestion = ProcessInfo.processInfo.environment["CAREER_UI_RIYADH_BOARD_SUGGESTION"] == "1"
@@ -798,6 +798,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
 
     private func cvResultReturnFeed(titles: [String]) throws -> SaudiCVFeedPage {
         cvResultReturnFeedReads += 1
+        let redacted = cvCoverageMode == "result-return-redacted"
         let replacement = cvCoverageMode == "result-return-pending"
             && titles.contains { $0.localizedCaseInsensitiveContains("Accountant") }
         if cvCoverageMode == "result-return-pending", cvResultReturnFeedReads > 1, !replacement {
@@ -810,9 +811,9 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             let suffix = String(format: "%02d", index)
             return DiscoveryJob(id: "headcount:sa:fixture-return-" + suffix, sourceId: "headcount:sa",
                 sourceName: "Headcount Labs", provider: "headcount", title: "Software Engineer",
-                company: "Fictional Return Employer", url: "https://example.com/career-fixture/return/" + suffix,
+                company: redacted ? "" : "Fictional Return Employer", url: "https://example.com/career-fixture/return/" + suffix,
                 location: "Riyadh, Saudi Arabia", country: "SA", remote: false,
-                summary: "Fictional posting reference RETURN-" + suffix + ". This is an original offline navigation fixture.",
+                summary: redacted ? "" : "Fictional posting reference RETURN-" + suffix + ". This is an original offline navigation fixture.",
                 publishedAt: formatter.string(from: now.addingTimeInterval(-Double(index) * 3_600)),
                 updatedAt: nil, checkedAt: checked, stale: false, autoApplySupported: false)
         } : []
