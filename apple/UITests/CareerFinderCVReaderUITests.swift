@@ -593,6 +593,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         try require(firstName == "Ada" && email == "ada@example.test" && city == "Jeddah" && resume.label == filename,
                     "Cold reopen keeps the PDF and fills missing fields while preserving the manually saved city", app: app)
         try require(!item("profile.cvReview.reselect", app: app).exists, "The original PDF remains available on this phone", app: app)
+        captureCV("home-retained-pdf-after-relaunch", app: app)
         try nav("Cancel", app: app)
         try wait("The application profile closes", app: app) { self.modalIsClosed("Application profile", app: app) }
         try showSavedHomeCV(filename, app: app)
@@ -611,6 +612,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let warning = item("cvResults.partialCV", app: app)
         try require(warning.exists && warning.label.contains("Only part of your CV could be read"),
                     "A 13-page CV with its role on page one shows a partial read while finding jobs", app: app)
+        captureCV("home-partial-cv-results", app: app)
         app.terminate()
     }
 
@@ -626,6 +628,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
             }
             try require(!app.buttons["home.savedSearchCV"].exists && !app.buttons["discovery.job.fixture-engineer"].exists,
                         "A CV without a recognized role is neither saved nor shown as a match", app: app)
+            captureCV("home-unreadable-role-" + filename, app: app)
         }
         app.terminate()
     }
@@ -658,6 +661,7 @@ final class CareerFinderCVReaderUITests: ApplicationHistoryUITestCase {
         let filename = "CV-Home-Arabic-Scan.pdf"
         try chooseHomeCV(filename, app: app)
         try requireHomeCVMatch(app, jobID: "headcount:sa:fixture-accountant-tamheer")
+        captureCV("home-arabic-scan-training-match", app: app)
         try showSavedHomeCV(filename, app: app)
         app.terminate()
     }
