@@ -2370,46 +2370,30 @@ struct NativeStartLogin: View {
     var body: some View {
         let unavailable = PhoneLoginProvider.allCases.filter { availability[$0] == false }
         Section {
-            ForEach(PhoneLoginProvider.allCases, id: \.self) { provider in
-                let disabled = availability[provider] == false
-                let google = provider == .google
-                NativeHostedServiceLink(url: provider.loginURL) {
-                    HStack(spacing: 12) {
-                        Image(google ? "GoogleSignInMark" : "LinkedInSignInMark")
-                            .resizable().scaledToFit()
-                            .frame(width: google ? 20 : 24, height: 24)
-                            .frame(width: 24)
-                            .accessibilityHidden(true)
-                        Text(dynamicTypeSize.isAccessibilitySize
-                             ? provider.name
-                             : l10n(provider.title))
-                            .font(.body.weight(.medium))
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 6) {
+                    ForEach(PhoneLoginProvider.allCases, id: \.self) { provider in
+                        providerButton(provider)
                     }
-                    .accessibilityLabel(l10n(provider.title))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .foregroundStyle(google ? Color(white: 0.12) : .white)
-                    .background(google ? Color.white : Color(red: 10/255, green: 102/255, blue: 194/255),
-                                in: RoundedRectangle(cornerRadius: 12))
-                    .overlay {
-                        if google {
-                            RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.46), lineWidth: 1)
-                        }
-                    }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .disabled(disabled)
-                .accessibilityHint(disabled ? unavailableMessage(for: provider) : "")
-                .accessibilityIdentifier("home.login." + provider.rawValue)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(PhoneLoginProvider.allCases, id: \.self) { provider in
+                        providerButton(provider)
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
             }
             Button(l10n("Enter a connection code"), action: enterCode)
+                .font(.footnote.weight(.medium))
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 .accessibilityIdentifier("home.login.code")
             if checkFailed || !unavailable.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -2438,10 +2422,45 @@ struct NativeStartLogin: View {
             }
         } footer: {
             Text(l10n("After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account."))
+                .font(.footnote)
         }
         .task(id: checkAttempt) {
             await checkAvailability(attempt: checkAttempt)
         }
+    }
+
+    private func providerButton(_ provider: PhoneLoginProvider) -> some View {
+        let disabled = availability[provider] == false
+        let google = provider == .google
+        return NativeHostedServiceLink(url: provider.loginURL) {
+            HStack(spacing: 8) {
+                Image(google ? "GoogleSignInMark" : "LinkedInSignInMark")
+                    .resizable().scaledToFit()
+                    .frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
+                Text(provider.name)
+                    .font(.subheadline.weight(.medium))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityLabel(l10n(provider.title))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .foregroundStyle(google ? Color(white: 0.12) : .white)
+            .background(google ? Color.white : Color(red: 10/255, green: 102/255, blue: 194/255),
+                        in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                if google {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.46), lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityHint(disabled ? unavailableMessage(for: provider) : "")
+        .accessibilityIdentifier("home.login." + provider.rawValue)
     }
 
     private func unavailableMessage(for provider: PhoneLoginProvider) -> String {
