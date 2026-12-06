@@ -162,8 +162,14 @@ final class NativeApplicationsStore: ObservableObject {
     var workspaceActionContext: PhoneWorkspaceActionContext {
         PhoneWorkspaceActionContext(scope: state.recordScope, connection: sessionGeneration, content: workspaceMutation)
     }
-    var hasUnpairedDraft: Bool {
-        !state.recordScope.isLocal && state.workspaceDrafts.contains { $0.scope.isLocal && ($0.profile.hasContent || !$0.jobs.isEmpty || $0.opportunityDraft.hasContent) }
+    private var unpairedDraft: PhoneWorkspaceDraft? {
+        guard !state.recordScope.isLocal else { return nil }
+        return state.workspaceDrafts.first { $0.scope.isLocal }
+    }
+    var unpairedDraftSummary: (hasProfile: Bool, searchCVFilename: String?)? {
+        guard let source = unpairedDraft,
+              source.profile.hasContent || !source.jobs.isEmpty || source.opportunityDraft.hasContent || source.searchCV != nil else { return nil }
+        return (source.profile.hasContent, source.searchCV?.filename)
     }
     var savedWorkspaceScopes: [PhoneRecordScope] { state.workspaceDrafts.map(\.scope) }
     var unfinishedRecordDrafts: [PhoneRecordDraftCheckpoint] {
@@ -2262,14 +2268,13 @@ final class NativeApplicationsStore: ObservableObject {
     }
     @discardableResult
     func importUnpairedDraft(context: PhoneWorkspaceActionContext) -> Bool {
-        guard actionMatches(context), !state.recordScope.isLocal,
-              let source = state.workspaceDrafts.first(where: { $0.scope.isLocal }) else {
+        guard actionMatches(context), let source = unpairedDraft else {
             message = "The destination or its draft changed. Review the import again."; return false
         }
         let backup = PhoneWorkspaceBackup(draft: source, records: state.applicationRecords.filter { $0.scope.isLocal },
             recordDrafts: state.recordDrafts.filter { $0.scope.isLocal } + state.recordDraftAlternatives.filter { $0.scope.isLocal }, submissionHolds: [],
             recoveredOpportunityDrafts: state.recoveredOpportunityDrafts.filter { $0.scope.isLocal }.map(\.draft))
-        return mergeBackup(backup, context: context, replaceProfile: source.profile.hasContent)
+        return mergeBackup(backup, context: context, replaceProfile: source.profile.hasContent, unpairedSearchCV: source.searchCV)
     }
     @discardableResult
     func openPhoneWorkspace(_ scope: PhoneRecordScope, context: PhoneWorkspaceActionContext) -> Bool {
@@ -2392,6 +2397,10 @@ final class NativeApplicationsStore: ObservableObject {
     /// The confirmation explicitly replaces the local profile, merges links/history and uploads nothing.
     @discardableResult
     func mergeBackup(_ backup: PhoneWorkspaceBackup, context: PhoneWorkspaceActionContext, replaceProfile: Bool = true) -> Bool {
+        mergeBackup(backup, context: context, replaceProfile: replaceProfile, unpairedSearchCV: nil)
+    }
+    private func mergeBackup(_ backup: PhoneWorkspaceBackup, context: PhoneWorkspaceActionContext, replaceProfile: Bool,
+                             unpairedSearchCV: PhoneSearchCV?) -> Bool {
         guard actionMatches(context), backup.valid else {
             message = "The destination changed or the backup is not supported. Nothing was imported."; return false
         }
@@ -2411,6 +2420,7 @@ final class NativeApplicationsStore: ObservableObject {
             if imported.resumeData == nil { imported.removeResume() }
             else { imported.resumeChanged = true; imported.resumeRemoved = false }
             if replaceProfile { next.retainDraft(imported, basedOn: next.latestServerRevision ?? next.profileRevision) }
+            if next.searchCV == nil { next.searchCV = unpairedSearchCV }
             for job in backup.draft.jobs {
                 let identity = MobileApplicationPolicy.jobIdentity(job["url"]?.string ?? "")
                 if let existing = next.jobs.firstIndex(where: { MobileApplicationPolicy.jobIdentity($0["url"]?.string ?? "") == identity }) {

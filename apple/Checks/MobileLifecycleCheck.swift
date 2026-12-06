@@ -1605,8 +1605,58 @@ private final class LifecycleSuite {
         scenarios += 1
     }
 
+    func unpairedSearchCVLifecycle() async throws {
+        let service = TestService()
+        service.handle = { call in
+            if call.route == "session" {
+                return ["sessionToken": .string("fixture-token"), "workspaceId": .string("workspace-a"), "profile": .object(self.server(3))]
+            }
+            return self.workspace(3)
+        }
+        let (guest, folder, tokens) = try fixture(PhoneApplicationState(), service: service)
+        var criteria = PhoneApplicationProfile(); criteria.targetRoles = "Accountant"; criteria.city = "Riyadh"
+        let name = "Guest CV.txt", bytes = Data("Fictional accounting CV".utf8)
+        try check(guest.keepCVImport(guest.profile, sourceName: name, sourceBytes: bytes, searchProfile: criteria,
+                                     isPartial: true, context: guest.editContext, originalProfile: guest.profile),
+                  "A guest can keep a search CV without editing an application profile")
+        let original = try storedDraft(folder).searchCV
+        let paired = await guest.connect(address: service.origin.absoluteString, code: "PAIR")
+        try check(paired && guest.searchCVFilename == nil && guest.unpairedDraftSummary?.searchCVFilename == name
+                  && guest.unpairedDraftSummary?.hasProfile == false,
+                  "Pairing offers a search-only guest draft for review and keeps it out of the linked workspace")
+        let callsAfterPairing = service.calls.count
+        func reopen() -> NativeApplicationsStore { NativeApplicationsStore(folder: folder, credentials: tokens, clientFactory: { _, _ in service }) }
+        let linked = reopen()
+        try check(linked.savedCVSearch == nil && linked.unpairedDraftSummary?.searchCVFilename == name,
+                  "Leaving the copy unconfirmed keeps the file separate across restart")
+        let linkedProfile = linked.profile, stale = linked.workspaceActionContext
+        let otherName = "Linked CV.txt"
+        try check(linked.keepCVImport(linkedProfile, sourceName: otherName, sourceBytes: Data("Own fictional CV".utf8),
+                                      searchProfile: linkedProfile, isPartial: false, context: linked.editContext, originalProfile: linkedProfile),
+                  "The linked workspace can retain its own search CV while a copy confirmation is pending")
+        let ownCV = try storedDraft(folder).searchCV
+        try check(!linked.importUnpairedDraft(context: stale) && linked.importUnpairedDraft(context: linked.workspaceActionContext)
+                  && (try storedDraft(folder)).searchCV == ownCV && linked.searchCVFilename == otherName,
+                  "A stale copy is refused and a fresh copy preserves the linked workspace's existing original")
+        try check(linked.removeSearchCV(context: linked.editContext) && linked.importUnpairedDraft(context: linked.workspaceActionContext),
+                  "A confirmed copy fills an empty search CV slot")
+        let persisted = try storedDraft(folder), cold = reopen()
+        try check(original?.bytes == bytes && persisted.searchCV == original
+                  && persisted.workspaceDrafts.first(where: { $0.scope.isLocal })?.searchCV == original,
+                  "Both workspaces keep the same complete guest file, identity and extracted search fields")
+        try check(cold.searchCVFilename == name && cold.savedCVSearch?.profile == criteria && cold.savedCVSearch?.isPartial == true
+                  && cold.profile == linkedProfile && !cold.profileNeedsSync && service.calls.count == callsAfterPairing,
+                  "Cold Find jobs from my CV has its saved search data without touching the linked profile or calling the service")
+        let (fileImport, _, _) = try fixture(PhoneApplicationState(), service: service)
+        let backup = PhoneWorkspaceBackup(draft: persisted.activeDraft, records: [], recordDrafts: [], submissionHolds: [])
+        try check(fileImport.mergeBackup(backup, context: fileImport.workspaceActionContext) && fileImport.savedCVSearch == nil,
+                  "A separate backup import cannot opt into copying private search CV bytes")
+        scenarios += 1
+    }
+
     func run() async throws {
         try retainedSearchCVLifecycle()
+        try await unpairedSearchCVLifecycle()
         try await cvSectionsLifecycle()
         try await tokenCleanupTransactions()
         try await blankPairingCodeRejection()
@@ -1720,7 +1770,7 @@ private final class LifecycleSuite {
             }
             let (store, _, _) = try fixture(state, service: service)
             _ = await store.connect(address: "https://first.example", code: "PAIR")
-            try check(store.profile.firstName.isEmpty && store.profile.resumeData == nil && store.hasUnpairedDraft,
+            try check(store.profile.firstName.isEmpty && store.profile.resumeData == nil && store.unpairedDraftSummary != nil,
                       "Connecting leaves the original unpaired profile and PDF separate")
             let stale = store.workspaceActionContext
             _ = store.keepOpportunityDraft(PhoneOpportunityDraft(title: "A newer edit"))
@@ -1747,7 +1797,7 @@ private final class LifecycleSuite {
                       "Future backup schema cannot alter a phone workspace")
             try check(store.clearWorkspaceOnPhone(context: store.workspaceActionContext) && store.profile.firstName.isEmpty && !store.connected,
                       "Explicit local clear disables the connection and removes only this scope's personal draft")
-            try check(store.hasUnpairedDraft, "Clearing the connected scope preserves the separate unpaired original")
+            try check(store.unpairedDraftSummary != nil, "Clearing the connected scope preserves the separate unpaired original")
             try check(store.mergeBackup(backup, context: store.workspaceActionContext) && store.profile.firstName == local.firstName,
                       "The exported backup restores the local draft without reconnecting or approving anything")
             try check(!service.calls.contains(where: { ["profile", "submit", "advance"].contains($0.route) }),

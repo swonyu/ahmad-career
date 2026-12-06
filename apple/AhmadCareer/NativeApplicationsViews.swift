@@ -3472,6 +3472,7 @@ struct NativePhoneDataScreen: View {
     @State private var importing = false
     @State private var clearing = false
     @State private var copyingUnpaired = false
+    @State private var unpairedCopyMessage = ""
     @State private var issue: String?
     private var target: String {
         model.workspaceScope.isLocal ? l10n("Unpaired phone workspace") : model.workspaceScope.origin + " · " + String(model.workspaceScope.workspaceID.suffix(8))
@@ -3569,9 +3570,26 @@ struct NativePhoneDataScreen: View {
                 Text(l10n("Separate planning notes and older backup files stay local. They are never adopted by a connected account automatically."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            if model.hasUnpairedDraft {
+            if let source = model.unpairedDraftSummary {
                 Section(l10n("Separate unpaired draft")) {
-                    Button(l10n("Review copying my unpaired draft here")) { context = model.workspaceActionContext; copyingUnpaired = true }
+                    Button(l10n("Review copying my unpaired draft here")) {
+                        let destination = model.workspaceScope.origin + " · " + model.workspaceScope.workspaceID
+                        var lines = source.hasProfile
+                            ? [l10n.format("Destination: {0}. Review whose information this is. The local profile will be replaced, saved records merged, and the original unpaired draft kept. Nothing will be uploaded.", [destination])]
+                            : [l10n.format("Destination: {0}", [destination]),
+                               l10n("Connecting kept your earlier phone draft separate. Copy it only if it belongs to the person using this workspace; the original remains available.")]
+                        if let filename = source.searchCVFilename {
+                            if let current = model.searchCVFilename {
+                                lines.append(l10n.format("{0} · {1}", [l10n("Keep separate on this phone"), filename]))
+                                lines.append(l10n.format("{0} · {1}", [l10n("Keep current data"), current]))
+                            } else {
+                                lines.append(l10n.format("Copy {0}", [filename]))
+                            }
+                        }
+                        context = model.workspaceActionContext
+                        unpairedCopyMessage = lines.joined(separator: "\n")
+                        copyingUnpaired = true
+                    }
                     Text(l10n("Connecting kept your earlier phone draft separate. Copy it only if it belongs to the person using this workspace; the original remains available."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -3633,7 +3651,7 @@ struct NativePhoneDataScreen: View {
                     if let context, !model.importUnpairedDraft(context: context) { issue = model.message }
                 }
                 Button(l10n("Keep separate"), role: .cancel) {}
-            } message: { Text(l10n.format("Destination: {0}. Review whose information this is. The local profile will be replaced, saved records merged, and the original unpaired draft kept. Nothing will be uploaded.", [String(describing: target)])) }
+            } message: { Text(unpairedCopyMessage) }
             .alert(l10n("Clear this phone workspace?"), isPresented: $clearing) {
                 Button(l10n("Clear phone data"), role: .destructive) {
                     if let context {
