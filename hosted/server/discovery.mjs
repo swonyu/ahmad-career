@@ -167,7 +167,7 @@ function headcountPostingURL(raw) {
     const privatePath = /^(?:invites?|invitations?|candidates?|applicants?|auth|session|reset|verify|magic-link|personal-invite|password[-_]reset)(?:[-_].*)?$/i;
     for (const rawPart of url.pathname.split('/')) {
       const part = decodeURIComponent(rawPart);
-      if (part === '.' || part === '..' || /[%/\\]/u.test(part) || hasPublicContact(part) || privatePath.test(part)) return null;
+      if (part === '.' || part === '..' || /[@%/\\]/u.test(part) || hasPublicContact(part) || privatePath.test(part)) return null;
     }
     const postingKeys = new Set(['jobid', 'ghjid', 'job', 'postingid', 'requisitionid', 'reqid', 'positionid', 'vacancyid', 'jobreqid', 'source', 'leversource', 'leverorigin']);
     for (const [key, value] of url.searchParams) {

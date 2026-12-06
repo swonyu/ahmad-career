@@ -102,10 +102,12 @@ test('contact-bearing Headcount records and private posting links stay out of th
   encodedContact.postings[0].posting_url.value = 'https://careers.example.org/jobs/%2540fictional';
   const phonePath = row(18, recent);
   phonePath.postings[0].posting_url.value = 'https://careers.example.org/jobs/contact-%2B966%2050%20123%204567';
+  const handlePath = row(19, recent);
+  handlePath.postings[0].posting_url.value = 'https://careers.example.org/jobs/%40fictional';
   const clean = row(14, recent);
   clean.postings[0].posting_url.value = 'https://careers.example.org/jobs/14?jobId=14';
   const handler = createDiscoveryHandler({clock: () => now,
-    fetchImpl: async () => Response.json({data: [emailTitle, emailLink, inviteLink, phoneTitle, emailCity, encodedContact, phonePath, clean], next_cursor: null})});
+    fetchImpl: async () => Response.json({data: [emailTitle, emailLink, inviteLink, phoneTitle, emailCity, encodedContact, phonePath, handlePath, clean], next_cursor: null})});
   const response = await request(handler, '/api/discovery/saudi-cv?title=Software+Engineer',
     {DB: db, CAREER_HEADCOUNT_API_KEY: 'fictional-fixture-key'});
   assert.equal(response.status, 200);
