@@ -2524,6 +2524,14 @@
     "Some job sources could not be fully checked.": "تعذر فحص بعض مصادر الوظائف بالكامل.",
     "No job source could be checked.": "تعذر التحقق من جميع مصادر الوظائف.",
     "Only earlier listings are available. Current openings could not be checked.": "المتاح الآن إعلانات سابقة فقط. تعذر التحقق من الوظائف الحالية.",
-    "Some result pages could not be fully checked.": "تعذر التحقق من بعض صفحات النتائج بالكامل."
+    "Some result pages could not be fully checked.": "تعذر التحقق من بعض صفحات النتائج بالكامل.",
+    "Employer not recorded": "جهة العمل غير مسجّلة",
+    "Group by employer": "تجميع حسب جهة العمل",
+    "Grouped by employer": "مجمّعة حسب جهة العمل",
+    "Job title": "المسمى الوظيفي",
+    "No grouping": "بدون تجميع",
+    "Organize saved jobs": "تنظيم الوظائف المحفوظة",
+    "Reset organization": "إعادة ضبط التنظيم",
+    "Sort by": "ترتيب حسب"
   }
 }

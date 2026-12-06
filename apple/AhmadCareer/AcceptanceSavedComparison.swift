@@ -38,7 +38,39 @@ final class AcceptanceSavedComparison: MobileApplicationServing {
          "location": .string(city),
          "country": .string(city == "Amman" ? "JO" : "SA"), "localOnly": .bool(true)]
     }
+    private func organizationSeedBytes() throws -> Data {
+        var state = PhoneApplicationState()
+        let companies = ["Synthetic Cedar", "Synthetic Beacon", "شركة تجريبية", ""]
+        for index in 0..<120 {
+            let title = index == 0 ? "Accountant 2" : index == 1 ? "Accountant 10"
+                : index == 119 ? "محاسب الرواتب Payroll" : "Fictional role \(index)"
+            let company = index == 2 ? "Synthetic Beacon" : index == 119 ? "شركة تجريبية" : companies[index % 4]
+            let row: [String: ApplicationValue] = [
+                "id": .string(String(format: "local-organization-%03d", index)),
+                "url": .string("https://example.com/synthetic/saved-organization/\(index)"),
+                "title": .string(title), "company": .string(company),
+                "location": .string(index % 2 == 0 ? "Riyadh" : "Jeddah"),
+                "country": .string("SA"), "localOnly": .bool(true)]
+            state.jobs.append(row)
+            if index < 3 {
+                var record = PhoneOpportunityRecord(scope: PhoneRecordScope(), job: PhoneRecordJob(row))
+                record.id = String(format: "CF320000-0000-4000-8000-%012d", index)
+                record.updatedAt = recordedAt
+                record.stage = index == 0 ? .applied : index == 1 ? .interview : .closed
+                record.appliedElsewhere = record.stage.marksApplied
+                record.appliedOn = record.appliedElsewhere ? "2026-11-20" : ""
+                record.followUpOn = index == 0 ? "2030-01-20" : index == 1 ? "2030-01-10" : ""
+                record.note = "Fictional saved organization record \(index)"
+                state.applicationRecords.append(record)
+            }
+        }
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(state)
+    }
     private func seedBytes() throws -> Data {
+        if ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"] == "organization" {
+            return try organizationSeedBytes()
+        }
         var a = job("local-comparison-a", city: "Riyadh")
         a["sourceName"] = .string(firstSourceName); a["checkedAt"] = .string(recordedAt)
         let mode = ProcessInfo.processInfo.environment["CAREER_UI_SAVED_COMPARISON"]

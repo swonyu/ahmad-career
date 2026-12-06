@@ -640,6 +640,7 @@
 "Employer data-processing consent" = "Employer data-processing consent";
 "Employer job link" = "Employer job link";
 "Employer links" = "Employer links";
+"Employer not recorded" = "Employer not recorded";
 "Employer request failed (HTTP {0})." = "Employer request failed (HTTP {0}).";
 "Employer requirements version" = "Employer requirements version";
 "Employer search is unavailable. Previous results are preserved.\n" = "Employer search is unavailable. Previous results are preserved.\n";
@@ -759,6 +760,8 @@
 "Graduate program" = "Graduate program";
 "Greenhouse" = "Greenhouse";
 "Greenhouse board" = "Greenhouse board";
+"Group by employer" = "Group by employer";
+"Grouped by employer" = "Grouped by employer";
 "HRDF co-op guidance, if applicable" = "HRDF co-op guidance, if applicable";
 "HTTPS service address" = "HTTPS service address";
 "Hays 2025 guide · page 38" = "Hays 2025 guide · page 38";
@@ -839,6 +842,7 @@
 "Job preferences" = "Job preferences";
 "Job results could not be verified. Earlier results are still available." = "Job results could not be verified. Earlier results are still available.";
 "Job share preview" = "Job share preview";
+"Job title" = "Job title";
 "Job title or keyword" = "Job title or keyword";
 "Job title or skill" = "Job title or skill";
 "Jobs" = "Jobs";
@@ -1012,6 +1016,7 @@
 "No follow-ups due." = "No follow-ups due.";
 "No follow-ups match." = "No follow-ups match.";
 "No follow-ups to show." = "No follow-ups to show.";
+"No grouping" = "No grouping";
 "No job source could be checked." = "No job source could be checked.";
 "No job title could be identified in this CV. Choose another file or search by job title." = "No job title could be identified in this CV. Choose another file or search by job title.";
 "No jobs found from the sources checked so far." = "No jobs found from the sources checked so far.";
@@ -1161,6 +1166,7 @@
 "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings." = "Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings.";
 "Optional tools" = "Optional tools";
 "Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone." = "Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone.";
+"Organize saved jobs" = "Organize saved jobs";
 "Original date unavailable" = "Original date unavailable";
 "Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications." = "Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications.";
 "Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service." = "Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service.";
@@ -1424,6 +1430,7 @@
 "Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google." = "Report ad opens Google's report form in this app. Search and profile details are not added to its link; review what you submit to Google.";
 "Research checked" = "Research checked";
 "Research checked: {0} · Employer checked: {1}" = "Research checked: {0} · Employer checked: {1}";
+"Reset organization" = "Reset organization";
 "Resolve profile changes" = "Resolve profile changes";
 "Resolve the current profile conflict before copying this draft." = "Resolve the current profile conflict before copying this draft.";
 "Resolve the profile conflict before copying a phone draft." = "Resolve the profile conflict before copying a phone draft.";
@@ -1726,6 +1733,7 @@
 "Some reminders could not be scheduled. Reopen the app to retry." = "Some reminders could not be scheduled. Reopen the app to retry.";
 "Some result pages could not be fully checked." = "Some result pages could not be fully checked.";
 "Some sources are unavailable, cached or limited. The details below explain the coverage." = "Some sources are unavailable, cached or limited. The details below explain the coverage.";
+"Sort by" = "Sort by";
 "Source" = "Source";
 "Source and freshness" = "Source and freshness";
 "Source and full requirements" = "Source and full requirements";

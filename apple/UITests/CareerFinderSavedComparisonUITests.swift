@@ -775,3 +775,100 @@ final class CareerFinderSavedComparisonAfterUITests: SavedComparisonUITestCase {
     }
 }
 #endif
+
+/// Area 32: the actual Saved list, isolated offline records, and optional display-only organization.
+@MainActor
+final class CareerFinderSavedOrganizationUITests: SavedComparisonUITestCase {
+    override func launch() throws -> XCUIApplication {
+        modalTitle = nil
+        let app = XCUIApplication()
+        app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US",
+            "-UIPreferredContentSizeCategoryName", largeText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
+        app.launchEnvironment["CAREER_UI_TEST_ID"] = fixtureID
+        app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "organization"
+        app.launch()
+        try wait("Isolated offline Saved organization fixture", app: app) { item("acceptance.offline", app: app).exists }
+        try require(app.tabBars.buttons.count == 4, "Existing four-tab flow remains intact", app: app)
+        try chromeTap(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", localized("Saved", "المحفوظات"))).element, app: app)
+        try wait("Saved organization opens through the real tab", app: app) { button("saved.organization", app: app).exists }
+        return app
+    }
+    private func savedRow(_ index: Int, app: XCUIApplication) -> XCUIElement {
+        button(String(format: "saved.row.local-organization-%03d", index), app: app)
+    }
+    private func organize(_ title: String, app: XCUIApplication) throws {
+        try tap(button("saved.organization", app: app), app: app, forward: false)
+        let option = app.buttons.matching(NSPredicate(format: "label == %@", title)).element
+        try wait("Organization menu exposes \(title)", app: app) { option.exists }
+        try chromeTap(option, app: app)
+    }
+    private func snapshot(_ name: String, app: XCUIApplication) {
+        let label = "saved-organization-\(language)-\(largeText ? "AXXXL" : "normal")-\(name)"
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = label; screenshot.lifetime = .keepAlways; add(screenshot)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = label + "-AX"; hierarchy.lifetime = .keepAlways; add(hierarchy)
+    }
+    private func organizationValue(_ app: XCUIApplication) -> String {
+        let organizer = button("saved.organization", app: app)
+        return normalized(organizer.label + " " + (organizer.value as? String ?? ""))
+    }
+    private func runOrganization(arabic: Bool, accessible: Bool) throws {
+        language = arabic ? "ar" : "en"; largeText = accessible
+        fixtureID = UUID().uuidString; phase = "area32"
+        print("Saved organization fixtureID=\(fixtureID) locale=\(language) largeText=\(largeText)")
+        var app = try launch()
+        try require(whole(button("saved.organization", app: app), app: app), "Organization is reachable without setup", app: app)
+        try require(organizationValue(app).contains(localized("Job title", "المسمى الوظيفي")), "Default is title order", app: app)
+        try wait("The naturally sorted first saved role remains present", app: app) { savedRow(0, app: app).exists }
+        snapshot("default-title", app: app)
+
+        try organize(localized("Employer", "جهة العمل"), app: app)
+        try wait("Employer sort is visible", app: app) { organizationValue(app).contains(localized("Employer", "جهة العمل")) }
+        try wait("Employer order puts the Beacon role before Cedar", app: app) { savedRow(1, app: app).exists }
+        try require(normalized(savedRow(1, app: app).label).contains("Accountant 10"), "Sort preserves original title", app: app)
+        snapshot("employer-sort", app: app)
+
+        try organize(localized("Group by employer", "تجميع حسب جهة العمل"), app: app)
+        let group = item("saved.employerGroup.employer:synthetic beacon", app: app)
+        try wait("Optional employer group and count appear", app: app) { group.exists }
+        try require(normalized(group.label).contains("Synthetic Beacon") && normalized(group.label).contains(arabic ? "٣٠" : "30"),
+            "The employer group counts existing active rows", app: app)
+        try require(organizationValue(app).contains(localized("Grouped by employer", "مجمّعة حسب جهة العمل")), "Current grouping remains explicit", app: app)
+        snapshot("employer-groups", app: app)
+
+        try organize(localized("Reset organization", "إعادة ضبط التنظيم"), app: app)
+        try wait("Reset returns title order without grouping", app: app) {
+            organizationValue(app).contains(localized("Job title", "المسمى الوظيفي"))
+                && organizationValue(app).contains(localized("No grouping", "بدون تجميع")) && !group.exists
+        }
+        try selectSavedFilter(localized("Follow-ups", "المتابعات"), app: app)
+        try require(!button("saved.organization", app: app).exists, "Follow-ups preserves its date-first view", app: app)
+        try wait("The earliest follow-up remains first", app: app) { savedRow(1, app: app).exists }
+        if savedRow(0, app: app).exists {
+            try require(savedRow(1, app: app).frame.minY < savedRow(0, app: app).frame.minY, "Follow-up dates take priority over title order", app: app)
+        }
+        snapshot("follow-up-order", app: app)
+        try selectSavedFilter(localized("All", "الكل"), app: app)
+
+        let searchButton = app.navigationBars.buttons[localized("Search", "بحث")]
+        if searchButton.exists && searchButton.isHittable { searchButton.tap() }
+        let field = app.searchFields.firstMatch
+        try require(field.waitForExistence(timeout: 5) && field.isHittable, "Existing Saved search is available", app: app)
+        field.tap(); field.typeText("Payroll\n")
+        try wait("Search finds an old mixed-language saved job", app: app) { savedRow(119, app: app).exists }
+        try require(normalized(savedRow(119, app: app).label).contains("محاسب الرواتب"), "Search preserves the Arabic title", app: app)
+        try require(!savedRow(0, app: app).exists && !savedRow(1, app: app).exists, "The query filters only the displayed collection", app: app)
+        snapshot("find-old-row", app: app)
+
+        app.terminate()
+        app = try launch()
+        try wait("Cold reopen retains the original saved role", app: app) { savedRow(0, app: app).exists }
+        try require(normalized(savedRow(0, app: app).label).contains(localized("You marked: Applied", "وضعت علامة: تم التقديم")),
+            "Organization never turns a manual status into a provider submission", app: app)
+        snapshot("reopened", app: app)
+        app.terminate()
+    }
+    func testEnglishSavedOrganization() throws { try runOrganization(arabic: false, accessible: false) }
+    func testArabicLargestTextSavedOrganization() throws { try runOrganization(arabic: true, accessible: true) }
+}

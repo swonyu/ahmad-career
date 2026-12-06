@@ -642,6 +642,7 @@
     <string name="c_a5f47a07f036" formatted="false">"Employer data-processing consent"</string>
     <string name="c_13b7f11559c2" formatted="false">"Employer job link"</string>
     <string name="c_504d15ae1d0b" formatted="false">"Employer links"</string>
+    <string name="c_6e3720365e04" formatted="false">"Employer not recorded"</string>
     <string name="c_0ae10b56bf3a" formatted="false">"Employer request failed (HTTP {0})."</string>
     <string name="c_9467a070c309" formatted="false">"Employer requirements version"</string>
     <string name="c_d924d626acd9" formatted="false">"Employer search is unavailable. Previous results are preserved.\n"</string>
@@ -761,6 +762,8 @@
     <string name="c_4dfb09918281" formatted="false">"Graduate program"</string>
     <string name="c_d5150bb6c5de" formatted="false">"Greenhouse"</string>
     <string name="c_ba786a7cebe5" formatted="false">"Greenhouse board"</string>
+    <string name="c_8faef15c1c29" formatted="false">"Group by employer"</string>
+    <string name="c_ce2c571431e7" formatted="false">"Grouped by employer"</string>
     <string name="c_11d3be013f38" formatted="false">"HRDF co-op guidance, if applicable"</string>
     <string name="c_443e8d0d3236" formatted="false">"HTTPS service address"</string>
     <string name="c_c400cce4dc9a" formatted="false">"Hays 2025 guide · page 38"</string>
@@ -841,6 +844,7 @@
     <string name="c_f3143bf58872" formatted="false">"Job preferences"</string>
     <string name="c_9e89263cb9bb" formatted="false">"Job results could not be verified. Earlier results are still available."</string>
     <string name="c_978c6332a5ad" formatted="false">"Job share preview"</string>
+    <string name="c_86db80a8096b" formatted="false">"Job title"</string>
     <string name="c_d9833dd3a833" formatted="false">"Job title or keyword"</string>
     <string name="c_16bc4a0cfd99" formatted="false">"Job title or skill"</string>
     <string name="c_2f17a0f8d518" formatted="false">"Jobs"</string>
@@ -1014,6 +1018,7 @@
     <string name="c_be928707154f" formatted="false">"No follow-ups due."</string>
     <string name="c_bb7c5884a81f" formatted="false">"No follow-ups match."</string>
     <string name="c_0e29117dbc58" formatted="false">"No follow-ups to show."</string>
+    <string name="c_a638b9f67ff0" formatted="false">"No grouping"</string>
     <string name="c_099a6e3d7f6c" formatted="false">"No job source could be checked."</string>
     <string name="c_f68fbc0fddb2" formatted="false">"No job title could be identified in this CV. Choose another file or search by job title."</string>
     <string name="c_c35a02e3e4ab" formatted="false">"No jobs found from the sources checked so far."</string>
@@ -1163,6 +1168,7 @@
     <string name="c_403eaf79cb31" formatted="false">"Optional reference for selected Saudi roles. These dated examples are not a salary estimate for your profession, country or experience. The amounts keep their original monthly SAR units regardless of the calculator settings."</string>
     <string name="c_406b41f8b09f" formatted="false">"Optional tools"</string>
     <string name="c_cd7a96fbf9c8" formatted="false">"Optional, self-entered tracking details. Leave the date blank if unknown. The latest allowed date uses the Riyadh day; your display time zone does not shift recorded dates. Saving does not change status or contact anyone."</string>
+    <string name="c_ccdd82054cf7" formatted="false">"Organize saved jobs"</string>
     <string name="c_edccd2966acf" formatted="false">"Original date unavailable"</string>
     <string name="c_b7bce5204643" formatted="false">"Original historical records exported. This private recovery file preserves exact text and evidence; it contains no connection token and cannot approve applications."</string>
     <string name="c_a38b574b12af" formatted="false">"Original incomplete characters are shown as escapes here. Edit the affected fields below before saving to the service."</string>
@@ -1426,6 +1432,7 @@
     <string name="c_59ec4253ccab" formatted="false">"Report ad opens Google\'s report form in this app. Search and profile details are not added to its link; review what you submit to Google."</string>
     <string name="c_7666b4180d30" formatted="false">"Research checked"</string>
     <string name="c_7eacb63efc3d" formatted="false">"Research checked: {0} · Employer checked: {1}"</string>
+    <string name="c_8883bd86d07f" formatted="false">"Reset organization"</string>
     <string name="c_faa89e930429" formatted="false">"Resolve profile changes"</string>
     <string name="c_09faf63eb16f" formatted="false">"Resolve the current profile conflict before copying this draft."</string>
     <string name="c_6e38269cc3a2" formatted="false">"Resolve the profile conflict before copying a phone draft."</string>
@@ -1728,6 +1735,7 @@
     <string name="c_de3490ca4087" formatted="false">"Some reminders could not be scheduled. Reopen the app to retry."</string>
     <string name="c_a7ef36aa3554" formatted="false">"Some result pages could not be fully checked."</string>
     <string name="c_547169371deb" formatted="false">"Some sources are unavailable, cached or limited. The details below explain the coverage."</string>
+    <string name="c_c9129025bd3f" formatted="false">"Sort by"</string>
     <string name="c_0e570ca6fabe" formatted="false">"Source"</string>
     <string name="c_8028d72d67f3" formatted="false">"Source and freshness"</string>
     <string name="c_75d4cf8a8850" formatted="false">"Source and full requirements"</string>
