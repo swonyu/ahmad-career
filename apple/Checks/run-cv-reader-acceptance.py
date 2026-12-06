@@ -46,7 +46,10 @@ def main():
     parser.add_argument("--device", required=True, type=lambda value: str(uuid.UUID(value)).upper())
     parser.add_argument("--derived-data", type=Path, help="Reuse an existing local test build cache")
     parser.add_argument("--output", required=True, type=Path, help="A new evidence directory")
-    parser.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apple-intelligence", action="store_true", help="Also run the on-device Mac model")
+    mode.add_argument("--simulator-only", action="store_true",
+                      help="Run Files journeys without the separate Mac profile-reader validation")
     parser.add_argument("--case", choices=CV_CASES + ("testCVSectionWordingAndEditingSurviveReopening",
                                                      "testApplyFillsProfileBeforeReviewingTheSameSavedJob",
                                                      "testChooseCVValueForAnExistingFieldAndUndo",
@@ -97,8 +100,9 @@ def main():
         nested_raster_check = output / "cv-nested-raster-check"
         subprocess.run([*compiler, str(root / "apple/Checks/CVProfileReaderNestedRasterCheck.swift"),
                         "-o", str(nested_raster_check)], check=True)
-    with (output / "profile-validation.log").open("w") as log:
-        subprocess.run([str(binary)], check=True, stdout=log)
+    if not args.simulator_only:
+        with (output / "profile-validation.log").open("w") as log:
+            subprocess.run([str(binary)], check=True, stdout=log)
     apple_exit = None
     if args.apple_intelligence:
         with (output / "apple-intelligence.log").open("w") as log:
@@ -154,6 +158,7 @@ def main():
                   and source == subprocess.check_output([*git, "diff", "HEAD", "--", "apple"]))
         receipt = {"sourceCommit": head, "appleDiffSHA256": hashlib.sha256(source).hexdigest() if source else None,
                    "sourceStable": stable, "testRunSpecification": run_file.name,
+                   "hostProfileValidation": "not run" if args.simulator_only else "passed",
                    "passed": summary.get("passedTests", 0), "failed": summary.get("failedTests", 0),
                    "skipped": summary.get("skippedTests", 0), "cases": results, "appleIntelligenceExit": apple_exit}
         with (output / "receipt.json").open("x") as file:
