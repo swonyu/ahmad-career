@@ -624,6 +624,7 @@
     <string name="c_b8a8e693a5f7" formatted="false">"تعديل مرشحات البحث"</string>
     <string name="c_9f2e49a9366a" formatted="false">"تعديل سجل تقديمك"</string>
     <string name="c_bfd7669d04a5" formatted="false">"تبقى التعديلات على هذا الهاتف حتى تحفظها في مساحة العمل. لا تتلقى جهات العمل إلا التفاصيل الموجودة في مراجعة وافقت عليها."</string>
+    <string name="c_dfa9dfa5cad2" formatted="false">"شروط الأهلية"</string>
     <string name="c_969ccbd3cf63" formatted="false">"البريد الإلكتروني"</string>
     <string name="c_de101ec2a908" formatted="false">"أُضيف البريد الإلكتروني"</string>
     <string name="c_f2488fd4ef4a" formatted="false">"عنوان البريد الإلكتروني"</string>
@@ -650,6 +651,7 @@
     <string name="c_df8da7c06d86" formatted="false">"نوع جهة العمل غير مؤكد في هذا الإعلان."</string>
     <string name="c_4e32735e0792" formatted="false">"آخر تحديث من جهة العمل"</string>
     <string name="c_01b54baade0a" formatted="false">"موقع جهة العمل"</string>
+    <string name="c_2e6d9cbfe1fe" formatted="false">"تفاصيل من جهة العمل"</string>
     <string name="c_70bdd5fe2f67" formatted="false">"عُبئت الحقول الفارغة في ملفك الشخصي من هذه السيرة على هاتفك. راجعها قبل الحفظ."</string>
     <string name="c_6bc52fee0008" formatted="false">"فعّل التنبيهات"</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>

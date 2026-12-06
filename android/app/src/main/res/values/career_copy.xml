@@ -624,6 +624,7 @@
     <string name="c_b8a8e693a5f7" formatted="false">"Edit search filters"</string>
     <string name="c_9f2e49a9366a" formatted="false">"Edit your application record"</string>
     <string name="c_bfd7669d04a5" formatted="false">"Edits stay on this phone until you save to the workspace. Employers receive only the details in an approved review."</string>
+    <string name="c_dfa9dfa5cad2" formatted="false">"Eligibility"</string>
     <string name="c_969ccbd3cf63" formatted="false">"Email"</string>
     <string name="c_de101ec2a908" formatted="false">"Email added"</string>
     <string name="c_f2488fd4ef4a" formatted="false">"Email address"</string>
@@ -650,6 +651,7 @@
     <string name="c_df8da7c06d86" formatted="false">"Employer type unconfirmed in this posting."</string>
     <string name="c_4e32735e0792" formatted="false">"Employer updated"</string>
     <string name="c_01b54baade0a" formatted="false">"Employer website"</string>
+    <string name="c_2e6d9cbfe1fe" formatted="false">"Employer-stated details"</string>
     <string name="c_70bdd5fe2f67" formatted="false">"Empty profile fields were filled from this CV on your phone. Check them before Save."</string>
     <string name="c_6bc52fee0008" formatted="false">"Enable alerts"</string>
     <string name="c_ba118bf7fc9c" formatted="false">"English"</string>

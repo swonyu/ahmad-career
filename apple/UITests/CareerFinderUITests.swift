@@ -23,7 +23,7 @@ final class CareerFinderUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, homeSignInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil, adMobDemo: Bool = false) -> XCUIApplication {
+    private func launch(id: String = UUID().uuidString, largeText: Bool = false, availability: String? = nil, orphanRecord: Bool = false, connectedBookmark: Bool = false, languages: String = "(en)", recoverableRetry: Bool = false, rateLimitDelay: String? = nil, linkedInSuggestion: Bool = false, linkedInStatus: String? = nil, homeSignInStatus: String? = nil, discoverySupport: Bool = false, discoveryDates: Bool = false, employerLabels: Bool = false, currentSearchApply: String? = nil, riyadhBoardSuggestion: Bool = false, saudiEmployerChoice: Bool = false, savedSaudiCity: String? = nil, savedCVSearch: Bool = false, retainedStaleRows: Bool = false, externalPostingIntercept: Bool = false, syntheticSearchAd: Bool = false, savedComparison: Bool = false, profileComparison: Bool = false, dueFollowUp: Bool = false, applicationHistory: String? = nil, appleIntelligenceReason: String? = nil, siriSearch: String? = nil, adMobDemo: Bool = false, postingFacts: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-career-ui-acceptance", "-AppleLanguages", languages, "-AppleLocale", "en_US"]
         app.launchEnvironment["CAREER_UI_TEST_ID"] = id
@@ -51,6 +51,7 @@ final class CareerFinderUITests: XCTestCase {
         if externalPostingIntercept { app.launchEnvironment["CAREER_UI_INTERCEPT_EXTERNAL_POSTING"] = "1" }
         if savedComparison { app.launchEnvironment["CAREER_UI_SAVED_COMPARISON"] = "two-openings" }
         if profileComparison { app.launchEnvironment["CAREER_UI_PROFILE_COMPARISON"] = "1" }
+        if let postingFacts { app.launchEnvironment["CAREER_UI_DISCOVERY_POSTING_FACTS"] = postingFacts }
         if let currentSearchApply { app.launchEnvironment["CAREER_UI_CURRENT_SEARCH_APPLY"] = currentSearchApply }
         if let applicationHistory { app.launchEnvironment["CAREER_UI_APPLICATION_HISTORY"] = applicationHistory }
         if let appleIntelligenceReason { app.launchEnvironment["CAREER_UI_APPLE_INTELLIGENCE_REASON"] = appleIntelligenceReason }
@@ -2733,6 +2734,58 @@ final class CareerFinderUITests: XCTestCase {
 
     @MainActor
     func testDiscoveryEmployerLabelsArabic() { verifyDiscoveryEmployerLabels(arabic: true) }
+
+    @MainActor
+    func testEmployerPostingFactsUseVerbatimEvidenceInEnglishAndArabic() {
+        let kinds = ["experience", "workArrangement", "eligibility"]
+        for language in ["en", "ar"] {
+            let arabic = language == "ar"
+            let excerpts = arabic ? [
+                "خبرة لا تقل عن ٣ سنوات مفضلة وليست إلزامية.",
+                "العمل عن بعد خلال فترة التهيئة فقط.",
+                "يشترط وجود تصريح عمل ساري."
+            ] : [
+                "3 years of experience preferred; equivalent experience will be considered.",
+                "This role is remote only during onboarding.",
+                "Applicants must hold valid work authorization in Saudi Arabia."
+            ]
+            let unrelated = arabic ? "تصميم البنية السحابية الهجينة والتنسيق مع فرق تعمل عن بعد."
+                : "Build hybrid cloud systems and coordinate remote teams."
+            let app = launch(languages: "(\(language))", postingFacts: language)
+            tab(arabic ? "البحث" : "Search", in: app)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app); search.tap()
+
+            let opportunity = app.navigationBars[arabic ? "فرصة" : "Opportunity"]
+            let qualified = element("discovery.job.fixture-engineer", app: app)
+            reveal(qualified, in: app); qualified.tap()
+            XCTAssertTrue(opportunity.waitForExistence(timeout: 5))
+            let header = element("discovery.detail.facts", app: app)
+            reveal(header, in: app)
+            for (kind, excerpt) in zip(kinds, excerpts) {
+                let fact = element("discovery.detail.fact." + kind, app: app)
+                reveal(fact, in: app)
+                XCTAssertTrue(fact.label.contains(excerpt), "The \(language) \(kind) label preserves the whole employer excerpt")
+            }
+            capture("posting-facts-\(language)", app: app)
+            opportunity.buttons.firstMatch.tap()
+
+            let designer = element("discovery.job.fixture-design", app: app)
+            reveal(designer, in: app); designer.tap()
+            XCTAssertTrue(opportunity.waitForExistence(timeout: 5))
+            XCTAssertFalse(header.exists)
+            // Scroll through the source description so a lazy list cannot hide a preceding facts section.
+            let description = app.staticTexts[unrelated]
+            reveal(description, in: app)
+            XCTAssertTrue(description.exists)
+            XCTAssertFalse(header.exists)
+            for kind in kinds {
+                XCTAssertFalse(element("discovery.detail.fact." + kind, app: app).exists,
+                               "A list of duties must not create a \(language) \(kind) fact")
+            }
+            app.terminate()
+        }
+    }
 
     @MainActor
     func testDiscoverySaveFlowsIntoSavedAndApply() {

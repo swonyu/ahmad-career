@@ -2509,6 +2509,8 @@
     "The workspace or profile changed. Reopen your CV to try again.": "تغيّرت مساحة العمل أو الملف الشخصي. أعد فتح سيرتك الذاتية للمحاولة مجددًا.",
     "Review the profile conflict before saving this CV.": "راجع الاختلاف في بيانات ملفك الشخصي قبل حفظ هذه السيرة الذاتية.",
     "Choose a readable CV no larger than 12 MB with a short filename.": "اختر سيرة ذاتية قابلة للقراءة بحجم لا يتجاوز ١٢ ميغابايت واسم ملف قصير.",
-    "This PDF could not be read. Export a new copy and choose it again. Your previous CV is kept.": "تعذرت قراءة ملف PDF. صدّر نسخة جديدة واخترها مرة أخرى. ما زالت سيرتك الذاتية السابقة محفوظة."
+    "This PDF could not be read. Export a new copy and choose it again. Your previous CV is kept.": "تعذرت قراءة ملف PDF. صدّر نسخة جديدة واخترها مرة أخرى. ما زالت سيرتك الذاتية السابقة محفوظة.",
+    "Employer-stated details": "تفاصيل من جهة العمل",
+    "Eligibility": "شروط الأهلية"
   }
 }

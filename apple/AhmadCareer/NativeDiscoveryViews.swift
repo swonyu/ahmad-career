@@ -1407,6 +1407,7 @@ private struct NativeDiscoveryJobDetail: View {
     let restored: Bool
     var cvMatch: CVJobSearch.MatchBasis? = nil
     var cvCity: String? = nil
+    @State private var postingEvidence: (job: DiscoveryJob, facts: [JobPostingAnalysis.PostingFact])?
     @State private var saveMessage: String?
     @State private var saveFailed = false
     @State private var saveFocusRequest = 0
@@ -1469,6 +1470,16 @@ private struct NativeDiscoveryJobDetail: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("discovery.detail.cvCity")
                     }
+                }
+            }
+            if let evidence = postingEvidence, evidence.job == job, !evidence.facts.isEmpty {
+                Section {
+                    factRow(.experience, title: l10n("Experience"), facts: evidence.facts)
+                    factRow(.workArrangement, title: l10n("Work arrangement"), facts: evidence.facts)
+                    factRow(.eligibility, title: l10n("Eligibility"), facts: evidence.facts)
+                } header: {
+                    Text(l10n("Employer-stated details"))
+                        .accessibilityIdentifier("discovery.detail.facts")
                 }
             }
             Section {
@@ -1539,6 +1550,16 @@ private struct NativeDiscoveryJobDetail: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }.listStyle(.insetGrouped).navigationTitle(l10n("Opportunity")).navigationBarTitleDisplayMode(.inline)
+            .task(id: job) {
+                // The public Lever adapter returns at most 300 Unicode scalars of the description.
+                guard !job.summary.isEmpty else { postingEvidence = nil; return }
+                let source = job.summary, limit = job.provider == "lever" ? 300 : nil
+                let facts = await Task.detached(priority: .userInitiated) {
+                    JobPostingAnalysis.extractPostingFacts(from: source, upstreamCharacterLimit: limit)
+                }.value
+                guard !Task.isCancelled else { return }
+                postingEvidence = (job, facts)
+            }
             .onChange(of: saveFocusRequest) { request in
                 guard request > 0 else { return }
                 Task { @MainActor in
@@ -1546,6 +1567,22 @@ private struct NativeDiscoveryJobDetail: View {
                     saveFocused = true
                 }
             }
+    }
+
+    @ViewBuilder
+    private func factRow(_ kind: JobPostingAnalysis.PostingFactKind, title: String,
+                         facts: [JobPostingAnalysis.PostingFact]) -> some View {
+        let excerpts = facts.filter { $0.kind == kind }
+        if !excerpts.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold))
+                ForEach(excerpts, id: \.self) { fact in
+                    Text(verbatim: fact.excerpt).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("discovery.detail.fact." + kind.rawValue)
+        }
     }
 
     private func matchExplanation(_ reason: CVJobSearch.MatchBasis) -> String {

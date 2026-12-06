@@ -637,8 +637,25 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
         }
         let checked = ISO8601DateFormatter().string(from: Date())
         let employerLabels = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_EMPLOYER_LABELS"] == "1"
+        let postingFacts = ProcessInfo.processInfo.environment["CAREER_UI_DISCOVERY_POSTING_FACTS"]
         let engineerSummary: String
-        if ProcessInfo.processInfo.environment["CAREER_UI_PROFILE_COMPARISON"] == "1" {
+        var designerSummary = employerLabels ? "We are a startup building accessible planning tools. Synthetic offline posting."
+            : "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying."
+        if postingFacts == "ar" {
+            engineerSummary = """
+            خبرة لا تقل عن ٣ سنوات مفضلة وليست إلزامية.
+            العمل عن بعد خلال فترة التهيئة فقط.
+            يشترط وجود تصريح عمل ساري.
+            """
+            designerSummary = "تصميم البنية السحابية الهجينة والتنسيق مع فرق تعمل عن بعد."
+        } else if postingFacts == "en" {
+            engineerSummary = """
+            3 years of experience preferred; equivalent experience will be considered.
+            This role is remote only during onboarding.
+            Applicants must hold valid work authorization in Saudi Arabia.
+            """
+            designerSummary = "Build hybrid cloud systems and coordinate remote teams."
+        } else if ProcessInfo.processInfo.environment["CAREER_UI_PROFILE_COMPARISON"] == "1" {
             engineerSummary = "Build and test iPhone features with Swift.\nيُفضّل وجود خبرة في أتمتة الاختبارات.\nWeekend coverage is required."
         } else if employerLabels {
             engineerSummary = "We are a government agency providing public services. Synthetic offline posting."
@@ -649,8 +666,7 @@ private final class AcceptanceDiscovery: CareerDiscoveryServing {
             DiscoveryJob(id: "fixture-design", sourceId: source.id, sourceName: source.name, provider: "lever",
                 title: "Interface designer", company: "Synthetic employer", url: "https://jobs.lever.co/career-fixture/11111111-1111-4111-8111-111111111111",
                 location: "Remote · eligible locations to confirm", country: nil, remote: true,
-                summary: employerLabels ? "We are a startup building accessible planning tools. Synthetic offline posting."
-                    : "Synthetic job for offline UI acceptance. Review an employer's actual requirements before applying.",
+                summary: designerSummary,
                 publishedAt: resultDates ? "2026-11-15T12:00:00.000Z" : nil,
                 updatedAt: resultDates ? "2026-11-17T12:00:00.000Z" : nil, checkedAt: checked, stale: false),
             DiscoveryJob(id: "fixture-engineer", sourceId: source.id, sourceName: source.name, provider: "lever",
