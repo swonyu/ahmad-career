@@ -61,7 +61,7 @@ enum JobPostingAnalysis {
         return extractPostingFacts(from: factExcerpts(from: summary, tailMayBeClipped: tailMayBeClipped))
     }
 
-    static func extractPostingFacts(from excerpts: [String]) -> [PostingFact] {
+    private static let postingFactPatterns: [(PostingFactKind, NSRegularExpression)] = {
         // Recognize a statement about this job, not duties involving remote teams or hybrid technology.
         let mode = #"(?:remote|hybrid|on[ -]?site|in[ -]?office)"#
         let modifiers = #"(?:(?:not|fully|entirely|primarily|mostly)\s+){0,2}"#
@@ -123,14 +123,19 @@ enum JobPostingAnalysis {
             (.workArrangement, start + arrangements + ")"),
             (.eligibility, start + eligibility + ")")
         ]
+        return patterns.compactMap { kind, pattern in
+            (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])).map { (kind, $0) }
+        }
+    }()
+
+    static func extractPostingFacts(from excerpts: [String]) -> [PostingFact] {
         var facts: [PostingFact] = []
         var seen: Set<PostingFact> = []
         for excerpt in excerpts {
             // Fold Arabic vowel marks for recognition only; the displayed evidence stays verbatim.
             let text = normalizedSkillText(excerpt)
-            for (kind, pattern) in patterns {
-                guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
-                      regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil else { continue }
+            for (kind, regex) in postingFactPatterns {
+                guard regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil else { continue }
                 let fact = PostingFact(kind: kind, excerpt: excerpt)
                 if seen.insert(fact).inserted { facts.append(fact) }
             }
