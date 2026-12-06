@@ -22,6 +22,9 @@ function fixture(language='en',overrides={}){
   let completeNotice;
   const noticePromise=new Promise(resolve=>{completeNotice=resolve;});
   const ctx={...productionRead,React,t:translate(language),language,useI18n:()=>({language,t:translate(language)}),formatNumber:value=>new Intl.NumberFormat(language).format(value),ListChecks:icon,FileText:icon,ArrowRight:icon,Copy:icon,profile:{firstName:'Maya',lastName:'Faris',email:'maya@example.invalid',phone:'',linkedin:'',website:'',resume:null},account:null,workspace:null,autoSearch:null,jobs:[],records:[],checkingIdentity:false,locked:false,tab:'apply',noticePromise,setSavedQuery:value=>ctx.query=value,setSavedFilter:value=>ctx.view=value,setSavedStage:value=>ctx.stage=value,navigate:value=>ctx.destination=value,SignInOptions:()=>React.createElement('div',null,'Optional sign-in'),useState:initial=>[initial,value=>{ctx.notice=value;completeNotice(value);}],...overrides};
+  ctx.rightsScope = overrides.rightsScope ?? true;
+  ctx.cannotSave = false;
+  ctx.openAddJob = () => { ctx.addJobOpened = true; };
   compile(declaration('app/phone/ApplicationGuide.tsx','ApplicationGuide')+';globalThis.ApplicationGuide=ApplicationGuide;',ctx);
   return ctx;
 }
@@ -49,12 +52,20 @@ test('the phone skip link moves focus into the current tab without replacing its
 });
 
 test('the actual guest Apply route offers manual work before optional sign-in and resets stale Saved filters',()=>{
-  for(const recordKind of ['none','bookmark','record']){
+  for(const rightsScope of [true,false]) for(const recordKind of ['none','bookmark','record']){
     const hasJobs=recordKind!=='none';
-    const ctx=fixture('en',{jobs:recordKind==='bookmark'?[{id:'synthetic-job'}]:[],records:recordKind==='record'?[{identity:'https://example.com/job'}]:[],query:'old search',view:'followups',stage:'closed'});
+    const ctx=fixture('en',{rightsScope,jobs:recordKind==='bookmark'?[{id:'synthetic-job'}]:[],records:recordKind==='record'?[{identity:'https://example.com/job'}]:[],query:'old search',view:'followups',stage:'closed'});
     const view=appView(ctx),guide=descendants(view).find(node=>node.type===ctx.ApplicationGuide);assert(guide);
     const html=renderToStaticMarkup(view);assert(html.indexOf('Apply on the employer')<html.indexOf('Optional sign-in'));assert(!html.includes('Auto Apply unavailable'));
-    guide.props.onJobs();assert.equal(ctx.destination,hasJobs?'saved':'search');assert.equal(ctx.query,'');assert.equal(ctx.view,'all');assert.equal(ctx.stage,'all');
+    guide.props.onJobs();
+    if (rightsScope && !hasJobs) {
+      assert.equal(ctx.addJobOpened,true);
+      assert.equal(ctx.destination,undefined);
+      assert(html.includes('Add job link'));
+    } else {
+      assert.equal(ctx.destination,hasJobs?'saved':'search');
+      assert.equal(ctx.query,'');assert.equal(ctx.view,'all');assert.equal(ctx.stage,'all');
+    }
     guide.props.onProfile();assert.equal(ctx.destination,'profile');
   }
 });
