@@ -805,7 +805,8 @@ enum SaudiCVEmployerBoards {
         guard let url = URLComponents(string: job.url), url.scheme == "https", let host = url.host,
               governmentBoards[job.sourceId] == host ||
               (job.sourceId == "headcount:sa" && governmentBoards.values.contains(host)) else { return false }
-        return url.port == nil && url.user == nil && url.password == nil && url.path.hasPrefix("/job/")
+        // Require the same posting path accepted by the official SAP readers.
+        return url.port == nil && url.user == nil && url.password == nil && sapPostingID(url.percentEncodedPath) != nil
     }
 
     /// Recognize private employers from their verified job boards.
