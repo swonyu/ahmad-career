@@ -2856,6 +2856,107 @@ final class CareerFinderUITests: XCTestCase {
     }
 
     @MainActor
+    func testManualSearchResultFiltersInEnglishAndArabic() {
+        verifyManualSearchResultFilters(largeText: false)
+    }
+
+    @MainActor
+    func testManualSearchResultFiltersAtLargestText() {
+        verifyManualSearchResultFilters(largeText: true)
+    }
+
+    @MainActor
+    private func verifyManualSearchResultFilters(largeText: Bool) {
+        for language in ["en", "ar"] {
+            let arabic = language == "ar"
+            let app = launch(largeText: largeText, languages: "(\(language))")
+            tab(arabic ? "البحث" : "Search", in: app)
+            let keyword = app.textFields["discovery.keywords"]
+            replace(keyword, with: "designer", in: app)
+            let location = app.textFields["discovery.location"]
+            replace(location, with: "Remote", in: app)
+            finishTyping(in: app)
+            let remoteSwitch = app.switches["discovery.remote"]
+            reveal(remoteSwitch, in: app)
+            let switchSide: CGFloat = arabic ? 0.1 : 0.9
+            remoteSwitch.coordinate(withNormalizedOffset: CGVector(dx: switchSide, dy: 0.5)).tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { remoteSwitch.value as? String == "1" }, .completed)
+            let search = app.buttons["discovery.search"]
+            reveal(search, in: app); search.tap()
+            let outcome = app.buttons["discovery.searchOutcome"]
+            reveal(outcome, in: app); outcome.tap()
+
+            let prefix = "discovery.resultFilters."
+            let count = app.staticTexts[prefix + "count"]
+            let title = app.buttons[prefix + "keywords"]
+            let city = app.buttons[prefix + "location"]
+            let remote = app.buttons[prefix + "remote"]
+            let clear = app.buttons[prefix + "clear"]
+            let update = app.buttons[prefix + "update"]
+            let pending = app.staticTexts[prefix + "pending"]
+            let designer = app.buttons["discovery.job.fixture-design"]
+            let engineer = app.buttons["discovery.job.fixture-engineer"]
+            let designerTitle = designer.staticTexts["Interface designer"]
+            let engineerTitle = engineer.staticTexts["Software engineer"]
+            let earlierDesigner = designer.staticTexts[arabic
+                ? "نتيجة سابقة · تحقق لدى جهة العمل" : "Previous result · check employer"]
+            let suffix = "\(largeText ? "largest" : "standard")-\(language)"
+            XCTAssertTrue(count.waitForExistence(timeout: 5))
+            capture("manual-search-active-filters-" + suffix, app: app)
+            XCTAssertEqual(count.label, arabic ? "مرشحات البحث" : "Search filters")
+            XCTAssertEqual((count.value as? String)?.compactMap(\.wholeNumberValue), [3])
+            XCTAssertEqual(title.value as? String, "designer")
+            XCTAssertEqual(city.value as? String, "Remote")
+            XCTAssertTrue(remote.label.contains(arabic ? "وظائف عن بُعد فقط" : "Remote roles only"))
+            if !largeText {
+                let viewport = contentViewport(in: app)
+                XCTAssertTrue([count, title, city, remote, clear].allSatisfy { viewport.contains($0.frame) },
+                              "All active filters are fully visible when the user opens results")
+                XCTAssertEqual(title.frame.midX > city.frame.midX, arabic,
+                               "The first control follows the app’s reading direction")
+            }
+            for action in [title, city, remote, clear] {
+                reveal(action, in: app)
+                XCTAssertGreaterThanOrEqual(min(action.frame.width, action.frame.height), 44 - 0.001)
+            }
+            reveal(city, in: app); city.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                !city.exists && (count.value as? String)?.compactMap(\.wholeNumberValue) == [2] &&
+                    title.exists && remote.exists && pending.exists && update.exists
+            }, .completed, "Removing a single filter keeps the other two and marks the old results")
+            XCTAssertEqual(count.label, arabic ? "تغييرات المرشحات المعلّقة" : "Pending filter changes")
+            reveal(update, in: app)
+            XCTAssertEqual(update.label, arabic ? "تحديث النتائج" : "Update results")
+            XCTAssertGreaterThanOrEqual(min(update.frame.width, update.frame.height), 44 - 0.001)
+            capture("manual-search-pending-filter-edits-" + suffix, app: app)
+            reveal(earlierDesigner, in: app)
+            XCTAssertTrue(earlierDesigner.exists,
+                          "The earlier listing remains visible and explicitly marked before the update")
+            revealTowardTop(update, in: app, swipes: 10)
+            update.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                !pending.exists && !update.exists && title.exists && remote.exists && !city.exists
+            }, .completed)
+            reveal(designerTitle, in: app)
+            XCTAssertTrue(designerTitle.exists && !engineer.exists, "The refreshed scope continues to match the designer fixture")
+
+            revealTowardTop(clear, in: app, swipes: 10); clear.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) {
+                (count.value as? String)?.compactMap(\.wholeNumberValue) == [0] && !title.exists && !city.exists &&
+                    !remote.exists && !clear.exists && pending.exists && update.exists
+            }, .completed, "One action clears all three editable criteria")
+            reveal(update, in: app); update.tap()
+            XCTAssertEqual(waitForObservation(timeout: 5) { !count.exists && !pending.exists && !update.exists }, .completed)
+            reveal(engineerTitle, in: app)
+            XCTAssertTrue(engineerTitle.exists, "Updating the cleared search adds the engineer fixture")
+            capture("manual-search-cleared-results-" + suffix, app: app)
+            revealTowardTop(designerTitle, in: app, swipes: 10)
+            XCTAssertTrue(designerTitle.exists, "The original designer fixture remains in the wider results")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testSavedDiscoveryPostingExcerptSurvivesOfflineRelaunch() {
         let fixtureID = UUID().uuidString
         let app = launch(id: fixtureID)

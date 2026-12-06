@@ -1202,6 +1202,7 @@
 "Paste a public Greenhouse or Lever employer board URL." = "Paste a public Greenhouse or Lever employer board URL.";
 "Paste some job-posting text to analyze." = "Paste some job-posting text to analyze.";
 "Pending" = "Pending";
+"Pending filter changes" = "Pending filter changes";
 "Permanent" = "Permanent";
 "Phone" = "Phone";
 "Phone (optional)" = "Phone (optional)";
@@ -2259,6 +2260,7 @@
 "Up to 5 MiB. The exact file and fingerprint appear in the application review." = "Up to 5 MiB. The exact file and fingerprint appear in the application review.";
 "Up to {0}" = "Up to {0}";
 "Update application record" = "Update application record";
+"Update results" = "Update results";
 "Update review with my choices" = "Update review with my choices";
 "Update to iOS 26 or later for more Chat features. Quick prompts still work." = "Update to iOS 26 or later for more Chat features. Quick prompts still work.";
 "Use 0 to 1,000,000 with at most two decimal places." = "Use 0 to 1,000,000 with at most two decimal places.";

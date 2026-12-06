@@ -1204,6 +1204,7 @@
     <string name="c_92f3c1be8415" formatted="false">"Paste a public Greenhouse or Lever employer board URL."</string>
     <string name="c_9b087c5bcc63" formatted="false">"Paste some job-posting text to analyze."</string>
     <string name="c_331551b0de41" formatted="false">"Pending"</string>
+    <string name="c_74772cd74bef" formatted="false">"Pending filter changes"</string>
     <string name="c_455a95491f40" formatted="false">"Permanent"</string>
     <string name="c_63dceb8800b2" formatted="false">"Phone"</string>
     <string name="c_35878f0bd6c1" formatted="false">"Phone (optional)"</string>
@@ -2261,6 +2262,7 @@
     <string name="c_b64f6fc4a5a3" formatted="false">"Up to 5 MiB. The exact file and fingerprint appear in the application review."</string>
     <string name="c_4900db854bad" formatted="false">"Up to {0}"</string>
     <string name="c_1d20b9e458e4" formatted="false">"Update application record"</string>
+    <string name="c_561568a8e0b2" formatted="false">"Update results"</string>
     <string name="c_2eff5414e244" formatted="false">"Update review with my choices"</string>
     <string name="c_ab278039171c" formatted="false">"Update to iOS 26 or later for more Chat features. Quick prompts still work."</string>
     <string name="c_ab21975e2b55" formatted="false">"Use 0 to 1,000,000 with at most two decimal places."</string>
