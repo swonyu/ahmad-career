@@ -6,7 +6,15 @@ import Foundation
 @MainActor
 final class AcceptanceApplicationHistory: MobileApplicationServing {
     let origin = URL(string: "https://career-ui.example")!
-    let workspaceID = "offline-cv-history-workspace"
+    private enum ReceiptProof: String { case controls, malformed }
+    private let receiptProof = ProcessInfo.processInfo.environment["CAREER_UI_RECEIPT_PROOF"].flatMap(ReceiptProof.init(rawValue:))
+
+    var workspaceID: String {
+        receiptProof.map { "offline-receipt-proof-" + $0.rawValue } ?? "offline-cv-history-workspace"
+    }
+    private var credentialAccount: String {
+        receiptProof.map { "offline-receipt-proof-" + $0.rawValue } ?? "offline-cv-history"
+    }
     var token: String?
     private let root: URL
     private let offline: Bool
@@ -69,13 +77,33 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
         return value
     }
     private var attempts: [[String: ApplicationValue]] {
+        let prepared = attempt("prepared", title: "Earlier draft with CV-A", state: "ready")
+        if let receiptProof {
+            switch receiptProof {
+            case .controls:
+                var live = attempt("receipt-proof-live", title: "Fictional live receipt control", state: "confirmed", evidence: "live")
+                live["mode"] = .string("live")
+                var test = attempt("receipt-proof-test", title: "Fictional test receipt control", state: "confirmed")
+                test["mode"] = .string("test")
+                return [prepared, live, test]
+            case .malformed:
+                var contradictory = attempt("receipt-proof-contradictory", title: "Fictional contradictory receipt",
+                                            state: "confirmed", evidence: "live")
+                contradictory["mode"] = .string("test")
+                var controlOnly = attempt("receipt-proof-control-only", title: "Fictional control-only receipt",
+                                          state: "confirmed", evidence: "live")
+                controlOnly["mode"] = .string("live")
+                controlOnly["applicationId"] = .string("\u{0000}")
+                return [prepared, contradictory, controlOnly]
+            }
+        }
         // The production activity list reverses service order, so old A is first.
         let existing = [attempt("legacy", title: "Legacy history without CV", state: "uncertain", filename: nil, revision: nil),
          attempt("hidden", title: "Legacy receipt with hidden PDF name", state: "confirmed", filename: "\u{feff}.pdf"),
          attempt("confirmed", title: "Synthetic confirmed example", state: "confirmed", evidence: "live"),
          attempt("uncertain", title: "Uncertain history example", state: "uncertain"),
          attempt("test", title: "Synthetic test receipt", state: "confirmed"),
-         attempt("prepared", title: "Earlier draft with CV-A", state: "ready")]
+         prepared]
         guard outcomeTruth else { return existing }
         var malformed = attempt("malformed", title: "Synthetic malformed receipt", state: "confirmed", evidence: "live")
         malformed["confirmedAt"] = .string("not-a-date")
@@ -95,7 +123,7 @@ final class AcceptanceApplicationHistory: MobileApplicationServing {
         guard !FileManager.default.fileExists(atPath: file.path) else { return }
         var state = PhoneApplicationState()
         state.connect(address: origin.absoluteString, workspace: workspaceID,
-                      account: "offline-cv-history", server: try ApplicationServerProfile(profile))
+                      account: credentialAccount, server: try ApplicationServerProfile(profile))
         var record = PhoneOpportunityRecord(scope: state.recordScope, job: PhoneRecordJob(manualJob))
         record.id = manualRecordID; record.updatedAt = recordedAt
         record.note = "Synthetic private reminder. No employer was contacted."
