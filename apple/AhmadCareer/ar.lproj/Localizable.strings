@@ -68,6 +68,7 @@
 "A watched-search check is already running. Try again when it finishes." = "يجري التحقق من البحث المحفوظ الآن. حاول مجددًا بعد انتهائه.";
 "APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n" = "إعداد طلب التقديم — {0}\n{1} · {2}\n{3}{4}\n\nتاريخ التحقق لدى جهة العمل: {5}\nالموعد النهائي المنشور: {6}\nتستخدم المواعيد النهائية التي تتضمن التاريخ فقط أيام التقويم حسب توقيت الرياض. لا تثبت عمليات التحقق السابقة أو المواعيد النهائية المنشورة التوفر الحالي؛ تحقق مجددًا لدى جهة العمل.\n\nالملاءمة: {7}\n{8}\n\nتأكد أولًا من:\n";
 "APPLICATIONS" = "الطلبات";
+"Abha" = "أبها";
 "About you" = "نبذة عنك";
 "Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked." = "تعذّر تأكيد قبول الطلب. تحقق من سجلات جهة العمل قبل التفكير في تقديم طلب آخر. إعادة الإرسال التلقائية محظورة.";
 "Account actions open in your browser. Disconnecting does not delete cloud records or employer applications." = "تُفتح إجراءات الحساب في متصفحك. فصل الاتصال لا يحذف السجلات السحابية أو طلباتك لدى جهات العمل.";
@@ -118,8 +119,11 @@
 "After a successful search, ask “Watch this search” in Chat." = "بعد نجاح البحث، اكتب «راقب هذا البحث» في المحادثة.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "بعد الاتصال، يتيح لك «الملف الشخصي» مراجعة مسودة هاتف منفصلة ونسخها. يلزم وجود تكامل مفعّل مع جهات العمل وموافقتك قبل أن يتمكن Career Finder من إرسال طلب تقديم.";
 "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "بعد تسجيل الدخول، أدخل رمز الربط لمرة واحدة لربط هذا الآيفون. يمكنك أيضًا استخدام التطبيق دون حساب.";
+"Al Kharj" = "الخرج";
+"Al Ula" = "العلا";
 "Alerts" = "التنبيهات";
 "All" = "الكل";
+"All Saudi cities" = "كل مدن السعودية";
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "عولجت جميع النتائج المؤهلة ضمن دفعات راجعتها. تحقّق من الإيصالات لمعرفة النتائج الفعلية.";
 "All roles" = "جميع الوظائف";
 "All sectors" = "كل القطاعات";
@@ -258,6 +262,7 @@
 "Blank means no minimum" = "اتركه فارغًا لعدم تحديد حد أدنى";
 "Blocked" = "محظور";
 "Browse public employer boards without an account, or save a public job link from any country or profession." = "تصفح صفحات وظائف عامة لجهات العمل دون حساب، أو احفظ رابط وظيفة عامًا من أي بلد أو مهنة.";
+"Buraidah" = "بريدة";
 "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n" = "CAREER FINDER — ملاحظات التقديم\nالتاريخ المرجعي للبحث السابق (للسجلات المحتفظ بها فقط): {0}\n\n";
 "CV" = "السيرة الذاتية";
 "CV filename (optional)" = "اسم ملف السيرة الذاتية (اختياري)";
@@ -532,6 +537,7 @@
 "Current saved details" = "التفاصيل المحفوظة حاليًا";
 "Current search · {0} results" = "نتائج البحث الحالي · {0}";
 "Daily" = "يومي";
+"Dammam" = "الدمام";
 "Dark" = "داكن";
 "Date not set" = "لم يُحدَّد تاريخ";
 "Dates you set in your private records. Closed applications are hidden here." = "تواريخ حددتها في سجلاتك الخاصة. تُخفى الطلبات المغلقة هنا.";
@@ -554,6 +560,7 @@
 "Device language" = "لغة الجهاز";
 "Device time zone (" = "المنطقة الزمنية للجهاز (";
 "Device time zone ({0})" = "المنطقة الزمنية للجهاز ({0})";
+"Dhahran" = "الظهران";
 "Discard" = "تجاهل";
 "Discard changes" = "تجاهل التغييرات";
 "Discard changes and go back" = "تجاهل التغييرات والرجوع";
@@ -766,6 +773,8 @@
 "Grouped by employer" = "مجمّعة حسب جهة العمل";
 "HRDF co-op guidance, if applicable" = "إرشادات هدف للتدريب التعاوني، إن كانت تنطبق";
 "HTTPS service address" = "عنوان الخدمة ببروتوكول HTTPS";
+"Hafar Al Batin" = "حفر الباطن";
+"Hail" = "حائل";
 "Hays 2025 guide · page 38" = "دليل Hays 2025 · الصفحة 38";
 "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges." = "Hays 2025: إجمالي الأجر الثابت الشهري، بما فيه البدلات الثابتة، استنادًا إلى بيانات الربع الرابع من 2024 للسوق السعودية عمومًا. هذه ليست نطاقات للراتب الأساسي.";
 "Headline" = "العنوان المهني";
@@ -795,6 +804,7 @@
 "Historical text evidence does not match its displayed field." = "لا يطابق سجل النص الأصلي الحقل المعروض.";
 "Historical text is displayed with explicit Unicode escapes. The original units remain in a verified recovery file. Affected details must be repaired before new applications." = "يظهر النص القديم بصيغ Unicode واضحة. تبقى الرموز الأصلية في ملف استرداد موثّق. أصلح التفاصيل المتأثرة قبل إعداد طلبات جديدة.";
 "Historical text path is not a container." = "تعذّر الوصول إلى موضع النص السابق.";
+"Hofuf" = "الهفوف";
 "Hosted service privacy policy" = "سياسة خصوصية الخدمة المستضافة";
 "How many follow-ups are due?" = "كم متابعة مستحقة اليوم؟";
 "How your data is kept" = "كيف تُحفظ بياناتك";
@@ -836,6 +846,8 @@
 "Invalid historical text path." = "موضع النص السابق غير صالح.";
 "Invalid private record name." = "اسم السجل الخاص غير صالح.";
 "Invalid recovery area." = "منطقة الاسترجاع غير صالحة.";
+"Jazan" = "جازان";
+"Jeddah" = "جدة";
 "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0" = "بيانات الوظائف من Headcount Labs ‏(headcountlabs.com) · ‏ODbL 1.0";
 "Job follow-up" = "متابعة طلب توظيف";
 "Job link" = "رابط الوظيفة";
@@ -852,6 +864,7 @@
 "Jobs needing answers · {0}" = "وظائف تحتاج إلى إجابات · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "الوظائف المحفوظة من «البحث» وروابطك جاهزة في مساحة عمل التقديم. تبقى سجلات التخطيط السابقة متاحة أدناه.";
 "Jobs you mark Closed appear here." = "تظهر هنا الوظائف التي تحددها على أنها مغلقة.";
+"Jubail" = "الجبيل";
 "Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish." = "أبقِ Career Finder مفتوحًا لمتابعة مجموعة الطلبات التي وافقت عليها. مغادرة التطبيق توقف الطلب التالي مؤقتًا؛ وقد يكتمل طلب سبق إرساله.";
 "Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service." = "أبقِ Career Finder مفتوحًا لمتابعة قائمة الانتظار. إغلاقه يعلّق الإرسالات اللاحقة؛ وقد يكتمل طلب بدأ إرساله بالفعل. تبقى الإيصالات لدى الخدمة.";
 "Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved." = "احتفظ بنسخة من أي نص مسودة تحتاج إليه، ثم ألغِ التحرير وأعِد فتح هذا المحرّر لاستخدام أحدث ملف شخصي. لم تُحفَظ مسودتك.";
@@ -897,6 +910,8 @@
 "Keep your unfinished record?" = "هل تريد الاحتفاظ بسجلك غير المكتمل؟";
 "Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file." = "الاحتفاظ بمسودتك لا يرفعها. راجع السيرة الذاتية ثم اضغط «حفظ». إذا لم تتغير السيرة الذاتية، فسيُستخدم ملف الخدمة الحالي.";
 "Kept when a new private storage area was created. Review it before merging; the earlier encrypted file stays preserved until you explicitly delete this copy." = "تم الاحتفاظ بها عند إنشاء منطقة تخزين خاصة جديدة. راجعها قبل الدمج؛ يبقى الملف المشفر السابق محفوظًا حتى تحذف هذه النسخة صراحةً.";
+"Khafji" = "الخفجي";
+"Khobar" = "الخبر";
 "Language" = "اللغة";
 "Language changes only this app’s display. Your saved data and account stay the same." = "يتغير عرض هذا التطبيق فقط عند تغيير اللغة. تبقى بياناتك المحفوظة وحسابك كما هما.";
 "Last checked" = "آخر تحقق";
@@ -951,6 +966,8 @@
 "Location text (optional)" = "نص الموقع (اختياري)";
 "Log in with Google" = "تسجيل الدخول باستخدام Google";
 "Log in with LinkedIn" = "تسجيل الدخول باستخدام LinkedIn";
+"Madinah" = "المدينة المنورة";
+"Makkah" = "مكة المكرمة";
 "Manage account" = "إدارة الحساب";
 "Manage account and delete hosted data" = "إدارة الحساب وحذف البيانات المستضافة";
 "Manage application connection" = "إدارة اتصال التقديم";
@@ -979,6 +996,7 @@
 "Monthly fixed amounts" = "مبالغ شهرية ثابتة";
 "More Chat features aren’t ready yet. Quick prompts still work." = "بعض ميزات المحادثة غير جاهزة بعد. الطلبات الجاهزة متاحة.";
 "More openings" = "فرص أخرى";
+"Najran" = "نجران";
 "Name" = "الاسم";
 "Name added" = "أُضيف الاسم";
 "Name needed" = "الاسم مطلوب";
@@ -1805,6 +1823,8 @@
 "System" = "النظام";
 "System follows your device appearance. This choice is saved only on this phone." = "يتّبع خيار «النظام» مظهر جهازك. يُحفَظ هذا الاختيار على هذا الهاتف فقط.";
 "TEST WORKSPACE" = "مساحة عمل اختبارية";
+"Tabuk" = "تبوك";
+"Taif" = "الطائف";
 "Tailor your evidence" = "خصّص أمثلة خبرتك";
 "Tamheer" = "تمهير";
 "Tap the gear to open Settings." = "اضغط على رمز الترس لفتح الإعدادات.";
@@ -2366,6 +2386,7 @@
 "YOUR OWN SHORTLIST" = "قائمتك المختصرة الخاصة";
 "YOUR PROFILE" = "ملفك الشخصي";
 "YYYY-MM-DD, or leave blank" = "YYYY-MM-DD، أو اتركه فارغًا";
+"Yanbu" = "ينبع";
 "Yes" = "نعم";
 "You can close this form and keep an unfinished draft on this phone, even if some fields are blank." = "يمكنك إغلاق هذا النموذج والاحتفاظ بمسودة غير مكتملة على هذا الهاتف، حتى لو كانت بعض الحقول فارغة.";
 "You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending." = "يمكنك استكشاف الوظائف وحفظها، ثم التقديم مباشرةً على موقع كل جهة عمل. تحتاج الخدمة المخصصة إلى تكامل مفعّل ومصرّح به مع جهة العمل، وإلى موافقتك على التفاصيل التي راجعتها. إعداد المراجعة لا يفعّل الإرسال التلقائي.";

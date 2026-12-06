@@ -68,6 +68,7 @@
 "A watched-search check is already running. Try again when it finishes." = "A watched-search check is already running. Try again when it finishes.";
 "APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n" = "APPLICATION PREPARATION — {0}\n{1} · {2}\n{3}{4}\n\nEmployer checked: {5}\nListed deadline: {6}\nDate-only deadlines use Riyadh calendar days. Past checks and listed deadlines do not establish current availability; recheck with the employer.\n\nFit: {7}\n{8}\n\nConfirm first:\n";
 "APPLICATIONS" = "APPLICATIONS";
+"Abha" = "Abha";
 "About you" = "About you";
 "Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked." = "Acceptance could not be confirmed. Check the employer’s records before considering another application. Automatic resubmission is blocked.";
 "Account actions open in your browser. Disconnecting does not delete cloud records or employer applications." = "Account actions open in your browser. Disconnecting does not delete cloud records or employer applications.";
@@ -118,8 +119,11 @@
 "After a successful search, ask “Watch this search” in Chat." = "After a successful search, ask “Watch this search” in Chat.";
 "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application." = "After connecting, Profile lets you review and copy a separate phone draft. Employers need an enabled integration and your approval before Career Finder can send an application.";
 "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account." = "After signing in, enter your one-time code to connect this iPhone. You can also use the app without an account.";
+"Al Kharj" = "Al Kharj";
+"Al Ula" = "Al Ula";
 "Alerts" = "Alerts";
 "All" = "All";
+"All Saudi cities" = "All Saudi cities";
 "All eligible results were handled in reviewed batches. Check receipts for actual outcomes." = "All eligible results were handled in reviewed batches. Check receipts for actual outcomes.";
 "All roles" = "All roles";
 "All sectors" = "All sectors";
@@ -258,6 +262,7 @@
 "Blank means no minimum" = "Blank means no minimum";
 "Blocked" = "Blocked";
 "Browse public employer boards without an account, or save a public job link from any country or profession." = "Browse public employer boards without an account, or save a public job link from any country or profession.";
+"Buraidah" = "Buraidah";
 "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n" = "CAREER FINDER — APPLICATION NOTES\nLegacy research reference date (retained records only): {0}\n\n";
 "CV" = "CV";
 "CV filename (optional)" = "CV filename (optional)";
@@ -532,6 +537,7 @@
 "Current saved details" = "Current saved details";
 "Current search · {0} results" = "Current search · {0} results";
 "Daily" = "Daily";
+"Dammam" = "Dammam";
 "Dark" = "Dark";
 "Date not set" = "Date not set";
 "Dates you set in your private records. Closed applications are hidden here." = "Dates you set in your private records. Closed applications are hidden here.";
@@ -554,6 +560,7 @@
 "Device language" = "Device language";
 "Device time zone (" = "Device time zone (";
 "Device time zone ({0})" = "Device time zone ({0})";
+"Dhahran" = "Dhahran";
 "Discard" = "Discard";
 "Discard changes" = "Discard changes";
 "Discard changes and go back" = "Discard changes and go back";
@@ -766,6 +773,8 @@
 "Grouped by employer" = "Grouped by employer";
 "HRDF co-op guidance, if applicable" = "HRDF co-op guidance, if applicable";
 "HTTPS service address" = "HTTPS service address";
+"Hafar Al Batin" = "Hafar Al Batin";
+"Hail" = "Hail";
 "Hays 2025 guide · page 38" = "Hays 2025 guide · page 38";
 "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges." = "Hays 2025: total fixed monthly package, including fixed allowances, using Q4 2024 data for the broad Saudi market. These are not basic-salary ranges.";
 "Headline" = "Headline";
@@ -795,6 +804,7 @@
 "Historical text evidence does not match its displayed field." = "Historical text evidence does not match its displayed field.";
 "Historical text is displayed with explicit Unicode escapes. The original units remain in a verified recovery file. Affected details must be repaired before new applications." = "Historical text is displayed with explicit Unicode escapes. The original units remain in a verified recovery file. Affected details must be repaired before new applications.";
 "Historical text path is not a container." = "Historical text path is not a container.";
+"Hofuf" = "Hofuf";
 "Hosted service privacy policy" = "Hosted service privacy policy";
 "How many follow-ups are due?" = "How many follow-ups are due?";
 "How your data is kept" = "How your data is kept";
@@ -836,6 +846,8 @@
 "Invalid historical text path." = "Invalid historical text path.";
 "Invalid private record name." = "Invalid private record name.";
 "Invalid recovery area." = "Invalid recovery area.";
+"Jazan" = "Jazan";
+"Jeddah" = "Jeddah";
 "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0" = "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0";
 "Job follow-up" = "Job follow-up";
 "Job link" = "Job link";
@@ -852,6 +864,7 @@
 "Jobs needing answers · {0}" = "Jobs needing answers · {0}";
 "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below." = "Jobs saved from Search and your own links are ready in the application workspace. Earlier planning records remain available below.";
 "Jobs you mark Closed appear here." = "Jobs you mark Closed appear here.";
+"Jubail" = "Jubail";
 "Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish." = "Keep Career Finder open to continue the approved batch. Leaving the app pauses the next request; an application already sent may still finish.";
 "Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service." = "Keep Career Finder open to continue the queue. Closing it pauses further sends; a request already sent may still finish. Receipts stay with the service.";
 "Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved." = "Keep a copy of any draft text you need, then cancel and reopen this editor to use the latest profile. Your draft has not been saved.";
@@ -897,6 +910,8 @@
 "Keep your unfinished record?" = "Keep your unfinished record?";
 "Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file." = "Keeping your draft does not upload it. Review the CV and then tap Save. An unchanged CV will use the current service file.";
 "Kept when a new private storage area was created. Review it before merging; the earlier encrypted file stays preserved until you explicitly delete this copy." = "Kept when a new private storage area was created. Review it before merging; the earlier encrypted file stays preserved until you explicitly delete this copy.";
+"Khafji" = "Khafji";
+"Khobar" = "Khobar";
 "Language" = "Language";
 "Language changes only this app’s display. Your saved data and account stay the same." = "Language changes only this app’s display. Your saved data and account stay the same.";
 "Last checked" = "Last checked";
@@ -951,6 +966,8 @@
 "Location text (optional)" = "Location text (optional)";
 "Log in with Google" = "Log in with Google";
 "Log in with LinkedIn" = "Log in with LinkedIn";
+"Madinah" = "Madinah";
+"Makkah" = "Makkah";
 "Manage account" = "Manage account";
 "Manage account and delete hosted data" = "Manage account and delete hosted data";
 "Manage application connection" = "Manage application connection";
@@ -979,6 +996,7 @@
 "Monthly fixed amounts" = "Monthly fixed amounts";
 "More Chat features aren’t ready yet. Quick prompts still work." = "More Chat features aren’t ready yet. Quick prompts still work.";
 "More openings" = "More openings";
+"Najran" = "Najran";
 "Name" = "Name";
 "Name added" = "Name added";
 "Name needed" = "Name needed";
@@ -1805,6 +1823,8 @@
 "System" = "System";
 "System follows your device appearance. This choice is saved only on this phone." = "System follows your device appearance. This choice is saved only on this phone.";
 "TEST WORKSPACE" = "TEST WORKSPACE";
+"Tabuk" = "Tabuk";
+"Taif" = "Taif";
 "Tailor your evidence" = "Tailor your evidence";
 "Tamheer" = "Tamheer";
 "Tap the gear to open Settings." = "Tap the gear to open Settings.";
@@ -2366,6 +2386,7 @@
 "YOUR OWN SHORTLIST" = "YOUR OWN SHORTLIST";
 "YOUR PROFILE" = "YOUR PROFILE";
 "YYYY-MM-DD, or leave blank" = "YYYY-MM-DD, or leave blank";
+"Yanbu" = "Yanbu";
 "Yes" = "Yes";
 "You can close this form and keep an unfinished draft on this phone, even if some fields are blank." = "You can close this form and keep an unfinished draft on this phone, even if some fields are blank.";
 "You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending." = "You can discover and save jobs, then apply directly on each employer’s site. A custom service needs an activated, authorized employer integration and your approval of the reviewed details. Preparing a review does not enable automatic sending.";

@@ -29,6 +29,57 @@ func nativeDiscoverySummary(_ query: DiscoveryQuery, appCopy: (String) -> String
      appCopy(query.remoteOnly ? "Remote evidence" : "Any work arrangement")].joined(separator: " · ")
 }
 
+/// An optional restriction over already accepted Saudi CV results. The CV city
+/// still affects ranking only; nil keeps every accepted Saudi location visible.
+struct NativeCVResultCityFilter {
+    let city: String?
+    private let matcher: NSRegularExpression?
+
+    init(city: String? = nil) {
+        self.city = city
+        matcher = SaudiJobLocation.preferredCityMatcher(for: city)
+    }
+
+    func includes(_ job: DiscoveryJob) -> Bool {
+        guard city != nil else { return true }
+        return includes(worksites: SaudiJobLocation.saudiWorksites(job.location, country: job.country))
+    }
+
+    private func includes(worksites: [String]) -> Bool {
+        matcher.map { SaudiJobLocation.matchesCity(worksites, using: $0) } ?? false
+    }
+
+    // City labels only: province/region and nationwide postings stay under All Saudi cities.
+    private static let cities = [
+        "Riyadh", "Jeddah", "Dammam", "Khobar", "Dhahran", "Makkah", "Madinah", "Taif",
+        "Tabuk", "Abha", "Jubail", "Yanbu", "Buraidah", "Hail", "Jazan", "Najran",
+        "Hofuf", "Al Ula", "Al Kharj", "Khafji", "Hafar Al Batin"
+    ].map { NativeCVResultCityFilter(city: $0) }
+
+    static func choices(jobs: [DiscoveryJob], cvCity: String?) -> [String] {
+        // Derive options from the same eligible worksite segments used by CV matching.
+        // A foreign or excluded alternative in an accepted posting must not add a city.
+        let worksites = jobs.flatMap { SaudiJobLocation.saudiWorksites($0.location, country: $0.country) }
+        let cvWorksites = cvCity.map { SaudiJobLocation.saudiWorksites($0, country: "SA") } ?? []
+        let cvMatcher = cvWorksites.isEmpty ? nil : SaudiJobLocation.preferredCityMatcher(for: cvCity)
+        func isCVCity(_ name: String) -> Bool {
+            cvMatcher.map {
+                SaudiJobLocation.matchesCity(SaudiJobLocation.saudiWorksites(name, country: "SA"), using: $0)
+            } ?? false
+        }
+        var choices = cities.compactMap { choice -> String? in
+            guard let name = choice.city else { return nil }
+            return choice.includes(worksites: worksites) || isCVCity(name) ? name : nil
+        }
+        // Keep an existing raw CV-city action such as Arar without guessing cities
+        // from a job's region text. Known/combined CV aliases use canonical choices.
+        if let cvCity, cvMatcher != nil, !cities.compactMap(\.city).contains(where: isCVCity) {
+            choices.insert(cvCity, at: 0)
+        }
+        return choices
+    }
+}
+
 #if os(iOS)
 import PDFKit
 import SwiftUI
@@ -124,11 +175,11 @@ struct NativeCVJobResults: View {
     @EnvironmentObject private var navigation: NativeCareerNavigation
     @NativeLocalization private var l10n
     @State private var sector = Sector.all
-    @State private var cityOnly = false
-    private var filtersActive: Bool { sector != .all || cityOnly }
+    @State private var cityFilter = NativeCVResultCityFilter()
+    private var filtersActive: Bool { sector != .all || cityFilter.city != nil }
 
     var body: some View {
-        let visible = search.results.filter { sector.includes($0.employerType) && (!cityOnly || $0.inCVCity) }
+        let visible = search.results.filter { sector.includes($0.employerType) && cityFilter.includes($0.job) }
         let matches = visible.filter(\.basis.direct)
         let otherJobs = visible.filter { !$0.basis.direct }
         VStack(spacing: 0) {
@@ -220,7 +271,7 @@ struct NativeCVJobResults: View {
     }
 
     private var filterSummary: String {
-        [l10n(sector.rawValue), cityOnly ? search.cvCity : nil].compactMap { $0 }.joined(separator: " · ")
+        [l10n(sector.rawValue), l10n(cityFilter.city ?? "All Saudi cities")].joined(separator: " · ")
     }
 
     private var activeFilterControls: some View {
@@ -247,9 +298,9 @@ struct NativeCVJobResults: View {
 
     @ViewBuilder
     private var activeFilterButtons: some View {
-        if cityOnly, let city = search.cvCity {
-            activeFilterButton("City", value: city, identifier: "cvResults.removeCityFilter") {
-                cityOnly = false
+        if let city = cityFilter.city {
+            activeFilterButton("City", value: l10n(city), identifier: "cvResults.removeCityFilter") {
+                cityFilter = NativeCVResultCityFilter()
             }
         }
         if sector != .all {
@@ -314,11 +365,19 @@ struct NativeCVJobResults: View {
                     }
                 }
             }
-            if let city = search.cvCity {
-                let title = l10n.format("Only show {0}", [city])
-                Button { cityOnly.toggle() } label: {
-                    if cityOnly { Label(title, systemImage: "checkmark") }
-                    else { Text(title) }
+            Section(l10n("City")) {
+                Button { cityFilter = NativeCVResultCityFilter() } label: {
+                    if cityFilter.city == nil { Label(l10n("All Saudi cities"), systemImage: "checkmark") }
+                    else { Text(l10n("All Saudi cities")) }
+                }
+                .accessibilityIdentifier("cvResults.city.all")
+                ForEach(cityChoices, id: \.self) { city in
+                    let title = l10n.format("Only show {0}", [l10n(city)])
+                    Button { cityFilter = NativeCVResultCityFilter(city: city) } label: {
+                        if cityFilter.city == city { Label(title, systemImage: "checkmark") }
+                        else { Text(title) }
+                    }
+                    .accessibilityIdentifier("cvResults.city." + city)
                 }
             }
             if filtersActive { Button(l10n("Clear search filters"), action: clearFilters) }
@@ -330,9 +389,15 @@ struct NativeCVJobResults: View {
         .accessibilityIdentifier("cvResults.filters")
     }
 
+    private var cityChoices: [String] {
+        var choices = NativeCVResultCityFilter.choices(jobs: search.results.map(\.job), cvCity: search.cvCity)
+        if let selected = cityFilter.city, !choices.contains(selected) { choices.append(selected) }
+        return choices
+    }
+
     private func clearFilters() {
         sector = .all
-        cityOnly = false
+        cityFilter = NativeCVResultCityFilter()
     }
 
     private func jobs(_ results: [CVJobSearch.Result], title: String) -> some View {
