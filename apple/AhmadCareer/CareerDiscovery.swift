@@ -737,7 +737,11 @@ enum SaudiJobLocation {
                           "doha", "الدوحة", "manama", "المنامة", "muscat", "مسقط"])
         for region in Locale.Region.isoRegions where region.identifier != "SA" && region.identifier.count == 2 {
             for locale in locales {
-                if let name = locale.localizedString(forRegionCode: region.identifier) { fields.insert(normalized(name)) }
+                if let name = locale.localizedString(forRegionCode: region.identifier) {
+                    let field = normalized(name)
+                    fields.insert(field)
+                    if field.contains(" & ") { fields.insert(field.replacingOccurrences(of: " & ", with: " and ")) }
+                }
             }
         }
         return fields

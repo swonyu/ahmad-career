@@ -1595,7 +1595,8 @@ private final class DiscoverySuite {
     private func runSaudiWorksiteEvidenceChecks() throws {
         let fixtures: [(String, String?, Bool)] = [
             ("Dubai, United Arab Emirates", "SA", false), ("دبي، الإمارات العربية المتحدة", "SA", false),
-            ("Lyon, France", "SA", false), ("Port of Spain, Trinidad and Tobago", "SA", false), ("Riyadh, UAE", "SA", false), ("Dubai", "SA", false),
+            ("Lyon, France", "SA", false), ("La Brea, Trinidad and Tobago", "SA", false),
+            ("Sarajevo, Bosnia & Herzegovina", "SA", false), ("Riyadh, UAE", "SA", false), ("Dubai", "SA", false),
             ("Outside Riyadh, Saudi Arabia", "SA", true), ("خارج الرياض، السعودية", nil, true),
             ("Outside Riyadh", nil, false), ("Outside of the Kingdom of Saudi Arabia", "SA", false),
             ("خارج المملكة العربية السعودية", "SA", false), ("Remote within Saudi Arabia", "SA", true),
