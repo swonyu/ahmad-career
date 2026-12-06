@@ -341,16 +341,21 @@ struct NativeCVJobResults: View {
         .accessibilityIdentifier("cvResults.activeFilters")
     }
 
+    @ViewBuilder
     private var filterActions: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                editFiltersButton
-                clearFiltersButton
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 2) {
-                editFiltersButton
-                clearFiltersButton
+        if dynamicTypeSize.isAccessibilitySize {
+            clearFiltersButton
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    editFiltersButton
+                    clearFiltersButton
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 2) {
+                    editFiltersButton
+                    clearFiltersButton
+                }
             }
         }
     }
@@ -392,11 +397,14 @@ struct NativeCVJobResults: View {
                     if showsCaption && !dynamicTypeSize.isAccessibilitySize {
                         Text(l10n(title)).font(.caption).foregroundStyle(NativeDesign.muted)
                     }
-                    Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(NativeDesign.accent)
+                    Text(value)
+                        .font((dynamicTypeSize.isAccessibilitySize ? Font.caption : .subheadline).weight(.semibold))
+                        .foregroundStyle(NativeDesign.accent)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(NativeDesign.accent)
                     .accessibilityHidden(true)
             }
@@ -416,7 +424,7 @@ struct NativeCVJobResults: View {
     private var clearFiltersButton: some View {
         Button(action: clearFilters) {
             Text(l10n.format("Clear {0}", [l10n("All")]))
-                .font(.subheadline)
+                .font(dynamicTypeSize.isAccessibilitySize ? .caption : .subheadline)
                 .foregroundStyle(NativeDesign.accent)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
