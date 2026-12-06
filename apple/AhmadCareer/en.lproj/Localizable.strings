@@ -853,7 +853,7 @@
 "Invalid recovery area." = "Invalid recovery area.";
 "Jazan" = "Jazan";
 "Jeddah" = "Jeddah";
-"Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0" = "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0";
+"Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps." = "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps.";
 "Job follow-up" = "Job follow-up";
 "Job link" = "Job link";
 "Job links and applications" = "Job links and applications";

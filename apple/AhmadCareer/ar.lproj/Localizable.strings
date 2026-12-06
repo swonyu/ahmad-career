@@ -853,7 +853,7 @@
 "Invalid recovery area." = "منطقة الاسترجاع غير صالحة.";
 "Jazan" = "جازان";
 "Jeddah" = "جدة";
-"Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0" = "بيانات الوظائف من Headcount Labs ‏(headcountlabs.com) · ‏ODbL 1.0";
+"Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps." = "بيانات الوظائف: Headcount Labs (https://headcountlabs.com)، ODbL 1.0. أوصاف الوظائف ملك لأصحاب العمل. بيانات المواقع © مساهمو OpenStreetMap و Overture Maps.";
 "Job follow-up" = "متابعة طلب توظيف";
 "Job link" = "رابط الوظيفة";
 "Job links and applications" = "روابط الوظائف وطلبات التوظيف";

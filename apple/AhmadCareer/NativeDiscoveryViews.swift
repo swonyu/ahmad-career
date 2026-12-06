@@ -23,14 +23,16 @@ enum NativeEmployerInitial {
 /// Keep the translated credit and its direction controls intact while making
 /// the data provider and licence available from both results and job details.
 enum NativeJobSourceCredit {
-    static let key = "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0"
+    static let key = "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps."
 
     static func headcount(localize: (String) -> String) -> AttributedString {
         var credit = AttributedString(localize(key))
         let destinations = [
             ("Headcount Labs", "https://headcountlabs.com/"),
-            ("headcountlabs.com", "https://headcountlabs.com/"),
-            ("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/")
+            ("https://headcountlabs.com", "https://headcountlabs.com/"),
+            ("ODbL 1.0", "https://opendatacommons.org/licenses/odbl/1-0/"),
+            ("OpenStreetMap", "https://www.openstreetmap.org/copyright"),
+            ("Overture Maps", "https://overturemaps.org/")
         ]
         for (label, address) in destinations {
             if let range = credit.range(of: label), let url = URL(string: address) {

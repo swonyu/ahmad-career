@@ -894,7 +894,7 @@ private fun nativeCopyIds5(): Map<String, Int> = mapOf(
     "Invalid recovery area." to R.string.c_e61136029d34,
     "Jazan" to R.string.c_259409fbe5e0,
     "Jeddah" to R.string.c_18eda641db88,
-    "Job data from Headcount Labs (headcountlabs.com) · ODbL 1.0" to R.string.c_ea32d37eb8c6,
+    "Job data: Headcount Labs (https://headcountlabs.com), ODbL 1.0. Job descriptions belong to their employers. Location data © OpenStreetMap contributors and Overture Maps." to R.string.c_c31b1e224356,
     "Job follow-up" to R.string.c_3d1c53ed238d,
     "Job link" to R.string.c_cdcf2e42a160,
     "Job links and applications" to R.string.c_0566beae4451,
