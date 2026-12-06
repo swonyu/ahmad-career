@@ -486,15 +486,15 @@ try{
     assert.equal(resumed.status, 200);
     assert.equal(requests, 2);
   });
-  await check('Public catalog includes Tamara and four default boards and works without an account',async()=>{
-    const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,4);assert.equal(result.data.limits.pageSize,50);
-    assert(result.data.defaultSources.includes('greenhouse:freenome'));assert(result.data.defaultSources.includes('lever:global:spotify'));assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
+  await check('Public catalog defaults to Saudi employer boards and works without an account',async()=>{
+    const result=await call({path:'/api/discovery/sources',environment:{}});assert.equal(result.status,200);assert.equal(result.data.version,1);assert(result.data.sources.some(source=>source.id==='greenhouse:tamara'&&source.name==='Tamara'));assert.equal(result.data.defaultSources.length,3);assert.equal(result.data.limits.pageSize,50);
+    assert.deepEqual(result.data.defaultSources,['greenhouse:tamara','greenhouse:brkz','lever:global:soum']);assert.equal(calls.length,0);assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM workspaces').first()).n,0);
     assert.equal((await call({method:'HEAD'})).status,405);assert.equal((await call({method:'POST'})).status,405);assert.equal((await call({headers:{origin:'https://unrelated.example'}})).status,403);assert.equal((await call({headers:{host:'unrelated.example'}})).status,403);
   });
   await check('Phone client accepts actual default-board and EU search responses without a catalog-only region field',async()=>{
     const catalog=await call({path:'/api/discovery/sources',environment:{}});
     const defaults=await call({sources:catalog.data.defaultSources,q:'Synthetic'});
-    assert.equal(defaults.status,200);assert.equal(defaults.data.status,'complete');assert.equal(defaults.data.sources.length,4);
+    assert.equal(defaults.status,200);assert.equal(defaults.data.status,'complete');assert.equal(defaults.data.sources.length,3);
     assert.deepEqual(new Set(defaults.data.sources.map(source=>source.provider)),new Set(['greenhouse','lever']));
     assert(defaults.data.sources.every(source=>!Object.hasOwn(source,'region')));assert(defaults.data.jobs.length>0);
     const eu=await call({sources:['lever:eu:synthetic']});assert.equal(eu.status,200);

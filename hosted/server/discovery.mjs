@@ -51,7 +51,7 @@ function plain(value,max){
 }
 export const DISCOVERY_SOURCES=Object.freeze(CATALOG_INPUT.map(([provider,region,board,name,employerCountry])=>
   Object.freeze({...sourceRecord(provider,region,board,name),...(employerCountry ? {employerCountry} : {})})));
-export const DEFAULT_DISCOVERY_SOURCES=Object.freeze(DISCOVERY_SOURCES.slice(0,4).map(s=>s.id));
+export const DEFAULT_DISCOVERY_SOURCES=Object.freeze(DISCOVERY_SOURCES.filter(s=>s.employerCountry==='SA').map(s=>s.id));
 
 /** Only an ATS identity is accepted. No supplied URL is ever fetched. */
 export function parseDiscoverySource(value){
